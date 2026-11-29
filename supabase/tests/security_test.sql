@@ -4693,13 +4693,13 @@ values ('10000000-0000-0000-0000-0000000000b8', :'org_id', 'Ancient Contest', 'a
         now() - interval '2 years' + interval '5 days', now() - interval '2 years' + interval '5 days 6 hours', '2 Past Ln');
 insert into public.bands (id, event_id, director_user_id, school_name, band_name, classification, school_address,
                           contact_email, head_director_name, head_director_email, head_director_phone,
-                          assistant_directors, student_count, chaperone_count, special_needs)
+                          assistant_directors, student_count, chaperone_count, special_needs, meal_note)
 values ('40000000-0000-0000-0000-0000000000b8', '10000000-0000-0000-0000-0000000000b8', '00000000-0000-0000-0000-000000000005',
         'Old HS', 'Old Band', '5A', '1 Old School Rd', 'band@example.com', 'Bo Band', 'band@example.com', '+15125550105',
-        array['Ann Assistant'], 90, 10, 'Ramp for a wheelchair'),
+        array['Ann Assistant'], 90, 10, 'Ramp for a wheelchair', 'Two meals without nuts'),
        ('40000000-0000-0000-0000-0000000000b9', '10000000-0000-0000-0000-0000000000b9', '00000000-0000-0000-0000-000000000005',
         'Old HS', 'Newer Band', '5A', '1 Old School Rd', 'band@example.com', 'Bo Band', 'band@example.com', '+15125550105',
-        '{}', 80, 10, null);
+        '{}', 80, 10, null, 'We eat at noon');
 insert into public.band_invitations (event_id, email) values ('10000000-0000-0000-0000-0000000000b8', 'band@example.com');
 set role authenticated;
 set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}';
@@ -4712,6 +4712,23 @@ set role service_role;
 do $$ begin
   assert public.purge_band_directors() = 1, 'one registration over 2 years old loses its director''s details';
   assert public.purge_band_directors() = 0, 'and only once';
+end $$;
+reset role;
+-- The meal note goes with them (20270212000000_privacy_live_fixes.sql), also on a registration cleared before that update.
+do $$ begin
+  assert (select meal_note is null from public.bands where id = '40000000-0000-0000-0000-0000000000b8'), 'the old band''s meal note is gone';
+  assert (select meal_note = 'We eat at noon' from public.bands where id = '40000000-0000-0000-0000-0000000000b9'),
+         'a registration under 2 years old keeps its meal note';
+  update public.bands set meal_note = 'Left from before the update' where id = '40000000-0000-0000-0000-0000000000b8';
+end $$;
+set role service_role;
+do $$
+declare cleared_at timestamptz := (select details_removed_at from public.bands where id = '40000000-0000-0000-0000-0000000000b8');
+begin
+  assert public.purge_band_directors() = 1, 'a meal note left on an already cleared registration is cleared';
+  assert public.purge_band_directors() = 0, 'and only once';
+  assert (select meal_note is null and details_removed_at = cleared_at from public.bands where id = '40000000-0000-0000-0000-0000000000b8'),
+         'without changing when the details were removed';
 end $$;
 reset role;
 do $$ begin
@@ -8236,6 +8253,76 @@ do $$ begin
     raise exception 'FAIL: the public read guardian confirmations';
   exception when insufficient_privilege then null;
   end;
+end $$;
+reset role;
+
+-- Only an adult can sign up a volunteer under 13 (owner, 2026-11-29; 20270212000000_privacy_live_fixes.sql).
+-- Everything here is undone at the end (the last line rolls the block back), so later tests see no change.
+set role service_role;
+do $$
+declare
+  day     timestamptz := date_trunc('day', now() + interval '14 days');
+  ev      uuid := '10000000-0000-0000-0000-00000000000a';
+  greet   uuid := '9a000000-0000-0000-0000-0000000000c1';
+  consent text := 'I confirm I am this volunteer''s parent or legal guardian, or have their permission to sign them up.';
+  r       jsonb;
+  teen    uuid;
+  kid     uuid;
+begin
+  begin
+    insert into public.shifts (id, station_id, title, starts_at, ends_at, max_capacity)
+    values (greet, '20000000-0000-0000-0000-00000000000a', 'Greeters', day + interval '9 hours', day + interval '10 hours', 10);
+
+    -- Under 18 and under 13, on their own: refused, nothing saved.
+    begin
+      perform public.sign_up_group(ev, 'Zoe K.', 'zoe.parent@example.com', '+15125550193', array[greet], true, 12, '[]', '[]', consent);
+      raise exception 'FAIL: a 12-year-old signed themselves up';
+    exception when sqlstate 'P0001' then
+      assert sqlerrm like 'A parent or guardian needs to sign you up.%', 'a 12-year-old is told a parent or guardian signs them up: ' || sqlerrm;
+    end;
+    begin
+      perform public.sign_up_volunteer(ev, 'Zoe K.', 'zoe.parent@example.com', '+15125550193', array[greet], true, '[]', '[]', 5);
+      raise exception 'FAIL: a 5-year-old signed themselves up';
+    exception when sqlstate 'P0001' then
+      assert sqlerrm like 'A parent or guardian needs to sign you up.%', 'sign_up_volunteer refuses it too: ' || sqlerrm;
+    end;
+    -- Under 18 with no age: refused (the age decides whether an adult has to sign them up).
+    begin
+      perform public.sign_up_group(ev, 'Zoe K.', 'zoe.parent@example.com', '+15125550193', array[greet], true, null, '[]', '[]', consent);
+      raise exception 'FAIL: someone under 18 signed up without an age';
+    exception when sqlstate 'P0001' then
+      assert sqlerrm = 'Please enter your age.', 'someone under 18 must give their age: ' || sqlerrm;
+    end;
+    assert not exists (select 1 from public.volunteers where email = 'zoe.parent@example.com'), 'a refused under-13 sign-up saves no one';
+    assert not exists (select 1 from public.minor_consents where booker_email = 'zoe.parent@example.com'), 'and no permission record';
+    assert (select registered_count from public.shifts where id = greet) = 0, 'and takes no spot';
+
+    -- 13 to 17 can still sign up on their own, but can't add anyone under 13.
+    begin
+      perform public.sign_up_group(ev, 'Theo M.', 'theo.parent@example.com', '+15125550194', array[greet], true, 14, '[]',
+        '[{"name": "Tia M.", "minor": true, "age": 9, "shift_ids": ["9a000000-0000-0000-0000-0000000000c1"]}]', consent);
+      raise exception 'FAIL: a 14-year-old signed up a 9-year-old';
+    exception when sqlstate 'P0001' then
+      assert sqlerrm like 'A parent or guardian needs to sign up Tia M.%', 'a 14-year-old can''t add a 9-year-old: ' || sqlerrm;
+    end;
+    assert not exists (select 1 from public.volunteers where email = 'theo.parent@example.com'), 'that saves no one either';
+    r := public.sign_up_group(ev, 'Theo M.', 'theo.parent@example.com', '+15125550194', array[greet], true, 13, '[]', '[]', consent);
+    teen := (r ->> 'booker')::uuid;
+    assert (select minor and age = 13 from public.volunteers where id = teen), 'a 13-year-old signs up on their own';
+    assert exists (select 1 from public.minor_consents where volunteer_id = teen), 'with the permission record';
+
+    -- An adult can still sign up a child under 13.
+    r := public.sign_up_group(ev, 'Rosa Diaz', 'rosa.d@example.com', '+15125550195', array[greet], false, null, '[]',
+      '[{"name": "Lucy Diaz", "minor": true, "age": 7, "shift_ids": ["9a000000-0000-0000-0000-0000000000c1"]}]', consent);
+    kid := (r -> 'people' ->> 0)::uuid;
+    assert (select minor and age = 7 and full_name = 'Lucy D.' from public.volunteers where id = kid), 'an adult signs up a 7-year-old';
+    assert (select booker_name = 'Rosa Diaz' from public.minor_consents where volunteer_id = kid), 'with the adult''s permission record';
+    assert (select registered_count from public.shifts where id = greet) = 3, 'Theo, Rosa, and Lucy each take a spot';
+
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  assert not exists (select 1 from public.shifts where id = greet), 'the under-13 checks leave nothing behind';
 end $$;
 reset role;
 
@@ -14132,5 +14219,52 @@ update public.plan_tiers t set retired_at = b.retired_at, show_on_website = b.sh
   from pricing_before b where b.code = t.code;
 update public.plan_tiers t set recommended = b.recommended from pricing_before b where b.code = t.code and b.recommended;
 update public.site_settings set pricing_page_live = false;
+
+-- Feedback is deleted a year after it's sent, its screenshot first (20270212000000_privacy_live_fixes.sql).
+insert into public.feedback (kind, message, page, sender_hash, screenshot_path, created_at) values
+  ('bug', 'Old, with a picture', '/', 'retention-test-1', 'retention-old.png', now() - interval '13 months'),
+  ('bug', 'Old, no picture', '/', 'retention-test-2', null, now() - interval '13 months'),
+  ('idea', 'Recent, with a picture', '/', 'retention-test-3', 'retention-recent.png', now() - interval '2 months'),
+  ('idea', 'Recent, no picture', '/', 'retention-test-4', null, now() - interval '11 months');
+set role service_role;
+do $$ begin
+  assert exists (select 1 from public.feedback_screenshots_due(1000) where path = 'retention-old.png'),
+         'feedback: a year-old screenshot is listed for removal from storage';
+  assert not exists (select 1 from public.feedback_screenshots_due(1000) where path = 'retention-recent.png'),
+         'feedback: a recent screenshot isn''t';
+  assert public.purge_feedback() = 1, 'feedback: year-old feedback with no screenshot is deleted';
+  assert exists (select 1 from public.feedback where message = 'Old, with a picture'),
+         'feedback: one whose screenshot is still in storage waits until the file is removed';
+  -- What the daily job does once the file is out of storage (src/lib/retention.ts).
+  delete from public.feedback where id in (select id from public.feedback_screenshots_due(1000));
+  assert public.purge_feedback() = 0, 'feedback: and only once';
+  assert (select count(*) from public.feedback where sender_hash like 'retention-test-%') = 2, 'feedback: under a year old is kept';
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}';
+do $$ begin
+  begin
+    perform public.purge_feedback();
+    raise exception 'FAIL: a signed-in person deleted feedback';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.feedback_screenshots_due(10);
+    raise exception 'FAIL: a signed-in person listed feedback screenshots';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  begin
+    perform public.purge_feedback();
+    raise exception 'FAIL: the public deleted feedback';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+delete from public.feedback where sender_hash like 'retention-test-%';
 
 \echo 'All database security tests passed.'

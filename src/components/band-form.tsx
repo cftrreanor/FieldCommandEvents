@@ -252,7 +252,7 @@ function MealsCard({ meals, initial, group }: { meals: MealOffer; initial: MealO
           <span className="text-muted">No meals ordered</span>
         )}
       </p>
-      <Field label="Anything else about meals (optional)" hint="Like an allergy to plan for, or when your band will eat.">
+      <Field label="Anything else about meals (optional)" hint="Like when your band will eat. Please don't include students' names or health details.">
         <Input name="mealNote" defaultValue={initial?.note ?? ""} maxLength={300} />
       </Field>
     </Card>

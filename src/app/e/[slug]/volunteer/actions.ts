@@ -12,7 +12,7 @@ import { eventPhase } from "@/lib/contest-day";
 import { getOrigin } from "@/lib/data";
 import { hasBooths } from "@/lib/event-types";
 import { confirmSource, helpLinkSource, type HelpLinkSource } from "@/lib/help-link-source";
-import { GUARDIAN_CONSENT, MAX_OTHERS, PHONE_ON_FILE } from "@/lib/group-signup";
+import { ADULT_SIGNS_UP_UNDER, GUARDIAN_CONSENT, MAX_OTHERS, PHONE_ON_FILE, needsAdult } from "@/lib/group-signup";
 import { googleCalendarUrl } from "@/lib/ics";
 import { normalizePhone } from "@/lib/phone";
 import { isSchemaError } from "@/lib/schema-check";
@@ -125,6 +125,12 @@ export async function signUpVolunteer(eventId: string, _prev: SignupState, formD
   const phone = normalizePhone(carried ?? booker.phone);
   if (!phone) return { error: "Please enter a 10-digit mobile phone number." };
   if (booker.minor && booker.age == null) return { error: "Please enter your age." };
+  // Only an adult can sign up a volunteer under 13 (sign_up_volunteer and sign_up_group refuse it too).
+  if (booker.minor && needsAdult(booker.age)) return { error: "A parent or guardian needs to sign you up. Ask them to use this sign-up page's link." };
+  if (booker.minor) {
+    const young = people.find((p) => p.minor && needsAdult(p.age));
+    if (young) return { error: `Only an adult can sign up someone under ${ADULT_SIGNS_UP_UNDER}. Ask a parent or guardian to sign up ${young.name} with this page's link.` };
+  }
   const others = [];
   for (const p of people) {
     if (p.minor && p.age == null) return { error: `Please enter ${p.name}'s age.` };

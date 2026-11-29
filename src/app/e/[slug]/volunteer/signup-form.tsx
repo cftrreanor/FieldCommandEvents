@@ -8,7 +8,7 @@ import { BotCheck } from "@/components/bot-check";
 import { NumberInput } from "@/components/number-input";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge, Button, Card, Field, FormMessage, Input } from "@/components/ui";
-import { GUARDIAN_CONSENT, MAX_OTHERS, PHONE_ON_FILE, groupProgress, ineligibleReason, shiftsOverlap } from "@/lib/group-signup";
+import { ADULT_SIGNS_UP_UNDER, GUARDIAN_CONSENT, MAX_OTHERS, PHONE_ON_FILE, groupProgress, ineligibleReason, needsAdult, shiftsOverlap } from "@/lib/group-signup";
 import type { SignupPayload, SignupState } from "./actions";
 import { folderTab, folderTabNote, folderTabRow } from "@/components/folder-tabs";
 import { SignedUpContext } from "./more-ways-block";
@@ -149,6 +149,10 @@ export function SignupForm({
   const [nextKey, setNextKey] = useState(1);
   const [latest, setLatest] = useState<Record<string, number> | null>(null);
   const [consent, setConsent] = useState(false);
+  // The booker has left the age box (or tried to go on): only then does "a parent or guardian needs to sign you up" show.
+  const [ageLeft, setAgeLeft] = useState(false);
+  // Someone under 18 who says they're under 13 stops here: an adult signs them up (the database refuses it too).
+  const bookerTooYoung = me.minor && needsAdult(me.age);
 
   const hasItems = stations.some((st) => st.items.length > 0);
   const hasShifts = stations.some((st) => st.shifts.length > 0);
@@ -261,6 +265,10 @@ export function SignupForm({
   const onPicked = (who: number) => (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const next = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value;
+    if (who === BOOKER && bookerTooYoung) {
+      setProblem(null);
+      return setAgeLeft(true);
+    }
     if (who === BOOKER && mine.length === 0 && pickedItems.size === 0) return setProblem("Pick at least one shift or item above.");
     if (who === BOOKER && next === "add" && mine.length === 0) return setProblem("Pick a shift for yourself first. Then you can add other people.");
     if (who !== BOOKER && shiftsOf(who).length === 0) return setProblem(`Pick at least one shift for ${firstName(who)}.`);
@@ -285,6 +293,7 @@ export function SignupForm({
         className="space-y-6"
         onSubmit={(e) => {
           e.preventDefault();
+          if (me.minor && p.minor && needsAdult(p.age)) return setProblem(addedTooYoung(p.name));
           setProblem(null);
           setStep({ kind: "pick", i });
         }}
@@ -305,9 +314,21 @@ export function SignupForm({
             <Input value={p.name} onChange={(e) => setPerson(i, { name: e.target.value })} required maxLength={200} autoComplete="off" />
           </Field>
           {p.minor && (
-            <Field label="How old are they?" hint="Some shifts have a minimum age.">
+            <Field
+              label="How old are they?"
+              hint="Some shifts have a minimum age."
+              error={problem && me.minor && needsAdult(p.age) ? problem : undefined}
+              errorId={`age-error-${p.key}`}
+            >
               <div className="w-24">
-                <NumberInput value={p.age} onChange={(e) => setPerson(i, { age: e.target.value })} required maxLength={2} />
+                <NumberInput
+                  value={p.age}
+                  onChange={(e) => setPerson(i, { age: e.target.value })}
+                  required
+                  maxLength={2}
+                  aria-invalid={Boolean(problem && me.minor && needsAdult(p.age)) || undefined}
+                  aria-describedby={problem && me.minor && needsAdult(p.age) ? `age-error-${p.key}` : undefined}
+                />
               </div>
             </Field>
           )}
@@ -580,6 +601,9 @@ export function SignupForm({
       prefill={prefill}
       usesPhoneOnFile={usesPhoneOnFile}
       onTypePhone={() => setPhoneOnFile(false)}
+      tooYoung={bookerTooYoung && ageLeft}
+      onAgeLeft={() => setAgeLeft(true)}
+      pageLink={pathname}
     />
     {below}
     </>
@@ -609,6 +633,9 @@ function BookerStep({
   prefill,
   usesPhoneOnFile,
   onTypePhone,
+  tooYoung,
+  onAgeLeft,
+  pageLink,
 }: {
   stations: PublicStation[];
   hasItems: boolean;
@@ -633,6 +660,11 @@ function BookerStep({
   prefill?: { name: string; email: string; phoneEnding: string | null; differentHref: string };
   usesPhoneOnFile: boolean;
   onTypePhone: () => void;
+  /** They're under 18, said they're under 13, and have left the age box: a parent or guardian signs them up. */
+  tooYoung: boolean;
+  onAgeLeft: () => void;
+  /** This sign-up page's address (no query), for the parent or guardian. */
+  pageLink: string;
 }) {
   const [activeId, setActiveId] = useState(stations[0]?.id);
   // Tabs only once there are six or more jobs; up to five sit one under the other, so none hides.
@@ -821,10 +853,13 @@ function BookerStep({
           {me.minor && (
             <Field label="How old are you?" hint="Some shifts have a minimum age.">
               <div className="w-24">
-                <NumberInput value={me.age} onChange={(e) => set({ age: e.target.value })} required maxLength={2} />
+                <NumberInput value={me.age} onChange={(e) => set({ age: e.target.value })} onBlur={onAgeLeft} required maxLength={2} />
               </div>
             </Field>
           )}
+          {tooYoung && <AskAnAdult pageLink={pageLink} />}
+          {!tooYoung && (
+          <>
           <Field label={me.minor ? "Parent or guardian's email" : "Email"} hint="We'll send the confirmation here.">
             <Input type="email" inputMode="email" autoComplete="email" required value={me.email} onChange={(e) => set({ email: e.target.value })} />
           </Field>
@@ -852,16 +887,63 @@ function BookerStep({
             <Input type="tel" inputMode="tel" autoComplete="tel" required value={me.phone} onChange={(e) => set({ phone: e.target.value })} />
           </Field>
           )}
+          </>
+          )}
         </Card>
       </section>
 
-      <div className="space-y-3">
-        <FormMessage error={problem} />
-        {buttons}
-      </div>
+      {!tooYoung && (
+        <div className="space-y-3">
+          <FormMessage error={problem} />
+          {buttons}
+        </div>
+      )}
       </>
       )}
     </form>
+  );
+}
+
+/** Under 18 and adding someone under 13: only an adult can sign them up. */
+function addedTooYoung(name: string) {
+  const first = name.trim().split(/\s+/)[0];
+  return `Only an adult can sign up someone under ${ADULT_SIGNS_UP_UNDER}. Ask a parent or guardian to sign up ${first || "them"} with this page's link.`;
+}
+
+/**
+ * Someone under 18 says they're under 13: they can't go on. Nothing is saved; the page's link is there to pass on to a
+ * parent or guardian, who signs them up (as an adult adding a child).
+ */
+function AskAnAdult({ pageLink }: { pageLink: string }) {
+  const [copied, setCopied] = useState(false);
+  const link = typeof window === "undefined" ? pageLink : `${window.location.origin}${pageLink}`;
+  return (
+    <div role="status" className="rounded-lg border border-brand/25 bg-brand-soft p-4">
+      <p className="font-semibold">A parent or guardian needs to sign you up</p>
+      <p className="mt-1 text-sm leading-6">
+        Volunteers under {ADULT_SIGNS_UP_UNDER} are signed up by an adult. Ask a parent or guardian to use this link. Nothing has been saved.
+      </p>
+      <p className="mt-3 break-all rounded-md border border-border bg-surface px-3 py-2 text-sm font-medium">{link}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(link);
+              setCopied(true);
+            } catch {
+              setCopied(false);
+            }
+          }}
+        >
+          {copied ? "Link copied" : "Copy the link"}
+        </Button>
+        <span aria-live="polite" className="text-sm text-muted">
+          {copied ? "Send it to your parent or guardian" : ""}
+        </span>
+      </div>
+    </div>
   );
 }
 

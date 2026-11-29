@@ -11,11 +11,11 @@ import { BOT_CHECK_FAILED, passesBotCheck } from "@/lib/bot-check";
 import { brand } from "@/lib/brand";
 import { getOrigin } from "@/lib/data";
 import { emailLayout, sendEmail } from "@/lib/email";
-import { FEEDBACK_KINDS, FEEDBACK_PER_HOUR, openGithubIssue, safePagePath, type FeedbackKind } from "@/lib/feedback";
+import { FEEDBACK_KINDS, FEEDBACK_PER_HOUR, FEEDBACK_SCREENSHOTS_BUCKET, openGithubIssue, safePagePath, type FeedbackKind } from "@/lib/feedback";
 import { isSchemaError } from "@/lib/schema-check";
 import { createAdminClient } from "@/lib/supabase/server";
 
-const BUCKET = "feedback-screenshots";
+const BUCKET = FEEDBACK_SCREENSHOTS_BUCKET;
 const MAX_SCREENSHOT = 4 * 1024 * 1024;
 
 export type FeedbackState = ActionState & { sentTo?: string | null };

@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { HeaderBar, headerLinkClass } from "@/components/logo";
 import { SiteFooter } from "@/components/site-footer";
-import { STUDENT_PRIVACY_PAGE } from "@/lib/audiences";
+import { CONFERENCES_PAGE, MEETINGS_PAGE, STUDENT_PRIVACY_PAGE, audiences } from "@/lib/audiences";
 import { brand } from "@/lib/brand";
+import { ADULT_SIGNS_UP_UNDER } from "@/lib/group-signup";
 import { SPONSOR_PROMISE } from "@/lib/sponsors";
 
 // The header, menu, and footer link to Prices once the owner switches that page on (src/lib/site-pricing.ts).
@@ -20,12 +21,12 @@ export const metadata: Metadata = {
 };
 
 /** Shown at the top, for reviewers. Change it whenever this page changes. */
-const UPDATED = "November 2026";
+const UPDATED = "November 29, 2026";
 
 const glance = [
-  "Most events collect no student information at all",
-  "Where an event needs it: a child's name, and for visitor days their teacher and grade",
-  "Deleted on a schedule, 10 to 30 days after the event",
+  "Most kinds of events collect no student information at all",
+  "Where an event needs it: a child's name, and only what that event needs, like a teacher and grade or a volunteer's age",
+  "Deleted on a schedule, most within 10 to 30 days after the event. A few records are kept longer, listed under When it's deleted",
   "Owned by your school or organization, never sold, and never used for ads",
   "Stored in the United States, with access rules enforced inside the database",
 ];
@@ -37,35 +38,51 @@ const sectionLinks = [
   ["owns", "Who owns it"],
   ["sponsors", "Sponsors on event pages"],
   ["stored", "Where it's stored"],
+  ["cookies", "Cookies and IP addresses"],
   ["protected", "How it's protected"],
   ["agreements", "Data privacy agreements"],
 ] as const;
 
 const collected = [
   {
-    event: "Band contests and group festivals",
-    students: "None. Headcounts only.",
-    adults: "Directors' and assistant directors' names, the head director's email address and phone number, the school's address and contact email, and any accessibility or staging needs",
+    event: `${audiences.bands.name} and group festivals`,
+    students: "None, only headcounts",
+    adults:
+      "Directors' and assistant directors' names, the head director's email address and phone number, the school's address and contact email, any accessibility or staging needs, and meal orders with an optional note",
   },
   {
-    event: "Volunteers and sign-ups",
-    students:
-      "Volunteers under 18: first name and last initial, age (to match shifts with a minimum age), and an optional email address and phone number, signed up by a parent or guardian. A record of the guardian's confirmation (who confirmed, when, and the exact words) is kept permanently",
-    adults: "Volunteers' names, email addresses, and phone numbers, and shift check-in times",
+    event: audiences.volunteers.name,
+    students: `Volunteers under 18: first name and last initial, and age (to match shifts with a minimum age). Only an adult can sign up a volunteer under ${ADULT_SIGNS_UP_UNDER}. A volunteer 13 to 17 who signs up on their own gives a parent or guardian's email address and cell phone instead of their own. An adult signing up someone under 18 can add that volunteer's own email address and phone number, or leave them out. Whoever signs up a volunteer under 18 confirms they're the parent or guardian, or have their permission, and a record of that is kept permanently, as proof of permission`,
+    adults: "Volunteers' names, email addresses, and phone numbers, shift check-in times, and what they signed up to bring",
   },
-  { event: "School fairs", students: "None", adults: "Booth partners' contact name, email address, and phone number" },
+  { event: audiences.fairs.name, students: "None", adults: "Booth partners' contact name, email address, and phone number" },
   {
-    event: "Visitor registration and check-in",
+    event: audiences.parents.name,
     students: "Each child's name, teacher, and grade",
     adults:
-      "Each adult's first and last name, the registering parent's email address and optional phone number, door check-in times and who checked each adult in, and whether a Host asked the door to send an adult to the front office (yes or no, with no reason stored)",
+      "Each adult's first and last name, the registering parent's email address and optional phone number, door check-in times and who checked each adult in, and whether a Host asked the door to send an adult to the front office (yes or no, with who set it and when, and no reason)",
   },
   {
-    event: "Parent-teacher conferences",
+    event: CONFERENCES_PAGE.name,
     students: "The child's name, the parent's optional note to the teacher, and whether the meeting took place",
     adults: "Up to four parents' names and email addresses, with optional phone numbers, and for phone calls, the number the teacher calls",
   },
-  { event: "Organizer and team accounts", students: "None", adults: "Name, email address, optional phone number, and sign-in history" },
+  {
+    event: MEETINGS_PAGE.name,
+    students: "None asked for. Anyone with the link can book, so a student may book for themselves",
+    adults: "Up to four people's names and email addresses, with optional phone numbers, an optional note about what to talk about, and for phone calls, the number to call",
+  },
+  {
+    event: "Organizer, team, and director sign-in accounts",
+    students: "None",
+    adults: "Name, email address, optional phone number, and sign-in history",
+  },
+  {
+    event: "Feedback and requests sent to us",
+    students: "None asked for",
+    adults:
+      "Feedback: what you write, the page, your browser, an optional screenshot, and an email address for our reply (when you're signed in, your name and account). Requests from the pilot and pricing forms: name, email address, group name, and what you asked about",
+  },
 ];
 
 const deleted = [
@@ -73,26 +90,42 @@ const deleted = [
     what: "Families' and children's details from visitor registration and check-in, including check-in times and front-office marks, and the visitor check-in report",
     when: "30 days after the event",
   },
-  { what: "Parent-teacher conference bookings", when: "30 days after the conference, or for weekly hours, 30 days after each meeting" },
-  { what: "Volunteers' details, phone numbers, and check-in times, and volunteers under 18", when: "10 days after the event" },
+  {
+    what: "Parent-teacher conference and meeting bookings",
+    when: "30 days after the conference or meeting, or for weekly hours, 30 days after each meeting, and right away when it's cancelled",
+  },
+  { what: "Volunteers' details, phone numbers, check-in times, and what they signed up to bring, and volunteers under 18", when: "10 days after the event" },
+  {
+    what: "A record of the permission given for each volunteer under 18: the volunteer's first name and last initial, the event, the name and email address of whoever signed them up, when, and the exact words they confirmed",
+    when: "Kept permanently, as proof of permission",
+  },
   {
     what: "Only for organizers with volunteer tracking: adult volunteers' names, email addresses, and how many shifts they signed up for and checked in to (the organizer's volunteer history)",
     when: "2 years after their last event, or right away when the organizer removes them",
   },
   { what: "Files shared with an event", when: "30 days after the event" },
   { what: "Booth partners' contact details", when: "15 months after the event" },
-  { what: "Band and group directors' contact details", when: "2 years after the event, so a contest can invite them back" },
+  {
+    what: "Band and group directors' contact details, with their notes about accessibility, staging, and meals",
+    when: "2 years after the event, so a contest can invite them back",
+  },
+  { what: "Feedback sent to us, including any screenshot", when: "1 year after it's sent" },
+  { what: "Requests from the pilot and pricing forms", when: "1 year after they're sent. A pilot request that became an account stays with the account" },
   { what: "Records of the emails we sent", when: "14 to 180 days after sending" },
-  { what: "A closed account and everything in it", when: "90 days after it's closed" },
+  { what: "A closed account and everything in it, except the permission records for volunteers under 18", when: "90 days after it's closed" },
 ];
 
 const providers = [
   { name: "Supabase", does: "Database, sign-in, and file storage, in the United States" },
-  { name: "Vercel", does: "Hosts the website and app" },
+  { name: "Vercel", does: "Hosts the website and app, with short-term logs" },
   { name: "Resend", does: "Sends confirmation and reminder emails" },
-  { name: "Sentry", does: "Error alerts, with names, email addresses, phone numbers, and form contents removed" },
-  { name: "Cloudflare Turnstile", does: "The “not a robot” check on public forms" },
-  { name: "Google Maps Platform", does: "Venue address search for organizers. It receives no personal information." },
+  {
+    name: "Sentry",
+    does: "Tells us when something breaks. Email addresses, phone numbers, private links, form contents, and the records a database error would quote are removed first",
+  },
+  { name: "Cloudflare Turnstile", does: "The “not a robot” check on public forms, using the visitor's IP address and browser signals" },
+  { name: "GitHub", does: "Tracks feedback we're working on. It gets what someone wrote, the page, the kind of device, and whether they were signed in, never their name, email address, or screenshot" },
+  { name: "Google Maps Platform", does: "Venue address search for organizers, with no personal information" },
 ];
 
 const h2 = "text-2xl font-medium leading-tight tracking-tight sm:text-3xl";
@@ -114,8 +147,8 @@ export default function StudentDataPrivacyPage() {
         <p className="text-sm font-medium text-muted">{STUDENT_PRIVACY_PAGE.name}</p>
         <h1 className="mt-2 text-4xl font-medium leading-tight tracking-tight sm:text-5xl">Only what each event needs</h1>
         <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">
-          Most events collect no student information at all. Where an event needs it, it&apos;s limited to a name, and for visitor registration and check-in
-          the child&apos;s teacher and grade, and it&apos;s deleted 30 days after the event.
+          Most kinds of events collect no student information at all. Where an event needs it, it&apos;s limited to a child&apos;s name and what that
+          event needs, like a teacher and grade for a visitor day or a volunteer&apos;s age, and most of it is deleted 10 to 30 days after the event.
         </p>
         <p className="mt-3 text-sm text-muted">Last updated {UPDATED}</p>
 
@@ -160,9 +193,9 @@ export default function StudentDataPrivacyPage() {
             ))}
           </ul>
           <p className="mt-4 leading-7 text-muted">
-            We never collect student ID numbers, dates of birth, home addresses, grades or scores, school attendance, or health, discipline, or special
-            education information, and students never have accounts. The two optional free-text boxes, a band&apos;s accessibility or staging
-            needs and a parent&apos;s note to a teacher, ask people to leave health details out.
+            We never collect student ID numbers, dates of birth, home addresses, report-card grades or test scores, school attendance, or health,
+            discipline, or special education information, and students never have accounts. The optional boxes where health could come up, a
+            band&apos;s accessibility or staging needs and meal note and a parent&apos;s note to a teacher, ask people to leave health details out.
           </p>
         </section>
 
@@ -171,47 +204,66 @@ export default function StudentDataPrivacyPage() {
           <ul className="mt-4 list-disc space-y-2 pl-5 leading-7">
             <li>
               Children&apos;s and families&apos; details from visitor days: the event&apos;s Hosts and Co-hosts while the details are kept (a Co-host
-              of just that one event, until 10 days after it). The door team sees families&apos; names, children, and phone numbers only from the day before the event through the event day (Volunteer Leads),
-              or on the event day (Coordinators), and never email addresses
+              of just that one event, until 10 days after it). The door team sees families&apos; names, children, and phone numbers only from the day
+              before the event through the event day (Volunteer Leads), or on the event day (Coordinators), and never email addresses
             </li>
             <li>
               Visitor lists and the visitor check-in report: only the event&apos;s Hosts and Co-hosts can download the lists or open the report. The
               visitor list has each adult&apos;s name with their children&apos;s names, for the school&apos;s own visitor system
             </li>
             <li>
-              &ldquo;Send to the front office&rdquo; on visitor days: a yes or no on one adult, with no reason stored. Only Hosts and Co-hosts set or clear
-              it. Hosts, Co-hosts, and the door team see it at the door, as a note asking that adult to go to the front office
+              &ldquo;Send to the front office&rdquo; on visitor days: a yes or no on one adult, with who set it and when, and no reason. Only Hosts and
+              Co-hosts set or clear it. Hosts, Co-hosts, and the door team see it at the door, as a note asking that adult to go to the front office
             </li>
-            <li>Conference bookings, parents&apos; notes, and the number to call for phone calls: only the teacher who set up the conference and the event&apos;s Hosts and Co-hosts, who can reschedule or cancel a meeting</li>
+            <li>
+              Conference and meeting bookings, notes, and the number to call for phone calls: only the teacher or organizer who set them up, the
+              event&apos;s Hosts and Co-hosts, who can reschedule or cancel a meeting, and anyone they choose to get booking emails, which the booking
+              page tells families
+            </li>
+            <li>
+              Email notices: the event&apos;s Hosts and Co-hosts choose who gets booking, registration, and volunteer sign-up emails, including
+              Volunteer Leads and up to five other email addresses. These emails can include a child&apos;s name
+            </li>
             <li>Volunteers&apos; phone numbers: Hosts, Co-hosts, and Volunteer Leads, and Coordinators on event day only</li>
             <li>
-              An organizer&apos;s volunteer history (who volunteered and how many shifts they kept): that organizer&apos;s Hosts, Co-hosts of every event, and
-              Volunteer Leads only, never other organizers
+              Permission records for volunteers under 18: the event&apos;s Hosts, Co-hosts, and Volunteer Leads. No one can change or delete them
             </li>
-            <li>A Co-host of one event sees only that event, and only until 10 days after it</li>
             <li>
-              Duplicating an event never copies volunteers, families, children, or anyone&apos;s details, and Coordinators copied with it get no access
-              until they accept their invitation
+              Things to bring: anyone with the sign-up link sees the first name of each adult bringing something and their note (like
+              &ldquo;Brownies&rdquo;). For volunteers under 18, only the note shows, never a name
+            </li>
+            <li>
+              An organizer&apos;s volunteer history (who volunteered and how many shifts they kept): that organizer&apos;s Hosts and Co-hosts, and the
+              Co-hosts and Volunteer Leads of any of its events until 10 days after their event. Never other organizers
+            </li>
+            <li>A Co-host of one event sees only that event, plus the organizer&apos;s volunteer history, and only until 10 days after it</li>
+            <li>
+              Duplicating an event never copies volunteers, families, children, bands, or bookings. It copies the event&apos;s setup, including the
+              contact person for directors, maps and documents, and Coordinators. A Coordinator who isn&apos;t already on the team gets no access until
+              they accept their invitation
             </li>
             <li>Visiting directors see their own registration, never other schools&apos; contact details</li>
             <li>Families never see who else registered or booked</li>
+            <li>Feedback and requests sent to us: only our staff</li>
             <li>These rules are enforced inside the database, with an automated test for each one</li>
+            <li>Our staff: a small number of our team can see accounts to give support, and changes they make are logged</li>
           </ul>
         </section>
 
         <section id="deleted" className="mt-12 scroll-mt-20">
           <h2 className={h2}>When it&apos;s deleted</h2>
-          <p className="mt-3 leading-7 text-muted">Deletion runs automatically every day. Organizers can also delete an event at any time.</p>
+          <p className="mt-3 leading-7">Deletion runs automatically every day. The Account Host can also delete an event at any time.</p>
           <ul className="mt-4 divide-y divide-border rounded-lg border border-border">
             {deleted.map((d) => (
-              <li key={d.what} className="flex flex-col gap-1 p-4 sm:flex-row sm:justify-between sm:gap-6">
+              <li key={d.what} className="grid gap-1 p-4 sm:grid-cols-[1fr_16rem] sm:gap-6">
                 <span>{d.what}</span>
                 <span className="font-semibold">{d.when}</span>
               </li>
             ))}
           </ul>
           <p className="mt-4 leading-7 text-muted">
-            Kept until the account is closed: organizer, team, and director sign-in accounts and their sign-in history. For visitor days, names-free
+            Organizer and team sign-in accounts and their sign-in history are kept until the organizer&apos;s account is closed. Directors&apos;
+            sign-in accounts are kept until they ask us to delete them. For visitor days, names-free
             totals (how many families, adults, and children registered, how many adults checked in, and how many were sent to the front office) stay
             with the event. Emails and calendar invites we send live in each recipient&apos;s own inbox and calendar, and anything your staff print or
             download, like visitor lists and the visitor check-in report, is your school&apos;s own record, kept under your policies.
@@ -253,9 +305,9 @@ export default function StudentDataPrivacyPage() {
 
         <section id="stored" className="mt-12 scroll-mt-20">
           <h2 className={h2}>Where it&apos;s stored, and who helps us run the service</h2>
-          <p className="mt-3 leading-7 text-muted">
+          <p className="mt-3 leading-7">
             Data is stored in the United States. These providers handle it only to run the service. We don&apos;t use advertising, analytics,
-            or tracking services.
+            or tracking services. Our website counts its own visits, with no names, cookies, or IP addresses.
           </p>
           <ul className="mt-4 divide-y divide-border rounded-lg border border-border">
             {providers.map((p) => (
@@ -267,11 +319,29 @@ export default function StudentDataPrivacyPage() {
           </ul>
         </section>
 
+        <section id="cookies" className="mt-12 scroll-mt-20">
+          <h2 className={h2}>Cookies and IP addresses</h2>
+          <ul className="mt-4 list-disc space-y-2 pl-5 leading-7">
+            <li>
+              The only cookies keep people signed in, remember a display setting, run the demo, and let a volunteer&apos;s phone remember their own
+              sign-ups for up to 6 months
+            </li>
+            <li>
+              Your browser also keeps a few small choices on your device, like a closed notice or a folded section, and visit counting keeps a note in
+              that browser tab so each visit counts once. These notes aren&apos;t sent to us
+            </li>
+            <li>
+              Your IP address is used for the &ldquo;not a robot&rdquo; check, to limit repeated form sends, in sign-in security records, and in
+              short-term hosting logs. It&apos;s never used for ads or tracking
+            </li>
+          </ul>
+        </section>
+
         <section id="protected" className="mt-12 scroll-mt-20">
           <h2 className={h2}>How it&apos;s protected</h2>
           <ul className="mt-4 list-disc space-y-2 pl-5 leading-7">
-            <li>Encrypted in transit and at rest</li>
-            <li>Database rules that keep each school&apos;s information separate, checked in a security review in October 2026</li>
+            <li>Encrypted while it&apos;s sent, and stored by our database provider with encryption at rest</li>
+            <li>Database rules that keep each organizer&apos;s information separate, checked in our own security review in October 2026</li>
             <li>Private links for families and volunteers that use long random keys</li>
             <li>Shared files opened through private links that expire within minutes</li>
             <li>Bot protection and sending limits on public forms</li>
