@@ -23,3 +23,12 @@ docs/design-reviews/2026-11-29-privacy-live-fixes/). Owner decisions:
 | 3 | Copies of feedback in the issue tracker and team email aren't deleted automatically | Owner: **say it honestly** | The page says the app copy goes after a year, and the issue-tracker and team-email copies are deleted by hand once dealt with |
 | 4 | Everything else | Owner: **all as recommended** | Including the under-13 check using what the form said (not a row that shares an email); "Your shifts aren't held, so ask soon" |
 | 5 | Ages are self-reported: someone under 13 who unticks "I'm under 18" is treated as an adult (severity 1) | Owner: **accept the honor system** | No proof of age is asked for. The form says under-13s need a parent or guardian, and anyone who says they're under 18 gives their age; the database checks what the form says |
+
+## Light check, round 2 (2026-12-01)
+
+Reviewers: Software Engineer, UX Content Manager, consultant. Owner decisions:
+
+| # | Question | Decision | Notes |
+|---|---|---|---|
+| 1 | A parent skimming "1. Pick your shifts" signs themselves up instead of their child (severity 3) | Owner: **ask first** | Before the shifts: "Who are you signing up?" Just me / Me and others / Only my child or children. The third skips the parent's own shifts and goes to their details, then the child's; a shared shift link carries over to the child |
+| 2 | Everything else | Owner: **all as recommended** | Including: a parent who signs up only their child can see, cancel, and get the reminder for the child's shift; the form says at the moment of permission that the record is kept permanently; the page and district packet list a child's own optional email and phone; a returning teen who forgets "under 18" isn't made an adult record |
