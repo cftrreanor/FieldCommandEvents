@@ -32,3 +32,13 @@ Reviewers: Software Engineer, UX Content Manager, consultant. Owner decisions:
 |---|---|---|---|
 | 1 | A parent skimming "1. Pick your shifts" signs themselves up instead of their child (severity 3) | Owner: **ask first** | Before the shifts: "Who are you signing up?" Just me / Me and others / Only my child or children. The third skips the parent's own shifts and goes to their details, then the child's; a shared shift link carries over to the child |
 | 2 | Everything else | Owner: **all as recommended** | Including: a parent who signs up only their child can see, cancel, and get the reminder for the child's shift; the form says at the moment of permission that the record is kept permanently; the page and district packet list a child's own optional email and phone; a returning teen who forgets "under 18" isn't made an adult record |
+
+## Light check, round 3 (2026-12-01)
+
+Reviewers: UX Designer, UI Designer, UX Content Manager, Software Engineer, consultant (the new "Who are you signing
+up?" step). Owner decisions:
+
+| # | Question | Decision | Notes |
+|---|---|---|---|
+| 1 | The saved permission words prove the wrong thing (severity 3) | Owner: **two clear versions** | Adult signing up anyone under 18: "I'm the parent or legal guardian of each volunteer under 18 in this sign-up, or I have their parent or guardian's permission to sign them up." Teen signing up alone: "My parent or legal guardian has given me permission to sign up." The attorney can refine them |
+| 2 | Everything else | Owner: **all as recommended** | Including: the parent's email and done screen give each child's date, place, "report to", and calendar links; a "Signing up your child?" link on the confirm step; the child's message names "Only my child or children"; a parent can add a shift for themselves without starting over; spreadsheet imports and a teen's friends don't reach a parent's inbox (an under-18 a teen adds needs an email); layout and wording fixes |
