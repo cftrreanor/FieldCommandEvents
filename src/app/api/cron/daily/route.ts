@@ -210,7 +210,8 @@ async function runDailyJob() {
     const entries = await loadCalendarEntries((due ?? []).map((a) => a.id));
     const byPerson = new Map<string, typeof entries>();
     for (const e of entries) {
-      const key = `${e.volunteer_email.toLowerCase()}|${e.event_name}`;
+      // One reminder per volunteer record: a teen who used a parent's email gets their own, greeted by name.
+      const key = e.access_token;
       byPerson.set(key, [...(byPerson.get(key) ?? []), e]);
     }
     for (const list of byPerson.values()) {
@@ -239,7 +240,8 @@ async function runDailyJob() {
   const { data: itemsDue, error: itemsError } = await admin
     .from("item_signups")
     .select(
-      "id, note, volunteer_id, station_items(name, stations(name)), volunteers(full_name, email, access_token), events!inner(id, name, venue_name, timezone, starts_on, status)",
+      // volunteers(*): contact_email (a teen's own record, reached at a parent's email) arrives with the 20270212000000 update.
+      "id, note, volunteer_id, station_items(name, stations(name)), volunteers(*), events!inner(id, name, venue_name, timezone, starts_on, status)",
     )
     .eq("events.status", "published")
     .gte("events.starts_on", today)
@@ -252,7 +254,7 @@ async function runDailyJob() {
     note: string | null;
     volunteer_id: string;
     station_items: { name: string; stations: { name: string } | null } | null;
-    volunteers: { full_name: string; email: string | null; access_token: string } | null;
+    volunteers: { full_name: string; email: string | null; contact_email?: string | null; access_token: string } | null;
     events: { id: string; name: string; venue_name: string | null; timezone: string; starts_on: string };
   };
   const itemsByPerson = new Map<string, ItemDue[]>();
@@ -260,7 +262,7 @@ async function runDailyJob() {
     const local = utcToZonedDate(new Date(started).toISOString(), r.events.timezone);
     const next = new Date(`${local}T12:00:00Z`);
     next.setUTCDate(next.getUTCDate() + 1);
-    if (r.events.starts_on !== next.toISOString().slice(0, 10) || !r.volunteers?.email) continue;
+    if (r.events.starts_on !== next.toISOString().slice(0, 10) || !(r.volunteers?.email ?? r.volunteers?.contact_email)) continue;
     itemsByPerson.set(r.volunteer_id, [...(itemsByPerson.get(r.volunteer_id) ?? []), r]);
   }
   for (const list of itemsByPerson.values()) {
@@ -268,7 +270,7 @@ async function runDailyJob() {
     const { volunteers: v, events: ev } = list[0];
     const ok = await sendItemsReminder(
       list.map((r) => ({ name: r.station_items?.name ?? "An item", station: r.station_items?.stations?.name ?? "", note: r.note })),
-      { name: v!.full_name, email: v!.email!, accessToken: v!.access_token, eventId: ev.id, eventName: ev.name, venueName: ev.venue_name },
+      { name: v!.full_name, email: (v!.email ?? v!.contact_email)!, accessToken: v!.access_token, eventId: ev.id, eventName: ev.name, venueName: ev.venue_name },
       origin,
     );
     if (ok) {

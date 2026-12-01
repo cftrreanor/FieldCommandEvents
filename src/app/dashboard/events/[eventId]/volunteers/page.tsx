@@ -44,7 +44,7 @@ export default async function VolunteersPage({ params }: PageProps<"/dashboard/e
     .maybeSingle();
   if (!event) missing();
 
-  const [{ data: stationData }, { data: shiftData }, { data: rowData }, { data: consentData }] = await Promise.all([
+  const [{ data: stationData }, { data: shiftData }, { data: rowData }, { data: consentData }, { data: contactData }] = await Promise.all([
     supabase
       .from("stations")
       // Every column: showing arrives with the 20270105000000 update.
@@ -59,8 +59,12 @@ export default async function VolunteersPage({ params }: PageProps<"/dashboard/e
       .eq("shifts.event_id", eventId),
     // Minors whose parent or guardian confirmed at sign-up (none before the 20270102000000 update).
     supabase.from("minor_consents").select("volunteer_id").eq("event_id", eventId),
+    // A teen's own record reached at a parent's email (none before the 20270212000000 update, when this asks for a
+    // column that isn't there yet and simply comes back empty).
+    supabase.from("volunteers").select("id, contact_email").eq("event_id", eventId).not("contact_email", "is", null),
   ]);
   const confirmed = new Set((consentData ?? []).map((c) => c.volunteer_id as string));
+  const contactEmail = new Map(((contactData ?? []) as { id: string; contact_email: string }[]).map((c) => [c.id, c.contact_email]));
 
   const tz = event.timezone;
   const multiDay = event.starts_on !== event.ends_on;
@@ -103,7 +107,7 @@ export default async function VolunteersPage({ params }: PageProps<"/dashboard/e
               name: r.volunteers!.full_name,
               phone: r.volunteers!.phone,
               phoneDisplay: r.volunteers!.phone ? formatPhone(r.volunteers!.phone) : null,
-              email: r.volunteers!.email,
+              email: r.volunteers!.email ?? contactEmail.get(r.volunteers!.id) ?? null,
               walkUp: r.volunteers!.walk_up,
               minor: r.volunteers!.minor,
               signedUpBy: r.volunteers!.contact?.full_name ?? null,

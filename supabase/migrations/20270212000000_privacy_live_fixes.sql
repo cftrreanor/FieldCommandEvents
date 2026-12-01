@@ -1,11 +1,22 @@
 -- =============================================================================
--- Privacy fixes for the live Student data privacy page (owner decisions 2026-11-29,
+-- Privacy fixes for the live Student data privacy page (owner decisions 2026-11-29 and 2026-12-01,
 -- docs/design-decisions/2026-11-29-privacy-page.md).
 --
 --   * Only an adult can sign up a volunteer under 13. When the person filling in the sign-up form says they're
---     under 18 (sign_up_volunteer's p_minor), they must give their age, and an age under 13 is refused with
---     nothing saved. Someone under 18 can still add other people, but not anyone under 13. An adult adding a
---     child (any age from 5 to 17) is unchanged.
+--     under 18 (p_minor), they must give their age, and an age under 13 is refused with nothing saved. Someone
+--     under 18 can still add other people, but not anyone under 13 (the check uses what the form said, not a
+--     record that happens to share the email). An adult adding a child (any age from 5 to 17) is unchanged.
+--   * A parent can sign up just their child: an adult can add people without a shift or item for themselves.
+--     They still give their name, email, and phone as the contact, and confirm permission for anyone under 18.
+--   * A teen who signs up with a parent's email gets their own record. Volunteers are keyed by (event, email), so
+--     when the email already belongs to someone else on the event (usually the parent), the teen's record has no
+--     email of its own and keeps the address in a new contact_email column instead: emails, reminders, and cancel
+--     links reach that address, and shift ages, holds for adults, and the permission record use the teen's own
+--     age. The other way round (teen first, then the parent signs up as an adult), the teen's address moves to
+--     contact_email and the parent gets their own adult record. Everything stays on the volunteer's row, so the
+--     10-day deletion removes it as before.
+--   * Minors can't be added through the companions path without a parent's permission record: only the event's
+--     team (the walk-up desk and spreadsheet imports) adds them that way.
 --   * Feedback is deleted a year after it's sent. feedback_screenshots_due() lists year-old feedback that has a
 --     screenshot, so the daily job removes the file from storage and then the row (src/lib/retention.ts);
 --     purge_feedback() deletes the rest. A row whose file couldn't be removed waits for the next day.
@@ -15,7 +26,125 @@
 -- Safe to run twice.
 -- =============================================================================
 
--- 1. Under 13: an adult signs them up ---------------------------------------------------------------------------
+-- 1. Volunteers: who signs up whom ------------------------------------------------------------------------------
+-- Where emails go for a volunteer whose address belongs to someone else on the event (a teen who used a parent's
+-- email). Null for everyone else.
+alter table public.volunteers add column if not exists contact_email citext;
+grant select (contact_email) on public.volunteers to authenticated;
+create index if not exists volunteers_contact_email_idx on public.volunteers (event_id, contact_email) where contact_email is not null;
+
+-- The record for the person filling in the sign-up form, found or made. Someone under 18 whose email belongs to
+-- another person on this event gets their own record, reached at that address; an adult whose email a teen used
+-- first gets their own record too, and the teen keeps theirs, reached at the same address. Name and phone of an
+-- existing record are kept: the public form can't prove who is typing.
+create or replace function public.volunteer_signup_record(
+  p_event_id  uuid,
+  p_full_name text,
+  p_email     text,
+  p_phone     text,
+  p_minor     boolean,
+  p_age       int
+)
+returns public.volunteers
+language plpgsql security definer set search_path = public
+as $$
+declare
+  em    text := lower(trim(p_email));
+  nm    text := case when coalesce(p_minor, false) then public.minor_name(p_full_name) else trim(p_full_name) end;
+  owner public.volunteers;
+  v     public.volunteers;
+begin
+  select * into owner from volunteers where event_id = p_event_id and email = em;
+
+  if coalesce(p_minor, false) and owner.id is not null and not (owner.minor and lower(owner.full_name) = lower(nm)) then
+    -- Under 18, with an address someone else here already uses: the teen's own record, reached at that address.
+    select * into v from volunteers
+     where event_id = p_event_id and email is null and contact_email = em and minor and lower(full_name) = lower(nm)
+     order by created_at limit 1;
+    if v.id is null then
+      insert into volunteers (event_id, full_name, email, contact_email, phone, minor, age)
+      values (p_event_id, nm, null, em, trim(p_phone), true, p_age)
+      returning * into v;
+    elsif v.age is null then
+      update volunteers set age = p_age where id = v.id returning * into v;
+    end if;
+    return v;
+  end if;
+
+  if not coalesce(p_minor, false) and owner.id is not null and owner.minor then
+    -- An adult, with an address a teen used first: the teen keeps their record, reached at the same address.
+    update volunteers set email = null, contact_email = em where id = owner.id;
+  end if;
+
+  insert into volunteers (event_id, full_name, email, phone, minor, age)
+  values (p_event_id, nm, em, trim(p_phone), coalesce(p_minor, false), case when p_minor then p_age end)
+  on conflict (event_id, email)
+    do update set age = case when volunteers.minor then coalesce(volunteers.age, excluded.age) end
+  returning * into v;
+  return v;
+end;
+$$;
+revoke execute on function public.volunteer_signup_record(uuid, text, text, text, boolean, int) from public, anon, authenticated;
+grant execute on function public.volunteer_signup_record(uuid, text, text, text, boolean, int) to service_role;
+
+-- Minors join someone else's sign-up this way only when the event's team adds them (the walk-up desk, a
+-- spreadsheet import). The public form adds them through sign_up_group, which keeps a permission record.
+create or replace function public.signup_companions(
+  p_event_id    uuid,
+  p_contact_id  uuid,
+  p_phone       text,
+  p_companions  jsonb,
+  p_walk_up     boolean
+)
+returns uuid[]
+language plpgsql security definer set search_path = public
+as $$
+declare
+  c       jsonb;
+  nm      text;
+  is_min  boolean;
+  c_id    uuid;
+  ids     uuid[] := '{}';
+begin
+  if jsonb_typeof(coalesce(p_companions, '[]')) <> 'array' then
+    raise exception 'Something went wrong. Please try again.' using errcode = 'P0001';
+  end if;
+  if jsonb_array_length(coalesce(p_companions, '[]')) > 4 then
+    raise exception 'You can add up to 4 other people.' using errcode = 'P0001';
+  end if;
+  for c in select * from jsonb_array_elements(coalesce(p_companions, '[]'))
+  loop
+    is_min := coalesce((c ->> 'minor')::boolean, false);
+    if is_min and not coalesce(p_walk_up, false) and not public.can_manage_volunteers(p_event_id) then
+      raise exception 'Add anyone under 18 on the sign-up page, where a parent or guardian confirms permission.' using errcode = 'P0006';
+    end if;
+    nm := regexp_replace(trim(coalesce(c ->> 'name', '')), '\s+', ' ', 'g');
+    if is_min then
+      nm := public.minor_name(nm);
+    end if;
+    if length(nm) not between 1 and 200 then
+      raise exception 'Please enter a name for everyone you''re adding.' using errcode = 'P0001';
+    end if;
+    -- Signing up again with the same people reuses them.
+    select id into c_id from volunteers
+     where contact_id = p_contact_id and lower(full_name) = lower(nm)
+     limit 1;
+    if c_id is null then
+      insert into volunteers (event_id, full_name, email, phone, minor, contact_id, walk_up)
+      values (p_event_id, nm, null, p_phone, is_min, p_contact_id, p_walk_up)
+      returning id into c_id;
+    end if;
+    if c_id = any (ids) then
+      raise exception 'You added % twice.', nm using errcode = 'P0001';
+    end if;
+    ids := ids || c_id;
+  end loop;
+  return ids;
+end;
+$$;
+revoke execute on function public.signup_companions(uuid, uuid, text, jsonb, boolean) from public, anon, authenticated;
+
+-- Under 13: an adult signs them up.
 create or replace function public.sign_up_volunteer(
   p_event_id    uuid,
   p_full_name   text,
@@ -32,8 +161,7 @@ language plpgsql security definer set search_path = public
 as $$
 declare
   ev        public.events;
-  vol_id    uuid;
-  vol_phone text;
+  vol       public.volunteers;
   pick      jsonb;
   it        public.station_items;
   v_note    text;
@@ -60,21 +188,12 @@ begin
     raise exception 'Please enter an age from 5 to 17 for anyone under 18.' using errcode = 'P0001';
   end if;
 
-  insert into volunteers (event_id, full_name, email, phone, minor, age)
-  values (p_event_id,
-          case when p_minor then public.minor_name(p_full_name) else trim(p_full_name) end,
-          lower(trim(p_email)), trim(p_phone), coalesce(p_minor, false),
-          case when p_minor then p_age end)
-  -- An existing volunteer's name and phone are kept: the public form can't
-  -- prove who is typing, so it mustn't overwrite someone else's details.
-  on conflict (event_id, email)
-    do update set age = case when volunteers.minor then coalesce(volunteers.age, excluded.age) end
-  returning id, phone into vol_id, vol_phone;
+  vol := public.volunteer_signup_record(p_event_id, p_full_name, p_email, p_phone, p_minor, p_age);
 
   if coalesce(cardinality(p_shift_ids), 0) > 0 then
     perform public.book_group(
       p_event_id,
-      array[vol_id] || public.signup_companions(p_event_id, vol_id, vol_phone, p_companions, false),
+      array[vol.id] || public.signup_companions(p_event_id, vol.id, vol.phone, p_companions, false),
       p_shift_ids, false, false);
   end if;
 
@@ -86,15 +205,15 @@ begin
       raise exception 'One of the selected items does not exist' using errcode = 'P0001';
     end if;
     v_note := nullif(left(trim(coalesce(pick->>'note', '')), 200), '');
-    if exists (select 1 from item_signups s where s.item_id = it.id and s.volunteer_id = vol_id) then
-      update item_signups set note = coalesce(v_note, note) where item_id = it.id and volunteer_id = vol_id;
+    if exists (select 1 from item_signups s where s.item_id = it.id and s.volunteer_id = vol.id) then
+      update item_signups set note = coalesce(v_note, note) where item_id = it.id and volunteer_id = vol.id;
     elsif it.claimed_count >= it.needed then
       raise exception 'Sorry, "%" is already covered. Please pick something else.', it.name using errcode = 'P0002';
     else
-      insert into item_signups (item_id, event_id, volunteer_id, note) values (it.id, p_event_id, vol_id, v_note);
+      insert into item_signups (item_id, event_id, volunteer_id, note) values (it.id, p_event_id, vol.id, v_note);
     end if;
   end loop;
-  return vol_id;
+  return vol.id;
 end;
 $$;
 revoke execute on function public.sign_up_volunteer(uuid, text, text, text, uuid[], boolean, jsonb, jsonb, int) from public, anon, authenticated;
@@ -118,6 +237,7 @@ as $$
 declare
   ev         public.events;
   booker     public.volunteers;
+  b_email    text;
   p          jsonb;
   is_min     boolean;
   nm         text;
@@ -136,19 +256,32 @@ begin
   if jsonb_array_length(coalesce(p_people, '[]')) > 6 then
     raise exception 'You can sign up yourself and up to 6 other people.' using errcode = 'P0001';
   end if;
-  if coalesce(cardinality(p_shift_ids), 0) = 0 and jsonb_array_length(coalesce(p_people, '[]')) > 0 then
-    raise exception 'Pick a shift for yourself first.' using errcode = 'P0001';
-  end if;
   if (coalesce(p_minor, false) or exists (select 1 from jsonb_array_elements(coalesce(p_people, '[]')) x
                                            where coalesce((x ->> 'minor')::boolean, false)))
      and char_length(trim(coalesce(p_consent, ''))) < 20 then
     raise exception 'Please confirm you''re the parent or legal guardian of everyone under 18, or have their permission.' using errcode = 'P0006';
   end if;
 
-  pid := public.sign_up_volunteer(p_event_id, p_full_name, p_email, p_phone, p_shift_ids, p_minor, '[]', p_items, p_age);
-  select * into booker from volunteers where id = pid;
-  select * into ev from events where id = p_event_id;
-  if booker.minor then
+  if coalesce(cardinality(p_shift_ids), 0) = 0 and coalesce(jsonb_array_length(p_items), 0) = 0
+     and jsonb_array_length(coalesce(p_people, '[]')) > 0 then
+    -- An adult can sign up just the people they add (a parent signing up only their child). Someone under 18 takes
+    -- a shift themselves.
+    if coalesce(p_minor, false) then
+      raise exception 'Pick a shift for yourself first.' using errcode = 'P0001';
+    end if;
+    select * into ev from events where id = p_event_id;
+    if ev.id is null or not public.volunteer_signup_is_open(ev) then
+      perform public.volunteer_signup_not_open(ev);
+    end if;
+    booker := public.volunteer_signup_record(p_event_id, p_full_name, p_email, p_phone, false, null);
+  else
+    pid := public.sign_up_volunteer(p_event_id, p_full_name, p_email, p_phone, p_shift_ids, p_minor, '[]', p_items, p_age);
+    select * into booker from volunteers where id = pid;
+    select * into ev from events where id = p_event_id;
+  end if;
+  b_email := coalesce(booker.email, booker.contact_email)::text;
+  -- The form said under 18: the permission record is for this person's own record, whatever else shares the email.
+  if coalesce(p_minor, false) then
     minors := minors || booker.id;
   end if;
 
@@ -167,11 +300,15 @@ begin
     if ag is not null and ag not between 5 and 17 then
       raise exception 'Please enter an age from 5 to 17 for %.', nm using errcode = 'P0001';
     end if;
-    -- Someone under 18 can add others, but only an adult can sign up anyone under 13.
-    if is_min and booker.minor and (ag is null or ag < 13) then
+    -- Someone under 18 can add others, but only an adult can sign up anyone under 13 (what the form said about the
+    -- person filling it in decides, not a record that shares their email).
+    if is_min and coalesce(p_minor, false) and ag is null then
+      raise exception 'Please enter %''s age.', nm using errcode = 'P0001';
+    end if;
+    if is_min and coalesce(p_minor, false) and ag < 13 then
       raise exception 'A parent or guardian needs to sign up %. Ask them to use this sign-up page''s link.', nm using errcode = 'P0001';
     end if;
-    if em is not null and em = booker.email::text then
+    if em is not null and em = b_email then
       raise exception 'You''re already in this sign-up. Use a different email for %, or leave it blank.', nm using errcode = 'P0001';
     end if;
     select coalesce(array_agg(distinct x::uuid), '{}') into shift_ids from jsonb_array_elements_text(coalesce(p -> 'shift_ids', '[]')) x;
@@ -207,7 +344,7 @@ begin
   for m in select * from volunteers where id = any (minors) loop
     insert into minor_consents (event_id, event_name, volunteer_id, minor_name, booker_volunteer_id,
                                 booker_name, booker_email, wording, timezone)
-    values (p_event_id, ev.name, m.id, m.full_name, booker.id, booker.full_name, booker.email, trim(p_consent), ev.timezone);
+    values (p_event_id, ev.name, m.id, m.full_name, booker.id, booker.full_name, b_email, trim(p_consent), ev.timezone);
   end loop;
 
   return jsonb_build_object('booker', booker.id, 'people', to_jsonb(ids));
@@ -215,6 +352,110 @@ end;
 $$;
 revoke execute on function public.sign_up_group(uuid, text, text, text, uuid[], boolean, int, jsonb, jsonb, text) from public, anon, authenticated;
 grant execute on function public.sign_up_group(uuid, text, text, text, uuid[], boolean, int, jsonb, jsonb, text) to service_role;
+
+-- Emails, reminders, and cancel links for a teen's own record go to the address they signed up with.
+create or replace function public.calendar_entries(p_assignment_ids uuid[], p_bump boolean default false)
+returns table (
+  assignment_id     uuid,
+  manage_token      uuid,
+  access_token      uuid,
+  calendar_sequence int,
+  volunteer_name    text,
+  volunteer_email   text,
+  event_name        text,
+  timezone          text,
+  venue_name        text,
+  venue_address     text,
+  station_name      text,
+  station_location  text,
+  instructions      text,
+  shift_title       text,
+  shift_description text,
+  starts_at         timestamptz,
+  ends_at           timestamptz,
+  lead_name         text,
+  lead_phone        text,
+  event_id          uuid
+)
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if p_bump then
+    update volunteer_assignments va set calendar_sequence = va.calendar_sequence + 1
+     where va.id = any (p_assignment_ids);
+  end if;
+  return query
+    select va.id, va.manage_token, v.access_token, va.calendar_sequence, v.full_name, coalesce(v.email, v.contact_email)::text,
+           e.name, e.timezone, e.venue_name, e.venue_address, st.name, st.location, st.instructions,
+           s.title, s.description, s.starts_at, s.ends_at, p.full_name, p.phone, e.id
+      from volunteer_assignments va
+      join volunteers v on v.id = va.volunteer_id
+      join shifts s on s.id = va.shift_id
+      join stations st on st.id = s.station_id
+      join events e on e.id = v.event_id
+      left join profiles p on p.id = st.lead_user_id
+     where va.id = any (p_assignment_ids)
+     order by s.starts_at;
+end;
+$$;
+revoke execute on function public.calendar_entries(uuid[], boolean) from public, anon, authenticated;
+grant execute on function public.calendar_entries(uuid[], boolean) to service_role;
+
+-- The roster shows the address a teen's own record is reached at.
+create or replace function public.station_roster(p_station_id uuid)
+returns table (
+  assignment_id       uuid,
+  shift_id            uuid,
+  shift_title         text,
+  starts_at           timestamptz,
+  ends_at             timestamptz,
+  volunteer_name      text,
+  email               text,
+  phone               text,
+  checked_in_at       timestamptz,
+  contact_locked      boolean,
+  minor               boolean,
+  signed_up_by        text,
+  guardian_confirmed  boolean
+)
+language plpgsql stable security definer set search_path = public
+as $$
+declare
+  ev_id       uuid;
+  show_pii    boolean;
+begin
+  select event_id into ev_id from stations where id = p_station_id;
+  if ev_id is null then
+    raise exception 'Station not found' using errcode = 'P0001';
+  end if;
+
+  if public.can_manage_volunteers(ev_id) then
+    show_pii := true;
+  elsif public.leads_station(p_station_id) then
+    show_pii := public.is_event_day(ev_id);
+  else
+    raise exception 'Access denied' using errcode = '42501';
+  end if;
+
+  return query
+    select va.id, s.id, s.title, s.starts_at, s.ends_at, v.full_name,
+           case when show_pii then coalesce(v.email, v.contact_email)::text end,
+           case when show_pii then v.phone end,
+           va.checked_in_at,
+           not show_pii,
+           v.minor,
+           c.full_name,
+           v.minor and exists (select 1 from minor_consents mc where mc.volunteer_id = v.id)
+      from shifts s
+      join volunteer_assignments va on va.shift_id = s.id
+      join volunteers v on v.id = va.volunteer_id
+      left join volunteers c on c.id = v.contact_id
+     where s.station_id = p_station_id
+     order by s.starts_at, v.full_name;
+end;
+$$;
+revoke execute on function public.station_roster(uuid) from public, anon;
+grant execute on function public.station_roster(uuid) to authenticated;
 
 -- 2. Feedback, deleted after a year -----------------------------------------------------------------------------
 create or replace function public.feedback_screenshots_due(p_limit int default 1000)

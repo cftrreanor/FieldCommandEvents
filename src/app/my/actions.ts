@@ -167,18 +167,20 @@ export async function emailMyLink(_prev: ActionState, formData: FormData): Promi
   const admin = createAdminClient();
   const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const { data } = await admin
-    .from("volunteers")
-    .select("id, full_name, access_token, link_sent_at, events!inner(name, starts_on, ends_on)")
-    .eq("email", parsed.data)
-    .gte("events.ends_on", weekAgo)
-    .or(`link_sent_at.is.null,link_sent_at.lt.${tenMinutesAgo}`);
-  const records = (data ?? []) as unknown as {
-    id: string;
-    full_name: string;
-    access_token: string;
-    events: { name: string; starts_on: string; ends_on: string };
-  }[];
+  // Their own records, and a teen's own record reached at this address (contact_email, from the 20270212000000
+  // update; before it, that second lookup just comes back empty).
+  const lookup = (column: "email" | "contact_email") =>
+    admin
+      .from("volunteers")
+      .select("id, full_name, access_token, link_sent_at, events!inner(name, starts_on, ends_on)")
+      .eq(column, parsed.data)
+      .gte("events.ends_on", weekAgo)
+      .or(`link_sent_at.is.null,link_sent_at.lt.${tenMinutesAgo}`);
+  const [own, reached] = await Promise.all([lookup("email"), lookup("contact_email")]);
+  type Rec = { id: string; full_name: string; access_token: string; events: { name: string; starts_on: string; ends_on: string } };
+  const theirs = (reached.data ?? []) as unknown as Rec[];
+  const records = [...((own.data ?? []) as unknown as Rec[]), ...theirs];
+  const forSomeoneElse = new Set(theirs.map((r) => r.id));
   if (records.length === 0) return generic;
 
   await admin
@@ -195,7 +197,7 @@ export async function emailMyLink(_prev: ActionState, formData: FormData): Promi
     heading: custom?.heading || "Your volunteer shifts",
     paragraphs: custom?.paragraphs ?? [`Hi ${records[0].full_name.split(" ")[0]}, here's your link to view or cancel your shifts. It's just for you.`],
     rows: records.map((r) => ({
-      title: r.events.name,
+      title: forSomeoneElse.has(r.id) ? `${r.events.name}: ${r.full_name}` : r.events.name,
       detail: formatDateRange(r.events.starts_on, r.events.ends_on),
       links: [{ label: "View my shifts", url: `${origin}/pass/${r.access_token}` }],
     })),

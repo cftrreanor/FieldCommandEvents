@@ -9,7 +9,8 @@ export const MAX_OTHERS = 6;
 /**
  * Only an adult can sign up a volunteer under this age (owner, 2026-11-29). Someone under 18 filling in the form
  * for themselves must be at least this old, and can't add anyone younger (sign_up_volunteer and sign_up_group,
- * 20270212000000_privacy_live_fixes.sql). An adult can still add a child of any age from 5 to 17.
+ * 20270212000000_privacy_live_fixes.sql). An adult can still add a child of any age from 5 to 17, with or without a shift
+ * for themselves.
  */
 export const ADULT_SIGNS_UP_UNDER = 13;
 

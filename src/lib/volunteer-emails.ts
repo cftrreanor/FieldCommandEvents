@@ -129,7 +129,8 @@ async function sendItemsConfirmation(items: ItemLine[], person: SignupPerson, or
         ? `Thanks, ${person.name.split(" ")[0]}. Here's what you're bringing${person.venueName ? ` to ${person.venueName}` : ""}.`
         : `Thanks, ${person.name.split(" ")[0]}. Here's who you signed up.`,
       ...groupParagraph(group),
-      "We'll send a reminder the day before.",
+      // Reminders go out for things to bring; people added without an email get none, so the booker passes them on.
+      items.length ? "We'll send a reminder the day before." : "Please pass on their shift details to anyone without an email.",
     ],
     rows: [...items.map(itemRow), ...group.map(groupRow)],
     button: { label: "View or cancel my sign-ups", url: manageUrl(origin, { access_token: person.accessToken }) },

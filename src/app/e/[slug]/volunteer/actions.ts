@@ -138,7 +138,11 @@ export async function signUpVolunteer(eventId: string, _prev: SignupState, formD
     if (p.phone && !theirPhone) return { error: `Please enter a 10-digit cell phone for ${p.name}, or leave it blank.` };
     others.push({ name: p.name, minor: p.minor, age: p.minor ? p.age : null, email: p.email, phone: theirPhone ?? "", shift_ids: p.shiftIds });
   }
-  if (shiftIds.length === 0 && items.length === 0) return { error: "Pick at least one shift or item above." };
+  // An adult can sign up just the people they add (a parent signing up only their child); everyone else picks something.
+  if (shiftIds.length === 0 && items.length === 0) {
+    if (people.length === 0) return { error: "Pick at least one shift or item above." };
+    if (booker.minor) return { error: "Pick a shift for yourself first. Then you can add other people." };
+  }
   const anyMinor = booker.minor || people.some((p) => p.minor);
   if (anyMinor && !consent) return { error: "Please tick the box to confirm you can sign up everyone under 18." };
   if (!(await passesBotCheck(formData))) return { error: BOT_CHECK_FAILED };
@@ -187,16 +191,16 @@ async function saveSignup(
     return { error: "Online sign-up is closed on fair day. Find the volunteer desk at the fair to help today." };
   }
 
-  // Shifts this email already had: the confirmation screen must not hand this
-  // browser control over signups someone else may have made.
-  const { data: before } = await admin
-    .from("volunteers")
-    .select("volunteer_assignments(shift_id), item_signups(item_id)")
-    .eq("event_id", eventId)
-    .eq("email", booker.email)
-    .maybeSingle();
-  const alreadyHad = new Set(((before?.volunteer_assignments ?? []) as { shift_id: string }[]).map((a) => a.shift_id));
-  const itemsHad = new Set(((before as { item_signups?: { item_id: string }[] } | null)?.item_signups ?? []).map((i) => i.item_id));
+  // Sign-ups this email already had: the confirmation screen must not hand this browser control over signups someone
+  // else may have made. Every record the email reaches counts (a teen who used a parent's email has their own record,
+  // reached at that address through contact_email, which arrives with 20270212000000_privacy_live_fixes.sql).
+  type Before = { volunteer_assignments: { id: string }[]; item_signups?: { id: string }[] };
+  const beforeQuery = (column: "email" | "contact_email") =>
+    admin.from("volunteers").select("volunteer_assignments(id), item_signups(id)").eq("event_id", eventId).eq(column, booker.email);
+  const [byEmail, byContact] = await Promise.all([beforeQuery("email"), beforeQuery("contact_email")]);
+  const before = [...((byEmail.data ?? []) as Before[]), ...((byContact.data ?? []) as Before[])];
+  const alreadyHad = new Set(before.flatMap((v) => v.volunteer_assignments ?? []).map((a) => a.id));
+  const itemsHad = new Set(before.flatMap((v) => v.item_signups ?? []).map((i) => i.id));
 
   const { data: result, error } = await admin.rpc("sign_up_group", {
     p_event_id: eventId,
@@ -223,33 +227,37 @@ async function saveSignup(
 
   const [{ data: event }, { data: assignments }, { data: itemRows }, { data: person }, { data: addedRows }] = await Promise.all([
     admin.from("events").select("slug, name, venue_name, timezone, starts_on, ends_on").eq("id", eventId).single(),
-    admin.from("volunteer_assignments").select("id, shift_id, manage_token").eq("volunteer_id", volunteerId).in("shift_id", shiftIds),
+    shiftIds.length
+      ? admin.from("volunteer_assignments").select("id, shift_id, manage_token").eq("volunteer_id", volunteerId).in("shift_id", shiftIds)
+      : Promise.resolve({ data: [] }),
     items.length
       ? admin
           .from("item_signups")
-          .select("item_id, note, manage_token, station_items(name, stations(name))")
+          .select("id, item_id, note, manage_token, station_items(name, stations(name))")
           .eq("volunteer_id", volunteerId)
           .in("item_id", items.map((p) => p.item))
       : Promise.resolve({ data: [] }),
-    admin.from("volunteers").select("full_name, email, access_token").eq("id", volunteerId).single(),
+    // Every column: contact_email arrives with the 20270212000000 update.
+    admin.from("volunteers").select("*").eq("id", volunteerId).single(),
     addedIds.length
       ? admin.from("volunteers").select("id, full_name, email, volunteer_assignments(id, shift_id)").in("id", addedIds)
       : Promise.resolve({ data: [] }),
   ]);
   const brought = (itemRows ?? []) as unknown as {
+    id: string;
     item_id: string;
     note: string | null;
     manage_token: string;
     station_items: { name: string; stations: { name: string } | null } | null;
   }[];
-  const freshItems = brought.filter((b) => !itemsHad.has(b.item_id));
+  const freshItems = brought.filter((b) => !itemsHad.has(b.id));
   const itemLines: ItemLine[] = freshItems.map((b) => ({
     name: b.station_items?.name ?? "An item",
     station: b.station_items?.stations?.name ?? "",
     note: b.note,
   }));
   const booked = (assignments ?? []) as { id: string; shift_id: string; manage_token: string }[];
-  const fresh = booked.filter((a) => !alreadyHad.has(a.shift_id));
+  const fresh = booked.filter((a) => !alreadyHad.has(a.id));
 
   // Remember this device: it may see and cancel the booker's own shifts. Everyone added gets their own link by email.
   await addToPass({ a: [...fresh.map((a) => a.manage_token), ...freshItems.map((b) => b.manage_token)], e: event?.slug ? [event.slug] : [] });
@@ -301,7 +309,8 @@ async function saveSignup(
       person && event
         ? {
             name: person.full_name,
-            email: person.email,
+            // A teen's own record with a parent's email is reached at that address.
+            email: person.email ?? (person as { contact_email?: string | null }).contact_email ?? booker.email,
             accessToken: person.access_token,
             eventId,
             eventName: event.name,

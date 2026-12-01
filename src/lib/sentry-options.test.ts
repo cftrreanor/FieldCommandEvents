@@ -8,7 +8,11 @@ test("a database error's quoted row is removed, so names never reach Sentry", ()
   const msg =
     'new row for relation "volunteers" violates check constraint "volunteers_age_check" Failing row contains (5b1c, Emma R., null, t, 4).';
   assert.equal(scrubText(msg), 'new row for relation "volunteers" violates check constraint "volunteers_age_check" Failing row contains [removed]');
-  assert.equal(scrubText("Key (event_id, email)=(5b1c, ava@example.com) already exists."), "Key (event_id, email)=[removed]");
+  assert.equal(scrubText("Key (event_id, email)=(5b1c, ava@example.com) already exists."), "Key [removed]");
+  // A key built on an expression has brackets inside its column list: the values still go.
+  assert.equal(scrubText("Key (event_id, lower(full_name))=(5b1c, emma r.) already exists."), "Key [removed]");
+  assert.equal(scrubText('duplicate key value violates unique constraint "x"\nKey (lower((name)::text))=(Ben Ortiz) exists'),
+    'duplicate key value violates unique constraint "x"\nKey [removed]');
   assert.equal(scrubText('invalid input syntax for type uuid: "Ava Lopez"'), "invalid input syntax for type uuid: [removed]");
 });
 

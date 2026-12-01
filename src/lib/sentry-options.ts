@@ -17,9 +17,10 @@ const TOKEN = /(?<=[/=])[A-Za-z0-9_-]{20,}/g;
 
 // Database errors can quote the row or value they refused: "Failing row contains (…, Emma R., …)",
 // "Key (email)=(…) already exists", 'invalid input syntax for type uuid: "…"'. Those values can be anyone's
-// name or note, so everything after the quote is removed. The kind of error, the table, and the column stay.
+// name or note, so everything after the quote is removed. The kind of error and the table stay. A key's column
+// list goes too: it can hold brackets of its own (lower(full_name)) that would otherwise let the values through.
 const ROW_VALUES = /Failing row contains[^\n]*/g;
-const KEY_VALUES = /Key \(([^)\n]*)\)=\([^\n]*/g;
+const KEY_VALUES = /Key \([^\n]*/g;
 const INPUT_VALUES = /(invalid input (?:syntax|value) for (?:type )?[\w ]+): "[^"\n]*"/g;
 // The database's own "details" and "hint" fields (a Supabase error's extra lines) are where those quotes live.
 const DB_DETAIL_KEYS = new Set(["details", "hint"]);
@@ -28,7 +29,7 @@ const DB_DETAIL_KEYS = new Set(["details", "hint"]);
 export function scrubText(text: string) {
   return text
     .replace(ROW_VALUES, "Failing row contains [removed]")
-    .replace(KEY_VALUES, "Key ($1)=[removed]")
+    .replace(KEY_VALUES, "Key [removed]")
     .replace(INPUT_VALUES, "$1: [removed]")
     .replace(EMAIL, "[email]")
     .replace(PHONE, "[phone]");

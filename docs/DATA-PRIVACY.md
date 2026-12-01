@@ -1,6 +1,6 @@
 # Student data privacy: district packet and Texas agreement exhibits
 
-**Draft for attorney review, October 2026; facts brought up to date November 29, 2026.** Facts are taken from the code and database as of
+**Draft for attorney review, October 2026; facts brought up to date December 1, 2026.** Facts are taken from the code and database as of
 this date. Items marked **[confirm]** need a check outside the code (a vendor setting or a
 business decision). Keep this file current: any change to what's collected, who can see it, or
 when it's deleted must be reflected here and on the website's Student data privacy page.
@@ -35,26 +35,51 @@ Row for row the same as the website's Student data privacy page (src/app/student
 
 | Event | About students | About adults |
 |---|---|---|
-| Band contests and group festivals | None, only headcounts | Directors' and assistant directors' names, the head director's email address and phone number, the school's address and contact email, any accessibility or staging needs, and meal orders with an optional note |
-| Volunteers and sign-ups | Volunteers under 18: first name and last initial, and age (to match shifts with a minimum age). Only an adult can sign up a volunteer under 13. A volunteer 13 to 17 who signs up on their own gives a parent or guardian's email address and cell phone instead of their own. An adult signing up someone under 18 can add that volunteer's own email address and phone number, or leave them out. Whoever signs up a volunteer under 18 confirms they're the parent or guardian, or have their permission, and a record of that is kept permanently, as proof of permission | Volunteers' names, email addresses, and phone numbers, shift check-in times, and what they signed up to bring |
+| Band contests and group festivals | None, only headcounts | Directors' and assistant directors' names, the head director's email address and phone number, the school's address and contact email, any accessibility or staging needs, and meal orders with an optional meal note |
+| Volunteers and sign-ups | Volunteers under 18: first name and last initial, and age (to match shifts with a minimum age). See the rules below | Volunteers' names, email addresses, and phone numbers, shift check-in times, and what they signed up to bring |
 | School fairs and fundraisers | None | Booth partners' contact name, email address, and phone number |
 | Visitor registration and check-in | Each child's name, teacher, and grade | Each adult's first and last name, the registering parent's email address and optional phone number, door check-in times and who checked each adult in, and whether a Host asked the door to send an adult to the front office (yes or no, with who set it and when, and no reason) |
 | Parent-teacher conferences | The child's name, the parent's optional note to the teacher, and whether the meeting took place | Up to four parents' names and email addresses, with optional phone numbers, and for phone calls, the number the teacher calls |
-| Meetings | None asked for. Anyone with the link can book, so a student may book for themselves | Up to four people's names and email addresses, with optional phone numbers, an optional note about what to talk about, and for phone calls, the number to call |
+| Meetings | None asked for (anyone with the link can book, so a student may book for themselves) | Up to four people's names and email addresses, with optional phone numbers, an optional note about what to talk about, and for phone calls, the number to call |
 | Organizer, team, and director sign-in accounts | None | Name, email address, optional phone number, and sign-in history |
-| Feedback and requests sent to us | None asked for | Feedback: what you write, the page, your browser, an optional screenshot, and an email address for our reply (when you're signed in, your name and account). Requests from the pilot and pricing forms: name, email address, group name, and what you asked about |
+| Feedback and requests sent to us | None asked for | Feedback: what you write, the page, your browser, an optional screenshot, and an email address for our reply. If you're signed in, your name and account are included. Requests from our website's pilot sign-up and pricing forms: name, email address, group name, and what you asked about |
+
+**Volunteers under 18** (the list under the website's table, word for word):
+
+- Only an adult can sign up a volunteer under 13.
+- Volunteers 13 to 17 who sign up on their own give a parent or guardian's email and cell phone instead of their own.
+- An adult signing up someone under 18 can add that volunteer's own email and phone, or leave them out.
+- Whoever signs up someone under 18 confirms they're the parent or guardian, or have their permission. We keep a record of that permanently, as proof of permission.
 
 We never collect student ID numbers, dates of birth, home addresses, report-card grades or test
 scores, school attendance, or health, discipline, or special education information, and students
-never have accounts. The optional boxes where health could come up (a band's accessibility or staging
-needs and meal note, and a parent's note to a teacher) ask people to leave health details out.
+never have accounts.
 
-**Under 13 (owner, 2026-11-29; 20270212000000_privacy_live_fixes.sql):** when the person filling in
-the volunteer sign-up says they're under 18, they must give their age; under 13, the form stops with
-"A parent or guardian needs to sign you up. Ask them to use this link", shows the page's link to pass
-on, and saves nothing. Someone under 18 can add other people, but not anyone under 13. The database
-refuses both (sign_up_volunteer, sign_up_group), with security tests. An adult adding a child of any
-age from 5 to 17 is unchanged.
+Three optional boxes could invite health details: a band's accessibility or staging needs, a band's
+meal note, and a parent's note to a teacher. Each one asks people to leave health details out.
+
+**Under 13 (owner, 2026-11-29 and 2026-12-01; 20270212000000_privacy_live_fixes.sql):** when the person
+filling in the volunteer sign-up says they're under 18, they must give their age; under 13, the form
+stops with "A parent or guardian needs to sign you up" and "Ask a parent or guardian to open this link,
+sign up, and add you. Your shifts aren't held, so ask soon. Nothing has been sent.", shows the page's
+link to pass on, and saves nothing. Someone under 18 can add other people, but not anyone under 13,
+and must give the age of anyone under 18 they add. The check uses what the form says about the person
+filling it in, never a record that shares their email. The database refuses all of these
+(sign_up_volunteer, sign_up_group), with security tests. An adult can sign up a child of any age from
+5 to 17, with or without a shift for themselves (a parent can sign up just their child); they're the
+contact and confirm permission. The age is self-reported: someone who unticks "I'm under 18" is
+treated as an adult (an honor system the owner accepted, 2026-12-01). Minors can join someone else's
+sign-up without a permission record only when the event's team adds them (the walk-up desk, a
+spreadsheet import).
+
+**A teen who uses a parent's email (20270212000000_privacy_live_fixes.sql):** volunteers are kept one
+per email per event. When someone under 18 signs up with an email that someone else on the event
+already uses (usually their parent), they get their own volunteer record with no email of its own;
+the address is kept on it as contact_email, so their confirmation, reminders, and cancel links go
+there, and their own age decides minimum-age shifts and spots held for adults. The other way round
+(the teen first, then the parent signs up as an adult), the teen's address moves to contact_email and
+the parent gets their own adult record. A permission record is written whenever the form says the
+person is under 18. Both records are volunteers of the event, deleted 10 days after it like any other.
 
 ## Who can see it
 
@@ -84,14 +109,14 @@ automated test.
   Hosts and Co-hosts can clear it at the door too ("Let Ben check in"); the door team can't.
 - **Conference and meeting bookings, notes, and the number to call for phone calls:** only the teacher or organizer who set them up and the Hosts and Co-hosts on their account (20261228000000_reschedule_meetings.sql), who can reschedule or cancel a meeting, and anyone they choose to get booking emails. Meetings share the conference tables (20261222000000_meetings.sql), with no child.
 - **Email notices** (20261230000000_notification_recipients.sql, Event settings → Notifications): the event's Hosts and Co-hosts (is_event_admin) choose who gets booking, registration, and volunteer sign-up emails: the account's Hosts, the event's Co-hosts and Volunteer Leads, and up to five other email addresses. These emails can include a child's name (a conference booking names the child; a volunteer summary names an under-18 volunteer by first name and last initial). When booking emails go to others, the family's privacy note and booking emails say their details go to the people the teacher chose to notify. The same setting can send a daily summary of volunteer sign-ups and cancellations (names and shifts) to the hosts, Volunteer Leads, or addresses they pick. A cancelled sign-up is kept for that summary (the volunteer's name, the shift, and when) in volunteer_dropped_shifts, which only the server can read, and deleted after 7 days. Cancelled items to bring are noted there the same way. A switched shift is noted the same way in volunteer_changes (20270102000000_group_signup.sql), also deleted after 7 days. Each person picks what their summary includes (new bookings, changes, cancellations) in volunteer_digest_prefs; they see only their own choices, and hosts see everyone's on their events.
-- **Feedback** (feedback, 20270103000000_feedback.sql): what someone sends from the Feedback button, the page path (private links replaced by ":link"), their browser type, an optional screenshot (private storage), and, for signed-in people, their name, email, and account; others may give an email for a reply. Only platform admins can read it. The GitHub issue made from it (src/app/feedback-actions.ts) holds the message (its first 70 characters also in the title), the page, the kind of feedback, whether the sender was signed in and their role (Account Host or Co-host), their device and browser type ("iPhone · Safari"), and whether there's a screenshot, never a name, email, or the screenshot itself. The form asks people to leave out screens that show families' or children's details. Feedback is deleted a year after it's sent, the screenshot file first (20270212000000_privacy_live_fixes.sql, src/lib/retention.ts).
+- **Feedback** (feedback, 20270103000000_feedback.sql): what someone sends from the Feedback button, the page path (private links replaced by ":link"), their browser type, an optional screenshot (private storage), and, for signed-in people, their name, email, and account; others may give an email for a reply. Only platform admins can read it. The GitHub issue made from it (src/app/feedback-actions.ts) holds the message (its first 70 characters also in the title), the page, the kind of feedback, whether the sender was signed in and their role (Account Host or Co-host), their device and browser type ("iPhone · Safari"), and whether there's a screenshot, never a name, email, or the screenshot itself. A copy also goes to our team's email. The form asks people to leave out screens that show families' or children's details. The app's copy is deleted a year after it's sent, the screenshot file first (20270212000000_privacy_live_fixes.sql, src/lib/retention.ts); the GitHub issue and the team email are deleted by hand once we've dealt with them (owner decision 2026-12-01: say it honestly rather than automate it).
 - **Requests from the pilot and pricing forms** (pilot_requests, pricing_requests): name, email address, group name, and what they asked about (the pilot form also takes an optional phone number and notes). Only platform admins read them. Deleted a year after they're sent; a pilot request that became an account stays with the account.
-- **Permission records for under-18 volunteers** (minor_consents, 20270102000000_group_signup.sql): when someone signs up a minor, the event's name, the booker's name and email, the minor's first name and last initial, the time with its time zone, and the exact words they confirmed are kept permanently, as proof of permission, even after the account is closed (no link to the account; a trigger refuses every change or delete). Only the event's Hosts, Co-hosts, and Volunteer Leads can read them. A minor's age is kept on their volunteer record to check shifts with a minimum age. **[attorney]** how long this record should be kept (owner decision 2026-11-29: say it plainly now, build the rule after).
+- **Permission records for under-18 volunteers** (minor_consents, 20270102000000_group_signup.sql): when someone signs up a minor, the event's name, the booker's name and email, the minor's first name and last initial, the time with its time zone, and the exact words they confirmed are kept permanently, as proof of permission, even after the account is closed (no link to the account; a trigger refuses every change or delete). Only the event's Hosts and Co-hosts, and its Volunteer Leads until 10 days after it (can_manage_volunteers), can read them. A minor's age is kept on their volunteer record to check shifts with a minimum age. **[attorney]** how long this record should be kept (owner decision 2026-11-29: say it plainly now, build the rule after).
 - **Items to bring (20261231000000_items_to_bring.sql, 20270126000000_item_board_hides_minors.sql):** when an adult volunteer signs up to bring something, the public sign-up page shows their first name and their short note (like "Brownies") next to the item, so others can see what's covered; for volunteers under 18, only the note shows, never a name. The sign-up form says so. Their full name, email, and phone are seen only by the event's hosts and Volunteer Leads. Item sign-ups are deleted with the volunteer, 10 days after the event.
   Other hosts on the same account see how many times are booked, not who booked
   (database update `20261209000000_conference_teacher_only.sql`).
-- **Volunteers' phone numbers:** Hosts, Co-hosts, and Volunteer Leads; Coordinators only on
-  event day.
+- **Volunteers' phone numbers:** Hosts, Co-hosts, and Volunteer Leads. Coordinators see them on
+  event day only.
 - **An organizer's volunteer history** (can_see_volunteer_history, 20270128000200_event_cohosts_fixes.sql): that
   organizer's Hosts and Co-hosts (the account's members), and the Co-hosts and Volunteer Leads of any of its events
   until 10 days after their event. Never other organizers. So a Co-host of one event sees only that event, plus the
@@ -145,9 +170,9 @@ All data is stored in the United States. **[confirm]** the data region chosen fo
 | Supabase | Database, sign-in, and file storage, in the United States | Everything listed above |
 | Vercel | Hosts the website and app, with short-term logs | Requests as they pass through; short-term server logs |
 | Resend | Sends confirmation and reminder emails | Recipients' addresses and each email's content, which can include a child's name in that family's own confirmation, and in the teacher's booking notice (subjects never name the child) |
-| Sentry | Tells us when something breaks. Email addresses, phone numbers, private links, form contents, and the records a database error would quote are removed first | Technical error details. No user info, cookies, headers, or form contents are collected; email addresses and phone numbers are blanked everywhere; the row values a database error quotes ("Failing row contains (…)", "Key (…)=(…)") and a database error's details and hint are removed (scrubEvent, src/lib/sentry-options.ts, with a unit test). A name could still appear in other error text, so the page doesn't promise names are removed. |
+| Sentry | Tells us when something breaks. Email addresses, phone numbers, private links, form contents, and any records quoted in an error message are removed first | Technical error details. No user info, cookies, headers, or form contents are collected; email addresses and phone numbers are blanked everywhere; the row values a database error quotes ("Failing row contains (…)", and everything after "Key (", including the key's column list, which can hold brackets of its own) and a database error's details and hint are removed (scrubEvent, src/lib/sentry-options.ts, with a unit test). A name could still appear in other error text, so the page doesn't promise names are removed. |
 | Cloudflare Turnstile | The "not a robot" check on public forms, using the visitor's IP address and browser signals | The visitor's IP address and browser signals, for that check only |
-| GitHub | Tracks feedback we're working on. It gets what someone wrote, the page, the kind of device, and whether they were signed in, never their name, email address, or screenshot | The feedback issue described under "Who can see it" |
+| GitHub | Tracks feedback we're working on. It gets what someone wrote, the page, the kind of device, and whether they were signed in, with their role, never their name, email address, or screenshot | The feedback issue described under "Who can see it" |
 | Google Maps Platform | Venue address search for organizers, with no personal information | The address text an organizer types |
 
 The "What it does" column is word for word the website's page.
@@ -158,12 +183,13 @@ names, cookies, or IP addresses (site_metrics: the day, page, source, and count)
 ## Cookies and IP addresses
 
 - The only cookies keep people signed in (Supabase's sign-in cookies, and fc_next for where to go after
-  signing in, 1 hour), remember a display setting (fc_contest_info), run the demo (fc_demo), and let a
-  volunteer's phone remember their own sign-ups for up to 6 months (the volunteer pass, 180 days).
-- Your browser also keeps a few small choices on your device (localStorage: closed notices, folded
-  sections, the setup guide), and visit counting keeps a note in that browser tab (sessionStorage) so
-  each visit counts once. These notes aren't sent to us.
-- Your IP address is used for the "not a robot" check (sent to Cloudflare), to limit repeated form sends
+  signing in, 1 hour), remember whether a band director folded away their contest information
+  (fc_contest_info), keep the try-it demo on our website working (fc_demo), and let a volunteer's phone
+  remember their own sign-ups for up to 6 months (the volunteer pass, 180 days).
+- Your browser also keeps a few small choices on your device, like a closed notice or a folded section
+  (localStorage: closed notices, folded sections, the setup guide). Our visitor count keeps a note in
+  that browser tab (sessionStorage) so a visit is only counted once. These notes aren't sent to us.
+- Your IP address is used for the "not a robot" check (sent to Cloudflare), to stop the same form being sent over and over
   (feedback keeps only a scrambled fingerprint; the volunteer quick confirm step keeps it in memory),
   in sign-in security records (Supabase's sign-in audit log), and in short-term hosting logs (Vercel).
   It's never used for ads or tracking.
@@ -192,26 +218,27 @@ Deletion runs automatically every day. Row for row the same as the website's pag
 |---|---|
 | Families' and children's details from visitor registration and check-in, including check-in times and front-office marks, and the visitor check-in report | 30 days after the event |
 | Parent-teacher conference and meeting bookings | 30 days after the conference or meeting, or for weekly hours, 30 days after each meeting, and right away when it's cancelled |
-| Volunteers' details, phone numbers, check-in times, and what they signed up to bring, and volunteers under 18 | 10 days after the event |
+| Volunteers' details, including volunteers under 18: names, ages, email addresses, phone numbers, check-in times, and what they signed up to bring | 10 days after the event |
 | A record of the permission given for each volunteer under 18: the volunteer's first name and last initial, the event, the name and email address of whoever signed them up, when, and the exact words they confirmed | Kept permanently, as proof of permission |
 | Only for organizers with volunteer tracking: adult volunteers' names, email addresses, and how many shifts they signed up for and checked in to (the organizer's volunteer history) | 2 years after their last event, or right away when the organizer removes them |
 | Files shared with an event | 30 days after the event |
 | Booth partners' contact details | 15 months after the event |
-| Band and group directors' contact details, with their notes about accessibility, staging, and meals | 2 years after the event, so a contest can invite them back |
-| Feedback sent to us, including any screenshot | 1 year after it's sent |
-| Requests from the pilot and pricing forms | 1 year after they're sent. A pilot request that became an account stays with the account |
+| Band and group directors' contact details, their accessibility and staging needs, and their meal note | 2 years after the event, so a contest can invite them back |
+| Feedback sent to us, including any screenshot | 1 year after it's sent. The copies in our issue tracker and team email are deleted by hand once we've dealt with them |
+| Requests from our website's pilot sign-up and pricing forms | 1 year after they're sent. A pilot request that became an account stays with the account |
 | Records of the emails we sent | 14 to 180 days after sending |
+| Organizer and team sign-in accounts and their sign-in history | 90 days after the organizer's account is closed |
+| Directors' sign-in accounts | When they ask us to delete them |
+| Totals without names for visitor days: how many families, adults, and children registered, how many adults checked in, and how many were sent to the front office | Kept with the event |
 | A closed account and everything in it, except the permission records for volunteers under 18 | 90 days after it's closed |
 
-Details behind the rows: visitor days keep names-free totals with the event (families, adults, and
-children registered, adults checked in, and adults sent to the front office). Conference bookings
+Details behind the rows: conference bookings
 follow `20261211000000_conference_weekly_hours.sql`. Volunteers' shift totals are kept without names.
 Band meal notes were added to the 2-year clean-up on 2026-11-29 (purge_band_directors in
 20270212000000_privacy_live_fixes.sql, which also clears notes left on registrations cleared before).
 
-Organizer and team sign-in accounts and their sign-in history are kept until the organizer's account
-is closed. Directors' sign-in accounts are kept until they ask us to delete them (no automatic rule
-yet; see Part 3).
+Directors' sign-in accounts have no automatic deletion rule yet (see Part 3); they're deleted when
+they ask.
 
 The Account Host can also delete an event at any time, which removes everything attached to it
 right away (except the permission records for volunteers under 18). Emails and calendar invites already sent (to families, volunteers, directors, and

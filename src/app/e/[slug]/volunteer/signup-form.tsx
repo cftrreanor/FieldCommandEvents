@@ -269,8 +269,12 @@ export function SignupForm({
       setProblem(null);
       return setAgeLeft(true);
     }
-    if (who === BOOKER && mine.length === 0 && pickedItems.size === 0) return setProblem("Pick at least one shift or item above.");
-    if (who === BOOKER && next === "add" && mine.length === 0) return setProblem("Pick a shift for yourself first. Then you can add other people.");
+    // An adult can sign up just the people they add (a parent signing up only their child): no shift for themselves.
+    const nothingForMe = mine.length === 0 && pickedItems.size === 0;
+    if (who === BOOKER && me.minor && next === "add" && mine.length === 0) return setProblem("Pick a shift for yourself first. Then you can add other people.");
+    if (who === BOOKER && nothingForMe && next !== "add" && (me.minor || people.length === 0)) {
+      return setProblem(me.minor ? "Pick at least one shift or item above." : `Pick at least one shift or item above. ${CHILD_ONLY}`);
+    }
     if (who !== BOOKER && shiftsOf(who).length === 0) return setProblem(`Pick at least one shift for ${firstName(who)}.`);
     const overlap = shiftsOf(who).find((id) => clash(id, who));
     if (overlap) {
@@ -430,8 +434,10 @@ export function SignupForm({
         if (n > open || why) flags.set(who, [...(flags.get(who) ?? []), id]);
       }
     }
-    const blocked = flags.size > 0 || !latest;
-    const everyone = 1 + people.length;
+    // The booker counts when they take a shift or bring something; an adult signing up only others is the contact.
+    const meToo = mine.length > 0 || pickedItems.size > 0;
+    const everyone = (meToo ? 1 : 0) + people.length;
+    const blocked = flags.size > 0 || !latest || everyone === 0;
     const payload: SignupPayload = {
       booker: { name: me.name, email: me.email, phone: usesPhoneOnFile ? PHONE_ON_FILE : me.phone, minor: me.minor, age: me.minor && me.age ? Number(me.age) : null },
       shiftIds: mine,
@@ -462,6 +468,7 @@ export function SignupForm({
             </p>
             {p?.email.trim() && <p className="text-sm text-muted">{p.email.trim()}</p>}
           </div>
+          {who === BOOKER && !meToo && <p className="text-sm text-muted">No shift for you. You&apos;re the contact for everyone you add.</p>}
           <ul className="text-sm">
             {shiftsOf(who).map((id) => (
               <li key={id}>
@@ -554,9 +561,11 @@ export function SignupForm({
           <BotCheck />
           <FormMessage error={state.error} />
           <SubmitButton className="w-full text-base" disabled={disabled || blocked || (anyMinor && !consent)} pendingText="Signing everyone up…">
-            {everyone === 1 ? "Confirm sign-up" : `Confirm sign-up for ${everyone} people`}
+            {everyone <= 1 ? "Confirm sign-up" : `Confirm sign-up for ${everyone} people`}
           </SubmitButton>
-          {!latest ? (
+          {everyone === 0 ? (
+            <p className="text-center text-sm text-muted">Pick a shift for yourself, or add someone, to confirm.</p>
+          ) : !latest ? (
             <p className="text-center text-sm text-muted">Checking open spots…</p>
           ) : flags.size > 0 ? (
             <p className="text-center text-sm text-muted">Pick a new shift for anyone flagged above to confirm.</p>
@@ -603,6 +612,7 @@ export function SignupForm({
       onTypePhone={() => setPhoneOnFile(false)}
       tooYoung={bookerTooYoung && ageLeft}
       onAgeLeft={() => setAgeLeft(true)}
+      onAgeFocus={() => setAgeLeft(false)}
       pageLink={pathname}
     />
     {below}
@@ -635,6 +645,7 @@ function BookerStep({
   onTypePhone,
   tooYoung,
   onAgeLeft,
+  onAgeFocus,
   pageLink,
 }: {
   stations: PublicStation[];
@@ -663,6 +674,8 @@ function BookerStep({
   /** They're under 18, said they're under 13, and have left the age box: a parent or guardian signs them up. */
   tooYoung: boolean;
   onAgeLeft: () => void;
+  /** Back in the age box: the message waits until they leave it again. */
+  onAgeFocus: () => void;
   /** This sign-up page's address (no query), for the parent or guardian. */
   pageLink: string;
 }) {
@@ -687,6 +700,7 @@ function BookerStep({
         <div className="space-y-2">
           <p className="text-sm">
             {waiting ? "When sign-up opens, you" : "You"} can sign up yourself and up to {MAX_OTHERS} other people.
+            {!waiting && ` ${CHILD_ONLY}`}
           </p>
           {progress}
         </div>
@@ -851,9 +865,10 @@ function BookerStep({
             <Input value={me.name} onChange={(e) => set({ name: e.target.value })} autoComplete={me.minor ? "off" : "name"} required maxLength={200} />
           </Field>
           {me.minor && (
-            <Field label="How old are you?" hint="Some shifts have a minimum age.">
+            <Field label="How old are you?" hint={tooYoung ? undefined : `Under ${ADULT_SIGNS_UP_UNDER}? A parent or guardian signs you up. Some shifts have a minimum age.`}>
               <div className="w-24">
-                <NumberInput value={me.age} onChange={(e) => set({ age: e.target.value })} onBlur={onAgeLeft} required maxLength={2} />
+                {/* The message shows once they leave the box, not while they type (a "1" on the way to "15"). */}
+                <NumberInput value={me.age} onChange={(e) => set({ age: e.target.value })} onFocus={onAgeFocus} onBlur={onAgeLeft} required maxLength={2} />
               </div>
             </Field>
           )}
@@ -904,6 +919,9 @@ function BookerStep({
   );
 }
 
+/** How a parent signs up only their child (an adult adding people takes no shift themselves). */
+const CHILD_ONLY = "Signing up only your child? Fill in your details below without picking a shift, then choose Save and add another person.";
+
 /** Under 18 and adding someone under 13: only an adult can sign them up. */
 function addedTooYoung(name: string) {
   const first = name.trim().split(/\s+/)[0];
@@ -915,13 +933,13 @@ function addedTooYoung(name: string) {
  * parent or guardian, who signs them up (as an adult adding a child).
  */
 function AskAnAdult({ pageLink }: { pageLink: string }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"no" | "yes" | "failed">("no");
   const link = typeof window === "undefined" ? pageLink : `${window.location.origin}${pageLink}`;
   return (
     <div role="status" className="rounded-lg border border-brand/25 bg-brand-soft p-4">
       <p className="font-semibold">A parent or guardian needs to sign you up</p>
       <p className="mt-1 text-sm leading-6">
-        Volunteers under {ADULT_SIGNS_UP_UNDER} are signed up by an adult. Ask a parent or guardian to use this link. Nothing has been saved.
+        Ask a parent or guardian to open this link, sign up, and add you. Your shifts aren&apos;t held, so ask soon. Nothing has been sent.
       </p>
       <p className="mt-3 break-all rounded-md border border-border bg-surface px-3 py-2 text-sm font-medium">{link}</p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -931,16 +949,20 @@ function AskAnAdult({ pageLink }: { pageLink: string }) {
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(link);
-              setCopied(true);
+              setCopied("yes");
             } catch {
-              setCopied(false);
+              setCopied("failed");
             }
           }}
         >
-          {copied ? "Link copied" : "Copy the link"}
+          {copied === "yes" ? "Link copied" : "Copy the link"}
         </Button>
         <span aria-live="polite" className="text-sm text-muted">
-          {copied ? "Send it to your parent or guardian" : ""}
+          {copied === "yes"
+            ? "Send it to your parent or guardian"
+            : copied === "failed"
+              ? "Couldn't copy. Press and hold the link to copy it, or show this screen to your parent or guardian."
+              : ""}
         </span>
       </div>
     </div>
@@ -1075,7 +1097,7 @@ export function Confirmed({ confirmed: c, pathname }: { confirmed: NonNullable<S
       )}
       {c.people.length > 0 && (
         <div>
-          <p className="text-sm font-semibold">Also signed up</p>
+          <p className="text-sm font-semibold">{c.shifts.length || c.items.length ? "Also signed up" : "Signed up"}</p>
           <ul className="mt-1 divide-y divide-border rounded-lg border border-border">
             {c.people.map((p) => (
               <li key={p.name} className="px-4 py-3">
