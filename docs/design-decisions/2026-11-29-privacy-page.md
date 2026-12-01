@@ -10,3 +10,15 @@ promise followed by the attorney's formal wording. Nothing publishes until the a
 | 2 | Children aged 5 to 17 can sign themselves up (severity 3) | Owner: **change the form now** | Only an adult can sign up a volunteer under 13; enforced in the form and the database, with a security test. The page says so |
 | 3 | How the formal wording shows | Owner: **always open** | All visible, in a tinted box that reads as separate in light and dark; nothing hidden behind a toggle |
 | 4 | Untrue lines on today's live page, and everything else | Owner: **fix now, the rest as recommended** | A small PR now makes today's page true (volunteer history, extra email recipients, our staff, feedback, duplicating, Sentry, IP, cookies, meetings, request forms); feedback is deleted after 1 year; every other finding as the reviewers suggested |
+
+## Light check of the live fixes (2026-12-01)
+
+Reviewers: Software Engineer, UX Content Manager, consultant (screenshots in
+docs/design-reviews/2026-11-29-privacy-live-fixes/). Owner decisions:
+
+| # | Question | Decision | Notes |
+|---|---|---|---|
+| 1 | A parent sent by an under-13 child has to take a shift before adding the child (severity 3) | Owner: **parent can sign up just the child** | An adult can sign up only their child without a shift; the child's message says "Ask a parent or guardian to open this link, sign up, and add you", and the parent is shown how to add a child |
+| 2 | A teen using a parent's email is filed under the parent's adult record (severity 3; older bug) | Owner: **separate record** | The teen gets their own record, contact email the parent's, with age checks and a permission record |
+| 3 | Copies of feedback in the issue tracker and team email aren't deleted automatically | Owner: **say it honestly** | The page says the app copy goes after a year, and the issue-tracker and team-email copies are deleted by hand once dealt with |
+| 4 | Everything else | Owner: **all as recommended** | Including the under-13 check using what the form said (not a row that shares an email); "Your shifts aren't held, so ask soon" |
