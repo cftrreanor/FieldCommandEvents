@@ -244,18 +244,17 @@ async function notify(
     }
   }
   if (who.volunteers) {
-    const { data: vols } = await admin
-      .from("volunteers")
-      .select("email, access_token")
-      .eq("event_id", eventId)
-      .not("email", "is", null);
-    for (const v of vols ?? []) {
+    // Each volunteer with an address: their own, or a teen's own record reached at a parent's email (contact_email,
+    // from the 20270212000000 update, so every column).
+    const { data: vols } = await admin.from("volunteers").select("*").eq("event_id", eventId);
+    type Vol = { email: string | null; contact_email?: string | null; access_token: string };
+    for (const v of ((vols ?? []) as Vol[]).filter((x) => x.email ?? x.contact_email)) {
       const { html, text } = emailLayout({
         heading: volunteer?.heading || heading,
         paragraphs: volunteer?.paragraphs ?? [intro, "It's on your shifts page, along with your times."],
         button: { label: volunteer?.button || "View my shifts", url: manageUrl(origin, v) },
       });
-      await sendEmail({ to: v.email!, subject: volunteer?.subject || `${heading} · ${event.name}`, html, text, eventId });
+      await sendEmail({ to: (v.email ?? v.contact_email)!, subject: volunteer?.subject || `${heading} · ${event.name}`, html, text, eventId });
       await pause();
     }
   }

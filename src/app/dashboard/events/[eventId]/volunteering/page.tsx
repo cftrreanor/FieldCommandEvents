@@ -183,25 +183,29 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
   const newDateHere = [...new Set(places.filter((x) => x.station_id && x.station_id === current?.id).map((x) => placeWords[x.what] ?? "its text"))];
   const currentShifts = current ? shifts.filter((s) => s.station_id === current.id) : [];
   const currentItems = current ? items.filter((i) => i.station_id === current.id) : [];
-  const itemSignups: ItemSignup[] | undefined =
-    current?.signup_kind === "items" && currentItems.length
-      ? (
-          ((
-            await supabase
-              .from("item_signups")
-              .select("id, item_id, note, volunteers(full_name, email, phone)")
-              .in("item_id", currentItems.map((i) => i.id))
-              .order("created_at")
-          ).data ?? []) as unknown as { id: string; item_id: string; note: string | null; volunteers: { full_name: string; email: string | null; phone: string | null } | null }[]
-        ).map((r) => ({
-          id: r.id,
-          item_id: r.item_id,
-          note: r.note,
-          volunteer_name: r.volunteers?.full_name ?? "A volunteer",
-          email: r.volunteers?.email ?? null,
-          phone: r.volunteers?.phone ?? null,
-        }))
-      : undefined;
+  // Who's bringing what, with the address each is reached at: their own, or a teen's own record reached at a parent's
+  // email (contact_email, from the 20270212000000 update; before it, read without).
+  type ItemRow = { id: string; item_id: string; note: string | null; volunteers: { full_name: string; email: string | null; contact_email?: string | null; phone: string | null } | null };
+  const loadItemSignups = async (withContact: boolean) =>
+    supabase
+      .from("item_signups")
+      .select(`id, item_id, note, volunteers(full_name, email, ${withContact ? "contact_email, " : ""}phone)`)
+      .in("item_id", currentItems.map((i) => i.id))
+      .order("created_at");
+  let itemRows: ItemRow[] | null = null;
+  if (current?.signup_kind === "items" && currentItems.length) {
+    let res = await loadItemSignups(true);
+    if (isSchemaError(res.error)) res = await loadItemSignups(false);
+    itemRows = (res.data ?? []) as unknown as ItemRow[];
+  }
+  const itemSignups: ItemSignup[] | undefined = itemRows?.map((r) => ({
+    id: r.id,
+    item_id: r.item_id,
+    note: r.note,
+    volunteer_name: r.volunteers?.full_name ?? "A volunteer",
+    email: r.volunteers?.email ?? r.volunteers?.contact_email ?? null,
+    phone: r.volunteers?.phone ?? null,
+  }));
   // Who's signed up, for organizers and the sign-up's own leads.
   const roster =
     current && current.signup_kind !== "items"

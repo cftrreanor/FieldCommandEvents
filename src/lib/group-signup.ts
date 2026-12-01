@@ -41,12 +41,31 @@ export function shiftsOverlap(a: { startsAt: string; endsAt: string }, b: { star
   return Date.parse(a.startsAt) < Date.parse(b.endsAt) && Date.parse(b.startsAt) < Date.parse(a.endsAt);
 }
 
-/** "You + 2 others · 4 spots left", or "You + 6 others · Group full". */
-export function groupProgress(others: number) {
-  const who = others === 0 ? "Just you" : `You + ${others} other${others === 1 ? "" : "s"}`;
+/**
+ * The group's count while adding people: "You + 2 others · room for 4 more". `withMe` false: the booker takes no shift
+ * (a parent signing up only their child), so only the people added count: "1 person added · room for 5 more".
+ */
+export function groupProgress(others: number, withMe = true) {
+  const who = withMe
+    ? others === 0
+      ? "Just you"
+      : `You + ${others} other${others === 1 ? "" : "s"}`
+    : `${others} ${others === 1 ? "person" : "people"} added`;
   const left = MAX_OTHERS - others;
-  return `${who} · ${left <= 0 ? "Group full" : `${left} spot${left === 1 ? "" : "s"} left`}`;
+  return `${who} · ${left <= 0 ? "that's the most for one sign-up" : `room for ${left} more`}`;
 }
+
+/** "Maya", "Maya and Sam", "Maya, Sam, and Ava": first names, with the Oxford comma. */
+export function firstNames(names: string[]) {
+  const firsts = names.map((n) => n.trim().split(/\s+/)[0]);
+  return firsts.length <= 2 ? firsts.join(" and ") : `${firsts.slice(0, -1).join(", ")}, and ${firsts.at(-1)}`;
+}
+
+/**
+ * Who sees a volunteer's phone number, on every sign-up form: Hosts, Co-hosts, and Volunteer Leads any time, and
+ * Coordinators on event day only (station_roster).
+ */
+export const PHONE_SEEN_BY = "Only the people running this event see it. Helpers on the day see it only on event day.";
 
 /**
  * Sent as the booker's phone when the form uses the number this device's earlier sign-up gave ("Phone ending 0142"):

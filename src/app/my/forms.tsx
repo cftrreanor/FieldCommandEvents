@@ -7,9 +7,13 @@ import { Field, Input, Select } from "@/components/ui";
 import type { ActionState } from "@/lib/action-state";
 import { emailMyLink, forgetThisDevice } from "./actions";
 
-export function CancelShiftButton({ action, label }: { action: () => Promise<ActionState>; label: string }) {
+/** `whose`: the first name of someone this person signed up ("Maya"), for a shift that isn't their own. */
+export function CancelShiftButton({ action, label, whose }: { action: () => Promise<ActionState>; label: string; whose?: string }) {
   return (
-    <ActionForm action={action} confirmMessage={`Cancel your ${label} shift? Your spot will open up for someone else.`}>
+    <ActionForm
+      action={action}
+      confirmMessage={whose ? `Cancel ${whose}'s ${label} shift? The spot will open up for someone else.` : `Cancel your ${label} shift? Your spot will open up for someone else.`}
+    >
       <SubmitButton variant="ghost" pendingText="Cancelling…" className="min-h-9 px-2 text-sm">
         Cancel this shift
       </SubmitButton>

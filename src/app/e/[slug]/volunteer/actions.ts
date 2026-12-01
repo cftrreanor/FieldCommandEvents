@@ -194,11 +194,17 @@ async function saveSignup(
   // Sign-ups this email already had: the confirmation screen must not hand this browser control over signups someone
   // else may have made. Every record the email reaches counts (a teen who used a parent's email has their own record,
   // reached at that address through contact_email, which arrives with 20270212000000_privacy_live_fixes.sql).
-  type Before = { volunteer_assignments: { id: string }[]; item_signups?: { id: string }[] };
+  // People this email signed up before with no email of their own count too: only shifts this sign-up adds for them
+  // join this device's pass.
+  type Before = { id: string; volunteer_assignments: { id: string }[]; item_signups?: { id: string }[] };
   const beforeQuery = (column: "email" | "contact_email") =>
-    admin.from("volunteers").select("volunteer_assignments(id), item_signups(id)").eq("event_id", eventId).eq(column, booker.email);
+    admin.from("volunteers").select("id, volunteer_assignments(id), item_signups(id)").eq("event_id", eventId).eq(column, booker.email);
   const [byEmail, byContact] = await Promise.all([beforeQuery("email"), beforeQuery("contact_email")]);
-  const before = [...((byEmail.data ?? []) as Before[]), ...((byContact.data ?? []) as Before[])];
+  const mineBefore = [...((byEmail.data ?? []) as Before[]), ...((byContact.data ?? []) as Before[])];
+  const { data: addedBefore } = mineBefore.length
+    ? await admin.from("volunteers").select("id, volunteer_assignments(id)").in("contact_id", mineBefore.map((v) => v.id)).is("email", null)
+    : { data: [] };
+  const before = [...mineBefore, ...((addedBefore ?? []) as Before[])];
   const alreadyHad = new Set(before.flatMap((v) => v.volunteer_assignments ?? []).map((a) => a.id));
   const itemsHad = new Set(before.flatMap((v) => v.item_signups ?? []).map((i) => i.id));
 
@@ -240,7 +246,7 @@ async function saveSignup(
     // Every column: contact_email arrives with the 20270212000000 update.
     admin.from("volunteers").select("*").eq("id", volunteerId).single(),
     addedIds.length
-      ? admin.from("volunteers").select("id, full_name, email, volunteer_assignments(id, shift_id)").in("id", addedIds)
+      ? admin.from("volunteers").select("id, full_name, email, volunteer_assignments(id, shift_id, manage_token)").in("id", addedIds)
       : Promise.resolve({ data: [] }),
   ]);
   const brought = (itemRows ?? []) as unknown as {
@@ -259,8 +265,20 @@ async function saveSignup(
   const booked = (assignments ?? []) as { id: string; shift_id: string; manage_token: string }[];
   const fresh = booked.filter((a) => !alreadyHad.has(a.id));
 
-  // Remember this device: it may see and cancel the booker's own shifts. Everyone added gets their own link by email.
-  await addToPass({ a: [...fresh.map((a) => a.manage_token), ...freshItems.map((b) => b.manage_token)], e: event?.slug ? [event.slug] : [] });
+  // Remember this device: it may see and cancel the booker's own shifts, and this sign-up's shifts for anyone added
+  // with no email of their own (a parent signing up their child). Everyone added with an email gets their own link.
+  type Added = { id: string; full_name: string; email: string | null; volunteer_assignments: { id: string; shift_id: string; manage_token: string }[] };
+  const added = ((addedRows ?? []) as Added[]).sort((a, b) => addedIds.indexOf(a.id) - addedIds.indexOf(b.id));
+  const theirTokens = added
+    .filter((p) => !p.email)
+    .flatMap((p) => {
+      const wanted = new Set(people[addedIds.indexOf(p.id)]?.shiftIds ?? []);
+      return p.volunteer_assignments.filter((a) => wanted.has(a.shift_id) && !alreadyHad.has(a.id)).map((a) => a.manage_token);
+    });
+  await addToPass({
+    a: [...fresh.map((a) => a.manage_token), ...freshItems.map((b) => b.manage_token), ...theirTokens],
+    e: event?.slug ? [event.slug] : [],
+  });
 
   const origin = await getOrigin();
   const tz = event?.timezone ?? "America/Chicago";
@@ -271,8 +289,6 @@ async function saveSignup(
       .join(" · ");
 
   // Everyone added, with only the shifts this sign-up gave them (someone already on the list keeps their others).
-  type Added = { id: string; full_name: string; email: string | null; volunteer_assignments: { id: string; shift_id: string }[] };
-  const added = ((addedRows ?? []) as Added[]).sort((a, b) => addedIds.indexOf(a.id) - addedIds.indexOf(b.id));
   const theirEntries = new Map<string, CalendarEntry[]>();
   const theirLines: GroupConfirmation[] = [];
   const addedEntries = await loadCalendarEntriesAll(
@@ -291,7 +307,7 @@ async function saveSignup(
       emailed: p.email,
     });
   }
-  const groupLines: GroupLine[] = theirLines.map((l) => ({ name: l.name, shifts: l.shifts }));
+  const groupLines: GroupLine[] = theirLines.map((l) => ({ name: l.name, shifts: l.shifts, emailed: Boolean(l.emailed) }));
 
   const entries = await loadCalendarEntries(booked.map((a) => a.id));
   // The email goes to the inbox owner, so it covers every selected shift. Only
@@ -425,12 +441,15 @@ function deviceKey(pass: { v: string[]; a: string[] }, ip: string) {
 /** Shifts booked under one email in the last ten minutes, everywhere (the limit that survives restarts). */
 async function recentBookings(email: string) {
   const since = new Date(Date.now() - CONFIRM_WINDOW_MS).toISOString();
-  const { data } = await createAdminClient()
-    .from("volunteers")
-    .select("volunteer_assignments!inner(id)")
-    .eq("email", email)
-    .gte("volunteer_assignments.created_at", since);
-  return ((data ?? []) as { volunteer_assignments: unknown[] }[]).reduce((n, v) => n + (v.volunteer_assignments?.length ?? 0), 0);
+  // Every record the email reaches: its own, and a teen's own record reached at it (contact_email, from the
+  // 20270212000000 update; before it, that lookup finds nothing).
+  const bookedBy = (column: "email" | "contact_email") =>
+    createAdminClient().from("volunteers").select("volunteer_assignments!inner(id)").eq(column, email).gte("volunteer_assignments.created_at", since);
+  const [own, reached] = await Promise.all([bookedBy("email"), bookedBy("contact_email")]);
+  return [...((own.data ?? []) as { volunteer_assignments: unknown[] }[]), ...((reached.data ?? []) as { volunteer_assignments: unknown[] }[])].reduce(
+    (n, v) => n + (v.volunteer_assignments?.length ?? 0),
+    0,
+  );
 }
 
 /** Sign-ups on one shift in the last ten minutes (survives restarts too). */

@@ -14,7 +14,10 @@
 --     links reach that address, and shift ages, holds for adults, and the permission record use the teen's own
 --     age. The other way round (teen first, then the parent signs up as an adult), the teen's address moves to
 --     contact_email and the parent gets their own adult record. Everything stays on the volunteer's row, so the
---     10-day deletion removes it as before.
+--     10-day deletion removes it as before. A teen signing up again without ticking "I'm under 18" is refused
+--     rather than made into an adult record, and two sign-ups with one email wait for each other.
+--   * A parent who signs up only their child can see, switch, and cancel the child's shifts with their own link
+--     (pass_reaches: someone they signed up with no email of their own), and gets the child's reminder.
 --   * Minors can't be added through the companions path without a parent's permission record: only the event's
 --     team (the walk-up desk and spreadsheet imports) adds them that way.
 --   * Feedback is deleted a year after it's sent. feedback_screenshots_due() lists year-old feedback that has a
@@ -54,6 +57,8 @@ declare
   owner public.volunteers;
   v     public.volunteers;
 begin
+  -- Two sign-ups with the same email at once would both see no record and both make one: one waits for the other.
+  perform pg_advisory_xact_lock(hashtext(p_event_id::text || em));
   select * into owner from volunteers where event_id = p_event_id and email = em;
 
   if coalesce(p_minor, false) and owner.id is not null and not (owner.minor and lower(owner.full_name) = lower(nm)) then
@@ -69,6 +74,17 @@ begin
       update volunteers set age = p_age where id = v.id returning * into v;
     end if;
     return v;
+  end if;
+
+  -- A teen signing up again who forgot to tick "I'm under 18" isn't made into an adult record: the name they give
+  -- matches the under-18 record already reached at this address.
+  if not coalesce(p_minor, false) and owner.id is not null and (
+       (owner.minor and lower(public.minor_name(p_full_name)) = lower(owner.full_name))
+       or (not owner.minor and lower(trim(p_full_name)) <> lower(owner.full_name)
+           and exists (select 1 from volunteers t
+                        where t.event_id = p_event_id and t.email is null and t.contact_email = em and t.minor
+                          and lower(t.full_name) = lower(public.minor_name(p_full_name))))) then
+    raise exception 'You signed up before as under 18 with this email. Tick I''m under 18 to sign up again.' using errcode = 'P0001';
   end if;
 
   if not coalesce(p_minor, false) and owner.id is not null and owner.minor then
@@ -456,6 +472,174 @@ end;
 $$;
 revoke execute on function public.station_roster(uuid) from public, anon;
 grant execute on function public.station_roster(uuid) to authenticated;
+
+-- A parent who signs up only their child (or anyone they add with no email of their own) sees, switches, and cancels
+-- that person's shifts with their own link: the volunteer's own link, or the link of whoever signed them up when they
+-- have no email of their own.
+create or replace function public.pass_reaches(p_volunteer_id uuid, p_volunteer_tokens uuid[])
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select exists (
+    select 1 from volunteers v
+      left join volunteers c on c.id = v.contact_id
+     where v.id = p_volunteer_id
+       and (v.access_token = any (coalesce(p_volunteer_tokens, '{}'))
+            or (v.email is null and v.contact_email is null and c.access_token = any (coalesce(p_volunteer_tokens, '{}'))))
+  );
+$$;
+revoke execute on function public.pass_reaches(uuid, uuid[]) from public, anon, authenticated;
+grant execute on function public.pass_reaches(uuid, uuid[]) to service_role;
+
+-- The shifts a link or device holds, each with whose it is (for_someone: a person signed up by the link's owner, who
+-- has no email of their own) and the address it's reached at. New columns, so the function is made again.
+drop function if exists public.pass_agenda(uuid[], uuid[]);
+create function public.pass_agenda(p_volunteer_tokens uuid[], p_assignment_tokens uuid[])
+returns table (
+  assignment_id     uuid,
+  manage_token      uuid,
+  event_id          uuid,
+  event_name        text,
+  timezone          text,
+  venue_name        text,
+  venue_address     text,
+  station_name      text,
+  station_location  text,
+  instructions      text,
+  shift_title       text,
+  shift_description text,
+  starts_at         timestamptz,
+  ends_at           timestamptz,
+  lead_name         text,
+  lead_phone        text,
+  lead_email        text,
+  checked_in_at     timestamptz,
+  volunteer_email   text,
+  volunteer_name    text,
+  for_someone       boolean
+)
+language sql stable security definer set search_path = public
+as $$
+  select va.id, va.manage_token, e.id, e.name, e.timezone, e.venue_name, e.venue_address,
+         st.name, st.location, st.instructions, s.title, s.description, s.starts_at, s.ends_at,
+         p.full_name, p.phone, p.email::text, va.checked_in_at,
+         coalesce(v.email, v.contact_email, c.email, c.contact_email)::text,
+         v.full_name,
+         v.email is null and v.contact_email is null and v.contact_id is not null
+    from volunteer_assignments va
+    join volunteers v on v.id = va.volunteer_id
+    left join volunteers c on c.id = v.contact_id
+    join shifts s on s.id = va.shift_id
+    join stations st on st.id = s.station_id
+    join events e on e.id = v.event_id
+    left join profiles p on p.id = st.lead_user_id
+   where (public.pass_reaches(v.id, p_volunteer_tokens)
+          or va.manage_token = any (coalesce(p_assignment_tokens, '{}')))
+     and s.ends_at > now() - interval '7 days'
+   order by s.starts_at;
+$$;
+revoke execute on function public.pass_agenda(uuid[], uuid[]) from public, anon, authenticated;
+grant execute on function public.pass_agenda(uuid[], uuid[]) to service_role;
+
+create or replace function public.cancel_with_pass(
+  p_assignment_id uuid, p_volunteer_tokens uuid[], p_assignment_tokens uuid[]
+)
+returns boolean
+language plpgsql security definer set search_path = public
+as $$
+declare
+  a record;
+begin
+  select va.id, va.shift_id into a
+    from volunteer_assignments va
+    join volunteers v on v.id = va.volunteer_id
+   where va.id = p_assignment_id
+     and (public.pass_reaches(v.id, p_volunteer_tokens)
+          or va.manage_token = any (coalesce(p_assignment_tokens, '{}')));
+  if a.id is null then
+    return false;
+  end if;
+  perform 1 from shifts where id = a.shift_id for update;
+  delete from volunteer_assignments where id = a.id;
+  update shifts set registered_count = registered_count - 1 where id = a.shift_id;
+  return true;
+end;
+$$;
+revoke execute on function public.cancel_with_pass(uuid, uuid[], uuid[]) from public, anon, authenticated;
+grant execute on function public.cancel_with_pass(uuid, uuid[], uuid[]) to service_role;
+
+create or replace function public.swap_shift_with_pass(
+  p_assignment_id uuid, p_new_shift_id uuid, p_volunteer_tokens uuid[], p_assignment_tokens uuid[]
+)
+returns boolean
+language plpgsql security definer set search_path = public
+as $$
+declare
+  a       record;
+  ev      public.events;
+  sh      public.shifts;
+  why     text;
+begin
+  select va.id, va.shift_id, va.volunteer_id, v.full_name, v.minor, v.age, s.event_id into a
+    from volunteer_assignments va
+    join volunteers v on v.id = va.volunteer_id
+    join shifts s on s.id = va.shift_id
+   where va.id = p_assignment_id
+     and (public.pass_reaches(v.id, p_volunteer_tokens)
+          or va.manage_token = any (coalesce(p_assignment_tokens, '{}')));
+  if a.id is null then
+    return false;
+  end if;
+  if a.shift_id = p_new_shift_id then
+    return true;
+  end if;
+  select * into ev from events where id = a.event_id;
+  if not public.volunteer_signup_is_open(ev) then
+    if public.volunteer_signup_opens_later(ev) then
+      raise exception 'Volunteer sign-up opens %, so shifts can''t be switched until then.', public.volunteer_signup_day(ev.volunteer_signup_opens_on)
+        using errcode = 'P0001';
+    end if;
+    raise exception 'Volunteer signup is closed, so shifts can''t be switched. Contact the organizers.' using errcode = 'P0001';
+  end if;
+
+  -- Lock both shifts in a fixed order, like book_group.
+  perform 1 from shifts where id in (a.shift_id, p_new_shift_id) order by id for update;
+  select * into sh from shifts where id = p_new_shift_id and event_id = a.event_id;
+  if sh.id is null then
+    raise exception 'That shift isn''t part of this event.' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from volunteer_assignments where shift_id = sh.id and volunteer_id = a.volunteer_id) then
+    raise exception 'You''re already signed up for "%".', sh.title using errcode = 'P0001';
+  end if;
+  if sh.registered_count >= sh.max_capacity then
+    raise exception 'Sorry, "%" just filled up. Please pick another shift.', sh.title using errcode = 'P0002';
+  end if;
+  why := public.shift_ineligible(sh.id, a.minor, a.age);
+  if why is not null then
+    raise exception '"%" is %.', sh.title, lower(why) using errcode = 'P0005';
+  end if;
+  if a.minor and sh.max_capacity - sh.registered_count <= public.adults_still_needed(sh.id) then
+    raise exception 'The spots left in "%" are for adults (18+).', sh.title using errcode = 'P0005';
+  end if;
+  if exists (
+    select 1 from volunteer_assignments x
+    join shifts s2 on s2.id = x.shift_id
+    where x.volunteer_id = a.volunteer_id and x.id <> a.id
+      and tstzrange(s2.starts_at, s2.ends_at) && tstzrange(sh.starts_at, sh.ends_at)
+  ) then
+    raise exception '"%" overlaps with another shift you signed up for.', sh.title using errcode = 'P0003';
+  end if;
+
+  update volunteer_assignments set shift_id = sh.id, checked_in_at = null, checked_in_by = null where id = a.id;
+  update shifts set registered_count = registered_count - 1 where id = a.shift_id;
+  update shifts set registered_count = registered_count + 1 where id = sh.id;
+  insert into volunteer_changes (event_id, volunteer_id, full_name, from_shift_id, to_shift_id)
+  values (a.event_id, a.volunteer_id, a.full_name, a.shift_id, sh.id);
+  return true;
+end;
+$$;
+revoke execute on function public.swap_shift_with_pass(uuid, uuid, uuid[], uuid[]) from public, anon, authenticated;
+grant execute on function public.swap_shift_with_pass(uuid, uuid, uuid[], uuid[]) to service_role;
 
 -- 2. Feedback, deleted after a year -----------------------------------------------------------------------------
 create or replace function public.feedback_screenshots_due(p_limit int default 1000)

@@ -1,0 +1,11 @@
+Subject: You signed up Riley: Spring Potluck
+To: dana.example@example.com
+
+You signed up Riley for Spring Potluck
+
+Thanks, Dana. Here's who you signed up.
+We'll send you their reminder the day before, and you can view or cancel their shifts with the button below.
+
+- Riley E.: Setup crew: 3:00 PM – 4:00 PM CST
+
+View or cancel their shifts: http://localhost:3100/pass/[private link]

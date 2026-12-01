@@ -11,6 +11,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { Card, Field, FormMessage, Input } from "@/components/ui";
 import type { ConfirmState } from "./actions";
 import { SignedUpContext } from "./more-ways-block";
+import { PHONE_SEEN_BY } from "@/lib/group-signup";
 import { Confirmed, confirmFinePrint } from "./signup-form";
 
 export type ConfirmShift = { id: string; job: string; when: string; clock: string; spotsLeft: number; startsAt: string };
@@ -167,7 +168,7 @@ export function ConfirmStep({
                     </Field>
                   )}
                   {needs.phone && (
-                    <Field label="Cell phone" hint="Only the people running this event see it, and only on event day.">
+                    <Field label="Cell phone" hint={PHONE_SEEN_BY}>
                       <Input name="phone" type="tel" inputMode="tel" autoComplete="tel" required />
                     </Field>
                   )}

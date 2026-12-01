@@ -103,9 +103,12 @@ async function whoBookedThem(assignmentId: string) {
     .maybeSingle();
   const v = a?.volunteers as unknown as { id: string; full_name: string; contact_id: string | null; events: { id: string; name: string } | null } | null;
   if (!a || !v?.contact_id || !v.events) return null;
-  const { data: booker } = await admin.from("volunteers").select("full_name, email").eq("id", v.contact_id).maybeSingle();
-  if (!booker?.email) return null;
-  return { shiftId: a.shift_id as string, who: v.full_name, booker: { name: booker.full_name, email: booker.email }, event: v.events };
+  // Every column: a booker who's a teen using a parent's email is reached at contact_email (the 20270212000000 update).
+  const { data: row } = await admin.from("volunteers").select("*").eq("id", v.contact_id).maybeSingle();
+  const booker = row as { full_name: string; email: string | null; contact_email?: string | null } | null;
+  const to = booker?.email ?? booker?.contact_email;
+  if (!booker || !to) return null;
+  return { shiftId: a.shift_id as string, who: v.full_name, booker: { name: booker.full_name, email: to }, event: v.events };
 }
 
 /** "Concessions, 6:00 PM – 8:00 PM CDT" */
