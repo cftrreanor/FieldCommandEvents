@@ -14,7 +14,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     .select("id")
     .eq("manage_token", token)
     .maybeSingle();
-  const [entry] = data ? await loadCalendarEntries([data.id]) : [];
+  // Everyone, emails or not: a parent's link to their child's shift (the child has no email of their own) works too.
+  const [entry] = data ? await loadCalendarEntries([data.id], false, true) : [];
   if (!entry) return new Response("This shift is no longer on the schedule.", { status: 404 });
 
   // PUBLISH: a plain "add this event". The same UID as the emailed invite means

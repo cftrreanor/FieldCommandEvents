@@ -209,19 +209,68 @@ async function runDailyJob() {
     if (dueError && !isSchemaError(dueError)) console.error("Daily job: volunteer lookup failed", dueError);
     const everyone = await loadCalendarEntries((due ?? []).map((a) => a.id), false, true);
     const entries = everyone.filter((e) => e.volunteer_email);
+
+    // People with no email of their own who someone signed up on the sign-up page (a parent signing up their child):
+    // their shifts go to that person, one email for everyone they signed up. People the event's team added with
+    // someone (the walk-up desk, a spreadsheet import; added_on_form false) don't reach that person's inbox.
+    const noEmail = everyone.filter((e) => !e.volunteer_email);
+    type Contact = { id: string; full_name: string; email: string | null; contact_email?: string | null; access_token: string };
+    const theirs = new Map<string, { contact: Contact; list: typeof everyone }>();
+    if (noEmail.length) {
+      // volunteers(*): added_on_form arrives with the 20270212000000 update (before it, no one is reached this way).
+      const { data: links } = await admin
+        .from("volunteer_assignments")
+        .select("id, volunteers(*)")
+        .in("id", noEmail.map((e) => e.assignment_id));
+      const contactOf = new Map(
+        ((links ?? []) as unknown as { id: string; volunteers: { contact_id: string | null; added_on_form?: boolean } | null }[]).map((l) => [
+          l.id,
+          l.volunteers?.added_on_form ? (l.volunteers.contact_id ?? null) : null,
+        ]),
+      );
+      const contactIds = [...new Set([...contactOf.values()].filter((id): id is string => Boolean(id)))];
+      // Every column: contact_email (a teen's own record, reached at a parent's email) arrives with the 20270212000000 update.
+      const { data: contacts } = contactIds.length ? await admin.from("volunteers").select("*").in("id", contactIds) : { data: [] };
+      for (const c of (contacts ?? []) as Contact[]) {
+        const list = noEmail.filter((e) => contactOf.get(e.assignment_id) === c.id).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+        if (list.length && (c.email ?? c.contact_email)) theirs.set(c.access_token, { contact: c, list });
+      }
+    }
+
     const byPerson = new Map<string, typeof entries>();
     for (const e of entries) {
       // One reminder per volunteer record: a teen who used a parent's email gets their own, greeted by name.
       const key = e.access_token;
       byPerson.set(key, [...(byPerson.get(key) ?? []), e]);
     }
-    for (const list of byPerson.values()) {
+    for (const [key, list] of byPerson) {
+      // Someone volunteering tomorrow who also signed up a child: one email with both.
+      const folded = theirs.get(key)?.list ?? [];
+      theirs.delete(key);
+      if (Date.now() - started > 270_000) {
+        volunteersUnsent += list.length + folded.length;
+        continue;
+      }
+      list.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+      if (await sendShiftReminder(list, list[0].timezone, origin, folded)) {
+        await admin
+          .from("volunteer_assignments")
+          .update({ reminded_at: new Date().toISOString() })
+          .in("id", [...list, ...folded].map((e) => e.assignment_id));
+        volunteersReminded++;
+      } else {
+        volunteersUnsent++;
+      }
+      await pause();
+    }
+    // Everyone else's children: their own email to the person who signed them up.
+    for (const { contact: c, list } of theirs.values()) {
       if (Date.now() - started > 270_000) {
         volunteersUnsent += list.length;
         continue;
       }
-      list.sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-      if (await sendShiftReminder(list, list[0].timezone, origin)) {
+      const to = (c.email ?? c.contact_email)!;
+      if (await sendContactReminder({ name: c.full_name, email: to, accessToken: c.access_token }, list, list[0].timezone, origin)) {
         await admin
           .from("volunteer_assignments")
           .update({ reminded_at: new Date().toISOString() })
@@ -231,41 +280,6 @@ async function runDailyJob() {
         volunteersUnsent++;
       }
       await pause();
-    }
-    // People with no email of their own who someone else signed up (a parent signing up their child): their shifts
-    // go to that person, one email for everyone they signed up.
-    const noEmail = everyone.filter((e) => !e.volunteer_email);
-    if (noEmail.length) {
-      const { data: links } = await admin
-        .from("volunteer_assignments")
-        .select("id, volunteers(contact_id)")
-        .in("id", noEmail.map((e) => e.assignment_id));
-      const contactOf = new Map(
-        ((links ?? []) as unknown as { id: string; volunteers: { contact_id: string | null } | null }[]).map((l) => [l.id, l.volunteers?.contact_id ?? null]),
-      );
-      const contactIds = [...new Set([...contactOf.values()].filter((id): id is string => Boolean(id)))];
-      // Every column: contact_email (a teen's own record, reached at a parent's email) arrives with the 20270212000000 update.
-      const { data: contacts } = contactIds.length ? await admin.from("volunteers").select("*").in("id", contactIds) : { data: [] };
-      type Contact = { id: string; full_name: string; email: string | null; contact_email?: string | null; access_token: string };
-      for (const c of (contacts ?? []) as Contact[]) {
-        const list = noEmail.filter((e) => contactOf.get(e.assignment_id) === c.id).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-        const to = c.email ?? c.contact_email;
-        if (!list.length || !to) continue;
-        if (Date.now() - started > 270_000) {
-          volunteersUnsent += list.length;
-          continue;
-        }
-        if (await sendContactReminder({ name: c.full_name, email: to, accessToken: c.access_token }, list, list[0].timezone, origin)) {
-          await admin
-            .from("volunteer_assignments")
-            .update({ reminded_at: new Date().toISOString() })
-            .in("id", list.map((e) => e.assignment_id));
-          volunteersReminded++;
-        } else {
-          volunteersUnsent++;
-        }
-        await pause();
-      }
     }
   }
   if (volunteersUnsent) console.error(`Daily job: ${volunteersUnsent} volunteer reminder(s) not sent`);

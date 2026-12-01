@@ -14,7 +14,9 @@ export function CancelShiftButton({ action, label, whose }: { action: () => Prom
       action={action}
       confirmMessage={whose ? `Cancel ${whose}'s ${label} shift? The spot will open up for someone else.` : `Cancel your ${label} shift? Your spot will open up for someone else.`}
     >
-      <SubmitButton variant="ghost" pendingText="Cancelling…" className="min-h-9 px-2 text-sm">
+      {/* Quieter than "Switch to another time" in both themes: lighter words, underlined, never a filled button. Dark mode
+          has no grey text (muted is white there), so it takes the link color at a normal weight instead of white. */}
+      <SubmitButton variant="ghost" pendingText="Canceling…" className="min-h-11 px-0 text-sm font-normal underline underline-offset-4 dark:text-brand">
         Cancel this shift
       </SubmitButton>
     </ActionForm>
@@ -24,7 +26,7 @@ export function CancelShiftButton({ action, label, whose }: { action: () => Prom
 export function CancelItemButton({ action, label }: { action: () => Promise<ActionState>; label: string }) {
   return (
     <ActionForm action={action} confirmMessage={`Cancel bringing ${label}? Someone else can sign up for it.`}>
-      <SubmitButton variant="ghost" pendingText="Cancelling…" className="min-h-9 px-2 text-sm">
+      <SubmitButton variant="ghost" pendingText="Canceling…" className="min-h-9 px-2 text-sm">
         Cancel
       </SubmitButton>
     </ActionForm>
@@ -61,15 +63,17 @@ export function SwitchShiftForm({
   action,
   options,
   open: startOpen = false,
+  className = "",
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   options: { id: string; label: string }[];
   /** Open already (they came from "Change my sign-up" in their email). */
   open?: boolean;
+  className?: string;
 }) {
   return (
-    <details className="group mt-2" open={startOpen}>
-      <summary className="inline-flex min-h-9 cursor-pointer items-center text-sm font-medium text-brand underline-offset-4 hover:underline">
+    <details className={`group ${className}`} open={startOpen}>
+      <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-brand underline-offset-4 hover:underline">
         Switch to another time
       </summary>
       <ActionForm action={action} className="mt-2 flex flex-wrap items-end gap-2" resetOnSuccess={false}>

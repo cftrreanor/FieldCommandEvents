@@ -93,16 +93,29 @@ export async function swapMyShift(assignmentId: string, _prev: ActionState, form
   return { ok: true };
 }
 
-/** For someone another person signed up: who that was (to tell them of a change), and the shift as it is now. */
+/**
+ * For someone another person signed up: who that was (to tell them of a change), and the shift as it is now. Null for
+ * someone with no email of their own (a parent's child): only the link of whoever signed them up reaches their shifts,
+ * so the change was that person's own, and there's no one else to tell.
+ */
 async function whoBookedThem(assignmentId: string) {
   const admin = createAdminClient();
   const { data: a } = await admin
     .from("volunteer_assignments")
-    .select("shift_id, volunteers(id, full_name, contact_id, events(id, name))")
+    // volunteers(*): contact_email arrives with the 20270212000000 update.
+    .select("shift_id, volunteers(*, events(id, name))")
     .eq("id", assignmentId)
     .maybeSingle();
-  const v = a?.volunteers as unknown as { id: string; full_name: string; contact_id: string | null; events: { id: string; name: string } | null } | null;
+  const v = a?.volunteers as unknown as {
+    id: string;
+    full_name: string;
+    email: string | null;
+    contact_email?: string | null;
+    contact_id: string | null;
+    events: { id: string; name: string } | null;
+  } | null;
   if (!a || !v?.contact_id || !v.events) return null;
+  if (!v.email && !v.contact_email) return null;
   // Every column: a booker who's a teen using a parent's email is reached at contact_email (the 20270212000000 update).
   const { data: row } = await admin.from("volunteers").select("*").eq("id", v.contact_id).maybeSingle();
   const booker = row as { full_name: string; email: string | null; contact_email?: string | null } | null;

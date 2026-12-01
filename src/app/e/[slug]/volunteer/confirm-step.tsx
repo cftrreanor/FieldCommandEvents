@@ -6,7 +6,7 @@ import { startTransition, useActionState, useState, type ReactNode } from "react
 import { ActionPendingContext } from "@/components/action-form";
 import { BotCheck } from "@/components/bot-check";
 import { confirmDialog } from "@/components/confirm-dialog";
-import { CONFIRM_ADULT_LABEL, CONFIRM_UNDER_18_LINK } from "@/lib/confirm-age";
+import { CONFIRM_ADULT_LABEL, CONFIRM_CHILD_LINK, CONFIRM_UNDER_18_LINK } from "@/lib/confirm-age";
 import { SubmitButton } from "@/components/submit-button";
 import { Card, Field, FormMessage, Input } from "@/components/ui";
 import type { ConfirmState } from "./actions";
@@ -48,6 +48,7 @@ export function ConfirmStep({
   eventName,
   pickHref,
   underHref,
+  childHref,
   differentHref,
   backHref,
   startsFull,
@@ -69,6 +70,8 @@ export function ConfirmStep({
   pickHref: string;
   /** The full form with this shift ticked and "I'm under 18" ticked. */
   underHref: string;
+  /** The full form at "Who are you signing up?", this shift carried over (to the first child, for only children). */
+  childHref: string;
   /** This step without the remembered details. */
   differentHref: string;
   /** This step's own address (to come back to after forgetting the device). */
@@ -188,6 +191,12 @@ export function ConfirmStep({
                   </p>
                 </div>
               )}
+              {/* A parent here for their child: the full form asks who they're signing up first (owner, 2026-12-01). */}
+              <p className={remembered ? "-mt-2" : "-mt-4"}>
+                <Link href={childHref} className={LINK}>
+                  {CONFIRM_CHILD_LINK}
+                </Link>
+              </p>
               <BotCheck eager />
               <FormMessage error={state.error} />
               <div className="space-y-1">

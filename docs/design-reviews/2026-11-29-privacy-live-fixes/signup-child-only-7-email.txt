@@ -1,11 +1,10 @@
-Subject: You signed up Riley: Spring Potluck
-To: dana.example@example.com
-
 You signed up Riley for Spring Potluck
 
-Thanks, Dana. Here's who you signed up.
-We'll send you their reminder the day before, and you can view or cancel their shifts with the button below.
+Thanks, Dana. Here's who you signed up for Sunday, December 20, at Maple Street Park Pavilion, 400 Maple St.
+We'll send you their reminder the day before, and you can change or cancel their shifts with the link below.
 
-- Riley E.: Setup crew: 3:00 PM – 4:00 PM CST
+- Riley E. · Setup crew: Tables and chairs: Sun, Dec 20, 2026 · 3:00 PM – 4:00 PM CST · Report to: Fellowship hall
+  Google: https://calendar.google.com/calendar/render?action=TEMPLATE&text=Volunteer%3A+Setup+crew+%28Spring+Potluck%29&dates=20261220T150000%2F20261220T160000&ctz=America%2FChicago&location=Maple+Street+Park+Pavilion%2C+400+Maple+St&details=Setup+crew%3A+Tables+and+chairs%0AWhen%3A+Sun%2C+Dec+20%2C+2026%2C+3%3A00+PM+%E2%80%93+4%3A00+PM+CST+%28Central+Time%29%0AReport+to%3A+Fellowship+hall%0AManage+or+cancel%3A+http%3A%2F%2Flocalhost%3A3100%2Fpass%2F76adb6b5-52fc-4b8e-8070-f06f5bd57bdf
+  Apple or Outlook: http://localhost:3100/cal/775c6bb2-37f5-43ad-9e36-039748278a74
 
-View or cancel their shifts: http://localhost:3100/pass/[private link]
+Change or cancel their shifts: http://localhost:3100/pass/7efd21db-c5d0-4ebb-bc92-ac4a9698bdb1

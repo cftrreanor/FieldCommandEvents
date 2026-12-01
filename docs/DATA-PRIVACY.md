@@ -37,7 +37,7 @@ Row for row the same as the website's Student data privacy page (src/app/student
 | Event | About students | About adults |
 |---|---|---|
 | Band contests and group festivals | None, only headcounts | Directors' and assistant directors' names, the head director's email address and phone number, the school's address and contact email, any accessibility or staging needs, and meal orders with an optional meal note |
-| Volunteers and sign-ups | Volunteers under 18: their name with the last name cut to its initial (like Maya O.), their age as entered (to match shifts with a minimum age), and their own email address and phone number if the adult signing them up adds them. See the rules below | Volunteers' names, email addresses, and phone numbers, shift check-in times, and what they signed up to bring |
+| Volunteers and sign-ups | Volunteers under 18: their name with the last name cut to its initial (like Maya O.), their age as entered (to match shifts with a minimum age), and their own email address and phone number if whoever signs them up adds them. See the rules below | Volunteers' names, email addresses, and phone numbers, shift check-in times, and what they signed up to bring, and for anyone under 18, the name and email address of whoever signed them up and the words they confirmed |
 | School fairs and fundraisers | None | Booth partners' contact name, email address, and phone number |
 | Visitor registration and check-in | Each child's name, teacher, and grade | Each adult's first and last name, the registering parent's email address and optional phone number, door check-in times and who checked each adult in, and whether a Host asked the door to send an adult to the front office (yes or no, with who set it and when, and no reason) |
 | Parent-teacher conferences | The child's name, the parent's optional note to the teacher, and whether the meeting took place | Up to four parents' names and email addresses, with optional phone numbers, and for phone calls, the number the teacher calls |
@@ -49,8 +49,8 @@ Row for row the same as the website's Student data privacy page (src/app/student
 
 - Only an adult can sign up a volunteer under 13. We go by the age entered on the form and don't ask for proof.
 - Volunteers 13 to 17 who sign up on their own give a parent or guardian's email and cell phone instead of their own.
-- An adult signing up someone under 18 can add that volunteer's own email and phone, or leave them out.
-- Whoever signs up someone under 18 confirms they're the parent or guardian, or have their permission. We keep a record of that permanently, as proof of permission.
+- An adult signing up someone under 18 can add that volunteer's own email and phone, or leave them out. A volunteer under 18 who signs up another volunteer under 18 gives that volunteer's own email.
+- Whoever signs up someone under 18 confirms they're the parent or guardian, or have a parent or guardian's permission. A teen signing up alone confirms a parent or guardian said yes. We keep a record of that permanently, as proof of permission.
 
 We never collect student ID numbers, dates of birth, home addresses, report-card grades or test
 scores, school attendance, or health, discipline, or special education information, and students
@@ -62,18 +62,35 @@ meal note, and a parent's note to a teacher. Each one asks people to leave healt
 **Under 13 (owner, 2026-11-29 and 2026-12-01; 20270212000000_privacy_live_fixes.sql):** the volunteer
 sign-up starts by asking "Who are you signing up?": "Just me", "Me and others", or "Only my child or
 children". When the person filling it in says they're under 18, they must give their age; under 13,
-the form stops with "A parent or guardian needs to sign you up" and "Ask a parent or guardian to open
-this link and add you. They don't need a shift of their own. Shifts can fill up, so ask soon. Nothing
-was saved.", shows the page's link to pass on, and saves nothing. Someone under 18 can add other
-people, but not anyone under 13, must give the age of anyone under 18 they add, and can't choose
-"Only my child or children" (they take a shift themselves). The check uses what the form says about
-the person filling it in, never a record that shares their email. The database refuses all of these
-(sign_up_volunteer, sign_up_group), with security tests. An adult can sign up a child of any age from
+the form stops with "A parent or guardian needs to sign you up" and "Ask them to open this link and
+choose “Only my child or children.” They don't need a shift of their own. Shifts can fill up, so ask
+soon. Nothing was saved.", shows the page's link to pass on, and saves nothing (the server and the
+database say "A parent or guardian needs to sign you up. Ask them to open this sign-up page's link and
+choose “Only my child or children.”"). Someone under 18 can add other people, but not anyone under 13,
+must give the age of anyone under 18 they add and that person's own email (so a friend's shifts and
+reminders never reach whoever reads the first teen's inbox), and can't choose "Only my child or
+children" once they've ticked "I'm under 18" (they take a shift themselves; the reason shows under
+the choice). Someone who arrives with the box already ticked (the quick confirm step's "Under 18?"
+link) can still choose it, which clears the box; the quick confirm step also has "Signing up your
+child? Use the full sign-up form", which starts at "Who are you signing up?". The check uses what the
+form says about the person filling it in, never a record that shares their email. The database
+refuses all of these (sign_up_volunteer, sign_up_group), with security tests. An adult can sign up a child of any age from
 5 to 17, with or without a shift for themselves ("Only my child or children" skips the adult's own
 shifts; a shift picked from a shared link goes to the first child instead); they're the contact,
 confirm permission, can see, switch, and cancel the child's shifts with their own link, and get the
-child's reminder. At the permission box the form says "We keep a record of this permanently, as proof
-of permission." The age is self-reported: someone who unticks "I'm under 18" is treated as an adult
+child's reminder (folded into the parent's own reminder when they volunteer the same day). At the
+permission box the form says "We keep a record of this permanently, as proof of permission."
+
+**The permission words (owner, 2026-12-01):** the form shows one of two versions, and the version
+shown is saved word for word in each permission record. An adult signing up anyone under 18, or a
+teen whose sign-up includes someone else under 18: "I'm the parent or legal guardian of each volunteer
+under 18 in this sign-up, or I have their parent or guardian's permission to sign them up." A teen
+signing up with no one else under 18 (alone, or with adults): "My parent or legal guardian has given
+me permission to sign up." A teen who adds a friend under 18 sees the first version because it covers
+each volunteer under 18, the friend included (the second says nothing about the friend). The attorney
+can refine both (src/lib/group-signup.ts, consentWording).
+
+The age is self-reported: someone who unticks "I'm under 18" is treated as an adult
 (an honor system the owner accepted, 2026-12-01). Minors can join someone else's sign-up without a
 permission record only when the event's team adds them (the walk-up desk, a spreadsheet import).
 
@@ -84,8 +101,10 @@ the address is kept on it as contact_email, so their confirmation, reminders, an
 there, and their own age decides minimum-age shifts and spots held for adults. The other way round
 (the teen first, then the parent signs up as an adult), the teen's address moves to contact_email and
 the parent gets their own adult record. A teen signing up again who forgets to tick "I'm under 18"
-(the name matches their under-18 record at that address) is refused with "You signed up before as
-under 18 with this email. Tick I'm under 18 to sign up again." rather than made into an adult record.
+(the name matches their under-18 record at that address) is refused with "Someone under 18 already
+signed up with this email and a name like yours. If that's you, tap Change shifts or details, tick
+“I'm under 18”, and confirm again. If not, use a different email." rather than made into an adult
+record (a parent with the same first name and last initial as their teen uses another email).
 Two sign-ups with the same email at the same moment wait for each other. A permission record is
 written whenever the form says the person is under 18. Both records are volunteers of the event,
 deleted 10 days after it like any other. Shared files, emergency notices, the booker's heads-up when
@@ -129,11 +148,15 @@ automated test.
 - **Volunteers' phone numbers and email addresses:** Hosts, Co-hosts, and Volunteer Leads. Coordinators see them on
   event day only (station_roster; a teen's own record shows the address it's reached at, contact_email, under the
   same rule).
-- **Someone signed up with no email of their own** (a parent signing up their child; pass_reaches,
-  20270212000000_privacy_live_fixes.sql): whoever signed them up sees, switches, and cancels that person's shifts with
-  their own private link (the "View or cancel" link in their confirmation, or the device that made the sign-up), and
-  gets their reminder the day before. Someone added with their own email is reached only by their own link, and a teen
-  with their own record at a parent's email has their own link too.
+- **Someone signed up with no email of their own on the sign-up page** (a parent signing up their child; pass_reaches,
+  volunteers.added_on_form, 20270212000000_privacy_live_fixes.sql): whoever signed them up sees, switches, and cancels
+  that person's shifts with their own private link (the "Change or cancel" link in their confirmation, or the device
+  that made the sign-up), and gets their reminder the day before. Someone added with their own email is reached only by
+  their own link, and a teen with their own record at a parent's email has their own link too. People the event's team
+  adds with someone (the walk-up desk, a spreadsheet import) are never reached through that person's link or inbox. A
+  parent changing their child's shift gets no "your child switched" heads-up about their own change. The sign-up
+  doesn't say why a shift doesn't fit someone already on the list (that would tell whoever typed their name about
+  shifts they hold), and only the shifts a sign-up books join that device.
 - **An organizer's volunteer history** (can_see_volunteer_history, 20270128000200_event_cohosts_fixes.sql): that
   organizer's Hosts and Co-hosts (the account's members), and the Co-hosts and Volunteer Leads of any of its events
   until 10 days after their event. Never other organizers. So a Co-host of one event sees only that event, plus the
@@ -202,7 +225,7 @@ names, cookies, or IP addresses (site_metrics: the day, page, source, and count)
 - The only cookies keep people signed in (Supabase's sign-in cookies, and fc_next for where to go after
   signing in, 1 hour), remember whether a band director folded away their contest information
   (fc_contest_info), keep the try-it demo on our website working (fc_demo), and let a volunteer's phone
-  remember their own sign-ups for up to 6 months (the volunteer pass, 180 days).
+  remember the sign-ups they made for up to 6 months (the volunteer pass, 180 days).
 - Your browser also keeps a few small choices on your device, like a closed notice or a folded section
   (localStorage: closed notices, folded sections, the setup guide). Our visitor count keeps a note in
   that browser tab (sessionStorage) so a visit is only counted once. These notes aren't sent to us.
@@ -234,9 +257,9 @@ Deletion runs automatically every day. Row for row the same as the website's pag
 | Information | Deleted |
 |---|---|
 | Families' and children's details from visitor registration and check-in, including check-in times and front-office marks, and the visitor check-in report | 30 days after the event |
-| Parent-teacher conference and meeting bookings | 30 days after the conference or meeting, or for weekly hours, 30 days after each meeting, and right away when it's cancelled |
+| Parent-teacher conference and meeting bookings | 30 days after the conference or meeting, or for weekly hours, 30 days after each meeting, and right away when it's canceled |
 | Volunteers' details, including volunteers under 18: names, ages, email addresses, phone numbers, check-in times, and what they signed up to bring | 10 days after the event |
-| A record of the permission given for each volunteer under 18: the volunteer's name with the last name cut to its initial, the event, the name and email address of whoever signed them up, when, and the exact words they confirmed | Kept permanently, as proof of permission |
+| A record of the permission given for each volunteer under 18: the volunteer's name with the last name cut to its initial, the event, the name and email address of whoever signed them up, the date and time, and the exact words they confirmed | Kept permanently, as proof of permission |
 | Only for organizers with volunteer tracking: adult volunteers' names, email addresses, and how many shifts they signed up for and checked in to (the organizer's volunteer history) | 2 years after their last event, or right away when the organizer removes them |
 | Files shared with an event | 30 days after the event |
 | Booth partners' contact details | 15 months after the event |
@@ -258,7 +281,7 @@ Directors' sign-in accounts have no automatic deletion rule yet (see Part 3); th
 they ask.
 
 The Account Host can also delete an event at any time, which removes everything attached to it
-right away (except the permission records for volunteers under 18). Emails and calendar invites already sent (to families, volunteers, directors, and
+right away. Permission records for volunteers under 18 are kept even then (the website says so too). Emails and calendar invites already sent (to families, volunteers, directors, and
 conference teachers, whose invite names the child by first name and last initial and, for phone
 calls, gives the number to call) stay in each
 recipient's inbox and calendar. Copies an organizer prints, downloads, or copies out of the app, including visitor lists and the
@@ -314,7 +337,7 @@ Check marks show data the service can collect when a district uses the matching 
 | Category | Element | Collected | Notes |
 |---|---|---|---|
 | Application technology metadata | IP addresses | ✓ | Passed to Cloudflare for bot checks on public forms; limits on repeated form sends; sign-in security records; short-term hosting logs |
-| | Browser, device, cookies | ✓ | Cookies only to keep people signed in, remember a display setting, run the demo, and let a volunteer's phone remember their own sign-ups (6 months); no tracking cookies |
+| | Browser, device, cookies | ✓ | Cookies only to keep people signed in, remember a display setting, run the demo, and let a volunteer's phone remember the sign-ups they made (6 months); no tracking cookies |
 | Application use statistics | Meta data on user interaction | | Not collected (no analytics) |
 | Assessment | Any | | Not collected |
 | Attendance | Student school attendance | | Not collected. Event door check-in times are recorded for adults, and deleted 30 days after the event. |

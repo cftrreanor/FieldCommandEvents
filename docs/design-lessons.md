@@ -344,6 +344,14 @@ comes with it. Yearly and one-time prices are never added into one "a year" tota
   the follow-up (a pass keeps the package's team limit, severity 3).
 - **Check:** for each suggested option, read it as someone who runs that kind of event every month; is anything missing?
 
+## L33. A reason is never hidden inside a control you can't use
+When a choice isn't available, it stays focusable (aria-disabled, not disabled) and says why in a line
+outside it, so keyboard and screen-reader users hear the reason too. "Back" only says "Back to review" once
+the review has been reached; before that it names the step it returns to. Screenshots wait for button
+transitions to finish, or a filled form's main button is captured mid-fade and reads as "not ready".
+- **Seen in:** volunteer sign-up round 3, 2026-12-01 ("Only my child or children" grayed out with its reason
+  inside, 2 of 5; "Back to review" before any review, 2 of 5; primary buttons captured mid-transition, 3 of 5).
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails
@@ -360,6 +368,7 @@ before the panel sees it.
 - [ ] **L9** Amber only for what's due or blocking
 - [ ] **L10** No link to an empty page; every blocker names its fix
 - [ ] **L31** Every dated promise switches on its date on every page
+- [ ] **L33** Unavailable choices stay focusable with the reason outside; Back names where it goes
 - [ ] **L32** Every cheaper option says what it covers and keeps yearly and one-time apart
 - [ ] **L11** Recipients visible before sending; re-sends keep old links working
 - [ ] **L12** 44 px targets, status in words on phones, no sideways scroll

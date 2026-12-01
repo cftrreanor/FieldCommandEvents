@@ -12,7 +12,7 @@ import { eventPhase } from "@/lib/contest-day";
 import { getOrigin } from "@/lib/data";
 import { hasBooths } from "@/lib/event-types";
 import { confirmSource, helpLinkSource, type HelpLinkSource } from "@/lib/help-link-source";
-import { ADULT_SIGNS_UP_UNDER, GUARDIAN_CONSENT, MAX_OTHERS, PHONE_ON_FILE, needsAdult } from "@/lib/group-signup";
+import { MAX_OTHERS, PHONE_ON_FILE, consentWording, needsAdult } from "@/lib/group-signup";
 import { googleCalendarUrl } from "@/lib/ics";
 import { normalizePhone } from "@/lib/phone";
 import { isSchemaError } from "@/lib/schema-check";
@@ -32,14 +32,17 @@ import {
 import { addToPass, forgetPass, readPass } from "@/lib/volunteer-pass";
 import { passContact } from "./remembered";
 
-/** One added person's line on the confirmation screen. */
-export type GroupConfirmation = { name: string; shifts: string[]; emailed: string | null };
+/** One shift on the confirmation screen: the job, its day and time, where to report, and calendar links. */
+export type ConfirmedShift = { title: string; detail: string; reportTo: string | null; googleUrl: string; icsUrl: string };
+
+/** One added person on the confirmation screen, each shift in full (like the booker's own). */
+export type GroupConfirmation = { name: string; shifts: ConfirmedShift[]; emailed: string | null };
 
 export type SignupState = ActionState & {
   confirmed?: {
     email: string;
     emailSent: boolean;
-    shifts: { title: string; detail: string; googleUrl: string; icsUrl: string }[];
+    shifts: ConfirmedShift[];
     alreadySignedUp: number;
     /** What they're bringing. */
     items: ItemLine[];
@@ -121,15 +124,18 @@ export async function signUpVolunteer(eventId: string, _prev: SignupState, formD
   // and only for the same adult (same email) the device remembers for this account.
   const onFile = booker.phone === PHONE_ON_FILE && !booker.minor ? await passContact(await readPass(), eventId) : null;
   const carried = onFile && !onFile.minor && onFile.phone && onFile.email.toLowerCase() === booker.email.trim().toLowerCase() ? onFile.phone : null;
-  if (booker.phone === PHONE_ON_FILE && !carried) return { error: "Please enter your mobile phone number." };
+  if (booker.phone === PHONE_ON_FILE && !carried) return { error: "Please enter your cell phone number." };
   const phone = normalizePhone(carried ?? booker.phone);
-  if (!phone) return { error: "Please enter a 10-digit mobile phone number." };
+  if (!phone) return { error: "Please enter a 10-digit cell phone number." };
   if (booker.minor && booker.age == null) return { error: "Please enter your age." };
-  // Only an adult can sign up a volunteer under 13 (sign_up_volunteer and sign_up_group refuse it too).
-  if (booker.minor && needsAdult(booker.age)) return { error: "A parent or guardian needs to sign you up. Ask them to use this sign-up page's link." };
+  // Only an adult can sign up a volunteer under 13 (sign_up_volunteer and sign_up_group refuse it too, in the same words).
+  if (booker.minor && needsAdult(booker.age)) return { error: UNDER_13 };
   if (booker.minor) {
     const young = people.find((p) => p.minor && needsAdult(p.age));
-    if (young) return { error: `Only an adult can sign up someone under ${ADULT_SIGNS_UP_UNDER}. Ask a parent or guardian to sign up ${young.name} with this page's link.` };
+    if (young) return { error: addedUnder13(young.name) };
+    // Someone under 18 adding another person under 18 gives that person's own email (sign_up_group refuses it too).
+    const noEmail = people.find((p) => p.minor && !p.email);
+    if (noEmail) return { error: addedNeedsEmail(noEmail.name) };
   }
   const others = [];
   for (const p of people) {
@@ -144,12 +150,20 @@ export async function signUpVolunteer(eventId: string, _prev: SignupState, formD
     if (booker.minor) return { error: "Pick a shift for yourself first. Then you can add other people." };
   }
   const anyMinor = booker.minor || people.some((p) => p.minor);
-  if (anyMinor && !consent) return { error: "Please tick the box to confirm you can sign up everyone under 18." };
+  if (anyMinor && !consent) return { error: "Please tick the box to confirm permission for everyone under 18." };
   if (!(await passesBotCheck(formData))) return { error: BOT_CHECK_FAILED };
 
   const result = await saveSignup(
     eventId,
-    { booker: { name: booker.name, email: booker.email, phone, minor: booker.minor, age: booker.minor ? booker.age : null }, shiftIds, items, people, others, consent: anyMinor },
+    {
+      booker: { name: booker.name, email: booker.email, phone, minor: booker.minor, age: booker.minor ? booker.age : null },
+      shiftIds,
+      items,
+      people,
+      others,
+      // The words shown at the permission box, saved word for word with each permission record.
+      consent: consentWording(booker.minor, people.some((p) => p.minor)),
+    },
     helpLinkSource(formData.get("via")),
   );
   delete result.code;
@@ -157,6 +171,12 @@ export async function signUpVolunteer(eventId: string, _prev: SignupState, formD
 }
 
 type Other = { name: string; minor: boolean; age: number | null; email: string; phone: string; shift_ids: string[] };
+
+/** The under-13 refusal, the same words as the form and the database (sign_up_volunteer). */
+const UNDER_13 = "A parent or guardian needs to sign you up. Ask them to open this sign-up page's link and choose “Only my child or children.”";
+const addedUnder13 = (name: string) =>
+  `A parent or guardian needs to sign up ${name}. Ask them to open this sign-up page's link and choose “Only my child or children.”`;
+const addedNeedsEmail = (name: string) => `Please enter ${name}'s own email. Anyone under 18 you add needs one.`;
 
 /**
  * Saves a checked sign-up (sign_up_group), then remembers this device, sends the confirmation emails, and counts
@@ -178,7 +198,8 @@ async function saveSignup(
     items: SignupPayload["items"];
     people: SignupPayload["people"];
     others: Other[];
-    consent: boolean;
+    /** The permission words shown, or null when no one is under 18. */
+    consent: string | null;
   },
   source: HelpLinkSource,
 ): Promise<SignupState & { code?: string }> {
@@ -218,7 +239,7 @@ async function saveSignup(
     p_age: booker.minor ? booker.age : null,
     p_items: items,
     p_people: others,
-    p_consent: anyMinor ? GUARDIAN_CONSENT : null,
+    p_consent: anyMinor,
   });
   if (error) {
     if (["P0001", "P0002", "P0003", "P0005", "P0006"].includes(error.code ?? "")) return { error: error.message, code: error.code };
@@ -230,6 +251,10 @@ async function saveSignup(
   }
   const volunteerId = (result as { booker: string }).booker;
   const addedIds = ((result as { people: string[] }).people ?? []).filter(Boolean);
+  // The shifts this sign-up booked (sign_up_group, from the 20270212000000 update), so nothing someone else booked at the
+  // same moment joins this device. Before that update, what the email held before stands in.
+  const bookedNow = (result as { assignments?: string[] }).assignments;
+  const isNew = (id: string) => (bookedNow ? bookedNow.includes(id) : !alreadyHad.has(id));
 
   const [{ data: event }, { data: assignments }, { data: itemRows }, { data: person }, { data: addedRows }] = await Promise.all([
     admin.from("events").select("slug, name, venue_name, timezone, starts_on, ends_on").eq("id", eventId).single(),
@@ -263,7 +288,7 @@ async function saveSignup(
     note: b.note,
   }));
   const booked = (assignments ?? []) as { id: string; shift_id: string; manage_token: string }[];
-  const fresh = booked.filter((a) => !alreadyHad.has(a.id));
+  const fresh = booked.filter((a) => isNew(a.id));
 
   // Remember this device: it may see and cancel the booker's own shifts, and this sign-up's shifts for anyone added
   // with no email of their own (a parent signing up their child). Everyone added with an email gets their own link.
@@ -273,7 +298,7 @@ async function saveSignup(
     .filter((p) => !p.email)
     .flatMap((p) => {
       const wanted = new Set(people[addedIds.indexOf(p.id)]?.shiftIds ?? []);
-      return p.volunteer_assignments.filter((a) => wanted.has(a.shift_id) && !alreadyHad.has(a.id)).map((a) => a.manage_token);
+      return p.volunteer_assignments.filter((a) => wanted.has(a.shift_id) && isNew(a.id)).map((a) => a.manage_token);
     });
   await addToPass({
     a: [...fresh.map((a) => a.manage_token), ...freshItems.map((b) => b.manage_token), ...theirTokens],
@@ -287,6 +312,17 @@ async function saveSignup(
     [multiDay ? formatDate(utcToZonedDate(e.starts_at, tz), { year: undefined }) : null, formatTimeRange(e.starts_at, e.ends_at, tz)]
       .filter(Boolean)
       .join(" · ");
+  // A shift on the done screen, like the confirmation email: the day, the time, where to report, calendar links.
+  const confirmedShift = (e: CalendarEntry): ConfirmedShift => {
+    const ics = toIcsEvent(e, origin);
+    return {
+      title: jobAndShift(e.station_name, e.shift_title),
+      detail: [formatDate(utcToZonedDate(e.starts_at, tz), { year: undefined }), formatTimeRange(e.starts_at, e.ends_at, tz)].join(" · "),
+      reportTo: e.station_location,
+      googleUrl: googleCalendarUrl(ics),
+      icsUrl: icsDownloadUrl(origin, e.manage_token),
+    };
+  };
 
   // Everyone added, with only the shifts this sign-up gave them (someone already on the list keeps their others).
   const theirEntries = new Map<string, CalendarEntry[]>();
@@ -301,13 +337,12 @@ async function saveSignup(
     const wanted = new Set(people[addedIds.indexOf(p.id)]?.shiftIds ?? []);
     const mine = addedEntries.filter((e) => p.volunteer_assignments.some((a) => a.id === e.assignment_id && wanted.has(a.shift_id)));
     theirEntries.set(p.id, mine);
-    theirLines.push({
-      name: p.full_name,
-      shifts: mine.map((e) => `${e.station_name}: ${when(e)}`),
-      emailed: p.email,
-    });
+    theirLines.push({ name: p.full_name, shifts: mine.map(confirmedShift), emailed: p.email });
   }
-  const groupLines: GroupLine[] = theirLines.map((l) => ({ name: l.name, shifts: l.shifts, emailed: Boolean(l.emailed) }));
+  const groupLines: GroupLine[] = added.map((p) => {
+    const mine = theirEntries.get(p.id) ?? [];
+    return { name: p.full_name, shifts: mine.map((e) => `${e.station_name}: ${when(e)}`), emailed: Boolean(p.email), entries: mine };
+  });
 
   const entries = await loadCalendarEntries(booked.map((a) => a.id));
   // The email goes to the inbox owner, so it covers every selected shift. Only
@@ -355,17 +390,7 @@ async function saveSignup(
   });
 
   const freshIds = new Set(fresh.map((a) => a.id));
-  const rows = entries
-    .filter((e) => freshIds.has(e.assignment_id))
-    .map((e) => {
-      const ics = toIcsEvent(e, origin);
-      return {
-        title: jobAndShift(e.station_name, e.shift_title),
-        detail: [when(e), e.station_location].filter(Boolean).join(" · "),
-        googleUrl: googleCalendarUrl(ics),
-        icsUrl: icsDownloadUrl(origin, e.manage_token),
-      };
-    });
+  const rows = entries.filter((e) => freshIds.has(e.assignment_id)).map(confirmedShift);
 
   return {
     ok: true,
@@ -512,7 +537,7 @@ export async function confirmWithPass(eventId: string, _prev: ConfirmState, form
   if (who.name.length < 2) return { error: "Please enter your first and last name." };
   if (!z.string().email().safeParse(who.email).success) return { error: "Please enter a valid email address." };
   const phone = normalizePhone(who.phone);
-  if (!phone) return { error: who.phone ? "Please enter a 10-digit mobile phone number." : "Please enter your mobile phone number." };
+  if (!phone) return { error: who.phone ? "Please enter a 10-digit cell phone number." : "Please enter your cell phone number." };
 
   const ip = clientIp(await headers());
   if (!underLimit(deviceKey(pass, ip), CONFIRM_LIMIT) || (ip && !underLimit(`net:${ip}`, CONFIRM_IP_LIMIT)) || (await recentBookings(who.email)) >= 12) {
@@ -531,7 +556,7 @@ export async function confirmWithPass(eventId: string, _prev: ConfirmState, form
 
   const result = await saveSignup(
     eventId,
-    { booker: { name: who.name, email: who.email, phone, minor: false, age: null }, shiftIds: [shift], items: [], people: [], others: [], consent: false },
+    { booker: { name: who.name, email: who.email, phone, minor: false, age: null }, shiftIds: [shift], items: [], people: [], others: [], consent: null },
     confirmSource(formData.get("via")),
   );
   if (result.code === "P0002") {

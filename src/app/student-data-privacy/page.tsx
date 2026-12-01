@@ -67,8 +67,9 @@ const collected = [
   {
     event: audiences.volunteers.name,
     students:
-      "Volunteers under 18: their name with the last name cut to its initial (like Maya O.), their age as entered (to match shifts with a minimum age), and their own email address and phone number if the adult signing them up adds them. See the rules below",
-    adults: "Volunteers' names, email addresses, and phone numbers, shift check-in times, and what they signed up to bring",
+      "Volunteers under 18: their name with the last name cut to its initial (like Maya O.), their age as entered (to match shifts with a minimum age), and their own email address and phone number if whoever signs them up adds them. See the rules below",
+    adults:
+      "Volunteers' names, email addresses, and phone numbers, shift check-in times, and what they signed up to bring, and for anyone under 18, the name and email address of whoever signed them up and the words they confirmed",
   },
   { event: audiences.fairs.name, students: "None", adults: "Booth partners' contact name, email address, and phone number" },
   {
@@ -104,26 +105,28 @@ const collected = [
 const underEighteen = [
   `Only an adult can sign up a volunteer under ${ADULT_SIGNS_UP_UNDER}. We go by the age entered on the form and don't ask for proof.`,
   `Volunteers ${ADULT_SIGNS_UP_UNDER} to 17 who sign up on their own give a parent or guardian's email and cell phone instead of their own.`,
-  "An adult signing up someone under 18 can add that volunteer's own email and phone, or leave them out.",
-  "Whoever signs up someone under 18 confirms they're the parent or guardian, or have their permission. We keep a record of that permanently, as proof of permission.",
+  "An adult signing up someone under 18 can add that volunteer's own email and phone, or leave them out. A volunteer under 18 who signs up another volunteer under 18 gives that volunteer's own email.",
+  "Whoever signs up someone under 18 confirms they're the parent or guardian, or have a parent or guardian's permission. A teen signing up alone confirms a parent or guardian said yes. We keep a record of that permanently, as proof of permission.",
 ];
 
-const deleted = [
+/** What's deleted and when. Only the time (`when`) is bold; `note` is a plain sentence after it. */
+const deleted: { what: string; when: string; note?: string }[] = [
   {
     what: "Families' and children's details from visitor registration and check-in, including check-in times and front-office marks, and the visitor check-in report",
     when: "30 days after the event",
   },
   {
     what: "Parent-teacher conference and meeting bookings",
-    when: "30 days after the conference or meeting, or for weekly hours, 30 days after each meeting, and right away when it's cancelled",
+    when: "30 days after the conference or meeting, or for weekly hours, 30 days after each meeting, and right away when it's canceled",
   },
   {
     what: "Volunteers' details, including volunteers under 18: names, ages, email addresses, phone numbers, check-in times, and what they signed up to bring",
     when: "10 days after the event",
   },
   {
-    what: "A record of the permission given for each volunteer under 18: the volunteer's name with the last name cut to its initial, the event, the name and email address of whoever signed them up, when, and the exact words they confirmed",
-    when: "Kept permanently, as proof of permission",
+    what: "A record of the permission given for each volunteer under 18: the volunteer's name with the last name cut to its initial, the event, the name and email address of whoever signed them up, the date and time, and the exact words they confirmed",
+    when: "Kept permanently",
+    note: "As proof of permission",
   },
   {
     what: "Only for organizers with volunteer tracking: adult volunteers' names, email addresses, and how many shifts they signed up for and checked in to (the organizer's volunteer history)",
@@ -133,13 +136,15 @@ const deleted = [
   { what: "Booth partners' contact details", when: "15 months after the event" },
   {
     what: "Band and group directors' contact details, their accessibility and staging needs, and their meal note",
-    when: "2 years after the event, so a contest can invite them back",
+    when: "2 years after the event",
+    note: "So a contest can invite them back",
   },
   {
     what: "Feedback sent to us, including any screenshot",
-    when: "1 year after it's sent. The copies in our issue tracker and team email are deleted by hand once we've dealt with them",
+    when: "1 year after it's sent",
+    note: "The copies in our issue tracker and team email are deleted by hand once we've dealt with them",
   },
-  { what: "Requests from our website's pilot sign-up and pricing forms", when: "1 year after they're sent. A pilot request that became an account stays with the account" },
+  { what: "Requests from our website's pilot sign-up and pricing forms", when: "1 year after they're sent", note: "A pilot request that became an account stays with the account" },
   { what: "Records of the emails we sent", when: "14 to 180 days after sending" },
   { what: "Organizer and team sign-in accounts and their sign-in history", when: "90 days after the organizer's account is closed" },
   { what: "Directors' sign-in accounts", when: "When they ask us to delete them" },
@@ -274,8 +279,8 @@ export default function StudentDataPrivacyPage() {
           <ul className={bullets}>
             <li>Volunteers&apos; phone numbers and email addresses: Hosts, Co-hosts, and Volunteer Leads. Coordinators see them on event day only.</li>
             <li>
-              Whoever signs up someone with no email of their own, like a parent signing up a child, sees, switches, and cancels that
-              person&apos;s shifts with their own private link, and gets their reminder.
+              Whoever signs up someone with no email of their own on the sign-up page, like a parent signing up a child, sees, switches, and
+              cancels that person&apos;s shifts with their own private link, and gets their reminder.
             </li>
             <li>
               Permission records for volunteers under 18: the event&apos;s Hosts and Co-hosts, and its Volunteer Leads until 10 days after it. No one
@@ -287,7 +292,7 @@ export default function StudentDataPrivacyPage() {
             </li>
             <li>
               An organizer&apos;s volunteer history (who volunteered and how many shifts they kept): that organizer&apos;s Hosts and Co-hosts, and the
-              Co-hosts and Volunteer Leads of any of its events until 10 days after their event. Never other organizers
+              Co-hosts and Volunteer Leads of any of its events until 10 days after their event. Never other organizers.
             </li>
             <li>A Co-host of one event sees only that event, plus the organizer&apos;s volunteer history, and only until 10 days after it.</li>
           </ul>
@@ -326,7 +331,10 @@ export default function StudentDataPrivacyPage() {
 
         <section id="deleted" className="mt-12 scroll-mt-20">
           <h2 className={h2}>When it&apos;s deleted</h2>
-          <p className="mt-3 leading-7">Deletion runs automatically every day. The Account Host can also delete an event at any time.</p>
+          <p className="mt-3 leading-7">
+            Deletion runs automatically every day. The Account Host can also delete an event at any time. Permission records for volunteers under 18
+            are kept even then.
+          </p>
           <ul className="mt-4 divide-y divide-border rounded-lg border border-border">
             {deleted.map((d) => (
               <li key={d.what} className="grid gap-1 p-4 sm:grid-cols-[1fr_16rem] sm:gap-6">
@@ -334,9 +342,10 @@ export default function StudentDataPrivacyPage() {
                   <span className="sr-only">What: </span>
                   {d.what}
                 </span>
-                <span className="font-semibold">
+                <span>
                   <span className="sr-only">When: </span>
-                  {d.when}
+                  <span className="font-semibold">{d.when}</span>
+                  {d.note && <span className="block text-sm leading-6 text-muted">{d.note}.</span>}
                 </span>
               </li>
             ))}
@@ -401,7 +410,7 @@ export default function StudentDataPrivacyPage() {
           <ul className="mt-4 list-disc space-y-2 pl-5 leading-7">
             <li>
               The only cookies keep people signed in, remember whether a band director folded away their contest information, keep the try-it demo
-              on our website working, and let a volunteer&apos;s phone remember their own sign-ups for up to 6 months.
+              on our website working, and let a volunteer&apos;s phone remember the sign-ups they made for up to 6 months.
             </li>
             <li>
               Your browser also keeps a few small choices on your device, like a closed notice or a folded section. Our visitor count keeps a note in

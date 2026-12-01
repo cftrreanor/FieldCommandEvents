@@ -17,7 +17,11 @@
 --     10-day deletion removes it as before. A teen signing up again without ticking "I'm under 18" is refused
 --     rather than made into an adult record, and two sign-ups with one email wait for each other.
 --   * A parent who signs up only their child can see, switch, and cancel the child's shifts with their own link
---     (pass_reaches: someone they signed up with no email of their own), and gets the child's reminder.
+--     (pass_reaches: someone they signed up on the sign-up page with no email of their own), and gets the child's
+--     reminder. People the event's team adds with someone (walk-up desk, spreadsheet import) aren't reached that way
+--     (volunteers.added_on_form). Someone under 18 who adds another person under 18 gives that person's own email.
+--     sign_up_group returns the shifts it booked, so only those join the device's pass, and it doesn't say why a shift
+--     doesn't fit someone already on the list (that would tell whoever typed their name about shifts they hold).
 --   * Minors can't be added through the companions path without a parent's permission record: only the event's
 --     team (the walk-up desk and spreadsheet imports) adds them that way.
 --   * Feedback is deleted a year after it's sent. feedback_screenshots_due() lists year-old feedback that has a
@@ -35,6 +39,16 @@
 alter table public.volunteers add column if not exists contact_email citext;
 grant select (contact_email) on public.volunteers to authenticated;
 create index if not exists volunteers_contact_email_idx on public.volunteers (event_id, contact_email) where contact_email is not null;
+
+-- Someone added on the public sign-up form (sign_up_group). Only they can be reached through the link of whoever signed
+-- them up (pass_reaches) and have their reminder sent there: people the event's team adds with someone (the walk-up
+-- desk, a spreadsheet import) never reach that person's inbox. People added on the form before this update are found by
+-- their permission record (only the form writes one).
+alter table public.volunteers add column if not exists added_on_form boolean not null default false;
+grant select (added_on_form) on public.volunteers to authenticated;
+update public.volunteers v set added_on_form = true
+ where not v.added_on_form and v.contact_id is not null
+   and exists (select 1 from public.minor_consents mc where mc.volunteer_id = v.id and mc.booker_volunteer_id = v.contact_id);
 
 -- The record for the person filling in the sign-up form, found or made. Someone under 18 whose email belongs to
 -- another person on this event gets their own record, reached at that address; an adult whose email a teen used
@@ -84,7 +98,7 @@ begin
            and exists (select 1 from volunteers t
                         where t.event_id = p_event_id and t.email is null and t.contact_email = em and t.minor
                           and lower(t.full_name) = lower(public.minor_name(p_full_name))))) then
-    raise exception 'You signed up before as under 18 with this email. Tick I''m under 18 to sign up again.' using errcode = 'P0001';
+    raise exception 'Someone under 18 already signed up with this email and a name like yours. If that''s you, tap Change shifts or details, tick “I''m under 18”, and confirm again. If not, use a different email.' using errcode = 'P0001';
   end if;
 
   if not coalesce(p_minor, false) and owner.id is not null and owner.minor then
@@ -198,7 +212,7 @@ begin
     raise exception 'Please enter your age.' using errcode = 'P0001';
   end if;
   if coalesce(p_minor, false) and p_age < 13 then
-    raise exception 'A parent or guardian needs to sign you up. Ask them to use this sign-up page''s link.' using errcode = 'P0001';
+    raise exception 'A parent or guardian needs to sign you up. Ask them to open this sign-up page''s link and choose “Only my child or children.”' using errcode = 'P0001';
   end if;
   if coalesce(p_minor, false) and p_age is not null and p_age not between 5 and 17 then
     raise exception 'Please enter an age from 5 to 17 for anyone under 18.' using errcode = 'P0001';
@@ -262,8 +276,11 @@ declare
   ag         int;
   shift_ids  uuid[];
   pid        uuid;
+  existed    boolean;
   ids        uuid[] := '{}';
   minors     uuid[] := '{}';
+  had        uuid[];
+  fresh      uuid[];
   m          public.volunteers;
 begin
   if jsonb_typeof(coalesce(p_people, '[]')) <> 'array' then
@@ -277,6 +294,15 @@ begin
      and char_length(trim(coalesce(p_consent, ''))) < 20 then
     raise exception 'Please confirm you''re the parent or legal guardian of everyone under 18, or have their permission.' using errcode = 'P0006';
   end if;
+
+  -- Sign-ups with this email wait for each other (volunteer_signup_record takes the same lock), so the shifts this
+  -- email's records already had are known before anything is booked: only the ones this sign-up adds are returned.
+  perform pg_advisory_xact_lock(hashtext(p_event_id::text || lower(trim(p_email))));
+  select coalesce(array_agg(va.id), '{}') into had
+    from volunteer_assignments va
+    join volunteers v on v.id = va.volunteer_id
+   where v.event_id = p_event_id
+     and (v.email = lower(trim(p_email)) or (v.email is null and v.contact_email = lower(trim(p_email))));
 
   if coalesce(cardinality(p_shift_ids), 0) = 0 and coalesce(jsonb_array_length(p_items), 0) = 0
      and jsonb_array_length(coalesce(p_people, '[]')) > 0 then
@@ -322,7 +348,12 @@ begin
       raise exception 'Please enter %''s age.', nm using errcode = 'P0001';
     end if;
     if is_min and coalesce(p_minor, false) and ag < 13 then
-      raise exception 'A parent or guardian needs to sign up %. Ask them to use this sign-up page''s link.', nm using errcode = 'P0001';
+      raise exception 'A parent or guardian needs to sign up %. Ask them to open this sign-up page''s link and choose “Only my child or children.”', nm using errcode = 'P0001';
+    end if;
+    -- Someone under 18 who adds another person under 18 gives that person's own email: with none, the friend's shifts
+    -- and reminders would reach whoever reads the first teen's inbox (often a parent).
+    if is_min and coalesce(p_minor, false) and em is null then
+      raise exception 'Please enter %''s own email. Anyone under 18 you add needs one.', nm using errcode = 'P0001';
     end if;
     if em is not null and em = b_email then
       raise exception 'You''re already in this sign-up. Use a different email for %, or leave it blank.', nm using errcode = 'P0001';
@@ -342,16 +373,27 @@ begin
        where contact_id = booker.id and email is null and lower(full_name) = lower(nm)
        limit 1;
     end if;
+    existed := pid is not null;
     if pid is null then
-      insert into volunteers (event_id, full_name, email, phone, minor, age, contact_id)
-      values (p_event_id, nm, em, ph, is_min, ag, booker.id)
+      insert into volunteers (event_id, full_name, email, phone, minor, age, contact_id, added_on_form)
+      values (p_event_id, nm, em, ph, is_min, ag, booker.id, true)
       returning id into pid;
     end if;
     if pid = booker.id or pid = any (ids) then
       raise exception 'You added % twice.', nm using errcode = 'P0001';
     end if;
     ids := ids || pid;
-    perform public.book_group(p_event_id, array[pid], shift_ids, false, false);
+    had := had || array(select id from volunteer_assignments where volunteer_id = pid);
+    begin
+      perform public.book_group(p_event_id, array[pid], shift_ids, false, false);
+    exception when sqlstate 'P0003' or sqlstate 'P0005' then
+      -- Someone already on the list: why a shift doesn't fit them would tell whoever typed the name about shifts they
+      -- hold. A shift they already hold is left as it is, with no message (book_group).
+      if not existed then
+        raise;
+      end if;
+      raise exception 'We couldn''t add % to one of those shifts. Please pick a different shift for them.', nm using errcode = 'P0001';
+    end;
     if is_min then
       minors := minors || pid;
     end if;
@@ -363,7 +405,12 @@ begin
     values (p_event_id, ev.name, m.id, m.full_name, booker.id, booker.full_name, b_email, trim(p_consent), ev.timezone);
   end loop;
 
-  return jsonb_build_object('booker', booker.id, 'people', to_jsonb(ids));
+  -- The shifts this sign-up booked, and nothing anyone held before (only these join the device's pass).
+  select coalesce(array_agg(va.id), '{}') into fresh
+    from volunteer_assignments va
+   where va.volunteer_id = any (array[booker.id] || ids) and va.id <> all (had);
+
+  return jsonb_build_object('booker', booker.id, 'people', to_jsonb(ids), 'assignments', to_jsonb(fresh));
 end;
 $$;
 revoke execute on function public.sign_up_group(uuid, text, text, text, uuid[], boolean, int, jsonb, jsonb, text) from public, anon, authenticated;
@@ -473,9 +520,10 @@ $$;
 revoke execute on function public.station_roster(uuid) from public, anon;
 grant execute on function public.station_roster(uuid) to authenticated;
 
--- A parent who signs up only their child (or anyone they add with no email of their own) sees, switches, and cancels
--- that person's shifts with their own link: the volunteer's own link, or the link of whoever signed them up when they
--- have no email of their own.
+-- A parent who signs up only their child (or anyone they add on the sign-up page with no email of their own) sees,
+-- switches, and cancels that person's shifts with their own link: the volunteer's own link, or the link of whoever
+-- signed them up on the form when they have no email of their own. People the event's team adds with someone (the
+-- walk-up desk, a spreadsheet import) are never reached through that person's link.
 create or replace function public.pass_reaches(p_volunteer_id uuid, p_volunteer_tokens uuid[])
 returns boolean
 language sql stable security definer set search_path = public
@@ -485,14 +533,15 @@ as $$
       left join volunteers c on c.id = v.contact_id
      where v.id = p_volunteer_id
        and (v.access_token = any (coalesce(p_volunteer_tokens, '{}'))
-            or (v.email is null and v.contact_email is null and c.access_token = any (coalesce(p_volunteer_tokens, '{}'))))
+            or (v.email is null and v.contact_email is null and v.added_on_form
+                and c.access_token = any (coalesce(p_volunteer_tokens, '{}'))))
   );
 $$;
 revoke execute on function public.pass_reaches(uuid, uuid[]) from public, anon, authenticated;
 grant execute on function public.pass_reaches(uuid, uuid[]) to service_role;
 
--- The shifts a link or device holds, each with whose it is (for_someone: a person signed up by the link's owner, who
--- has no email of their own) and the address it's reached at. New columns, so the function is made again.
+-- The shifts a link or device holds, each with whose it is (for_someone: a person the link's owner signed up on the
+-- form, who has no email of their own) and the address it's reached at. New columns, so the function is made again.
 drop function if exists public.pass_agenda(uuid[], uuid[]);
 create function public.pass_agenda(p_volunteer_tokens uuid[], p_assignment_tokens uuid[])
 returns table (
@@ -525,7 +574,7 @@ as $$
          p.full_name, p.phone, p.email::text, va.checked_in_at,
          coalesce(v.email, v.contact_email, c.email, c.contact_email)::text,
          v.full_name,
-         v.email is null and v.contact_email is null and v.contact_id is not null
+         v.email is null and v.contact_email is null and v.contact_id is not null and v.added_on_form
     from volunteer_assignments va
     join volunteers v on v.id = va.volunteer_id
     left join volunteers c on c.id = v.contact_id
@@ -579,8 +628,10 @@ declare
   ev      public.events;
   sh      public.shifts;
   why     text;
+  who     text;
 begin
-  select va.id, va.shift_id, va.volunteer_id, v.full_name, v.minor, v.age, s.event_id into a
+  select va.id, va.shift_id, va.volunteer_id, v.full_name, v.minor, v.age, s.event_id,
+         v.email is null and v.contact_email is null and v.contact_id is not null as for_someone into a
     from volunteer_assignments va
     join volunteers v on v.id = va.volunteer_id
     join shifts s on s.id = va.shift_id
@@ -599,7 +650,7 @@ begin
       raise exception 'Volunteer sign-up opens %, so shifts can''t be switched until then.', public.volunteer_signup_day(ev.volunteer_signup_opens_on)
         using errcode = 'P0001';
     end if;
-    raise exception 'Volunteer signup is closed, so shifts can''t be switched. Contact the organizers.' using errcode = 'P0001';
+    raise exception 'Volunteer sign-up is closed, so shifts can''t be switched. Contact the organizers.' using errcode = 'P0001';
   end if;
 
   -- Lock both shifts in a fixed order, like book_group.
@@ -608,7 +659,12 @@ begin
   if sh.id is null then
     raise exception 'That shift isn''t part of this event.' using errcode = 'P0001';
   end if;
+  -- Switching for someone they signed up (a parent for their child): the messages name that person.
+  who := case when a.for_someone then a.full_name end;
   if exists (select 1 from volunteer_assignments where shift_id = sh.id and volunteer_id = a.volunteer_id) then
+    if who is not null then
+      raise exception '% is already signed up for "%".', who, sh.title using errcode = 'P0001';
+    end if;
     raise exception 'You''re already signed up for "%".', sh.title using errcode = 'P0001';
   end if;
   if sh.registered_count >= sh.max_capacity then
@@ -627,6 +683,9 @@ begin
     where x.volunteer_id = a.volunteer_id and x.id <> a.id
       and tstzrange(s2.starts_at, s2.ends_at) && tstzrange(sh.starts_at, sh.ends_at)
   ) then
+    if who is not null then
+      raise exception '"%" overlaps with another shift % signed up for.', sh.title, who using errcode = 'P0003';
+    end if;
     raise exception '"%" overlaps with another shift you signed up for.', sh.title using errcode = 'P0003';
   end if;
 
