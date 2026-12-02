@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PublicMenu } from "@/components/public-menu";
-import { CtaLink, HeaderCta, PRICES_LINK, PricesHeaderLink, pricesLinks, startHref, startsOnPricingForm } from "@/components/site-prices";
+import { CtaLink, HeaderCta, OtherGroupsLine, PRICES_LINK, PricesHeaderLink, pricesLinks, startHref, startsOnPricingForm } from "@/components/site-prices";
 import { sitePricing } from "@/lib/site-pricing";
 import Link from "next/link";
 import { requestPilot } from "@/app/pilot-actions";
@@ -12,7 +12,7 @@ import { HeaderBar, headerLinkClass } from "@/components/logo";
 import { SiteFooter } from "@/components/site-footer";
 import { ADMINISTRATORS_PAGE, AUDIENCES, CONFERENCES_PAGE, STUDENT_PRIVACY_PAGE, type Audience } from "@/lib/audiences";
 import { brand } from "@/lib/brand";
-import { AFTER_PILOT_CLOSING, PILOT_CLOSING, PILOT_END_LABEL, pilotCta } from "@/lib/pilot";
+import { AFTER_PILOT_CLOSING, PILOT_CLOSING, PILOT_GROUPS, pilotCta, SCHOOL_PILOT_END_LABEL } from "@/lib/pilot";
 import { LineIcon } from "@/components/line-icon";
 import { SPONSOR_PROMISE } from "@/lib/sponsors";
 
@@ -298,7 +298,9 @@ export default async function AdministratorsPage() {
                 <p className="inline-flex rounded-full bg-accent-soft px-3 py-1 text-sm font-medium">Limited spots</p>
                 <h2 className="mt-4 text-3xl font-normal leading-[1.02] tracking-tight sm:text-4xl">{CTA}</h2>
                 <p className="mt-3 leading-7 text-muted">
-                  It&apos;s free through {PILOT_END_LABEL}, when the pilot ends. Tick the kinds of events your campus runs.{" "}
+                  It&apos;s free for {PILOT_GROUPS} through {SCHOOL_PILOT_END_LABEL}, when the pilot ends.{" "}
+                  <OtherGroupsLine site={site} linkClassName="text-brand underline dark:text-foreground" /> Tick the kinds of events your campus
+                  runs.{" "}
                   <Link href="/#pilot" className="text-brand underline">
                     See the pilot details
                   </Link>

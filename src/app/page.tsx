@@ -14,10 +14,10 @@ import { ADMINISTRATORS_PAGE, audiences, CONFERENCES_PAGE, MEETINGS_PAGE, STUDEN
 import { SiteFooter } from "@/components/site-footer";
 import { requestPilot } from "./pilot-actions";
 import { PilotForm } from "./pilot-form";
-import { AFTER_PILOT_CLOSING, AFTER_PILOT_NOTE, PILOT_CLOSING, PILOT_END_LABEL, PILOT_NOTE, pilotCta } from "@/lib/pilot";
+import { AFTER_PILOT_CLOSING, PILOT_CLOSING, pilotDatesSentences, PILOT_GROUPS, pilotCta, SCHEDULE_PILOT_END_LABEL, SCHOOL_PILOT_END_LABEL, type PilotPhase } from "@/lib/pilot";
 import { IconTile } from "@/components/line-icon";
 import { PublicMenu } from "@/components/public-menu";
-import { CtaLink, HeaderCta, PRICES, PricesHeaderLink, pricesLinks, startHref, startsOnPricingForm } from "@/components/site-prices";
+import { CtaLink, HeaderCta, OtherGroupsLine, PilotHeroNote, PRICES, PricesHeaderLink, pricesLinks, startHref, startsOnPricingForm } from "@/components/site-prices";
 import { livePricingPage, sitePricing } from "@/lib/site-pricing";
 import { loadTiers } from "@/lib/package-names";
 import { costSummary, freeKindsWords, type PricingPage } from "@/lib/pricing";
@@ -121,7 +121,7 @@ const SPONSOR_PILOT_ANSWER = `Yes, on band contests, festivals, and school fairs
  * the packages page shows only while that page is live, with the starting price from it (owner decision 2 of the
  * built check; Content F1, F9).
  */
-function faqsFor(live: boolean, afterPilot: boolean, page: PricingPage | null): Faq[] {
+function faqsFor(live: boolean, afterPilot: boolean, page: PricingPage | null, pilotWords = ""): Faq[] {
   if (!live && !afterPilot) return baseFaqs;
   // From the live page's data: "Free for volunteer sign-ups and meetings, one at a time, packages from $60 a year, and
   // one-event passes from $50" (consultant r2 F12).
@@ -129,7 +129,7 @@ function faqsFor(live: boolean, afterPilot: boolean, page: PricingPage | null): 
   const cost: Faq = live
     ? {
         q: "How much does it cost?",
-        a: `${summary ? `${summary[0].toUpperCase()}${summary.slice(1)}, per account. Our packages and prices page lists each one.` : "Prices are per account, and our packages and prices page lists each package."} Volunteers, families, and visiting directors never pay. Nothing renews or charges on its own.`,
+        a: `${pilotWords}${summary ? `${summary[0].toUpperCase()}${summary.slice(1)}, per account. Our packages and prices page lists each one.` : "Prices are per account, and our packages and prices page lists each package."} Volunteers, families, and visiting directors never pay. Nothing renews or charges on its own.`,
         link: { href: PRICES.href, label: "See packages and prices" },
       }
     : {
@@ -206,11 +206,13 @@ const pricesLink = (
 type Column = { title: string; items: { key: string; body: ReactNode }[] };
 
 /** The pilot's three columns; once the pricing page is live, its pricing line points to it. */
-const pilotColumns = (live: boolean): Column[] =>
+const pilotColumns = (live: boolean, phase: PilotPhase): Column[] =>
   pilot.map((col) => ({
     title: col.title,
     items: col.items.map((item) =>
-      live && item === TALK_PRICING
+      item === EVERY_FEATURE
+        ? { key: item, body: phase === "both" ? EVERY_FEATURE_BOTH : EVERY_FEATURE }
+        : live && item === TALK_PRICING
         ? {
             key: item,
             body: (
@@ -273,7 +275,9 @@ const afterPilotColumns = (live: boolean, freeWords: string | null): Column[] =>
   },
 ];
 
-const EVERY_FEATURE = `Every feature, free through ${PILOT_END_LABEL}, when the pilot ends`;
+const EVERY_FEATURE = `Every feature, free for ${PILOT_GROUPS} through ${SCHOOL_PILOT_END_LABEL}, when the pilot ends`;
+/** Through January 1, 2027, the same with the other groups' date. */
+const EVERY_FEATURE_BOTH = `Every feature, free for ${PILOT_GROUPS} through ${SCHOOL_PILOT_END_LABEL}, and for other groups through ${SCHEDULE_PILOT_END_LABEL}`;
 const TALK_PRICING = "Organizers pay to use it after the pilot, and we'll talk with you about pricing before anything changes";
 
 const pilot = [
@@ -309,7 +313,7 @@ const JOIN = "#join" as const;
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 // What search engines and AI assistants read about the product.
-const jsonLdFor = (live: boolean, afterPilot: boolean, faqs: Faq[]) => ({
+const jsonLdFor = (live: boolean, afterPilot: boolean, faqs: Faq[], pilotWords: string) => ({
   "@context": "https://schema.org",
   "@graph": [
     {
@@ -338,7 +342,7 @@ const jsonLdFor = (live: boolean, afterPilot: boolean, faqs: Faq[]) => ({
         ? {
             "@type": "Offer",
             url: `${SITE_URL}/pricing`,
-            description: `Packages for organizers, priced per account. No fee for volunteers, families, or visiting directors. Nothing renews or charges on its own.`,
+            description: `${pilotWords}Packages for organizers, priced per account. No fee for volunteers, families, or visiting directors. Nothing renews or charges on its own.`,
           }
         : afterPilot
           ? {
@@ -347,7 +351,7 @@ const jsonLdFor = (live: boolean, afterPilot: boolean, faqs: Faq[]) => ({
             }
           : {
               "@type": "Offer",
-              description: `Free for organizers during the pilot, which ends ${PILOT_END_LABEL}. After the pilot, organizers pay to use ${brand.name}. No fee for volunteers, families, or visiting directors.`,
+              description: `${pilotWords}After the pilot, organizers pay to use ${brand.name}. No fee for volunteers, families, or visiting directors.`,
             },
     },
     {
@@ -374,8 +378,10 @@ const sectionTitle = "text-3xl font-normal leading-[1.02] tracking-tight sm:text
 export default async function Home() {
   const [banners, site] = await Promise.all([homeBanners(), sitePricing()]);
   const priced = await livePricingPage(site.live);
-  const faqs = faqsFor(site.live, site.afterPilot, priced);
-  const jsonLd = jsonLdFor(site.live, site.afterPilot, faqs);
+  const dates = pilotDatesSentences(site.phase, site.scheduleName, site.live);
+  const words = dates && `${dates} `;
+  const faqs = faqsFor(site.live, site.afterPilot, priced, words);
+  const jsonLd = jsonLdFor(site.live, site.afterPilot, faqs, words);
   const after = site.afterPilot;
   const CTA = pilotCta(after);
   // Every "Get started" opens the pricing request form once it's live after the pilot (owner decision, follow-up 2).
@@ -428,7 +434,7 @@ export default async function Home() {
                   {CTA}
                 </CtaLink>
               </div>
-              <p className="mt-4 text-sm text-on-dark-mute">{after ? AFTER_PILOT_NOTE : PILOT_NOTE}</p>
+              <PilotHeroNote site={site} after={after} />
             </div>
             {/* The product, on the phones people use it on: spectators, volunteers, and the front door. */}
             <div className="flex items-start justify-center">
@@ -568,13 +574,17 @@ export default async function Home() {
                 <p className="inline-flex rounded-full bg-accent-soft px-3 py-1 text-sm font-medium">Limited spots</p>
                 <h2 className={`mt-4 ${sectionTitle}`}>Join the pilot</h2>
                 <p className="mt-3 max-w-2xl leading-7 text-muted">
-                  We&apos;re working closely with a small group of organizers, from schools and booster clubs to community groups. It&apos;s free through{" "}
-                  {PILOT_END_LABEL}, when the pilot ends. We keep the group small so we can support every organizer.
+                  {site.phase === "both"
+                    ? "We're working closely with a small group of organizers, from schools and booster clubs to community groups."
+                    : `We're working closely with a small group of ${PILOT_GROUPS}.`}{" "}
+                  It&apos;s free for {PILOT_GROUPS} through {SCHOOL_PILOT_END_LABEL}, when the pilot ends.{" "}
+                  <OtherGroupsLine site={site} linkClassName="font-medium text-brand underline dark:text-foreground" /> We keep the group small so we
+                  can support every organizer.
                 </p>
               </>
             )}
             <div className="mt-10 grid gap-6 md:grid-cols-3">
-              {(after ? afterPilotColumns(site.live, free) : pilotColumns(site.live)).map((col) => (
+              {(after ? afterPilotColumns(site.live, free) : pilotColumns(site.live, site.phase)).map((col) => (
                 <div key={col.title} className="rounded-lg border border-border bg-background p-6">
                   <h3 className="font-semibold">{col.title}</h3>
                   <ul className="mt-3 space-y-2 leading-7 text-muted">

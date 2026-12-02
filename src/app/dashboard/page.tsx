@@ -393,7 +393,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           title={teacher ? "Your conferences" : "Hosting"}
           description={
             teacher
-              ? `Parent-teacher conferences you're running.${pilotOver() ? "" : " Free during the pilot."}`
+              ? // A free teacher account is always free (owner, docs/design-decisions/2026-12-02-pilot-dates.md).
+              "Parent-teacher conferences you're running, free for classroom teachers."
               : `Events ${orgs.length > 1 ? orgs.map((o) => o.name).join(" and ") : org.name} ${orgs.length > 1 ? "are" : "is"} putting on.`
           }
           action={newEvent}

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PublicMenu } from "@/components/public-menu";
-import { CtaLink, HeaderCta, PRICES, PricesHeaderLink, pricesLinks, startHref, startsOnPricingForm } from "@/components/site-prices";
+import { CtaLink, HeaderCta, OtherGroupsLine, PRICES, PricesHeaderLink, pricesLinks, startHref, startsOnPricingForm } from "@/components/site-prices";
 import { pilotOver, sitePricing } from "@/lib/site-pricing";
 import Link from "next/link";
 import { HeaderBar, headerLinkClass } from "@/components/logo";
@@ -12,7 +12,7 @@ import { PilotForm } from "@/app/pilot-form";
 import { requestPilot } from "@/app/pilot-actions";
 import { CONFERENCES_PAGE, type Audience } from "@/lib/audiences";
 import { brand } from "@/lib/brand";
-import { PILOT_END_LABEL } from "@/lib/pilot";
+import { PILOT_GROUPS, SCHOOL_PILOT_END_LABEL } from "@/lib/pilot";
 import { LineIcon } from "@/components/line-icon";
 import { connection } from "next/server";
 import { loadTiers, type Tier } from "@/lib/package-names";
@@ -65,21 +65,22 @@ function freeOffer(t: Tier | null, afterPilot = false) {
     faq:
       conf === "none"
         ? "During the pilot, conference scheduling comes with a paid package. Join the pilot, and we'll find the right fit for your class."
-        : `Yes, during the pilot. Join the pilot, and we set up your free teacher account. It runs ${runsText}, and there's no credit card. ${weeklyWords}`,
+        : `Yes. Join the pilot, and we set up your free teacher account. It runs ${runsText}, it stays free after the pilot, and there's no credit card. ${weeklyWords}`,
     whatsFree:
       conf === "none"
         ? "During the pilot, conference scheduling comes with a paid package."
-        : `A free teacher account runs ${runsText} while we're in the pilot.`,
+        : `A free teacher account runs ${runsText}, during the pilot and after it.`,
     description: weekly ? "Weekly hours for calls included." : "Weekly hours for calls with a paid package.",
   };
 }
 
+// A free teacher account is always free (owner, docs/design-decisions/2026-12-02-pilot-dates.md), so the search title
+// and description say so on every day; the page's pilot words follow the school pilot (pilotOver()).
 export async function generateMetadata(): Promise<Metadata> {
-  const after = pilotOver();
-  const offer = freeOffer(await freeTeacher(), after);
+  const offer = freeOffer(await freeTeacher(), pilotOver());
   return {
-    title: after ? "Parent-Teacher Conference Scheduling, Free for Classroom Teachers" : "Parent-Teacher Conference Scheduling, Free During the Pilot",
-    description: `${after ? "Free for classroom teachers" : "Free for teachers during the pilot"}: set aside a day and families book their own conference time, in person, on video, or by phone, with calendar invites, reminders, and a link to change or cancel. ${offer.description}`,
+    title: "Parent-Teacher Conference Scheduling, Free for Classroom Teachers",
+    description: `Free for classroom teachers: set aside a day and families book their own conference time, in person, on video, or by phone, with calendar invites, reminders, and a link to change or cancel. ${offer.description}`,
     alternates: { canonical: CONFERENCES_PAGE.path },
   };
 }
@@ -346,7 +347,12 @@ export default async function ConferencesPage() {
             <h2 className="mt-4 text-3xl font-normal leading-[1.02] tracking-tight sm:text-4xl">{after ? "Start free" : "Join the pilot"}</h2>
             <p className="mt-3 leading-7 text-muted">
               {after ? "Tell us about your class" : "Tell us about your school"}, and we&apos;ll set up your account and email you when it&apos;s ready.
-              {after ? "" : ` The pilot ends ${PILOT_END_LABEL}.`}
+              {!after && (
+                <>
+                  {` It's free for ${PILOT_GROUPS} through ${SCHOOL_PILOT_END_LABEL}, when the pilot ends, and a free teacher account stays free after that. `}
+                  <OtherGroupsLine site={site} linkClassName="text-brand underline dark:text-foreground" />
+                </>
+              )}
             </p>
             <div className="mt-8">
               {oneForm ? (

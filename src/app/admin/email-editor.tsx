@@ -15,7 +15,7 @@ export const SAMPLE_VARS: MergeVars = {
   name: "Jordan Lee",
   organization: "Lakeside HS Band Boosters",
   plan: "Pilot (free)",
-  free_until: "Jan 1, 2027",
+  free_until: "Jun 30, 2027",
   next_event: "Lakeside Marching Classic (Oct 24, 2026)",
   next_event_url: "https://www.fieldcommandevents.com/e/lakeside-marching-classic",
 };

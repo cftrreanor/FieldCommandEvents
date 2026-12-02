@@ -121,7 +121,7 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
       { key: "email", label: "Their email address", sample: "jordan@example.com" },
       { key: "organization", label: "Organization", sample: "Lakeside HS Band Boosters" },
       { key: "plan", label: "Package and free period", sample: "Schedule Command (free pilot)" },
-      { key: "free_until", label: "Last free day", sample: "Jan 1, 2027" },
+      { key: "free_until", label: "Last free day", sample: "Jun 30, 2027" },
     ],
     required: ["email"],
     starting: {

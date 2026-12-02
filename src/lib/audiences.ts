@@ -1,6 +1,6 @@
 import type { HowStep } from "@/components/how-it-works";
 import { brand } from "@/lib/brand";
-import { PILOT_END_LABEL } from "@/lib/pilot";
+import { pilotDatesSentences, type PilotPhase } from "@/lib/pilot";
 import { MAX_OTHERS } from "@/lib/group-signup";
 import { SPONSOR_PROMISE } from "@/lib/sponsors";
 import type { IconName } from "./icons";
@@ -32,18 +32,36 @@ export type Audience = {
   sections: { title: string; body: string; points: string[]; screen?: { src: string; alt: string } }[];
   /** The "Who sees what" box: a short title and a sentence each, like the home page's. */
   privacy: { title: string; body: string }[];
-  /** `afterPilot` replaces an answer that promises the pilot once it ends: `live` while the pricing page is on, else `hidden`. */
+  /**
+   * `afterPilot` replaces an answer that promises the pilot once it ends: `live` while the pricing page is on, else
+   * `hidden`. PILOT_DATES in an answer is filled in with the pilot's dates for today (src/lib/pilot.ts).
+   */
   faqs: { q: string; a: string; afterPilot?: { live: string; hidden: string } }[];
 };
 
+/** Where an answer says who the pilot is free for, and until when. */
+const PILOT_DATES = "{pilot-dates}";
+
 /**
- * An audience page's FAQ for today: once the pilot ends, its pilot answers switch (whether or not the pricing page is
- * on), and the packages page is linked only while it's live (docs/design-decisions/2026-11-22-pricing-page.md).
+ * An audience page's FAQ for today: the pilot's dates follow the day (docs/design-decisions/2026-12-02-pilot-dates.md);
+ * once the school pilot ends, its pilot answers switch (whether or not the pricing page is on), and the packages page
+ * is linked only while it's live (docs/design-decisions/2026-11-22-pricing-page.md).
  */
-export function audienceFaqs(a: Audience, afterPilot: boolean, live: boolean): { q: string; a: string; pricing: boolean }[] {
-  return a.faqs.map((f) =>
-    afterPilot && f.afterPilot ? { q: f.q, a: live ? f.afterPilot.live : f.afterPilot.hidden, pricing: live } : { q: f.q, a: f.a, pricing: false },
-  );
+export function audienceFaqs(
+  a: Audience,
+  site: { afterPilot: boolean; live: boolean; phase: PilotPhase; scheduleName: string },
+): { q: string; a: string; pricing: boolean }[] {
+  const { afterPilot, live } = site;
+  return a.faqs.map((f) => {
+    if (afterPilot && f.afterPilot) return { q: f.q, a: live ? f.afterPilot.live : f.afterPilot.hidden, pricing: live };
+    const dated = f.a.includes(PILOT_DATES);
+    return {
+      q: f.q,
+      a: f.a.replace(PILOT_DATES, pilotDatesSentences(site.phase, site.scheduleName, live)),
+      // From January 2, 2027, other groups are pointed to the packages: linked while the page is live.
+      pricing: dated && live && site.phase === "schools",
+    };
+  });
 }
 
 export const audiences = {
@@ -570,7 +588,7 @@ export const audiences = {
     faqs: [
       {
         q: "Who needs an account, and what does it cost?",
-        a: `Only the organizer. Your events live in your account, free during the pilot until ${PILOT_END_LABEL}. After the pilot, organizers pay to use ${brand.name}, and we'll talk with you before anything changes. Nothing renews or charges on its own. Everyone signing up uses your link at no charge, and is never asked to make an account.`,
+        a: `Only the organizer. Your events live in your account. ${PILOT_DATES} After the pilot, organizers pay to use ${brand.name}, and we'll talk with you before anything changes. Nothing renews or charges on its own. Everyone signing up uses your link at no charge, and is never asked to make an account.`,
         afterPilot: {
           live: "Only the organizer. Your events live in your account, and organizers choose the package that fits the events they run. Nothing renews or charges on its own. Everyone signing up uses your link at no charge, and is never asked to make an account.",
           hidden: "Only the organizer. Your events live in your account, and organizers choose the package that fits the events they run. A person on our team sends prices for yours. Nothing renews or charges on its own. Everyone signing up uses your link at no charge, and is never asked to make an account.",

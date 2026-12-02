@@ -1,12 +1,13 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ActionForm, useFieldErrors } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Field, Input, Select } from "@/components/ui";
 import type { ActionState } from "@/lib/action-state";
 import { INVITE_PACKAGES, INVITE_STATUSES } from "@/lib/invitation-plan";
 import { DateField } from "@/components/date-field";
+import { freeUntilHint, suggestedFreeUntil } from "@/lib/pilot";
 
 export type InviteDefaults = {
   email: string;
@@ -15,6 +16,7 @@ export type InviteDefaults = {
   phone: string;
   package: string;
   status: string;
+  /** The last free day: saved, or suggested for the package (src/lib/pilot.ts); "" for none (Free Teacher). */
   freeUntil: string;
   /** The welcome email template's id ("" is the standard invitation). */
   template: string;
@@ -115,6 +117,12 @@ function InviteFields({
   packages?: { value: string; label: string }[];
 }) {
   const errors = useFieldErrors();
+  // The last free day follows the package (Schedule Command, Free Teacher, or the school date) until the admin
+  // changes it themselves; a saved date that isn't the package's suggestion counts as theirs.
+  const [pkg, setPkg] = useState(defaults.package);
+  const [until, setUntil] = useState(defaults.freeUntil);
+  const [ownDate, setOwnDate] = useState(defaults.freeUntil !== suggestedFreeUntil(defaults.package));
+  const noEnd = pkg === "free_teacher";
   return (
     <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
       <Field label="Host name" error={errors.name}>
@@ -130,7 +138,14 @@ function InviteFields({
         <Input name="phone" type="tel" maxLength={30} defaultValue={defaults.phone} autoComplete="off" />
       </Field>
       <Field label="Package" error={errors.package}>
-        <Select name="package" defaultValue={defaults.package}>
+        <Select
+          name="package"
+          value={pkg}
+          onChange={(e) => {
+            setPkg(e.target.value);
+            if (!ownDate) setUntil(suggestedFreeUntil(e.target.value));
+          }}
+        >
           {(packages ?? INVITE_PACKAGES).map((p) => (
             <option key={p.value} value={p.value}>
               {names?.[p.value] ?? p.label}
@@ -148,10 +163,22 @@ function InviteFields({
             ))}
           </Select>
         </Field>
-        <Field label="Pilot through" error={errors.freeUntil}>
-          <DateField name="freeUntil" required defaultValue={defaults.freeUntil} />
+        <Field label={noEnd ? "Pilot through (optional)" : "Pilot through"} error={errors.freeUntil}>
+          <DateField
+            name="freeUntil"
+            required={!noEnd}
+            aria-describedby="free-until-hint"
+            value={until}
+            onChange={(e) => {
+              setUntil(e.target.value);
+              setOwnDate(true);
+            }}
+          />
         </Field>
       </div>
+      <p id="free-until-hint" className="-mt-2 text-sm text-muted">
+        {freeUntilHint(pkg, names)}
+      </p>
       <Field label="Welcome email" hint="Make more on the Email templates page. Use {{login_url}} for their sign-in link.">
         <Select name="template" defaultValue={templates.some((t) => t.id === defaults.template) ? defaults.template : ""}>
           <option value="">Standard host invitation</option>

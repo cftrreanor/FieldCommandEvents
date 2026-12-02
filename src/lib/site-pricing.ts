@@ -1,7 +1,8 @@
 import "server-only";
 import { createClient as createPlainClient } from "@supabase/supabase-js";
 import { unstable_cache } from "next/cache";
-import { PILOT_END } from "@/lib/pilot";
+import { pilotPhaseOn, type PilotPhase } from "@/lib/pilot";
+import { packageLabel } from "@/lib/plan";
 import { loadPricingPage, type PricingPage } from "@/lib/pricing";
 import { schemaAwareFetch } from "@/lib/schema-check";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -9,12 +10,34 @@ import { requireSupabaseEnv } from "@/lib/supabase/env";
 import { utcToZonedDate } from "@/lib/time";
 
 // What the website's pages need to know about the pricing page (docs/design-decisions/2026-11-22-pricing-page.md):
-// whether the owner has switched it on (site_settings.pricing_page_live), and whether the free pilot is over.
+// whether the owner has switched it on (site_settings.pricing_page_live), and where the free pilot stands.
 
-/** The pilot's dates are Chicago dates (src/lib/pilot.ts); PILOT_END is its last free day. */
-export function pilotOver(now = new Date()): boolean {
-  return utcToZonedDate(now.toISOString(), "America/Chicago") > PILOT_END;
+/** Where the pilot stands today: its dates are Chicago dates (src/lib/pilot.ts). */
+export function pilotPhase(now = new Date()): PilotPhase {
+  return pilotPhaseOn(utcToZonedDate(now.toISOString(), "America/Chicago"));
 }
+/** The school pilot is over (after June 30, 2027): the website's after-pilot words, and "Get started request". */
+export function pilotOver(now = new Date()): boolean {
+  return pilotPhase(now) === "over";
+}
+/** The pilot for Schedule Command and other groups is over (after January 1, 2027): the meetings page switches. */
+export function schedulePilotOver(now = new Date()): boolean {
+  return pilotPhase(now) !== "both";
+}
+
+/** Schedule Command's name as stored (the Packages page can rename it), for the website's pilot lines. */
+export const schedulePackageName = unstable_cache(
+  async (): Promise<string> => {
+    try {
+      const { data, error } = await createAdminClient().from("plan_tiers").select("name").eq("code", "schedule").maybeSingle();
+      return (!error && data?.name) || packageLabel("schedule");
+    } catch {
+      return packageLabel("schedule");
+    }
+  },
+  ["schedule-package-name"],
+  { revalidate: 60, tags: ["pricing-page"] },
+);
 
 /**
  * Whether the pricing page is switched on, read with the server key (visitors can't read site_settings) and kept
@@ -35,9 +58,19 @@ export const pricingPageLive = unstable_cache(
   { revalidate: 60, tags: ["pricing-page"] },
 );
 
-/** Both answers at once, for a page's header, menu, and footer. */
-export async function sitePricing(): Promise<{ live: boolean; afterPilot: boolean }> {
-  return { live: await pricingPageLive(), afterPilot: pilotOver() };
+export type SitePricing = {
+  live: boolean;
+  /** The school pilot is over: every page's after-pilot words (the meetings page uses schedulePilotOver()). */
+  afterPilot: boolean;
+  phase: PilotPhase;
+  /** Schedule Command's name, for "Other groups, and Schedule Command on its own, …" (empty after January 1, 2027). */
+  scheduleName: string;
+};
+
+/** Everything at once, for a page's header, menu, footer, and pilot lines. */
+export async function sitePricing(): Promise<SitePricing> {
+  const phase = pilotPhase();
+  return { live: await pricingPageLive(), afterPilot: phase === "over", phase, scheduleName: phase === "both" ? await schedulePackageName() : "" };
 }
 
 /**

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PublicMenu } from "@/components/public-menu";
-import { CtaLink, HeaderCta, PRICES_LINK, PricesHeaderLink, pricesLinks, startHref, startsOnPricingForm } from "@/components/site-prices";
-import { sitePricing } from "@/lib/site-pricing";
+import { CtaLink, HeaderCta, OtherGroupsLine, PilotHeroNote, PRICES_LINK, PricesHeaderLink, pricesLinks, startHref, startsOnPricingForm } from "@/components/site-prices";
+import { schedulePilotOver, sitePricing } from "@/lib/site-pricing";
 import Link from "next/link";
 import { HeaderBar, headerLinkClass } from "@/components/logo";
 import { FeatureSections, infoBox, SupportSection } from "@/components/audience-page";
@@ -12,7 +12,7 @@ import { PilotForm } from "@/app/pilot-form";
 import { requestPilot } from "@/app/pilot-actions";
 import { MEETINGS_PAGE, type Audience } from "@/lib/audiences";
 import { brand } from "@/lib/brand";
-import { AFTER_PILOT_NOTE, PILOT_NOTE, pilotCta } from "@/lib/pilot";
+import { PILOT_GROUPS, pilotCta, SCHOOL_PILOT_END_LABEL } from "@/lib/pilot";
 import { LineIcon } from "@/components/line-icon";
 
 // The header, menu, and footer link to Prices once the owner switches that page on (src/lib/site-pricing.ts).
@@ -126,13 +126,14 @@ const faqs = [
 ];
 
 /**
- * Meetings: anyone books time with an organizer, like office hours or advising. Once the pilot ends (whether or not
- * the pricing page is on) its pilot words switch, and the packages page is linked only while it's live
+ * Meetings: anyone books time with an organizer, like office hours or advising. This is Schedule Command's page, so
+ * its pilot words switch after January 1, 2027, when that pilot ends (docs/design-decisions/2026-12-02-pilot-dates.md),
+ * whether or not the pricing page is on, and the packages page is linked only while it's live
  * (docs/design-decisions/2026-11-22-pricing-page.md, built check, decision 2).
  */
 export default async function MeetingsPage() {
-  const site = await sitePricing();
-  const after = site.afterPilot;
+  const after = schedulePilotOver();
+  const site = { ...(await sitePricing()), afterPilot: after };
   const CTA = pilotCta(after);
   // The request form at the bottom of this page, or once the pricing page is live after the pilot, the pricing request
   // form with meetings filled in (owner decision, follow-up check 2).
@@ -177,7 +178,7 @@ export default async function MeetingsPage() {
                 {CTA}
               </CtaLink>
             </div>
-            <p className="mt-4 text-sm text-on-dark-mute">{after ? AFTER_PILOT_NOTE : `${PILOT_NOTE} No credit card.`}</p>
+            <PilotHeroNote site={site} after={after} extra="No credit card." />
           </div>
         </section>
 
@@ -212,8 +213,15 @@ export default async function MeetingsPage() {
             {!after && <p className="mb-4 inline-flex rounded-full bg-accent-soft px-3 py-1 text-sm font-medium">Free during the pilot</p>}
             <h2 className="text-3xl font-normal leading-[1.02] tracking-tight sm:text-4xl">{CTA}</h2>
             <p className="mt-3 leading-7 text-muted">
-              Tell us about your school or group, and we&apos;ll set up your account and email you when it&apos;s ready. Planning other
-              events too? Pick them on the form, and they&apos;re part of the same account with {brand.name}.
+              Tell us about your school or group, and we&apos;ll set up your account and email you when it&apos;s ready.
+              {!after && (
+                <>
+                  {" "}
+                  It&apos;s free for {PILOT_GROUPS} through {SCHOOL_PILOT_END_LABEL}.{" "}
+                  <OtherGroupsLine site={site} linkClassName="text-brand underline dark:text-foreground" />
+                </>
+              )}{" "}
+              Planning other events too? Pick them on the form, and they&apos;re part of the same account with {brand.name}.
               {after && site.live && (
                 <>
                   {" "}
