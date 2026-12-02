@@ -1,5 +1,6 @@
 import "server-only";
 import { FILES_BUCKET } from "@/lib/event-files";
+import { FEEDBACK_SCREENSHOTS_BUCKET } from "@/lib/feedback";
 import { isSchemaError } from "@/lib/schema-check";
 import { SPONSOR_LOGO_BUCKET } from "@/lib/sponsors";
 import type { createAdminClient } from "@/lib/supabase/server";
@@ -16,6 +17,8 @@ type Admin = ReturnType<typeof createAdminClient>;
  * Sponsors (20270201000000_sponsors.sql): removed sponsors a day after Remove, then every sponsor logo file
  * nothing points to any more (removed or replaced logos, deleted events, purged closed accounts, uploads
  * never used), once it's a day old; and sponsors whose logo file is missing are set to show by name.
+ * Feedback (20270212000000_privacy_live_fixes.sql): a year after it's sent, its screenshot out of storage first,
+ * then the row.
  */
 export async function runRetention(admin: Admin) {
   // Before the migration is run, every call is a schema error: skip quietly.
@@ -68,6 +71,25 @@ export async function runRetention(admin: Admin) {
     else sponsorFilesRemoved += batch.length;
   }
 
+  // Feedback a year old: screenshots out of storage, then their rows (a row left behind is retried tomorrow),
+  // then the feedback that had no screenshot.
+  let feedbackPurged = 0;
+  const { data: shots, error: shotsError } = await admin.rpc("feedback_screenshots_due", { p_limit: 1000 });
+  if (shotsError && !isSchemaError(shotsError)) console.error("feedback_screenshots_due failed", shotsError);
+  const dueShots = (shots ?? []) as { id: string; path: string }[];
+  for (let i = 0; i < dueShots.length; i += 100) {
+    const batch = dueShots.slice(i, i + 100);
+    const { error: removeError } = await admin.storage.from(FEEDBACK_SCREENSHOTS_BUCKET).remove(batch.map((f) => f.path));
+    if (removeError) {
+      console.error("Removing old feedback screenshots failed", removeError);
+      continue;
+    }
+    const { error } = await admin.from("feedback").delete().in("id", batch.map((f) => f.id));
+    if (error) console.error("Deleting old feedback failed", error);
+    else feedbackPurged += batch.length;
+  }
+  feedbackPurged += await call("purge_feedback");
+
   // Sign-in accounts can only be deleted through Supabase's admin API.
   let usersDeleted = 0;
   const { data: due, error: dueError } = await admin.rpc("user_deletions_due");
@@ -79,5 +101,5 @@ export async function runRetention(admin: Admin) {
     else usersDeleted++;
   }
 
-  return { accountsClosed, usersDeleted, pilotRequestsPurged, pricingRequestsPurged, bandDetailsRemoved, boothContactsRemoved, bandPrefillsRemoved, copyRemovalsCleared, filesDeleted, sponsorsPurged, sponsorLogosCleared, sponsorFilesRemoved };
+  return { accountsClosed, usersDeleted, pilotRequestsPurged, pricingRequestsPurged, bandDetailsRemoved, boothContactsRemoved, bandPrefillsRemoved, copyRemovalsCleared, filesDeleted, sponsorsPurged, sponsorLogosCleared, sponsorFilesRemoved, feedbackPurged };
 }

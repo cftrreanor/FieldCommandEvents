@@ -8,6 +8,9 @@ export const FEEDBACK_KINDS = {
 } as const;
 export type FeedbackKind = keyof typeof FEEDBACK_KINDS;
 
+/** The private storage bucket for feedback screenshots (deleted with the feedback, a year after it's sent). */
+export const FEEDBACK_SCREENSHOTS_BUCKET = "feedback-screenshots";
+
 /** How many times one person (or network) can send feedback in an hour. */
 export const FEEDBACK_PER_HOUR = 5;
 

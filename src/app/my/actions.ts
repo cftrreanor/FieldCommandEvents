@@ -93,19 +93,35 @@ export async function swapMyShift(assignmentId: string, _prev: ActionState, form
   return { ok: true };
 }
 
-/** For someone another person signed up: who that was (to tell them of a change), and the shift as it is now. */
+/**
+ * For someone another person signed up: who that was (to tell them of a change), and the shift as it is now. Null for
+ * someone with no email of their own (a parent's child): only the link of whoever signed them up reaches their shifts,
+ * so the change was that person's own, and there's no one else to tell.
+ */
 async function whoBookedThem(assignmentId: string) {
   const admin = createAdminClient();
   const { data: a } = await admin
     .from("volunteer_assignments")
-    .select("shift_id, volunteers(id, full_name, contact_id, events(id, name))")
+    // volunteers(*): contact_email arrives with the 20270212000000 update.
+    .select("shift_id, volunteers(*, events(id, name))")
     .eq("id", assignmentId)
     .maybeSingle();
-  const v = a?.volunteers as unknown as { id: string; full_name: string; contact_id: string | null; events: { id: string; name: string } | null } | null;
+  const v = a?.volunteers as unknown as {
+    id: string;
+    full_name: string;
+    email: string | null;
+    contact_email?: string | null;
+    contact_id: string | null;
+    events: { id: string; name: string } | null;
+  } | null;
   if (!a || !v?.contact_id || !v.events) return null;
-  const { data: booker } = await admin.from("volunteers").select("full_name, email").eq("id", v.contact_id).maybeSingle();
-  if (!booker?.email) return null;
-  return { shiftId: a.shift_id as string, who: v.full_name, booker: { name: booker.full_name, email: booker.email }, event: v.events };
+  if (!v.email && !v.contact_email) return null;
+  // Every column: a booker who's a teen using a parent's email is reached at contact_email (the 20270212000000 update).
+  const { data: row } = await admin.from("volunteers").select("*").eq("id", v.contact_id).maybeSingle();
+  const booker = row as { full_name: string; email: string | null; contact_email?: string | null } | null;
+  const to = booker?.email ?? booker?.contact_email;
+  if (!booker || !to) return null;
+  return { shiftId: a.shift_id as string, who: v.full_name, booker: { name: booker.full_name, email: to }, event: v.events };
 }
 
 /** "Concessions, 6:00 PM – 8:00 PM CDT" */
@@ -167,18 +183,20 @@ export async function emailMyLink(_prev: ActionState, formData: FormData): Promi
   const admin = createAdminClient();
   const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const { data } = await admin
-    .from("volunteers")
-    .select("id, full_name, access_token, link_sent_at, events!inner(name, starts_on, ends_on)")
-    .eq("email", parsed.data)
-    .gte("events.ends_on", weekAgo)
-    .or(`link_sent_at.is.null,link_sent_at.lt.${tenMinutesAgo}`);
-  const records = (data ?? []) as unknown as {
-    id: string;
-    full_name: string;
-    access_token: string;
-    events: { name: string; starts_on: string; ends_on: string };
-  }[];
+  // Their own records, and a teen's own record reached at this address (contact_email, from the 20270212000000
+  // update; before it, that second lookup just comes back empty).
+  const lookup = (column: "email" | "contact_email") =>
+    admin
+      .from("volunteers")
+      .select("id, full_name, access_token, link_sent_at, events!inner(name, starts_on, ends_on)")
+      .eq(column, parsed.data)
+      .gte("events.ends_on", weekAgo)
+      .or(`link_sent_at.is.null,link_sent_at.lt.${tenMinutesAgo}`);
+  const [own, reached] = await Promise.all([lookup("email"), lookup("contact_email")]);
+  type Rec = { id: string; full_name: string; access_token: string; events: { name: string; starts_on: string; ends_on: string } };
+  const theirs = (reached.data ?? []) as unknown as Rec[];
+  const records = [...((own.data ?? []) as unknown as Rec[]), ...theirs];
+  const forSomeoneElse = new Set(theirs.map((r) => r.id));
   if (records.length === 0) return generic;
 
   await admin
@@ -195,7 +213,7 @@ export async function emailMyLink(_prev: ActionState, formData: FormData): Promi
     heading: custom?.heading || "Your volunteer shifts",
     paragraphs: custom?.paragraphs ?? [`Hi ${records[0].full_name.split(" ")[0]}, here's your link to view or cancel your shifts. It's just for you.`],
     rows: records.map((r) => ({
-      title: r.events.name,
+      title: forSomeoneElse.has(r.id) ? `${r.events.name}: ${r.full_name}` : r.events.name,
       detail: formatDateRange(r.events.starts_on, r.events.ends_on),
       links: [{ label: "View my shifts", url: `${origin}/pass/${r.access_token}` }],
     })),

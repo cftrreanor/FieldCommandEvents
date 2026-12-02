@@ -428,7 +428,8 @@ ${paragraphs.map(p).join("")}${list}${btn}${second}`,
   const text = [
     heading,
     "",
-    ...paragraphs,
+    // The text version has no buttons, only links.
+    ...paragraphs.map((p) => p.replace(/\bthe button below\b/g, "the link below")),
     "",
     ...(rows ?? []).flatMap((r) => [`- ${r.title}: ${r.detail}`, ...(r.links ?? []).map((l) => `  ${l.label}: ${l.url}`)]),
     "",

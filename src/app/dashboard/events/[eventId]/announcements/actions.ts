@@ -91,13 +91,19 @@ async function emergencyRecipients(eventId: string, audiences: string[]): Promis
     for (const b of data ?? []) emails.push(b.head_director_email, b.contact_email);
   }
   if (audiences.includes("volunteers")) {
+    // Everyone with a shift, reached at their own email or, without one, the address they were signed up with: a
+    // teen's own record with a parent's email (contact_email, from the 20270212000000 update, so every column), or
+    // whoever added them (a parent who signed up only their child), at their own address or the one they're reached at.
     const { data, error } = await admin
       .from("volunteers")
-      .select("email, volunteer_assignments!inner(id)")
-      .eq("event_id", eventId)
-      .not("email", "is", null);
+      .select("*, contact:volunteers!contact_id(*), volunteer_assignments!inner(id)")
+      .eq("event_id", eventId);
     if (error) console.error("emergency recipients (volunteers) failed", error.message);
-    for (const v of data ?? []) if (v.email) emails.push(v.email);
+    type Row = { email: string | null; contact_email?: string | null; contact: { email: string | null; contact_email?: string | null } | null };
+    for (const v of (data ?? []) as unknown as Row[]) {
+      const to = v.email ?? v.contact_email ?? v.contact?.email ?? v.contact?.contact_email;
+      if (to) emails.push(to);
+    }
   }
   if (audiences.includes("section_leads")) {
     const [staff, leads] = await Promise.all([

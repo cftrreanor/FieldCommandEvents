@@ -1665,7 +1665,7 @@ insert into public.shifts (id, station_id, title, starts_at, ends_at, max_capaci
 set role service_role;
 select public.register_volunteer('10000000-0000-0000-0000-00000000000a', 'Pat Pair', 'pat.pair@example.com', '+15125550170',
        array['3a000000-0000-0000-0000-000000000001']::uuid[], false,
-       '[{"name": "Sam Pair"}, {"name": "Kid Pairson Junior", "minor": true}]'::jsonb) \g /dev/null
+       '[{"name": "Sam Pair"}, {"name": "Kim Pairson"}]'::jsonb) \g /dev/null
 do $$
 declare primary_id uuid;
 begin
@@ -1674,8 +1674,15 @@ begin
          'everyone in a signup takes a spot';
   assert (select count(*) from public.volunteers where contact_id = primary_id and phone = '+15125550170' and email is null) = 2,
          'the people added share the signer''s phone and have no email';
-  assert exists (select 1 from public.volunteers where contact_id = primary_id and minor and full_name = 'Kid Pairson J.'),
-         'a minor is stored as first name + last initial';
+  -- Someone under 18 joins a sign-up only where a permission record is kept (sign_up_group), or through the event's
+  -- team (20270212000000_privacy_live_fixes.sql).
+  begin
+    perform public.register_volunteer('10000000-0000-0000-0000-00000000000a', 'Pat Pair', 'pat.pair@example.com', '+15125550170',
+            array['3a000000-0000-0000-0000-000000000001']::uuid[], false, '[{"name": "Kid Pairson Junior", "minor": true}]'::jsonb);
+    raise exception 'FAIL: a minor was added on the public path with no permission record';
+  exception when sqlstate 'P0006' then null;
+  end;
+  assert not exists (select 1 from public.volunteers where contact_id = primary_id and minor), 'so no minor is saved';
   begin
     perform public.register_volunteer('10000000-0000-0000-0000-00000000000a', 'Duo One', 'duo@example.com', '+15125550171',
             array['3a000000-0000-0000-0000-000000000002']::uuid[], false, '[{"name": "Duo Two"}]'::jsonb);
@@ -1718,7 +1725,7 @@ begin
              and va.checked_in_at is not null) = 2, 'a walk-up and the person with them are both checked in';
   assert (select max_capacity from public.shifts where id = '3a000000-0000-0000-0000-000000000001') = 5,
          'adding a group to a full shift makes room for all of them';
-  assert (select bool_or(minor and signed_up_by = 'Pat Pair') from public.station_roster('20000000-0000-0000-0000-00000000000a')),
+  assert (select bool_or(minor and signed_up_by = 'Nora Noname') from public.station_roster('20000000-0000-0000-0000-00000000000a')),
          'the roster says who''s a minor and who signed them up';
 end $$;
 reset role;
@@ -4693,13 +4700,13 @@ values ('10000000-0000-0000-0000-0000000000b8', :'org_id', 'Ancient Contest', 'a
         now() - interval '2 years' + interval '5 days', now() - interval '2 years' + interval '5 days 6 hours', '2 Past Ln');
 insert into public.bands (id, event_id, director_user_id, school_name, band_name, classification, school_address,
                           contact_email, head_director_name, head_director_email, head_director_phone,
-                          assistant_directors, student_count, chaperone_count, special_needs)
+                          assistant_directors, student_count, chaperone_count, special_needs, meal_note)
 values ('40000000-0000-0000-0000-0000000000b8', '10000000-0000-0000-0000-0000000000b8', '00000000-0000-0000-0000-000000000005',
         'Old HS', 'Old Band', '5A', '1 Old School Rd', 'band@example.com', 'Bo Band', 'band@example.com', '+15125550105',
-        array['Ann Assistant'], 90, 10, 'Ramp for a wheelchair'),
+        array['Ann Assistant'], 90, 10, 'Ramp for a wheelchair', 'Two meals without nuts'),
        ('40000000-0000-0000-0000-0000000000b9', '10000000-0000-0000-0000-0000000000b9', '00000000-0000-0000-0000-000000000005',
         'Old HS', 'Newer Band', '5A', '1 Old School Rd', 'band@example.com', 'Bo Band', 'band@example.com', '+15125550105',
-        '{}', 80, 10, null);
+        '{}', 80, 10, null, 'We eat at noon');
 insert into public.band_invitations (event_id, email) values ('10000000-0000-0000-0000-0000000000b8', 'band@example.com');
 set role authenticated;
 set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}';
@@ -4712,6 +4719,23 @@ set role service_role;
 do $$ begin
   assert public.purge_band_directors() = 1, 'one registration over 2 years old loses its director''s details';
   assert public.purge_band_directors() = 0, 'and only once';
+end $$;
+reset role;
+-- The meal note goes with them (20270212000000_privacy_live_fixes.sql), also on a registration cleared before that update.
+do $$ begin
+  assert (select meal_note is null from public.bands where id = '40000000-0000-0000-0000-0000000000b8'), 'the old band''s meal note is gone';
+  assert (select meal_note = 'We eat at noon' from public.bands where id = '40000000-0000-0000-0000-0000000000b9'),
+         'a registration under 2 years old keeps its meal note';
+  update public.bands set meal_note = 'Left from before the update' where id = '40000000-0000-0000-0000-0000000000b8';
+end $$;
+set role service_role;
+do $$
+declare cleared_at timestamptz := (select details_removed_at from public.bands where id = '40000000-0000-0000-0000-0000000000b8');
+begin
+  assert public.purge_band_directors() = 1, 'a meal note left on an already cleared registration is cleared';
+  assert public.purge_band_directors() = 0, 'and only once';
+  assert (select meal_note is null and details_removed_at = cleared_at from public.bands where id = '40000000-0000-0000-0000-0000000000b8'),
+         'without changing when the details were removed';
 end $$;
 reset role;
 do $$ begin
@@ -8236,6 +8260,456 @@ do $$ begin
     raise exception 'FAIL: the public read guardian confirmations';
   exception when insufficient_privilege then null;
   end;
+end $$;
+reset role;
+
+-- Only an adult can sign up a volunteer under 13 (owner, 2026-11-29; 20270212000000_privacy_live_fixes.sql).
+-- Everything here is undone at the end (the last line rolls the block back), so later tests see no change.
+set role service_role;
+do $$
+declare
+  day     timestamptz := date_trunc('day', now() + interval '14 days');
+  ev      uuid := '10000000-0000-0000-0000-00000000000a';
+  greet   uuid := '9a000000-0000-0000-0000-0000000000c1';
+  consent text := 'I confirm I am this volunteer''s parent or legal guardian, or have their permission to sign them up.';
+  r       jsonb;
+  teen    uuid;
+  kid     uuid;
+begin
+  begin
+    insert into public.shifts (id, station_id, title, starts_at, ends_at, max_capacity)
+    values (greet, '20000000-0000-0000-0000-00000000000a', 'Greeters', day + interval '9 hours', day + interval '10 hours', 10);
+
+    -- Under 18 and under 13, on their own: refused, nothing saved.
+    begin
+      perform public.sign_up_group(ev, 'Zoe K.', 'zoe.parent@example.com', '+15125550193', array[greet], true, 12, '[]', '[]', consent);
+      raise exception 'FAIL: a 12-year-old signed themselves up';
+    exception when sqlstate 'P0001' then
+      assert sqlerrm like 'A parent or guardian needs to sign you up.%', 'a 12-year-old is told a parent or guardian signs them up: ' || sqlerrm;
+    end;
+    begin
+      perform public.sign_up_volunteer(ev, 'Zoe K.', 'zoe.parent@example.com', '+15125550193', array[greet], true, '[]', '[]', 5);
+      raise exception 'FAIL: a 5-year-old signed themselves up';
+    exception when sqlstate 'P0001' then
+      assert sqlerrm like 'A parent or guardian needs to sign you up.%', 'sign_up_volunteer refuses it too: ' || sqlerrm;
+    end;
+    -- Under 18 with no age: refused (the age decides whether an adult has to sign them up).
+    begin
+      perform public.sign_up_group(ev, 'Zoe K.', 'zoe.parent@example.com', '+15125550193', array[greet], true, null, '[]', '[]', consent);
+      raise exception 'FAIL: someone under 18 signed up without an age';
+    exception when sqlstate 'P0001' then
+      assert sqlerrm = 'Please enter your age.', 'someone under 18 must give their age: ' || sqlerrm;
+    end;
+    assert not exists (select 1 from public.volunteers where email = 'zoe.parent@example.com'), 'a refused under-13 sign-up saves no one';
+    assert not exists (select 1 from public.minor_consents where booker_email = 'zoe.parent@example.com'), 'and no permission record';
+    assert (select registered_count from public.shifts where id = greet) = 0, 'and takes no spot';
+
+    -- 13 to 17 can still sign up on their own, but can't add anyone under 13.
+    begin
+      perform public.sign_up_group(ev, 'Theo M.', 'theo.parent@example.com', '+15125550194', array[greet], true, 14, '[]',
+        '[{"name": "Tia M.", "minor": true, "age": 9, "shift_ids": ["9a000000-0000-0000-0000-0000000000c1"]}]', consent);
+      raise exception 'FAIL: a 14-year-old signed up a 9-year-old';
+    exception when sqlstate 'P0001' then
+      assert sqlerrm like 'A parent or guardian needs to sign up Tia M.%', 'a 14-year-old can''t add a 9-year-old: ' || sqlerrm;
+    end;
+    assert not exists (select 1 from public.volunteers where email = 'theo.parent@example.com'), 'that saves no one either';
+    r := public.sign_up_group(ev, 'Theo M.', 'theo.parent@example.com', '+15125550194', array[greet], true, 13, '[]', '[]', consent);
+    teen := (r ->> 'booker')::uuid;
+    assert (select minor and age = 13 from public.volunteers where id = teen), 'a 13-year-old signs up on their own';
+    assert exists (select 1 from public.minor_consents where volunteer_id = teen), 'with the permission record';
+
+    -- An adult can still sign up a child under 13.
+    r := public.sign_up_group(ev, 'Rosa Diaz', 'rosa.d@example.com', '+15125550195', array[greet], false, null, '[]',
+      '[{"name": "Lucy Diaz", "minor": true, "age": 7, "shift_ids": ["9a000000-0000-0000-0000-0000000000c1"]}]', consent);
+    kid := (r -> 'people' ->> 0)::uuid;
+    assert (select minor and age = 7 and full_name = 'Lucy D.' from public.volunteers where id = kid), 'an adult signs up a 7-year-old';
+    assert (select booker_name = 'Rosa Diaz' from public.minor_consents where volunteer_id = kid), 'with the adult''s permission record';
+    assert (select registered_count from public.shifts where id = greet) = 3, 'Theo, Rosa, and Lucy each take a spot';
+
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  assert not exists (select 1 from public.shifts where id = greet), 'the under-13 checks leave nothing behind';
+end $$;
+reset role;
+
+-- A parent can sign up just their child, and a teen who uses a parent's email gets their own record, whichever of
+-- them signs up first (owner, 2026-12-01; 20270212000000_privacy_live_fixes.sql). Undone at the end.
+set role service_role;
+do $$
+declare
+  day      timestamptz := date_trunc('day', now() + interval '14 days');
+  ev       uuid := '10000000-0000-0000-0000-00000000000a';
+  greet    uuid := '9a000000-0000-0000-0000-0000000000c2';
+  older    uuid := '9a000000-0000-0000-0000-0000000000c3';
+  consent  text := 'I confirm I am this volunteer''s parent or legal guardian, or have their permission to sign them up.';
+  r        jsonb;
+  parent   uuid;
+  teen     uuid;
+  kid      uuid;
+  e        record;
+begin
+  begin
+    insert into public.shifts (id, station_id, title, starts_at, ends_at, max_capacity, adults_only, min_age) values
+      (greet, '20000000-0000-0000-0000-00000000000a', 'Greeters 2', day + interval '11 hours', day + interval '12 hours', 10, false, null),
+      (older, '20000000-0000-0000-0000-00000000000a', 'Ushers', day + interval '13 hours', day + interval '14 hours', 10, false, 16);
+
+    -- An adult signs up only their child: no shift for themselves, still the contact, with a permission record.
+    r := public.sign_up_group(ev, 'Nora Vance', 'nora.v@example.com', '+15125550170', array[]::uuid[], false, null, '[]',
+      '[{"name": "Ivy Vance", "minor": true, "age": 8, "shift_ids": ["9a000000-0000-0000-0000-0000000000c2"]}]', consent);
+    parent := (r ->> 'booker')::uuid;
+    kid := (r -> 'people' ->> 0)::uuid;
+    assert (select not minor and email = 'nora.v@example.com' and phone = '+15125550170' from public.volunteers where id = parent),
+           'only a child: the adult is the contact, with their email and phone';
+    assert not exists (select 1 from public.volunteer_assignments where volunteer_id = parent), 'and takes no shift';
+    assert (select contact_id = parent and minor and age = 8 from public.volunteers where id = kid), 'the child is signed up under them';
+    assert exists (select 1 from public.volunteer_assignments where volunteer_id = kid and shift_id = greet), 'on their shift';
+    assert (select booker_email = 'nora.v@example.com' from public.minor_consents where volunteer_id = kid), 'with the adult''s permission record';
+    -- Without the permission tick, nothing.
+    begin
+      perform public.sign_up_group(ev, 'Omar Wells', 'omar.w@example.com', '+15125550171', array[]::uuid[], false, null, '[]',
+        '[{"name": "Ada Wells", "minor": true, "age": 9, "shift_ids": ["9a000000-0000-0000-0000-0000000000c2"]}]', null);
+      raise exception 'FAIL: an adult signed up only a child without confirming permission';
+    exception when sqlstate 'P0006' then null;
+    end;
+    assert not exists (select 1 from public.volunteers where email = 'omar.w@example.com'), 'no permission saves no one';
+    -- Someone under 18 still picks a shift for themselves; and a sign-up of no one is refused.
+    begin
+      perform public.sign_up_group(ev, 'Kai W.', 'omar.w@example.com', '+15125550171', array[]::uuid[], true, 15, '[]',
+        '[{"name": "Bo W.", "minor": true, "age": 14, "shift_ids": ["9a000000-0000-0000-0000-0000000000c2"]}]', consent);
+      raise exception 'FAIL: someone under 18 signed up only another person';
+    exception when sqlstate 'P0001' then
+      assert sqlerrm = 'Pick a shift for yourself first.', 'someone under 18 takes a shift too: ' || sqlerrm;
+    end;
+    begin
+      perform public.sign_up_group(ev, 'Omar Wells', 'omar.w@example.com', '+15125550171', array[]::uuid[], false, null, '[]', '[]', null);
+      raise exception 'FAIL: a sign-up of no one was saved';
+    exception when sqlstate 'P0001' then null;
+    end;
+
+    -- A teen adding someone under 18 gives their age (it decides whether an adult has to sign them up).
+    begin
+      perform public.sign_up_group(ev, 'Kai W.', 'omar.w@example.com', '+15125550171', array[greet], true, 15, '[]',
+        '[{"name": "Bo W.", "minor": true, "shift_ids": ["9a000000-0000-0000-0000-0000000000c2"]}]', consent);
+      raise exception 'FAIL: a teen added someone under 18 with no age';
+    exception when sqlstate 'P0001' then
+      assert sqlerrm = 'Please enter Bo W.''s age.', 'a teen must give the age of anyone under 18 they add: ' || sqlerrm;
+    end;
+    assert not exists (select 1 from public.volunteers where email = 'omar.w@example.com' or contact_email = 'omar.w@example.com'),
+           'that saves no one';
+
+    -- Parent first, then the teen with the parent's email: the teen gets their own record.
+    r := public.sign_up_group(ev, 'Pat Reyes', 'pat.r@example.com', '+15125550172', array[greet], false, null, '[]', '[]', null);
+    parent := (r ->> 'booker')::uuid;
+    -- The under-13 check uses what the form said, not the parent's adult record that shares the email.
+    begin
+      perform public.sign_up_group(ev, 'Sam R.', 'pat.r@example.com', '+15125550172', array[greet], true, 14, '[]',
+        '[{"name": "Tia R.", "minor": true, "age": 9, "shift_ids": ["9a000000-0000-0000-0000-0000000000c2"]}]', consent);
+      raise exception 'FAIL: a 14-year-old using a parent''s email signed up a 9-year-old';
+    exception when sqlstate 'P0001' then
+      assert sqlerrm like 'A parent or guardian needs to sign up Tia R.%', 'a teen with a parent''s email can''t add a 9-year-old: ' || sqlerrm;
+    end;
+    -- Shift ages use the teen's own age, not the parent's adult record.
+    begin
+      perform public.sign_up_group(ev, 'Sam R.', 'pat.r@example.com', '+15125550172', array[older], true, 14, '[]', '[]', consent);
+      raise exception 'FAIL: a 14-year-old took a 16-and-up shift under a parent''s adult record';
+    exception when sqlstate 'P0005' then null;
+    end;
+    r := public.sign_up_group(ev, 'Sam R.', 'pat.r@example.com', '+15125550172', array[greet], true, 14, '[]', '[]', consent);
+    teen := (r ->> 'booker')::uuid;
+    assert teen <> parent, 'parent first: the teen gets their own record';
+    assert (select minor and age = 14 and full_name = 'Sam R.' and email is null and contact_email = 'pat.r@example.com'
+              from public.volunteers where id = teen), 'under 18, their own age, reached at the parent''s email';
+    assert (select not minor and email = 'pat.r@example.com' from public.volunteers where id = parent), 'the parent''s record is unchanged';
+    assert (select count(*) from public.volunteer_assignments where shift_id = greet and volunteer_id in (parent, teen)) = 2,
+           'each takes their own spot';
+    assert (select booker_volunteer_id = teen and booker_email = 'pat.r@example.com' from public.minor_consents where volunteer_id = teen),
+           'with a permission record for the teen';
+    select * into e from public.calendar_entries((select array_agg(id) from public.volunteer_assignments where volunteer_id = teen));
+    assert e.volunteer_email = 'pat.r@example.com' and e.volunteer_name = 'Sam R.', 'the teen''s confirmation and reminders go to that email';
+    -- Signing up again reuses the teen's record.
+    r := public.sign_up_group(ev, 'Sam R.', 'pat.r@example.com', '+15125550172', array[greet], true, 14, '[]', '[]', consent);
+    assert (r ->> 'booker')::uuid = teen, 'the teen signing up again reuses their record';
+
+    -- Teen first, then the parent with the same email: the parent gets their own adult record.
+    r := public.sign_up_group(ev, 'Lee Q.', 'quinn.f@example.com', '+15125550173', array[greet], true, 15, '[]', '[]', consent);
+    teen := (r ->> 'booker')::uuid;
+    assert (select minor and email = 'quinn.f@example.com' from public.volunteers where id = teen), 'the teen signs up with the parent''s email';
+    r := public.sign_up_group(ev, 'Quinn Foster', 'quinn.f@example.com', '+15125550173', array[older], false, null, '[]', '[]', null);
+    parent := (r ->> 'booker')::uuid;
+    assert parent <> teen, 'teen first: the parent gets their own record';
+    assert (select not minor and age is null and full_name = 'Quinn Foster' and email = 'quinn.f@example.com' from public.volunteers where id = parent),
+           'an adult record with the email';
+    assert (select minor and age = 15 and email is null and contact_email = 'quinn.f@example.com' from public.volunteers where id = teen),
+           'the teen keeps their record, reached at the same email';
+    assert exists (select 1 from public.volunteer_assignments where volunteer_id = parent and shift_id = older), 'the parent takes the 16-and-up shift';
+    assert exists (select 1 from public.volunteer_assignments where volunteer_id = teen and shift_id = greet), 'the teen keeps their shift';
+    assert exists (select 1 from public.minor_consents where volunteer_id = teen), 'and their permission record';
+    select * into e from public.calendar_entries((select array_agg(id) from public.volunteer_assignments where volunteer_id = teen));
+    assert e.volunteer_email = 'quinn.f@example.com', 'the teen''s emails still reach that address';
+    r := public.sign_up_group(ev, 'Lee Q.', 'quinn.f@example.com', '+15125550173', array[greet], true, 15, '[]', '[]', consent);
+    assert (r ->> 'booker')::uuid = teen, 'the teen signing up again finds their record';
+
+    -- Minors can't join through the companions path without a permission record.
+    begin
+      perform public.sign_up_volunteer(ev, 'Gail Hart', 'gail.h@example.com', '+15125550174', array[greet], false,
+        '[{"name": "Finn H.", "minor": true}]', '[]', null);
+      raise exception 'FAIL: a minor was added without a permission record';
+    exception when sqlstate 'P0006' then null;
+    end;
+
+    -- The 10-day deletion takes both records: they're volunteers of the event like any other.
+    update public.events set starts_on = (now() - interval '20 days')::date, ends_on = (now() - interval '20 days')::date where id = ev;
+    perform public.purge_volunteers();
+    assert not exists (select 1 from public.volunteers where email in ('pat.r@example.com', 'quinn.f@example.com', 'nora.v@example.com')
+                          or contact_email in ('pat.r@example.com', 'quinn.f@example.com')),
+           'the 10-day deletion removes the parent''s and the teen''s records';
+
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  assert not exists (select 1 from public.shifts where id in (greet, older)), 'the shared-email checks leave nothing behind';
+end $$;
+reset role;
+
+-- Round 2 (owner, 2026-12-01; 20270212000000_privacy_live_fixes.sql): a parent who signs up only their child sees,
+-- cancels, and is reminded of the child's shift with their own link; a returning teen who forgets "I'm under 18" isn't
+-- made into an adult record; a Coordinator doesn't see a teen's contact address off event day; the record function
+-- isn't open to the public. Run as the database owner, switching roles inside; undone at the end.
+do $$
+declare
+  day      timestamptz := date_trunc('day', now() + interval '14 days');
+  ev       uuid := '10000000-0000-0000-0000-00000000000a';
+  greet    uuid := '9a000000-0000-0000-0000-0000000000c4';
+  later    uuid := '9a000000-0000-0000-0000-0000000000c5';
+  consent  text := 'I confirm I am this volunteer''s parent or legal guardian, or have their permission to sign them up.';
+  r        jsonb;
+  parent   uuid;
+  kid      uuid;
+  grown    uuid;
+  pat      uuid;
+  teen     uuid;
+  a        record;
+  n        int;
+begin
+  assert not has_function_privilege('anon', 'public.volunteer_signup_record(uuid, text, text, text, boolean, int)', 'execute')
+     and not has_function_privilege('authenticated', 'public.volunteer_signup_record(uuid, text, text, text, boolean, int)', 'execute'),
+         'only the server makes sign-up records';
+  assert not has_function_privilege('anon', 'public.pass_reaches(uuid, uuid[])', 'execute')
+     and not has_function_privilege('authenticated', 'public.pass_reaches(uuid, uuid[])', 'execute')
+     and not has_function_privilege('authenticated', 'public.pass_agenda(uuid[], uuid[])', 'execute'),
+         'only the server checks links';
+  begin
+    insert into public.shifts (id, station_id, title, starts_at, ends_at, max_capacity) values
+      (greet, '20000000-0000-0000-0000-00000000000a', 'Greeters 3', day + interval '15 hours', day + interval '16 hours', 10),
+      (later, '20000000-0000-0000-0000-00000000000a', 'Greeters 4', day + interval '17 hours', day + interval '18 hours', 10);
+
+    -- Only a child, twice: the same parent and child records, one spot.
+    r := public.sign_up_group(ev, 'Nora Vance', 'nora.v@example.com', '+15125550170', array[]::uuid[], false, null, '[]',
+      '[{"name": "Ivy Vance", "minor": true, "age": 8, "shift_ids": ["9a000000-0000-0000-0000-0000000000c4"]}]', consent);
+    parent := (r ->> 'booker')::uuid;
+    kid := (r -> 'people' ->> 0)::uuid;
+    r := public.sign_up_group(ev, 'Nora Vance', 'nora.v@example.com', '+15125550170', array[]::uuid[], false, null, '[]',
+      '[{"name": "Ivy Vance", "minor": true, "age": 8, "shift_ids": ["9a000000-0000-0000-0000-0000000000c4"]}]', consent);
+    assert (r ->> 'booker')::uuid = parent and (r -> 'people' ->> 0)::uuid = kid, 'only a child, twice: the same records';
+    assert (select count(*) from public.volunteer_assignments where volunteer_id = kid) = 1, 'and one spot';
+    assert not exists (select 1 from public.volunteer_assignments where volunteer_id = parent), 'still no shift for the parent';
+    -- An adult the parent adds with their own email gets their own link; the parent's doesn't reach them.
+    r := public.sign_up_group(ev, 'Nora Vance', 'nora.v@example.com', '+15125550170', array[]::uuid[], false, null, '[]',
+      '[{"name": "Jo Vance", "minor": false, "email": "jo.v@example.com", "shift_ids": ["9a000000-0000-0000-0000-0000000000c5"]}]', null);
+    grown := (r -> 'people' ->> 0)::uuid;
+
+    -- The parent's link sees the child's shift, marked as someone they signed up, reached at the parent's email.
+    select * into a from public.pass_agenda(array[(select access_token from public.volunteers where id = parent)], '{}');
+    assert a.volunteer_name = 'Ivy V.' and a.for_someone and a.volunteer_email = 'nora.v@example.com',
+           'the parent''s link shows Ivy''s shift, marked as hers';
+    select count(*) into n from public.pass_agenda(array[(select access_token from public.volunteers where id = parent)], '{}');
+    assert n = 1, 'but not the shift of someone added with their own email';
+    assert not public.pass_reaches(grown, array[(select access_token from public.volunteers where id = parent)]),
+           'someone with their own email is reached only by their own link';
+    -- Someone else's link reaches nothing of theirs.
+    r := public.sign_up_group(ev, 'Pat Reyes', 'pat.r@example.com', '+15125550172', array[greet], false, null, '[]', '[]', null);
+    pat := (r ->> 'booker')::uuid;
+    assert not public.cancel_with_pass((select id from public.volunteer_assignments where volunteer_id = kid),
+                                       array[(select access_token from public.volunteers where id = pat)], '{}'),
+           'another volunteer''s link can''t cancel the child''s shift';
+    -- The parent's link can switch and cancel it.
+    assert public.swap_shift_with_pass((select id from public.volunteer_assignments where volunteer_id = kid), later,
+                                       array[(select access_token from public.volunteers where id = parent)], '{}'),
+           'the parent''s link switches the child''s shift';
+    assert public.cancel_with_pass((select id from public.volunteer_assignments where volunteer_id = kid),
+                                   array[(select access_token from public.volunteers where id = parent)], '{}'),
+           'and cancels it';
+    assert not exists (select 1 from public.volunteer_assignments where volunteer_id = kid), 'the child''s spot is free again';
+
+    -- A teen with their own record at a parent's email isn't reached through the parent's link (they have their own).
+    r := public.sign_up_group(ev, 'Sam R.', 'pat.r@example.com', '+15125550172', array[greet], true, 14, '[]', '[]', consent);
+    teen := (r ->> 'booker')::uuid;
+    select count(*) into n from public.pass_agenda(array[(select access_token from public.volunteers where id = pat)], '{}');
+    assert n = 1, 'the parent''s link shows only the parent''s shift';
+    -- The teen signing up again without ticking "I'm under 18" is refused, not made into an adult record.
+    begin
+      perform public.sign_up_group(ev, 'Sam Reyes', 'pat.r@example.com', '+15125550172', array[later], false, null, '[]', '[]', null);
+      raise exception 'FAIL: a returning teen was booked as an adult';
+    exception when sqlstate 'P0001' then
+      assert sqlerrm = 'Someone under 18 already signed up with this email and a name like yours. If that''s you, tap Change shifts or details, tick “I''m under 18”, and confirm again. If not, use a different email.',
+             'returning teen: ' || sqlerrm;
+    end;
+    assert not exists (select 1 from public.volunteer_assignments where shift_id = later and volunteer_id in (pat, teen)), 'nothing booked';
+    -- The parent with their own name still signs up as themselves.
+    r := public.sign_up_group(ev, 'Pat Reyes', 'pat.r@example.com', '+15125550172', array[later], false, null, '[]', '[]', null);
+    assert (r ->> 'booker')::uuid = pat, 'the parent signs up again as themselves';
+
+    -- Teen first, then the teen again without the tick: refused, and the teen's record is unchanged.
+    r := public.sign_up_group(ev, 'Lee Q.', 'quinn.f@example.com', '+15125550173', array[greet], true, 15, '[]', '[]', consent);
+    teen := (r ->> 'booker')::uuid;
+    begin
+      perform public.sign_up_group(ev, 'Lee Quinn', 'quinn.f@example.com', '+15125550173', array[later], false, null, '[]', '[]', null);
+      raise exception 'FAIL: a returning teen (teen first) was made an adult record';
+    exception when sqlstate 'P0001' then null;
+    end;
+    assert (select minor and email = 'quinn.f@example.com' and contact_email is null from public.volunteers where id = teen),
+           'the teen''s record keeps its email and its age';
+    assert (select count(*) from public.volunteers where email = 'quinn.f@example.com' or contact_email = 'quinn.f@example.com') = 1,
+           'and no adult record was made';
+
+    -- A Coordinator sees no teen's contact address off event day; a Volunteer Lead does.
+    r := public.sign_up_group(ev, 'Sam R.', 'pat.r@example.com', '+15125550172', array[greet], true, 14, '[]', '[]', consent);
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000003","email":"lead@example.com"}', true);
+    select * into a from public.station_roster('20000000-0000-0000-0000-00000000000a') where volunteer_name = 'Sam R.' limit 1;
+    assert a.email is null and a.phone is null and a.contact_locked, 'a Coordinator doesn''t see the teen''s contact address before event day';
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","email":"director@example.com"}', true);
+    select * into a from public.station_roster('20000000-0000-0000-0000-00000000000a') where volunteer_name = 'Sam R.' limit 1;
+    assert a.email = 'pat.r@example.com', 'a Volunteer Lead sees the address the teen is reached at';
+    reset role;
+
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  assert not exists (select 1 from public.shifts where id in (greet, later)), 'the round 2 checks leave nothing behind';
+end $$;
+reset role;
+
+-- Round 3 (owner, 2026-12-01; 20270212000000_privacy_live_fixes.sql): only people added on the sign-up page reach the
+-- link of whoever signed them up; an under-18 a teen adds gives their own email; a sign-up returns only the shifts it
+-- booked; nothing says why a shift doesn't fit someone already on the list; a parent switching their child's shift
+-- hears the child's name; the permission words are saved as shown. Undone at the end.
+set role service_role;
+do $$
+declare
+  day      timestamptz := date_trunc('day', now() + interval '14 days');
+  ev       uuid := '10000000-0000-0000-0000-00000000000a';
+  a1       uuid := '9a000000-0000-0000-0000-0000000000c6';
+  a2       uuid := '9a000000-0000-0000-0000-0000000000c7';
+  a3       uuid := '9a000000-0000-0000-0000-0000000000c8';
+  a4       uuid := '9a000000-0000-0000-0000-0000000000c9';
+  adult_words text := 'I''m the parent or legal guardian of each volunteer under 18 in this sign-up, or I have their parent or guardian''s permission to sign them up.';
+  teen_words  text := 'My parent or legal guardian has given me permission to sign up.';
+  r        jsonb;
+  parent   uuid;
+  tok      uuid;
+  kid      uuid;
+  walked   uuid;
+  teen     uuid;
+  friend   uuid;
+  n        int;
+begin
+  begin
+    insert into public.shifts (id, station_id, title, starts_at, ends_at, max_capacity) values
+      (a1, '20000000-0000-0000-0000-00000000000a', 'Greeters 5', day + interval '19 hours', day + interval '20 hours', 10),
+      (a2, '20000000-0000-0000-0000-00000000000a', 'Greeters 6', day + interval '19 hours 30 minutes', day + interval '20 hours 30 minutes', 10),
+      (a3, '20000000-0000-0000-0000-00000000000a', 'Greeters 7', day + interval '21 hours', day + interval '22 hours', 10),
+      (a4, '20000000-0000-0000-0000-00000000000a', 'Greeters 8', day + interval '21 hours 30 minutes', day + interval '22 hours 30 minutes', 10);
+
+    -- A parent signs up their child on the form, with the adult permission words, saved word for word.
+    r := public.sign_up_group(ev, 'Rae Okafor', 'rae.o@example.com', '+15125550180', array[]::uuid[], false, null, '[]',
+      '[{"name": "Tia Okafor", "minor": true, "age": 9, "shift_ids": ["9a000000-0000-0000-0000-0000000000c6"]}]', adult_words);
+    parent := (r ->> 'booker')::uuid;
+    kid := (r -> 'people' ->> 0)::uuid;
+    tok := (select access_token from public.volunteers where id = parent);
+    assert (select added_on_form from public.volunteers where id = kid), 'a child added on the form is marked as added there';
+    assert (select wording from public.minor_consents where volunteer_id = kid) = adult_words, 'the adult version is saved as shown';
+    -- The sign-up returns the shift it booked, and only that.
+    assert (r -> 'assignments') = to_jsonb(array(select id from public.volunteer_assignments where volunteer_id = kid)),
+           'a sign-up returns the shifts it booked';
+    r := public.sign_up_group(ev, 'Rae Okafor', 'rae.o@example.com', '+15125550180', array[]::uuid[], false, null, '[]',
+      '[{"name": "Tia Okafor", "minor": true, "age": 9, "shift_ids": ["9a000000-0000-0000-0000-0000000000c6"]}]', adult_words);
+    assert jsonb_array_length(r -> 'assignments') = 0, 'the same sign-up again returns nothing (nothing new joins the device)';
+
+    -- Someone the event's team adds with the parent (the walk-up desk, a spreadsheet import) isn't reached by the
+    -- parent's link, and isn't marked as added on the form.
+    walked := (public.signup_companions(ev, parent, '+15125550180', '[{"name": "Uma Okafor", "minor": false}]', true))[1];
+    perform public.book_group(ev, array[walked], array[a3], false, false);
+    assert not (select added_on_form from public.volunteers where id = walked), 'a walk-up added with someone isn''t marked';
+    assert not public.pass_reaches(walked, array[tok]), 'the parent''s link doesn''t reach someone the team added with them';
+    assert not public.cancel_with_pass((select id from public.volunteer_assignments where volunteer_id = walked), array[tok], '{}'),
+           'or cancel their shift';
+    select count(*) into n from public.pass_agenda(array[tok], '{}');
+    assert n = 1, 'the parent''s link lists only the child they signed up on the form';
+    -- An imported companion (not a walk-up) isn't reached either.
+    walked := (public.signup_companions(ev, parent, '+15125550180', '[{"name": "Ike Okafor", "minor": false}]', false))[1];
+    assert not public.pass_reaches(walked, array[tok]), 'nor someone imported with them';
+
+    -- The parent adds Tia to a shift that overlaps hers: refused without saying what Tia already holds.
+    begin
+      perform public.sign_up_group(ev, 'Rae Okafor', 'rae.o@example.com', '+15125550180', array[]::uuid[], false, null, '[]',
+        '[{"name": "Tia Okafor", "minor": true, "age": 9, "shift_ids": ["9a000000-0000-0000-0000-0000000000c7"]}]', adult_words);
+      raise exception 'FAIL: an overlapping shift was booked for someone already on the list';
+    exception when sqlstate 'P0001' then
+      assert sqlerrm = 'We couldn''t add Tia O. to one of those shifts. Please pick a different shift for them.', 'generic refusal: ' || sqlerrm;
+    end;
+    -- Switching for the child with the parent's link: the messages name the child.
+    perform public.book_group(ev, array[kid], array[a3], false, false);
+    begin
+      perform public.swap_shift_with_pass((select id from public.volunteer_assignments where volunteer_id = kid and shift_id = a1), a3, array[tok], '{}');
+      raise exception 'FAIL: switched onto a shift the child already holds';
+    exception when sqlstate 'P0001' then
+      assert sqlerrm = 'Tia O. is already signed up for "Greeters 7".', 'switch, already held: ' || sqlerrm;
+    end;
+    begin
+      perform public.swap_shift_with_pass((select id from public.volunteer_assignments where volunteer_id = kid and shift_id = a1), a4, array[tok], '{}');
+      raise exception 'FAIL: switched onto an overlapping shift';
+    exception when sqlstate 'P0003' then
+      assert sqlerrm = '"Greeters 8" overlaps with another shift Tia O. signed up for.', 'switch, overlap: ' || sqlerrm;
+    end;
+
+    -- A teen signing up alone saves the teen words.
+    r := public.sign_up_group(ev, 'Zoe K.', 'zoe.k@example.com', '+15125550181', array[a1], true, 15, '[]', '[]', teen_words);
+    teen := (r ->> 'booker')::uuid;
+    assert (select wording from public.minor_consents where volunteer_id = teen) = teen_words, 'the teen version is saved as shown';
+    -- A teen adding a friend under 18 with no email: refused, nothing saved.
+    begin
+      perform public.sign_up_group(ev, 'Zoe K.', 'zoe.k@example.com', '+15125550181', array[a3], true, 15, '[]',
+        '[{"name": "Max Lund", "minor": true, "age": 14, "shift_ids": ["9a000000-0000-0000-0000-0000000000c8"]}]', adult_words);
+      raise exception 'FAIL: a teen added an under-18 with no email';
+    exception when sqlstate 'P0001' then
+      assert sqlerrm = 'Please enter Max L.''s own email. Anyone under 18 you add needs one.', 'teen adds a friend: ' || sqlerrm;
+    end;
+    assert not exists (select 1 from public.volunteers where full_name = 'Max L.'), 'no friend record was made';
+    -- With the friend's own email: saved, and the friend is reached only by their own link.
+    r := public.sign_up_group(ev, 'Zoe K.', 'zoe.k@example.com', '+15125550181', array[a3], true, 15, '[]',
+      '[{"name": "Max Lund", "minor": true, "age": 14, "email": "max.l@example.com", "shift_ids": ["9a000000-0000-0000-0000-0000000000c8"]}]', adult_words);
+    friend := (r -> 'people' ->> 0)::uuid;
+    assert (select email = 'max.l@example.com' and minor from public.volunteers where id = friend), 'the friend has their own email';
+    assert not public.pass_reaches(friend, array[(select access_token from public.volunteers where id = teen)]),
+           'the teen''s link (in a parent''s inbox) doesn''t reach the friend';
+    -- An adult adding a child with no email is unchanged.
+    assert (select email is null from public.volunteers where id = kid), 'an adult can still add a child with no email';
+
+    -- Someone outside the event can't mark a walk-up as added on the form (so the parent's link would reach them).
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000006","email":"stranger@example.com"}', true);
+    update public.volunteers set added_on_form = true where id = walked;
+    get diagnostics n = row_count;
+    assert n = 0, 'a stranger can''t mark someone as added on the sign-up page';
+    reset role;
+    assert not (select added_on_form from public.volunteers where id = walked), 'the walk-up stays unmarked';
+
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  assert not exists (select 1 from public.shifts where id in (a1, a2, a3, a4)), 'the round 3 checks leave nothing behind';
 end $$;
 reset role;
 
@@ -14132,5 +14606,57 @@ update public.plan_tiers t set retired_at = b.retired_at, show_on_website = b.sh
   from pricing_before b where b.code = t.code;
 update public.plan_tiers t set recommended = b.recommended from pricing_before b where b.code = t.code and b.recommended;
 update public.site_settings set pricing_page_live = false;
+
+-- Feedback is deleted a year after it's sent, its screenshot first (20270212000000_privacy_live_fixes.sql).
+insert into public.feedback (kind, message, page, sender_hash, screenshot_path, created_at) values
+  ('bug', 'Old, with a picture', '/', 'retention-test-1', 'retention-old.png', now() - interval '13 months'),
+  ('bug', 'Old, no picture', '/', 'retention-test-2', null, now() - interval '13 months'),
+  ('idea', 'Recent, with a picture', '/', 'retention-test-3', 'retention-recent.png', now() - interval '2 months'),
+  ('idea', 'Recent, no picture', '/', 'retention-test-4', null, now() - interval '11 months');
+set role service_role;
+do $$ begin
+  assert exists (select 1 from public.feedback_screenshots_due(1000) where path = 'retention-old.png'),
+         'feedback: a year-old screenshot is listed for removal from storage';
+  assert not exists (select 1 from public.feedback_screenshots_due(1000) where path = 'retention-recent.png'),
+         'feedback: a recent screenshot isn''t';
+  -- Counted on this test's rows only: other year-old feedback in the database is deleted too.
+  assert public.purge_feedback() >= 1, 'feedback: purge_feedback() reports what it deleted';
+  assert not exists (select 1 from public.feedback where sender_hash = 'retention-test-2'),
+         'feedback: year-old feedback with no screenshot is deleted';
+  assert exists (select 1 from public.feedback where message = 'Old, with a picture'),
+         'feedback: one whose screenshot is still in storage waits until the file is removed';
+  -- What the daily job does once the file is out of storage (src/lib/retention.ts).
+  delete from public.feedback where id in (select id from public.feedback_screenshots_due(1000));
+  perform public.purge_feedback();
+  assert not exists (select 1 from public.feedback where sender_hash in ('retention-test-1', 'retention-test-2')),
+         'feedback: and the year-old one whose file was removed is gone';
+  assert (select count(*) from public.feedback where sender_hash like 'retention-test-%') = 2, 'feedback: under a year old is kept';
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}';
+do $$ begin
+  begin
+    perform public.purge_feedback();
+    raise exception 'FAIL: a signed-in person deleted feedback';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.feedback_screenshots_due(10);
+    raise exception 'FAIL: a signed-in person listed feedback screenshots';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  begin
+    perform public.purge_feedback();
+    raise exception 'FAIL: the public deleted feedback';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+delete from public.feedback where sender_hash like 'retention-test-%';
 
 \echo 'All database security tests passed.'

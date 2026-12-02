@@ -11,7 +11,7 @@ import { RefreshAt } from "@/components/auto-refresh";
 import { LineIcon } from "@/components/line-icon";
 import { currentSpots, signUpVolunteer } from "./actions";
 import { eventPhase, sortStations } from "@/lib/contest-day";
-import { hasBooths, leadWords } from "@/lib/event-types";
+import { hasBooths } from "@/lib/event-types";
 import { SignupForm, type PublicStation } from "./signup-form";
 import { helpLinkSource } from "@/lib/help-link-source";
 import { cache, Suspense } from "react";
@@ -269,6 +269,7 @@ export default async function VolunteerSignupPage({
               eventName={event.name}
               pickHref={`/e/${slug}/volunteer?via=${viaShort}`}
               underHref={stepHref({ form: "full", minor: "1", fresh: "1" })}
+              childHref={stepHref(remembered ? { form: "full" } : { form: "full", fresh: "1" })}
               differentHref={stepHref({ fresh: "1" })}
               backHref={stepHref({})}
               startsFull={wanted.spotsLeft <= 0}
@@ -356,7 +357,6 @@ export default async function VolunteerSignupPage({
               stations={publicStations}
               disabled={!isOpen}
               opensOn={opensOn ? signupDay(opensOn) : undefined}
-              lead={leadWords(event.event_type).one}
               keepsHistory={keepsHistory}
               via={via === "direct" ? undefined : via}
               more={more}

@@ -43,6 +43,9 @@ type AgendaRow = {
   lead_email: string | null;
   checked_in_at: string | null;
   volunteer_email: string;
+  /** From the 20270212000000 update: whose shift it is, and whether it's someone this person signed up. */
+  volunteer_name?: string;
+  for_someone?: boolean;
 };
 
 type ItemRow = {
@@ -369,6 +372,8 @@ function ShiftCard({
   });
   return (
     <Card className="p-4 sm:p-5">
+      {/* A shift for someone this person signed up with no email of their own (a parent's child). */}
+      {r.for_someone && r.volunteer_name && <p className="text-sm font-semibold">For {r.volunteer_name}</p>}
       <p className="text-lg font-semibold">{formatTimeRange(r.starts_at, r.ends_at, tz)}</p>
       <p className="mt-0.5 font-medium">
         {r.station_name} · {r.shift_title}
@@ -415,14 +420,24 @@ function ShiftCard({
           Apple / Outlook calendar
         </a>
       </p>
-      <p className="mt-1 text-xs text-muted">
-        Tip: the invite in your confirmation email stays up to date automatically; copies added here don&apos;t.
-      </p>
-      <div className="mt-2 flex items-center justify-between">
-        <span className="text-sm text-muted">{r.checked_in_at ? "✓ Checked in" : ""}</span>
-        {!r.checked_in_at && <CancelShiftButton action={cancelMyShift.bind(null, r.assignment_id)} label={r.station_name} />}
+      {/* Someone they signed up with no email gets no calendar invite of their own, so there's none to keep up to date. */}
+      {!r.for_someone && (
+        <p className="mt-1 text-xs text-muted">
+          Tip: the invite in your confirmation email stays up to date automatically; copies added here don&apos;t.
+        </p>
+      )}
+      {/* Switch first, then the quieter Cancel, side by side on the left. Opening Switch takes the whole row. */}
+      <div className="mt-2 flex flex-wrap items-center gap-x-6">
+        {r.checked_in_at && <span className="inline-flex min-h-11 items-center text-sm text-muted">✓ Checked in</span>}
+        {switchTo && <SwitchShiftForm action={swapMyShift.bind(null, r.assignment_id)} options={switchTo} open={openSwitch} className="open:basis-full" />}
+        {!r.checked_in_at && (
+          <CancelShiftButton
+            action={cancelMyShift.bind(null, r.assignment_id)}
+            label={r.station_name}
+            whose={r.for_someone && r.volunteer_name ? r.volunteer_name.split(/\s+/)[0] : undefined}
+          />
+        )}
       </div>
-      {switchTo && <SwitchShiftForm action={swapMyShift.bind(null, r.assignment_id)} options={switchTo} open={openSwitch} />}
     </Card>
   );
 }

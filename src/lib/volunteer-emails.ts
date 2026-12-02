@@ -2,6 +2,7 @@ import "server-only";
 import { brand } from "@/lib/brand";
 import { emailLayout, pause, sendEmail, type CalendarInvite } from "@/lib/email";
 import { buildIcs, googleCalendarUrl, type IcsEvent } from "@/lib/ics";
+import { firstNames } from "@/lib/group-signup";
 import { formatPhone } from "@/lib/phone";
 import { createAdminClient } from "@/lib/supabase/server";
 import { customWords, loadSystemEmail } from "@/lib/system-email-overrides";
@@ -32,8 +33,11 @@ export type CalendarEntry = {
   event_id?: string;
 };
 
-/** Load signups for emailing. With bump, they're marked as a new calendar version first. */
-export async function loadCalendarEntries(assignmentIds: string[], bump = false): Promise<CalendarEntry[]> {
+/**
+ * Load signups for emailing. With bump, they're marked as a new calendar version first. With everyone, people with no
+ * email of their own are included too (their volunteer_email is empty).
+ */
+export async function loadCalendarEntries(assignmentIds: string[], bump = false, everyone = false): Promise<CalendarEntry[]> {
   if (assignmentIds.length === 0) return [];
   const { data, error } = await createAdminClient().rpc("calendar_entries", {
     p_assignment_ids: assignmentIds,
@@ -44,7 +48,7 @@ export async function loadCalendarEntries(assignmentIds: string[], bump = false)
     return [];
   }
   // Walk-ups added at the desk have no email, so there's nothing to send them.
-  return ((data ?? []) as CalendarEntry[]).filter((e) => e.volunteer_email);
+  return ((data ?? []) as CalendarEntry[]).filter((e) => everyone || e.volunteer_email);
 }
 
 export const manageUrl = (origin: string, e: { access_token: string }) => `${origin}/pass/${e.access_token}`;
@@ -92,7 +96,7 @@ function shiftRow(e: CalendarEntry, tz: string, origin: string, multiDay: boolea
     detail: [
       multiDay ? formatDate(utcToZonedDate(e.starts_at, tz), { year: undefined }) : formatDate(utcToZonedDate(e.starts_at, tz)),
       formatTimeRange(e.starts_at, e.ends_at, tz),
-      e.station_location,
+      e.station_location ? `Report to: ${e.station_location}` : null,
     ]
       .filter(Boolean)
       .join(" · "),
@@ -110,32 +114,83 @@ export type ItemLine = { name: string; station: string; note: string | null };
 
 const itemRow = (it: ItemLine) => ({ title: `Bringing: ${it.name}`, detail: [it.station, it.note].filter(Boolean).join(" · ") });
 
-/** Someone the booker signed up, with their shifts ("Concessions: 6:00 PM – 8:00 PM CDT"). */
-export type GroupLine = { name: string; shifts: string[] };
+/**
+ * Someone the booker signed up, with their shifts ("Concessions: 6:00 PM – 8:00 PM CDT"). `emailed`: they gave an email
+ * and get their own confirmation; without one, the booker gets their reminder and can change or cancel their shifts,
+ * so each shift is listed in full (`entries`: date, time, where to report, and calendar links), like the booker's own.
+ */
+export type GroupLine = { name: string; shifts: string[]; emailed: boolean; entries?: CalendarEntry[] };
 
+/** Who gets what, for everyone the booker added. */
+const groupNotes = (group: GroupLine[]) => [
+  ...(group.some((g) => g.emailed) ? ["Anyone with an email gets their own confirmation."] : []),
+  ...(group.some((g) => !g.emailed)
+    ? [
+        `${group.some((g) => g.emailed) ? "For anyone without an email, we'll" : "We'll"} send you their reminder the day before, and you can change or cancel their shifts with the button below.`,
+      ]
+    : []),
+];
 const groupParagraph = (group: GroupLine[]) =>
-  group.length ? [`You also signed up ${group.length === 1 ? "1 other person" : `${group.length} other people`}. Anyone with an email gets their own confirmation.`] : [];
-const groupRow = (g: GroupLine) => ({ title: g.name, detail: g.shifts.join("; ") });
+  group.length ? [`You also signed up ${group.length === 1 ? "1 other person" : `${group.length} other people`}.`, ...groupNotes(group)] : [];
+
+/** Each shift of someone with no email of their own, in full ("Riley E.: Setup crew"), with calendar links. */
+const theirShiftRow = (name: string, e: CalendarEntry, tz: string, origin: string, multiDay: boolean) => ({
+  ...shiftRow(e, tz, origin, multiDay),
+  title: `${name} · ${jobAndShift(e.station_name, e.shift_title)}`,
+  linksLabel: "Add to calendar:",
+});
+const groupRows = (group: GroupLine[], tz: string, origin: string, multiDay: boolean) =>
+  group.flatMap((g) =>
+    !g.emailed && g.entries?.length
+      ? g.entries.map((e) => theirShiftRow(g.name, e, tz, origin, multiDay))
+      : [{ title: g.name, detail: g.shifts.join("; ") }],
+  );
 
 /** Who signed up, for a confirmation with only items (no shifts to read it from). */
 export type SignupPerson = { name: string; email: string; accessToken: string; eventId: string; eventName: string; venueName: string | null };
 
-/** The confirmation when someone signed up only to bring things (or only added other people this time). */
-async function sendItemsConfirmation(items: ItemLine[], person: SignupPerson, origin: string, group: GroupLine[] = []) {
+/**
+ * The confirmation when someone signed up only to bring things, or only signed up other people this time (a parent
+ * signing up just their child: "You signed up Maya for Fall Fair"), with each child's day, time, where to report, and
+ * calendar links.
+ */
+async function sendItemsConfirmation(items: ItemLine[], person: SignupPerson, origin: string, group: GroupLine[] = [], tz: string, multiDay: boolean) {
+  const first = person.name.split(" ")[0];
+  const onlyOthers = items.length === 0;
+  const who = firstNames(group.map((g) => g.name));
+  const link = manageUrl(origin, { access_token: person.accessToken });
+  // "for Sunday, December 20, at Maple Street Park Pavilion": the day when every shift is on one day.
+  const theirEntries = group.flatMap((g) => g.entries ?? []);
+  const days = [...new Set(theirEntries.map((e) => utcToZonedDate(e.starts_at, tz)))];
+  const day = days.length === 1 ? formatDate(days[0], { weekday: "long", month: "long", year: undefined }) : null;
+  // The venue's name, or its address when it has no name of its own.
+  const venue = person.venueName || theirEntries[0]?.venue_address || null;
+  const where = day ? ` for ${day}${venue ? `, at ${venue}` : ""}` : venue ? ` to help at ${venue}` : "";
   const { html, text } = emailLayout({
-    heading: `You're signed up for ${person.eventName}`,
-    paragraphs: [
-      items.length
-        ? `Thanks, ${person.name.split(" ")[0]}. Here's what you're bringing${person.venueName ? ` to ${person.venueName}` : ""}.`
-        : `Thanks, ${person.name.split(" ")[0]}. Here's who you signed up.`,
-      ...groupParagraph(group),
-      "We'll send a reminder the day before.",
-    ],
-    rows: [...items.map(itemRow), ...group.map(groupRow)],
-    button: { label: "View or cancel my sign-ups", url: manageUrl(origin, { access_token: person.accessToken }) },
-    footer: `You're receiving this because you signed up to volunteer through ${brand.name}. This link is just for you; anyone you forward it to can view and cancel your sign-ups.`,
+    heading: onlyOthers ? `You signed up ${who} for ${person.eventName}` : `You're signed up for ${person.eventName}`,
+    paragraphs: onlyOthers
+      ? [`Thanks, ${first}. Here's who you signed up${where}.`, ...groupNotes(group)]
+      : [
+          `Thanks, ${first}. Here's what you're bringing${person.venueName ? ` to ${person.venueName}` : ""}.`,
+          ...groupParagraph(group),
+          "We'll send a reminder the day before.",
+        ],
+    rows: [...items.map(itemRow), ...groupRows(group, tz, origin, multiDay)],
+    // With only people who have their own email, this link holds nothing of theirs: no button.
+    ...(onlyOthers && group.every((g) => g.emailed)
+      ? {}
+      : { button: { label: onlyOthers ? "Change or cancel their shifts" : "View or cancel my sign-ups", url: link } }),
+    footer: onlyOthers
+      ? `You're receiving this because you signed up ${who} to volunteer through ${brand.name}. This link is just for you; anyone you forward it to can change and cancel these shifts.`
+      : `You're receiving this because you signed up to volunteer through ${brand.name}. This link is just for you; anyone you forward it to can view and cancel your sign-ups.`,
   });
-  return sendEmail({ to: person.email, eventId: person.eventId, subject: `You're signed up: ${person.eventName}`, html, text });
+  return sendEmail({
+    to: person.email,
+    eventId: person.eventId,
+    subject: onlyOthers ? `You signed up ${who}: ${person.eventName}` : `You're signed up: ${person.eventName}`,
+    html,
+    text,
+  });
 }
 
 /** The day before: what someone signed up to bring. */
@@ -172,7 +227,7 @@ export async function sendSignupConfirmation(
   /** Everyone else they signed up, each on their own shifts. */
   group: GroupLine[] = [],
 ) {
-  if (entries.length === 0) return (items.length || group.length) && person ? sendItemsConfirmation(items, person, origin, group) : false;
+  if (entries.length === 0) return (items.length || group.length) && person ? sendItemsConfirmation(items, person, origin, group, tz, multiDay) : false;
   const first = entries[0];
   const single = entries.length === 1;
   const custom = customWords("volunteer_signup", await loadSystemEmail("volunteer_signup"), volunteerVars(first));
@@ -188,7 +243,7 @@ export async function sendSignupConfirmation(
         ? CALENDAR_TIP
         : "Each shift gets its own email with a calendar invite, which keeps your calendar up to date if anything changes.",
     ],
-    rows: [...entries.map((e) => shiftRow(e, tz, origin, multiDay)), ...items.map(itemRow), ...group.map(groupRow)],
+    rows: [...entries.map((e) => shiftRow(e, tz, origin, multiDay)), ...items.map(itemRow), ...groupRows(group, tz, origin, multiDay)],
     button: { label: custom?.button || "View or cancel my shifts", url: manageUrl(origin, first) },
     footer: `You're receiving this because you signed up to volunteer through ${brand.name}. This link is just for you; anyone you forward it to can view and cancel your shifts.`,
   });
@@ -313,15 +368,25 @@ export async function sendBookerHeadsUp(
   });
 }
 
-/** The day before: a volunteer's shifts tomorrow, where to report and who their lead is. */
-export async function sendShiftReminder(entries: CalendarEntry[], tz: string, origin: string) {
+/**
+ * The day before: a volunteer's shifts tomorrow, where to report and who their lead is. `theirs`: shifts tomorrow for
+ * people they signed up with no email of their own (a parent's child), folded into this one email rather than a second.
+ */
+export async function sendShiftReminder(entries: CalendarEntry[], tz: string, origin: string, theirs: CalendarEntry[] = []) {
   if (entries.length === 0) return false;
   const first = entries[0];
   const single = entries.length === 1;
-  const leads = [...new Set(entries.filter((e) => e.lead_name).map((e) => `${e.lead_name}${e.lead_phone ? ` at ${formatPhone(e.lead_phone)}` : ""}`))];
+  const everyone = [...entries, ...theirs];
+  const leads = [...new Set(everyone.filter((e) => e.lead_name).map((e) => `${e.lead_name}${e.lead_phone ? ` at ${formatPhone(e.lead_phone)}` : ""}`))];
+  const theirNames = [...new Set(theirs.map((e) => e.volunteer_name))];
   const details = [
-    ...entries.filter((e) => e.instructions).map((e) => `${e.station_name}: ${e.instructions}`),
-    ...(leads.length ? [`Questions on the day? Your ${leads.length === 1 ? "lead is" : "leads are"} ${leads.join(" and ")}.`] : []),
+    ...(theirs.length
+      ? [
+          `Also tomorrow: ${firstNames(theirNames)}'s ${theirs.length === 1 ? "shift" : "shifts"}, listed below. You can change or cancel ${theirs.length === 1 ? "it" : "them"} with the button below too.`,
+        ]
+      : []),
+    ...everyone.filter((e) => e.instructions).map((e) => `${e.station_name}: ${e.instructions}`),
+    ...(leads.length ? [`Questions on the day? ${theirs.length ? "The" : "Your"} ${leads.length === 1 ? "lead is" : "leads are"} ${leads.join(" and ")}.`] : []),
   ];
   const custom = customWords("volunteer_reminder", await loadSystemEmail("volunteer_reminder"), volunteerVars(first));
   const { html, text } = emailLayout({
@@ -333,8 +398,11 @@ export async function sendShiftReminder(entries: CalendarEntry[], tz: string, or
           ...details,
           "Can't make it anymore? Please cancel below so someone else can take your spot.",
         ],
-    rows: entries.map((e) => shiftRow(e, tz, origin, false)),
-    button: { label: custom?.button || "View or cancel my shifts", url: manageUrl(origin, first) },
+    rows: [
+      ...entries.map((e) => shiftRow(e, tz, origin, false)),
+      ...theirs.map((e) => ({ ...shiftRow(e, tz, origin, false), title: `${e.volunteer_name} · ${jobAndShift(e.station_name, e.shift_title)}` })),
+    ],
+    button: { label: custom?.button || (theirs.length ? "View or cancel shifts" : "View or cancel my shifts"), url: manageUrl(origin, first) },
     footer: `You're receiving this because you signed up to volunteer through ${brand.name}.`,
   });
   return sendEmail({
@@ -344,6 +412,38 @@ export async function sendShiftReminder(entries: CalendarEntry[], tz: string, or
     html,
     text,
   });
+}
+
+/**
+ * The day before, to whoever signed up people with no email of their own (a parent who signed up their child): one
+ * email with everyone's shifts tomorrow, and the parent's own link to view or cancel them.
+ */
+export async function sendContactReminder(
+  contact: { name: string; email: string; accessToken: string },
+  entries: CalendarEntry[],
+  tz: string,
+  origin: string,
+) {
+  if (entries.length === 0) return false;
+  const first = entries[0];
+  const names = [...new Set(entries.map((e) => e.volunteer_name))];
+  const who = firstNames(names);
+  const leads = [...new Set(entries.filter((e) => e.lead_name).map((e) => `${e.lead_name}${e.lead_phone ? ` at ${formatPhone(e.lead_phone)}` : ""}`))];
+  const { html, text } = emailLayout({
+    heading: `See you tomorrow at ${first.event_name}`,
+    paragraphs: [
+      `Hi ${contact.name.split(" ")[0]}, a reminder that ${who} ${names.length === 1 ? "is" : "are"} volunteering tomorrow${first.venue_name ? ` at ${first.venue_name}` : ""}. Here ${entries.length === 1 ? "is the shift" : "are the shifts"}.`,
+      ...entries.filter((e) => e.instructions).map((e) => `${e.station_name}: ${e.instructions}`),
+      ...(leads.length ? [`Questions on the day? The ${leads.length === 1 ? "lead is" : "leads are"} ${leads.join(" and ")}.`] : []),
+      "Can't make it anymore? Please cancel below so someone else can take the spot.",
+    ],
+    rows: entries.map((e) => ({ ...shiftRow(e, tz, origin, false), title: `${e.volunteer_name} · ${jobAndShift(e.station_name, e.shift_title)}` })),
+    button: { label: "Change or cancel their shifts", url: manageUrl(origin, { access_token: contact.accessToken }) },
+    footer: `You're receiving this because you signed up ${who} to volunteer through ${brand.name}.`,
+  });
+  // "Tomorrow: Riley's shift at Spring Potluck", "Tomorrow: Riley and Sam's shifts at Spring Potluck".
+  const subject = `Tomorrow: ${who}'s ${entries.length === 1 ? "shift" : "shifts"} at ${first.event_name}`;
+  return sendEmail({ to: contact.email, eventId: first.event_id, subject, html, text });
 }
 
 /** Tell each volunteer their shift changed and update their calendar. */

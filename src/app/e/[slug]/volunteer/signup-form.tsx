@@ -8,7 +8,18 @@ import { BotCheck } from "@/components/bot-check";
 import { NumberInput } from "@/components/number-input";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge, Button, Card, Field, FormMessage, Input } from "@/components/ui";
-import { GUARDIAN_CONSENT, MAX_OTHERS, PHONE_ON_FILE, groupProgress, ineligibleReason, shiftsOverlap } from "@/lib/group-signup";
+import {
+  ADULT_SIGNS_UP_UNDER,
+  MAX_OTHERS,
+  PHONE_ON_FILE,
+  PHONE_SEEN_BY,
+  consentWording,
+  firstNames,
+  groupProgress,
+  ineligibleReason,
+  needsAdult,
+  shiftsOverlap,
+} from "@/lib/group-signup";
 import type { SignupPayload, SignupState } from "./actions";
 import { folderTab, folderTabNote, folderTabRow } from "@/components/folder-tabs";
 import { SignedUpContext } from "./more-ways-block";
@@ -17,10 +28,17 @@ import { SignedUpContext } from "./more-ways-block";
 const PHONE_DAYS = 10;
 const HISTORY_YEARS = 2;
 
-/** How long details are kept, on the full form (everyone in the group). */
-export function retentionLine(keepsHistory: boolean) {
-  return keepsHistory
-    ? `Phone numbers are deleted ${PHONE_DAYS} days after the event; the organizer keeps adults' names, emails, and how many shifts each person volunteered until ${HISTORY_YEARS} years after their last event, to thank and invite back returning volunteers.`
+/**
+ * How long details are kept, on the full form (everyone in the group). `anyMinor`: someone under 18 is in the group,
+ * so the permission record, which is kept, is named as the exception.
+ */
+export function retentionLine(keepsHistory: boolean, anyMinor = false) {
+  if (keepsHistory)
+    return `Phone numbers are deleted ${PHONE_DAYS} days after the event. The organizer keeps adults' names, emails, and shift counts for ${HISTORY_YEARS} years, to thank and invite back volunteers.${
+      anyMinor ? ` Details of anyone under 18 are deleted after ${PHONE_DAYS} days, except the permission record.` : ""
+    }`;
+  return anyMinor
+    ? `Everyone's details are deleted ${PHONE_DAYS} days after the event, except the permission record for anyone under 18.`
     : `Everyone's details are deleted ${PHONE_DAYS} days after the event.`;
 }
 
@@ -29,7 +47,9 @@ export function retentionLine(keepsHistory: boolean) {
  * (its own hint already says it).
  */
 export function confirmFinePrint(eventName: string, keepsHistory: boolean, phoneBoxShown: boolean) {
-  const who = phoneBoxShown ? `Only the people running ${eventName} see your details.` : `Only the people running ${eventName} see your details, and your phone only on event day.`;
+  const who = phoneBoxShown
+    ? `Only the people running ${eventName} see your details.`
+    : `Only the people running ${eventName} see your details. Helpers on the day see your phone only on event day.`;
   const keep = keepsHistory
     ? `We delete phone numbers ${PHONE_DAYS} days after the event. The organizer keeps your name, email, and shift count for ${HISTORY_YEARS} years to thank you and invite you back.`
     : `We delete your details ${PHONE_DAYS} days after the event.`;
@@ -74,13 +94,19 @@ export type PublicStation = {
 
 /** Someone the booker adds, each on their own shifts. */
 type Person = { key: number; name: string; minor: boolean; age: string; email: string; phone: string; shifts: string[] };
-type Step = { kind: "pick"; i: number } | { kind: "details"; i: number } | { kind: "review" };
+type Step = { kind: "who" } | { kind: "pick"; i: number } | { kind: "details"; i: number } | { kind: "review" };
 const BOOKER = -1;
+/** The review's per-person links: 44 px tall to tap. */
+const reviewLink = "inline-flex min-h-11 items-center underline-offset-4 hover:underline";
+
+/** The first question: who this sign-up is for. "children": a parent or guardian signs up only their child or children. */
+type Signing = "me" | "others" | "children";
+const SIGNING_LABEL: Record<Signing, string> = { me: "Just me", others: "Me and others", children: "Only my child or children" };
 
 /**
- * The public sign-up, a step at a time: your shifts and details; then, if you
- * like, each person you're adding (their details, then their shifts); then a
- * review of everyone before anything is saved.
+ * The public sign-up, a step at a time: first who it's for (just me, me and others, or only my child or children);
+ * then your shifts and details (only your details, as the parent or guardian, when it's only your children); then
+ * each person you're adding (their details, then their shifts); then a review of everyone before anything is saved.
  */
 export function SignupForm({
   action,
@@ -88,7 +114,6 @@ export function SignupForm({
   stations,
   disabled,
   opensOn,
-  lead = "Coordinator",
   keepsHistory = false,
   via,
   more,
@@ -108,8 +133,6 @@ export function SignupForm({
    * details form or buttons, and a closing line saying when to come back.
    */
   opensOn?: string;
-  /** Who sees volunteers' phone numbers on the day. */
-  lead?: string;
   /** The account keeps a 2-year volunteer history (packages with volunteer tracking). */
   keepsHistory?: boolean;
   /** Where the visitor came from (the link's ?via=), sent on for the names-free count of sign-ups by source. */
@@ -133,7 +156,21 @@ export function SignupForm({
   const [state, formAction, pending] = useActionState(action, {});
   const pathname = usePathname();
   const [startedAt] = useState(() => Date.now());
-  const [step, setStep] = useState<Step>({ kind: "pick", i: BOOKER });
+  // "I'm under 18" ticked by them on this page (not arriving ticked from the confirm step's link).
+  const [minorTicked, setMinorTicked] = useState(false);
+  // The review has been reached once: "Back to review" means something from then on.
+  const [reviewed, setReviewed] = useState(false);
+  // People whose shifts are picked: only they count as added (the one being filled in is "adding").
+  const [savedKeys, setSavedKeys] = useState<Set<number>>(new Set());
+  // Picks dropped by choosing "Only my child or children" ("Your 2 picks were cleared…").
+  const [clearedNote, setClearedNote] = useState<string | null>(null);
+  const hasItems = stations.some((st) => st.items.length > 0);
+  const hasShifts = stations.some((st) => st.shifts.length > 0);
+  // Who it's for is asked first while sign-up is open and there are shifts to pick (people added need a shift).
+  const asks = hasShifts && !opensOn && !disabled;
+  const [signing, setSigning] = useState<Signing | null>(null);
+  const childOnly = signing === "children";
+  const [step, setStep] = useState<Step>(asks ? { kind: "who" } : { kind: "pick", i: BOOKER });
   const [problem, setProblem] = useState<string | null>(null);
   // The booker.
   const [me, setMe] = useState({ name: prefill?.name ?? "", email: prefill?.email ?? "", phone: "", minor: startMinor, age: "" });
@@ -142,16 +179,22 @@ export function SignupForm({
   // Only while the email is still the remembered one (the server checks the same).
   const usesPhoneOnFile =
     phoneOnFile && !me.minor && Boolean(prefill?.phoneEnding) && me.email.trim().toLowerCase() === (prefill?.email ?? "").trim().toLowerCase();
-  const [mine, setMine] = useState<string[]>(() => (initialShift && stations.some((st) => st.shifts.some((sh) => sh.id === initialShift && sh.spotsLeft > 0)) ? [initialShift] : []));
+  // A shift picked from a shared link ("?shift="): ticked for the booker, or for the first child when it's only children.
+  const [linkShift] = useState(() =>
+    initialShift && stations.some((st) => st.shifts.some((sh) => sh.id === initialShift && sh.spotsLeft > 0)) ? initialShift : null,
+  );
+  const [mine, setMine] = useState<string[]>(linkShift ? [linkShift] : []);
   // Items to bring they've picked, with what they'll bring ("Brownies"). Just for the booker.
   const [pickedItems, setPickedItems] = useState<Map<string, string>>(new Map());
   const [people, setPeople] = useState<Person[]>([]);
   const [nextKey, setNextKey] = useState(1);
   const [latest, setLatest] = useState<Record<string, number> | null>(null);
   const [consent, setConsent] = useState(false);
+  // The booker has left the age box (or tried to go on): only then does "a parent or guardian needs to sign you up" show.
+  const [ageLeft, setAgeLeft] = useState(false);
+  // Someone under 18 who says they're under 13 stops here: an adult signs them up (the database refuses it too).
+  const bookerTooYoung = me.minor && needsAdult(me.age);
 
-  const hasItems = stations.some((st) => st.items.length > 0);
-  const hasShifts = stations.some((st) => st.shifts.length > 0);
   const shiftList = stations.flatMap((st) => st.shifts.map((sh) => ({ ...sh, station: st })));
   const shiftById = new Map(shiftList.map((s) => [s.id, s]));
   const shiftsOf = (who: number) => (who === BOOKER ? mine : (people[who]?.shifts ?? []));
@@ -189,17 +232,49 @@ export function SignupForm({
 
   const goReview = async () => {
     setProblem(null);
+    setClearedNote(null);
+    setReviewed(true);
     setStep({ kind: "review" });
     setLatest(await spots());
   };
-  const addPerson = () => {
-    setPeople((prev) => [...prev, { key: nextKey, name: "", minor: false, age: "", email: "", phone: "", shifts: [] }]);
+  // Signing up only children: each one starts as under 18, and the first gets the shared link's shift.
+  const addPerson = (mode: Signing | null = signing) => {
+    const kids = mode === "children";
+    const carry = kids && people.length === 0 && linkShift ? [linkShift] : [];
+    setPeople((prev) => [...prev, { key: nextKey, name: "", minor: kids, age: "", email: "", phone: "", shifts: carry }]);
     setNextKey((n) => n + 1);
     setStep({ kind: "details", i: people.length });
   };
   const removePerson = (i: number) => {
     setPeople((prev) => prev.filter((_, j) => j !== i));
-    setStep({ kind: "review" });
+    // The last child gone: back to the parent's details, the step before.
+    setStep(childOnly && people.length === 1 ? { kind: "pick", i: BOOKER } : { kind: "review" });
+  };
+  // The answer to "Who are you signing up?". Only children: no shifts or items for the parent (a shared link's shift
+  // moves to the first child), and the parent is an adult. Otherwise the shared link's shift is the booker's again.
+  const choose = (mode: Signing) => {
+    setSigning(mode);
+    setProblem(null);
+    setClearedNote(null);
+    if (mode === "children") {
+      // The shared link's shift moves to the first child; anything else they'd picked for themselves is dropped.
+      const dropped = mine.filter((id) => id !== linkShift).length + pickedItems.size;
+      if (dropped) setClearedNote(`Your ${dropped === 1 ? "pick was" : `${dropped} picks were`} cleared because you're not taking a shift.`);
+      // "I'm under 18" arrived ticked (the confirm step's link) or was ticked here: only children means an adult.
+      setMe((prev) => ({ ...prev, minor: false, age: "" }));
+      setMinorTicked(false);
+      setMine([]);
+      setPickedItems(new Map());
+    } else if (linkShift && mine.length === 0 && people.length === 0) {
+      setMine([linkShift]);
+    }
+    setStep({ kind: "pick", i: BOOKER });
+  };
+  // "Take a shift or bring something too" on the review of only children: the parent's own picks, children kept.
+  const takeShiftToo = () => {
+    setSigning("others");
+    setProblem(null);
+    setStep({ kind: "pick", i: BOOKER });
   };
   const setPerson = (i: number, change: Partial<Person>) => setPeople((prev) => prev.map((p, j) => (j === i ? { ...p, ...change } : p)));
 
@@ -217,52 +292,81 @@ export function SignupForm({
       </>
     );
 
-  // The group's count shows once someone's been added.
+  // The group's count shows once someone's being added. Only people whose shifts are picked count; the one being filled
+  // in shows as "adding". Only children: the parent takes no spot, so isn't counted.
+  const saved = people.filter((p) => savedKeys.has(p.key)).length;
+  const editing = step.kind === "details" || (step.kind === "pick" && step.i !== BOOKER) ? people[step.i] : undefined;
+  const adding = Boolean(editing && !savedKeys.has(editing.key));
   const progress = people.length > 0 && (
     <p className="flex items-center gap-2 rounded-md bg-brand-soft px-3 py-2 text-sm font-semibold" aria-live="polite">
       <span aria-hidden className="flex gap-1">
-        {Array.from({ length: MAX_OTHERS + 1 }, (_, n) => (
-          <span key={n} className={`size-2.5 rounded-full ${n <= people.length ? "bg-brand" : "bg-border"}`} />
-        ))}
+        {Array.from({ length: childOnly ? MAX_OTHERS : MAX_OTHERS + 1 }, (_, n) => {
+          const filled = childOnly ? n < saved : n <= saved;
+          const next = adding && n === (childOnly ? saved : saved + 1);
+          return <span key={n} className={`size-2.5 rounded-full ${filled ? "bg-brand" : next ? "ring-2 ring-brand ring-inset" : "bg-border"}`} />;
+        })}
       </span>
-      {groupProgress(people.length)}
+      {groupProgress(saved, !childOnly, adding)}
     </p>
   );
+  const addLabel = childOnly ? "Save and add another child" : "Save and add another person";
 
-  // The two ways on from a person's shifts.
-  const nextButtons = (who: number) => (
+  // The two ways on from a person's shifts. "Me and others" with no one added yet: adding someone is the main way on.
+  const nextButtons = (who: number) => {
+    const addFirst = who === BOOKER && signing === "others" && people.length === 0;
+    return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-3">
-        <Button type="submit" name="next" value="finish" disabled={disabled}>
+        {addFirst && (
+          <Button type="submit" name="next" value="add" disabled={disabled}>
+            {addLabel}
+          </Button>
+        )}
+        <Button type="submit" name="next" value="finish" variant={addFirst ? "secondary" : "primary"} disabled={disabled}>
           Review and confirm
         </Button>
-        {people.length < MAX_OTHERS && (
+        {!addFirst && people.length < MAX_OTHERS && signing !== "me" && (
           <Button type="submit" name="next" value="add" variant="secondary" disabled={disabled}>
-            Save and add another person
+            {addLabel}
           </Button>
         )}
       </div>
       {people.length >= MAX_OTHERS && (
         <p className="text-sm text-muted">
-          That&apos;s the most for one sign-up: you and {MAX_OTHERS} others. To sign up more people, start a new sign-up after this one.
+          That&apos;s the most for one sign-up: {childOnly ? `${MAX_OTHERS} people` : `you and ${MAX_OTHERS} others`}. To sign up more people, start a
+          new sign-up after this one.
         </p>
       )}
       {who !== BOOKER && (
         <p className="text-sm">
-          <button type="button" className="font-medium text-danger underline-offset-4 hover:underline" onClick={() => removePerson(who)}>
+          <button type="button" className="inline-flex min-h-11 items-center font-medium text-danger underline-offset-4 hover:underline" onClick={() => removePerson(who)}>
             Remove {firstName(who)}
           </button>
         </p>
       )}
     </div>
-  );
+    );
+  };
 
   // After a person's shifts: on to the review, or the next person.
   const onPicked = (who: number) => (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const next = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value;
-    if (who === BOOKER && mine.length === 0 && pickedItems.size === 0) return setProblem("Pick at least one shift or item above.");
-    if (who === BOOKER && next === "add" && mine.length === 0) return setProblem("Pick a shift for yourself first. Then you can add other people.");
+    if (who === BOOKER && bookerTooYoung) {
+      setProblem(null);
+      return setAgeLeft(true);
+    }
+    // Only children: the parent's details, then the first child (or back to the review once there are some).
+    if (who === BOOKER && childOnly) {
+      setProblem(null);
+      if (people.length === 0) addPerson();
+      else void goReview();
+      return;
+    }
+    // An adult can sign up just the people they add: no shift for themselves.
+    const nothingForMe = mine.length === 0 && pickedItems.size === 0;
+    if (who === BOOKER && me.minor && next === "add" && mine.length === 0) return setProblem("Pick a shift for yourself first. Then you can add other people.");
+    if (who === BOOKER && nothingForMe && next !== "add" && (me.minor || people.length === 0)) return setProblem("Pick at least one shift or item above.");
     if (who !== BOOKER && shiftsOf(who).length === 0) return setProblem(`Pick at least one shift for ${firstName(who)}.`);
     const overlap = shiftsOf(who).find((id) => clash(id, who));
     if (overlap) {
@@ -270,6 +374,8 @@ export function SignupForm({
       return setProblem(`${who === BOOKER ? "You have" : `${firstName(who)} has`} two shifts at the same time (${s.station.name}, ${s.when}). Untick one to go on.`);
     }
     setProblem(null);
+    setClearedNote(null);
+    if (who !== BOOKER) setSavedKeys((prev) => new Set(prev).add(people[who].key));
     if (next === "add") addPerson();
     else void goReview();
   };
@@ -279,20 +385,31 @@ export function SignupForm({
   if (step.kind === "details") {
     const i = step.i;
     const p = people[i];
+    // Someone under 18 adding another person under 18 gives that person's own email (the database checks it too).
+    const emailNeeded = me.minor && p.minor;
+    // Before the review: back to the step before (dropping this person if their shifts aren't picked yet). After it:
+    // back to the review.
+    const unsaved = !savedKeys.has(p.key);
+    const back = () => {
+      setProblem(null);
+      if (unsaved) setPeople((prev) => prev.filter((_, j) => j !== i));
+      setStep(reviewed ? { kind: "review" } : { kind: "pick", i: i === 0 ? BOOKER : i - 1 });
+    };
     return (
       <>
       <form
         className="space-y-6"
         onSubmit={(e) => {
           e.preventDefault();
+          if (me.minor && p.minor && needsAdult(p.age)) return setProblem(addedTooYoung(p.name));
           setProblem(null);
           setStep({ kind: "pick", i });
         }}
       >
         {progress}
         <Card className="space-y-4 p-4 sm:p-5">
-          <h2 className="text-xl font-semibold">Who are you adding?</h2>
-          <label className="flex items-center gap-3 text-sm">
+          <h2 className="text-xl font-semibold">{childOnly ? "2. Your child" : "Who are you adding?"}</h2>
+          <label className="flex min-h-11 items-center gap-3 text-sm">
             <input
               type="checkbox"
               checked={p.minor}
@@ -305,23 +422,44 @@ export function SignupForm({
             <Input value={p.name} onChange={(e) => setPerson(i, { name: e.target.value })} required maxLength={200} autoComplete="off" />
           </Field>
           {p.minor && (
-            <Field label="How old are they?" hint="Some shifts have a minimum age.">
+            <Field
+              label="How old are they?"
+              hint="Some shifts have a minimum age."
+              error={problem && me.minor && needsAdult(p.age) ? problem : undefined}
+              errorId={`age-error-${p.key}`}
+            >
               <div className="w-24">
-                <NumberInput value={p.age} onChange={(e) => setPerson(i, { age: e.target.value })} required maxLength={2} />
+                <NumberInput
+                  value={p.age}
+                  onChange={(e) => setPerson(i, { age: e.target.value })}
+                  required
+                  maxLength={2}
+                  aria-invalid={Boolean(problem && me.minor && needsAdult(p.age)) || undefined}
+                  aria-describedby={problem && me.minor && needsAdult(p.age) ? `age-error-${p.key}` : undefined}
+                />
               </div>
             </Field>
           )}
-          <Field label="Their email (optional)" hint="We'll send them their own confirmation, with a link to change or cancel their spot.">
-            <Input type="email" inputMode="email" value={p.email} onChange={(e) => setPerson(i, { email: e.target.value })} autoComplete="off" />
+          <Field
+            label={emailNeeded ? "Their email" : "Their email (optional)"}
+            hint={
+              emailNeeded
+                ? "Anyone under 18 you add needs their own email. Their confirmation and reminder go to them."
+                : p.minor
+                  ? "Only if they read their own email. With an email here, their confirmation and reminder go to them, and you won't see their shift on My volunteering. Leave it blank to get them yourself."
+                  : "We'll send them their own confirmation, with a link to change or cancel their spot."
+            }
+          >
+            <Input type="email" inputMode="email" value={p.email} onChange={(e) => setPerson(i, { email: e.target.value })} autoComplete="off" required={emailNeeded} />
           </Field>
-          <Field label="Their cell phone (optional)" hint={`Without one, their ${lead} gets your number. Only the people running this event see it, and only on event day.`}>
+          <Field label="Their cell phone (optional)" hint={`Without one, the people running their shift get your number. ${PHONE_SEEN_BY}`}>
             <Input type="tel" inputMode="tel" value={p.phone} onChange={(e) => setPerson(i, { phone: e.target.value })} autoComplete="off" />
           </Field>
         </Card>
         <div className="flex flex-wrap gap-3">
           <Button type="submit">Next: pick {p.name.trim() ? `${p.name.trim().split(/\s+/)[0]}'s` : "their"} shifts</Button>
-          <Button type="button" variant="ghost" onClick={() => (p.shifts.length || p.name ? setStep({ kind: "review" }) : removePerson(i))}>
-            {p.shifts.length || p.name ? "Back to review" : "Cancel"}
+          <Button type="button" variant="ghost" onClick={back}>
+            {reviewed ? "Back to review" : i === 0 ? "Back to your details" : `Back to ${firstName(i - 1)}'s shifts`}
           </Button>
         </div>
       </form>
@@ -340,14 +478,22 @@ export function SignupForm({
     const same = mine.length > 0 && p.shifts.length === mine.length && mine.every((id) => p.shifts.includes(id));
     const toggle = (id: string) =>
       setPerson(i, { shifts: p.shifts.includes(id) ? p.shifts.filter((x) => x !== id) : [...p.shifts, id] });
+    // The age line only when their age actually rules a shift out.
+    const ageLimited = shiftList.some((s) => ineligibleReason({ minor: p.minor, age: ageOf(i) }, s));
     return (
       <>
       <form className="space-y-6" onSubmit={onPicked(i)}>
         {progress}
         <div>
-          <h2 className="text-xl font-semibold">{p.name.trim() || "Their"}&apos;s shifts</h2>
+          <h2 className="text-xl font-semibold">
+            {childOnly ? "2. " : ""}
+            {p.name.trim() || "Their"}&apos;s shifts
+          </h2>
           <p className="mt-1 text-sm text-muted">
-            {p.minor ? `${name} is ${p.age || "under 18"}, so shifts for older volunteers are greyed out.` : "Pick as many as they like, as long as the times don't overlap."}
+            {ageLimited
+              ? `${name} is ${p.age || "under 18"}, so shifts for older volunteers are grayed out.`
+              : `Pick as many as ${p.name.trim() ? `${name} likes` : "they like"}, as long as the times don't overlap.`}
+            {hasItems && (childOnly ? " Things to bring are picked by adults: you can add one on the review step." : " Things to bring go on your own list, not theirs.")}
           </p>
         </div>
         {mine.length > 0 && (
@@ -409,8 +555,12 @@ export function SignupForm({
         if (n > open || why) flags.set(who, [...(flags.get(who) ?? []), id]);
       }
     }
-    const blocked = flags.size > 0 || !latest;
-    const everyone = 1 + people.length;
+    // The booker counts when they take a shift or bring something; an adult signing up only others is the contact.
+    const meToo = mine.length > 0 || pickedItems.size > 0;
+    const everyone = (meToo ? 1 : 0) + people.length;
+    const blocked = flags.size > 0 || !latest || everyone === 0;
+    // The permission words shown here are the words saved (the server picks the same version).
+    const consentWords = consentWording(me.minor, people.some((p) => p.minor));
     const payload: SignupPayload = {
       booker: { name: me.name, email: me.email, phone: usesPhoneOnFile ? PHONE_ON_FILE : me.phone, minor: me.minor, age: me.minor && me.age ? Number(me.age) : null },
       shiftIds: mine,
@@ -441,6 +591,13 @@ export function SignupForm({
             </p>
             {p?.email.trim() && <p className="text-sm text-muted">{p.email.trim()}</p>}
           </div>
+          {who === BOOKER && !meToo && (
+            <p className="text-sm text-muted">
+              {childOnly
+                ? "Parent or guardian, not taking a shift. You're the contact for each child."
+                : "Not taking a shift. You're the contact for everyone you add."}
+            </p>
+          )}
           <ul className="text-sm">
             {shiftsOf(who).map((id) => (
               <li key={id}>
@@ -465,18 +622,24 @@ export function SignupForm({
                 : `${shiftById.get(id)?.station.name} (${shiftById.get(id)?.when}) just filled up. Pick another shift for ${firstName(who)}.`}
             </p>
           ))}
-          <p className="flex flex-wrap gap-x-4 text-sm font-medium">
-            <button type="button" className="text-brand underline-offset-4 hover:underline" onClick={() => setStep({ kind: "pick", i: who })}>
-              {theirFlags.length ? "Pick another shift" : "Edit"}
+          <p className="flex flex-wrap gap-x-5 text-sm font-medium">
+            <button type="button" className={`${reviewLink} text-brand`} onClick={() => setStep({ kind: "pick", i: who })}>
+              {theirFlags.length ? "Pick another shift" : who !== BOOKER ? "Change shifts" : childOnly ? "Change details" : "Change shifts or details"}
             </button>
             {who !== BOOKER && (
-              <button type="button" className="text-brand underline-offset-4 hover:underline" onClick={() => setStep({ kind: "details", i: who })}>
-                Edit details
+              <button type="button" className={`${reviewLink} text-brand`} onClick={() => setStep({ kind: "details", i: who })}>
+                Change details
               </button>
             )}
             {who !== BOOKER && (
-              <button type="button" className="text-danger underline-offset-4 hover:underline" onClick={() => removePerson(who)}>
-                Remove
+              <button type="button" className={`${reviewLink} text-danger`} onClick={() => removePerson(who)}>
+                Remove {firstName(who)}
+              </button>
+            )}
+            {/* Only children, and the parent wants a shift or something to bring after all: no starting over. */}
+            {who === BOOKER && childOnly && (
+              <button type="button" className={`${reviewLink} text-brand`} onClick={takeShiftToo}>
+                Take a shift or bring something too
               </button>
             )}
           </p>
@@ -505,18 +668,32 @@ export function SignupForm({
           </div>
           {progress}
           <div>
-            <h2 className="text-xl font-semibold">{people.length ? "Last step: check everyone and confirm" : "Last step: check and confirm"}</h2>
+            <h2 className="text-xl font-semibold">
+              {childOnly ? "3. Check and confirm" : people.length ? "Last step: check everyone and confirm" : "Last step: check and confirm"}
+            </h2>
             <p className="mt-1 text-sm text-muted">Nothing is saved until you confirm.</p>
           </div>
-          <Card className="p-0">
+          {/* The card's look without its padding: each row has its own (no double padding). */}
+          <div className="rounded-lg border border-border bg-surface shadow-card">
             <ul className="divide-y divide-border">{[BOOKER, ...people.map((_, j) => j)].map(row)}</ul>
-          </Card>
+          </div>
           {people.length < MAX_OTHERS ? (
-            <Button type="button" variant="secondary" onClick={addPerson}>
-              + Add another person
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                // "Just me", then adding someone after all: it's "Me and others" now.
+                const mode = signing === "me" ? "others" : signing;
+                if (mode !== signing) setSigning(mode);
+                addPerson(mode);
+              }}
+            >
+              {childOnly ? "+ Add another child" : "+ Add another person"}
             </Button>
           ) : (
-            <p className="text-sm text-muted">That&apos;s the most for one sign-up: you and {MAX_OTHERS} others.</p>
+            <p className="text-sm text-muted">
+              That&apos;s the most for one sign-up: {childOnly ? `${MAX_OTHERS} people` : `you and ${MAX_OTHERS} others`}.
+            </p>
           )}
           {anyMinor && (
             <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-surface p-3 text-sm">
@@ -527,24 +704,35 @@ export function SignupForm({
                 required
                 className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--brand)]"
               />
-              <span>{GUARDIAN_CONSENT}</span>
+              <span>
+                {consentWords}
+                <span className="mt-1 block text-muted">We keep a record of this permanently, as proof of permission.</span>
+              </span>
             </label>
           )}
           <BotCheck />
           <FormMessage error={state.error} />
           <SubmitButton className="w-full text-base" disabled={disabled || blocked || (anyMinor && !consent)} pendingText="Signing everyone up…">
-            {everyone === 1 ? "Confirm sign-up" : `Confirm sign-up for ${everyone} people`}
+            {/* Only children: "Sign up Riley", "Sign up Riley and Sam". */}
+            {childOnly && !meToo && people.length
+              ? `Sign up ${firstNames(people.map((p) => p.name))}`
+              : everyone <= 1
+                ? "Confirm sign-up"
+                : `Confirm sign-up for ${everyone} people`}
           </SubmitButton>
-          {!latest ? (
+          {everyone === 0 ? (
+            <p className="text-center text-sm text-muted">Pick a shift for yourself, or add someone, to confirm.</p>
+          ) : !latest ? (
             <p className="text-center text-sm text-muted">Checking open spots…</p>
           ) : flags.size > 0 ? (
             <p className="text-center text-sm text-muted">Pick a new shift for anyone flagged above to confirm.</p>
           ) : anyMinor && !consent ? (
             <p className="text-center text-sm text-muted">Tick the box above to confirm.</p>
           ) : null}
-          <p className="text-center text-xs text-muted">
-            Contact details are shared only with the event team.{hasItems ? " If you bring something, others see your first name (never for anyone under 18) and what you're bringing." : ""}{" "}
-            {retentionLine(keepsHistory)}
+          <p className="text-sm leading-6 text-muted">
+            Contact details are shared only with the event team.
+            {pickedItems.size > 0 ? " If you bring something, others see your first name (never for anyone under 18) and what you're bringing." : ""}{" "}
+            {retentionLine(keepsHistory, anyMinor)}
           </p>
         </ActionPendingContext>
       </form>
@@ -554,7 +742,79 @@ export function SignupForm({
   }
 
   // -------------------------------------------------------------------------
-  // The booker: their shifts (and items), and their details.
+  // First: who this sign-up is for. One tap moves on; the answer stays chosen when they come back.
+  if (step.kind === "who") {
+    // Under 18, ticked on this page: they take a shift of their own, so "Only my child or children" isn't for them. The
+    // reason sits outside the card, and the card stays focusable, so it's heard as well as seen. Arriving with the box
+    // already ticked (the confirm step's link), it's still a choice, and choosing it clears the box.
+    const teen = me.minor && minorTicked;
+    const options: { id: Signing; hint: string; off?: string }[] = [
+      { id: "me", hint: "Pick your shifts, then add your details" },
+      { id: "others", hint: `Pick your shifts, then add each person and their shifts, up to ${MAX_OTHERS} people` },
+      {
+        id: "children",
+        hint: "You're the contact and don't take a shift. Add your details, then each child and their shifts",
+        off: teen ? "You're under 18, so you need a shift of your own" : undefined,
+      },
+    ];
+    const carried = linkShift ? shiftById.get(linkShift) : undefined;
+    return (
+      <>
+        <section aria-labelledby="who" className="space-y-4">
+          <div>
+            <h2 id="who" className="text-xl font-semibold">
+              Who are you signing up?
+            </h2>
+            <p className="mt-1 text-sm text-muted">Up to {MAX_OTHERS + 1} people in one sign-up.</p>
+            {carried && (
+              <p className="mt-2 text-sm">
+                <span className="font-semibold">From your link:</span> {carried.station.name}, {carried.when}. It stays picked whichever you choose.
+              </p>
+            )}
+          </div>
+          <ul role="radiogroup" aria-labelledby="who" className="space-y-3">
+            {options.map((o) => {
+              const chosen = signing === o.id;
+              return (
+                <li key={o.id}>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={chosen}
+                    aria-disabled={o.off ? true : undefined}
+                    aria-describedby={o.off ? `why-${o.id}` : undefined}
+                    onClick={() => (o.off ? undefined : choose(o.id))}
+                    className={`flex min-h-14 w-full items-center gap-3 rounded-lg border px-4 py-3 text-left transition ${
+                      o.off
+                        ? "cursor-not-allowed border-dashed border-field-border text-disabled"
+                        : chosen
+                          ? "border-2 border-brand bg-brand-soft"
+                          : "border-field-border bg-surface hover:border-brand"
+                    }`}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">{SIGNING_LABEL[o.id]}</span>
+                      <span className="block text-sm text-muted">{o.hint}</span>
+                    </span>
+                    {chosen && <span className="shrink-0 text-sm font-semibold text-brand">Your choice</span>}
+                  </button>
+                  {o.off && (
+                    <p id={`why-${o.id}`} className="mt-1 px-1 text-sm font-medium">
+                      {o.off}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+        {below}
+      </>
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // The booker: their shifts (and items), and their details. Only children: just the parent's details.
   return (
     <>
     <BookerStep
@@ -580,6 +840,17 @@ export function SignupForm({
       prefill={prefill}
       usesPhoneOnFile={usesPhoneOnFile}
       onTypePhone={() => setPhoneOnFile(false)}
+      tooYoung={bookerTooYoung && ageLeft}
+      onAgeLeft={() => setAgeLeft(true)}
+      onAgeFocus={() => setAgeLeft(false)}
+      pageLink={pathname}
+      asked={asks}
+      childOnly={childOnly}
+      signing={signing}
+      onChangeSigning={asks && people.length === 0 ? () => setStep({ kind: "who" }) : undefined}
+      added={people.length}
+      onTickMinor={() => setMinorTicked(true)}
+      note={clearedNote}
     />
     {below}
     </>
@@ -609,6 +880,17 @@ function BookerStep({
   prefill,
   usesPhoneOnFile,
   onTypePhone,
+  tooYoung,
+  onAgeLeft,
+  onAgeFocus,
+  pageLink,
+  asked,
+  childOnly,
+  signing,
+  onChangeSigning,
+  added,
+  onTickMinor,
+  note,
 }: {
   stations: PublicStation[];
   hasItems: boolean;
@@ -633,6 +915,26 @@ function BookerStep({
   prefill?: { name: string; email: string; phoneEnding: string | null; differentHref: string };
   usesPhoneOnFile: boolean;
   onTypePhone: () => void;
+  /** They're under 18, said they're under 13, and have left the age box: a parent or guardian signs them up. */
+  tooYoung: boolean;
+  onAgeLeft: () => void;
+  /** Back in the age box: the message waits until they leave it again. */
+  onAgeFocus: () => void;
+  /** This sign-up page's address (no query), for the parent or guardian. */
+  pageLink: string;
+  /** "Who are you signing up?" was asked first (so the line about adding people is said there, not here). */
+  asked: boolean;
+  /** Only my child or children: no shifts for the parent, just their details as the parent or guardian. */
+  childOnly: boolean;
+  signing: Signing | null;
+  /** Back to "Who are you signing up?" (only before anyone's been added). */
+  onChangeSigning?: () => void;
+  /** How many people have been added so far. */
+  added: number;
+  /** They ticked or unticked "I'm under 18" themselves. */
+  onTickMinor: () => void;
+  /** Picks dropped by choosing only children ("Your 2 picks were cleared…"). */
+  note: string | null;
 }) {
   const [activeId, setActiveId] = useState(stations[0]?.id);
   // Tabs only once there are six or more jobs; up to five sit one under the other, so none hides.
@@ -651,14 +953,30 @@ function BookerStep({
 
   return (
     <form onSubmit={onSubmit} className="space-y-8">
-      {hasShifts && (
-        <div className="space-y-2">
+      {signing && onChangeSigning ? (
+        <p className="flex flex-wrap items-center gap-x-3 text-sm">
+          <span>
+            Signing up: <span className="font-semibold">{SIGNING_LABEL[signing]}</span>
+          </span>
+          <button type="button" onClick={onChangeSigning} className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4">
+            Change who you&apos;re signing up
+          </button>
+        </p>
+      ) : (
+        hasShifts &&
+        !asked && (
           <p className="text-sm">
             {waiting ? "When sign-up opens, you" : "You"} can sign up yourself and up to {MAX_OTHERS} other people.
           </p>
-          {progress}
-        </div>
+        )
       )}
+      {note && (
+        <p role="status" className="rounded-md bg-brand-soft px-3 py-2 text-sm font-medium">
+          {note}
+        </p>
+      )}
+      {progress}
+      {!childOnly && (
       <section aria-labelledby="pick">
         <h2 id="pick" className="text-xl font-semibold">
           {waiting
@@ -788,6 +1106,7 @@ function BookerStep({
           </Card>
         ))}
       </section>
+      )}
 
       {waiting ? (
         // Before the day: no details to fill in and no buttons that can't send, just when to come back.
@@ -799,8 +1118,13 @@ function BookerStep({
 
       <section aria-labelledby="you">
         <h2 id="you" className="text-xl font-semibold">
-          2. Your details
+          {childOnly ? "1. Your details (parent or guardian)" : "2. Your details"}
         </h2>
+        {childOnly && (
+          <p className="mt-1 text-sm text-muted">
+            You&apos;re the contact for each child you add, and you don&apos;t take a shift. Next, you&apos;ll add your child and pick their shifts.
+          </p>
+        )}
         <Card className="mt-4 space-y-4 p-4 sm:p-5">
           {prefill && (
             <p className="text-sm leading-6">
@@ -811,21 +1135,40 @@ function BookerStep({
               </Link>
             </p>
           )}
-          <label className="flex items-center gap-3 text-sm">
-            <input type="checkbox" checked={me.minor} onChange={(e) => set({ minor: e.target.checked })} className="h-5 w-5 accent-[var(--brand)]" />
+          {childOnly ? (
+            <p className="text-sm text-muted">You need to be 18 or older to sign up only your child.</p>
+          ) : (
+          <label className="flex min-h-11 items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={me.minor}
+              onChange={(e) => {
+                set({ minor: e.target.checked });
+                onTickMinor();
+              }}
+              className="h-5 w-5 accent-[var(--brand)]"
+            />
             I&apos;m under 18
           </label>
+          )}
           <Field label={me.minor ? "First name and last initial" : "Full name"} hint={me.minor ? "For example, Emma R. We only keep your last initial." : undefined}>
             <Input value={me.name} onChange={(e) => set({ name: e.target.value })} autoComplete={me.minor ? "off" : "name"} required maxLength={200} />
           </Field>
           {me.minor && (
-            <Field label="How old are you?" hint="Some shifts have a minimum age.">
+            <Field label="How old are you?" hint={tooYoung ? undefined : `Under ${ADULT_SIGNS_UP_UNDER}? A parent or guardian needs to sign you up. Some shifts have a minimum age.`}>
               <div className="w-24">
-                <NumberInput value={me.age} onChange={(e) => set({ age: e.target.value })} required maxLength={2} />
+                {/* The message shows once they leave the box, not while they type (a "1" on the way to "15"). */}
+                <NumberInput value={me.age} onChange={(e) => set({ age: e.target.value })} onFocus={onAgeFocus} onBlur={onAgeLeft} required maxLength={2} />
               </div>
             </Field>
           )}
-          <Field label={me.minor ? "Parent or guardian's email" : "Email"} hint="We'll send the confirmation here.">
+          {tooYoung && <AskAnAdult pageLink={pageLink} />}
+          {!tooYoung && (
+          <>
+          <Field
+            label={me.minor ? "Parent or guardian's email" : "Email"}
+            hint={childOnly ? "We'll send the confirmation here, and the reminder for any child without their own email." : "We'll send the confirmation here."}
+          >
             <Input type="email" inputMode="email" autoComplete="email" required value={me.email} onChange={(e) => set({ email: e.target.value })} />
           </Field>
           {usesPhoneOnFile ? (
@@ -838,34 +1181,94 @@ function BookerStep({
                   Use a different number
                 </button>
               </p>
-              <span className="text-sm text-muted">From your sign-up on this device. Only the people running this event see it, and only on event day.</span>
+              <span className="text-sm text-muted">From your sign-up on this device. {PHONE_SEEN_BY}</span>
             </div>
           ) : (
           <Field
             label={me.minor ? "Parent or guardian's cell phone" : "Cell phone"}
             hint={
-              grouped
-                ? `Also used for anyone you add without their own number. Only the people running this event see it, and only on event day.`
-                : `Only the people running this event see it, and only on event day.`
+              childOnly
+                ? `Also used for each child you add without their own number. ${PHONE_SEEN_BY}`
+                : grouped
+                  ? `Also used for anyone you add without their own number. ${PHONE_SEEN_BY}`
+                  : PHONE_SEEN_BY
             }
           >
             <Input type="tel" inputMode="tel" autoComplete="tel" required value={me.phone} onChange={(e) => set({ phone: e.target.value })} />
           </Field>
           )}
+          </>
+          )}
         </Card>
       </section>
 
-      <div className="space-y-3">
-        <FormMessage error={problem} />
-        {buttons}
-      </div>
+      {!tooYoung && (
+        <div className="space-y-3">
+          <FormMessage error={problem} />
+          {childOnly ? (
+            <Button type="submit" disabled={disabled}>
+              {added ? "Review and confirm" : "Next: add your child"}
+            </Button>
+          ) : (
+            buttons
+          )}
+        </div>
+      )}
       </>
       )}
     </form>
   );
 }
 
-/** One sign-up's shifts to tick, with what's full or not allowed greyed out and why. */
+/** Under 18 and adding someone under 13: only an adult can sign them up. */
+function addedTooYoung(name: string) {
+  const first = name.trim().split(/\s+/)[0];
+  return `Only an adult can sign up someone under ${ADULT_SIGNS_UP_UNDER}. Ask a parent or guardian to sign up ${first || "them"} with this page's link.`;
+}
+
+/**
+ * Someone under 18 says they're under 13: they can't go on. Nothing is saved; the page's link is there to pass on to a
+ * parent or guardian, who signs them up (as an adult adding a child).
+ */
+function AskAnAdult({ pageLink }: { pageLink: string }) {
+  const [copied, setCopied] = useState<"no" | "yes" | "failed">("no");
+  const link = typeof window === "undefined" ? pageLink : `${window.location.origin}${pageLink}`;
+  return (
+    <div role="status" className="rounded-lg border border-brand/25 bg-brand-soft p-4">
+      <p className="font-semibold">A parent or guardian needs to sign you up</p>
+      <p className="mt-1 text-sm leading-6">
+        Ask them to open this link and choose &ldquo;Only my child or children.&rdquo; They don&apos;t need a shift of their own. Shifts can fill up,
+        so ask soon. Nothing was saved.
+      </p>
+      <p className="mt-3 break-all rounded-md border border-border bg-surface px-3 py-2 text-sm font-medium">{link}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(link);
+              setCopied("yes");
+            } catch {
+              setCopied("failed");
+            }
+          }}
+        >
+          {copied === "yes" ? "Link copied" : "Copy link"}
+        </Button>
+        <span aria-live="polite" className="text-sm text-muted">
+          {copied === "yes"
+            ? "Send it to your parent or guardian."
+            : copied === "failed"
+              ? "Couldn't copy. Copy the link yourself, or show this screen to your parent or guardian."
+              : ""}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** One sign-up's shifts to tick, with what's full or not allowed grayed out and why. */
 function ShiftChoices({
   shifts,
   chosen,
@@ -956,10 +1359,45 @@ function ShiftChoices({
   );
 }
 
+/** A booked shift on the done screen: the job, day and time, where to report, and calendar links. */
+function ShiftLine({ s }: { s: NonNullable<SignupState["confirmed"]>["shifts"][number] }) {
+  return (
+    <>
+      <p className="font-medium">{s.title}</p>
+      <p className="text-sm text-muted">{s.detail}</p>
+      {s.reportTo && (
+        <p className="text-sm">
+          <span className="font-medium">Report to:</span> {s.reportTo}
+        </p>
+      )}
+      <p className="mt-1 flex flex-wrap gap-x-4 text-sm">
+        <a href={s.googleUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-medium text-brand underline-offset-4 hover:underline">
+          Add to Google Calendar
+        </a>
+        <a href={s.icsUrl} className="inline-flex min-h-11 items-center font-medium text-brand underline-offset-4 hover:underline">
+          Apple / Outlook calendar
+        </a>
+      </p>
+    </>
+  );
+}
+
 export function Confirmed({ confirmed: c, pathname }: { confirmed: NonNullable<SignupState["confirmed"]>; pathname: string }) {
+  const onlyOthers = c.people.length > 0 && c.shifts.length === 0 && c.items.length === 0;
+  // People with no email of their own: this device and the booker's link look after their shifts.
+  const theirs = c.people.filter((p) => !p.emailed);
   return (
     <Card className="space-y-4" role="status">
-      <h2 className="text-xl font-semibold">{c.people.length ? "Everyone's signed up" : "You're signed up"}</h2>
+      <h2 className="text-xl font-semibold">
+        {/* Only people they added (a parent signing up their child): name them, "Riley's signed up". */}
+        {onlyOthers
+          ? c.people.length === 1
+            ? `${firstNames(c.people.map((p) => p.name))}'s signed up`
+            : `${firstNames(c.people.map((p) => p.name))} are signed up`
+          : c.people.length
+            ? "Everyone's signed up"
+            : "You're signed up"}
+      </h2>
       {c.items.length > 0 && (
         <div>
           <p className="text-sm font-semibold">You&apos;re bringing</p>
@@ -977,34 +1415,34 @@ export function Confirmed({ confirmed: c, pathname }: { confirmed: NonNullable<S
         <ul className="divide-y divide-border rounded-lg border border-border">
           {c.shifts.map((s) => (
             <li key={s.title + s.detail} className="px-4 py-3">
-              <p className="font-medium">{s.title}</p>
-              <p className="text-sm text-muted">{s.detail}</p>
-              <p className="mt-1 flex flex-wrap gap-x-4 text-sm">
-                <a href={s.googleUrl} target="_blank" rel="noreferrer" className="font-medium text-brand underline-offset-4 hover:underline">
-                  Add to Google Calendar
-                </a>
-                <a href={s.icsUrl} className="font-medium text-brand underline-offset-4 hover:underline">
-                  Apple / Outlook calendar
-                </a>
-              </p>
+              <ShiftLine s={s} />
             </li>
           ))}
         </ul>
       )}
       {c.people.length > 0 && (
         <div>
-          <p className="text-sm font-semibold">Also signed up</p>
+          <p className="text-sm font-semibold">{c.shifts.length || c.items.length ? "Also signed up" : "Signed up"}</p>
           <ul className="mt-1 divide-y divide-border rounded-lg border border-border">
             {c.people.map((p) => (
-              <li key={p.name} className="px-4 py-3">
-                <p className="font-medium">{p.name}</p>
-                {p.shifts.map((s) => (
-                  <p key={s} className="text-sm text-muted">
-                    {s}
-                  </p>
-                ))}
-                <p className="mt-1 text-sm">
-                  {p.emailed ? `We emailed ${p.emailed} their own confirmation, with a link to change or cancel.` : "No email for them, so please pass on their shift details."}
+              <li key={p.name} className="space-y-2 px-4 py-3">
+                <p className="font-semibold">{p.name}</p>
+                {p.shifts.map((s) =>
+                  // Someone with their own email gets their own invite; the booker keeps these for everyone else.
+                  p.emailed ? (
+                    <p key={s.title + s.detail} className="text-sm text-muted">
+                      {s.title} · {s.detail}
+                    </p>
+                  ) : (
+                    <div key={s.title + s.detail}>
+                      <ShiftLine s={s} />
+                    </div>
+                  ),
+                )}
+                <p className="text-sm">
+                  {p.emailed
+                    ? `We emailed ${p.emailed} their own confirmation, with a link to change or cancel.`
+                    : "No email for them, so their reminder comes to you. You can change or cancel their shifts from My volunteering."}
                 </p>
               </li>
             ))}
@@ -1027,7 +1465,9 @@ export function Confirmed({ confirmed: c, pathname }: { confirmed: NonNullable<S
         ) : (
           <>Save this page or take a screenshot so you have your sign-up.</>
         )}{" "}
-        This device will remember your sign-up, so you can come back to view or cancel it. No login needed.
+        {onlyOthers && theirs.length
+          ? `This device will remember ${firstNames(theirs.map((p) => p.name))}'s shifts, so you can come back to change or cancel them. No login needed.`
+          : "This device will remember your sign-up, so you can come back to view or cancel it. No login needed."}
       </p>
       <div className="flex flex-wrap gap-3">
         <Link
@@ -1038,7 +1478,7 @@ export function Confirmed({ confirmed: c, pathname }: { confirmed: NonNullable<S
         </Link>
         {/* A full reload brings back a fresh form with up-to-date open spots. */}
         <a href={pathname} className="inline-flex min-h-11 items-center rounded-md border border-brand px-4 text-sm font-medium text-brand hover:bg-brand-soft">
-          Add another shift here
+          {onlyOthers ? "Sign up for more" : "Sign up for another shift"}
         </a>
       </div>
     </Card>

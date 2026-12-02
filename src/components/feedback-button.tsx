@@ -170,7 +170,7 @@ function FeedbackForm({
         <Field label={kind === "bug" ? "What happened?" : kind === "idea" ? "What's your idea?" : "What's your question?"}>
           <Textarea name="message" required minLength={3} maxLength={5000} rows={4} />
         </Field>
-        <Field label="Screenshot (optional)" hint={shotError ?? "A picture of the screen helps us fix it faster."}>
+        <Field label="Screenshot (optional)" hint={shotError ?? "A picture of the screen helps us fix it faster. Please leave out screens that show families' or children's details."}>
           <input
             name="screenshotPicker"
             type="file"
@@ -201,7 +201,7 @@ function FeedbackForm({
         <SubmitButton className="w-full" pendingText="Sending…">
           Send feedback
         </SubmitButton>
-        <p className="text-xs text-muted">We&apos;ll also send the page you&apos;re on and your browser type, to help us fix it.</p>
+        <p className="text-xs text-muted">We&apos;ll also send the page you&apos;re on and your browser type, to help us fix it. We delete feedback a year after it&apos;s sent.</p>
       </ActionPendingContext>
     </form>
   );
