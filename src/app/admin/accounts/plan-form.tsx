@@ -16,12 +16,17 @@ export function PlanForm({
   status,
   freeUntil,
   defaultEnd,
+  endHint,
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   plans: readonly Plan[];
   status: string;
+  /** The account's last free day ("" when none, or once it's past). */
   freeUntil: string | null;
+  /** The last free day suggested for the account's package ("" for none: src/lib/pilot.ts suggestedFreeUntil). */
   defaultEnd: string;
+  /** Who that date is for (src/lib/pilot.ts freeUntilHint). */
+  endHint?: string;
 }) {
   const [picked, setPicked] = useState(status);
   const free = plans.find((p) => p.value === picked)?.free ?? false;
@@ -38,8 +43,8 @@ export function PlanForm({
           </Select>
         </Field>
         {free && (
-          <Field label="Free through" hint="The last day they can publish new events for free.">
-            <DateField name="freeUntil" required defaultValue={freeUntil ?? defaultEnd} />
+          <Field label="Free through" hint={`The last day they can publish new events for free.${endHint ? ` ${endHint}.` : ""}`}>
+            <DateField name="freeUntil" required defaultValue={freeUntil || defaultEnd} />
           </Field>
         )}
       </div>

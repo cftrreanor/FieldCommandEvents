@@ -15,8 +15,10 @@ Last updated: 2026-11-14 (PR: project context page)
 - **The promise:** organizers have an account; everyone they invite (volunteers, parents, directors, families)
   joins from a link with no account and no ads. Real people answer support, with a reply within a day
 - **Where:** Melissa, Texas. Website and app at fieldcommandevents.com
-- **Stage:** a free pilot that ends January 1, 2027. Nobody can buy a plan in the app yet (Stripe is next; see
-  `docs/ROADMAP.md`)
+- **Stage:** a free pilot. Schools, PTOs, and booster clubs are free through June 30, 2027 (every package except
+  Schedule Command); Schedule Command on its own, and other groups, through January 1, 2027; Free Teacher is always
+  free (`docs/design-decisions/2026-12-02-pilot-dates.md`). Nobody can buy a plan in the app yet (Stripe is next;
+  see `docs/ROADMAP.md`)
 
 ## Kinds of event
 
@@ -95,7 +97,7 @@ public event and organization page has one footer line: the product name and tag
 - **Packages** (names and prices are set on the admin Packages page, so check the app for current ones): Free,
   Free Teacher, Volunteer Command, Event Command, Schedule Command, and District Command, plus one-time event
   passes. Each package says which kinds of event it includes, team spots, and whether Volunteer tracking is in it.
-  During the pilot every account gets Schedule Command.
+  An account gets meetings only if its package includes them.
 - **Pricing page, admin side** (admin Packages page): a site-level "Pricing page: Hidden / Live" switch with
   "Preview the page" (going live confirms and lists what changes across the site; it can't go live with no package
   card); per package "Show on website", "Best for" (blank means the page writes one), and one "Recommended"; "Show
@@ -108,7 +110,7 @@ public event and organization page has one footer line: the product name and tag
   account's page and sends the invoice by hand (net 30, starts when sent). Decisions:
   `docs/design-decisions/2026-11-22-pricing-page.md`
 - **Pricing page, public side** (/pricing, only once switched on; admins preview it at /pricing/preview, in the
-  words for after the pilot unless they ask for today's): "Packages and prices" with "What are you running?" (tick
+  words for after the pilot unless they ask for today's or another period still to come): "Packages and prices" with "What are you running?" (tick
   the kinds you run; the packages that include them are marked and named, with cheaper package-and-pass choices and
   "Lowest price that includes what you picked" for a package, or "Lowest price for one of each" ("for one band
   contest" when one kind is picked) when passes are used, with "for one event" on every pass, yearly and one-time
@@ -125,10 +127,19 @@ public event and organization page has one footer line: the product name and tag
   optional note, once a day per package). Only admins can read package prices before they're shown. While the
   page is live, "Prices" shows in the marketing pages' header, menu, footer, and sitemap, the home page's pilot
   pricing lines and cost answer point to it (from the page's data), and a kind's page with a shown pass says what
-  it costs. After January 1, 2027 the pilot words on the website ("Join the pilot", "free through January 1,
-  2027") switch to "Get started" wording, whether or not the page is live; once it's also live, every "Get
-  started" (and "Start free" on conferences) opens the pricing request form, and while it's hidden the page's own
-  form stays, called a "Get started request" in the owner's email and admin lists
+  it costs. The pilot words follow two dates: through January 1, 2027 every page says "Free for schools, PTOs, and
+  booster clubs through June 30, 2027" and, on a line of its own, that other groups, and anyone who only needs
+  meeting scheduling, are free through January 1, 2027 (only the pricing page names Schedule Command); the meetings
+  page leads with its own date. From January 2 the school line stays with "Join the pilot", other groups are pointed
+  to the packages (linked while the page is live) or told to send the form for prices, the home page adds "Were you
+  in the pilot as another group?", the pricing page says schools, PTOs, and booster clubs can still join on every
+  package but Schedule Command, and the meetings page says meeting scheduling is a paid package now, with "Get
+  started". The conferences page says "Start free" and "Free for classroom teachers" in every period. Pages promise
+  "we'll email you before your free period ends": the daily job emails each account's Account Host 14 days before
+  its free pilot or trial ends (not Free Teacher), once per date; its wording is on the admin Emails page. After June 30, 2027 every page does, whether or not the page is live; once
+  it's also live, every "Get started" (and "Start free" on conferences) opens the pricing request form, and while
+  it's hidden the page's own form stays, called a "Get started request" in the owner's email and admin lists. The
+  admin preview can show the words for each period still to come
 - **Sponsors add-on** (an admin switches it on per account): band contests, festivals, and fairs thank their own
   sponsors on the main public event page only (a "Presented by" line, a thank-you section by level, and one line on
   the day). Never on sign-up, registration, or director pages, or in emails. Decisions:
@@ -145,7 +156,11 @@ In the app the permission names stay **Host**, **Co-host**, and **Account Host**
 - **Section Lead** and **Station Coordinator:** run part of the day (their section's roster, or their station)
 - **Directors** (band contests and festivals), **volunteers**, **parents and families:** join from links, no
   account needed (directors can save their details)
-- **Field Command admins:** the admin dashboard (pilot pipeline, accounts, packages, emails) and demo mode
+- **Field Command admins:** the admin dashboard (pilot pipeline, accounts, packages, emails) and demo mode. Inviting a
+  host, or changing an account's plan, suggests the last free day for the package (Schedule Command: January 1,
+  2027; Free Teacher: no end date, with no pilot status to pick; every other package: June 30, 2027, which is for
+  schools, PTOs, and booster clubs, so the admin sets January 1, 2027 for other groups); the admin can change it.
+  The hint follows the calendar, and a date already past is never filled in (the admin picks a trial or a package)
 
 ## Demo mode (admins)
 
@@ -181,8 +196,21 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
 
 ## Recent changes (newest first)
 
+- 2026-12-04 (PR pending): Pilot dates wording check (owner decisions 6-8). Public pages say "meeting scheduling",
+  not "Schedule Command" (the pricing page still names it); the meetings page leads with its own date and, from
+  January 2, 2027, says it's a paid package; conferences say "Start free" and "Free for classroom teachers" in every
+  period; ", when the pilot ends" only where the school date stands alone; from January 2 the home page has a "Were
+  you in the pilot as another group?" card, school examples on the form, and "Not a school, PTO, or booster club?
+  Send this form anyway" under it, and the pricing page says schools can still join. "We'll talk with you before
+  anything changes" is now "we'll email you before your free period ends", and a new reminder email (admin Emails,
+  "Free period ends in two weeks") goes to each Account Host 14 days before their free pilot or trial ends. Admin:
+  the invite and plan hints follow the calendar with the year, no past date is filled in, Free Teacher hides the
+  pilot status ("Free through (optional)"), and the date box has its own row. Database update
+  `20270213000000_pilot_dates.sql` (still to run) also adds the reminder log
+
 Keep the last ten or so; older ones are in git history and `docs/design-decisions/`.
 
+- 2026-12-02 (PR pending): Two pilot dates (owner decisions 2026-12-02). The website says "Free for schools, PTOs, and booster clubs through June 30, 2027" everywhere, with a line that other groups and Schedule Command on its own are free through January 1, 2027; from January 2 other groups are pointed to the packages, the meetings page and the pricing page switch their words, and after June 30, 2027 the after-pilot words take over. Free Teacher is always free (the conferences page's search title, the teacher's dashboard line, and the conference settings line no longer say "during the pilot"). Admin: inviting a host or changing a plan suggests the last free day for the package (Schedule Command January 1, 2027; Free Teacher none, and its invitation can leave the date blank; others June 30, 2027, with a hint who that's for); the pricing switch and preview name each period. Database update `20270213000000_pilot_dates.sql`: a new account's fallback plan follows its package. Existing accounts don't change
 - 2026-12-01 (PR pending, with the 2026-11-29 change): light check round 3. Two permission versions, saved as shown (an adult signing up anyone under 18, or a teen adding someone under 18: "I'm the parent or legal guardian of each volunteer under 18 in this sign-up, or I have their parent or guardian's permission to sign them up."; a teen with no one else under 18: "My parent or legal guardian has given me permission to sign up."). "Only my child or children": numbered steps ("1. Your details (parent or guardian)", "2. Your child", "3. Check and confirm"), "Sign up Riley" button, "Take a shift or bring something too" on the review, the email and done screen list each child's day, time, "Report to", and calendar links, "Change or cancel their shifts", reminder subject "Tomorrow: Riley's shift at …", folded into the parent's own reminder when both volunteer that day, and no "your child switched" heads-up for the parent's own change. "Who are you signing up?" is a radio group ("Up to 7 people in one sign-up.", "From your link: …"), and the child-only choice says why it isn't for someone who ticked "I'm under 18", outside the card. The quick confirm step adds "Signing up your child? Use the full sign-up form". Under-13 message names "Only my child or children". A teen adding someone under 18 gives their own email; walk-ups and imports aren't reached through the booker's link or reminders; a sign-up adds only its own new shifts to the device; refusals don't reveal shifts someone already on the list holds; a parent switching a child's shift sees the child's name in errors. "Save and add another person" leads on "Me and others"; progress counts only saved people ("Adding your first child · room for 6"); "Back to your details" until the review; shorter left-aligned fine print; "grayed"; "cell phone"; My volunteering puts "Switch to another time" before a quieter "Cancel this shift" and shows "For Riley E." in body color. Data privacy page and `docs/DATA-PRIVACY.md`: the two-version rule, a teen's added under-18 gives an email, the permission record's date and time, "kept even then" on event deletion, only the time in bold in deletion rows. Same database update `20270212000000_privacy_live_fixes.sql`
 - 2026-12-01 (PR pending, with the 2026-11-29 change): light check round 2. The volunteer sign-up asks "Who are you signing up?" first (Just me, Me and others, Only my child or children; one tap, remembered on going back; not for under-18s); "Only my child or children" skips the parent's shifts and carries a shared link's shift to the first child, the done screen says "Riley's signed up", and the email says "You signed up Riley for …". A parent who signed up a child with no email of their own sees, switches, and cancels that shift with their own link and device and gets the child's reminder ("For Riley E." on My volunteering). A returning teen who forgets "I'm under 18" is refused; two sign-ups with one email wait for each other. The permission box says the record is kept permanently; phone hints say "Only the people running this event see it. Helpers on the day see it only on event day."; the under-13 message says "Ask a parent or guardian to open this link and add you. They don't need a shift of their own. Shifts can fill up, so ask soon. Nothing was saved."; review links are 44 px ("Change shifts", "Change details"). Shared files, emergency emails, booker heads-ups, and the items list reach a teen's contact address. Data privacy page and `docs/DATA-PRIVACY.md`: a child's own optional email and phone listed, names "cut to the last initial" and ages "as entered", phone and email addresses seen by Coordinators on event day only, periods on full-sentence bullets. Same database update `20270212000000_privacy_live_fixes.sql`
 - 2026-12-01 (PR pending, with the 2026-11-29 change): light check fixes. A parent can sign up just their child (no shift for themselves; a line on the sign-up page says how); the under-13 message says "Ask a parent or guardian to open this link, sign up, and add you. Your shifts aren't held, so ask soon. Nothing has been sent." and shows only after leaving the age box; a teen who uses a parent's email gets their own volunteer record (own age for shift ages and adult holds, own permission record, emails to that address), whichever signs up first; minors can't be added on the public companions path; Sentry drops everything after "Key ("; the Data privacy page and `docs/DATA-PRIVACY.md` reworded (grouped "Who can see it", rules for volunteers under 18, sign-in account and totals rows, feedback copies deleted by hand, plainer cookie words). Same database update `20270212000000_privacy_live_fixes.sql`

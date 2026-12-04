@@ -8,13 +8,12 @@ import { HeaderBar, headerLinkClass } from "@/components/logo";
 import { PublicMenu } from "@/components/public-menu";
 import { SiteFooter } from "@/components/site-footer";
 import { brand } from "@/lib/brand";
-import { dollars, listWords } from "@/lib/plan";
-import { PILOT_END_LABEL } from "@/lib/pilot";
+import { dollars, listWords, packageLabel } from "@/lib/plan";
+import { pilotDatesSentences, type PilotPhase } from "@/lib/pilot";
 import { FEATURE_HINTS, kindWords, oneEvent, passLabel, passTeamLine, WEBSITE_KINDS, type PricingPage } from "@/lib/pricing";
 import { SPONSOR_KINDS, SPONSOR_PROMISE } from "@/lib/sponsors";
 import { HeaderCta, PRICES } from "@/components/site-prices";
 import {
-  AFTER_PILOT_LINE,
   askHref,
   BTN_OUTLINE,
   CellView,
@@ -26,7 +25,8 @@ import {
   LINK,
   NO_RENEW,
   OneBadge,
-  PILOT_LINE,
+  schoolsStillJoin,
+  pilotLine,
   sectionTitle,
   TEACHER_WHO,
   usablePasses,
@@ -75,12 +75,12 @@ function PricingHeader({ afterPilot }: { afterPilot: boolean }) {
   );
 }
 
-function Hero({ afterPilot, button }: { afterPilot: boolean; button: boolean }) {
+function Hero({ phase, scheduleName, button }: { phase: PilotPhase; scheduleName: string; button: boolean }) {
   return (
     <section id="top" className="hero-sky text-white">
       <div className={`mx-auto ${WIDTH} px-4 pt-14 pb-16 sm:px-6 sm:pt-16`}>
         <h1 className="max-w-3xl text-4xl font-medium leading-[0.96] sm:text-6xl">Packages and prices</h1>
-        <p className="mt-6 max-w-2xl text-lg leading-8 text-pretty text-on-dark-mute">{afterPilot ? AFTER_PILOT_LINE : PILOT_LINE}</p>
+        <p className="mt-6 max-w-2xl text-lg leading-8 text-pretty text-on-dark-mute">{pilotLine(phase, scheduleName)}</p>
         <p className="mt-3 max-w-2xl text-on-dark-mute">{NO_RENEW}</p>
         {/* One filled pill on the page (the header's); this one is outlined (UI F3). */}
         {button && (
@@ -109,7 +109,7 @@ export function PreviewBanner({ children }: { children?: ReactNode }) {
   );
 }
 
-function faqs(page: PricingPage, afterPilot: boolean) {
+function faqs(page: PricingPage, phase: PilotPhase, scheduleName: string) {
   const oneAtATime = [
     ...page.free.filter((f) => f.code === "free" && f.one_at_a_time.length).map((f) => f.name),
     ...page.packages.filter((p) => p.one_at_a_time.some((k) => p.event_types.includes(k))).map((p) => p.name),
@@ -120,15 +120,30 @@ function faqs(page: PricingPage, afterPilot: boolean) {
       q: "What does “one at a time” mean?",
       a: `${FEATURE_HINTS.oneAtATime}. When the published one ends, you can publish the next.${oneAtATime.length ? ` It applies to some kinds of event on ${listWords(oneAtATime)}.` : ""}`,
     },
-    afterPilot
+    // The pilot's dates follow the day (docs/design-decisions/2026-12-02-pilot-dates.md).
+    phase === "over"
       ? {
           q: "I was in the free pilot. What now?",
           a: "Events you've published stay live, and your team stays as it is. New events publish under the Free package until you choose a package. Nothing is charged unless you choose one.",
         }
-      : {
-          q: `What happens after ${PILOT_END_LABEL}?`,
-          a: "The free pilot is over. Events you've published stay live, and your team stays as it is. Until you choose a package, new events publish under the Free package. Nothing is charged unless you choose a package.",
-        },
+      : phase === "both"
+        ? {
+            q: "What happens when my free pilot ends?",
+            a: `${pilotDatesSentences(phase, true, scheduleName)} ${PILOT_ENDS}`,
+          }
+        : {
+            q: "Can we still join the free pilot?",
+            a: `${schoolsStillJoin(scheduleName)} ${PILOT_ENDS}`,
+          },
+    // From January 2, 2027: groups whose pilot ended January 1 (the home page's card says the same).
+    ...(phase === "schools"
+      ? [
+          {
+            q: "Were you in the pilot as another group?",
+            a: "Events you published stay live, and your team stays as it is. We'll reach out about the package that fits. New events publish under the Free package until you choose one. Nothing is charged unless you choose a package.",
+          },
+        ]
+      : []),
     ...(teacher
       ? [
           {
@@ -149,8 +164,15 @@ function faqs(page: PricingPage, afterPilot: boolean) {
   ];
 }
 
-/** The page, or "We can't show prices right now" when `page` is null. */
-export function PricingView({ page, afterPilot, banner }: { page: PricingPage | null; afterPilot: boolean; banner?: ReactNode }) {
+/** What a pilot account keeps when its free period ends (each account's own last day: the two dates differ). */
+const PILOT_ENDS =
+  "When your free pilot ends, events you've published stay live, and your team stays as it is. Until you choose a package, new events publish under the Free package. Nothing is charged unless you choose a package.";
+
+/** The page, or "We can't show prices right now" when `page` is null. `phase`: where the pilot stands (src/lib/pilot.ts). */
+export function PricingView({ page, phase, banner }: { page: PricingPage | null; phase: PilotPhase; banner?: ReactNode }) {
+  const afterPilot = phase === "over";
+  // Schedule Command's name as the Packages page has it, for the pilot's dates.
+  const scheduleName = page?.packages.find((p) => p.code === "schedule")?.name ?? packageLabel("schedule");
   if (!page || page.packages.length === 0) {
     // No dead buttons: the hero's button and the cards are gone, and the email is the way forward (Marketing F11).
     return (
@@ -158,7 +180,7 @@ export function PricingView({ page, afterPilot, banner }: { page: PricingPage | 
         <PricingHeader afterPilot={afterPilot} />
         {banner}
         <main className="flex-1">
-          <Hero afterPilot={afterPilot} button={false} />
+          <Hero phase={phase} scheduleName={scheduleName} button={false} />
           <section className={`mx-auto ${WIDTH} px-4 py-16 sm:px-6`}>
             <h2 className={sectionTitle}>We can&apos;t show prices right now</h2>
             <p className="mt-3 max-w-2xl leading-7">
@@ -193,7 +215,7 @@ export function PricingView({ page, afterPilot, banner }: { page: PricingPage | 
       <PricingHeader afterPilot={afterPilot} />
       {banner}
       <main className="flex-1">
-        <Hero afterPilot={afterPilot} button />
+        <Hero phase={phase} scheduleName={scheduleName} button />
         <PickedProvider>
           {/* What are you running? and the cards */}
           <section id="running" aria-labelledby="running-title" className="scroll-mt-4 border-b border-border bg-surface">
@@ -369,7 +391,7 @@ export function PricingView({ page, afterPilot, banner }: { page: PricingPage | 
               Questions about packages
             </h2>
             <div className="mt-10 max-w-3xl divide-y divide-border border-y border-border">
-              {faqs(page, afterPilot).map((f) => (
+              {faqs(page, phase, scheduleName).map((f) => (
                 <Disclosure key={f.q} id={"id" in f ? f.id : undefined} q={f.q}>
                   <p>{f.a}</p>
                 </Disclosure>

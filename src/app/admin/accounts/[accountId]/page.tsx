@@ -1,8 +1,8 @@
-import { PILOT_END, requestWord } from "@/lib/pilot";
-import { pilotOver } from "@/lib/site-pricing";
+import { freeUntilHint, notPast, requestWord, SCHOOL_PILOT_END, suggestedFreeUntil } from "@/lib/pilot";
+import { pilotOver, pilotToday } from "@/lib/site-pricing";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ADMIN_LOG_COLUMNS, DEFAULT_PILOT_END, describeAdminLog, freeStatus, isFreePlan, PLANS, planLabel, requirePlatformAdmin, type AdminLogRow } from "@/lib/admin";
+import { ADMIN_LOG_COLUMNS, describeAdminLog, freeStatus, isFreePlan, PLANS, planLabel, requirePlatformAdmin, type AdminLogRow } from "@/lib/admin";
 import { ADMIN_TZ, ago, byNewest, stageLabel, type TimelineItem } from "@/lib/admin-crm";
 import { eventTypeLabel } from "@/lib/event-types";
 import { isSchemaError, missing } from "@/lib/schema-check";
@@ -120,7 +120,7 @@ export default async function AccountPage({ params }: PageProps<"/admin/accounts
     ...requests.map((r) => ({
       at: r.created_at,
       kind: "pipeline" as const,
-      title: `${requestWord(r.created_at.slice(0, 10) > PILOT_END)} from ${r.name}`,
+      title: `${requestWord(r.created_at.slice(0, 10) > SCHOOL_PILOT_END)} from ${r.name}`,
       detail: `Stage: ${stageLabel(r.status)}`,
       href: `/admin/pipeline/${r.id}`,
     })),
@@ -314,8 +314,11 @@ export default async function AccountPage({ params }: PageProps<"/admin/accounts
                   action={setPlan.bind(null, account.id)}
                   plans={PLANS}
                   status={account.subscription_status}
-                  freeUntil={account.free_until}
-                  defaultEnd={DEFAULT_PILOT_END}
+                  // A last free day that's already past isn't offered again (the plan above still shows it).
+                  freeUntil={notPast(account.free_until, pilotToday())}
+                  // The suggested last free day follows the package and the calendar (src/lib/pilot.ts); the admin can change it.
+                  defaultEnd={suggestedFreeUntil(account.package, pilotToday())}
+                  endHint={freeUntilHint(account.package, pilotToday(), names, false)}
                 />
               </div>
             </details>
