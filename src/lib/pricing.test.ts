@@ -63,14 +63,14 @@ test("kinds use the website's names: labels, words in a sentence, and pass names
 test("packageFeatures names each part, from the fields, in the website's order", () => {
   const f = packageFeatures(volunteer);
   assert.deepEqual(f.kinds.map((k) => k.value), ["volunteer", "fair", "meeting"]);
-  assert.equal(f.team, "A team of up to 5 people");
+  assert.equal(f.team, "5 licenses");
   assert.equal(f.staff, "Volunteer Leads and Coordinators");
   assert.equal(f.tracking, "Volunteer tracking");
   assert.equal(f.weeklyHours, "Weekly hours for meetings", "weekly hours name only the kinds the package has");
   assert.equal(f.allKinds, false);
 
   const s = packageFeatures(schedule);
-  assert.equal(s.team, "A team of 2: you and one helper");
+  assert.equal(s.team, "2 licenses");
   assert.equal(s.staff, null);
   assert.equal(s.tracking, null);
   assert.deepEqual(s.oneAtATime, ["volunteer"]);
@@ -78,11 +78,11 @@ test("packageFeatures names each part, from the fields, in the website's order",
 
   const e = packageFeatures(event);
   assert.equal(e.allKinds, true);
-  assert.equal(e.team, "A team of any size");
+  assert.equal(e.team, "Unlimited licenses");
   assert.equal(e.weeklyHours, "Weekly hours for parent-teacher conferences and meetings");
 
   const noStaff = packageFeatures({ ...event, event_staff: false });
-  assert.equal(noStaff.team, "A team of any size");
+  assert.equal(noStaff.team, "Unlimited licenses");
   assert.equal(noStaff.staff, null, "an unlimited team never claims Volunteer Leads and Coordinators without them");
   assert.equal(packageFeatures({ ...schedule, weekly_hours: true, event_types: ["volunteer"] }).weeklyHours, null, "no weekly hours without a kind booked by the hour");
 });
@@ -106,7 +106,7 @@ test("stacksOn: only when the package includes everything the one before does", 
 test("plusLines: only what's added, and 'plus' only when there's something to list", () => {
   const p = plusLines(volunteer, schedule);
   assert.deepEqual(p.kinds.map((k) => [k.value, k.note ?? ""]), [["fair", ""], ["volunteer", "As many at a time as you like"]], "added kinds, then freed ones");
-  assert.equal(p.team, "A team of up to 5 people");
+  assert.equal(p.team, "5 licenses");
   assert.equal(p.staff, "Volunteer Leads and Coordinators");
   assert.equal(p.tracking, "Volunteer tracking");
   assert.equal(p.weeklyHours, null, "both have weekly hours for meetings");
@@ -119,7 +119,7 @@ test("plusLines: only what's added, and 'plus' only when there's something to li
   assert.equal(cardContents(schedule).plusOf, null, "the first card lists everything");
   const ev = plusLines(event, volunteer);
   assert.equal(ev.weeklyHours, "Weekly hours for parent-teacher conferences and meetings", "weekly hours for more kinds is an addition");
-  assert.equal(ev.team, "A team of any size");
+  assert.equal(ev.team, "Unlimited licenses");
 });
 
 test("cheapestChoices: a package plus passes only for the picked kinds it doesn't include", () => {
@@ -242,12 +242,12 @@ test("checkPricingRequest checks every answer at once", () => {
 });
 
 test("passTeamLine says what a pass doesn't change, from the package data", () => {
-  assert.equal(passTeamLine(free, page.packages), "Your team stays at 2: you and one helper. Volunteer Leads need Volunteer Command or above.");
-  assert.equal(passTeamLine(volunteer, page.packages), "Your team stays at 5 people.");
+  assert.equal(passTeamLine(free, page.packages), "Your licenses stay at 2. Volunteer Leads need Volunteer Command or above.");
+  assert.equal(passTeamLine(volunteer, page.packages), "Your licenses stay at 5.");
   assert.equal(passTeamLine(event, page.packages), null, "nothing to say: any size, with Volunteer Leads");
   assert.equal(passTeamLine({ max_team: null, event_staff: false }, page.packages), "Volunteer Leads need Volunteer Command or above.");
   const cheapLeads = pkg({ code: "leads", name: "Leads Only", event_staff: true, price_year_cents: 3000 });
-  assert.equal(passTeamLine(free, [cheapLeads, schedule]), "Your team stays at 2: you and one helper. Volunteer Leads need Leads Only.", "no \"or above\" when a dearer package lacks them");
+  assert.equal(passTeamLine(free, [cheapLeads, schedule]), "Your licenses stay at 2. Volunteer Leads need Leads Only.", "no \"or above\" when a dearer package lacks them");
 });
 
 test("the website's cost line and pass lines come from the page's data", () => {

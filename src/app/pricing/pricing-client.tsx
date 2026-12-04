@@ -24,6 +24,7 @@ import {
   type PricingPackage,
   type PricingPage,
 } from "@/lib/pricing";
+import { monthWords, saveWords } from "@/lib/campaign";
 import { askHref, BTN_OUTLINE, CellView, CHECK, CheckIcon, LINK, OneBadge, usablePasses, yearly, type Matrix } from "./parts";
 
 const Picked = createContext<{ picked: string[]; setPicked: (p: string[]) => void }>({ picked: [], setPicked: () => {} });
@@ -374,6 +375,7 @@ function PackageCard({
 }) {
   const c = cardContents(p, before);
   const f = c.features;
+  const saving = saveWords({ price_year_cents: p.price_year_cents, price_month_cents: p.price_month_cents ?? null });
   const kinds = c.plusOf ? c.plus.kinds : f.kinds;
   type L = { title: string; hint: string | null };
   const lines: (L | null | "")[] = c.plusOf
@@ -416,7 +418,19 @@ function PackageCard({
       <div>
         <h3 className="text-xl font-semibold">{p.name}</h3>
         {p.price_year_cents != null ? (
-          <p className="mt-2 text-3xl font-medium tracking-tight tabular-nums">{yearly(p.price_year_cents)}</p>
+          <>
+            <p className="mt-2 text-3xl font-medium tracking-tight tabular-nums">{yearly(p.price_year_cents)}</p>
+            {/* Monthly prices and what yearly saves, from the package's own prices (2026-12-04 decision 3). */}
+            {p.price_month_cents != null && <p className="mt-0.5 text-muted tabular-nums">or {monthWords(p.price_month_cents)}</p>}
+            {saving && (
+              <p className="mt-2">
+                <Badge tone="success">
+                  {saving}
+                  <span className="sr-only"> by paying yearly</span>
+                </Badge>
+              </p>
+            )}
+          </>
         ) : (
           <>
             <p className="mt-2 text-3xl font-medium tracking-tight">Ask us</p>

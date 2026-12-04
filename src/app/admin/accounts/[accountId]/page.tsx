@@ -2,6 +2,7 @@ import { PILOT_END, requestWord } from "@/lib/pilot";
 import { pilotOver } from "@/lib/site-pricing";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { campaignNames } from "@/lib/campaign-server";
 import { ADMIN_LOG_COLUMNS, DEFAULT_PILOT_END, describeAdminLog, freeStatus, isFreePlan, PLANS, planLabel, requirePlatformAdmin, type AdminLogRow } from "@/lib/admin";
 import { ADMIN_TZ, ago, byNewest, stageLabel, type TimelineItem } from "@/lib/admin-crm";
 import { eventTypeLabel } from "@/lib/event-types";
@@ -198,6 +199,7 @@ export default async function AccountPage({ params }: PageProps<"/admin/accounts
             {free && <span className={free.ended || free.soon ? "text-warning" : ""}>{free.text}</span>}
             <span>Joined {formatDate(utcToZonedDate(account.created_at, ADMIN_TZ), { weekday: undefined })}</span>
             {teacher && <Tag tone="brand">Teacher (free){account.school ? ` · ${account.school}` : ""}</Tag>}
+            {account.campaign && <Tag tone="brand">{(await campaignNames())[account.campaign] ?? account.campaign}</Tag>}
             {suspendedAt && <Tag tone="danger">Suspended</Tag>}
             {closedAt && <Tag tone="warning">Closed · deleted {deleteOn}</Tag>}
           </span>

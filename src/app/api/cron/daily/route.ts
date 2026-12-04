@@ -15,6 +15,7 @@ import { utcToZonedDate } from "@/lib/time";
 import { registrationIsOpen } from "@/lib/bands";
 import { deliverBandInvites, type InviteEvent } from "@/lib/band-invite-send";
 import { sendVisitorReportEmails } from "@/lib/visitor-report-emails";
+import { flushCampaignDigests, sendCampaignReminders } from "@/lib/campaign-server";
 
 // Once a day (vercel.json): email Hosts and Co-hosts to save a school visitor
 // event's check-in report (lib/visitor-report-emails), remind parents to bring their photo ID the day
@@ -341,6 +342,12 @@ async function runDailyJob() {
   const { error: droppedPurgeError } = await admin.rpc("purge_dropped_shifts");
   if (droppedPurgeError && !isSchemaError(droppedPurgeError)) console.error("purge_dropped_shifts failed", droppedPurgeError);
 
+  // Sign-up offers: any requests the hourly digest hasn't covered yet, and the one reminder a month before a campaign
+  // account's free period ends (June 1 for July 31). Other free-period reminders skip accounts with a campaign, so
+  // nobody gets two.
+  const offerDigests = Date.now() - started < 280_000 ? await flushCampaignDigests(origin) : 0;
+  const offerReminders = Date.now() - started < 280_000 ? await sendCampaignReminders(origin, started + 285_000) : 0;
+
   return NextResponse.json({
     purged: purged ?? 0,
     bookingsPurged: bookingsPurged ?? 0,
@@ -358,6 +365,8 @@ async function runDailyJob() {
     bandInvitesSent,
     reportEmailsSent: report.sent,
     reportEmailsUnsent: report.unsent,
+    offerDigests,
+    offerReminders,
   });
 }
 

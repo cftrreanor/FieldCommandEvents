@@ -107,8 +107,11 @@ export function endedSentence(
   plan: AccountPlan | null,
   free: { ended: boolean; day: string } | null,
   status: string,
+  /** The sign-up offer the account came from ("TMEA 2027"): its words, not "free pilot" (2026-12-04 review). */
+  campaign: string | null = null,
 ): string | null {
   if (plan && isFreePackage(plan.package)) return null;
+  if (free?.ended && campaign && status === "comped") return `Your ${campaign} free period ended ${free.day}`;
   if (free?.ended) return `Your free ${status === "trialing" ? "trial" : "pilot"} ended ${free.day}`;
   if (!free && plan && planEnded(plan)) return `Your ${plan.package_name} plan has ended`;
   return null;
@@ -187,16 +190,17 @@ export function includedLines(plan: AccountPlan): string[] {
     ...sortTypes(plan.one_at_a_time).map((t) => `One published ${typeWords(t).replace(/s$/, "")} at a time, with as many drafts as you like`),
     plan.weekly_hours ? "Weekly hours for conferences and meetings" : "Conferences and meetings on set days (weekly hours aren't included)",
     // Volunteer Leads and Coordinators only when the package includes them, whatever the team size.
-    `${plan.max_team === null ? "A team of any size" : `A team of up to ${plan.max_team} people${plan.max_team === 2 ? " (a host and a co-host)" : ""}`}${plan.event_staff ? ", including Volunteer Leads and Coordinators" : ""}`,
+    // Licenses (2026-12-04 decision 3): each person who signs in to help run events uses one.
+    `${licenses(plan.max_team)}${plan.event_staff ? ", including Volunteer Leads and Coordinators" : ""}. Volunteers, families, spectators, and visiting directors never need a license`,
     plan.volunteer_history ? "Volunteer tracking across your events" : "Volunteer tracking isn't included",
   ];
   return lines;
 }
 
-/** Usage against the limits: "Volunteer events published: 1 of 1", "Team: 2 of 2". */
+/** Usage against the limits: "Volunteer events published: 1 of 1", "Licenses: 2 of 2". */
 export function usageLines(plan: AccountPlan): string[] {
   const lines = sortTypes(plan.one_at_a_time).map((t) => `${capitalize(typeWords(t))} published: ${plan.published[t] ?? 0} of 1`);
-  lines.push(plan.max_team === null ? `Team: ${plan.team}` : `Team: ${plan.team} of ${plan.max_team}`);
+  lines.push(plan.max_team === null ? `Licenses in use: ${plan.team}` : `Licenses: ${plan.team} of ${plan.max_team}`);
   for (const t of sortTypes(Object.keys(plan.passes_unused))) {
     const n = plan.passes_unused[t];
     if (n > 0) lines.push(`Unused ${passWords(t)}${n === 1 ? "" : "es"}: ${n}`);
@@ -205,6 +209,9 @@ export function usageLines(plan: AccountPlan): string[] {
 }
 
 const capitalize = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+/** "15 licenses", "1 license", "Unlimited licenses". */
+const licenses = (max: number | null) => (max === null ? "Unlimited licenses" : max === 1 ? "1 license" : `${max} licenses`);
 
 /**
  * The Account Host: the person who can get or renew a plan (account_host, for the

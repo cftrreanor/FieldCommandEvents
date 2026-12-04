@@ -47,7 +47,7 @@ export function FeedbackButton() {
       <button
         type="button"
         onClick={open}
-        className="fixed right-0 bottom-1/3 z-30 hidden origin-bottom-right translate-x-0 -rotate-90 rounded-t-md bg-brand px-3 py-1.5 text-xs font-semibold text-brand-foreground shadow-elevated hover:bg-brand-hover xl:block print:hidden"
+        className="fixed right-0 bottom-1/3 z-30 hidden origin-bottom-right translate-x-0 -rotate-90 rounded-t-md bg-brand px-3 py-1.5 text-xs font-semibold text-brand-foreground shadow-elevated hover:bg-brand-hover xl:block print:hidden [body:has(dialog[open])_&]:xl:hidden"
         style={{ marginRight: "env(safe-area-inset-right, 0px)" }}
       >
         Feedback

@@ -94,7 +94,11 @@ public event and organization page has one footer line: the product name and tag
 
 - **Packages** (names and prices are set on the admin Packages page, so check the app for current ones): Free,
   Free Teacher, Volunteer Command, Event Command, Schedule Command, and District Command, plus one-time event
-  passes. Each package says which kinds of event it includes, team spots, and whether Volunteer tracking is in it.
+  passes. Each package says which kinds of event it includes, its licenses (each person who signs in to help run
+  events uses one; volunteers, families, spectators, and visiting directors never need one: "licenses" replaced
+  "team spots" everywhere, 2026-12-04), and whether Volunteer tracking is in it. Packages have yearly and monthly
+  prices: yearly is one payment that never renews; monthly renews each month until canceled (the owner invoices
+  monthly by hand until Stripe monthly is ready, a must-have before August 1, 2027).
   During the pilot every account gets Schedule Command.
 - **Pricing page, admin side** (admin Packages page): a site-level "Pricing page: Hidden / Live" switch with
   "Preview the page" (going live confirms and lists what changes across the site; it can't go live with no package
@@ -113,10 +117,10 @@ public event and organization page has one footer line: the product name and tag
   "Lowest price that includes what you picked" for a package, or "Lowest price for one of each" ("for one band
   contest" when one kind is picked) when passes are used, with "for one event" on every pass, yearly and one-time
   prices kept apart, a reason line and "Ask about [package] and a pass" on a dearer option, and under pass options
-  what a pass doesn't change, from the package data ("Your team stays at 2: you and one helper. Volunteer Leads need
+  what a pass doesn't change, from the package data ("Your licenses stay at 2. Volunteer Leads need
   Volunteer Command or above."); picks stay in the address;
   "Running just one event? Passes start at …" under the choice; on phones the matching cards move to the top), a card per package
-  (yearly price, the classroom teacher rate with "Who qualifies", Best for, which kinds it covers, Includes,
+  (yearly and monthly prices, "Save $X a year", the classroom teacher rate with "Who qualifies", Best for, which kinds it covers, Includes,
   Recommended with a reason, and "Ask about [package]"), Every package includes, Free options, passes ("Get a
   [kind] pass", works with Free), a compare table (two packages side by side on phones), Sponsors, and questions.
   The buttons lead to a short request form (/pricing/ask; signed-in people aren't asked their name, email, or group
@@ -129,6 +133,31 @@ public event and organization page has one footer line: the product name and tag
   2027") switch to "Get started" wording, whether or not the page is live; once it's also live, every "Get
   started" (and "Start free" on conferences) opens the pricing request form, and while it's hidden the page's own
   form stays, called a "Get started request" in the owner's email and admin lists
+- **Sign-up offers: the /tmea page for TMEA 2027** (not in the main menu; kept out of search while the offer runs;
+  booth QR code `/tmea?source=booth`): "Events without the clipboards" for fine arts programs and booster clubs, with
+  the offer on the first phone screen ("Request your account by February 20, 2027, and use your package free through
+  July 31, 2027", one "Request your free account" button, and what happens after July 31: Free, from Free's own
+  data), "Find us at booth [number]" through the convention's last day, the packages in the offer (yearly and monthly
+  prices, "Save $X a year", "Pay yearly and save X%" only when true for every card, licenses, "Choose [package]"),
+  Sponsors with the sponsor promise, "Book a 15-minute call" and the booster club overview PDF (each gone until set),
+  and a closing band. Requests count from the day the page went live through 11:59 PM Central on February 20, by the
+  server's clock; after that the page shows a calm ended line and "Request an account". Links to /pricing follow its
+  switch. The request form (/tmea/request) asks name, email, school, optional phone, program(s), role (Program
+  director or Booster lead), package or "Not sure yet", and "I already have an account" (existing accounts get the
+  same date); it keeps what's typed in the tab until sent ("Start over"), and has sending, no connection, couldn't
+  send, and double-tap states; the sent page says "in time for the offer" and "if the offer applies", and a receipt
+  email goes out right away. Admin, People and accounts, "Sign-up offers": what the page shows today, previews for
+  before, during, and after, settings (offer's last day, free-through date that only moves later, packages in the
+  offer, convention dates and city, booth number, call link), the PDF upload, the booth QR code (copy, download), counts
+  (page visits, booth scans, requests, waiting, invited, set up), and a change log. Pipeline and Accounts have a
+  "TMEA 2027" label and filter; requests show "Already has an account" and "Possible same school" (cleaned names,
+  booster leads match every program, the same email is one card), "Gives the offer / Doesn't get the offer", "Give
+  [account] the offer", "Add as a co-host on [account]", and ready-made notes; the invite panel is filled in from the
+  request (package, Competition Command included, the date it was shown, phone) and can start someone on Free with no
+  free period; the campaign goes request → invitation → account. The owner gets a digest at most once an hour, not
+  one email per request. Accounts from the offer see "Free through July 31, 2027, from the TMEA 2027 offer" and what
+  Free includes, calm in July and August, and get one reminder on June 1. Decisions:
+  `docs/design-decisions/2026-12-04-tmea-page.md`
 - **Sponsors add-on** (an admin switches it on per account): band contests, festivals, and fairs thank their own
   sponsors on the main public event page only (a "Presented by" line, a thank-you section by level, and one line on
   the day). Never on sign-up, registration, or director pages, or in emails. Decisions:
@@ -182,6 +211,15 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
 ## Recent changes (newest first)
 
 Keep the last ten or so; older ones are in git history and `docs/design-decisions/`.
+
+- 2026-12-04 (PR pending): The /tmea page for TMEA 2027 and its sign-up offer: the page, its request form and receipt
+  email, Admin "Sign-up offers" (settings, previews, QR code, counts), TMEA labels, filters, warnings, and actions in
+  the pipeline and Accounts, the invite panel filled in from the request (Competition Command and Free allowed), the
+  package screen and notices for offer accounts, the June 1 reminder, and the owner's digest. Site-wide: "licenses"
+  replaces "team spots" (app, admin, and database messages), monthly prices and "Pay yearly and save" on /pricing (with
+  a Monthly row in the compare table and "What's a license?"), and "Nothing renews or charges on its own" reworded for
+  yearly only everywhere. /tmea is counted in Site visits, with booth scans. Database update
+  `20270214000000_tmea_campaign.sql`
 
 - 2026-12-01 (PR pending, with the 2026-11-29 change): light check round 3. Two permission versions, saved as shown (an adult signing up anyone under 18, or a teen adding someone under 18: "I'm the parent or legal guardian of each volunteer under 18 in this sign-up, or I have their parent or guardian's permission to sign them up."; a teen with no one else under 18: "My parent or legal guardian has given me permission to sign up."). "Only my child or children": numbered steps ("1. Your details (parent or guardian)", "2. Your child", "3. Check and confirm"), "Sign up Riley" button, "Take a shift or bring something too" on the review, the email and done screen list each child's day, time, "Report to", and calendar links, "Change or cancel their shifts", reminder subject "Tomorrow: Riley's shift at …", folded into the parent's own reminder when both volunteer that day, and no "your child switched" heads-up for the parent's own change. "Who are you signing up?" is a radio group ("Up to 7 people in one sign-up.", "From your link: …"), and the child-only choice says why it isn't for someone who ticked "I'm under 18", outside the card. The quick confirm step adds "Signing up your child? Use the full sign-up form". Under-13 message names "Only my child or children". A teen adding someone under 18 gives their own email; walk-ups and imports aren't reached through the booker's link or reminders; a sign-up adds only its own new shifts to the device; refusals don't reveal shifts someone already on the list holds; a parent switching a child's shift sees the child's name in errors. "Save and add another person" leads on "Me and others"; progress counts only saved people ("Adding your first child · room for 6"); "Back to your details" until the review; shorter left-aligned fine print; "grayed"; "cell phone"; My volunteering puts "Switch to another time" before a quieter "Cancel this shift" and shows "For Riley E." in body color. Data privacy page and `docs/DATA-PRIVACY.md`: the two-version rule, a teen's added under-18 gives an email, the permission record's date and time, "kept even then" on event deletion, only the time in bold in deletion rows. Same database update `20270212000000_privacy_live_fixes.sql`
 - 2026-12-01 (PR pending, with the 2026-11-29 change): light check round 2. The volunteer sign-up asks "Who are you signing up?" first (Just me, Me and others, Only my child or children; one tap, remembered on going back; not for under-18s); "Only my child or children" skips the parent's shifts and carries a shared link's shift to the first child, the done screen says "Riley's signed up", and the email says "You signed up Riley for …". A parent who signed up a child with no email of their own sees, switches, and cancels that shift with their own link and device and gets the child's reminder ("For Riley E." on My volunteering). A returning teen who forgets "I'm under 18" is refused; two sign-ups with one email wait for each other. The permission box says the record is kept permanently; phone hints say "Only the people running this event see it. Helpers on the day see it only on event day."; the under-13 message says "Ask a parent or guardian to open this link and add you. They don't need a shift of their own. Shifts can fill up, so ask soon. Nothing was saved."; review links are 44 px ("Change shifts", "Change details"). Shared files, emergency emails, booker heads-ups, and the items list reach a teen's contact address. Data privacy page and `docs/DATA-PRIVACY.md`: a child's own optional email and phone listed, names "cut to the last initial" and ages "as entered", phone and email addresses seen by Coordinators on event day only, periods on full-sentence bullets. Same database update `20270212000000_privacy_live_fixes.sql`

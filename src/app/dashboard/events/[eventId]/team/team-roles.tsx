@@ -194,16 +194,16 @@ export async function TeamRoles({
   const full = spots?.max != null && spots.used >= spots.max;
   const spotsLine =
     spots?.max != null && wide
-      ? `It takes 1 of your ${spots.max} team spots as soon as it's sent (${spots.used} in use now). Adding someone already on your team doesn't take another.`
+      ? `It uses 1 of your ${spots.max} licenses as soon as it's sent (${spots.used} in use now). Adding someone already on your team doesn't use another.`
       : undefined;
   const fullMessage = (
     <>
-      <span className="font-semibold">All {spots?.max ?? ""} team spots are in use.</span> Add someone from your team above (they don&apos;t
-      take another spot), remove someone or cancel an invitation on{" "}
+      <span className="font-semibold">All {spots?.max ?? ""} licenses are in use.</span> Add someone from your team above (they don&apos;t
+      use another license), remove someone or cancel an invitation on{" "}
       <Link href="/dashboard/team" className="font-medium text-brand underline-offset-4 hover:underline">
         My team
       </Link>
-      , or move to a plan with more spots on the{" "}
+      , or move to a plan with more licenses on the{" "}
       <Link href="/dashboard/account" className="font-medium text-brand underline-offset-4 hover:underline">
         Account page
       </Link>
@@ -317,7 +317,7 @@ export async function TeamRoles({
                 points: [
                   `${first(name)} loses access to your other ${plural(allEvents - 1, "event", "events")}, and won't be added to new ones`,
                   ...jobsElsewhere(h.user_id).map((j) => `${j} will need a new ${lead.one}`),
-                  "No change to team spots",
+                  "No change to licenses",
                 ],
                 firstMatters: true,
                 confirmLabel: `Make ${first(name)} a co-host of ${event.name} only`,
@@ -342,7 +342,7 @@ export async function TeamRoles({
                   `${first(name)} stays a co-host of your other ${plural(openOthers, "open event", "open events")}, but won't be added to new events unless you add them to each one`,
                   `${first(name)} loses access to ${event.name} right away`,
                   ...(jobLine ? [jobLine] : []),
-                  `${first(name)} keeps their team spot`,
+                  `${first(name)} keeps their license`,
                   `To make ${first(name)} a co-host of every event again, use Change… on My team`,
                 ],
                 firstMatters: true,
@@ -354,7 +354,7 @@ export async function TeamRoles({
                 points: [
                   `${first(name)} loses access to every event right away`,
                   ...(jobLine ? [jobLine.replace("leads here", `leads`)] : []),
-                  "A team spot opens up",
+                  "A license opens up",
                   "You can invite them again from Removed or left recently on My team",
                 ],
                 confirmLabel: `Remove ${first(name)} from the team`,
@@ -381,7 +381,7 @@ export async function TeamRoles({
                 label: "Every event",
                 points: [
                   `${first(name)} sees and runs every event on the account right away, and any you add later`,
-                  "No change to team spots",
+                  "No change to licenses",
                 ],
                 confirmLabel: `Make ${first(name)} a co-host of every event`,
               },
@@ -405,7 +405,7 @@ export async function TeamRoles({
                   `${first(name)} loses access to ${event.name} right away`,
                   ...(jobLine ? [jobLine] : []),
                   ...(others.length ? [`${first(name)} stays a co-host of ${others.join(", ")}`] : []),
-                  ...(spots?.max != null ? [others.length ? `${first(name)} keeps their team spot` : "A team spot opens up"] : []),
+                  ...(spots?.max != null ? [others.length ? `${first(name)} keeps their license` : "A license opens up"] : []),
                   "You can invite them again from Removed or left recently on My team",
                 ],
                 confirmLabel: "Remove from this event",
@@ -610,13 +610,13 @@ export async function TeamRoles({
                     <div className="rounded-md border border-brand/25 bg-brand-soft px-3 py-2 text-sm leading-6">
                       <p>
                         <span className="font-semibold">
-                          Your team is full: {copied.team.used} of {copied.team.max} team spots.
+                          Your team is full: {copied.team.used} of {copied.team.max} licenses.
                         </span>{" "}
-                        An invitation takes a spot when it&apos;s sent, so these wait in Pending. Freeing a spot doesn&apos;t send them: send each one once
+                        An invitation uses a license when it&apos;s sent, so these wait in Pending. Freeing a license doesn&apos;t send them: send each one once
                         there&apos;s room. Publishing still works.
                       </p>
                       <Link href="/dashboard/team" className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4">
-                        Free a spot on My team
+                        Free a license on My team
                       </Link>
                     </div>
                   )}

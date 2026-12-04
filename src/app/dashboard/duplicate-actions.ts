@@ -238,7 +238,7 @@ export async function publishCopy(eventId: string, send: string[], signup?: "now
   const ticked = people.filter((p) => send.includes(p.invitation_id) && (p.status === "held" || p.status === "expired"));
   const emailed: { name: string; email: string }[] = [];
   const notEmailed: { invitationId: string; name: string; email: string; why: string }[] = [];
-  // After publishing, in small batches (each takes a team spot as it's sent; a full team stops the rest with the
+  // After publishing, in small batches (each uses a license as it's sent; a full team stops the rest with the
   // reason). The page allows enough time for a long list (maxDuration on the event page).
   for (let i = 0; i < ticked.length; i += 3) {
     const batch = ticked.slice(i, i + 3);

@@ -20,6 +20,7 @@ import { EventTypeChoices } from "@/components/event-type-picker";
 import { hasConferences, isEventType } from "@/lib/event-types";
 import { endedSentence, loadAccountHost, loadAccountPlan, pickerGroups, planEnded, startableTypes, typeNotes, typeWords } from "@/lib/plan";
 import { freeStatus } from "@/lib/admin";
+import { accountCampaign } from "@/lib/campaign-server";
 import { requireUser } from "@/lib/auth";
 import { PlanAsk } from "@/components/plan-ask";
 import { createClient } from "@/lib/supabase/server";
@@ -42,7 +43,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
     const { data: published } = plan
       ? await supabase.from("events").select("name, event_type, status, starts_on, ends_on, timezone").eq("organization_id", org.id).eq("status", "published")
       : { data: null };
-    const ended = endedSentence(plan, freeStatus(org), org.subscription_status);
+    const ended = endedSentence(plan, freeStatus(org), org.subscription_status, await accountCampaign(supabase, org.id));
     return (
       <div className="mx-auto max-w-2xl">
         <Link href="/dashboard" className="text-sm text-muted hover:text-foreground">

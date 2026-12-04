@@ -570,10 +570,10 @@ export const audiences = {
     faqs: [
       {
         q: "Who needs an account, and what does it cost?",
-        a: `Only the organizer. Your events live in your account, free during the pilot until ${PILOT_END_LABEL}. After the pilot, organizers pay to use ${brand.name}, and we'll talk with you before anything changes. Nothing renews or charges on its own. Everyone signing up uses your link at no charge, and is never asked to make an account.`,
+        a: `Only the organizer. Your events live in your account, free during the pilot until ${PILOT_END_LABEL}. After the pilot, organizers pay to use ${brand.name}, and we'll talk with you before anything changes. Yearly packages never renew on their own. Everyone signing up uses your link at no charge, and is never asked to make an account.`,
         afterPilot: {
-          live: "Only the organizer. Your events live in your account, and organizers choose the package that fits the events they run. Nothing renews or charges on its own. Everyone signing up uses your link at no charge, and is never asked to make an account.",
-          hidden: "Only the organizer. Your events live in your account, and organizers choose the package that fits the events they run. A person on our team sends prices for yours. Nothing renews or charges on its own. Everyone signing up uses your link at no charge, and is never asked to make an account.",
+          live: "Only the organizer. Your events live in your account, and organizers choose the package that fits the events they run. Yearly packages never renew on their own. Everyone signing up uses your link at no charge, and is never asked to make an account.",
+          hidden: "Only the organizer. Your events live in your account, and organizers choose the package that fits the events they run. A person on our team sends prices for yours. Yearly packages never renew on their own. Everyone signing up uses your link at no charge, and is never asked to make an account.",
         },
       },
       {

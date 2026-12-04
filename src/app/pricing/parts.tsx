@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { brand } from "@/lib/brand";
 import { dollars, listWords } from "@/lib/plan";
 import { PILOT_END_LABEL } from "@/lib/pilot";
+import { licenseWords, PRICES_PER_ACCOUNT, RENEW_LINE } from "@/lib/campaign";
 import {
   FEATURE_HINTS,
   kindNoun,
@@ -27,8 +28,11 @@ export const CONTACT = `mailto:${brand.supportEmail}`;
 /** The pricing page's width (four cards need more room than the other marketing pages' max-w-6xl). */
 export const WIDTH = "max-w-7xl";
 
-// The words the hero, the FAQ, and the request form share.
-export const NO_RENEW = "Prices are per account. Nothing renews or charges on its own.";
+// The words the hero, the FAQ, and the request form share. Decision 4 (2026-12-04): yearly is one payment that never
+// renews and monthly renews until canceled, so the old "nothing renews" line is said for yearly only.
+export const NO_RENEW = `${PRICES_PER_ACCOUNT} ${RENEW_LINE}`;
+/** Passes are paid once, for one event. */
+export const PASS_NO_RENEW = `${PRICES_PER_ACCOUNT} A pass is paid once, for one event, and never renews.`;
 export const AFTER_PILOT_LINE = "Choose the package that fits the events you run. Volunteers, families, and visiting directors never pay.";
 export const PILOT_LINE = `Free for organizers through ${PILOT_END_LABEL}. After that, choose the package that fits the events you run. Volunteers, families, and visiting directors never pay.`;
 
@@ -118,7 +122,13 @@ export type Matrix = {
   groups: { group: string; rows: { label: string; hint?: string; cells: Record<string, Cell> }[] }[];
 };
 
-type Col = PackageContents & { price_year_cents?: number | null; teacher_rate?: boolean; teacher_year_cents?: number | null; free?: boolean };
+type Col = PackageContents & {
+  price_year_cents?: number | null;
+  price_month_cents?: number | null;
+  teacher_rate?: boolean;
+  teacher_year_cents?: number | null;
+  free?: boolean;
+};
 
 const yes = (on: boolean): Cell => ({ kind: on ? "yes" : "no" });
 
@@ -130,7 +140,7 @@ export function compareMatrix(page: Pick<PricingPage, "packages" | "free">): Mat
     hint,
     cells: Object.fromEntries(cols.map((c) => [c.code, cell(c)])),
   });
-  const teamCell = (c: Col): Cell => ({ kind: "text", text: c.max_team === null ? "Any size" : c.max_team === 1 ? "Just you" : `Up to ${c.max_team}` });
+  const teamCell = (c: Col): Cell => ({ kind: "text", text: licenseWords(c.max_team) });
   return {
     cols: cols.map((c) => ({ code: c.code, name: c.name })),
     groups: [
@@ -138,6 +148,8 @@ export function compareMatrix(page: Pick<PricingPage, "packages" | "free">): Mat
         group: "Price",
         rows: [
           row("Yearly", (c) => ({ kind: "text", text: c.free ? "Free" : c.price_year_cents == null ? "Ask us" : dollars(c.price_year_cents) })),
+          // Monthly renews each month until canceled (decision 4); "Ask us" when not set.
+          row("Monthly", (c) => ({ kind: "text", text: c.free ? "Free" : c.price_month_cents == null ? "Ask us" : dollars(c.price_month_cents) })),
           row(
             "Classroom teachers",
             (c) => ({
@@ -155,9 +167,9 @@ export function compareMatrix(page: Pick<PricingPage, "packages" | "free">): Mat
         ),
       },
       {
-        group: "Team and volunteers",
+        group: "Licenses and volunteers",
         rows: [
-          row("Team", teamCell, FEATURE_HINTS.team),
+          row("Licenses", teamCell, FEATURE_HINTS.team),
           row("Volunteer Leads and Coordinators", (c) => yes(c.event_staff), FEATURE_HINTS.staff),
           row("Volunteer tracking", (c) => yes(c.volunteer_history), FEATURE_HINTS.tracking),
           // Which kinds, in each cell ("For meetings"): weekly hours only apply to the kinds a package includes (Content F4).

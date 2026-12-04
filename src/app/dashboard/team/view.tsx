@@ -33,10 +33,10 @@ const againEvents = (events: TeamEvent[]) => events.map((e) => ({ id: e.id, labe
 /** The team-spot line in Invite again windows. */
 const spotLine = (spots: { max: number | null; used: number } | null) =>
   !spots
-    ? "It takes one of the account's team spots as soon as it's sent"
+    ? "It uses one of the account's licenses as soon as it's sent"
     : spots.max === null
-      ? "Your plan has no limit on team spots"
-      : `It takes 1 of your ${spots.max} team spots as soon as it's sent (${spots.used} in use now)`;
+      ? "Your plan has no limit on licenses"
+      : `It uses 1 of your ${spots.max} licenses as soon as it's sent (${spots.used} in use now)`;
 
 const ROLE: Record<StaffRole | "co_host", string> = { volunteer_director: "Volunteer Lead", section_lead: "Coordinator", co_host: "Co-host" };
 /** "Sat, Nov 14", kept on one line. */
@@ -146,7 +146,7 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
   const { org, spots, isAccountHost } = view;
   const full = spots.max !== null && spots.used >= spots.max;
   const invitations = spots.invited ? ` and ${plural(spots.invited, "open invitation", "open invitations")}` : "";
-  const fullWords = `Your ${spots.plan ?? ""} plan includes ${spots.max} team spots, and an invitation takes one as soon as it's sent. Remove someone or cancel an invitation to free a spot`;
+  const fullWords = `Your ${spots.plan ?? ""} plan includes ${spots.max} licenses, and an invitation uses one as soon as it's sent. Remove someone or cancel an invitation to free a license`;
   const justYou = view.hosts.length === 1 && !view.coHostInvites.length && !view.people.length && !view.eventInvites.length;
   const canAddStaff = spots.eventStaff && !full;
   const accountHostName = view.accountHost ? personName(view.accountHost.profile) : "the Account Host";
@@ -162,11 +162,11 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
               <strong className="font-semibold text-foreground">
                 {spots.used} of {spots.max}
               </strong>{" "}
-              team spots used on the {spots.plan} plan, counting you{invitations}.
+              licenses used on the {spots.plan} plan, counting you{invitations}.
             </>
           ) : (
             <>
-              {plural(spots.used, "team spot", "team spots")} in use, counting you{invitations}. Your {spots.plan} plan has no limit on team spots.
+              {plural(spots.used, "license", "licenses")} in use, counting you{invitations}. Your {spots.plan} plan has no limit on licenses.
             </>
           )}
         </p>
@@ -175,7 +175,7 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
             <strong className="font-semibold">Your team is full.</strong> {fullWords}
             {spots.bigger ? (
               <>
-                , or move to {spots.bigger} for more spots. {PLAN_LINK}, or {writeUs} to change plans.
+                , or move to {spots.bigger} for more licenses. {PLAN_LINK}, or {writeUs} to change plans.
               </>
             ) : (
               <>, or {writeUs} about a bigger team.</>
@@ -225,8 +225,8 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
               spotNote={
                 spots.max !== null
                   ? full
-                    ? "We'll email them a link that works for 30 days. Someone already on your team doesn't take another spot."
-                    : `We'll email them a link that works for 30 days. The invitation takes 1 of your ${spots.max} team spots as soon as it's sent (${spots.used} in use now).`
+                    ? "We'll email them a link that works for 30 days. Someone already on your team doesn't use another license."
+                    : `We'll email them a link that works for 30 days. The invitation uses 1 of your ${spots.max} licenses as soon as it's sent (${spots.used} in use now).`
                   : "We'll email them a link that works for 30 days."
               }
             />
@@ -305,7 +305,7 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
                       title="Stop being a co-host?"
                       points={[
                         `You lose access to every ${org.name} event right away`,
-                        ...(spots.max !== null ? ["A team spot opens up"] : []),
+                        ...(spots.max !== null ? ["A license opens up"] : []),
                         ...(view.offerToMe ? ["This also ends the Account Host offer"] : []),
                         `To come back, ask ${accountHostName} to invite you again`,
                       ]}
@@ -345,7 +345,7 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
                       points={[
                         `${first(name)} loses co-host access to every event right away`,
                         "Jobs they lead on events they aren't on the team for will need a new Coordinator",
-                        ...(spots.max !== null ? ["A team spot opens up"] : []),
+                        ...(spots.max !== null ? ["A license opens up"] : []),
                         "You can invite them again from Removed or left recently",
                         ...(view.offer?.userId === h.userId ? ["This also ends the Account Host offer"] : []),
                       ]}
@@ -390,7 +390,7 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
           {spots.eventStaff && (
             <p className="text-sm leading-6 text-muted">
               Co-hosts here run only the events listed with them. Volunteer Leads run volunteers for one event. Coordinators lead one job on the day, like parking or the gate.
-              {spots.max !== null && " Each holds a team spot until their event is over."}
+              {spots.max !== null && " Each holds a license until their event is over."}
             </p>
           )}
           {view.people.length || view.eventInvites.length ? (
@@ -417,7 +417,7 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
           <h2 id="past-heading" className="text-xl font-semibold">
             Past events
           </h2>
-          <p className="text-sm leading-6 text-muted">Their events are over, so they don&apos;t hold a team spot. 10 days after an event, they can&apos;t see it or its team anymore.</p>
+          <p className="text-sm leading-6 text-muted">Their events are over, so they don&apos;t hold a license. 10 days after an event, they can&apos;t see it or its team anymore.</p>
           <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
             {view.past.map((p) => {
               const last = p.roles[p.roles.length - 1];
@@ -440,7 +440,7 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
                         action={inviteAgain.bind(null, org.id, p.profile.email, last.role === "co_host" ? "volunteer_director" : last.role)}
                       />
                     ) : (
-                      <p className="text-sm text-muted">{spots.eventStaff ? "Free a team spot to invite again" : "Not on your plan"}</p>
+                      <p className="text-sm text-muted">{spots.eventStaff ? "Free a license to invite again" : "Not on your plan"}</p>
                     )
                   }
                 >
@@ -464,7 +464,7 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
             : r.role !== "co_host" && !spots.eventStaff
               ? "Not on your plan"
               : full
-                ? "Free a team spot to invite again"
+                ? "Free a license to invite again"
                 : null
         }
       />
@@ -500,7 +500,7 @@ function NeedsCoordinator({ view, full }: { view: HostView; full: boolean }) {
           <strong className="font-semibold">{open.join(", ")}</strong> at {event.name} {open.length === 1 ? "has" : "have"} no Coordinator. {gone.name}{" "}
           {gone.left ? "left" : "was removed"} {short(gone.removedAt)}.{" "}
           {full ? (
-            <span className="text-muted">Free a team spot to invite one.</span>
+            <span className="text-muted">Free a license to invite one.</span>
           ) : (
             <Link href={`/dashboard/events/${event.id}/edit?section=team`} className={LINK}>
               Invite a Coordinator
@@ -529,7 +529,7 @@ function AddStaffLinks({ view, canAdd }: { view: HostView; canAdd: boolean }) {
       </p>
     );
   }
-  if (!canAdd) return <p className="text-sm leading-6 text-muted">Free a team spot to add a Volunteer Lead or Coordinator.</p>;
+  if (!canAdd) return <p className="text-sm leading-6 text-muted">Free a license to add a Volunteer Lead or Coordinator.</p>;
   if (!view.upcoming.length) {
     return (
       <p className="text-sm leading-6">
@@ -586,7 +586,7 @@ function PersonRow({ person, limited, orgId, isAccountHost }: { person: Person; 
                   label: "Every event",
                   points: [
                     `${first(name)} sees and runs every event on the account right away, and any you add later`,
-                    "No extra team spot",
+                    "No extra license",
                   ],
                   confirmLabel: `Make ${first(name)} a co-host of every event`,
                 },
@@ -650,7 +650,7 @@ function InviteRow({
   manage: boolean;
   what: string;
   full?: boolean;
-  /** The plan limits team spots (so cancelling frees one). */
+  /** The plan limits licenses (so cancelling frees one). */
   limited?: boolean;
 }) {
   // An expired link says so first, and offers a new link instead of copying the dead one.
@@ -671,8 +671,8 @@ function InviteRow({
       actions={
         <>
           {manage && inv.expired && full ? (
-            // A new link would take a team spot back (the database checks the same).
-            <p className="text-sm text-muted">Free a team spot to send a new link</p>
+            // A new link would take a license back (the database checks the same).
+            <p className="text-sm text-muted">Free a license to send a new link</p>
           ) : manage && (
             <RowButton
               action={resendTeamInvitation.bind(null, inv.id)}
@@ -688,7 +688,7 @@ function InviteRow({
               action={cancelTeamInvitation.bind(null, inv.id)}
               label={`Cancel invitation for ${inv.email}`}
               title={`Cancel the invitation for ${inv.email}?`}
-              points={["Their link stops working right away", ...(limited ? ["A team spot opens up"] : []), "You can invite them again any time"]}
+              points={["Their link stops working right away", ...(limited ? ["A license opens up"] : []), "You can invite them again any time"]}
               keepLabel="Keep invitation"
               confirmLabel="Cancel invitation"
               pendingText="Canceling…"
@@ -852,7 +852,7 @@ function LeadSections({ view }: { view: LeadView }) {
           )}
           {view.full ? (
             <p className="text-sm text-muted">
-              The team is full, so you can&apos;t add a Coordinator right now. Ask {view.accountHost ?? "the Account Host"} to free a spot.
+              The team is full, so you can&apos;t add a Coordinator right now. Ask {view.accountHost ?? "the Account Host"} to free a license.
             </p>
           ) : (
             <p className="text-sm">
@@ -870,7 +870,7 @@ function LeadSections({ view }: { view: LeadView }) {
         jobs={view.jobs}
         roles={["section_lead"]}
         spotNote={spotLine(null)}
-        blocked={() => (view.full ? `The team is full. Ask ${view.accountHost ?? "the Account Host"} to free a spot` : null)}
+        blocked={() => (view.full ? `The team is full. Ask ${view.accountHost ?? "the Account Host"} to free a license` : null)}
       />
       <PrivacyNote>Only the Account Host, co-hosts, and the event&apos;s Volunteer Leads see Coordinators&apos; emails and phone numbers. {REMOVAL_NOTE}</PrivacyNote>
     </>

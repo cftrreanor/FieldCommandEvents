@@ -23,11 +23,11 @@ const plan = (p: Partial<AccountPlan>): AccountPlan => ({
   pass_total_cents: 0,
   ...p,
 });
-const teamLine = (p: AccountPlan) => includedLines(p).find((l) => l.startsWith("A team"));
+const teamLine = (p: AccountPlan) => includedLines(p).find((l) => /licenses?\b/.test(l) && !l.startsWith("Volunteer tracking"));
 
 test("includedLines: Volunteer Leads and Coordinators only when the package includes them", () => {
-  assert.equal(teamLine(plan({})), "A team of any size, including Volunteer Leads and Coordinators");
-  assert.equal(teamLine(plan({ event_staff: false })), "A team of any size", "an unlimited team without event staff doesn't claim them");
-  assert.equal(teamLine(plan({ max_team: 5 })), "A team of up to 5 people, including Volunteer Leads and Coordinators");
-  assert.equal(teamLine(plan({ max_team: 2, event_staff: false })), "A team of up to 2 people (a host and a co-host)");
+  assert.equal(teamLine(plan({})), "Unlimited licenses, including Volunteer Leads and Coordinators. Volunteers, families, spectators, and visiting directors never need a license");
+  assert.equal(teamLine(plan({ event_staff: false })), "Unlimited licenses. Volunteers, families, spectators, and visiting directors never need a license", "unlimited licenses without event staff don't claim them");
+  assert.equal(teamLine(plan({ max_team: 5 })), "5 licenses, including Volunteer Leads and Coordinators. Volunteers, families, spectators, and visiting directors never need a license");
+  assert.equal(teamLine(plan({ max_team: 2, event_staff: false })), "2 licenses. Volunteers, families, spectators, and visiting directors never need a license");
 });

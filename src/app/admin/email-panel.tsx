@@ -5,7 +5,16 @@ import { saveTemplate, sendAdminEmail } from "./email-actions";
 import { Panel } from "./kit";
 
 /** The "Email" box on a record page. */
-export async function EmailPanel({ target, userId }: { target: EmailTarget; userId: string }) {
+export async function EmailPanel({
+  target,
+  userId,
+  readyMadePrefix,
+}: {
+  target: EmailTarget;
+  userId: string;
+  /** Templates whose names start with this ("TMEA 2027") are offered as ready-made notes. */
+  readyMadePrefix?: string;
+}) {
   const [recipients, templates, me] = await Promise.all([emailRecipients(target), loadTemplates(), myName(userId)]);
   return (
     <Panel title="Email" actions={<Link href="/admin/templates" className="text-brand hover:underline">Templates</Link>}>
@@ -15,6 +24,7 @@ export async function EmailPanel({ target, userId }: { target: EmailTarget; user
         myName={me}
         send={sendAdminEmail.bind(null, target)}
         saveTemplate={saveTemplate}
+        readyMade={readyMadePrefix ? templates.filter((t) => t.name.startsWith(readyMadePrefix)).map((t) => t.id) : []}
       />
     </Panel>
   );

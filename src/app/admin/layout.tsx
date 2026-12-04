@@ -37,6 +37,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         { href: "/admin/follow-ups", label: "Follow-ups", count: due ?? 0, alert: true },
         { href: "/admin/pipeline", label: "Pipeline", count: newRequests ?? 0, alert: true },
         { href: "/admin/pricing-requests", label: "Pricing requests", count: pricingRequests ?? 0, alert: true },
+        { href: "/admin/offers", label: "Sign-up offers" },
         { href: "/admin/people", label: "People" },
         { href: "/admin/accounts", label: "Accounts" },
         { href: "/admin/packages", label: "Packages" },

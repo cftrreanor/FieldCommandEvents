@@ -1,0 +1,505 @@
+"use client";
+
+// The offer page's request form, built for convention Wi-Fi (consultant's one change): what's typed is kept in this
+// tab until it's sent ("Start over" clears it), every answer is checked before sending, and sending, no connection,
+// couldn't send, and a double tap each have their own state. Sent shows what happens next, in honest words
+// ("in time for the offer", "if the offer applies"). Words from the review (Content F1, F4, F8, F9; UX 3, 4, 5, 14).
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type SyntheticEvent } from "react";
+import { BotCheck } from "@/components/bot-check";
+import { pilotSource } from "@/components/site-metrics";
+import { Field, FieldError, Input } from "@/components/ui";
+import {
+  checkCampaignRequest,
+  dayWords,
+  freeIncludes,
+  licenseWords,
+  longDayWords,
+  monthWords,
+  NOT_SURE,
+  PROGRAMS,
+  ROLES,
+  yearWords,
+  type CampaignSent,
+  type FreeContents,
+} from "@/lib/campaign";
+import type { CampaignResult } from "./actions";
+import { CheckIcon, InfoNote, LINK, SEND, BTN_OUTLINE } from "../parts";
+
+type Pkg = { code: string; name: string; max_team: number | null; price_year_cents: number | null; price_month_cents: number | null };
+type OfferInfo = {
+  key: string;
+  shortName: string;
+  path: string;
+  offerEndsOn: string;
+  freeThrough: string;
+  open: boolean;
+  pricingLive: boolean;
+  free: FreeContents | null;
+  packages: Pkg[];
+};
+
+type Phase = "form" | "sending" | "offline" | "failed" | "sent";
+
+const draftKey = (key: string) => `offer-draft:${key}`;
+const FIELDS = ["name", "email", "school", "phone", "role", "package"] as const;
+
+function priceWords(p: Pkg) {
+  if (p.price_year_cents == null) return "Ask us for a price";
+  return `${yearWords(p.price_year_cents)}${p.price_month_cents != null ? ` or ${monthWords(p.price_month_cents)}` : ""}`;
+}
+
+/** What's typed, kept in this tab only (sessionStorage), never sent anywhere until the form is. */
+function saveDraft(form: HTMLFormElement, key: string, pending = false) {
+  try {
+    const d = new FormData(form);
+    const draft = {
+      ...Object.fromEntries(FIELDS.map((f) => [f, String(d.get(f) ?? "")])),
+      programs: d.getAll("programs").map(String),
+      hasAccount: d.get("hasAccount") === "1",
+      pending,
+    };
+    sessionStorage.setItem(draftKey(key), JSON.stringify(draft));
+  } catch {
+    // Storage blocked: the form still works, it just isn't kept.
+  }
+}
+
+function clearDraft(key: string) {
+  try {
+    sessionStorage.removeItem(draftKey(key));
+  } catch {
+    // Storage blocked: nothing to clear.
+  }
+}
+
+export function CampaignRequestForm({
+  c,
+  picked,
+  supportEmail,
+  productName,
+  action,
+}: {
+  c: OfferInfo;
+  /** From "Choose [package]" (or "not-sure"); null from the hero's button. */
+  picked: string | null;
+  supportEmail: string;
+  productName: string;
+  action: (formData: FormData) => Promise<CampaignResult>;
+}) {
+  const form = useRef<HTMLFormElement>(null);
+  const touched = useRef<HTMLInputElement>(null);
+  const sendingNow = useRef(false);
+  const [startedAt] = useState(() => Date.now());
+  const [source, setSource] = useState("");
+  const [phase, setPhase] = useState<Phase>("form");
+  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [sent, setSent] = useState<CampaignSent | null>(null);
+  const pickedPkg = c.packages.find((p) => p.code === picked) ?? null;
+
+  // Put back what was typed in this tab (a reload, or Back from another page). A package picked on the page wins.
+  useEffect(() => {
+    const el = form.current;
+    if (!el) return;
+    let draft: Record<string, unknown> | null = null;
+    try {
+      draft = JSON.parse(sessionStorage.getItem(draftKey(c.key)) ?? "null");
+    } catch {
+      draft = null;
+    }
+    if (!draft) return;
+    for (const f of ["name", "email", "school", "phone"] as const) {
+      const input = el.elements.namedItem(f) as HTMLInputElement | null;
+      if (input && typeof draft[f] === "string") input.value = draft[f] as string;
+    }
+    const check = (name: string, values: string[]) => {
+      el.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`).forEach((i) => (i.checked = values.includes(i.value)));
+    };
+    if (Array.isArray(draft.programs)) check("programs", draft.programs as string[]);
+    if (typeof draft.role === "string" && draft.role) check("role", [draft.role]);
+    if (!picked && typeof draft.package === "string" && draft.package) check("package", [draft.package]);
+    const has = el.elements.namedItem("hasAccount") as HTMLInputElement | null;
+    if (has) has.checked = Boolean(draft.hasAccount);
+  }, [c.key, picked]);
+
+  // Back online with a request waiting: send it.
+  useEffect(() => {
+    if (phase !== "offline") return;
+    const back = () => form.current?.requestSubmit();
+    window.addEventListener("online", back);
+    return () => window.removeEventListener("online", back);
+  }, [phase]);
+
+  const markTouched = (e: SyntheticEvent) => {
+    if (!e.nativeEvent.isTrusted) return;
+    if (touched.current && touched.current.value !== "1") {
+      touched.current.value = "1";
+      setSource(pilotSource());
+    }
+  };
+
+  const focusFirstProblem = (fieldErrors: Record<string, string>) => {
+    const first = Object.keys(fieldErrors)[0];
+    const el = first ? form.current?.querySelector<HTMLElement>(`[name="${first}"]`) : null;
+    el?.focus();
+  };
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const el = e.currentTarget;
+    if (sendingNow.current) return; // A double tap: the first send is already on its way.
+    const data = new FormData(el);
+    const { fieldErrors } = checkCampaignRequest(data);
+    setErrors(fieldErrors);
+    if (Object.keys(fieldErrors).length) {
+      const n = Object.keys(fieldErrors).length;
+      setError(n === 1 ? Object.values(fieldErrors)[0] : `Fix the ${n} answers marked below`);
+      setPhase("form");
+      focusFirstProblem(fieldErrors);
+      return;
+    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      saveDraft(el, c.key, true);
+      setError(null);
+      setPhase("offline");
+      return;
+    }
+    sendingNow.current = true;
+    setError(null);
+    setPhase("sending");
+    try {
+      const res = await action(data);
+      if (res.ok) {
+        clearDraft(c.key);
+        setSent(res.sent);
+        setPhase("sent");
+        return;
+      }
+      setErrors(res.fieldErrors ?? {});
+      setError(res.error);
+      setPhase("form");
+      if (res.fieldErrors) focusFirstProblem(res.fieldErrors);
+    } catch {
+      // The connection dropped on the way: what's typed is still here.
+      saveDraft(el, c.key, true);
+      setPhase(navigator.onLine === false ? "offline" : "failed");
+    } finally {
+      sendingNow.current = false;
+    }
+  }
+
+  const startOver = () => {
+    clearDraft(c.key);
+    form.current?.reset();
+    setErrors({});
+    setError(null);
+    setPhase("form");
+  };
+
+  if (phase === "sent" && sent) return <Sent c={c} sent={sent} supportEmail={supportEmail} />;
+
+  const describe = (name: string) => (errors[name] ? { "aria-invalid": true, "aria-describedby": `offer-${name}-error` } : {});
+  const problem = (name: string) => ({ error: errors[name], errorId: `offer-${name}-error` });
+  const sending = phase === "sending";
+  const radio =
+    "flex min-h-11 cursor-pointer items-start gap-3 rounded-md border bg-surface px-3 py-3 has-[:checked]:border-brand has-[:checked]:bg-brand-soft has-[:checked]:ring-1 has-[:checked]:ring-brand";
+  const chip =
+    "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border bg-surface px-3 text-sm font-semibold has-[:checked]:border-brand has-[:checked]:bg-brand-soft";
+
+  return (
+    <>
+      <p className="mb-4">
+        <Link href={`/${c.path}`} className={`${LINK} inline-flex min-h-11 items-center`}>
+          ← Back to the {c.shortName} page
+        </Link>
+      </p>
+      <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">{c.open ? "Request your free account" : "Request an account"}</h1>
+      {pickedPkg && (
+        <p className="mt-3 flex flex-wrap items-center gap-x-2">
+          <span>
+            You picked <strong className="font-semibold">{pickedPkg.name}</strong>
+          </span>
+          <a href="#package" className={`${LINK} inline-flex min-h-11 items-center`}>
+            Change
+          </a>
+        </p>
+      )}
+      {c.open ? (
+        <>
+          <p className="mt-3 text-lg leading-7">
+            Send this by 11:59 PM Central on {dayWords(c.offerEndsOn)}, and your package is free through {dayWords(c.freeThrough)}.
+          </p>
+          <p className="mt-2 text-sm leading-6 text-muted">
+            One account per school program. If your director or booster club already asked, we&apos;ll add you to the same account. A real person replies
+            within a day.
+          </p>
+        </>
+      ) : (
+        <p className="mt-3 text-lg leading-7">
+          The {c.shortName} offer ended {dayWords(c.offerEndsOn)}. Tell us about your program, and a real person replies within a day to help you get set
+          up and choose a package.
+        </p>
+      )}
+
+      <form ref={form} onSubmit={onSubmit} onInput={(e) => saveDraft(e.currentTarget, c.key)} noValidate className="mt-8 space-y-6">
+        <div className="space-y-6" onPointerDownCapture={markTouched} onKeyDownCapture={markTouched} onFocusCapture={markTouched}>
+          <input type="hidden" name="startedAt" value={startedAt} />
+          <input type="hidden" name="touched" ref={touched} defaultValue="" />
+          <input type="hidden" name="page" value={`/${c.path}`} />
+          <input type="hidden" name="source" value={source} />
+          <input type="hidden" name="freeThrough" value={c.freeThrough} />
+          <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+            <label>
+              Website
+              <input type="text" name="website" tabIndex={-1} autoComplete="off" />
+            </label>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Name" {...problem("name")}>
+              <Input name="name" required maxLength={200} autoComplete="name" {...describe("name")} />
+            </Field>
+            <Field label="Email" hint="Where we send your invitation" {...problem("email")}>
+              <Input name="email" type="email" required maxLength={254} autoComplete="email" inputMode="email" {...describe("email")} />
+            </Field>
+            <Field label="School" {...problem("school")}>
+              <Input name="school" required maxLength={200} autoComplete="organization" {...describe("school")} />
+            </Field>
+            <Field label="Phone (optional)" hint="Only if you'd like a call when we set up your account" {...problem("phone")}>
+              <Input name="phone" type="tel" maxLength={30} autoComplete="tel" {...describe("phone")} />
+            </Field>
+          </div>
+
+          <fieldset aria-describedby={errors.programs ? "offer-programs-error" : "offer-programs-hint"}>
+            <legend className="text-sm font-semibold">Which program?</legend>
+            <p id="offer-programs-hint" className="mt-1 text-sm text-muted">
+              Choose all that apply. Booster clubs: choose the program you support.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {PROGRAMS.map((p) => (
+                <label key={p.value} className={`${chip} ${errors.programs ? "border-danger" : "border-field-border"}`}>
+                  <input type="checkbox" name="programs" value={p.value} className="size-5 accent-[var(--brand)]" />
+                  {p.label}
+                </label>
+              ))}
+            </div>
+            {errors.programs && (
+              <p className="mt-2">
+                <FieldError id="offer-programs-error">{errors.programs}</FieldError>
+              </p>
+            )}
+          </fieldset>
+
+          <fieldset aria-describedby={errors.role ? "offer-role-error" : undefined}>
+            <legend className="text-sm font-semibold">Your role</legend>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {ROLES.map((r) => (
+                <label key={r.value} className={`${radio} items-center ${errors.role ? "border-danger" : "border-field-border"}`}>
+                  <input type="radio" name="role" value={r.value} className="size-5 shrink-0 accent-[var(--brand)]" />
+                  <span className="font-semibold">{r.label}</span>
+                </label>
+              ))}
+            </div>
+            {errors.role && (
+              <p className="mt-2">
+                <FieldError id="offer-role-error">{errors.role}</FieldError>
+              </p>
+            )}
+          </fieldset>
+
+          {c.packages.length > 0 && (
+            <fieldset id="package" className="scroll-mt-4">
+              <legend className="text-sm font-semibold">{c.open ? "Which package?" : "Which package are you interested in?"}</legend>
+              <p className="mt-1 text-sm text-muted">
+                {c.open
+                  ? `Every package is free through ${dayWords(c.freeThrough)}. You can change your choice when we set up your account.`
+                  : "You can change your choice when we set up your account."}
+              </p>
+              <div className="mt-2 grid gap-2">
+                {c.packages.map((p) => (
+                  <label key={p.code} className={`${radio} border-field-border`}>
+                    <input
+                      type="radio"
+                      name="package"
+                      value={p.code}
+                      defaultChecked={picked === p.code}
+                      className="mt-0.5 size-5 shrink-0 accent-[var(--brand)]"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">{p.name}</span>
+                      <span className="block text-sm text-muted tabular-nums">
+                        {licenseWords(p.max_team)} · {c.open ? "after the free period, " : ""}
+                        {priceWords(p)}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+                <label className={`${radio} border-field-border`}>
+                  <input
+                    type="radio"
+                    name="package"
+                    value={NOT_SURE}
+                    defaultChecked={!c.packages.some((p) => p.code === picked)}
+                    className="mt-0.5 size-5 shrink-0 accent-[var(--brand)]"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">Not sure yet</span>
+                    <span className="block text-sm text-muted">Help me choose when you set up my account</span>
+                  </span>
+                </label>
+              </div>
+              <p className="mt-1 text-sm">
+                <Link href={`/${c.path}#packages`} className={`${LINK} inline-flex min-h-11 items-center`}>
+                  Compare the packages
+                </Link>
+              </p>
+            </fieldset>
+          )}
+
+          <label className="flex min-h-11 cursor-pointer items-start gap-3">
+            <input type="checkbox" name="hasAccount" value="1" className="mt-0.5 size-5 shrink-0 accent-[var(--brand)]" />
+            <span>
+              <span className="block font-semibold">I already have a {productName} account</span>
+              {c.open && <span className="block text-sm text-muted">Your account gets the same date, {dayWords(c.freeThrough)}</span>}
+            </span>
+          </label>
+
+          <p className="text-sm leading-6 text-muted">
+            Who sees this: only our team, to set up your account. No ads, no spam. What you type is kept on this device until it&apos;s sent, even if the
+            connection drops.
+          </p>
+
+          <BotCheck />
+
+          {/* The form's own states, in words (consultant 3): one message at a time, read out as it changes. */}
+          <div aria-live="polite">
+            {phase === "offline" && (
+              <InfoNote className="text-sm">
+                <strong className="font-semibold">No connection right now.</strong> Your request is saved on this device and will send when you&apos;re back
+                online.
+              </InfoNote>
+            )}
+            {phase === "failed" && (
+              <InfoNote className="text-sm">
+                <strong className="font-semibold">Couldn&apos;t send.</strong> Your answers are saved on this device. Try again.
+              </InfoNote>
+            )}
+            {error && phase === "form" && (
+              <p role="alert" className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
+                {error}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button type="submit" disabled={sending} aria-busy={sending} className={`${SEND} w-full sm:w-auto`}>
+              {sending ? "Sending…" : phase === "failed" ? "Try again" : c.open ? "Request your free account" : "Request an account"}
+            </button>
+            <button type="button" onClick={startOver} className="inline-flex min-h-11 items-center text-sm font-semibold text-muted underline underline-offset-4 hover:text-foreground">
+              Start over
+            </button>
+          </div>
+        </div>
+      </form>
+    </>
+  );
+}
+
+function Step({ n, children }: { n: number; children: ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <span aria-hidden className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-sm font-semibold ring-1 ring-brand/30">
+        {n}
+      </span>
+      <span className="min-w-0">{children}</span>
+    </li>
+  );
+}
+
+/** Sent: an h1 that takes focus and is read out, and what happens next, in honest words. */
+function Sent({ c, sent, supportEmail }: { c: OfferInfo; sent: CampaignSent; supportEmail: string }) {
+  const h1 = useRef<HTMLHeadingElement>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => h1.current?.focus(), []);
+  const email = <strong className="font-semibold [overflow-wrap:anywhere]">{sent.email}</strong>;
+  const includes = freeIncludes(c.free);
+  const freeName = c.free?.name ?? "Free";
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/${c.path}`);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <div role="status">
+      <div className="rounded-lg border border-success bg-surface p-5 sm:p-6">
+        <h1 ref={h1} tabIndex={-1} className="flex items-center gap-2 text-3xl font-medium tracking-tight outline-none">
+          <CheckIcon className="size-7 text-success" /> Request sent
+        </h1>
+        <h2 className="mt-5 text-lg font-semibold">Here&apos;s what happens next</h2>
+        {sent.inTime ? (
+          <ol className="mt-3 space-y-4 leading-7">
+            <Step n={1}>
+              We received your request on <strong className="font-semibold">{longDayWords(sent.receivedOn)}</strong>, in time for the {c.shortName} offer.
+              We&apos;ve emailed you a copy.
+            </Step>
+            <Step n={2}>
+              {sent.saysHasAccount ? (
+                <>A real person reads your request and emails you within a day at {email} about your account.</>
+              ) : (
+                <>
+                  A real person replies within a day and emails your invitation to {email}. If you don&apos;t see it, check your spam folder.
+                </>
+              )}
+            </Step>
+            <Step n={3}>
+              If the offer applies, {sent.packageName ?? "the package you choose"} is free through {dayWords(sent.freeThrough)}. After that, your account
+              moves to the {freeName} package{includes ? `, which includes ${includes},` : ""} unless you choose a package. Your published events stay
+              live, and you&apos;re never charged unless you choose one.
+            </Step>
+          </ol>
+        ) : (
+          <ol className="mt-3 space-y-4 leading-7">
+            <Step n={1}>
+              We received your request on <strong className="font-semibold">{longDayWords(sent.receivedOn)}</strong>, after the {c.shortName} offer ended on{" "}
+              {dayWords(c.offerEndsOn)}, so the free period doesn&apos;t apply.
+            </Step>
+            <Step n={2}>A real person reads your request and emails you within a day at {email} to help you get set up and choose a package.</Step>
+          </ol>
+        )}
+        {sent.inTime && (
+          <p className="mt-5 border-t border-border pt-4 text-sm leading-6 text-muted">
+            The offer is for one account per school program. We check this first, and we&apos;ll tell you in our email if your request doesn&apos;t
+            qualify.
+          </p>
+        )}
+      </div>
+      <p className="mt-4 text-sm leading-6">
+        Wrong email? Write to us at{" "}
+        <a href={`mailto:${supportEmail}`} className={`${LINK} [overflow-wrap:anywhere]`}>
+          {supportEmail}
+        </a>
+        {sent.inTime ? ", and we'll fix it. Your request still counts." : ", and we'll fix it."}
+      </p>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link href={`/${c.path}`} className={BTN_OUTLINE}>
+          Back to the {c.shortName} page
+        </Link>
+        {!sent.inTime && c.pricingLive && (
+          <Link href="/pricing" className={BTN_OUTLINE}>
+            See packages and prices
+          </Link>
+        )}
+        {sent.inTime && (
+          <button type="button" onClick={copy} className={BTN_OUTLINE}>
+            {copied ? "Link copied" : "Copy the link to share"}
+          </button>
+        )}
+      </div>
+      {sent.inTime && <p className="mt-2 text-sm text-muted">Send this page to your booster club or director.</p>}
+    </div>
+  );
+}

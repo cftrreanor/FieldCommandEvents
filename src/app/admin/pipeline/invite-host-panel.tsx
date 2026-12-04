@@ -1,11 +1,11 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ActionForm, useFieldErrors } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Field, Input, Select } from "@/components/ui";
 import type { ActionState } from "@/lib/action-state";
-import { INVITE_PACKAGES, INVITE_STATUSES } from "@/lib/invitation-plan";
+import { hasFreeDay, INVITE_PACKAGES, INVITE_STATUSES } from "@/lib/invitation-plan";
 import { DateField } from "@/components/date-field";
 
 export type InviteDefaults = {
@@ -19,6 +19,9 @@ export type InviteDefaults = {
   /** The welcome email template's id ("" is the standard invitation). */
   template: string;
 };
+
+/** A request from a sign-up offer: the blue note at the top of the panel and its warnings (UI 7). */
+export type InviteOffer = { label: string; note: string; warnings: string[] };
 
 /**
  * "Invite a host": a panel from the right with who they are, the package and
@@ -34,8 +37,11 @@ export function InviteHostPanel({
   buttonClassName,
   names,
   packages,
+  offer,
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
+  /** From a sign-up offer: what was filled in from the request and the campaign. */
+  offer?: InviteOffer | null;
   templates: { id: string; name: string }[];
   defaults: InviteDefaults;
   /** An invitation is already waiting: offer "Save without sending" too. */
@@ -81,7 +87,7 @@ export function InviteHostPanel({
             </button>
           </div>
           <ActionForm action={action} resetOnSuccess={false} onSuccess={close} className="flex min-h-0 flex-1 flex-col">
-            <InviteFields templates={templates} defaults={defaults} names={names} packages={packages} />
+            <InviteFields templates={templates} defaults={defaults} names={names} packages={packages} offer={offer} />
             <div className="space-y-2 border-t border-border px-5 py-4">
               <SubmitButton name="intent" value="send" className="w-full" pendingText="Sending…">
                 {waiting ? "Send the invitation again" : "Send invitation"}
@@ -108,15 +114,30 @@ function InviteFields({
   defaults,
   names,
   packages,
+  offer,
 }: {
   templates: { id: string; name: string }[];
   defaults: InviteDefaults;
   names?: Record<string, string>;
   packages?: { value: string; label: string }[];
+  offer?: InviteOffer | null;
 }) {
   const errors = useFieldErrors();
+  const [status, setStatus] = useState(defaults.status);
   return (
     <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+      {offer && (
+        <div className="rounded-sm border-l-4 border-brand bg-brand-soft px-3 py-2 text-sm dark:border-foreground">
+          <p className="font-semibold">{offer.label}</p>
+          <p className="mt-0.5">{offer.note}</p>
+          {offer.warnings.length > 0 && (
+            <p className="mt-1">
+              <span className="font-semibold">Check before sending: </span>
+              {offer.warnings.join(" · ")}
+            </p>
+          )}
+        </div>
+      )}
       <Field label="Host name" error={errors.name}>
         <Input name="name" required maxLength={200} defaultValue={defaults.name} autoComplete="off" />
       </Field>
@@ -139,8 +160,8 @@ function InviteFields({
         </Select>
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Pilot status" error={errors.status}>
-          <Select name="status" defaultValue={defaults.status}>
+        <Field label="Free period" error={errors.status}>
+          <Select name="status" defaultValue={defaults.status} onChange={(e) => setStatus(e.target.value)}>
             {INVITE_STATUSES.map((s) => (
               <option key={s.value} value={s.value}>
                 {s.label}
@@ -148,9 +169,13 @@ function InviteFields({
             ))}
           </Select>
         </Field>
-        <Field label="Pilot through" error={errors.freeUntil}>
-          <DateField name="freeUntil" required defaultValue={defaults.freeUntil} />
-        </Field>
+        {hasFreeDay(status) ? (
+          <Field label="Free through" error={errors.freeUntil}>
+            <DateField name="freeUntil" required defaultValue={defaults.freeUntil} />
+          </Field>
+        ) : (
+          <p className="self-end pb-2 text-sm text-muted">They start on the package with nothing to end. Pick Free for someone who doesn&apos;t get an offer.</p>
+        )}
       </div>
       <Field label="Welcome email" hint="Make more on the Email templates page. Use {{login_url}} for their sign-in link.">
         <Select name="template" defaultValue={templates.some((t) => t.id === defaults.template) ? defaults.template : ""}>

@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { registrationIsOpen } from "@/lib/bands";
 import { getMyOrganization, type Organization } from "@/lib/data";
 import { freeStatus } from "@/lib/admin";
+import { accountCampaign } from "@/lib/campaign-server";
 import { brand } from "@/lib/brand";
 import { conferenceBookedCount } from "@/lib/conference-access";
 import { createClient } from "@/lib/supabase/server";
@@ -296,7 +297,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const included = plan ? startableTypes(plan) : teacher ? ["conference"] : undefined;
   const ownEvents = org ? hosted.filter((e) => e.organization_id === org.id) : [];
   // One sentence for what ended (a free pilot or trial, or a lapsed plan), used by the notice and the picker.
-  const ended = org ? endedSentence(plan, freeStatus(org), org.subscription_status) : null;
+  // An account from a sign-up offer says so ("from the TMEA 2027 offer"), never "free pilot".
+  const campaign = org ? await accountCampaign(supabase, org.id) : null;
+  const ended = org ? endedSentence(plan, freeStatus(org), org.subscription_status, campaign) : null;
   const newEvent = (
     <NewEventButton
       included={included}
@@ -402,6 +405,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
               <div className="space-y-4">
                 <PlanNotice
                   org={org}
+                  campaign={campaign}
                   ended={ended}
                   spot={plan ? spotTaken(plan, ownEvents) : null}
                   accountHost={accountHost}
@@ -992,12 +996,15 @@ function HostYourOwn({ invited, afterPilot, live }: { invited: boolean; afterPil
 /** Hosts: a free pilot or trial ending soon, or a free period or plan that has ended (and what that means). */
 function PlanNotice({
   org,
+  campaign,
   ended,
   spot,
   accountHost,
   urgent,
 }: {
   org: Organization;
+  /** The sign-up offer the account came from: its own calm words, never amber or red (2026-12-04 review). */
+  campaign: string | null;
   ended: string | null;
   spot: string | null;
   accountHost: AccountHost | null;
@@ -1016,6 +1023,24 @@ function PlanNotice({
     );
   }
   const free = freeStatus(org);
+  if (campaign && org.subscription_status === "comped" && free) {
+    return (
+      <div className="space-y-2 rounded-lg bg-brand-soft px-4 py-3 text-sm leading-6">
+        {free.ended ? (
+          <p>
+            <strong>{ended ?? `Your ${campaign} free period ended ${free.day}`}.</strong> You&apos;re on the Free package now, and your published events stay
+            live. {spot ?? ""}
+          </p>
+        ) : (
+          <p>
+            Free through <strong>{free.day}</strong>, from the {campaign} offer.
+            {free.soon && " After that, you move to the Free package unless you choose a package. Your published events stay live."}
+          </p>
+        )}
+        {(free.ended || free.soon) && accountHost && <PlanAsk host={accountHost} orgName={org.name} />}
+      </div>
+    );
+  }
   if (ended) {
     const limit = "Without a plan, you can have one parent-teacher conference published at a time.";
     const body = (

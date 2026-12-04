@@ -41,6 +41,8 @@ export type Account = {
   package?: string;
   rate?: string;
   pass_total_cents?: number;
+  /** The sign-up offer it came from (missing before 20270214000000_tmea_campaign.sql). */
+  campaign?: string | null;
   organization_members: AccountMember[];
   events: AccountEvent[];
   owner: { full_name: string; email: string } | null;
@@ -52,6 +54,7 @@ const BASE_COLUMNS =
   "id, name, slug, subscription_status, free_until, default_timezone, created_at, organization_members(user_id, role, profiles(full_name, email)), events(id, name, slug, status, event_type, starts_on, ends_on, created_at)";
 // Newest first; each fallback is for a database update that hasn't been run yet.
 const ACCOUNT_COLUMNS = [
+  `${BASE_COLUMNS}, account_kind, school, suspended_at, package, rate, pass_total_cents, campaign`,
   `${BASE_COLUMNS}, account_kind, school, suspended_at, package, rate, pass_total_cents`,
   `${BASE_COLUMNS}, account_kind, school, suspended_at`,
   `${BASE_COLUMNS}, account_kind, school`,

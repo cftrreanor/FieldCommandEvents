@@ -2331,7 +2331,7 @@ async function copyPublishParts(f: CopyFacts, previewHref: string, userId: strin
         blocked={check.cantSend.map((p) => ({
           name: p.name,
           jobs: p.jobs,
-          why: check.team.coordinators_included ? (p.why_not ?? "There's no free team spot.") : "Your plan doesn't include Volunteer Leads and Coordinators.",
+          why: check.team.coordinators_included ? (p.why_not ?? "There's no free license.") : "Your plan doesn't include Volunteer Leads and Coordinators.",
         }))}
         alreadySent={check.invitations.filter((i) => i.status === "sent").map((i) => ({ name: i.name, sentOn: i.sent_at ? utcToZonedDate(i.sent_at, event.timezone || "America/Chicago") : null }))}
         unopened={check.unopened.map((u) => ({ label: label(u.step), href: `${base}${copyStepPath(u.step)}` }))}

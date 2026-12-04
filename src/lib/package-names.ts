@@ -57,12 +57,12 @@ export function packageChoices(tiers: Tier[], keep?: string | null): { value: st
 }
 
 /**
- * Packages an invitation can start someone on: not retired, and not District Command (by hand for now). An
- * invitation or lead already saved on a package that's since been retired keeps it (`keep`), so reopening it
- * never quietly switches it to another package.
+ * Packages an invitation can start someone on: every package not retired, Competition Command included (the TMEA
+ * offer gives it: Marketing 3, 2026-12-04 review). An invitation or lead already saved on a package that's since been
+ * retired keeps it (`keep`), so reopening it never quietly switches it to another package.
  */
 export function invitePackageChoices(tiers: Tier[], keep?: string | null): { value: string; label: string }[] {
-  return packageChoices(tiers, keep).filter((p) => p.value !== "district" || p.value === keep);
+  return packageChoices(tiers, keep);
 }
 
 /** A package that exists and isn't retired (or is the one already in use). The database checks again. */

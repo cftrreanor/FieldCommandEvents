@@ -14,7 +14,17 @@ export type BoardCard = {
   inStage: string;
   followUp: { date: string; due: boolean } | null;
   accountId: string | null;
+  /** A request from a sign-up offer: its label, package, and warnings. */
+  tags?: { label: string; tone: "brand" | "neutral" | "warning" }[];
+  /** "Sent Feb 11, in time for the offer". */
+  sent?: string | null;
 };
+
+const TAG_TONE = {
+  brand: "bg-brand-soft text-foreground ring-1 ring-brand/20",
+  neutral: "bg-background text-muted ring-1 ring-border",
+  warning: "bg-warning-soft text-foreground ring-1 ring-warning/30",
+} as const;
 
 /**
  * The pilot pipeline as columns. Drag a card to another stage, or use its
@@ -95,6 +105,16 @@ export function PipelineBoard({
                     </Link>
                     {c.organization && c.organization !== c.name && <p className="text-xs">{c.organization}</p>}
                     {(c.when || c.size) && <p className="mt-1 text-xs text-muted">{[c.when, c.size].filter(Boolean).join(" · ")}</p>}
+                    {c.tags && c.tags.length > 0 && (
+                      <ul className="mt-1.5 flex flex-wrap gap-1">
+                        {c.tags.map((t) => (
+                          <li key={t.label} className={`rounded-sm px-1.5 py-px text-xs font-semibold [overflow-wrap:anywhere] ${TAG_TONE[t.tone]}`}>
+                            {t.label}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {c.sent && <p className="mt-1.5 text-xs text-muted">{c.sent}</p>}
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-1">
                       <span className="text-xs text-muted">{c.inStage}</span>
                       {c.followUp && (
