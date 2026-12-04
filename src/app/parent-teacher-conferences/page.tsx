@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PublicMenu } from "@/components/public-menu";
-import { CtaLink, HeaderCta, OtherGroupsLine, PRICES, PricesHeaderLink, pricesLinks, startHref, startsOnPricingForm } from "@/components/site-prices";
+import { CtaLink, HeaderCta, PRICES, PricesHeaderLink, pricesLinks, startHref, startsOnPricingForm } from "@/components/site-prices";
 import { pilotOver, sitePricing } from "@/lib/site-pricing";
 import Link from "next/link";
 import { HeaderBar, headerLinkClass } from "@/components/logo";
@@ -12,7 +12,7 @@ import { PilotForm } from "@/app/pilot-form";
 import { requestPilot } from "@/app/pilot-actions";
 import { CONFERENCES_PAGE, type Audience } from "@/lib/audiences";
 import { brand } from "@/lib/brand";
-import { PILOT_GROUPS, SCHOOL_PILOT_END_LABEL } from "@/lib/pilot";
+import { PILOT_GROUPS_CAP, SCHOOL_PILOT_END_LABEL } from "@/lib/pilot";
 import { LineIcon } from "@/components/line-icon";
 import { connection } from "next/server";
 import { loadTiers, type Tier } from "@/lib/package-names";
@@ -65,7 +65,7 @@ function freeOffer(t: Tier | null, afterPilot = false) {
     faq:
       conf === "none"
         ? "During the pilot, conference scheduling comes with a paid package. Join the pilot, and we'll find the right fit for your class."
-        : `Yes. Join the pilot, and we set up your free teacher account. It runs ${runsText}, it stays free after the pilot, and there's no credit card. ${weeklyWords}`,
+        : `Yes. Tell us about your class, and we set up your free teacher account. It runs ${runsText}, it stays free after the pilot, and there's no credit card. ${weeklyWords}`,
     whatsFree:
       conf === "none"
         ? "During the pilot, conference scheduling comes with a paid package."
@@ -86,10 +86,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * "Free during the pilot", then "Start free": the form at the bottom of this page (we set up each account), or once the
- * pricing page is live after the pilot, the pricing request form with conferences filled in (owner decision, follow-up 2).
+ * "Start free" in every period: a teacher account is always free (wording check 2026-12-04, Content 6). It goes to the
+ * form at the bottom of this page (we set up each account), or once the pricing page is live after the pilot, the
+ * pricing request form with conferences filled in (owner decision, follow-up 2).
  */
-const startLabel = (afterPilot: boolean) => (afterPilot ? "Start free" : "Free during the pilot");
+const START_LABEL = "Start free";
 
 const steps: HowStep[] = [
   {
@@ -232,7 +233,6 @@ export default async function ConferencesPage() {
   const site = await sitePricing();
   const after = site.afterPilot;
   const offer = freeOffer(await freeTeacher(), after);
-  const START_LABEL = startLabel(after);
   const START = startHref(site, "#join", ["conference"]);
   const oneForm = startsOnPricingForm(site);
   return (
@@ -254,7 +254,7 @@ export default async function ConferencesPage() {
         <Link href="/login" className={headerLinkClass}>
           Sign in
         </Link>
-        <HeaderCta afterPilot={site.afterPilot} live={site.live} joinHref="#join" label="Free during the pilot" kinds={["conference"]} />
+        <HeaderCta afterPilot={site.afterPilot} live={site.live} joinHref="#join" label={START_LABEL} afterLabel={START_LABEL} kinds={["conference"]} />
       </HeaderBar>
 
       <main className="flex-1">
@@ -276,21 +276,22 @@ export default async function ConferencesPage() {
                 {START_LABEL}
               </CtaLink>
             </div>
-            {after ? (
-              // Who it's free for, and where a whole school goes (consultant r2 F3).
-              <p className="mt-4 text-sm text-on-dark-mute">
-                Free for classroom teachers on their own account. Running conferences for a whole school?{" "}
-                {site.live ? (
-                  <Link href={PRICES.href} className="font-semibold text-white underline underline-offset-4">
-                    See packages and prices
-                  </Link>
-                ) : (
-                  "Tell us on the form, and we'll send prices."
-                )}
-              </p>
-            ) : (
-              <p className="mt-4 text-sm text-on-dark-mute">Tell us about your school, and we&apos;ll set up your account. No credit card.</p>
-            )}
+            {/* Who it's free for, and where a whole school goes (consultant r2 F3): the school pilot's date during it. */}
+            <p className="mt-4 text-sm text-on-dark-mute">
+              Free for classroom teachers on their own account{after ? "" : ", during the pilot and after"}. No credit card.
+            </p>
+            <p className="mt-1 text-sm text-on-dark-mute">
+              Running conferences for a whole school?{" "}
+              {!after ? (
+                `${PILOT_GROUPS_CAP} are free through ${SCHOOL_PILOT_END_LABEL}.`
+              ) : site.live ? (
+                <Link href={PRICES.href} className="font-semibold text-white underline underline-offset-4">
+                  See packages and prices
+                </Link>
+              ) : (
+                "Tell us on the form, and we'll send prices."
+              )}
+            </p>
           </div>
         </section>
 
@@ -343,16 +344,11 @@ export default async function ConferencesPage() {
 
         <section id="join" tabIndex={-1} className="scroll-mt-20 border-t border-border bg-surface outline-none">
           <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-            <p className="inline-flex rounded-full bg-accent-soft px-3 py-1 text-sm font-medium">{after ? "Free for classroom teachers" : "Free during the pilot"}</p>
-            <h2 className="mt-4 text-3xl font-normal leading-[1.02] tracking-tight sm:text-4xl">{after ? "Start free" : "Join the pilot"}</h2>
+            <p className="inline-flex rounded-full bg-accent-soft px-3 py-1 text-sm font-medium">Free for classroom teachers</p>
+            <h2 className="mt-4 text-3xl font-normal leading-[1.02] tracking-tight sm:text-4xl">{START_LABEL}</h2>
             <p className="mt-3 leading-7 text-muted">
-              {after ? "Tell us about your class" : "Tell us about your school"}, and we&apos;ll set up your account and email you when it&apos;s ready.
-              {!after && (
-                <>
-                  {` It's free for ${PILOT_GROUPS} through ${SCHOOL_PILOT_END_LABEL}, when the pilot ends, and a free teacher account stays free after that. `}
-                  <OtherGroupsLine site={site} linkClassName="text-brand underline dark:text-foreground" />
-                </>
-              )}
+              Tell us about your class, and we&apos;ll set up your account and email you when it&apos;s ready. A teacher account is
+              free{after ? "." : ", during the pilot and after it."}
             </p>
             <div className="mt-8">
               {oneForm ? (
@@ -361,7 +357,7 @@ export default async function ConferencesPage() {
                   {START_LABEL}
                 </CtaLink>
               ) : (
-                <PilotForm action={requestPilot} defaultEventTypes={["conference"]} submitLabel={after ? "Start free" : undefined} />
+                <PilotForm action={requestPilot} defaultEventTypes={["conference"]} submitLabel={START_LABEL} />
               )}
             </div>
           </div>

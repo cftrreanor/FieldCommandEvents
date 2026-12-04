@@ -1,6 +1,6 @@
 import type { HowStep } from "@/components/how-it-works";
 import { brand } from "@/lib/brand";
-import { pilotDatesSentences, type PilotPhase } from "@/lib/pilot";
+import { EMAIL_BEFORE_END, pilotDatesSentences, type PilotPhase } from "@/lib/pilot";
 import { MAX_OTHERS } from "@/lib/group-signup";
 import { SPONSOR_PROMISE } from "@/lib/sponsors";
 import type { IconName } from "./icons";
@@ -49,7 +49,7 @@ const PILOT_DATES = "{pilot-dates}";
  */
 export function audienceFaqs(
   a: Audience,
-  site: { afterPilot: boolean; live: boolean; phase: PilotPhase; scheduleName: string },
+  site: { afterPilot: boolean; live: boolean; phase: PilotPhase },
 ): { q: string; a: string; pricing: boolean }[] {
   const { afterPilot, live } = site;
   return a.faqs.map((f) => {
@@ -57,7 +57,7 @@ export function audienceFaqs(
     const dated = f.a.includes(PILOT_DATES);
     return {
       q: f.q,
-      a: f.a.replace(PILOT_DATES, pilotDatesSentences(site.phase, site.scheduleName, live)),
+      a: f.a.replace(PILOT_DATES, pilotDatesSentences(site.phase, live)),
       // From January 2, 2027, other groups are pointed to the packages: linked while the page is live.
       pricing: dated && live && site.phase === "schools",
     };
@@ -588,7 +588,7 @@ export const audiences = {
     faqs: [
       {
         q: "Who needs an account, and what does it cost?",
-        a: `Only the organizer. Your events live in your account. ${PILOT_DATES} After the pilot, organizers pay to use ${brand.name}, and we'll talk with you before anything changes. Nothing renews or charges on its own. Everyone signing up uses your link at no charge, and is never asked to make an account.`,
+        a: `Only the organizer. Your events live in your account. ${PILOT_DATES} After the pilot, organizers pay to use ${brand.name}, and ${EMAIL_BEFORE_END}. Nothing renews or charges on its own. Everyone signing up uses your link at no charge, and is never asked to make an account.`,
         afterPilot: {
           live: "Only the organizer. Your events live in your account, and organizers choose the package that fits the events they run. Nothing renews or charges on its own. Everyone signing up uses your link at no charge, and is never asked to make an account.",
           hidden: "Only the organizer. Your events live in your account, and organizers choose the package that fits the events they run. A person on our team sends prices for yours. Nothing renews or charges on its own. Everyone signing up uses your link at no charge, and is never asked to make an account.",

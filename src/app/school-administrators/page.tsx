@@ -298,7 +298,8 @@ export default async function AdministratorsPage() {
                 <p className="inline-flex rounded-full bg-accent-soft px-3 py-1 text-sm font-medium">Limited spots</p>
                 <h2 className="mt-4 text-3xl font-normal leading-[1.02] tracking-tight sm:text-4xl">{CTA}</h2>
                 <p className="mt-3 leading-7 text-muted">
-                  It&apos;s free for {PILOT_GROUPS} through {SCHOOL_PILOT_END_LABEL}, when the pilot ends.{" "}
+                  It&apos;s free for {PILOT_GROUPS} through {SCHOOL_PILOT_END_LABEL}
+                  {site.phase === "both" ? "." : ", when the pilot ends."}{" "}
                   <OtherGroupsLine site={site} linkClassName="text-brand underline dark:text-foreground" /> Tick the kinds of events your campus
                   runs.{" "}
                   <Link href="/#pilot" className="text-brand underline">

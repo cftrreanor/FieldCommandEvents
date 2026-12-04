@@ -7728,6 +7728,84 @@ do $$ begin
                        and free_until is not null and free_until not in (date '2027-01-01', date '2027-06-30')),
          'no other date is used';
 end $$;
+-- The reminder two weeks before a free period ends (20270213000000_pilot_dates.sql, owner decision 6): the daily job
+-- asks free_period_reminders_due() with the server key, and free_period_reminders stops repeats.
+update public.organizations set free_until = (now() at time zone default_timezone)::date + 10 where slug = 'schedule-only-club';
+update public.organizations set free_until = (now() at time zone default_timezone)::date + 20 where slug = 'fair-pilot-pto';
+update public.organizations set subscription_status = 'comped', free_until = (now() at time zone default_timezone)::date + 5
+ where slug = 'noend-conferences';
+set role service_role;
+do $$
+declare
+  sched uuid := (select id from public.organizations where slug = 'schedule-only-club');
+  d date := (select free_until from public.organizations where slug = 'schedule-only-club');
+begin
+  assert (select count(*) from public.free_period_reminders_due() r where r.organization_id = sched
+            and r.email = 'schedonly@example.com' and r.status = 'comped' and r.free_until = d) = 1,
+         'a free period ending within two weeks is due, to its Account Host';
+  assert not exists (select 1 from public.free_period_reminders_due() r join public.organizations o on o.id = r.organization_id
+                       where o.slug = 'fair-pilot-pto'), 'one ending in three weeks isn''t due yet';
+  assert not exists (select 1 from public.free_period_reminders_due() r join public.organizations o on o.id = r.organization_id
+                       where o.slug = 'noend-conferences'), 'Free Teacher never gets it';
+  insert into public.free_period_reminders (organization_id, free_until) values (sched, d);
+  assert not exists (select 1 from public.free_period_reminders_due() where organization_id = sched), 'it goes once per date';
+  begin
+    insert into public.free_period_reminders (organization_id, free_until) values (sched, d);
+    raise exception 'FAIL: a second reminder was claimed for the same date';
+  exception when unique_violation then null;
+  end;
+end $$;
+reset role;
+-- A new last free day set in Admin gets its own reminder; a closed account gets none.
+update public.organizations set free_until = free_until + 1 where slug = 'schedule-only-club';
+set role service_role;
+do $$ begin
+  assert exists (select 1 from public.free_period_reminders_due() r join public.organizations o on o.id = r.organization_id
+                   where o.slug = 'schedule-only-club'), 'a changed last free day is due again';
+end $$;
+reset role;
+update public.organizations set closed_at = now() where slug = 'schedule-only-club';
+set role service_role;
+do $$ begin
+  assert not exists (select 1 from public.free_period_reminders_due() r join public.organizations o on o.id = r.organization_id
+                       where o.slug = 'schedule-only-club'), 'a closed account isn''t reminded';
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claims = '{"sub":"0000000c-0000-0000-0000-000000000004","email":"schedonly@example.com"}';
+do $$ begin
+  begin
+    perform 1 from public.free_period_reminders_due();
+    raise exception 'FAIL: a signed-in person listed the free period reminders';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.free_period_reminders;
+    raise exception 'FAIL: a signed-in person read the reminder log';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.free_period_reminders (organization_id, free_until)
+    values ((select id from public.organizations where slug = 'fair-pilot-pto'), current_date);
+    raise exception 'FAIL: a signed-in person marked a reminder sent';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  begin
+    perform 1 from public.free_period_reminders_due();
+    raise exception 'FAIL: the public listed the free period reminders';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.free_period_reminders;
+    raise exception 'FAIL: the public read the reminder log';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
 delete from public.organizations where slug in ('schedule-only-club', 'fair-pilot-pto', 'noend-conferences');
 delete from public.host_invitations where email in ('schedonly@example.com', 'teachnoend@example.com', 'fairpilot@example.com');
 delete from public.pilot_requests where email = 'teachnoend@example.com';

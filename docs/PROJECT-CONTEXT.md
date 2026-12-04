@@ -97,7 +97,7 @@ public event and organization page has one footer line: the product name and tag
 - **Packages** (names and prices are set on the admin Packages page, so check the app for current ones): Free,
   Free Teacher, Volunteer Command, Event Command, Schedule Command, and District Command, plus one-time event
   passes. Each package says which kinds of event it includes, team spots, and whether Volunteer tracking is in it.
-  During the pilot every account gets Schedule Command.
+  An account gets meetings only if its package includes them.
 - **Pricing page, admin side** (admin Packages page): a site-level "Pricing page: Hidden / Live" switch with
   "Preview the page" (going live confirms and lists what changes across the site; it can't go live with no package
   card); per package "Show on website", "Best for" (blank means the page writes one), and one "Recommended"; "Show
@@ -128,11 +128,15 @@ public event and organization page has one footer line: the product name and tag
   page is live, "Prices" shows in the marketing pages' header, menu, footer, and sitemap, the home page's pilot
   pricing lines and cost answer point to it (from the page's data), and a kind's page with a shown pass says what
   it costs. The pilot words follow two dates: through January 1, 2027 every page says "Free for schools, PTOs, and
-  booster clubs through June 30, 2027" and, on a line of its own, that other groups and Schedule Command on its own
-  are free through January 1, 2027; from January 2 the school line stays with "Join the pilot", other groups are
-  pointed to the packages (linked while the page is live), the pricing page says schools, PTOs, and booster clubs in
-  the pilot stay free through June 30 and prices apply to everyone else, and the meetings page (Schedule Command's)
-  switches to "Get started" wording. After June 30, 2027 every page does, whether or not the page is live; once
+  booster clubs through June 30, 2027" and, on a line of its own, that other groups, and anyone who only needs
+  meeting scheduling, are free through January 1, 2027 (only the pricing page names Schedule Command); the meetings
+  page leads with its own date. From January 2 the school line stays with "Join the pilot", other groups are pointed
+  to the packages (linked while the page is live) or told to send the form for prices, the home page adds "Were you
+  in the pilot as another group?", the pricing page says schools, PTOs, and booster clubs can still join on every
+  package but Schedule Command, and the meetings page says meeting scheduling is a paid package now, with "Get
+  started". The conferences page says "Start free" and "Free for classroom teachers" in every period. Pages promise
+  "we'll email you before your free period ends": the daily job emails each account's Account Host 14 days before
+  its free pilot or trial ends (not Free Teacher), once per date; its wording is on the admin Emails page. After June 30, 2027 every page does, whether or not the page is live; once
   it's also live, every "Get started" (and "Start free" on conferences) opens the pricing request form, and while
   it's hidden the page's own form stays, called a "Get started request" in the owner's email and admin lists. The
   admin preview can show the words for each period still to come
@@ -154,8 +158,9 @@ In the app the permission names stay **Host**, **Co-host**, and **Account Host**
   account needed (directors can save their details)
 - **Field Command admins:** the admin dashboard (pilot pipeline, accounts, packages, emails) and demo mode. Inviting a
   host, or changing an account's plan, suggests the last free day for the package (Schedule Command: January 1,
-  2027; Free Teacher: no end date; every other package: June 30, 2027, which is for schools, PTOs, and booster
-  clubs, so the admin sets January 1, 2027 for other groups); the admin can change it
+  2027; Free Teacher: no end date, with no pilot status to pick; every other package: June 30, 2027, which is for
+  schools, PTOs, and booster clubs, so the admin sets January 1, 2027 for other groups); the admin can change it.
+  The hint follows the calendar, and a date already past is never filled in (the admin picks a trial or a package)
 
 ## Demo mode (admins)
 
@@ -190,6 +195,18 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
   alerts, Cloudflare Turnstile on public forms
 
 ## Recent changes (newest first)
+
+- 2026-12-04 (PR pending): Pilot dates wording check (owner decisions 6-8). Public pages say "meeting scheduling",
+  not "Schedule Command" (the pricing page still names it); the meetings page leads with its own date and, from
+  January 2, 2027, says it's a paid package; conferences say "Start free" and "Free for classroom teachers" in every
+  period; ", when the pilot ends" only where the school date stands alone; from January 2 the home page has a "Were
+  you in the pilot as another group?" card, school examples on the form, and "Not a school, PTO, or booster club?
+  Send this form anyway" under it, and the pricing page says schools can still join. "We'll talk with you before
+  anything changes" is now "we'll email you before your free period ends", and a new reminder email (admin Emails,
+  "Free period ends in two weeks") goes to each Account Host 14 days before their free pilot or trial ends. Admin:
+  the invite and plan hints follow the calendar with the year, no past date is filled in, Free Teacher hides the
+  pilot status ("Free through (optional)"), and the date box has its own row. Database update
+  `20270213000000_pilot_dates.sql` (still to run) also adds the reminder log
 
 Keep the last ten or so; older ones are in git history and `docs/design-decisions/`.
 

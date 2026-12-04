@@ -15,12 +15,19 @@
 --    June 30, 2027. Before, every new account got January 1, 2027.
 -- 2. Inviting someone on Free Teacher can leave the free period out: the
 --    invitation then carries no plan, and an earlier plan on it is cleared.
+-- 3. A reminder email to each account's Account Host two weeks before its
+--    free period ends (owner decision 6, wording check 2026-12-04: the website
+--    says "we'll email you before your free period ends"). The daily job asks
+--    free_period_reminders_due() and records each one in
+--    free_period_reminders, once per account per last free day (a new date set
+--    in Admin gets its own reminder). Not for Free Teacher (no end date), nor
+--    closed or suspended accounts. Only the server key reads or writes them.
 --
 -- Existing accounts and invitations are not changed: the owner updates them in
 -- Admin. Safe to run twice: each function is redefined from its latest version
 -- (create_organization from 20261224000000_invitation_plan.sql,
 -- admin_send_host_invitation from 20261225000000_invite_host_panel.sql), with
--- its grants kept.
+-- its grants kept, and the reminder table is created only if it's missing.
 -- =============================================================================
 
 -- 1. New accounts: the fallback plan follows the package ---------------------------
@@ -139,3 +146,35 @@ end;
 $$;
 revoke execute on function public.admin_send_host_invitation(text, text, text, text, text, public.subscription_status, date, uuid) from public, anon;
 grant execute on function public.admin_send_host_invitation(text, text, text, text, text, public.subscription_status, date, uuid) to authenticated;
+
+-- 3. A reminder two weeks before an account's free period ends ----------------------
+create table if not exists public.free_period_reminders (
+  organization_id uuid not null references public.organizations (id) on delete cascade,
+  free_until      date not null,
+  sent_at         timestamptz not null default now(),
+  primary key (organization_id, free_until)
+);
+alter table public.free_period_reminders enable row level security;
+revoke all on public.free_period_reminders from public, anon, authenticated;
+grant select, insert, update, delete on public.free_period_reminders to service_role;
+
+-- Accounts whose free pilot or trial ends within 14 days (their own time zone), today included, not yet reminded
+-- for that date: one row per Account Host. Not Free Teacher, closed, or suspended accounts.
+create or replace function public.free_period_reminders_due()
+returns table (organization_id uuid, organization text, free_until date, status public.subscription_status, email text, full_name text)
+language sql stable security definer set search_path = public
+as $$
+  select o.id, o.name, o.free_until, o.subscription_status, p.email::text, p.full_name
+    from organizations o
+    join organization_members m on m.organization_id = o.id and m.role = 'owner'
+    join profiles p on p.id = m.user_id
+   where o.subscription_status in ('comped', 'trialing')
+     and o.free_until is not null
+     and coalesce(o.package, '') <> 'free_teacher'
+     and o.closed_at is null
+     and o.suspended_at is null
+     and (now() at time zone o.default_timezone)::date between o.free_until - 14 and o.free_until
+     and not exists (select 1 from free_period_reminders r where r.organization_id = o.id and r.free_until = o.free_until);
+$$;
+revoke execute on function public.free_period_reminders_due() from public, anon, authenticated;
+grant execute on function public.free_period_reminders_due() to service_role;

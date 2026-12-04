@@ -9,7 +9,7 @@ import { PublicMenu } from "@/components/public-menu";
 import { SiteFooter } from "@/components/site-footer";
 import { brand } from "@/lib/brand";
 import { dollars, listWords, packageLabel } from "@/lib/plan";
-import { pilotDatesSentences, SCHOOL_PILOT_END_LABEL, type PilotPhase } from "@/lib/pilot";
+import { pilotDatesSentences, type PilotPhase } from "@/lib/pilot";
 import { FEATURE_HINTS, kindWords, oneEvent, passLabel, passTeamLine, WEBSITE_KINDS, type PricingPage } from "@/lib/pricing";
 import { SPONSOR_KINDS, SPONSOR_PROMISE } from "@/lib/sponsors";
 import { HeaderCta, PRICES } from "@/components/site-prices";
@@ -25,7 +25,7 @@ import {
   LINK,
   NO_RENEW,
   OneBadge,
-  PILOT_GROUPS_CAP,
+  schoolsStillJoin,
   pilotLine,
   sectionTitle,
   TEACHER_WHO,
@@ -128,13 +128,22 @@ function faqs(page: PricingPage, phase: PilotPhase, scheduleName: string) {
         }
       : phase === "both"
         ? {
-            q: "What happens when the pilot ends?",
-            a: `${pilotDatesSentences(phase, scheduleName, true)} ${PILOT_ENDS}`,
+            q: "What happens when my free pilot ends?",
+            a: `${pilotDatesSentences(phase, true, scheduleName)} ${PILOT_ENDS}`,
           }
         : {
-            q: `What happens after ${SCHOOL_PILOT_END_LABEL}?`,
-            a: `${PILOT_GROUPS_CAP} in the pilot stay free until then, and prices apply to everyone else. ${PILOT_ENDS}`,
+            q: "Can we still join the free pilot?",
+            a: `${schoolsStillJoin(scheduleName)} ${PILOT_ENDS}`,
           },
+    // From January 2, 2027: groups whose pilot ended January 1 (the home page's card says the same).
+    ...(phase === "schools"
+      ? [
+          {
+            q: "Were you in the pilot as another group?",
+            a: "Events you published stay live, and your team stays as it is. We'll reach out about the package that fits. New events publish under the Free package until you choose one. Nothing is charged unless you choose a package.",
+          },
+        ]
+      : []),
     ...(teacher
       ? [
           {
@@ -155,9 +164,9 @@ function faqs(page: PricingPage, phase: PilotPhase, scheduleName: string) {
   ];
 }
 
-/** What a pilot account keeps when its free period ends. */
+/** What a pilot account keeps when its free period ends (each account's own last day: the two dates differ). */
 const PILOT_ENDS =
-  "When the pilot ends, events you've published stay live, and your team stays as it is. Until you choose a package, new events publish under the Free package. Nothing is charged unless you choose a package.";
+  "When your free pilot ends, events you've published stay live, and your team stays as it is. Until you choose a package, new events publish under the Free package. Nothing is charged unless you choose a package.";
 
 /** The page, or "We can't show prices right now" when `page` is null. `phase`: where the pilot stands (src/lib/pilot.ts). */
 export function PricingView({ page, phase, banner }: { page: PricingPage | null; phase: PilotPhase; banner?: ReactNode }) {

@@ -1,5 +1,5 @@
-import { freeUntilHint, requestWord, SCHOOL_PILOT_END, suggestedFreeUntil } from "@/lib/pilot";
-import { pilotOver } from "@/lib/site-pricing";
+import { freeUntilHint, notPast, requestWord, SCHOOL_PILOT_END, suggestedFreeUntil } from "@/lib/pilot";
+import { pilotOver, pilotToday } from "@/lib/site-pricing";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ADMIN_LOG_COLUMNS, describeAdminLog, freeStatus, isFreePlan, PLANS, planLabel, requirePlatformAdmin, type AdminLogRow } from "@/lib/admin";
@@ -314,10 +314,11 @@ export default async function AccountPage({ params }: PageProps<"/admin/accounts
                   action={setPlan.bind(null, account.id)}
                   plans={PLANS}
                   status={account.subscription_status}
-                  freeUntil={account.free_until}
-                  // The suggested last free day follows the package (src/lib/pilot.ts); the admin can change it.
-                  defaultEnd={suggestedFreeUntil(account.package)}
-                  endHint={freeUntilHint(account.package, names, false)}
+                  // A last free day that's already past isn't offered again (the plan above still shows it).
+                  freeUntil={notPast(account.free_until, pilotToday())}
+                  // The suggested last free day follows the package and the calendar (src/lib/pilot.ts); the admin can change it.
+                  defaultEnd={suggestedFreeUntil(account.package, pilotToday())}
+                  endHint={freeUntilHint(account.package, pilotToday(), names, false)}
                 />
               </div>
             </details>

@@ -66,6 +66,7 @@ export function HeaderCta({
   live,
   joinHref,
   label = "Join the pilot",
+  afterLabel = "Get started",
   kinds = [],
 }: {
   afterPilot: boolean;
@@ -73,10 +74,12 @@ export function HeaderCta({
   /** The pilot form: "#join" on its own page, "/#join" elsewhere. */
   joinHref: string;
   label?: string;
+  /** Its words once the pilot ends ("Start free" on the conferences page, where a teacher account is always free). */
+  afterLabel?: string;
   /** The page's kind of event, filled in on the request form. */
   kinds?: readonly string[];
 }) {
-  const text = afterPilot ? "Get started" : label;
+  const text = afterPilot ? afterLabel : label;
   // The request form says where it came from: "Get started: ask about a package" (Content F10).
   return (
     <CtaLink href={startHref({ live, afterPilot }, joinHref, kinds)} className={HEADER_CTA_CLASS}>
@@ -85,15 +88,15 @@ export function HeaderCta({
   );
 }
 
-type PilotSite = { live: boolean; phase: PilotPhase; scheduleName: string };
+type PilotSite = { live: boolean; phase: PilotPhase };
 
 /**
  * Who else the pilot is free for, as a sentence after the school line (docs/design-decisions/2026-12-02-pilot-dates.md):
- * through January 1, 2027, other groups and Schedule Command on its own; from January 2 through June 30, 2027, other
- * groups go to the packages (linked only while the pricing page is live); after that, nothing.
+ * through January 1, 2027, other groups and anyone who only needs meeting scheduling; from January 2 through June 30,
+ * 2027, other groups go to the packages (linked only while the pricing page is live); after that, nothing.
  */
 export function OtherGroupsLine({ site, linkClassName }: { site: PilotSite; linkClassName: string }) {
-  if (site.phase === "both") return <>{otherGroupsLine(site.scheduleName)}</>;
+  if (site.phase === "both") return <>{otherGroupsLine()}</>;
   if (site.phase === "over") return null;
   if (!site.live) return <>{OTHER_GROUPS_PRICES}</>;
   // A full sentence, so the words after it read on (OTHER_GROUPS_PACKAGES, with its link).

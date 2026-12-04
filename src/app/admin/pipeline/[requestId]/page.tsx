@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { pilotEventTypeLabels, requestWord, SCHOOL_PILOT_END, suggestedFreeUntil } from "@/lib/pilot";
-import { pilotOver } from "@/lib/site-pricing";
+import { notPast, pilotEventTypeLabels, requestWord, SCHOOL_PILOT_END, suggestedFreeUntil } from "@/lib/pilot";
+import { pilotOver, pilotToday } from "@/lib/site-pricing";
 import Link from "next/link";
 import { requirePlatformAdmin } from "@/lib/admin";
 import { invitePackageLabel, inviteStatusLabel } from "@/lib/invitation-plan";
@@ -155,11 +155,15 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
                     // The invitation's choices, or what was saved with "Save and invite later".
                     package: inv?.package ?? r.planned_package ?? "event",
                     status: inv?.plan_status ?? r.planned_status ?? "comped",
-                    // Saved choices first; else the date suggested for the package (src/lib/pilot.ts): blank for Free Teacher.
-                    freeUntil: inv?.free_until ?? r.planned_free_until ?? suggestedFreeUntil(inv?.package ?? r.planned_package ?? "event"),
+                    // Saved choices first, unless that day has passed; else the date suggested for the package
+                    // (src/lib/pilot.ts): blank for Free Teacher, and blank once the package's pilot date is past.
+                    freeUntil:
+                      notPast(inv?.free_until ?? r.planned_free_until, pilotToday()) ||
+                      suggestedFreeUntil(inv?.package ?? r.planned_package ?? "event", pilotToday()),
                     template: r.planned_template ?? "",
                   }}
                   waiting={Boolean(inv)}
+                  today={pilotToday()}
                   label={inv ? "Change or send again" : "Invite as host"}
                   buttonClassName={`${inv ? secondarySmall : primarySmall} w-full`}
                 />
