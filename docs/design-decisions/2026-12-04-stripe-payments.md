@@ -14,3 +14,9 @@ teacher rate checked by a person, only the Account Host chooses).
 | 6 | Upgrading mid-year | Owner: **by request for now** | The owner applies it and gives credit by hand; self-serve upgrades with credit later |
 | 7 | Everything else | Owner: **as the panel recommends** | "Plan" becomes "package" in the app; Stripe's hosted page carries our name, logo, and color; card is the main button, invoice the second; an optional billing email; test mode is admins only; "Ask us" prices can't be bought online; Stripe in the privacy docs; a day-45 warning before an unpaid invoice moves an account to Free (release 2); at most one unpaid invoice at a time |
 | 8 | Sales tax | Owner: **asks the accountant before live payments** | Built with no tax collected, ready for Stripe Tax if the accountant says so |
+
+## Changed by the TMEA page decisions (2026-12-04)
+
+| # | Question | Decision | Notes |
+|---|---|---|---|
+| 9 | Monthly payment | Owner: **offered** (docs/design-decisions/2026-12-04-tmea-page.md on claude/tmea-page, decisions 3–4) | Monthly payment renews each month until canceled, so release 1 needs a monthly option (Stripe Subscriptions for monthly only); yearly stays a one-time payment with no automatic renewal. "Nothing renews on its own" applies to yearly only. Team limits are called "licenses" |
