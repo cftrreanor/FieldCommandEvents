@@ -17,6 +17,7 @@
   (docs/design-decisions/2026-12-06-mobile-standards.md).
 - Date and time fields use `DateField` and `TimeField` (src/components/date-field.tsx, time-field.tsx), never
   `<input type="date">`, `"time"`, or `"datetime-local"`. End times pass their start as `after`.
+- Work people see moves Design → Build → Launch (see the design-review skill; owner approves each step).
 - Designs go through the design-review skill (.claude/skills/design-review): mock-ups before
   building, screenshots before a PR goes out. Severity 3–4 findings block until the owner decides,
   and decisions are logged in docs/design-decisions/.
