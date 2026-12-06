@@ -143,20 +143,28 @@ public event and organization page has one footer line: the product name and tag
   and a closing band. Requests count from the day the page went live through 11:59 PM Central on February 20, by the
   server's clock; after that the page shows a calm ended line and "Request an account". Links to /pricing follow its
   switch. The request form (/tmea/request) asks name, email, school, optional phone, program(s), role (Program
-  director or Booster lead), package or "Not sure yet", and "I already have an account" (existing accounts get the
-  same date); it keeps what's typed in the tab until sent ("Start over"), and has sending, no connection, couldn't
-  send, and double-tap states; the sent page says "in time for the offer" and "if the offer applies", and a receipt
+  director, Booster lead, or Other school staff), package or "Not sure yet", and "I already have an account" (existing accounts get the
+  same date); it keeps what's typed in the tab until sent ("Start over"), keeps a request that couldn't go out on the
+  device until it's sent ("Your request hasn't been sent yet"), sends it when the connection returns after a fresh
+  bot check, shows the problems at the top ("Fix the 5 answers marked below"), and has sending, no connection,
+  couldn't send, and double-tap states; on the live site without bot-check keys it says "Requests are paused for a
+  moment" and sends nothing; the sent page says "in time for the offer" and "if the offer applies", and a receipt
   email goes out right away. Admin, People and accounts, "Sign-up offers": what the page shows today, previews for
   before, during, and after, settings (offer's last day, free-through date that only moves later, packages in the
   offer, convention dates and city, booth number, call link), the PDF upload, the booth QR code (copy, download), counts
   (page visits, booth scans, requests, waiting, invited, set up), and a change log. Pipeline and Accounts have a
-  "TMEA 2027" label and filter; requests show "Already has an account" and "Possible same school" (cleaned names,
-  booster leads match every program, the same email is one card), "Gives the offer / Doesn't get the offer", "Give
-  [account] the offer", "Add as a co-host on [account]", and ready-made notes; the invite panel is filled in from the
+  "TMEA 2027" label and filter; requests show "Already has an account" (email on a team) and "School has an account" (cleaned names,
+  booster leads match every program, the same email is one card), a role filter, "Give the offer / Don't give the
+  offer" with a "Gets the offer" or "No offer" badge and "Change", "Give [account] the offer" (moves it to the package
+  picked, which the admin chooses when it's "Not sure yet"), "Add as a co-host on [account]", and ready-made notes; the invite panel is filled in from the
   request (package, Competition Command included, the date it was shown, phone) and can start someone on Free with no
-  free period; the campaign goes request → invitation → account. The owner gets a digest at most once an hour, not
-  one email per request. Accounts from the offer see "Free through July 31, 2027, from the TMEA 2027 offer" and what
-  Free includes, calm in July and August, and get one reminder on June 1. Decisions:
+  free period; the campaign goes request → invitation → account. The owner gets a digest of new requests, grouped by role: hourly
+  during the offer window when there are new ones, daily otherwise, never one email per request. The booth QR code
+  is always built from the live address (a test copy says to download it from the live site). Admin shows offer
+  accounts as "TMEA 2027 (free)", and pilot banners skip them. Accounts from the offer see "Free through July 31, 2027, from the TMEA 2027 offer" and what
+  Free includes, calm in July and August, and get one reminder on June 1; once it ends, the Account page shows "Your
+  package: Free" with Free's contents and "Want Event Command back?". A new offer (another convention) still needs code:
+  a page route like /tmea and its row in the database. Decisions:
   `docs/design-decisions/2026-12-04-tmea-page.md`
 - **Sponsors add-on** (an admin switches it on per account): band contests, festivals, and fairs thank their own
   sponsors on the main public event page only (a "Presented by" line, a thank-you section by level, and one line on
@@ -212,6 +220,11 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
 
 Keep the last ten or so; older ones are in git history and `docs/design-decisions/`.
 
+- 2026-12-06 (PR pending): /tmea built-page check fixes: "Other school staff" role, an hourly digest during the offer
+  window, a request kept on the device until it's sent, the form paused on the live site without bot-check keys, the
+  ended account page showing Free, giving the offer applies the package, one shared package card on /tmea and
+  /pricing, a stronger focus ring site-wide (red on fields with a problem), "package" wording, admin offer badges,
+  stacked admin tables on phones, and the QR code from the live address
 - 2026-12-04 (PR pending): The /tmea page for TMEA 2027 and its sign-up offer: the page, its request form and receipt
   email, Admin "Sign-up offers" (settings, previews, QR code, counts), TMEA labels, filters, warnings, and actions in
   the pipeline and Accounts, the invite panel filled in from the request (Competition Command and Free allowed), the

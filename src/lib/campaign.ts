@@ -6,7 +6,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dollars, listWords } from "./plan.ts";
-import { freeKindsWords } from "./pricing.ts";
+import { freeKindsWords, kindFullNoun } from "./pricing.ts";
 
 // ---------------------------------------------------------------------------------------------------------------
 // What campaign_page() returns
@@ -190,10 +190,10 @@ export const PRICES_PER_ACCOUNT = "Prices are per account.";
 // The offer's words, from the campaign (one set, used on every screen and email)
 // ---------------------------------------------------------------------------------------------------------------
 
-/** What Free includes, from Free's own data: "parent-teacher conferences, one at a time, with 2 licenses". */
+/** What Free includes, from Free's own data: "parent-teacher conferences, one at a time, with 2 licenses" (Content F6). */
 export function freeIncludes(free: FreeContents | null): string | null {
   if (!free) return null;
-  const kinds = freeKindsWords(free);
+  const kinds = freeKindsWords(free, kindFullNoun);
   if (!kinds) return null;
   return `${kinds}, with ${licenseWords(free.max_team).toLowerCase()}`;
 }
@@ -211,13 +211,15 @@ export function offerWords(c: Pick<CampaignPage, "short_name" | "offer_ends_on" 
     offer: `Request your account by ${end}, and use your package free through ${free}.`,
     /** The form's cutoff, said exactly (Content F8). */
     cutoff: `Send this by 11:59 PM Central on ${end}, and your package is free through ${free}.`,
-    /** Under the hero's button (consultant 16, decisions 8 and 9). */
-    conditions: `One account per school program. A real person replies within a day to set up your account. After ${free}, you move to ${freeIs} unless you choose a package. Nothing you've published is taken down, and you're never charged unless you choose one.`,
-    /** Who the offer is for (decision 9): existing accounts get the date too. */
-    existing: "Already have an account? Ask anyway: your account gets the same date.",
+    /** Under the hero's button (consultant 16, decisions 8 and 9), shortened in the built check (Content F7): what Free
+     * includes moves to the packages intro. */
+    conditions: "One account per school program. A real person replies within a day to set up your account. Nothing you publish is taken down, and you're never charged unless you choose a package.",
+    /** Who the offer is for (decision 9): existing accounts get the date too (Content F9). */
+    existing: `Already have an account? Ask anyway, and it's free through ${free} too.`,
     /** One account per program (consultant 5). */
     perProgram: "One account per school program. If your director or booster club already asked, we'll add you to the same account.",
-    packagesIntro: `With the ${c.short_name} offer, your package is free through ${free}. After that, pay monthly or yearly, or move to ${freeName}.`,
+    /** The packages intro, with what Free includes (Content F7). */
+    packagesIntro: `With the ${c.short_name} offer, your package is free through ${free}. After that, pay monthly or yearly, or move to ${freeIs.replace(/,$/, "")}.`,
     afterFree: `After ${free}, your account moves to ${freeIs} unless you choose a package. Your published events stay live, and you're never charged unless you choose one.`,
     ended: `The ${c.short_name} offer ended ${end}.`,
     freeThrough: `Free through ${free}`,
@@ -241,14 +243,15 @@ export function pageMeta(c: Pick<CampaignPage, "short_name" | "offer_ends_on" | 
 export const boothParts = (c: Pick<CampaignPage, "booth" | "convention_starts_on" | "convention_ends_on" | "city">) =>
   [`Find us at booth ${c.booth}`, dayRangeWords(c.convention_starts_on, c.convention_ends_on), c.city] as const;
 
-/** "Download the booster club overview (PDF, 1 page)" (consultant 19). */
-export function pdfLabel(pdf: CampaignPage["pdf"]): string | null {
-  if (!pdf) return null;
+/** The overview's button: the same height as the call button, with its details on a small line (UI U9). */
+export const PDF_LABEL = "Download the booster club overview";
+/** "PDF, 1 page, 284 KB": the small line under the button, from the file's own data. */
+export function pdfDetails(pdf: NonNullable<CampaignPage["pdf"]>): string {
   const pages = pdf.pages ? `, ${pdf.pages} page${pdf.pages === 1 ? "" : "s"}` : "";
-  return `Download the booster club overview (PDF${pages})`;
+  return `PDF${pages}, ${sizeWords(pdf.bytes)}`;
 }
-/** "280 KB download" */
-export const sizeWords = (bytes: number) => (bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB download` : `${Math.max(1, Math.round(bytes / 1000))} KB download`);
+/** "284 KB", "1.2 MB" */
+export const sizeWords = (bytes: number) => (bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`);
 
 /** The PDF's fixed address: it redirects to a link that works for a minute. */
 export const pdfHref = (path: string) => `/${path}/booster-club-overview.pdf`;
@@ -266,6 +269,8 @@ export const PROGRAMS = [
 export const ROLES = [
   { value: "director", label: "Program director" },
   { value: "booster", label: "Booster lead" },
+  // Owner, built check (decision 13): teachers, assistants, and office staff who aren't a director or booster lead.
+  { value: "staff", label: "Other school staff" },
 ] as const;
 export const programLabel = (v: string) => PROGRAMS.find((p) => p.value === v)?.label ?? v;
 export const roleLabel = (v: string | null | undefined) => ROLES.find((r) => r.value === v)?.label ?? "—";
@@ -330,6 +335,9 @@ export function checkCampaignRequest(form: FormData): { request?: CampaignReques
   };
 }
 
+/** "Fix the 5 answers marked below": the form's one list of problems, at its top (Content F2, UI U3, built check). */
+export const fixWords = (n: number) => (n === 1 ? "Fix the answer marked below" : `Fix the ${n} answers marked below`);
+
 /** What the server action hands back to the form once the request is in. */
 export type CampaignSent = {
   email: string;
@@ -387,6 +395,9 @@ export function sameSchool<T extends WarnRequest>(r: WarnRequest, all: readonly 
       (r.program_role === "booster" || o.program_role === "booster" || o.programs.some((p) => r.programs.includes(p))),
   );
 }
+
+/** This email is on the account's team: "Already has an account" (UX F3, built check). */
+export const onTeam = (a: { emails: string[] }, email: string) => a.emails.some((e) => e.toLowerCase() === email.toLowerCase());
 
 /** Accounts that may be this person's: they're on its team, or its name or school cleans to the same school. */
 export function matchingAccounts<A extends { id: string; name: string; school: string | null; emails: string[] }>(

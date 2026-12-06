@@ -33,8 +33,8 @@ export const WIDTH = "max-w-7xl";
 export const NO_RENEW = `${PRICES_PER_ACCOUNT} ${RENEW_LINE}`;
 /** Passes are paid once, for one event. */
 export const PASS_NO_RENEW = `${PRICES_PER_ACCOUNT} A pass is paid once, for one event, and never renews.`;
-export const AFTER_PILOT_LINE = "Choose the package that fits the events you run. Volunteers, families, and visiting directors never pay.";
-export const PILOT_LINE = `Free for organizers through ${PILOT_END_LABEL}. After that, choose the package that fits the events you run. Volunteers, families, and visiting directors never pay.`;
+export const AFTER_PILOT_LINE = "Choose the package that fits the events you run. Volunteers, families, spectators, and visiting directors never pay.";
+export const PILOT_LINE = `Free for organizers through ${PILOT_END_LABEL}. After that, choose the package that fits the events you run. Volunteers, families, spectators, and visiting directors never pay.`;
 
 export const yearly = (cents: number) => `${dollars(cents)} a year`;
 

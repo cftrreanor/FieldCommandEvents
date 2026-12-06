@@ -18,6 +18,25 @@ declare global {
 }
 
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+/** The check is on in this build, so a send needs a token. */
+export const botCheckOn = Boolean(SITE_KEY);
+/** A form with `manualReset` dispatches this on itself after a real send, for a fresh pass. */
+export const BOT_CHECK_RESET = "bot-check-reset";
+
+/**
+ * Waits (up to `ms`) for the form's pass from the check, for a send nobody tapped (back online after a request that
+ * couldn't go). True once there's a token, or when the check is off.
+ */
+export async function waitForBotCheck(form: HTMLFormElement, ms = 15000): Promise<boolean> {
+  if (!SITE_KEY) return true;
+  const token = () => (form.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]')?.value ?? "") !== "";
+  const until = Date.now() + ms;
+  while (!token()) {
+    if (Date.now() > until) return false;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  return true;
+}
 const SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
 let loading: Promise<void> | null = null;
@@ -44,7 +63,7 @@ function loadTurnstile() {
  * ready, the server says to wait a moment and try again (BOT_CHECK_FAILED). `eager`: load straight away, for a
  * one-button step (the confirm step) where the first tap is the send.
  */
-export function BotCheck({ eager = false }: { eager?: boolean } = {}) {
+export function BotCheck({ eager = false, manualReset = false }: { eager?: boolean; manualReset?: boolean } = {}) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -66,19 +85,23 @@ export function BotCheck({ eager = false }: { eager?: boolean } = {}) {
     // A form with no wrapper (shouldn't happen): load straight away, as before.
     if (!form || eager) start();
     else for (const type of firstUse) form.addEventListener(type, start, { once: true });
-    // Each pass works once: after the form is sent, get a fresh one for the next try.
+    // Each pass works once: after the form is sent, get a fresh one for the next try. With `manualReset`, only when
+    // the form says it really sent (a send held back while offline keeps its pass: Engineer 5, TMEA built check).
+    const reset = () => setTimeout(() => id !== undefined && window.turnstile?.reset(id), 1000);
     const onSubmit = () => {
       start();
-      setTimeout(() => id !== undefined && window.turnstile?.reset(id), 1000);
+      if (!manualReset) reset();
     };
     form?.addEventListener("submit", onSubmit);
+    if (manualReset) form?.addEventListener(BOT_CHECK_RESET, reset);
     return () => {
       gone = true;
       for (const type of firstUse) form?.removeEventListener(type, start);
       form?.removeEventListener("submit", onSubmit);
+      form?.removeEventListener(BOT_CHECK_RESET, reset);
       if (id !== undefined) window.turnstile?.remove(id);
     };
-  }, [eager]);
+  }, [eager, manualReset]);
   if (!SITE_KEY) return null;
   return <div ref={ref} />;
 }

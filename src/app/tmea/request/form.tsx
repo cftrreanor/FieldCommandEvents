@@ -1,17 +1,21 @@
 "use client";
 
 // The offer page's request form, built for convention Wi-Fi (consultant's one change): what's typed is kept in this
-// tab until it's sent ("Start over" clears it), every answer is checked before sending, and sending, no connection,
-// couldn't send, and a double tap each have their own state. Sent shows what happens next, in honest words
-// ("in time for the offer", "if the offer applies"). Words from the review (Content F1, F4, F8, F9; UX 3, 4, 5, 14).
+// tab until it's sent ("Start over" clears it, after asking), every answer is checked before sending, and sending, no
+// connection, couldn't send, and a double tap each have their own state. A request that couldn't go is kept on this
+// device (localStorage, only the form's own answers) until it's sent or cleared, so closing the tab doesn't lose it
+// (UX F1, TMEA built check); back online, it sends itself once the bot check has a fresh pass (Engineer 5). Sent shows
+// what happens next, in honest words ("in time for the offer", "if the offer applies"). Words from the reviews
+// (Content F1, F4, F8, F9; UX 3, 4, 5, 14; built check Content F2, UX F1, F6, F11, UI U3, U13).
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode, type SyntheticEvent } from "react";
-import { BotCheck } from "@/components/bot-check";
+import { BOT_CHECK_RESET, BotCheck, waitForBotCheck } from "@/components/bot-check";
 import { pilotSource } from "@/components/site-metrics";
 import { Field, FieldError, Input } from "@/components/ui";
 import {
   checkCampaignRequest,
   dayWords,
+  fixWords,
   freeIncludes,
   licenseWords,
   longDayWords,
@@ -42,35 +46,55 @@ type OfferInfo = {
 type Phase = "form" | "sending" | "offline" | "failed" | "sent";
 
 const draftKey = (key: string) => `offer-draft:${key}`;
+/** A request that was sent while offline (or dropped on the way): kept on this device until it's sent. */
+const pendingKey = (key: string) => `offer-pending:${key}`;
+/** This tab already sent one: the day it was received. */
+const sentKey = (key: string) => `offer-sent:${key}`;
 const FIELDS = ["name", "email", "school", "phone", "role", "package"] as const;
+type Draft = Record<string, unknown>;
+
+
+function read(store: () => Storage, k: string): Draft | null {
+  try {
+    return JSON.parse(store().getItem(k) ?? "null") as Draft | null;
+  } catch {
+    return null;
+  }
+}
+function write(store: () => Storage, k: string, v: unknown) {
+  try {
+    if (v === null) store().removeItem(k);
+    else store().setItem(k, JSON.stringify(v));
+  } catch {
+    // Storage blocked: the form still works, it just isn't kept.
+  }
+}
+const local = () => window.localStorage;
+const tab = () => window.sessionStorage;
 
 function priceWords(p: Pkg) {
   if (p.price_year_cents == null) return "Ask us for a price";
   return `${yearWords(p.price_year_cents)}${p.price_month_cents != null ? ` or ${monthWords(p.price_month_cents)}` : ""}`;
 }
 
-/** What's typed, kept in this tab only (sessionStorage), never sent anywhere until the form is. */
-function saveDraft(form: HTMLFormElement, key: string, pending = false) {
-  try {
-    const d = new FormData(form);
-    const draft = {
-      ...Object.fromEntries(FIELDS.map((f) => [f, String(d.get(f) ?? "")])),
-      programs: d.getAll("programs").map(String),
-      hasAccount: d.get("hasAccount") === "1",
-      pending,
-    };
-    sessionStorage.setItem(draftKey(key), JSON.stringify(draft));
-  } catch {
-    // Storage blocked: the form still works, it just isn't kept.
-  }
+/** Only the form's own answers: never the bot check's pass or any other hidden field. */
+function answers(form: HTMLFormElement): Draft {
+  const d = new FormData(form);
+  return {
+    ...Object.fromEntries(FIELDS.map((f) => [f, String(d.get(f) ?? "")])),
+    programs: d.getAll("programs").map(String),
+    hasAccount: d.get("hasAccount") === "1",
+  };
 }
 
-function clearDraft(key: string) {
-  try {
-    sessionStorage.removeItem(draftKey(key));
-  } catch {
-    // Storage blocked: nothing to clear.
-  }
+/** What's typed, kept in this tab only (sessionStorage), never sent anywhere until the form is. */
+const saveDraft = (form: HTMLFormElement, key: string) => write(tab, draftKey(key), answers(form));
+/** A request that couldn't go yet: kept on this device (localStorage) until it's sent or cleared. */
+const savePending = (form: HTMLFormElement, key: string) => write(local, pendingKey(key), { ...answers(form), savedAt: Date.now() });
+
+function clearKept(key: string) {
+  write(tab, draftKey(key), null);
+  write(local, pendingKey(key), null);
 }
 
 export function CampaignRequestForm({
@@ -79,6 +103,7 @@ export function CampaignRequestForm({
   supportEmail,
   productName,
   action,
+  paused = false,
 }: {
   c: OfferInfo;
   /** From "Choose [package]" (or "not-sure"); null from the hero's button. */
@@ -86,9 +111,12 @@ export function CampaignRequestForm({
   supportEmail: string;
   productName: string;
   action: (formData: FormData) => Promise<CampaignResult>;
+  /** Live site without bot-check keys: show a calm note and send nothing (Engineer, TMEA built check). */
+  paused?: boolean;
 }) {
   const form = useRef<HTMLFormElement>(null);
   const touched = useRef<HTMLInputElement>(null);
+  const summary = useRef<HTMLDivElement>(null);
   const sendingNow = useRef(false);
   const [startedAt] = useState(() => Date.now());
   const [source, setSource] = useState("");
@@ -96,19 +124,28 @@ export function CampaignRequestForm({
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sent, setSent] = useState<CampaignSent | null>(null);
+  /** A request from an earlier visit that hasn't been sent yet (UX F1). */
+  const [resumed, setResumed] = useState(false);
+  /** This tab sent one already: the day it was received (UX F11). */
+  const [sentBefore, setSentBefore] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  /** Bumped to move focus to the list of problems once it's on screen. */
+  const [focusSummary, setFocusSummary] = useState(0);
   const pickedPkg = c.packages.find((p) => p.code === picked) ?? null;
+  const sendLabel = c.open ? "Request your free account" : "Request an account";
 
-  // Put back what was typed in this tab (a reload, or Back from another page). A package picked on the page wins.
+  // Put back what was typed: a request that hasn't been sent yet (kept on this device) wins, then this tab's answers.
+  // A package picked on the page wins over a typed one.
   useEffect(() => {
     const el = form.current;
-    if (!el) return;
-    let draft: Record<string, unknown> | null = null;
-    try {
-      draft = JSON.parse(sessionStorage.getItem(draftKey(c.key)) ?? "null");
-    } catch {
-      draft = null;
-    }
-    if (!draft) return;
+    const pending = read(local, pendingKey(c.key));
+    const done = read(tab, sentKey(c.key));
+    /* eslint-disable react-hooks/set-state-in-effect -- reading this device's storage once, after the page loads */
+    if (!pending && typeof done?.receivedOn === "string") setSentBefore(done.receivedOn);
+    if (pending) setResumed(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    const draft = pending ?? read(tab, draftKey(c.key));
+    if (!el || !draft) return;
     for (const f of ["name", "email", "school", "phone"] as const) {
       const input = el.elements.namedItem(f) as HTMLInputElement | null;
       if (input && typeof draft[f] === "string") input.value = draft[f] as string;
@@ -118,18 +155,33 @@ export function CampaignRequestForm({
     };
     if (Array.isArray(draft.programs)) check("programs", draft.programs as string[]);
     if (typeof draft.role === "string" && draft.role) check("role", [draft.role]);
-    if (!picked && typeof draft.package === "string" && draft.package) check("package", [draft.package]);
+    if ((pending || !picked) && typeof draft.package === "string" && draft.package) check("package", [draft.package]);
     const has = el.elements.namedItem("hasAccount") as HTMLInputElement | null;
     if (has) has.checked = Boolean(draft.hasAccount);
   }, [c.key, picked]);
 
-  // Back online with a request waiting: send it.
+  // Back online with a request waiting: send it, once the bot check has a fresh pass (Engineer 5).
   useEffect(() => {
     if (phase !== "offline") return;
-    const back = () => form.current?.requestSubmit();
+    let gone = false;
+    const back = async () => {
+      const el = form.current;
+      if (!el) return;
+      const ready = await waitForBotCheck(el);
+      if (gone) return;
+      if (ready) el.requestSubmit();
+      else setPhase("failed");
+    };
     window.addEventListener("online", back);
-    return () => window.removeEventListener("online", back);
+    return () => {
+      gone = true;
+      window.removeEventListener("online", back);
+    };
   }, [phase]);
+
+  useEffect(() => {
+    if (focusSummary) summary.current?.focus();
+  }, [focusSummary]);
 
   const markTouched = (e: SyntheticEvent) => {
     if (!e.nativeEvent.isTrusted) return;
@@ -139,11 +191,8 @@ export function CampaignRequestForm({
     }
   };
 
-  const focusFirstProblem = (fieldErrors: Record<string, string>) => {
-    const first = Object.keys(fieldErrors)[0];
-    const el = first ? form.current?.querySelector<HTMLElement>(`[name="${first}"]`) : null;
-    el?.focus();
-  };
+  /** A real send happened: the bot check's pass is used up, so get a fresh one. */
+  const passUsed = () => form.current?.dispatchEvent(new Event(BOT_CHECK_RESET));
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -152,15 +201,17 @@ export function CampaignRequestForm({
     const data = new FormData(el);
     const { fieldErrors } = checkCampaignRequest(data);
     setErrors(fieldErrors);
+    setConfirmClear(false);
     if (Object.keys(fieldErrors).length) {
-      const n = Object.keys(fieldErrors).length;
-      setError(n === 1 ? Object.values(fieldErrors)[0] : `Fix the ${n} answers marked below`);
+      // One list at the top of the form, which takes focus; each field keeps its own message (UI U3, Content F2).
+      setError(null);
       setPhase("form");
-      focusFirstProblem(fieldErrors);
+      setFocusSummary((n) => n + 1);
       return;
     }
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
-      saveDraft(el, c.key, true);
+      // Not sent: the bot check's pass is kept for the send that happens when the connection is back.
+      savePending(el, c.key);
       setError(null);
       setPhase("offline");
       return;
@@ -170,34 +221,42 @@ export function CampaignRequestForm({
     setPhase("sending");
     try {
       const res = await action(data);
+      passUsed();
       if (res.ok) {
-        clearDraft(c.key);
+        clearKept(c.key);
+        write(tab, sentKey(c.key), { receivedOn: res.sent.receivedOn });
+        setResumed(false);
         setSent(res.sent);
         setPhase("sent");
         return;
       }
       setErrors(res.fieldErrors ?? {});
-      setError(res.error);
       setPhase("form");
-      if (res.fieldErrors) focusFirstProblem(res.fieldErrors);
+      if (res.fieldErrors && Object.keys(res.fieldErrors).length) setFocusSummary((n) => n + 1);
+      else setError(res.error);
     } catch {
-      // The connection dropped on the way: what's typed is still here.
-      saveDraft(el, c.key, true);
+      // The connection dropped on the way: what's typed is kept on this device until it's sent.
+      passUsed();
+      savePending(el, c.key);
       setPhase(navigator.onLine === false ? "offline" : "failed");
     } finally {
       sendingNow.current = false;
     }
   }
 
+  // "Start over" clears what's kept in the tab and on the device (UX F1, F6).
   const startOver = () => {
-    clearDraft(c.key);
+    clearKept(c.key);
     form.current?.reset();
     setErrors({});
     setError(null);
+    setResumed(false);
+    setConfirmClear(false);
     setPhase("form");
   };
 
   if (phase === "sent" && sent) return <Sent c={c} sent={sent} supportEmail={supportEmail} />;
+  const nProblems = Object.keys(errors).length;
 
   const describe = (name: string) => (errors[name] ? { "aria-invalid": true, "aria-describedby": `offer-${name}-error` } : {});
   const problem = (name: string) => ({ error: errors[name], errorId: `offer-${name}-error` });
@@ -207,6 +266,26 @@ export function CampaignRequestForm({
   const chip =
     "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border bg-surface px-3 text-sm font-semibold has-[:checked]:border-brand has-[:checked]:bg-brand-soft";
 
+  if (paused) {
+    return (
+      <>
+        <p className="mb-4">
+          <Link href={`/${c.path}`} className={`${LINK} inline-flex min-h-11 items-center`}>
+            ← Back to the {c.shortName} page
+          </Link>
+        </p>
+        <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">{sendLabel}</h1>
+        <p className="mt-4 text-lg leading-7">
+          Requests are paused for a moment. Write to us at{" "}
+          <a href={`mailto:${supportEmail}`} className={LINK}>
+            {supportEmail}
+          </a>
+          .
+        </p>
+      </>
+    );
+  }
+
   return (
     <>
       <p className="mb-4">
@@ -215,8 +294,9 @@ export function CampaignRequestForm({
         </Link>
       </p>
       <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">{c.open ? "Request your free account" : "Request an account"}</h1>
+      {/* Phones only: on wider screens the package list is in view (UX F11). */}
       {pickedPkg && (
-        <p className="mt-3 flex flex-wrap items-center gap-x-2">
+        <p className="mt-3 flex flex-wrap items-center gap-x-2 sm:hidden">
           <span>
             You picked <strong className="font-semibold">{pickedPkg.name}</strong>
           </span>
@@ -242,7 +322,44 @@ export function CampaignRequestForm({
         </p>
       )}
 
-      <form ref={form} onSubmit={onSubmit} onInput={(e) => saveDraft(e.currentTarget, c.key)} noValidate className="mt-8 space-y-6">
+      {/* This tab sent one already: say so before offering a second (UX F11). */}
+      {sentBefore && (
+        <InfoNote className="mt-6 text-sm">
+          <p>
+            <strong className="font-semibold">Request sent on {dayWords(sentBefore)}.</strong>
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              write(tab, sentKey(c.key), null);
+              setSentBefore(null);
+            }}
+            className={`${LINK} mt-1 inline-flex min-h-11 items-center`}
+          >
+            Send another request
+          </button>
+        </InfoNote>
+      )}
+      {resumed && phase === "form" && (
+        <InfoNote className="mt-6 text-sm">
+          <strong className="font-semibold">Your request hasn&apos;t been sent yet.</strong> Check your answers and tap {sendLabel}.
+        </InfoNote>
+      )}
+
+      <form
+        ref={form}
+        onSubmit={onSubmit}
+        onInput={(e) => saveDraft(e.currentTarget, c.key)}
+        noValidate
+        hidden={Boolean(sentBefore)}
+        className="mt-8 space-y-6"
+      >
+        {/* The list of problems, at the top of the form, where focus goes (UI U3, Content F2). */}
+        {nProblems > 0 && phase === "form" && (
+          <div ref={summary} tabIndex={-1} role="alert" className="rounded-md border border-danger/40 bg-danger/5 px-3 py-2 text-sm font-semibold text-danger outline-none focus-visible:ring-2 focus-visible:ring-danger">
+            {fixWords(nProblems)}
+          </div>
+        )}
         <div className="space-y-6" onPointerDownCapture={markTouched} onKeyDownCapture={markTouched} onFocusCapture={markTouched}>
           <input type="hidden" name="startedAt" value={startedAt} />
           <input type="hidden" name="touched" ref={touched} defaultValue="" />
@@ -293,7 +410,7 @@ export function CampaignRequestForm({
 
           <fieldset aria-describedby={errors.role ? "offer-role-error" : undefined}>
             <legend className="text-sm font-semibold">Your role</legend>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
               {ROLES.map((r) => (
                 <label key={r.value} className={`${radio} items-center ${errors.role ? "border-danger" : "border-field-border"}`}>
                   <input type="radio" name="role" value={r.value} className="size-5 shrink-0 accent-[var(--brand)]" />
@@ -370,14 +487,14 @@ export function CampaignRequestForm({
             connection drops.
           </p>
 
-          <BotCheck />
+          <BotCheck manualReset eager={resumed} />
 
           {/* The form's own states, in words (consultant 3): one message at a time, read out as it changes. */}
           <div aria-live="polite">
             {phase === "offline" && (
               <InfoNote className="text-sm">
-                <strong className="font-semibold">No connection right now.</strong> Your request is saved on this device and will send when you&apos;re back
-                online.
+                <strong className="font-semibold">Not sent yet.</strong> Keep this page open, and it sends when you&apos;re back online. Or tap {sendLabel}{" "}
+                again when you have signal.
               </InfoNote>
             )}
             {phase === "failed" && (
@@ -385,20 +502,47 @@ export function CampaignRequestForm({
                 <strong className="font-semibold">Couldn&apos;t send.</strong> Your answers are saved on this device. Try again.
               </InfoNote>
             )}
-            {error && phase === "form" && (
+            {error && phase === "form" && nProblems === 0 && (
               <p role="alert" className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
                 {error}
               </p>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex flex-col gap-y-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
             <button type="submit" disabled={sending} aria-busy={sending} className={`${SEND} w-full sm:w-auto`}>
-              {sending ? "Sending…" : phase === "failed" ? "Try again" : c.open ? "Request your free account" : "Request an account"}
+              {sending ? "Sending…" : phase === "failed" ? "Try again" : sendLabel}
             </button>
-            <button type="button" onClick={startOver} className="inline-flex min-h-11 items-center text-sm font-semibold text-muted underline underline-offset-4 hover:text-foreground">
-              Start over
-            </button>
+            {/* "Start over" asks first, in place, so a stray tap never clears a whole form (UX F6). */}
+            {confirmClear ? (
+              <div role="group" aria-labelledby="offer-clear-q" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                <span id="offer-clear-q" className="font-semibold">
+                  Clear every answer?
+                </span>
+                <button type="button" onClick={startOver} className="inline-flex min-h-11 items-center font-semibold text-danger underline underline-offset-4">
+                  Clear answers
+                </button>
+                <span aria-hidden className="text-muted">
+                  ·
+                </span>
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => setConfirmClear(false)}
+                  className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4 dark:text-foreground"
+                >
+                  Keep them
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmClear(true)}
+                className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-muted underline underline-offset-4 hover:text-foreground"
+              >
+                Start over
+              </button>
+            )}
           </div>
         </div>
       </form>
@@ -422,7 +566,8 @@ function Sent({ c, sent, supportEmail }: { c: OfferInfo; sent: CampaignSent; sup
   const h1 = useRef<HTMLHeadingElement>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => h1.current?.focus(), []);
-  const email = <strong className="font-semibold [overflow-wrap:anywhere]">{sent.email}</strong>;
+  // The address on its own bold line, then where else to look (UI U13).
+  const email = <strong className="mt-1 block font-semibold [overflow-wrap:anywhere]">{sent.email}</strong>;
   const includes = freeIncludes(c.free);
   const freeName = c.free?.name ?? "Free";
   const copy = async () => {
@@ -448,12 +593,11 @@ function Sent({ c, sent, supportEmail }: { c: OfferInfo; sent: CampaignSent; sup
             </Step>
             <Step n={2}>
               {sent.saysHasAccount ? (
-                <>A real person reads your request and emails you within a day at {email} about your account.</>
+                <>A real person reads your request and emails you within a day about your account, at {email}</>
               ) : (
-                <>
-                  A real person replies within a day and emails your invitation to {email}. If you don&apos;t see it, check your spam folder.
-                </>
+                <>A real person replies within a day and emails your invitation to {email}</>
               )}
+              <span className="mt-1 block">If you don&apos;t see it, check your spam folder.</span>
             </Step>
             <Step n={3}>
               If the offer applies, {sent.packageName ?? "the package you choose"} is free through {dayWords(sent.freeThrough)}. After that, your account
@@ -465,9 +609,12 @@ function Sent({ c, sent, supportEmail }: { c: OfferInfo; sent: CampaignSent; sup
           <ol className="mt-3 space-y-4 leading-7">
             <Step n={1}>
               We received your request on <strong className="font-semibold">{longDayWords(sent.receivedOn)}</strong>, after the {c.shortName} offer ended on{" "}
-              {dayWords(c.offerEndsOn)}, so the free period doesn&apos;t apply.
+              {dayWords(c.offerEndsOn)}, so the free period doesn&apos;t apply. We&apos;ve emailed you a copy.
             </Step>
-            <Step n={2}>A real person reads your request and emails you within a day at {email} to help you get set up and choose a package.</Step>
+            <Step n={2}>
+              A real person reads your request and emails you within a day to help you get set up and choose a package, at {email}
+              <span className="mt-1 block">If you don&apos;t see it, check your spam folder.</span>
+            </Step>
           </ol>
         )}
         {sent.inTime && (
@@ -499,7 +646,7 @@ function Sent({ c, sent, supportEmail }: { c: OfferInfo; sent: CampaignSent; sup
           </button>
         )}
       </div>
-      {sent.inTime && <p className="mt-2 text-sm text-muted">Send this page to your booster club or director.</p>}
+      {sent.inTime && <p className="mt-2 text-sm text-muted">Send the offer to your director or booster club</p>}
     </div>
   );
 }

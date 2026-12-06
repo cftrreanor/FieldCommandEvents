@@ -203,7 +203,7 @@ export async function TeamRoles({
       <Link href="/dashboard/team" className="font-medium text-brand underline-offset-4 hover:underline">
         My team
       </Link>
-      , or move to a plan with more licenses on the{" "}
+      , or move to a package with more licenses on the{" "}
       <Link href="/dashboard/account" className="font-medium text-brand underline-offset-4 hover:underline">
         Account page
       </Link>
@@ -597,12 +597,12 @@ export async function TeamRoles({
                   {!copied.team.coordinators_included && notEmailed.length > 0 && (
                     <div className="rounded-md border border-brand/25 bg-brand-soft px-3 py-2 text-sm leading-6">
                       <p>
-                        <span className="font-semibold">Your plan doesn&apos;t include Volunteer Leads and {lead.many},</span> so{" "}
+                        <span className="font-semibold">Your package doesn&apos;t include Volunteer Leads and {lead.many},</span> so{" "}
                         {notEmailed.length === 1 ? "this person can't" : `these ${notEmailed.length} can't`} be invited. Everything else came over, and the
                         jobs work without a {lead.one}.
                       </p>
                       <Link href="/dashboard/account" className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4">
-                        See your plan
+                        See your package
                       </Link>
                     </div>
                   )}

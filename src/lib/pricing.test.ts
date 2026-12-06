@@ -242,12 +242,12 @@ test("checkPricingRequest checks every answer at once", () => {
 });
 
 test("passTeamLine says what a pass doesn't change, from the package data", () => {
-  assert.equal(passTeamLine(free, page.packages), "Your licenses stay at 2. Volunteer Leads need Volunteer Command or above.");
-  assert.equal(passTeamLine(volunteer, page.packages), "Your licenses stay at 5.");
+  assert.equal(passTeamLine(free, page.packages), "A pass keeps your package's licenses: 2 on Free, so you and one helper. Volunteer Leads need Volunteer Command or above.");
+  assert.equal(passTeamLine(volunteer, page.packages), "A pass keeps your package's licenses: 5 on Volunteer Command.");
   assert.equal(passTeamLine(event, page.packages), null, "nothing to say: any size, with Volunteer Leads");
   assert.equal(passTeamLine({ max_team: null, event_staff: false }, page.packages), "Volunteer Leads need Volunteer Command or above.");
   const cheapLeads = pkg({ code: "leads", name: "Leads Only", event_staff: true, price_year_cents: 3000 });
-  assert.equal(passTeamLine(free, [cheapLeads, schedule]), "Your licenses stay at 2. Volunteer Leads need Leads Only.", "no \"or above\" when a dearer package lacks them");
+  assert.equal(passTeamLine(free, [cheapLeads, schedule]), "A pass keeps your package's licenses: 2 on Free, so you and one helper. Volunteer Leads need Leads Only.", "no \"or above\" when a dearer package lacks them");
 });
 
 test("the website's cost line and pass lines come from the page's data", () => {

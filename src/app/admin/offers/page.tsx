@@ -29,8 +29,8 @@ export default async function OffersPage() {
   );
   return (
     <div>
-      <PageHeader title="Sign-up offers" sub="A page with an offer, its dates, and the requests that came from it. Each one is set up by a database update; everything after that is set here." />
-      <Table>
+      <PageHeader title="Sign-up offers" sub="A page with an offer, its dates, and the requests that came from it. We add each new offer for you. After that, you change everything here." />
+      <Table stack>
         <thead>
           <tr>
             <Th>Offer</Th>
@@ -52,11 +52,11 @@ export default async function OffersPage() {
                   </Link>{" "}
                   <Tag tone={m === "after" ? "neutral" : "success"}>{STATUS[m]}</Tag>
                 </Td>
-                <Td>/{c.page_path}</Td>
-                <Td>{dayWords(c.offer_ends_on)}, 11:59 PM Central</Td>
-                <Td>{dayWords(c.free_through)}</Td>
-                <Td>{dayRangeWords(c.convention_starts_on, c.convention_ends_on)}</Td>
-                <Td>
+                <Td label="Page">/{c.page_path}</Td>
+                <Td label="Requests count through">{dayWords(c.offer_ends_on)}, 11:59 PM Central</Td>
+                <Td label="Free through">{dayWords(c.free_through)}</Td>
+                <Td label="Convention">{dayRangeWords(c.convention_starts_on, c.convention_ends_on)}</Td>
+                <Td label="Requests">
                   {counts[i].all} · {counts[i].waiting} waiting
                 </Td>
               </Tr>

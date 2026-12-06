@@ -17,11 +17,11 @@ import {
   offerOpen,
   offerWords,
   pdfHref,
-  pdfLabel,
+  PDF_LABEL,
+  pdfDetails,
   PRICES_PER_ACCOUNT,
   RENEW_LINE,
   seeUsShows,
-  sizeWords,
   yearlySavingLine,
   type CampaignPage,
 } from "@/lib/campaign";
@@ -76,7 +76,7 @@ export function OfferView({ c, today, banner }: { c: CampaignPage; today: string
               )}
               <h1 className="mt-3 max-w-3xl text-4xl font-medium leading-[0.98] text-balance sm:mt-5 sm:text-6xl">Events without the clipboards</h1>
               <p className="mt-4 max-w-2xl text-lg leading-7 text-on-dark-mute sm:mt-6 sm:leading-8">
-                Volunteer sign-ups, band contests, and festivals for fine arts programs and booster clubs. Volunteers and families never need an account
+                Volunteer sign-ups, band contests, and festivals for fine arts programs and booster clubs. Volunteers and families never need an account.
               </p>
             </div>
 
@@ -194,8 +194,8 @@ export function OfferView({ c, today, banner }: { c: CampaignPage; today: string
                   : c.pdf
                     ? "Take the overview to your booster club."
                     : null}
-              {callAndPdf ? " " : ""}
-              Or write to us at {EMAIL}, and a real person replies within a day.
+              {/* "Or" only after a call or overview sentence (Content F1). */}
+              {callAndPdf ? " Or write" : "Write"} to us at {EMAIL}, and a real person replies within a day.
             </p>
             {callAndPdf && (
               <div className="mt-6 grid max-w-3xl gap-4 sm:grid-cols-2">
@@ -215,9 +215,9 @@ export function OfferView({ c, today, banner }: { c: CampaignPage; today: string
                   <div>
                     <a href={pdfHref(c.page_path)} className={`${BTN_OUTLINE} w-full gap-2`}>
                       <DownloadIcon />
-                      {pdfLabel(c.pdf)}
+                      {PDF_LABEL}
                     </a>
-                    <p className="mt-1.5 text-sm text-muted tabular-nums">{sizeWords(c.pdf.bytes)}</p>
+                    <p className="mt-1.5 text-sm text-muted tabular-nums">{pdfDetails(c.pdf)}</p>
                   </div>
                 )}
               </div>

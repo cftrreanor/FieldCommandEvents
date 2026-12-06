@@ -1,9 +1,10 @@
-// One package on the offer page: name, Best for, yearly then monthly price, what yearly saves, licenses, what it
-// includes, and one outlined button. The same parts and words as the /pricing cards (L5, L15), from campaign_page().
+// One package on the offer page: the card top shared with /pricing (name, prices, what yearly saves, the kinds row,
+// Best for), what it includes with its licenses, and one outlined button (L5, L15, UI U4), from campaign_page().
 import { LineIcon } from "@/components/line-icon";
+import { PackageBestFor, PackageCardTop } from "@/components/package-card-top";
 import { Badge } from "@/components/ui";
-import { licenseWords, monthWords, saveWords, yearWords, type CampaignPackage } from "@/lib/campaign";
-import { bestFor, cardContents, FEATURE_HINTS, WEBSITE_KINDS } from "@/lib/pricing";
+import { licenseWords, type CampaignPackage } from "@/lib/campaign";
+import { cardContents, FEATURE_HINTS, WEBSITE_KINDS } from "@/lib/pricing";
 import { BTN_OUTLINE, CheckIcon } from "./parts";
 
 const icon = (t: string) => WEBSITE_KINDS.find((k) => k.value === t)?.icon ?? "sparkle";
@@ -23,7 +24,6 @@ function Line({ title, hint }: { title: string; hint?: string | null }) {
 export function OfferPackageCard({ t, before, button }: { t: CampaignPackage; before: CampaignPackage | null; button: { href: string; label: string } }) {
   const c = cardContents(t, before);
   const f = c.features;
-  const saving = saveWords(t);
   const kinds = c.plusOf ? c.plus.kinds : f.kinds;
   type L = { title: string; hint: string };
   const lines = (
@@ -44,47 +44,14 @@ export function OfferPackageCard({ t, before, button }: { t: CampaignPackage; be
       {/* 1. Recommended, on a row of its own (no space kept when it isn't). */}
       <div className={t.recommended ? "pb-3" : ""}>{t.recommended && <Badge tone="info">Recommended</Badge>}</div>
 
-      {/* 2. Name, Best for, and the prices. */}
-      <div>
-        <h3 className="text-xl font-semibold">{t.name}</h3>
-        <p className="mt-1 text-sm leading-6">
-          <span className="font-semibold">Best for: </span>
-          {bestFor(t).text}
-        </p>
-        {t.price_year_cents != null ? (
-          <>
-            <p className="mt-3 text-3xl font-medium tracking-tight tabular-nums">{yearWords(t.price_year_cents)}</p>
-            {t.price_month_cents != null && <p className="mt-0.5 text-muted tabular-nums">or {monthWords(t.price_month_cents)}</p>}
-          </>
-        ) : (
-          <>
-            <p className="mt-3 text-3xl font-medium tracking-tight">Ask us</p>
-            <p className="mt-0.5 text-muted">We&apos;ll send a price for your events</p>
-          </>
-        )}
-        {saving && (
-          <p className="mt-2">
-            <Badge tone="success">
-              {saving}
-              <span className="sr-only"> by paying yearly</span>
-            </Badge>
-          </p>
-        )}
-      </div>
-
-      {/* 3. Licenses. */}
-      <div className="mt-4 border-t border-border pt-4">
-        <p className="font-semibold tabular-nums">{licenseWords(t.max_team)}</p>
-      </div>
+      {/* 2. Name, prices, and the kinds row; 3. Best for: one card with /pricing (UI U4). */}
+      <PackageCardTop p={t} />
+      <PackageBestFor p={t} />
 
       {/* 4. Includes: "Everything in X, plus" only when it's true and something is added. */}
       <div className="mt-4 border-t border-border pt-4">
         <h4 className="text-sm font-semibold tracking-wide text-muted uppercase">Includes</h4>
-        {c.plusOf ? (
-          <p className="mt-2 font-semibold">Everything in {c.plusOf}, plus</p>
-        ) : (
-          <p className="mt-2 text-sm font-semibold">{f.allKinds ? "Every kind of event" : `${f.kinds.length} of ${WEBSITE_KINDS.length} kinds of event`}</p>
-        )}
+        {c.plusOf && <p className="mt-2 font-semibold">Everything in {c.plusOf}, plus</p>}
         {kinds.length > 0 && (
           <ul className="mt-2 space-y-1.5 leading-6">
             {kinds.map((k) => (
@@ -98,8 +65,8 @@ export function OfferPackageCard({ t, before, button }: { t: CampaignPackage; be
             ))}
           </ul>
         )}
-        {c.plusOf && c.plus.team && (
-          <ul className="mt-2 space-y-2 text-sm leading-6">
+        {(!c.plusOf || c.plus.team) && (
+          <ul className="mt-3 space-y-2 text-sm leading-6">
             <Line title={licenseWords(t.max_team)} />
           </ul>
         )}

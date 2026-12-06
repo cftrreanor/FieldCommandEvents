@@ -588,7 +588,7 @@ export function SponsorWindow({
             <input type="checkbox" role="switch" checked={show} onChange={(e) => setShow(e.target.checked)} className="peer sr-only" />
             <span
               aria-hidden
-              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 peer-focus-visible:ring-[3px] peer-focus-visible:ring-brand/40 ${show ? "border-brand bg-brand" : "border-field-border bg-background"}`}
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 peer-focus-visible:ring-[3px] peer-focus-visible:ring-brand ${show ? "border-brand bg-brand" : "border-field-border bg-background"}`}
             >
               <span className={`absolute size-4 rounded-full ${show ? "left-[22px] bg-brand-foreground" : "left-[3px] bg-field-border"}`} />
             </span>

@@ -91,7 +91,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
               type="search"
               placeholder={`Search accounts, people, ${requestWord(pilotOver()).toLowerCase()}s…`}
               aria-label="Search the admin"
-              className="h-8 w-full max-w-md rounded-sm border border-border bg-background px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
+              className="h-8 w-full max-w-md rounded-sm border border-border bg-background px-3 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand focus:ring-offset-1 focus:ring-offset-background"
             />
           </form>
           <Link href="/dashboard" className="text-sm text-muted hover:text-foreground lg:hidden">

@@ -14,12 +14,13 @@ import {
 } from "@/lib/campaign";
 import { loadCampaigns } from "@/lib/campaign-server";
 import { getOrigin } from "@/lib/data";
+import { SITE_URL } from "@/lib/site-url";
 import { isOfferedPackage, loadTiers, tierNames } from "@/lib/package-names";
 import { missing } from "@/lib/schema-check";
 import { pricingPageLive } from "@/lib/site-pricing";
 import { BOOTH_SOURCE } from "@/lib/site-metrics";
 import { createAdminClient } from "@/lib/supabase/server";
-import { Facts, PageHeader, Panel, RecordLink, secondarySmall, Tag } from "../../kit";
+import { Facts, PageHeader, Panel, secondarySmall, Tag } from "../../kit";
 import { saveCampaign } from "../actions";
 import { CampaignPdf, CampaignSettingsForm, QrBlock } from "./settings-form";
 
@@ -85,7 +86,9 @@ export default async function OfferPage({ params }: PageProps<"/admin/offers/[ke
     .filter((t) => (isOfferedPackage(t) && t.event_types.length > 0) || c.packages.includes(t.code))
     .filter((t) => t.kind === "package" && t.code !== "free" && t.code !== "free_teacher")
     .map((t) => ({ code: t.code, name: t.name, shown: isOfferedPackage(t) }));
-  const boothUrl = `${origin}${path}?source=booth`;
+  // Always the live site's address, so a QR code printed from a test copy still works at the booth (consultant C7).
+  const boothUrl = `${SITE_URL}${path}?source=booth`;
+  const liveSite = process.env.VERCEL_ENV === "production" || origin === SITE_URL;
   const qr = await QRCode.toDataURL(boothUrl, { margin: 2, width: 1024 }).catch(() => null);
   const open = offerOpen(c, today);
   const m = momentOf(c, today);
@@ -194,14 +197,20 @@ export default async function OfferPage({ params }: PageProps<"/admin/offers/[ke
               ]}
             />
             <p className="mt-2 text-sm">
-              <RecordLink href={`/admin/pipeline?campaign=${encodeURIComponent(c.key)}`}>See them in the pipeline</RecordLink>
+              {/* A standard brand link: it's an action, not a record's name (UI U7). */}
+              <Link
+                href={`/admin/pipeline?campaign=${encodeURIComponent(c.key)}`}
+                className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4 dark:text-foreground"
+              >
+                See them in the pipeline
+              </Link>
             </p>
             <p className="mt-1 text-xs text-muted">
               Convention {dayRangeWords(c.convention_starts_on, c.convention_ends_on)}, {c.city}. Visits are counted for people who aren&apos;t signed in.
             </p>
           </Panel>
           <Panel title="Booth QR code">
-            <QrBlock url={boothUrl} qr={qr} fileName={`${c.page_path}-booth-qr.png`} />
+            <QrBlock url={boothUrl} qr={liveSite ? qr : null} fileName={`${c.page_path}-booth-qr.png`} testCopy={!liveSite} />
           </Panel>
           <Panel title="Change log">
             {log.length ? (

@@ -82,10 +82,12 @@ test("dates in words", () => {
 });
 
 test("the offer's words say what Free includes, from Free's data", () => {
-  assert.equal(freeIncludes(c.free), "conferences, one at a time, with 2 licenses");
+  assert.equal(freeIncludes(c.free), "parent-teacher conferences, one at a time, with 2 licenses");
   const w = offerWords(c);
   assert.equal(w.offer, "Request your account by February 20, 2027, and use your package free through July 31, 2027.");
-  assert.match(w.conditions, /After July 31, 2027, you move to the Free package, which includes conferences, one at a time, with 2 licenses, unless you choose a package/);
+  assert.match(w.packagesIntro, /or move to the Free package, which includes parent-teacher conferences, one at a time, with 2 licenses\.$/);
+  assert.doesNotMatch(w.conditions, /Free package/, "the hero's fine print stays short (Content F7)");
+  assert.equal(w.existing, "Already have an account? Ask anyway, and it's free through July 31, 2027 too.");
   assert.doesNotMatch(Object.values(w).join(" "), /!/, "no exclamation points");
 });
 

@@ -14,7 +14,9 @@ export type BoardCard = {
   inStage: string;
   followUp: { date: string; due: boolean } | null;
   accountId: string | null;
-  /** A request from a sign-up offer: its label, package, and warnings. */
+  /** A request from a sign-up offer: "TMEA 2027 · Band and choir · Event Command", in quiet text (UI U11). */
+  offerLine?: string | null;
+  /** Its warnings, the only badges on a card. */
   tags?: { label: string; tone: "brand" | "neutral" | "warning" }[];
   /** "Sent Feb 11, in time for the offer". */
   sent?: string | null;
@@ -105,6 +107,7 @@ export function PipelineBoard({
                     </Link>
                     {c.organization && c.organization !== c.name && <p className="text-xs">{c.organization}</p>}
                     {(c.when || c.size) && <p className="mt-1 text-xs text-muted">{[c.when, c.size].filter(Boolean).join(" · ")}</p>}
+                    {c.offerLine && <p className="mt-1 text-xs text-muted [overflow-wrap:anywhere]">{c.offerLine}</p>}
                     {c.tags && c.tags.length > 0 && (
                       <ul className="mt-1.5 flex flex-wrap gap-1">
                         {c.tags.map((t) => (

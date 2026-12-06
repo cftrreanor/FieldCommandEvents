@@ -35,7 +35,7 @@ const spotLine = (spots: { max: number | null; used: number } | null) =>
   !spots
     ? "It uses one of the account's licenses as soon as it's sent"
     : spots.max === null
-      ? "Your plan has no limit on licenses"
+      ? "Your package has no limit on licenses"
       : `It uses 1 of your ${spots.max} licenses as soon as it's sent (${spots.used} in use now)`;
 
 const ROLE: Record<StaffRole | "co_host", string> = { volunteer_director: "Volunteer Lead", section_lead: "Coordinator", co_host: "Co-host" };
@@ -47,7 +47,7 @@ const LINK = "font-medium text-brand underline underline-offset-4";
 /** The next step for a plan limit: the plan that has it, where to see your plan, and our address as text. */
 const PLAN_LINK = (
   <Link href="/dashboard/account#plan" className={LINK}>
-    See your plan on the Account page
+    See your package on the Account page
   </Link>
 );
 const writeUs = (
@@ -146,7 +146,7 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
   const { org, spots, isAccountHost } = view;
   const full = spots.max !== null && spots.used >= spots.max;
   const invitations = spots.invited ? ` and ${plural(spots.invited, "open invitation", "open invitations")}` : "";
-  const fullWords = `Your ${spots.plan ?? ""} plan includes ${spots.max} licenses, and an invitation uses one as soon as it's sent. Remove someone or cancel an invitation to free a license`;
+  const fullWords = `Your ${spots.plan ?? ""} package includes ${spots.max} licenses, and an invitation uses one as soon as it's sent. Remove someone or cancel an invitation to free a license`;
   const justYou = view.hosts.length === 1 && !view.coHostInvites.length && !view.people.length && !view.eventInvites.length;
   const canAddStaff = spots.eventStaff && !full;
   const accountHostName = view.accountHost ? personName(view.accountHost.profile) : "the Account Host";
@@ -166,7 +166,7 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
             </>
           ) : (
             <>
-              {plural(spots.used, "license", "licenses")} in use, counting you{invitations}. Your {spots.plan} plan has no limit on licenses.
+              {plural(spots.used, "license", "licenses")} in use, counting you{invitations}. Your {spots.plan} package has no limit on licenses.
             </>
           )}
         </p>
@@ -175,7 +175,7 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
             <strong className="font-semibold">Your team is full.</strong> {fullWords}
             {spots.bigger ? (
               <>
-                , or move to {spots.bigger} for more licenses. {PLAN_LINK}, or {writeUs} to change plans.
+                , or move to {spots.bigger} for more licenses. {PLAN_LINK}, or {writeUs} to change packages.
               </>
             ) : (
               <>, or {writeUs} about a bigger team.</>
@@ -440,7 +440,7 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
                         action={inviteAgain.bind(null, org.id, p.profile.email, last.role === "co_host" ? "volunteer_director" : last.role)}
                       />
                     ) : (
-                      <p className="text-sm text-muted">{spots.eventStaff ? "Free a license to invite again" : "Not on your plan"}</p>
+                      <p className="text-sm text-muted">{spots.eventStaff ? "Free a license to invite again" : "Not in your package"}</p>
                     )
                   }
                 >
@@ -462,7 +462,7 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
           r.role === "co_host" && !isAccountHost
             ? "Only the Account Host invites co-hosts"
             : r.role !== "co_host" && !spots.eventStaff
-              ? "Not on your plan"
+              ? "Not in your package"
               : full
                 ? "Free a license to invite again"
                 : null
@@ -517,11 +517,11 @@ function AddStaffLinks({ view, canAdd }: { view: HostView; canAdd: boolean }) {
   if (!view.spots.eventStaff) {
     return (
       <p className="text-sm leading-6">
-        Your {view.spots.plan} plan doesn&apos;t include Volunteer Leads, who run volunteers for one event, or Coordinators, who lead one job on
+        Your {view.spots.plan} package doesn&apos;t include Volunteer Leads, who run volunteers for one event, or Coordinators, who lead one job on
         the day.{" "}
         {view.spots.withStaff ? (
           <>
-            {view.spots.withStaff} includes them. {PLAN_LINK}, or {writeUs} to change plans.
+            {view.spots.withStaff} includes them. {PLAN_LINK}, or {writeUs} to change packages.
           </>
         ) : (
           <>To add them, {writeUs}.</>

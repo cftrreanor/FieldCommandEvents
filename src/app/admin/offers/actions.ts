@@ -36,7 +36,7 @@ export async function saveCampaign(key: string, path: string, _prev: ActionState
   const link = get("callLink");
   if (link && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(link)) fieldErrors.callLink = "Start the link with https://";
   const packages = formData.getAll("packages").map(String);
-  if (!packages.length) fieldErrors.packages = "Tick at least one package";
+  if (!packages.length) fieldErrors.packages = "Choose at least one package";
   if (Object.keys(fieldErrors).length) return fieldErrorState(fieldErrors);
 
   const { error } = await (await createClient()).rpc("admin_save_campaign", {

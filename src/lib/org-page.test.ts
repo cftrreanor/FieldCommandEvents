@@ -51,17 +51,17 @@ test("when: today starts with the time; several days say shifts each day", () =>
 });
 
 test("more ways: three events, soonest first, one each", () => {
-  const ways = pickMoreWays([ev({ slug: "a" }), ev({ slug: "b" }), ev({ slug: "c" }), ev({ slug: "d" })], [help("h", "2026-11-27")]);
+  const ways = pickMoreWays([ev({ slug: "a" }), ev({ slug: "b" }), ev({ slug: "c" }), ev({ slug: "d" })], [help("h", "2026-11-27")], { now: NOW });
   assert.deepEqual(ways.map((w) => (w.type === "event" ? w.event.slug : w.help.id)), ["a", "b", "c"]);
 });
 
 test("more ways: a spare slot takes the Help anytime item ending soonest", () => {
-  const ways = pickMoreWays([ev({ slug: "a" })], [help("later", "2027-01-01"), help("soon", "2026-11-27")]);
+  const ways = pickMoreWays([ev({ slug: "a" })], [help("later", "2027-01-01"), help("soon", "2026-11-27")], { now: NOW });
   assert.deepEqual(ways.map((w) => (w.type === "event" ? w.event.slug : w.help.id)), ["a", "soon"]);
 });
 
 test("more ways: when everything here is full, Help anytime gets the last slot", () => {
-  const ways = pickMoreWays([ev({ slug: "a" }), ev({ slug: "b" }), ev({ slug: "c" })], [help("h", "2026-11-27")], { hereIsFull: true });
+  const ways = pickMoreWays([ev({ slug: "a" }), ev({ slug: "b" }), ev({ slug: "c" })], [help("h", "2026-11-27")], { hereIsFull: true, now: NOW });
   assert.deepEqual(ways.map((w) => (w.type === "event" ? w.event.slug : w.help.id)), ["a", "b", "h"]);
 });
 

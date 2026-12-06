@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { brand } from "@/lib/brand";
+import { botCheckMissingLive } from "@/lib/bot-check";
 import { loadCampaignPage, NOT_SURE, offerOpen } from "@/lib/campaign";
 import { missing } from "@/lib/schema-check";
 import { createAnonClient } from "@/lib/site-pricing";
@@ -52,6 +53,7 @@ export default async function OfferRequestPage({ searchParams }: { searchParams:
             supportEmail={brand.supportEmail}
             productName={brand.name}
             action={submitCampaignRequest.bind(null, c.key)}
+            paused={botCheckMissingLive()}
           />
         </div>
       </main>

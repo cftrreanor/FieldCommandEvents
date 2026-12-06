@@ -4,20 +4,32 @@ import { BANNER_COLUMNS, type BannerAudience, type HostFilter, type SiteBanner }
 import { isSchemaError } from "@/lib/schema-check";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 
-type HostOrg = { subscription_status: string; free_until: string | null; default_timezone: string; account_kind?: string };
+type HostOrg = {
+  subscription_status: string;
+  free_until: string | null;
+  default_timezone: string;
+  account_kind?: string;
+  /** From a sign-up offer (TMEA 2027): its free period is the offer's, not the pilot's. Missing before that update. */
+  campaign?: string | null;
+};
 
-/** Does a host's organization match a banner's host filter? */
+/**
+ * Does a host's organization match a banner's host filter? "On a pilot" and "Free period ending" mean the pilot's
+ * free period: an account from a sign-up offer has its own words and reminder, so it's left out (Engineer 3, TMEA
+ * built check).
+ */
 export function hostMatches(filter: HostFilter, org: HostOrg) {
   switch (filter) {
     case "all":
       return true;
     case "pilot":
-      return org.subscription_status === "comped";
+      return org.subscription_status === "comped" && !org.campaign;
     case "trial":
       return org.subscription_status === "trialing";
     case "paid":
       return org.subscription_status === "active" || org.subscription_status === "past_due";
     case "free_ending": {
+      if (org.campaign) return false;
       const f = freeStatus(org);
       return Boolean(f && (f.ended || f.soon));
     }
@@ -31,8 +43,14 @@ export function hostMatches(filter: HostFilter, org: HostOrg) {
 /** Which groups a signed-in person belongs to, and their organizations (for host filters). */
 async function rolesOf(userId: string) {
   const admin = createAdminClient();
+  const orgColumns = "subscription_status, free_until, default_timezone, account_kind";
+  const loadOrgs = async () => {
+    const res = await admin.from("organization_members").select(`organizations(${orgColumns}, campaign)`).eq("user_id", userId);
+    // Before the sign-up offers update: without the campaign.
+    return isSchemaError(res.error) ? admin.from("organization_members").select(`organizations(${orgColumns})`).eq("user_id", userId) : res;
+  };
   const [{ data: orgs }, { count: bands }, { count: staff }] = await Promise.all([
-    admin.from("organization_members").select("organizations(subscription_status, free_until, default_timezone, account_kind)").eq("user_id", userId),
+    loadOrgs(),
     admin.from("bands").select("id", { count: "exact", head: true }).eq("director_user_id", userId),
     admin.from("event_staff").select("user_id", { count: "exact", head: true }).eq("user_id", userId),
   ]);

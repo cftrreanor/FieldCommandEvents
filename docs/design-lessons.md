@@ -53,7 +53,9 @@ itself, not only the bar. Save one field at a time, so two co-hosts don't undo e
   edits, offline, typed shifts), band contest v1 and v2 (Next up leaves with a failed save), band
   PR 1 built (failed field's red border hidden by the focus ring; "Please try again. Retry"; errors
   shown mid-typing; leaving the box added half-typed text), start from a previous contest (filling
-  in from another contest replaced typed times and venue without asking; now asks, naming each field).
+  in from another contest replaced typed times and venue without asking; now asks, naming each field), /tmea
+  built check 2026-12-06 (a request waiting for signal was lost when the tab closed, severity 3; now kept on the
+  device until sent, and re-sent only after a fresh bot check).
 - **Sharper rules:** the failed box stays red *while it has focus* (`aria-invalid` plus an
   important border). Offer Retry only when trying again can work (a dropped connection), and name
   the connection. Check a value's format before saving; say what's wrong when the person leaves the
@@ -352,6 +354,26 @@ transitions to finish, or a filled form's main button is captured mid-fade and r
 - **Seen in:** volunteer sign-up round 3, 2026-12-01 ("Only my child or children" grayed out with its reason
   inside, 2 of 5; "Back to review" before any review, 2 of 5; primary buttons captured mid-transition, 3 of 5).
 
+## L34. Focus you can see, and a problem list people land on
+Keyboard focus is a solid 2px brand ring with an offset (at least 3:1 against what's around it), on every input,
+admin ones included; a field with a problem turns its border and ring to the danger color. When a form refuses a
+send, the list of problems sits at the top of the form, takes focus, and says "Fix the N answers marked below",
+while each field keeps its own message.
+- **Why:** a faint ring loses keyboard users, and a summary under the button (or one that says "above" while
+  sitting below) is read last or not at all.
+- **Seen in:** /tmea built check 2026-12-06: the input ring at 1.6:1 (consultant, UI Designer), and "Fix the 5
+  answers marked above" under the button (4 of 5 reviewers).
+- **Check:** Tab through each form in light and dark; send it empty and see where focus lands.
+
+## L35. An account sees what it's on now
+When a free period, trial, or plan ends, every screen names the package the account is on now ("Your package: Free")
+and lists that package's contents and limits from its own data; what ended is one quiet line, said once, with no red
+or amber. Offer accounts get the offer's words, never the pilot's, on banners and admin badges too.
+- **Why:** a page that still lists the old package's features after it ended promises what the account can't do.
+- **Seen in:** /tmea built check 2026-12-06 (the August account page listed Event Command, 4 of 5 reviewers,
+  severity 3; pilot banners and "Pilot (free)" on TMEA accounts).
+- **Check:** move an account's free-through date into the past and read the dashboard, Account page, and admin row.
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails
@@ -386,6 +408,8 @@ before the panel sees it.
 - [ ] **L29** Each list once, where it's acted on; one error per problem; no green above a blocker
 - [ ] **L30** Every blocker links to a visible, editable box, counted under its own page
 - [ ] **L28** A printable record says when it's still changing, and is final only when the app says so
+- [ ] **L34** Focus ring solid and offset everywhere; a refused form's problem list is at the top and takes focus
+- [ ] **L35** After anything ends, the account sees the package it's on now, once, calmly, in the offer's own words
 - [ ] **L25** Every screenshot matches its words, is seen as its people see it, and is cropped on white space
 - [ ] `npm run lint` passes (includes the automatic checks)
 

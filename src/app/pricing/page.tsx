@@ -13,7 +13,7 @@ export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "Packages and Prices",
-  description: `${brand.name} packages and prices for schools, clubs, and community groups. Volunteers, families, and visiting directors never pay. Pay monthly or yearly, and yearly never renews on its own.`,
+  description: `${brand.name} packages and prices for schools, clubs, and community groups. Volunteers, families, spectators, and visiting directors never pay. Pay monthly or yearly, and yearly never renews on its own.`,
   alternates: { canonical: "/pricing" },
 };
 

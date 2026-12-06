@@ -17,13 +17,13 @@ export function PlanAsk({
   kind?: string;
   variant?: "button" | "link";
 }) {
-  const subject = encodeURIComponent(kind ? `A plan for ${orgName}: ${kind}` : `A plan for ${orgName}`);
+  const subject = encodeURIComponent(kind ? `A package for ${orgName}: ${kind}` : `A package for ${orgName}`);
   const buttonClass =
     "relative z-10 inline-flex min-h-11 items-center rounded-md border border-field-border bg-surface px-4 font-semibold text-foreground hover:border-brand";
   const linkClass = "relative z-10 font-medium text-brand underline underline-offset-4";
   const usLink = (
     <a href={`mailto:${brand.supportEmail}?subject=${subject}`} className={variant === "button" ? buttonClass : linkClass}>
-      Email us about a plan
+      Email us about a package
     </a>
   );
   if (host.isMe) {
@@ -44,7 +44,7 @@ export function PlanAsk({
   if (host.unknown) {
     return (
       <span>
-        Ask your Account Host about a plan, or email us at{" "}
+        Ask your Account Host about a package, or email us at{" "}
         <a href={`mailto:${brand.supportEmail}?subject=${subject}`} className={linkClass}>
           {brand.supportEmail}
         </a>
@@ -53,12 +53,12 @@ export function PlanAsk({
     );
   }
   const named = host.name !== "your Account Host";
-  if (!host.email) return <span className="font-medium">Ask {host.name}{named && ", your Account Host,"} about a plan.</span>;
+  if (!host.email) return <span className="font-medium">Ask {host.name}{named && ", your Account Host,"} about a package.</span>;
   const href = `mailto:${host.email}?subject=${subject}`;
   return variant === "button" ? (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <a href={href} className={buttonClass}>
-        Email {host.name} about a plan
+        Email {host.name} about a package
       </a>
       <span>Your Account Host can get one for the account.</span>
     </span>
@@ -67,7 +67,7 @@ export function PlanAsk({
       <a href={href} className={linkClass}>
         Email {host.name}
       </a>
-      , your Account Host, about a plan.
+      , your Account Host, about a package.
     </span>
   );
 }

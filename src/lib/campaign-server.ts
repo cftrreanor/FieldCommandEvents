@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { notifyAdmins } from "@/lib/admin-alerts";
 import { brand } from "@/lib/brand";
-import { dayWords, freeIncludes, longDayWords, programWords, roleLabel, type FreeContents } from "@/lib/campaign";
+import { dayWords, freeIncludes, longDayWords, programWords, roleLabel, ROLES, type FreeContents } from "@/lib/campaign";
 import { emailLayout, pause, sendEmail } from "@/lib/email";
 import { loadTiers } from "@/lib/package-names";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -79,7 +79,6 @@ export function afterFreeWords(freeThrough: string, free: FreeContents | null): 
  */
 export async function sendCampaignReceipt(r: {
   to: string;
-  name: string;
   shortName: string;
   receivedOn: string;
   inTime: boolean;
@@ -88,11 +87,11 @@ export async function sendCampaignReceipt(r: {
   packageName: string | null;
   saysHasAccount: boolean;
 }): Promise<boolean> {
-  const first = r.name.trim().split(/\s+/)[0] || r.name;
+  // No name in the greeting (Engineer 4, built check): whatever is typed in the form never goes out to the address typed.
   const free = await freeContents();
   const paragraphs = r.inTime
     ? [
-        `Hi ${first}. We received your request on ${longDayWords(r.receivedOn)}, in time for the ${r.shortName} offer.`,
+        `We received your request on ${longDayWords(r.receivedOn)}, in time for the ${r.shortName} offer.`,
         r.saysHasAccount
           ? "A real person reads your request and emails you within a day about your account."
           : "A real person replies within a day and emails your invitation to set up your account. If you don't see it, check your spam folder.",
@@ -100,7 +99,7 @@ export async function sendCampaignReceipt(r: {
         "The offer is for one account per school program. We check this first, and we'll tell you in our email if your request doesn't qualify.",
       ]
     : [
-        `Hi ${first}. We received your request on ${longDayWords(r.receivedOn)}, after the ${r.shortName} offer ended on ${dayWords(r.offerEndsOn)}, so the free period doesn't apply.`,
+        `We received your request on ${longDayWords(r.receivedOn)}, after the ${r.shortName} offer ended on ${dayWords(r.offerEndsOn)}, so the free period doesn't apply.`,
         "A real person reads your request and emails you within a day to help you get set up and choose a package.",
       ];
   const { html, text } = emailLayout({
@@ -108,7 +107,7 @@ export async function sendCampaignReceipt(r: {
     paragraphs,
     footer: `Wrong email or a question? Reply to this email or write to ${brand.supportEmail}${r.inTime ? ", and your request still counts" : ""}.`,
   });
-  return sendEmail({ to: r.to, subject: `We received your request`, html, text, replyTo: brand.supportEmail });
+  return sendEmail({ to: r.to, subject: `We received your ${r.shortName} request`, html, text, replyTo: brand.supportEmail });
 }
 
 type DigestRow = {
@@ -125,18 +124,35 @@ type DigestRow = {
   created_at: string;
 };
 
+/** The digest's role buckets, in the form's order (decision 13): "Program director", "Booster lead", "Other school staff". */
+function roleBuckets(rows: DigestRow[]): string {
+  const counts: { label: string; n: number }[] = ROLES.map((x) => ({ label: x.label as string, n: rows.filter((r) => r.role === x.value).length })).filter((x) => x.n > 0);
+  const other = rows.filter((r) => !ROLES.some((x) => x.value === r.role)).length;
+  if (other) counts.push({ label: "Role not given", n: other });
+  return counts.map((x) => `${x.label}: ${x.n}`).join(" · ");
+}
+
 /**
- * The owner's digest: every request since the last one, at most once an hour (or now, from the daily job with
- * `force`). Never throws. Returns how many requests it covered.
+ * The owner's digest (decision 14, built check): the requests no digest has covered yet, hourly while the offer is
+ * open and only when there are new ones, daily after that, or now with `force`. claim_campaign_digest decides and
+ * holds the lock; the requests are marked covered only once the email went out (finish_campaign_digest). Rows are
+ * grouped by role. Never throws. Returns how many requests it covered.
  */
 export async function sendCampaignDigest(key: string, origin: string, force = false): Promise<number> {
+  const admin = createAdminClient();
+  let ids: string[] = [];
   try {
-    const admin = createAdminClient();
-    const { data: before } = await admin.from("campaigns").select("short_name, digest_sent_through").eq("key", key).maybeSingle();
+    const { data: before } = await admin.from("campaigns").select("short_name").eq("key", key).maybeSingle();
     const { data, error } = await admin.rpc("claim_campaign_digest", { p_key: key, p_force: force });
     if (error || !before) return 0;
-    const rows = (data ?? []) as DigestRow[];
-    if (!rows.length) return 0;
+    const claimed = (data ?? []) as DigestRow[];
+    if (!claimed.length) return 0;
+    ids = claimed.map((r) => r.id);
+    const order = (r: DigestRow) => {
+      const i = ROLES.findIndex((x) => x.value === r.role);
+      return i < 0 ? ROLES.length : i;
+    };
+    const rows = [...claimed].sort((a, b) => order(a) - order(b) || a.created_at.localeCompare(b.created_at));
     const names = Object.fromEntries((await loadTiers()).map((t) => [t.code, t.name]));
     const { count: waiting } = await admin.from("pilot_requests").select("id", { count: "exact", head: true }).eq("campaign", key).eq("status", "new");
     const n = rows.length;
@@ -145,21 +161,24 @@ export async function sendCampaignDigest(key: string, origin: string, force = fa
       heading: subject,
       paragraphs: [
         `${n === 1 ? "One request" : `${n} requests`} came in from the ${before.short_name} page since the last summary. ${waiting ?? 0} ${waiting === 1 ? "is" : "are"} waiting for a reply in the pipeline.`,
+        `By role: ${roleBuckets(rows)}`,
       ],
       rows: rows.map((r) => ({
         title: `${r.name} · ${r.school}`,
         detail: [
           r.email,
-          [programWords(r.programs), roleLabel(r.role)].filter(Boolean).join(" · "),
+          [roleLabel(r.role), programWords(r.programs)].filter(Boolean).join(" · "),
           `${r.plan_code ? (names[r.plan_code] ?? r.plan_code) : "Not sure yet"} · ${r.in_time ? "in time for the offer" : "after the offer ended"}${r.says_has_account ? " · says they have an account" : ""}${r.source ? ` · ${r.source}` : ""}`,
         ].join("\n"),
       })),
       button: { label: "Open the pipeline", url: `${origin}/admin/pipeline?campaign=${encodeURIComponent(key)}` },
     });
-    await notifyAdmins({ subject, html, text });
-    return n;
+    const sent = await notifyAdmins({ subject, html, text });
+    await admin.rpc("finish_campaign_digest", { p_key: key, p_ids: ids, p_sent: sent !== false });
+    return sent !== false ? n : 0;
   } catch (err) {
     console.error("The sign-up offer digest failed", err);
+    if (ids.length) await admin.rpc("finish_campaign_digest", { p_key: key, p_ids: ids, p_sent: false });
     return 0;
   }
 }
@@ -196,9 +215,9 @@ export async function sendCampaignReminders(origin: string, stopAt: number): Pro
       paragraphs: [
         `Hi ${first}. ${r.organization} is on ${r.package_name}, free through ${dayWords(r.free_until)}, from the ${r.campaign} offer.`,
         afterFreeWords(r.free_until, free),
-        `To keep ${r.package_name} or choose another package, see your plan or reply to this email, and a real person replies within a day.`,
+        `To keep ${r.package_name} or choose another package, see your package or reply to this email, and a real person replies within a day.`,
       ],
-      button: { label: "See your plan", url: `${origin}/dashboard/account#plan` },
+      button: { label: "See your package", url: `${origin}/dashboard/account#plan` },
       footer: `Questions? Reply to this email or write to ${brand.supportEmail}.`,
     });
     const ok = await sendEmail({ to: r.host_email, subject: `Your free period ends ${dayWords(r.free_until)}`, html, text, replyTo: brand.supportEmail });
@@ -211,11 +230,14 @@ export async function sendCampaignReminders(origin: string, stopAt: number): Pro
   return sent;
 }
 
-/** Every campaign's waiting digest, from the daily job (requests that came in after the last hourly one). */
+/**
+ * Every campaign's waiting digest, from the hourly job and the daily job: each sends only when it has new requests
+ * and its wait is up (an hour while the offer is open, a day after that).
+ */
 export async function flushCampaignDigests(origin: string): Promise<number> {
   const all = (await loadCampaigns()) ?? [];
   let n = 0;
-  for (const c of all) n += await sendCampaignDigest(c.key, origin, true);
+  for (const c of all) n += await sendCampaignDigest(c.key, origin);
   return n;
 }
 

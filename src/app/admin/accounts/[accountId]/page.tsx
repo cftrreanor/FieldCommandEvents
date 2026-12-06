@@ -85,6 +85,8 @@ export default async function AccountPage({ params }: PageProps<"/admin/accounts
   const openFollowUps = notes.filter((n) => n.follow_up_on && !n.done_at);
   const events = [...account.events].sort((a, b) => b.starts_on.localeCompare(a.starts_on));
   const teacher = account.account_kind === "teacher";
+  // From a sign-up offer: "TMEA 2027 (free)" while on its free period (UI U5, TMEA built check).
+  const offerName = account.campaign ? ((await campaignNames())[account.campaign] ?? account.campaign) : null;
   // Before 20261128000000_teacher_admin.sql there's no suspended_at.
   const suspendable = "suspended_at" in account;
   const suspendedAt = account.suspended_at ?? null;
@@ -194,12 +196,12 @@ export default async function AccountPage({ params }: PageProps<"/admin/accounts
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <HealthPill level={account.health.level} />
             <Tag tone={account.subscription_status === "active" ? "success" : isFreePlan(account.subscription_status) ? "brand" : "neutral"}>
-              {planLabel(account.subscription_status)}
+              {planLabel(account.subscription_status, offerName)}
             </Tag>
             {free && <span className={free.ended || free.soon ? "text-warning" : ""}>{free.text}</span>}
             <span>Joined {formatDate(utcToZonedDate(account.created_at, ADMIN_TZ), { weekday: undefined })}</span>
             {teacher && <Tag tone="brand">Teacher (free){account.school ? ` · ${account.school}` : ""}</Tag>}
-            {account.campaign && <Tag tone="brand">{(await campaignNames())[account.campaign] ?? account.campaign}</Tag>}
+            {offerName && account.subscription_status !== "comped" && <Tag tone="brand">{offerName}</Tag>}
             {suspendedAt && <Tag tone="danger">Suspended</Tag>}
             {closedAt && <Tag tone="warning">Closed · deleted {deleteOn}</Tag>}
           </span>
@@ -296,7 +298,7 @@ export default async function AccountPage({ params }: PageProps<"/admin/accounts
           <Panel title="Details">
             <Facts
               items={[
-                ["Plan", planLabel(account.subscription_status)],
+                ["Plan", planLabel(account.subscription_status, offerName)],
                 ["Free through", account.free_until ? formatDate(account.free_until, { weekday: undefined }) : "—"],
                 ...(hasPackages
                   ? ([

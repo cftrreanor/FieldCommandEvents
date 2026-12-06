@@ -144,7 +144,7 @@ function faqs(page: PricingPage, afterPilot: boolean) {
       : []),
     {
       q: "What's the difference between paying monthly and yearly?",
-      a: "Yearly is one payment for 12 months and never renews on its own. Monthly renews each month until you cancel, and costs more over a year: each package shows what yearly saves. To cancel monthly, write to us, and a real person handles it within a day.",
+      a: "Yearly is one payment for 12 months and never renews on its own. Monthly renews each month until you cancel, and costs more over a year: each package shows what yearly saves. To cancel monthly, write to us, and a real person replies within a day to cancel it.",
     },
     {
       q: "What's a license?",

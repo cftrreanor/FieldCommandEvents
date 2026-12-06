@@ -4,10 +4,10 @@
 // (?kinds=…), so Back from the request form comes back to the same picks (UX F3).
 import { createContext, use, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { LineIcon } from "@/components/line-icon";
+import { PackageBestFor, PackageCardTop } from "@/components/package-card-top";
 import { Badge } from "@/components/ui";
 import { dollars, listWords } from "@/lib/plan";
 import {
-  bestFor,
   cardContents,
   cheapestChoices,
   FEATURE_HINTS,
@@ -24,7 +24,6 @@ import {
   type PricingPackage,
   type PricingPage,
 } from "@/lib/pricing";
-import { monthWords, saveWords } from "@/lib/campaign";
 import { askHref, BTN_OUTLINE, CellView, CHECK, CheckIcon, LINK, OneBadge, usablePasses, yearly, type Matrix } from "./parts";
 
 const Picked = createContext<{ picked: string[]; setPicked: (p: string[]) => void }>({ picked: [], setPicked: () => {} });
@@ -375,7 +374,6 @@ function PackageCard({
 }) {
   const c = cardContents(p, before);
   const f = c.features;
-  const saving = saveWords({ price_year_cents: p.price_year_cents, price_month_cents: p.price_month_cents ?? null });
   const kinds = c.plusOf ? c.plus.kinds : f.kinds;
   type L = { title: string; hint: string | null };
   const lines: (L | null | "")[] = c.plusOf
@@ -414,62 +412,27 @@ function PackageCard({
         )}
       </div>
 
-      {/* 2. Name, yearly price, the teacher rate, and which kinds it covers. */}
-      <div>
-        <h3 className="text-xl font-semibold">{p.name}</h3>
-        {p.price_year_cents != null ? (
-          <>
-            <p className="mt-2 text-3xl font-medium tracking-tight tabular-nums">{yearly(p.price_year_cents)}</p>
-            {/* Monthly prices and what yearly saves, from the package's own prices (2026-12-04 decision 3). */}
-            {p.price_month_cents != null && <p className="mt-0.5 text-muted tabular-nums">or {monthWords(p.price_month_cents)}</p>}
-            {saving && (
-              <p className="mt-2">
-                <Badge tone="success">
-                  {saving}
-                  <span className="sr-only"> by paying yearly</span>
-                </Badge>
-              </p>
-            )}
-          </>
-        ) : (
-          <>
-            <p className="mt-2 text-3xl font-medium tracking-tight">Ask us</p>
-            <p className="mt-0.5 text-muted">We&apos;ll send a price for your events</p>
-          </>
-        )}
-        {p.teacher_rate && p.teacher_year_cents != null && (
-          <p className="mt-1 text-sm text-muted tabular-nums">
-            Classroom teachers: {yearly(p.teacher_year_cents)}{" "}
-            {/* The dot stays with its link when the line wraps (Content r2 F9). */}
-            <span className="inline-flex items-center whitespace-nowrap">
-              <span aria-hidden>·&nbsp;</span>
-              <a href="#teacher-rate" className={`${LINK} inline-flex min-h-11 items-center`}>
-                Who qualifies
-              </a>
-            </span>
-          </p>
-        )}
-        <div className="mt-3">
-          <p className="text-sm font-semibold">{f.allKinds ? "Every kind of event" : `${f.kinds.length} of ${WEBSITE_KINDS.length} kinds of event`}</p>
-          <ul className="mt-1 flex flex-wrap gap-1.5" aria-label={`Kinds of event ${p.name} includes`}>
-            {f.kinds.map((k) => (
-              <li key={k.value} title={k.label} className="inline-flex size-8 items-center justify-center rounded-md bg-brand-soft text-brand dark:text-foreground">
-                <LineIcon name={icon(k.value)} className="size-5" />
-                <span className="sr-only">
-                  {k.label}
-                  {k.one ? ", one at a time" : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-
-      {/* 3. Best for. */}
-      <p className="pt-4 text-sm leading-6">
-        <span className="font-semibold">Best for: </span>
-        {bestFor(p).text}
-      </p>
+      {/* 2. Name, prices, the teacher rate, and which kinds it covers; 3. Best for: the same card as the offer pages
+          (UI U4, TMEA built check). */}
+      <PackageCardTop
+        p={p}
+        underPrice={
+          p.teacher_rate &&
+          p.teacher_year_cents != null && (
+            <p className="mt-1 text-sm text-muted tabular-nums">
+              Classroom teachers: {yearly(p.teacher_year_cents)}{" "}
+              {/* The dot stays with its link when the line wraps (Content r2 F9). */}
+              <span className="inline-flex items-center whitespace-nowrap">
+                <span aria-hidden>·&nbsp;</span>
+                <a href="#teacher-rate" className={`${LINK} inline-flex min-h-11 items-center`}>
+                  Who qualifies
+                </a>
+              </span>
+            </p>
+          )
+        }
+      />
+      <PackageBestFor p={p} />
 
       {/* 4. Includes: "Everything in X, plus" only when it's true and something is added. */}
       <div className="mt-4 border-t border-border pt-4">

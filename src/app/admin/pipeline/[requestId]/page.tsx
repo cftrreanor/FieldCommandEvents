@@ -10,7 +10,7 @@ import { isSchemaError, missing } from "@/lib/schema-check";
 import { createAdminClient } from "@/lib/supabase/server";
 import { formatDate, utcToZonedDate } from "@/lib/time";
 import { EMAIL_COLUMNS, loadTemplates, NOTE_COLUMNS, type EmailRow, type NoteRow } from "../../data";
-import { Facts, PageHeader, Panel, primarySmall, RecordLink, secondarySmall, Tag } from "../../kit";
+import { Facts, PageHeader, Panel, primarySmall, RecordLink, secondarySmall, smallInput, Tag } from "../../kit";
 import { NoteComposer } from "../../note-composer";
 import { addNote, moveStage } from "../../notes-actions";
 import { EmailPanel } from "../../email-panel";
@@ -61,7 +61,10 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
   const campaign = r.campaign ? ((await loadCampaigns()) ?? []).find((c) => c.key === r.campaign) ?? null : null;
   type OfferRow = { id: string; name: string; email: string; organization: string; programs: string[]; program_role: string | null; campaign: string | null; organization_id: string | null; created_at: string; plan_code: string | null };
   let sameSchoolRows: OfferRow[] = [];
+  /** Accounts whose team has this email ("Already has an account"). */
   let accountMatches: CampaignAccount[] = [];
+  /** Accounts whose name matches their school ("School has an account": UX F3, built check). */
+  let schoolMatches: CampaignAccount[] = [];
   if (campaign) {
     const { data: siblings } = await admin
       .from("pilot_requests")
@@ -71,10 +74,11 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
     const w = campaignWarnings(rows, await loadAccountsForWarnings()).get(r.id);
     sameSchoolRows = w?.sameSchool ?? [];
     accountMatches = w?.accounts ?? [];
+    schoolMatches = w?.schoolAccounts ?? [];
   }
   // Accounts this person could join as a co-host: one that matched, or one a same-school request already set up.
   const cohostAccounts = new Map<string, string>();
-  for (const a of accountMatches) if (!a.emails.some((e) => e.toLowerCase() === email)) cohostAccounts.set(a.id, a.name);
+  for (const a of schoolMatches) cohostAccounts.set(a.id, a.name);
   const setUpSiblings = sameSchoolRows.filter((x) => x.organization_id);
   if (setUpSiblings.length) {
     const { data: orgs } = await admin.from("organizations").select("id, name").in("id", setUpSiblings.map((x) => x.organization_id!));
@@ -82,7 +86,14 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
   }
   const offerTemplate = campaign ? templatesByName(await loadTemplates(), `${campaign.short_name} welcome`) : "";
   const decision = r.offer_decision as string | null;
-  const gives = campaign ? decision === "gives" || (decision === null && r.in_time !== false) : false;
+  // The same rule as the database's (admin_invite_host): decided "gives", or not decided and sent in time.
+  const gives = campaign ? decision === "gives" || (decision === null && r.in_time === true) : false;
+  const pkgName = r.plan_code ? (names[r.plan_code] ?? r.plan_code) : null;
+  const freeThroughWords = campaign ? dayWords(r.offer_free_through ?? campaign.free_through) : "";
+  // Packages the admin can give an existing account for "Not sure yet" (the offer's own packages).
+  const offerPackages = campaign ? campaign.packages.map((code) => ({ code, name: names[code] ?? code })) : [];
+  // Their email is already on an account: giving that account the offer is the main action (UX F4).
+  const onAccount = accountMatches[0] ?? null;
   const [{ data: invite }, { data: noteData }, { data: emailData }, { data: person }, { data: account }, templates] = await Promise.all([
     selectInvitation(admin, email),
     admin.from("admin_notes").select(NOTE_COLUMNS).eq("pilot_request_id", requestId).order("created_at", { ascending: false }),
@@ -139,13 +150,15 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
           </span>
         }
       />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="min-w-0 space-y-4">
+      {/* Phones: the request and the offer, then Stage and Host invitation, then the rest (UX F8). Wide screens: the
+          sidebar on the right, the extra space under it going to an empty last row. */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_auto_1fr] lg:items-start">
+        <div className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-1">
           {campaign && (
             <Panel title={`${campaign.short_name} request`}>
               <Facts
                 items={[
-                  ["Package", r.plan_code ? (names[r.plan_code] ?? r.plan_code) : "Not sure yet"],
+                  ["Package", pkgName ?? "Not sure yet"],
                   ["School", r.organization],
                   ["Program", PROGRAMS.filter((p) => (r.programs ?? []).includes(p.value)).map((p) => p.label).join(", ") || "—"],
                   ["Role", roleLabel(r.program_role)],
@@ -164,112 +177,59 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
           )}
           {campaign && (
             <Panel title="Offer">
-              <p className="text-sm">
-                {decision === "not"
-                  ? "Doesn't get the offer. The invitation starts them on Free with no free period."
-                  : decision === "cohost"
-                    ? "Invited as a co-host on another account instead of a new one."
-                    : decision === "gives"
-                      ? `Gives the offer: ${r.plan_code ? (names[r.plan_code] ?? r.plan_code) : "their package"}, free through ${r.offer_free_through ? dayWords(r.offer_free_through) : "the offer's date"}.`
-                      : r.in_time
-                        ? `Gives the offer unless you decide otherwise${accountMatches.length || sameSchoolRows.length ? ": check the warnings below first" : ""}.`
-                        : "Sent after the offer ended, so it doesn't get the offer unless you decide otherwise."}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {decision !== "gives" && (
-                  <ActionForm action={setCampaignOffer.bind(null, r.id, true)} resetOnSuccess={false}>
-                    <SubmitButton variant="secondary" pendingText="Saving…">
-                      Gives the offer
-                    </SubmitButton>
-                  </ActionForm>
-                )}
-                {decision !== "not" && (
-                  <ActionForm action={setCampaignOffer.bind(null, r.id, false)} resetOnSuccess={false}>
-                    <SubmitButton variant="secondary" pendingText="Saving…">
-                      Doesn&apos;t get the offer
-                    </SubmitButton>
-                  </ActionForm>
-                )}
-              </div>
+              {decision === null ? (
+                <>
+                  <p className="text-sm">
+                    {r.in_time
+                      ? "Not decided yet. It gives the offer unless you change it."
+                      : "Not decided yet. It was sent after the offer ended, so it doesn't get the offer unless you change it."}
+                    {accountMatches.length || schoolMatches.length || sameSchoolRows.length ? " Check the warnings below first." : ""}
+                  </p>
+                  <OfferButtons id={r.id} />
+                </>
+              ) : (
+                <>
+                  {/* The choice as a status, with Change, so it never looks like a button still to press (UI U8, consultant C4). */}
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                    <Tag tone={decision === "gives" ? "success" : "neutral"}>
+                      {decision === "gives" ? "Gets the offer" : decision === "not" ? "No offer" : "Added as a co-host"}
+                    </Tag>
+                    <span>
+                      {decision === "gives"
+                        ? `${pkgName ?? "The package you choose"}, free through ${freeThroughWords}.`
+                        : decision === "not"
+                          ? "The invitation starts them on Free with no free period."
+                          : "Invited as a co-host on another account instead of a new one."}
+                    </span>
+                  </p>
+                  <details className="mt-1 text-sm">
+                    <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-brand underline underline-offset-4 dark:text-foreground">
+                      Change
+                    </summary>
+                    <OfferButtons id={r.id} current={decision} />
+                  </details>
+                </>
+              )}
               <p className="mt-2 text-xs text-muted">Ready-made notes for each answer are under Email, Write an email.</p>
             </Panel>
           )}
-          {campaign && (accountMatches.length > 0 || sameSchoolRows.length > 0) && (
-            <Panel title="Check before inviting">
-              <ul className="space-y-4 text-sm">
-                {accountMatches.map((a) => (
-                  <li key={a.id}>
-                    <Tag tone="warning">Already has an account</Tag>
-                    <p className="mt-1">
-                      <RecordLink href={`/admin/accounts/${a.id}`}>{a.name}</RecordLink>
-                      {a.emails.some((e) => e.toLowerCase() === email) ? ", where they're on the team." : ", which may be the same school."} Existing
-                      accounts get the offer&apos;s date too.
-                    </p>
-                    <div className="mt-1.5 flex flex-wrap gap-2">
-                      <ActionForm action={giveCampaignOffer.bind(null, r.id, a.id)} resetOnSuccess={false}>
-                        <SubmitButton variant="secondary" pendingText="Saving…">
-                          Give {a.name} the offer
-                        </SubmitButton>
-                      </ActionForm>
-                      {cohostAccounts.has(a.id) && (
-                        <ActionForm action={inviteCampaignCohost.bind(null, r.id, a.id)} resetOnSuccess={false}>
-                          <SubmitButton variant="secondary" pendingText="Inviting…">
-                            Add as a co-host on {a.name}
-                          </SubmitButton>
-                        </ActionForm>
-                      )}
-                    </div>
-                  </li>
-                ))}
-                {sameSchoolRows.length > 0 && (
-                  <li>
-                    <Tag tone="warning">Possible same school</Tag>
-                    <ul className="mt-1 space-y-1">
-                      {sameSchoolRows.map((x) => (
-                        <li key={x.id}>
-                          <RecordLink href={`/admin/pipeline/${x.id}`}>{x.name}</RecordLink> ({x.email}), {x.organization}, {programWords(x.programs) || "—"},{" "}
-                          {roleLabel(x.program_role).toLowerCase()}, sent {shortDayWords(utcToCentralDate(x.created_at))}, asked for{" "}
-                          {x.plan_code ? (names[x.plan_code] ?? x.plan_code) : "Not sure yet"}
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="mt-1 text-muted">Same school when the names match without “High School”, “HS”, or “ISD”. Booster leads match every program. The offer is one account per school program: you decide.</p>
-                    {[...cohostAccounts].filter(([id]) => !accountMatches.some((a) => a.id === id)).map(([id, name]) => (
-                      <ActionForm key={id} action={inviteCampaignCohost.bind(null, r.id, id)} resetOnSuccess={false} className="mt-1.5">
-                        <SubmitButton variant="secondary" pendingText="Inviting…">
-                          Add as a co-host on {name}
-                        </SubmitButton>
-                      </ActionForm>
-                    ))}
-                  </li>
-                )}
-              </ul>
+          {!campaign && (
+            <Panel title="Request">
+              <Facts
+                items={[
+                  ["Event types", pilotEventTypeLabels(r.event_types).join(", ") || "—"],
+                  ...(r.contest_name ? [["Contest", r.contest_name] as [string, string]] : []),
+                  ...(r.contest_when ? [["When", r.contest_when] as [string, string]] : []),
+                  ...(r.bands != null ? [["Bands", r.bands] as [string, number]] : []),
+                  ...(r.volunteers != null ? [["Volunteers", r.volunteers] as [string, number]] : []),
+                  ["Sent", formatDate(utcToZonedDate(r.created_at, ADMIN_TZ), { weekday: undefined })],
+                ]}
+              />
+              {r.notes && <p className="mt-3 rounded-sm bg-background px-3 py-2 text-sm whitespace-pre-line">{r.notes}</p>}
             </Panel>
           )}
-          {!campaign && (
-          <Panel title="Request">
-            <Facts
-              items={[
-                ["Event types", pilotEventTypeLabels(r.event_types).join(", ") || "—"],
-                ...(r.contest_name ? [["Contest", r.contest_name] as [string, string]] : []),
-                ...(r.contest_when ? [["When", r.contest_when] as [string, string]] : []),
-                ...(r.bands != null ? [["Bands", r.bands] as [string, number]] : []),
-                ...(r.volunteers != null ? [["Volunteers", r.volunteers] as [string, number]] : []),
-                ["Sent", formatDate(utcToZonedDate(r.created_at, ADMIN_TZ), { weekday: undefined })],
-              ]}
-            />
-            {r.notes && <p className="mt-3 rounded-sm bg-background px-3 py-2 text-sm whitespace-pre-line">{r.notes}</p>}
-          </Panel>
-          )}
-          <EmailPanel target={{ pilotRequestId: r.id }} userId={user.id} readyMadePrefix={campaign?.short_name} />
-          <Panel title="Timeline" flush>
-            <div className="border-b border-border p-3">
-              <NoteComposer action={addNote.bind(null, { pilotRequestId: r.id })} />
-            </div>
-            <Timeline items={items} today={today} />
-          </Panel>
         </div>
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4 lg:col-start-2 lg:row-span-3 lg:row-start-1">
           <Panel title="Stage">
             <StageSelect stages={STAGES} value={r.status} move={moveStage.bind(null, r.id)} />
           </Panel>
@@ -277,9 +237,7 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
             <p className="text-sm">{inviteText}</p>
             {campaign && !inv && (
               <p className="mt-1 text-sm text-muted">
-                {gives
-                  ? `Fills in ${r.plan_code ? (names[r.plan_code] ?? r.plan_code) : "a package"}, free through ${dayWords(r.offer_free_through ?? campaign.free_through)}`
-                  : "Fills in Free, with no free period"}
+                {gives ? `Fills in ${pkgName ?? "a package"}, free through ${freeThroughWords}` : "Fills in Free, with no free period"}
               </p>
             )}
             {inv?.package && (
@@ -294,6 +252,8 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
               inv.package && <p className="mt-1 text-xs text-muted">Applied to their account when they set up. Change it on their account page.</p>
             ) : (
               <div className="mt-2">
+                {/* Already on an account's team: a new account is the unusual choice, so it's outlined and says so (UX F4). */}
+                {onAccount && !inv && <p className="mb-2 text-sm">They&apos;re already on {onAccount.name}.</p>}
                 <InviteHostPanel
                   names={names}
                   packages={invitePackageChoices(tiers, inv?.package ?? r.planned_package)}
@@ -322,18 +282,19 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
                       ? {
                           label: campaign.short_name,
                           note: gives
-                            ? `${r.plan_code ? (names[r.plan_code] ?? r.plan_code) : "A package"}, free through ${dayWords(r.offer_free_through ?? campaign.free_through)}: filled in from the request and the offer. The account is labeled ${campaign.short_name}.`
+                            ? `${pkgName ?? "A package"}, free through ${freeThroughWords}: filled in from the request and the offer. The account is labeled ${campaign.short_name}.`
                             : "Doesn't get the offer: Free, with no free period.",
                           warnings: [
                             ...(accountMatches.length ? ["Already has an account"] : []),
+                            ...(schoolMatches.length ? ["School has an account"] : []),
                             ...(sameSchoolRows.length ? [`Possible same school (${sameSchoolRows.length + 1})`] : []),
                           ],
                         }
                       : null
                   }
                   waiting={Boolean(inv)}
-                  label={inv ? "Change or send again" : "Invite as host"}
-                  buttonClassName={`${inv ? secondarySmall : primarySmall} w-full`}
+                  label={inv ? "Change or send again" : onAccount ? "Invite to a new account anyway" : "Invite as host"}
+                  buttonClassName={`${inv || onAccount ? secondarySmall : primarySmall} w-full`}
                 />
               </div>
             )}
@@ -347,8 +308,145 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
             />
           </Panel>
         </div>
+        <div className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-2">
+          {campaign && (accountMatches.length > 0 || schoolMatches.length > 0 || sameSchoolRows.length > 0) && (
+            <Panel title="Check before inviting">
+              <ul className="space-y-4 text-sm">
+                {accountMatches.map((a, i) => (
+                  <li key={a.id}>
+                    <Tag tone="warning">Already has an account</Tag>
+                    <p className="mt-1">
+                      Their email is on the team of <RecordLink href={`/admin/accounts/${a.id}`}>{a.name}</RecordLink>. Existing accounts get the offer too.
+                    </p>
+                    <GiveOffer
+                      requestId={r.id}
+                      account={a}
+                      primary={i === 0}
+                      pkgName={pkgName}
+                      packages={offerPackages}
+                      until={freeThroughWords}
+                    />
+                  </li>
+                ))}
+                {schoolMatches.map((a) => (
+                  <li key={a.id}>
+                    <Tag tone="warning">School has an account</Tag>
+                    <p className="mt-1">
+                      School has an account: <RecordLink href={`/admin/accounts/${a.id}`}>{a.name}</RecordLink>. It may be the same program.
+                    </p>
+                    <GiveOffer requestId={r.id} account={a} primary={false} pkgName={pkgName} packages={offerPackages} until={freeThroughWords} />
+                    {cohostAccounts.has(a.id) && (
+                      <ActionForm action={inviteCampaignCohost.bind(null, r.id, a.id)} resetOnSuccess={false} className="mt-1.5">
+                        <SubmitButton variant="secondary" pendingText="Inviting…">
+                          Add as a co-host on {a.name}
+                        </SubmitButton>
+                      </ActionForm>
+                    )}
+                  </li>
+                ))}
+                {sameSchoolRows.length > 0 && (
+                  <li>
+                    <Tag tone="warning">Possible same school</Tag>
+                    <ul className="mt-1 space-y-1">
+                      {sameSchoolRows.map((x) => (
+                        <li key={x.id}>
+                          <RecordLink href={`/admin/pipeline/${x.id}`}>{x.name}</RecordLink> ({x.email}), {x.organization}, {programWords(x.programs) || "—"},{" "}
+                          {roleLabel(x.program_role).toLowerCase()}, sent {shortDayWords(utcToCentralDate(x.created_at))}, asked for{" "}
+                          {x.plan_code ? (names[x.plan_code] ?? x.plan_code) : "Not sure yet"}
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-1 text-muted">Same school when the names match without “High School”, “HS”, or “ISD”. Booster leads match every program. The offer is one account per school program: you decide.</p>
+                    {[...cohostAccounts].filter(([id]) => !schoolMatches.some((a) => a.id === id)).map(([id, name]) => (
+                      <ActionForm key={id} action={inviteCampaignCohost.bind(null, r.id, id)} resetOnSuccess={false} className="mt-1.5">
+                        <SubmitButton variant="secondary" pendingText="Inviting…">
+                          Add as a co-host on {name}
+                        </SubmitButton>
+                      </ActionForm>
+                    ))}
+                  </li>
+                )}
+              </ul>
+            </Panel>
+          )}
+          <EmailPanel target={{ pilotRequestId: r.id }} userId={user.id} readyMadePrefix={campaign?.short_name} />
+          <Panel title="Timeline" flush>
+            <div className="border-b border-border p-3">
+              <NoteComposer action={addNote.bind(null, { pilotRequestId: r.id })} />
+            </div>
+            <Timeline items={items} today={today} />
+          </Panel>
+        </div>
       </div>
     </div>
+  );
+}
+
+/** "Give the offer" / "Don't give the offer", without the one already chosen (Content F10, consultant C4). */
+function OfferButtons({ id, current = null }: { id: string; current?: string | null }) {
+  return (
+    <div className="mt-2 flex flex-wrap gap-2">
+      {current !== "gives" && (
+        <ActionForm action={setCampaignOffer.bind(null, id, true)} resetOnSuccess={false}>
+          <SubmitButton variant="secondary" pendingText="Saving…">
+            Give the offer
+          </SubmitButton>
+        </ActionForm>
+      )}
+      {current !== "not" && (
+        <ActionForm action={setCampaignOffer.bind(null, id, false)} resetOnSuccess={false}>
+          <SubmitButton variant="secondary" pendingText="Saving…">
+            Don&apos;t give the offer
+          </SubmitButton>
+        </ActionForm>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Give an existing account the offer: its package and date (UX F4, Engineer 2). "Not sure yet" asks for a package
+ * first; the database keeps a bigger package the account already has.
+ */
+function GiveOffer({
+  requestId,
+  account,
+  primary,
+  pkgName,
+  packages,
+  until,
+}: {
+  requestId: string;
+  account: CampaignAccount;
+  primary: boolean;
+  pkgName: string | null;
+  packages: { code: string; name: string }[];
+  until: string;
+}) {
+  return (
+    <ActionForm action={giveCampaignOffer.bind(null, requestId, account.id)} resetOnSuccess={false} className="mt-1.5 space-y-1.5">
+      {!pkgName && (
+        <label className="flex max-w-xs flex-col gap-1 text-sm font-semibold">
+          Package to give
+          <select name="package" required defaultValue="" className={smallInput}>
+            <option value="" disabled>
+              Choose a package
+            </option>
+            {packages.map((p) => (
+              <option key={p.code} value={p.code}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <p className="text-muted">
+        Moves {account.name} to {pkgName ?? "the package you choose"}, free through {until}. A bigger package it already has stays.
+      </p>
+      <SubmitButton variant={primary ? "primary" : "secondary"} pendingText="Saving…">
+        Give {account.name} the offer
+      </SubmitButton>
+    </ActionForm>
   );
 }
 

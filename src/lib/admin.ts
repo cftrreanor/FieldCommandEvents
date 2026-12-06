@@ -33,7 +33,9 @@ export const PLANS = [
 ] as const;
 export type PlanStatus = (typeof PLANS)[number]["value"];
 
-export const planLabel = (status: string) => PLANS.find((p) => p.value === status)?.label ?? status;
+/** The plan's label; an account from a sign-up offer on its free period says the offer, "TMEA 2027 (free)" (UI U5). */
+export const planLabel = (status: string, offer?: string | null) =>
+  status === "comped" && offer ? `${offer} (free)` : (PLANS.find((p) => p.value === status)?.label ?? status);
 export const isFreePlan = (status: string) => PLANS.some((p) => p.value === status && p.free);
 
 /** Default last day for a new pilot: the day the pilot ends (src/lib/pilot.ts). */
@@ -51,6 +53,12 @@ export function freeStatus(org: { subscription_status: string; free_until: strin
   if (left <= 30)
     return { ended: false, soon: true, left, day, text: left === 0 ? "Free period ends today" : `Free period ends in ${left} day${left === 1 ? "" : "s"}` };
   return { ended: false, soon: false, left, day, text: `Free through ${day}` };
+}
+
+/** freeStatus with the day in full ("December 24, 2026"), for words a host reads (UI U14, TMEA built check). */
+export function freeStatusLong(org: { subscription_status: string; free_until: string | null; default_timezone: string }) {
+  const f = freeStatus(org);
+  return f && org.free_until ? { ...f, day: formatDate(org.free_until, { weekday: undefined, month: "long" }) } : f;
 }
 
 export type AdminLogRow = {

@@ -138,18 +138,7 @@ function InviteFields({
           )}
         </div>
       )}
-      <Field label="Host name" error={errors.name}>
-        <Input name="name" required maxLength={200} defaultValue={defaults.name} autoComplete="off" />
-      </Field>
-      <Field label="Email" error={errors.email}>
-        <Input name="email" type="email" required maxLength={254} defaultValue={defaults.email} autoComplete="off" />
-      </Field>
-      <Field label="Organization name (optional)" hint="Their school, PTA, or booster club. They can set it when they sign up." error={errors.organization}>
-        <Input name="organization" maxLength={200} defaultValue={defaults.organization} autoComplete="off" />
-      </Field>
-      <Field label="Phone number (optional)" error={errors.phone}>
-        <Input name="phone" type="tel" maxLength={30} defaultValue={defaults.phone} autoComplete="off" />
-      </Field>
+      {/* What they start on, and until when, first: it's what the offer decides (UI U15). */}
       <Field label="Package" error={errors.package}>
         <Select name="package" defaultValue={defaults.package}>
           {(packages ?? INVITE_PACKAGES).map((p) => (
@@ -177,6 +166,18 @@ function InviteFields({
           <p className="self-end pb-2 text-sm text-muted">They start on the package with nothing to end. Pick Free for someone who doesn&apos;t get an offer.</p>
         )}
       </div>
+      <Field label="Host name" error={errors.name}>
+        <Input name="name" required maxLength={200} defaultValue={defaults.name} autoComplete="off" />
+      </Field>
+      <Field label="Email" error={errors.email}>
+        <Input name="email" type="email" required maxLength={254} defaultValue={defaults.email} autoComplete="off" />
+      </Field>
+      <Field label="Organization name (optional)" hint="Their school, PTA, or booster club. They can set it when they sign up." error={errors.organization}>
+        <Input name="organization" maxLength={200} defaultValue={defaults.organization} autoComplete="off" />
+      </Field>
+      <Field label="Phone number (optional)" error={errors.phone}>
+        <Input name="phone" type="tel" maxLength={30} defaultValue={defaults.phone} autoComplete="off" />
+      </Field>
       <Field label="Welcome email" hint="Make more on the Email templates page. Use {{login_url}} for their sign-in link.">
         <Select name="template" defaultValue={templates.some((t) => t.id === defaults.template) ? defaults.template : ""}>
           <option value="">Standard host invitation</option>

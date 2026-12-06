@@ -78,7 +78,7 @@ function Fields({ values, choices, freeThroughNow }: { values: SettingsValues; c
         </div>
         <fieldset>
           <legend className="text-sm font-semibold">Packages in the offer</legend>
-          <p className={hint}>Only ticked packages show on the page and can be free through the date above. Packages hidden from the website can&apos;t be ticked.</p>
+          <p className={hint}>Only checked packages show on the page and can be free through the date above. Packages hidden from the website can&apos;t be checked.</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {choices.map((p) => (
               <label
@@ -257,7 +257,7 @@ export function CampaignPdf({
 }
 
 /** The booth's QR code: the link with ?source=booth, copy it, and download the picture. */
-export function QrBlock({ url, qr, fileName }: { url: string; qr: string | null; fileName: string }) {
+export function QrBlock({ url, qr, fileName, testCopy = false }: { url: string; qr: string | null; fileName: string; testCopy?: boolean }) {
   const [copied, setCopied] = useState(false);
   const btn = "inline-flex h-8 items-center rounded-sm border border-border bg-surface px-3 text-sm font-semibold hover:bg-background";
   return (
@@ -286,6 +286,7 @@ export function QrBlock({ url, qr, fileName }: { url: string; qr: string | null;
           </a>
         )}
       </div>
+      {testCopy && <p className="font-semibold">This is a test copy; download the QR code from the live site.</p>}
       <p className="text-muted">Scans count as booth scans in Site visits.</p>
     </div>
   );

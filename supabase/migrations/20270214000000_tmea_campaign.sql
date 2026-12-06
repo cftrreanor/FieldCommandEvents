@@ -20,8 +20,11 @@
 --     (admin_invite_campaign_cohost). Invitations may start someone on Free with no free period (decision 12).
 --   * The campaign goes request -> invitation -> account (host_invitations.campaign, organizations.campaign), only
 --     for requests that get the offer.
---   * The owner gets a digest, not one email per request (claim_campaign_digest), and accounts still free get one
---     reminder a month before their free period ends (campaign_reminders_due, through the daily job).
+--   * The owner gets a digest, not one email per request (claim_campaign_digest, then finish_campaign_digest once it's
+--     sent): hourly while the offer is open, only when there are new requests, and daily after that (built check,
+--     decision 14). Each request is marked when a digest that covered it went out, so none is skipped.
+--   * Accounts still free on a paid package get one reminder a month before their free period ends
+--     (campaign_reminders_due, through the daily job).
 --   * pricing_page() now returns monthly prices (decision 3 reverses 2026-11-22 decision 1).
 --   * "Licenses" replaces "team spots" in the database's messages (decision 3).
 --   * Ready-made notes for TMEA requests, as email templates the owner can edit.
@@ -104,18 +107,21 @@ alter table public.pilot_requests
   add column if not exists offer_decided_by uuid references auth.users (id) on delete set null,
   add column if not exists cohost_organization_id uuid references public.organizations (id) on delete set null,
   -- The same email sent the form again within the hour: one card, counted here.
-  add column if not exists times_sent int not null default 1;
-do $$ begin
-  alter table public.pilot_requests add constraint pilot_requests_campaign_fields_check
-    check (programs <@ array['band', 'choir', 'orchestra', 'other']
-           and cardinality(programs) <= 4
-           and (program_role is null or program_role in ('director', 'booster'))
-           and (offer_decision is null or offer_decision in ('gives', 'not', 'cohost'))
-           and (source is null or char_length(source) <= 60)
-           and times_sent between 1 and 1000);
-exception when duplicate_object then null;
-end $$;
+  add column if not exists times_sent int not null default 1,
+  -- When an owner's digest that covered this request went out (null: not in a digest yet).
+  add column if not exists campaign_digested_at timestamptz;
+-- Roles: program director, booster lead, or other school staff (owner, built check, decision 13). Dropped and added
+-- again so a re-run picks up a changed list.
+alter table public.pilot_requests drop constraint if exists pilot_requests_campaign_fields_check;
+alter table public.pilot_requests add constraint pilot_requests_campaign_fields_check
+  check (programs <@ array['band', 'choir', 'orchestra', 'other']
+         and cardinality(programs) <= 4
+         and (program_role is null or program_role in ('director', 'booster', 'staff'))
+         and (offer_decision is null or offer_decision in ('gives', 'not', 'cohost'))
+         and (source is null or char_length(source) <= 60)
+         and times_sent between 1 and 1000);
 create index if not exists pilot_requests_campaign_idx on public.pilot_requests (campaign, created_at desc) where campaign is not null;
+create index if not exists pilot_requests_campaign_digest_idx on public.pilot_requests (campaign) where campaign is not null and campaign_digested_at is null;
 
 alter table public.host_invitations add column if not exists campaign text references public.campaigns (key) on update cascade on delete set null;
 alter table public.organizations
@@ -304,7 +310,7 @@ begin
   end if;
   select coalesce(array_agg(distinct x), '{}') into v_packages from unnest(coalesce(p_packages, '{}')) x;
   if cardinality(v_packages) = 0 then
-    raise exception 'Tick at least one package for the offer' using errcode = 'P0001';
+    raise exception 'Choose at least one package for the offer' using errcode = 'P0001';
   end if;
   if (select count(*) from plan_tiers
        where code = any (v_packages) and kind = 'package' and show_on_website and retired_at is null
@@ -399,8 +405,9 @@ grant execute on function public.admin_set_campaign_pdf(text, text, text, int, i
 -- The only way in (the server action checks the bot traps first, and calls this with the server's key). Returns
 -- {"id", "status", "in_time", "received_on", "free_through", "digest"}:
 --   'saved'      a new card.
---   'duplicate'  the same email sent it in the last hour (a double tap, a retry after a dropped connection): the same
---                card, counted (times_sent), and the same confirmation. Nothing new is emailed.
+--   'duplicate'  the same email sent it in the last hour (a double tap, a retry after a dropped connection, or a fix):
+--                the same card, counted (times_sent), with the newest package, programs, role, phone, and "I already
+--                have an account" (never "in time": that stays as first received). Nothing new is emailed.
 --   'busy'       200 came in from everyone in the last hour: nothing saved; the person is asked to email us.
 -- "in_time": received by 11:59 PM Central on the offer's last day, by the server's clock (decision 2). "free_through":
 -- the date the page showed (saved with the card; never later than the campaign's own date).
@@ -454,7 +461,7 @@ begin
   if cardinality(v_programs) = 0 or not v_programs <@ array['band', 'choir', 'orchestra', 'other'] then
     raise exception 'Choose a program' using errcode = 'P0001';
   end if;
-  if coalesce(p_role, '') not in ('director', 'booster') then
+  if coalesce(p_role, '') not in ('director', 'booster', 'staff') then
     raise exception 'Choose your role' using errcode = 'P0001';
   end if;
   if v_plan is not null and not exists (
@@ -472,7 +479,11 @@ begin
    where campaign = c.key and lower(email) = v_email and created_at > now() - interval '1 hour'
    order by created_at desc limit 1;
   if existing.id is not null then
-    update pilot_requests set times_sent = least(times_sent + 1, 1000) where id = existing.id;
+    update pilot_requests
+       set times_sent = least(times_sent + 1, 1000),
+           plan_code = v_plan, programs = v_programs, program_role = p_role, phone = coalesce(v_phone, phone),
+           says_has_account = coalesce(p_says_has_account, false)
+     where id = existing.id;
     return jsonb_build_object('id', existing.id, 'status', 'duplicate', 'in_time', existing.in_time,
                               'received_on', (existing.created_at at time zone 'America/Chicago')::date,
                               'free_through', existing.offer_free_through);
@@ -492,8 +503,13 @@ $$;
 revoke execute on function public.submit_campaign_request(text, text, text, text, text, text[], text, text, boolean, date, text) from public, anon, authenticated;
 grant execute on function public.submit_campaign_request(text, text, text, text, text, text[], text, text, boolean, date, text) to service_role;
 
--- The owner's digest: the campaign's requests since the last digest, once an hour at most (or now, from the daily
--- job). Marks them covered when it returns any, so two sends at once can't both send them.
+-- The owner's digest (decision 14, built check): the campaign's requests that no digest has covered yet. While the
+-- offer is open (through its last day, Central), at most once an hour; after that, once a day; `p_force` skips the
+-- wait. Nothing is returned when there's nothing new. It holds the same lock as submit_campaign_request(), so a
+-- request being saved is either in this digest or the next, and it marks the moment it sent (digest_sent_through) so
+-- two senders at once can't both send. Requests are marked covered only once the email went out
+-- (finish_campaign_digest); a failed send frees the wait, so the next try sends them.
+drop function if exists public.claim_campaign_digest(text, boolean);
 create or replace function public.claim_campaign_digest(p_key text, p_force boolean default false)
 returns jsonb
 language plpgsql security definer set search_path = public
@@ -501,13 +517,15 @@ as $$
 declare
   c campaigns;
   rows jsonb;
-  upto timestamptz := now();
+  wait interval;
 begin
+  perform pg_advisory_xact_lock(hashtext('campaign_requests:' || p_key));
   select * into c from campaigns where key = p_key for update;
   if c.key is null then
     return '[]'::jsonb;
   end if;
-  if not coalesce(p_force, false) and c.digest_sent_through is not null and c.digest_sent_through > now() - interval '1 hour' then
+  wait := case when (now() at time zone 'America/Chicago')::date <= c.offer_ends_on then interval '1 hour' else interval '23 hours' end;
+  if not coalesce(p_force, false) and c.digest_sent_through is not null and c.digest_sent_through > now() - wait then
     return '[]'::jsonb;
   end if;
   select coalesce(jsonb_agg(jsonb_build_object(
@@ -516,16 +534,32 @@ begin
            'source', r.source, 'created_at', r.created_at) order by r.created_at), '[]')
     into rows
     from pilot_requests r
-   where r.campaign = c.key and r.created_at <= upto
-     and (c.digest_sent_through is null or r.created_at > c.digest_sent_through);
+   where r.campaign = c.key and r.campaign_digested_at is null;
   if jsonb_array_length(rows) > 0 then
-    update campaigns set digest_sent_through = upto where key = c.key;
+    update campaigns set digest_sent_through = now() where key = c.key;
   end if;
   return rows;
 end;
 $$;
 revoke execute on function public.claim_campaign_digest(text, boolean) from public, anon, authenticated;
 grant execute on function public.claim_campaign_digest(text, boolean) to service_role;
+
+-- After the digest: marks the requests it covered when it went out, or frees the wait when it didn't.
+create or replace function public.finish_campaign_digest(p_key text, p_ids uuid[], p_sent boolean)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if coalesce(p_sent, false) then
+    update pilot_requests set campaign_digested_at = now()
+     where campaign = p_key and id = any (coalesce(p_ids, '{}')) and campaign_digested_at is null;
+  else
+    update campaigns set digest_sent_through = null where key = p_key;
+  end if;
+end;
+$$;
+revoke execute on function public.finish_campaign_digest(text, uuid[], boolean) from public, anon, authenticated;
+grant execute on function public.finish_campaign_digest(text, uuid[], boolean) to service_role;
 
 
 -- 6. Admin actions on a request --------------------------------------------------------------------------------
@@ -551,6 +585,11 @@ begin
   update pilot_requests set offer_decision = v, offer_decided_at = now(), offer_decided_by = auth.uid(),
                             cohost_organization_id = null
    where id = p_request;
+  -- An invitation waiting to be used follows the decision (Engineer 9, built check): "Don't give the offer" takes the
+  -- campaign off it, so the account isn't labeled or reminded as part of the offer.
+  if not p_gives then
+    update host_invitations set campaign = null where pilot_request_id = p_request and used_at is null and campaign is not null;
+  end if;
   insert into admin_log (admin_id, action, details)
   values (auth.uid(), case when p_gives then 'campaign_offer_given' else 'campaign_offer_not_given' end, jsonb_build_object(
     'request', p_request, 'email', r.email, 'campaign', r.campaign, 'note', nullif(btrim(coalesce(p_note, '')), '')));
@@ -559,10 +598,12 @@ $$;
 revoke execute on function public.admin_set_campaign_offer(uuid, boolean, text) from public, anon;
 grant execute on function public.admin_set_campaign_offer(uuid, boolean, text) to authenticated;
 
--- People who already have an account also get the offer's date (decision 9): the account goes free through the date
--- the request was shown, labeled with the campaign. Never shortens a later free period; a paid account is changed on
--- its account page instead.
-create or replace function public.admin_give_campaign_offer(p_request uuid, p_org uuid)
+-- People who already have an account also get the offer (decision 9): the account goes free through the date the
+-- request was shown, on the package they picked (built check, Engineer 2), labeled with the campaign. The picked
+-- package replaces Free, Free Teacher, or a smaller package; a bigger one stays. "Not sure yet" needs the admin to
+-- choose (p_package). Never shortens a later free period; a paid account is changed on its account page instead.
+drop function if exists public.admin_give_campaign_offer(uuid, uuid);
+create or replace function public.admin_give_campaign_offer(p_request uuid, p_org uuid, p_package text default null)
 returns void
 language plpgsql security definer set search_path = public
 as $$
@@ -570,6 +611,8 @@ declare
   r pilot_requests;
   o organizations;
   v_until date;
+  v_pkg plan_tiers;
+  v_now plan_tiers;
 begin
   if not public.is_platform_admin() then
     raise exception 'Only Field Command Events admins can decide the offer' using errcode = '42501';
@@ -585,11 +628,23 @@ begin
   if o.subscription_status in ('active', 'past_due') then
     raise exception '% pays for its package. Change its plan on its account page.', o.name using errcode = 'P0001';
   end if;
+  -- The package: what they picked, or the admin's choice for "Not sure yet". Only a package in the offer.
+  select * into v_pkg from plan_tiers
+   where code = coalesce(nullif(btrim(coalesce(p_package, '')), ''), r.plan_code)
+     and kind = 'package' and code not in ('free', 'free_teacher');
+  if v_pkg.code is null then
+    raise exception 'Choose a package to give' using errcode = 'P0001';
+  end if;
+  select * into v_now from plan_tiers where code = o.package;
   v_until := coalesce(r.offer_free_through, (select free_through from campaigns where key = r.campaign));
   if o.subscription_status in ('comped', 'trialing') and o.free_until >= v_until then
     v_until := o.free_until;
   end if;
   perform public.apply_plan(p_org, 'comped', v_until, 'From the ' || (select short_name from campaigns where key = r.campaign) || ' offer', auth.uid());
+  if v_now.code is null or v_now.code in ('free', 'free_teacher') or v_now.sort < v_pkg.sort then
+    perform public.apply_package(p_org, v_pkg.code, coalesce(o.rate, 'standard'),
+                                 'From the ' || (select short_name from campaigns where key = r.campaign) || ' offer', 'admin', auth.uid());
+  end if;
   update organizations set campaign = r.campaign, campaign_reminder_sent_at = null where id = p_org;
   update pilot_requests
      set offer_decision = 'gives', offer_decided_at = now(), offer_decided_by = auth.uid(), cohost_organization_id = null,
@@ -598,11 +653,12 @@ begin
    where id = p_request;
   insert into admin_log (admin_id, action, organization_id, details)
   values (auth.uid(), 'campaign_offer_given', p_org, jsonb_build_object(
-    'request', p_request, 'email', r.email, 'campaign', r.campaign, 'free_until', v_until, 'existing_account', true));
+    'request', p_request, 'email', r.email, 'campaign', r.campaign, 'free_until', v_until, 'existing_account', true,
+    'package', (select package from organizations where id = p_org)));
 end;
 $$;
-revoke execute on function public.admin_give_campaign_offer(uuid, uuid) from public, anon;
-grant execute on function public.admin_give_campaign_offer(uuid, uuid) to authenticated;
+revoke execute on function public.admin_give_campaign_offer(uuid, uuid, text) from public, anon;
+grant execute on function public.admin_give_campaign_offer(uuid, uuid, text) to authenticated;
 
 -- "Add as a co-host on [account]" (decision 12): a co-host invitation to that account for the person who asked
 -- (it uses one of the account's licenses, as any invitation does). Returns the invitation's id; the server emails
@@ -677,10 +733,18 @@ begin
      and p_plan_status <> 'none' then
     raise exception 'Pick a free period or trial, and its last free day.' using errcode = 'P0001';
   end if;
+  -- No free period at all is only for the Free packages (Engineer 9, built check).
+  if p_plan_status = 'none' and coalesce(p_package, '') not in ('free', 'free_teacher') then
+    raise exception 'With no free period, pick Free or Free Teacher. A paid package needs a free period or trial.' using errcode = 'P0001';
+  end if;
+  -- The campaign goes on only when the request gets the offer: decided "gives", or not decided and sent in time
+  -- (Engineer 1); never a co-host or "doesn't get it" request. Only a free period (comped) carries it: a trial is
+  -- a different deal (Engineer 9).
   if p_pilot_request is not null then
     select campaign into v_campaign from pilot_requests
-     where id = p_pilot_request and campaign is not null and offer_decision is distinct from 'not'
-       and p_plan_status in ('comped', 'trialing');
+     where id = p_pilot_request and campaign is not null
+       and (offer_decision = 'gives' or (offer_decision is null and in_time))
+       and p_plan_status = 'comped';
   end if;
   insert into host_invitations (email, pilot_request_id, invited_by, package, plan_status, free_until, campaign)
   values (addr, p_pilot_request, auth.uid(), p_package, p_plan_status,
@@ -746,6 +810,9 @@ begin
   end if;
   if p_package is null or p_plan_status is null or (p_plan_status <> 'none' and p_free_until is null) then
     raise exception 'Pick a package, a free period or trial, and its last free day.' using errcode = 'P0001';
+  end if;
+  if p_plan_status = 'none' and p_package not in ('free', 'free_teacher') then
+    raise exception 'With no free period, pick Free or Free Teacher. A paid package needs a free period or trial.' using errcode = 'P0001';
   end if;
 
   if req is not null then
@@ -821,6 +888,9 @@ begin
      and (p_plan_status not in ('comped', 'trialing') or p_free_until is null) then
     raise exception 'Pick a free period or trial, and its last free day.' using errcode = 'P0001';
   end if;
+  if p_plan_status = 'none' and coalesce(p_package, '') not in ('free', 'free_teacher') then
+    raise exception 'With no free period, pick Free or Free Teacher. A paid package needs a free period or trial.' using errcode = 'P0001';
+  end if;
 
   if req is not null then
     if not exists (select 1 from pilot_requests where id = req) then
@@ -887,7 +957,7 @@ $$;
 revoke execute on function public.apply_invitation_plan(uuid, public.host_invitations) from public, anon, authenticated;
 
 -- 8. The reminder before a campaign account's free period ends ------------------------------------------------
--- Accounts from a campaign, still free, whose reminder hasn't gone out, from the first day of the month before
+-- Accounts from a campaign, still free on a paid package, whose reminder hasn't gone out, from the first day of the month before
 -- their last free day (June 1 for July 31). One per account: the daily job marks each one sent
 -- (mark_campaign_reminder_sent). Other free-period reminders skip accounts with a campaign, so nobody gets two.
 create or replace function public.campaign_reminders_due()
@@ -902,6 +972,8 @@ as $$
     join organization_members m on m.organization_id = o.id and m.role = 'owner'
     join profiles p on p.id = m.user_id
    where o.subscription_status = 'comped' and o.free_until is not null
+     -- On Free or Free Teacher there's nothing to lose when the free period ends (Engineer 2, built check).
+     and o.package not in ('free', 'free_teacher')
      and o.campaign_reminder_sent_at is null and o.closed_at is null and o.suspended_at is null
      and (now() at time zone o.default_timezone)::date between (date_trunc('month', o.free_until) - interval '1 month')::date and o.free_until;
 $$;
@@ -935,8 +1007,8 @@ begin
   end if;
   if p_staff and not tier.event_staff then
     staff_plan := public.upgrade_for(null, 'event_staff');
-    return format('Your %s plan doesn''t include Volunteer Leads or Coordinators. %s', tier.name,
-                  coalesce(staff_plan || ' includes them. See your plan on the Account page.', 'Write to us about a plan that does.'));
+    return format('Your %s package doesn''t include Volunteer Leads and Coordinators. %s', tier.name,
+                  coalesce(staff_plan || ' includes them. See your package on the Account page.', 'Write to us about a package that does.'));
   end if;
   -- Already using a license (on the team, or invited): adding them again doesn't use another.
   if addr <> '' and addr in (select public.org_team(p_org)) then
@@ -947,9 +1019,9 @@ begin
      where kind = 'package' and show_on_website and retired_at is null and code not in ('free', 'free_teacher')
        and (max_team is null or max_team > tier.max_team)
      order by sort, code limit 1;
-    return format('Your team is full: your %s plan includes %s %s, and an invitation uses one as soon as it''s sent. Remove someone or cancel an invitation to free a license%s',
+    return format('Your team is full: your %s package includes %s %s, and an invitation uses one as soon as it''s sent. Remove someone or cancel an invitation to free a license%s',
                   tier.name, tier.max_team, case when tier.max_team = 1 then 'license' else 'licenses' end,
-                  coalesce(', or move to ' || bigger || ' for more licenses.', ', or write to us about more licenses.'));
+                  coalesce(', or move to ' || bigger || ' for more licenses.', ', or write to us about a package with more licenses.'));
   end if;
   return null;
 end;
@@ -1134,6 +1206,6 @@ select v.name, v.subject, v.body
      E'Hi {{first_name}},\n\nThanks for stopping by at TMEA 2027. Your program already had a request, so instead of a second account, we''ve invited you as a co-host on the account it already has. Look for the invitation email and tap its button to join.\n\nThe offer applies to that account, so nothing changes for you.\n\nQuestions? Reply to this email, and a real person replies within a day.\n\n{{my_name}}'),
     ('TMEA 2027: you already have an account',
      'Your account and the TMEA 2027 offer',
-     E'Hi {{first_name}},\n\nThanks for asking at TMEA 2027. You already have an account with us, so there''s nothing new to set up. We''ve moved your free period to {{free_until}}, the same as the TMEA 2027 offer.\n\n[[See your plan|{{account_url}}]]\n\nQuestions? Reply to this email, and a real person replies within a day.\n\n{{my_name}}')
+     E'Hi {{first_name}},\n\nThanks for asking at TMEA 2027. You already have an account with us, so there''s nothing new to set up. We''ve moved your free period to {{free_until}}, the same as the TMEA 2027 offer.\n\n[[See your package|{{account_url}}]]\n\nQuestions? Reply to this email, and a real person replies within a day.\n\n{{my_name}}')
   ) v(name, subject, body)
  where not exists (select 1 from public.email_templates t where t.name = v.name);

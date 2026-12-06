@@ -19,7 +19,7 @@ const done = (requestId: string) => {
 const dbError = (error: { code?: string; message: string }) =>
   error.code === "P0001" || error.code === "42501" ? error.message : friendlyDbError(error as Parameters<typeof friendlyDbError>[0]);
 
-/** "Gives the offer" / "Doesn't get the offer". */
+/** "Give the offer" / "Don't give the offer" (Content F10, consultant C4). */
 export async function setCampaignOffer(requestId: string, gives: boolean): Promise<ActionState> {
   await requirePlatformAdmin();
   const { error } = await (await createClient()).rpc("admin_set_campaign_offer", { p_request: requestId, p_gives: gives, p_note: null });
@@ -27,18 +27,22 @@ export async function setCampaignOffer(requestId: string, gives: boolean): Promi
   done(requestId);
   return {
     ok: true,
-    message: gives ? "Marked: gives the offer. The invitation fills in its package and date." : "Marked: doesn't get the offer. The invitation starts them on Free.",
+    message: gives ? "Gets the offer. The invitation fills in its package and date." : "No offer. The invitation starts them on Free.",
   };
 }
 
-/** An account they already have gets the offer's date (it never shortens a later one). */
-export async function giveCampaignOffer(requestId: string, orgId: string): Promise<ActionState> {
+/**
+ * An account they already have gets the offer: its date (never shortening a later one) and the package they picked,
+ * or the one chosen here for "Not sure yet" (Engineer 2, built check). A bigger package the account has stays.
+ */
+export async function giveCampaignOffer(requestId: string, orgId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
   await requirePlatformAdmin();
-  const { error } = await (await createClient()).rpc("admin_give_campaign_offer", { p_request: requestId, p_org: orgId });
+  const pkg = String(formData.get("package") ?? "").trim() || null;
+  const { error } = await (await createClient()).rpc("admin_give_campaign_offer", { p_request: requestId, p_org: orgId, p_package: pkg });
   if (error) return { error: dbError(error) };
   done(requestId);
   revalidatePath(`/admin/accounts/${orgId}`);
-  return { ok: true, message: "Done. The account is free through the offer's date. Let them know with the ready-made note." };
+  return { ok: true, message: "Done. The account has the offer's package and date. Let them know with the ready-made note." };
 }
 
 /** A co-host invitation to that account, emailed now (it uses one of the account's licenses). */

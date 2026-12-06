@@ -12,7 +12,7 @@ import { DateField } from "@/components/date-field";
 import { TimeField } from "@/components/time-field";
 
 const field =
-  "w-full rounded-sm border border-border bg-surface px-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
+  "w-full rounded-sm border border-border bg-surface px-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand focus:ring-offset-1 focus:ring-offset-background";
 
 /**
  * Write a banner: what it says, how it looks, who sees it and when, with a

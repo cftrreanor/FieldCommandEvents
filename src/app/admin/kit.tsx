@@ -48,10 +48,28 @@ export function Panel({
   );
 }
 
-export function Table({ children, className }: { children: ReactNode; className?: string }) {
+/**
+ * A table. `stack`: below 640 px each row is a card and each cell shows its column's name (Td's `label`), so a phone
+ * never scrolls sideways through a wide table (UI U10, TMEA built check).
+ */
+export function Table({ children, className, stack = false }: { children: ReactNode; className?: string; stack?: boolean }) {
   return (
-    <div className={cx("overflow-x-auto rounded-md border border-border bg-surface", className)}>
-      <table className="w-full border-collapse text-sm tabular-nums">{children}</table>
+    <div
+      className={cx(
+        "overflow-x-auto rounded-md border border-border bg-surface",
+        stack && "max-sm:overflow-visible max-sm:border-0 max-sm:bg-transparent",
+        className,
+      )}
+    >
+      <table
+        className={cx(
+          "w-full border-collapse text-sm tabular-nums",
+          stack &&
+            "max-sm:block max-sm:[&_thead]:hidden max-sm:[&_tbody]:block max-sm:[&_tbody]:space-y-2 max-sm:[&_tr]:block max-sm:[&_tr]:rounded-md max-sm:[&_tr]:border max-sm:[&_tr]:border-border max-sm:[&_tr]:bg-surface max-sm:[&_tr]:py-1.5 max-sm:[&_td]:block max-sm:[&_td]:py-1",
+        )}
+      >
+        {children}
+      </table>
     </div>
   );
 }
@@ -110,8 +128,14 @@ export function Tr({ children, className }: { children: ReactNode; className?: s
   return <tr className={cx("border-b border-border last:border-b-0 hover:bg-background", className)}>{children}</tr>;
 }
 
-export function Td({ className, ...props }: ComponentProps<"td">) {
-  return <td className={cx("px-3 py-2 align-top", className)} {...props} />;
+/** A cell. `label`: its column's name, shown above it on phones in a stacked Table. */
+export function Td({ className, label, children, ...props }: ComponentProps<"td"> & { label?: string }) {
+  return (
+    <td className={cx("px-3 py-2 align-top", className)} {...props}>
+      {label && <span className="block text-xs font-semibold text-muted sm:hidden">{label}</span>}
+      {children}
+    </td>
+  );
 }
 
 export function EmptyRow({ cols, children }: { cols: number; children: ReactNode }) {
@@ -191,7 +215,7 @@ export function FilterBar({ children }: { children: ReactNode }) {
 }
 
 export const smallInput =
-  "h-8 rounded-sm border border-border bg-surface px-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
+  "h-8 rounded-sm border border-border bg-surface px-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand focus:ring-offset-1 focus:ring-offset-background";
 
 export const smallButton =
   "inline-flex h-8 items-center justify-center gap-1.5 rounded-sm px-3 text-sm font-semibold disabled:opacity-50";

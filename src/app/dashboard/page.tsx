@@ -7,8 +7,10 @@ import { canDuplicateKind, duplicateHref } from "@/lib/duplicate-words";
 import { requireUser } from "@/lib/auth";
 import { registrationIsOpen } from "@/lib/bands";
 import { getMyOrganization, type Organization } from "@/lib/data";
-import { freeStatus } from "@/lib/admin";
-import { accountCampaign } from "@/lib/campaign-server";
+import { freeStatus, freeStatusLong } from "@/lib/admin";
+import { accountCampaign, freeContents } from "@/lib/campaign-server";
+import { dayWords } from "@/lib/campaign";
+import { freeKindsWords, kindFullNoun } from "@/lib/pricing";
 import { brand } from "@/lib/brand";
 import { conferenceBookedCount } from "@/lib/conference-access";
 import { createClient } from "@/lib/supabase/server";
@@ -299,7 +301,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   // One sentence for what ended (a free pilot or trial, or a lapsed plan), used by the notice and the picker.
   // An account from a sign-up offer says so ("from the TMEA 2027 offer"), never "free pilot".
   const campaign = org ? await accountCampaign(supabase, org.id) : null;
-  const ended = org ? endedSentence(plan, freeStatus(org), org.subscription_status, campaign) : null;
+  const ended = org ? endedSentence(plan, freeStatusLong(org), org.subscription_status, campaign) : null;
+  const freeRow = campaign && org?.subscription_status === "comped" && freeStatus(org)?.ended ? await freeContents() : null;
+  const freeOffer = freeRow ? { name: freeRow.name, kinds: freeKindsWords(freeRow, kindFullNoun) } : null;
   const newEvent = (
     <NewEventButton
       included={included}
@@ -406,6 +410,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                 <PlanNotice
                   org={org}
                   campaign={campaign}
+                  freeOffer={freeOffer}
                   ended={ended}
                   spot={plan ? spotTaken(plan, ownEvents) : null}
                   accountHost={accountHost}
@@ -997,6 +1002,7 @@ function HostYourOwn({ invited, afterPilot, live }: { invited: boolean; afterPil
 function PlanNotice({
   org,
   campaign,
+  freeOffer = null,
   ended,
   spot,
   accountHost,
@@ -1005,6 +1011,8 @@ function PlanNotice({
   org: Organization;
   /** The sign-up offer the account came from: its own calm words, never amber or red (2026-12-04 review). */
   campaign: string | null;
+  /** Free's name and kinds ("parent-teacher conferences, one at a time"), for an account whose offer ended. */
+  freeOffer?: { name: string; kinds: string | null } | null;
   ended: string | null;
   spot: string | null;
   accountHost: AccountHost | null;
@@ -1026,14 +1034,18 @@ function PlanNotice({
   if (campaign && org.subscription_status === "comped" && free) {
     return (
       <div className="space-y-2 rounded-lg bg-brand-soft px-4 py-3 text-sm leading-6">
+        {/* Full month dates (UI U14), and what Free includes from Free's data (UX F10). */}
         {free.ended ? (
           <p>
-            <strong>{ended ?? `Your ${campaign} free period ended ${free.day}`}.</strong> You&apos;re on the Free package now, and your published events stay
-            live. {spot ?? ""}
+            <strong>
+              Your {campaign} free period ended {dayWords(org.free_until!)}.
+            </strong>{" "}
+            You&apos;re on the {freeOffer?.name ?? "Free"} package now{freeOffer?.kinds ? `: ${freeOffer.kinds}` : ""}. Your published events stay live.
+            {spot ? ` ${spot}` : ""}
           </p>
         ) : (
           <p>
-            Free through <strong>{free.day}</strong>, from the {campaign} offer.
+            Free through <strong>{dayWords(org.free_until!)}</strong>, from the {campaign} offer.
             {free.soon && " After that, you move to the Free package unless you choose a package. Your published events stay live."}
           </p>
         )}

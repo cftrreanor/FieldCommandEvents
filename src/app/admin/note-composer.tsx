@@ -16,7 +16,7 @@ export function NoteComposer({ action }: { action: (prev: ActionState, formData:
         rows={3}
         placeholder="Add a note: a call, an email, what they asked for…"
         aria-label="Note"
-        className="w-full rounded-sm border border-border bg-surface px-2.5 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25"
+        className="w-full rounded-sm border border-border bg-surface px-2.5 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand focus:ring-offset-1 focus:ring-offset-background"
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label className="flex items-center gap-2 text-sm text-muted">
