@@ -8,3 +8,4 @@ owner for dropping from that kind of check (owner, 2026-12-06: `docs/design-deci
 |------|-------|----|----|---------|----------|------------|--------|
 | 2026-12-06 | My team mock-up panel | 1 (5) | 0 (4) | 3 (8) | 6 (9) | 2 (9) | — |
 | 2026-12-06 | My team light check (round 3) | 1 (6) | — | 1 (5) | 8 (13) | 2 (9) | — |
+| 2026-12-06 | Volunteer setup mock-up panel | 2 (9) | 3 (9) | 4 (11) | 6 (8) | 2 (12) | — |

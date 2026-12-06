@@ -36,6 +36,9 @@ Use these rules for all website and in-app copy.
 - **Body copy:** "you" preferred over either word when speaking to the reader
 - **In-app role names:** "Host", "Co-host", and "Account Host" stay as the names of the account permission levels inside the app. Use "organizer" on the website and when describing the person in general copy.
 - **Sign-up:** "sign-up" is the noun ("Sign-up open", "your sign-up"), "sign up" is the verb ("Sign up to volunteer"). Never "signup".
+- **Package:** what an account pays for (Free, Schedule Command, Volunteer Command, Event Command) is a "package", never a "plan", in the app, emails, and database messages ("your Free package", "Event Command package"). Owner, 2026-12-06 (docs/design-decisions/2026-12-06-volunteer-event.md row 8).
+- **Spots and volunteers:** "spots" for totals ("12 spots", "0 of 74 spots filled"); "volunteers" for people ("Volunteers per shift").
+- **Copy:** making a new event from an old one is "copy" ("Copy one of your events", "Copy event", "Copied from"), never "duplicate".
 
 ## Audiences
 

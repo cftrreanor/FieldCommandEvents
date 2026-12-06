@@ -1,0 +1,41 @@
+# Volunteer event redesign (phone first): owner decisions
+
+- **Date:** 2026-12-06
+
+| # | Question | Recommendation | Owner decision |
+|---|----------|----------------|----------------|
+| 1 | Redesign the whole volunteer event (setup, after publishing, event day, the volunteer's side) at once or in pieces? | In pieces, each through Design → Build → Launch; the designer folds in the 2026-12-06 shared phone patterns panel's recommended fixes as the starting point | All of it, in pieces. Start with event setup |
+
+## Setup, round 1 (mock-ups `docs/design-reviews/2026-12-06-volunteer-setup-mockups/`, spec `docs/design-specs/2026-12-06-volunteer-setup.md`)
+
+| # | Question | Designer's recommendation | Owner decision |
+|---|----------|---------------------------|----------------|
+| 2 | Does a short pinned bottom bar with the one filled "Next" button count as the main action being within reach (shared phone patterns finding F2)? | Yes: the first box sits in the top half, and the pinned Next stays in thumb reach and above the keyboard | Yes |
+| 3 | Five volunteer steps (Details · Jobs and shifts · Things to bring · Coordinators · Publish) instead of three | Yes: each fits a short burst; the optional steps never block. A departure from setup pattern rule 4 and the 2026-11-08 setup alignment, for volunteer events | Yes |
+| 4 | In a draft, does a job with no Coordinator count as Needs work (finding F1)? | No: Coordinators are optional; the Coordinators step shows its own count ("1 of 9 jobs have one") | No |
+| 5 | Every other change in round 1, including the two database changes (a draft can be saved without dates, times, or address; shifts record when they were last changed) | As drawn | Agreed |
+
+## Setup panel check (docs/design-reviews/2026-12-06-volunteer-setup-mockups.md)
+
+| # | Question | Recommendation | Owner decision |
+|---|----------|----------------|----------------|
+| 6 | Undated drafts aren't possible today (shifts are real dates; about a week of risky change) | A draft saves once it has a name and a date; times and place can wait. Replaces "without dates" in row 5; the shift-change record (row 5) stays | Yes |
+| 7 | Jobs or things typed but not added when Next is tapped | Next adds them and shows "Added 8 jobs · Undo"; while text waits, the Add button is the filled one | Yes |
+| 8 | "Plan" or "package" | "Package" everywhere, app and database messages, matching the Free limits decisions; recorded in docs/brand-voice.md (with "spots" and "copy") | Yes |
+| 9 | Every other finding (severity 1–3), including plan limits on step 1 and in the copy drawer, honest email lines from data, honest offline words, shift versions, the new add-shifts, reorder, and bulk-jobs actions, Save with the email count on a published event, one rule for Next, a pinned Publish button | Fix all as the report recommends | Yes |
+
+## During round 2 (same day)
+
+| # | Question | Recommendation | Owner decision |
+|---|----------|----------------|----------------|
+| 10 | Organizers often don't know what a job needs, so the one-line job box doesn't help them | A guided flow that makes a job and its shifts together, inside the drawer, one question per screen: the job (with suggestions), when help is needed, how to split it into shifts (live preview), and volunteers per shift (default 2), then a review with "Save job" and "Save and add another job". Each screen has a "Not sure?" default. Pasting a list of job names stays as a secondary shortcut | Owner asked for it; mock-ups in round 2 |
+| 11 | Ready-made suggestions (common jobs, common things to bring) | Owner: don't tell people how to run their event; pre-baked suggestions can throw off someone's mental model. Only in a separate "Need ideas?" section that people can hide; it starts closed and stays hidden once hidden (on that device). The person's own past jobs and things are their words, so they may show as before. "Not sure? We'll start you with Setup crew" goes; number defaults (shift length, volunteers per shift) stay as hints, not picked for them | Owner decision; drawn in round 2 follow-up |
+| 12 | A host puts a link (say, a casserole recipe) in a thing's note or a list's instructions | Make https links tappable there and in the confirmation email: the site's name shows beside the link ("(allrecipes.com)"), it opens in a new tab, marked nofollow/ugc for search engines; anything that isn't https stays plain text; only hosts and co-hosts can write them, with a length limit | Yes, in this round |
+
+## After round 2 (same day)
+
+| # | Question | Recommendation | Owner decision |
+|---|----------|----------------|----------------|
+| 13 | Approve the guided Add a job flow as drawn (row 10, with row 11's hidden ideas), including "Both days" in the Day choice for two-day events | Yes | Yes |
+| 14 | The package limit was worded two ways (step 1 and the copy drawer vs Publish) | One wording everywhere, Publish's: "Spring Book Fair Night is using your one published event. Your package publishes one volunteer event at a time." Step 1 and the copy drawer mock-ups still show the longer words; the build uses this one | Yes |
+| 15 | Who can write notes and links on things to bring (row 12 said hosts and co-hosts) | Everyone who can already edit the list: hosts, co-hosts, and Volunteer Leads (`can_manage_volunteers`); no narrower check | Yes |

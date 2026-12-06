@@ -144,7 +144,9 @@ Every claim on a screen, in an email, or on the website must be true in the code
 tap", "directions", "in one step", "the order is filled in", "add a plan", "last year's contest".
 - **Why:** a broken promise costs more trust than a modest one earns.
 - **Seen in:** setup redesign v1 (plan words), My events ("free" claim), band contest v1 and v2, My team mock-ups
-  2026-12-06 ("ask Dana to invite you again" and "Invite again" false on Free; Invite offering roles the database refuses).
+  2026-12-06 ("ask Dana to invite you again" and "Invite again" false on Free; Invite offering roles the database refuses); volunteer setup
+  mock-ups 2026-12-06: "Nobody is emailed" while new Coordinators are emailed at once, 4 of 5; "Changes kept here" with no
+  offline queue; a draft with no date that the database can't store, Engineer severity 4).
 - **Check:** for each promise, find the code that keeps it.
 - **Again in:** positioning pages, 2026-11-10 (website said "up to four others" when the product allows six; "leads
   see contact details only on event day" when Volunteer Leads always do; "children's names stay with your team"
