@@ -194,6 +194,10 @@ Buttons and links people tap are 44 px tall with 14 px words. **Checked automati
 (small-control). Status is said in words, never by color alone (keep "✓ Done" on phones). No
 sideways scrolling; long words and links wrap cleanly; tab rows don't wrap into two rows.
 - **Seen in:** every review.
+- **Sharper rule (owner, 2026-12-06):** a row of tabs or anything that scrolls sideways never hides
+  items or their status. A screen with many items (jobs, stations, shifts, volunteers) gets, on
+  phones, an overview list that shows every item's status, with a "Needs work" filter (and a total
+  where it helps, like "31 of 52 spots filled"). See docs/design-decisions/2026-12-06-mobile-standards.md.
 
 ## L13. One main action; keep destructive actions apart
 One filled button per view. Delete and close sit away from it, in red, with a confirmation that
@@ -371,7 +375,7 @@ before the panel sees it.
 - [ ] **L33** Unavailable choices stay focusable with the reason outside; Back names where it goes
 - [ ] **L32** Every cheaper option says what it covers and keeps yearly and one-time apart
 - [ ] **L11** Recipients visible before sending; re-sends keep old links working
-- [ ] **L12** 44 px targets, status in words on phones, no sideways scroll
+- [ ] **L12** 44 px targets, status in words on phones, no sideways scroll; nothing (items or status) hidden in a sideways row; many items get a phone overview list with a "Needs work" filter
 - [ ] **L13** One filled button; destructive actions apart and confirmed
 - [ ] **L14** No emoji
 - [ ] **L15** Same layout as its sibling pages
