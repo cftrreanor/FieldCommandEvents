@@ -4,7 +4,7 @@ import { LineIcon } from "@/components/line-icon";
 import { Badge, Card } from "@/components/ui";
 import { brand } from "@/lib/brand";
 import { formatPhone } from "@/lib/phone";
-import { CO_HOST_POWERS, endedLicenseWords, endedStaffWords, ONE_EVENT_HINT, overLicensesLine, REMOVAL_NOTE } from "@/lib/team-words";
+import { CO_HOST_POWERS, endedLicenseWords, endedStaffWords, ONE_EVENT_HINT, ONE_EVENT_HINT_NO_STAFF, overLicensesLine, REMOVAL_NOTE } from "@/lib/team-words";
 import { formatDate } from "@/lib/time";
 import {
   cancelTeamInvitation,
@@ -221,7 +221,7 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
             <InviteCoHostButton
               action={inviteCoHost.bind(null, org.id)}
               powers={CO_HOST_POWERS}
-              hint={ONE_EVENT_HINT}
+              hint={spots.eventStaff ? ONE_EVENT_HINT : ONE_EVENT_HINT_NO_STAFF}
               // A full team can still make someone already on it a co-host (it takes no new spot).
               blockedBy={full && !view.people.length && !view.eventInvites.length ? (overLine ?? "Your team is full") : null}
               candidates={

@@ -16,6 +16,8 @@ import { newDateSpotHref } from "@/lib/duplicate-words";
 import { PublishCopyLink } from "../copy-publish";
 import { createClient } from "@/lib/supabase/server";
 import { loadAccountPlan } from "@/lib/plan";
+import { brand } from "@/lib/brand";
+import { staffClosedWords } from "@/lib/team-words";
 import { eachDate, formatDate, formatTimeRange, utcToZonedDate, utcToZonedTime } from "@/lib/time";
 import { importVolunteers } from "@/app/dashboard/import-actions";
 import { SpreadsheetImport } from "@/components/spreadsheet-import";
@@ -65,7 +67,8 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
     .maybeSingle();
   if (!event) missing();
   // Only packages with volunteer tracking keep the 2-year history (20270125000000_volunteer_history_addon_only.sql).
-  const keepsHistory = (await loadAccountPlan(supabase, event.organization_id))?.volunteer_history;
+  const accountPlan = await loadAccountPlan(supabase, event.organization_id);
+  const keepsHistory = accountPlan?.volunteer_history;
   const historyNote =
     keepsHistory === true
       ? " Adults' names, emails, and how many shifts they kept stay in your Volunteer tracking until 2 years after their last event."
@@ -245,6 +248,19 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
     const p = [...staffRows, ...hosts].find((s) => s.user_id === userId)?.profiles;
     return p?.full_name || p?.email || "Team member";
   };
+  // Free (or any package without event staff): nobody new is invited as a Coordinator from a job (2026-12-06).
+  const noStaff =
+    accountPlan && accountPlan.event_staff === false
+      ? staffClosedWords({
+          plan: accountPlan.active_name,
+          ended: accountPlan.active !== accountPlan.package,
+          isHost: access.isHost,
+          haveSome: staffRows.some((s) => s.role !== "co_host") || (inviteData ?? []).length > 0,
+          many: leadWords(event.event_type).many,
+          accountHost: hosts.find((h) => h.role === "owner")?.profiles?.full_name,
+          writeTo: brand.supportEmail,
+        })
+      : null;
   const leadOptions: LeadOption[] = [
     ...(access.isHost ? [{ id: user.id, label: "Me" }] : []),
     ...hosts
@@ -619,6 +635,7 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                 pendingInvites={(inviteData ?? []).filter((inv) => inv.station_id === current.id).map((inv) => inv.email)}
                 heldInvites={copiedLeads.filter((c) => c.station_id === current.id || (c.station_ids ?? []).includes(current.id)).map((c) => ({ name: c.name, expired: c.status === "expired" }))}
                 teamHref={`/dashboard/events/${eventId}/edit?section=team&tab=section-leads`}
+                noStaff={noStaff}
                 job={
                   jobsHere
                     ? {

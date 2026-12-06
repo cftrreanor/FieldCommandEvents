@@ -65,7 +65,7 @@ export function StationForm({
   /** Time slots or items to bring, and why it can't change right now (null if it can). */
   kind?: { value: SignupKind; locked: string | null };
   /** Who leads it, picked from the team, with a window to invite someone new. */
-  coordinators?: { options: LeadOption[]; pending: string[]; held?: { name: string; expired: boolean }[]; teamHref?: string; invite: Action };
+  coordinators?: { options: LeadOption[]; pending: string[]; held?: { name: string; expired: boolean }[]; teamHref?: string; invite: Action; closed?: string | null };
   submitLabel?: string;
   /** A band contest: sign-ups can be stops on the bands' check-in path. */
   bands?: boolean;
@@ -921,6 +921,7 @@ export function CoordinatorPicker({
   held = [],
   teamHref,
   invite,
+  closed = null,
   onChange,
   formId,
 }: {
@@ -935,6 +936,8 @@ export function CoordinatorPicker({
   /** Emails invited to lead this sign-up who haven't accepted yet. */
   pending: string[];
   invite: Action;
+  /** Why nobody new can be invited (the package doesn't include Coordinators): said in place of the invitation form. */
+  closed?: string | null;
   onChange?: () => void;
 }) {
   const [picked, setPicked] = useState<string[]>(initial);
@@ -1031,17 +1034,23 @@ export function CoordinatorPicker({
               </section>
               <section className="border-t border-border pt-5">
                 <h3 className="text-sm font-semibold">Invite someone new</h3>
-                <p className="mt-0.5 text-sm text-muted">
-                  We email them an invitation. One tap accepts it, and they lead this sign-up. They also appear in Event settings → Team.
-                </p>
-                <ActionForm action={invite} className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
-                  <Field label="Their email" className="flex-1">
-                    <Input name="email" type="email" inputMode="email" autoComplete="off" required />
-                  </Field>
-                  <SubmitButton pendingText="Sending…" className="sm:mb-0.5">
-                    Send invitation
-                  </SubmitButton>
-                </ActionForm>
+                {closed ? (
+                  <p className="mt-2 rounded-lg border border-border bg-background px-3 py-2 text-sm leading-6">{closed}</p>
+                ) : (
+                  <>
+                    <p className="mt-0.5 text-sm text-muted">
+                      We email them an invitation. One tap accepts it, and they lead this sign-up. They also appear in Event settings → Team.
+                    </p>
+                    <ActionForm action={invite} className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
+                      <Field label="Their email" className="flex-1">
+                        <Input name="email" type="email" inputMode="email" autoComplete="off" required />
+                      </Field>
+                      <SubmitButton pendingText="Sending…" className="sm:mb-0.5">
+                        Send invitation
+                      </SubmitButton>
+                    </ActionForm>
+                  </>
+                )}
               </section>
               <div className="flex justify-end">
                 <Button type="button" onClick={() => dialog.current?.close()}>

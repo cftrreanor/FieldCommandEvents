@@ -25,7 +25,7 @@ import { AddToTeam, ChoiceWindowButton, type TeamOption } from "./team-windows";
 import { leadWords } from "@/lib/event-types";
 import { brand } from "@/lib/brand";
 import { loadAccountPlan } from "@/lib/plan";
-import { CO_HOST_POWERS, endedStaffWords, overLicensesLine } from "@/lib/team-words";
+import { CO_HOST_POWERS, overLicensesLine, staffClosedWords } from "@/lib/team-words";
 import { loadCopiedPeople } from "@/lib/duplicate-event";
 import { CopiedCoordinators } from "./copied-coordinators";
 
@@ -234,11 +234,15 @@ export async function TeamRoles({
   const ended = !!plan && plan.active !== plan.package;
   const staffClosed: ReactNode =
     plan && plan.event_staff === false
-      ? ended
-        ? access.isHost
-          ? endedStaffWords(plan.active_name, (spots?.staff ?? directors.length + leads.length) > 0, brand.supportEmail)
-          : `The ${plan.active_name} package doesn't include ${lead.many}, so you can't add one right now. The ones you have keep their access. Ask ${accountHost?.full_name || "the Account Host"} about a package that includes them.`
-        : `Your ${plan.active_name} package doesn't include Volunteer Leads and ${lead.many}. To add them, see your package on the Account page.`
+      ? staffClosedWords({
+          plan: plan.active_name,
+          ended,
+          isHost: access.isHost,
+          haveSome: (spots?.staff ?? directors.length + leads.length) > 0,
+          many: lead.many,
+          accountHost: accountHost?.full_name,
+          writeTo: brand.supportEmail,
+        })
       : null;
   const removals = ((removalData ?? []) as Removal[]).filter((r) => r.role !== "co_host" || r.event_id === null || r.event_id === eventId);
   const stationName = (id: string | null) => stations.find((s) => s.id === id)?.name;

@@ -104,7 +104,7 @@ public event and organization page has one footer line: the product name and tag
   publishing and the team (2026-12-06). Everyone on the team and every invitation already sent keep their access, and
   nobody new joins (no co-host, Volunteer Lead, Coordinator, or invitation) until the team is within Free's licenses.
   The Account page shows "Your package: Free", one quiet line about what ended, and "Licenses: 6 in use. Free includes 2"
-  when over; My team and event team setup say the same, with the way forward.
+  when over; My team, event team setup, and adding a Coordinator from a job say the same, with the way forward.
 - **Pricing page, admin side** (admin Packages page): a site-level "Pricing page: Hidden / Live" switch with
   "Preview the page" (going live confirms and lists what changes across the site; it can't go live with no package
   card); per package "Show on website", "Best for" (blank means the page writes one), and one "Recommended"; "Show

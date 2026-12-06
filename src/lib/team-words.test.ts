@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { endedLicenseWords, endedStaffWords, overLicensesLine } from "./team-words.ts";
+import { endedLicenseWords, endedStaffWords, overLicensesLine, staffClosedWords } from "./team-words.ts";
 
 // The same words as team_add_reason in supabase/migrations/20270215000000_free_limits.sql (and its security tests).
 test("ended package, team over Free's licenses, with invitations", () => {
@@ -36,4 +36,17 @@ test("the over-the-limit line", () => {
   assert.equal(overLicensesLine(6, 2, "Free"), "Licenses: 6 in use. Free includes 2");
   assert.equal(overLicensesLine(2, 2, "Free"), null);
   assert.equal(overLicensesLine(9, null, "Event Command"), null);
+});
+
+test("nobody new as a Coordinator: hosts, Volunteer Leads, and Free all along", () => {
+  const base = { plan: "Free", haveSome: true, many: "Coordinators" };
+  assert.equal(staffClosedWords({ ...base, ended: true, isHost: true }), endedStaffWords("Free", true));
+  assert.equal(
+    staffClosedWords({ ...base, ended: true, isHost: false, accountHost: "Jordan Ellis" }),
+    "The Free package doesn't include Coordinators, so you can't add one right now. The ones you have keep their access. Ask Jordan Ellis about a package that includes them.",
+  );
+  assert.equal(
+    staffClosedWords({ ...base, ended: false, isHost: true }),
+    "Your Free package doesn't include Volunteer Leads and Coordinators. To add them, see your package on the Account page.",
+  );
 });

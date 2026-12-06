@@ -10,6 +10,8 @@ export const CO_HOST_INVITE =
 
 /** Pointing away from co-host when someone only needs help with one event. */
 export const ONE_EVENT_HINT = "To add a co-host for one event, or a Volunteer Lead or Coordinator, use that event's team setup.";
+/** The same, for a package without Volunteer Leads and Coordinators (Free): only a co-host of one event. */
+export const ONE_EVENT_HINT_NO_STAFF = "To add a co-host for one event, use that event's team setup.";
 
 /** What removing someone does, under every list of people who can be removed. */
 export const REMOVAL_NOTE = "Removing someone takes away their access right away. You choose whether we email them.";
@@ -46,6 +48,17 @@ export function endedStaffWords(plan: string, haveSome: boolean, writeTo?: strin
   return `The ${plan} package doesn't include Volunteer Leads and Coordinators.${haveSome ? " The ones you have keep their access." : ""} Write to us${
     writeTo ? ` at ${writeTo}` : ""
   } about a package that includes them.`;
+}
+
+/**
+ * Why nobody new can be a Volunteer Lead or Coordinator on the package the account is on now: the words for event
+ * team setup and for adding a Coordinator from a job. Hosts get the database's words; a Volunteer Lead is pointed to
+ * the Account Host. `many` is the event's word for Coordinators.
+ */
+export function staffClosedWords(o: { plan: string; ended: boolean; isHost: boolean; haveSome: boolean; many: string; accountHost?: string | null; writeTo?: string }) {
+  if (!o.ended) return `Your ${o.plan} package doesn't include Volunteer Leads and ${o.many}. To add them, see your package on the Account page.`;
+  if (o.isHost) return endedStaffWords(o.plan, o.haveSome, o.writeTo);
+  return `The ${o.plan} package doesn't include ${o.many}, so you can't add one right now. The ones you have keep their access. Ask ${o.accountHost || "the Account Host"} about a package that includes them.`;
 }
 
 /** "Licenses: 6 in use. Free includes 2" when a team is over its package's licenses; null when it isn't. */
