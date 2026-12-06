@@ -39,3 +39,4 @@
 | 13 | Approve the guided Add a job flow as drawn (row 10, with row 11's hidden ideas), including "Both days" in the Day choice for two-day events | Yes | Yes |
 | 14 | The package limit was worded two ways (step 1 and the copy drawer vs Publish) | One wording everywhere, Publish's: "Spring Book Fair Night is using your one published event. Your package publishes one volunteer event at a time." Step 1 and the copy drawer mock-ups still show the longer words; the build uses this one | Yes |
 | 15 | Who can write notes and links on things to bring (row 12 said hosts and co-hosts) | Everyone who can already edit the list: hosts, co-hosts, and Volunteer Leads (`can_manage_volunteers`); no narrower check | Yes |
+| 16 | Approve the volunteer setup design and move to Build | Yes, in two parts: steps 1–2 with the Add a job flow, then things to bring, Coordinators, and Publish; each gets the built-page check and screenshots before a PR | Yes |
