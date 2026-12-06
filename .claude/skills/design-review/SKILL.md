@@ -5,6 +5,30 @@ description: Run the design review panel on a mock-up, a flow, or screenshots of
 
 # Design review panel
 
+## The three phases: Design → Build → Launch
+
+The owner decided (2026-12-06) that every piece of work people see moves through three named phases. Tell the owner
+which phase the work is in whenever you report on it, and don't start the next phase until the owner approves.
+
+1. **Design:**
+   - A kickoff for new features.
+   - Mock-ups. When the owner wants to steer, they see the mock-ups first and respond in rounds before any panel.
+   - The panel review on the mock-ups.
+   - The owner's decisions, logged in `docs/design-decisions/`.
+   - Ends when the owner approves the design.
+2. **Build:**
+   - The engineer writes the real code to the approved spec, including migrations, security tests, and automatic tests.
+   - All checks pass: `npm run lint && npm run typecheck && npm test && npm run test:db && npm run build`.
+   - The code is committed and pushed to the work branch.
+   - Screenshots of the built pages cover every state in the mock-ups.
+   - The built-page check runs, and anything rated 3 or 4 goes to the owner.
+   - Ends when the owner has seen the built screenshots.
+3. **Launch:**
+   - Open the pull request. It ends with the owner's steps: any database update to paste into the Supabase SQL Editor (exact file names, in order), done just before merging.
+   - Vercel's preview link lets the owner try it on a phone.
+   - The owner merges on GitHub, and Vercel puts it live.
+   - Update `docs/PROJECT-CONTEXT.md` in the same pull request.
+
 Every design goes through this panel twice:
 1. **Mock-ups, before building.** Problems are cheap to fix here.
 2. **Screenshots of the built pages, before the PR goes out.** This catches drift from the

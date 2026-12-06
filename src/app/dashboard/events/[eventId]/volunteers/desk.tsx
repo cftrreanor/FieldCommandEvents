@@ -281,7 +281,7 @@ function Overview({ stations, openTab, ...rowProps }: { stations: DeskStation[];
             )}
           </section>
           <section>
-            <h2 className="text-sm font-semibold">Need help now</h2>
+            <h2 id="need-help-now" className="scroll-mt-24 text-sm font-semibold">Need help now</h2>
             <p className="text-sm text-muted">Shifts happening now with open spots: send walk-ups here.</p>
             {openNow.length === 0 ? (
               <p className="mt-2 text-sm text-muted">Every current shift is full.</p>
