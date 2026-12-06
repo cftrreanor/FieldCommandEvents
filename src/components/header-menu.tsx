@@ -4,10 +4,11 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 /**
- * On phones, a ☰ button in the header bar that opens a small menu (Account,
- * Sign out). Closes on a tap outside, Escape, or moving to another page.
+ * A ☰ button in the header bar that opens a small menu with the links that don't fit in the bar. Closes on a tap
+ * outside, Escape, or moving to another page. `label` is the button's name for screen readers (default "Menu";
+ * "Menu, 1 to review" while something waits), and `dot` a mark drawn on the button (the review dot).
  */
-export function HeaderMenu({ children }: { children: React.ReactNode }) {
+export function HeaderMenu({ children, label = "Menu", dot }: { children: React.ReactNode; label?: React.ReactNode; dot?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -38,16 +39,17 @@ export function HeaderMenu({ children }: { children: React.ReactNode }) {
       <button
         type="button"
         aria-expanded={open}
-        aria-label="Menu"
         onClick={() => setOpen((o) => !o)}
-        className={`flex h-11 w-11 items-center justify-center rounded-md hover:text-white ${open ? "bg-white/15 text-white" : "text-white/80"}`}
+        className={`relative flex h-11 w-11 items-center justify-center rounded-md hover:text-white ${open ? "bg-white/15 text-white" : "text-white/80"}`}
       >
+        <span className="sr-only">{label}</span>
+        {dot}
         <svg aria-hidden viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
           <path d="M4 7h16M4 12h16M4 17h16" />
         </svg>
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 flex min-w-44 flex-col rounded-xl border border-white/15 bg-header p-1.5 shadow-lg">
+        <div className="absolute right-0 top-full z-50 mt-2 flex min-w-64 flex-col rounded-xl border border-white/15 bg-header p-1.5 shadow-lg">
           {children}
         </div>
       )}

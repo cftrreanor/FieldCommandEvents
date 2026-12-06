@@ -1,0 +1,112 @@
+import { signupDayShort } from "@/lib/volunteer-signup";
+import {
+  bandRegistrationMissing,
+  emptyJobsNote,
+  festivalRegistrationMissing,
+  festivalRoomsMissing,
+  festivalRoomsToFix,
+  type SetupFacts,
+} from "@/lib/setup-checklist";
+import { SETUP_STEPS, type SetupStepFacts, type StepsKind } from "@/lib/setup-steps";
+import { hasConferences, hasRooms } from "@/lib/event-types";
+
+/**
+ * The step bar's facts for an event being set up, from its setup facts. Shared by the event's pages (the step bar)
+ * and My events (each draft's "Step 2 of 3: Jobs and shifts"), so both always say the same thing.
+ */
+
+/** Which steps an unpublished event has (none once it's published, or for kinds not set up in steps). */
+export function stepsKindFor(facts: SetupFacts | null): StepsKind | null {
+  if (!facts || facts.published) return null;
+  if (facts.eventType === "volunteer") return "volunteer";
+  if (facts.eventType === "band_contest") return "band";
+  if (hasRooms(facts.eventType)) return "festival";
+  if (hasConferences(facts.eventType)) return "meeting";
+  return null;
+}
+
+export function setupStepFacts(kind: StepsKind, f: SetupFacts): SetupStepFacts {
+  return kind === "volunteer" ? volunteerSteps(f) : kind === "band" ? bandSteps(f) : kind === "festival" ? festivalSteps(f) : meetingSteps(f);
+}
+
+/**
+ * Where a draft stands, in the step bar's own words: the first step that still needs work ("Step 2 of 3: Jobs and
+ * shifts") and what it needs, or Publish once every step is done. Optional steps never count as the step to do.
+ */
+export function draftStep(kind: StepsKind, facts: SetupStepFacts): { n: number; of: number; label: string; note: string | null; ready: boolean } {
+  const steps = SETUP_STEPS[kind].filter((s) => !facts.skip?.includes(s.key) && (s.key !== "sponsors" || facts.sponsorsOn));
+  const last = steps.length - 1;
+  const done = (key: string, i: number) =>
+    i === 0 ? true : (facts.done?.[key] ?? (key === "volunteers" ? Boolean(facts.volunteersDone) : facts.middleDone));
+  const i = steps.findIndex((s, idx) => idx > 0 && idx < last && !s.optional && !done(s.key, idx));
+  if (i < 0) return { n: steps.length, of: steps.length, label: steps[last].label, note: null, ready: true };
+  const key = steps[i].key;
+  return { n: i + 1, of: steps.length, label: steps[i].label, note: facts.notes?.[key] ?? facts.middleNote, ready: false };
+}
+
+function volunteerSteps(f: SetupFacts): SetupStepFacts {
+  const empty = f.emptyJobs ?? [];
+  const middleDone = (f.readyJobs ?? 0) > 0 && empty.length === 0;
+  return {
+    middleDone,
+    middleNote: middleDone ? null : f.stations === 0 ? "Add a job" : emptyJobsNote(empty),
+    count: f.stations ? `${f.stations} ${f.stations === 1 ? "job" : "jobs"}` : null,
+    // Sign-up set to open on a later day: the Publish step says when, as the Publish page does.
+    publishNote: f.volunteerSignupOpen && f.volunteerSignupOpensOn ? `Sign-up opens ${signupDayShort(f.volunteerSignupOpensOn)}` : null,
+  };
+}
+
+function bandSteps(f: SetupFacts): SetupStepFacts {
+  const missing = bandRegistrationMissing(f);
+  const empty = f.emptyJobs ?? [];
+  return {
+    middleDone: missing === null,
+    middleNote: missing,
+    count: null,
+    // Optional: done once there's a job volunteers can see, and every job has something to sign up for.
+    volunteersDone: (f.readyJobs ?? 0) > 0 && empty.length === 0,
+    volunteersNote: empty.length ? `Optional · ${emptyJobsNote(empty)}` : "Optional",
+    ...sponsorsStep(f),
+  };
+}
+
+/** The optional Sponsors step (accounts with the add-on only): done once there's a sponsor; never blocks. */
+function sponsorsStep(f: SetupFacts): Pick<SetupStepFacts, "sponsorsOn" | "done"> {
+  return { sponsorsOn: Boolean(f.sponsors?.on), done: { sponsors: (f.sponsors?.count ?? 0) > 0 } };
+}
+
+/**
+ * A festival: Rooms and schedule needs a room in the rotation, Registration needs a deadline (the database checks
+ * both before publishing); Volunteers never blocks.
+ */
+function festivalSteps(f: SetupFacts): SetupStepFacts {
+  // A room that would hold two groups at once isn't "all set", though it doesn't stop publishing.
+  const rooms = festivalRoomsMissing(f) ?? festivalRoomsToFix(f);
+  const registration = festivalRegistrationMissing(f);
+  const empty = f.emptyJobs ?? [];
+  return {
+    middleDone: !rooms,
+    middleNote: rooms,
+    count: f.rooms ? `${f.rooms} ${f.rooms === 1 ? "room" : "rooms"}` : null,
+    done: { rooms: !rooms, registration: !registration, sponsors: (f.sponsors?.count ?? 0) > 0 },
+    notes: { rooms, registration },
+    volunteersDone: (f.readyJobs ?? 0) > 0 && empty.length === 0,
+    volunteersNote: empty.length ? `Optional · ${emptyJobsNote(empty)}` : "Optional",
+    sponsorsOn: Boolean(f.sponsors?.on),
+  };
+}
+
+/** Meetings and conferences: Meeting times and Where you'll meet each say what they still need; More options never blocks. */
+function meetingSteps(f: SetupFacts): SetupStepFacts {
+  const times = f.conferenceTimesMissing ?? null;
+  const place = f.conferencePlaceMissing ?? null;
+  return {
+    middleDone: !times,
+    middleNote: times,
+    count: null,
+    done: { times: !times, place: !place, options: false },
+    notes: { times, place: place?.replace(/\.$/, "") ?? null, options: "Optional" },
+    // One day: no More options step; its one setting (the contact email) is on Publish (owner, 2026-11-09).
+    skip: f.conferenceWeekly ? undefined : ["options"],
+  };
+}

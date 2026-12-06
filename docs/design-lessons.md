@@ -108,6 +108,9 @@ a word for two things on one screen.
 
 - **Again in:** co-hosts of one event as built ("Fall Cleanup Day only" meant "off this event" in Remove and "only
   this event" in Change…, on the same row). Choices that remove say "Just from"; choices that keep say "only".
+- **Again in:** My events mock-ups, 2026-12-06 (no connection was "No signal" on the new page and "No connection"
+  in the app's auto-refresh line; 4 of 8 on the offline card). The owner chose "Offline" everywhere (decision 20).
+  **Sharper rule:** a state the app already names (offline, loading, closed) uses that name; grep before writing a new one.
 ## L6. Dark mode: muted text is white
 In dark mode `--muted` is pure white, so anything that relies on grey looks live or filled in.
 - Greyed-out controls use `text-disabled` and a dashed border, plus a reason in words.

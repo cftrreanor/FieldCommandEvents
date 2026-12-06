@@ -75,7 +75,7 @@ export function AutoRefresh({ seconds = 30, status = false, className = "" }: { 
           Updates on its own · {minutes < 1 ? "Updated just now" : `Updated ${minutes} min ago`}
         </>
       ) : (
-        `No connection. Showing what loaded at ${at}. This page updates again when you're back online.`
+        `Offline. Showing what loaded at ${at}. This page updates again when you're back online.`
       )}
     </p>
   );

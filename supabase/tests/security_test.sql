@@ -14659,4 +14659,191 @@ end $$;
 reset role;
 delete from public.feedback where sender_hash like 'retention-test-%';
 
+-- ---------------------------------------------------------------------------
+-- My events (2026-12-06): a Coordinator's live counts and "Where you left off"
+-- ---------------------------------------------------------------------------
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('ad000000-0000-0000-0000-000000000001', 'mehost@example.com',   '{"full_name":"Mae Host"}'),
+  ('ad000000-0000-0000-0000-000000000002', 'mecoord@example.com',  '{"full_name":"Cy Coord"}'),
+  ('ad000000-0000-0000-0000-000000000003', 'mecoord2@example.com', '{"full_name":"Cleo Coord"}'),
+  ('ad000000-0000-0000-0000-000000000004', 'mecohost@example.com', '{"full_name":"Cam Cohost"}');
+set session_replication_role = replica;
+insert into public.organizations (id, name, slug, subscription_status, free_until)
+values ('ad000000-0000-0000-0000-0000000000a1', 'My Events Boosters', 'me-boosters', 'comped', current_date + 200);
+insert into public.organization_members (organization_id, user_id, role) values
+  ('ad000000-0000-0000-0000-0000000000a1', 'ad000000-0000-0000-0000-000000000001', 'owner'),
+  ('ad000000-0000-0000-0000-0000000000a1', 'ad000000-0000-0000-0000-000000000004', 'admin');
+-- e1: today, Cy leads Parking; Cleo leads Concessions. e2: today, Cy isn't on its team. e3: over 11 days ago, Cy led a
+-- job there (a shift dated today, so only the access window can keep it out). d1, d2, d3: drafts.
+insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on, window_start, window_end, venue_address) values
+  ('ad000000-0000-0000-0000-0000000000e1', 'ad000000-0000-0000-0000-0000000000a1', 'Carnival', 'me-carnival', 'published', 'volunteer', 'UTC',
+   current_date, current_date, now() - interval '3 hours', now() + interval '3 hours', '1 School Rd'),
+  ('ad000000-0000-0000-0000-0000000000e2', 'ad000000-0000-0000-0000-0000000000a1', 'Concert', 'me-concert', 'published', 'volunteer', 'UTC',
+   current_date, current_date, now() - interval '3 hours', now() + interval '3 hours', '1 School Rd'),
+  ('ad000000-0000-0000-0000-0000000000e3', 'ad000000-0000-0000-0000-0000000000a1', 'Old Fair', 'me-oldfair', 'published', 'volunteer', 'UTC',
+   current_date - 11, current_date - 11, now() - interval '11 days', now() - interval '11 days' + interval '6 hours', '1 School Rd'),
+  ('ad000000-0000-0000-0000-0000000000d1', 'ad000000-0000-0000-0000-0000000000a1', 'Field Day', 'me-fieldday', 'draft', 'volunteer', 'UTC',
+   current_date + 60, current_date + 60, now() + interval '60 days', now() + interval '60 days 6 hours', '1 School Rd'),
+  ('ad000000-0000-0000-0000-0000000000d2', 'ad000000-0000-0000-0000-0000000000a1', 'Gala', 'me-gala', 'draft', 'volunteer', 'UTC',
+   current_date + 90, current_date + 90, now() + interval '90 days', now() + interval '90 days 6 hours', '1 School Rd'),
+  ('ad000000-0000-0000-0000-0000000000d3', 'ad000000-0000-0000-0000-0000000000a1', 'Bake Sale', 'me-bakesale', 'draft', 'volunteer', 'UTC',
+   current_date + 30, current_date + 30, now() + interval '30 days', now() + interval '30 days 6 hours', '1 School Rd');
+insert into public.event_staff (event_id, user_id, role) values
+  ('ad000000-0000-0000-0000-0000000000e1', 'ad000000-0000-0000-0000-000000000002', 'section_lead'),
+  ('ad000000-0000-0000-0000-0000000000e1', 'ad000000-0000-0000-0000-000000000003', 'section_lead'),
+  ('ad000000-0000-0000-0000-0000000000e3', 'ad000000-0000-0000-0000-000000000002', 'section_lead');
+insert into public.stations (id, event_id, name) values
+  ('ad000000-0000-0000-0000-0000000000b1', 'ad000000-0000-0000-0000-0000000000e1', 'Parking'),
+  ('ad000000-0000-0000-0000-0000000000b2', 'ad000000-0000-0000-0000-0000000000e1', 'Concessions'),
+  ('ad000000-0000-0000-0000-0000000000b3', 'ad000000-0000-0000-0000-0000000000e2', 'Ushers'),
+  ('ad000000-0000-0000-0000-0000000000b4', 'ad000000-0000-0000-0000-0000000000e3', 'Old gate');
+insert into public.station_leads (station_id, user_id, event_id) values
+  ('ad000000-0000-0000-0000-0000000000b1', 'ad000000-0000-0000-0000-000000000002', 'ad000000-0000-0000-0000-0000000000e1'),
+  ('ad000000-0000-0000-0000-0000000000b2', 'ad000000-0000-0000-0000-000000000003', 'ad000000-0000-0000-0000-0000000000e1'),
+  ('ad000000-0000-0000-0000-0000000000b3', 'ad000000-0000-0000-0000-000000000003', 'ad000000-0000-0000-0000-0000000000e2'),
+  ('ad000000-0000-0000-0000-0000000000b4', 'ad000000-0000-0000-0000-000000000002', 'ad000000-0000-0000-0000-0000000000e3');
+-- Parking: an earlier shift (over) and the one under way now. Every job has a shift now with people on it.
+insert into public.shifts (id, station_id, event_id, title, starts_at, ends_at, max_capacity) values
+  ('ad000000-0000-0000-0000-0000000005f0', 'ad000000-0000-0000-0000-0000000000b1', 'ad000000-0000-0000-0000-0000000000e1', 'Early',
+   date_trunc('day', now()), date_trunc('day', now()) + interval '1 minute', 4),
+  ('ad000000-0000-0000-0000-0000000005f1', 'ad000000-0000-0000-0000-0000000000b1', 'ad000000-0000-0000-0000-0000000000e1', 'Now',
+   now() - interval '30 seconds', now() + interval '1 minute', 4),
+  ('ad000000-0000-0000-0000-0000000005f2', 'ad000000-0000-0000-0000-0000000000b2', 'ad000000-0000-0000-0000-0000000000e1', 'Now',
+   now() - interval '30 seconds', now() + interval '1 minute', 4),
+  ('ad000000-0000-0000-0000-0000000005f3', 'ad000000-0000-0000-0000-0000000000b3', 'ad000000-0000-0000-0000-0000000000e2', 'Now',
+   now() - interval '30 seconds', now() + interval '1 minute', 4),
+  ('ad000000-0000-0000-0000-0000000005f4', 'ad000000-0000-0000-0000-0000000000b4', 'ad000000-0000-0000-0000-0000000000e3', 'Now',
+   now() - interval '30 seconds', now() + interval '1 minute', 4);
+insert into public.volunteers (id, event_id, full_name, email, phone) values
+  ('ad000000-0000-0000-0000-0000000000c1', 'ad000000-0000-0000-0000-0000000000e1', 'Vi One', 'me.v1@example.com', '+15125550901'),
+  ('ad000000-0000-0000-0000-0000000000c2', 'ad000000-0000-0000-0000-0000000000e1', 'Vi Two', 'me.v2@example.com', '+15125550902'),
+  ('ad000000-0000-0000-0000-0000000000c3', 'ad000000-0000-0000-0000-0000000000e1', 'Vi Three', 'me.v3@example.com', '+15125550903'),
+  ('ad000000-0000-0000-0000-0000000000c4', 'ad000000-0000-0000-0000-0000000000e1', 'Vi Four', 'me.v4@example.com', '+15125550904'),
+  ('ad000000-0000-0000-0000-0000000000c5', 'ad000000-0000-0000-0000-0000000000e2', 'Vi Five', 'me.v5@example.com', '+15125550905'),
+  ('ad000000-0000-0000-0000-0000000000c6', 'ad000000-0000-0000-0000-0000000000e3', 'Vi Six', 'me.v6@example.com', '+15125550906');
+insert into public.volunteer_assignments (shift_id, volunteer_id, checked_in_at) values
+  ('ad000000-0000-0000-0000-0000000005f0', 'ad000000-0000-0000-0000-0000000000c4', now()),
+  ('ad000000-0000-0000-0000-0000000005f1', 'ad000000-0000-0000-0000-0000000000c1', now()),
+  ('ad000000-0000-0000-0000-0000000005f1', 'ad000000-0000-0000-0000-0000000000c2', now()),
+  ('ad000000-0000-0000-0000-0000000005f1', 'ad000000-0000-0000-0000-0000000000c3', null),
+  ('ad000000-0000-0000-0000-0000000005f2', 'ad000000-0000-0000-0000-0000000000c4', null),
+  ('ad000000-0000-0000-0000-0000000005f3', 'ad000000-0000-0000-0000-0000000000c5', now()),
+  ('ad000000-0000-0000-0000-0000000005f4', 'ad000000-0000-0000-0000-0000000000c6', now());
+-- Saves: Mae saved Field Day yesterday and Bake Sale 20 days ago; Cam (a Co-host of every event) saved Gala an
+-- hour ago; Mae saved the published Carnival a minute ago.
+insert into public.event_saves (event_id, area, saved_by, saved_at) values
+  ('ad000000-0000-0000-0000-0000000000d1', 'volunteers', 'ad000000-0000-0000-0000-000000000001', now() - interval '1 day'),
+  ('ad000000-0000-0000-0000-0000000000d3', 'details', 'ad000000-0000-0000-0000-000000000001', now() - interval '20 days'),
+  ('ad000000-0000-0000-0000-0000000000d2', 'details', 'ad000000-0000-0000-0000-000000000004', now() - interval '1 hour'),
+  ('ad000000-0000-0000-0000-0000000000e1', 'details', 'ad000000-0000-0000-0000-000000000001', now() - interval '1 minute');
+set session_replication_role = origin;
+
+set role authenticated;
+-- A Coordinator gets counts for their own jobs only: today's shift under way, numbers only.
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000002","email":"mecoord@example.com"}';
+do $$
+declare r record;
+begin
+  assert (select count(*) from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e1')) = 1,
+         'my events: a Coordinator gets one row per job they lead (not Concessions, which Cleo leads)';
+  select * into r from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e1');
+  assert r.station_id = 'ad000000-0000-0000-0000-0000000000b1' and r.checked_in = 2 and r.signed_up = 3,
+         'my events: the Coordinator''s count is the shift under way now (2 of 3), not the earlier one';
+  -- Nothing for other events, even one at the same account on the same day.
+  assert not exists (select 1 from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e2')),
+         'my events: nothing for an event the Coordinator isn''t on';
+  -- Nothing after the 10-day access window, even for a job they led.
+  assert not exists (select 1 from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e3')),
+         'my events: nothing after the 10-day access window';
+end $$;
+reset role;
+-- The same job 9 days after the event: still within the window, so the rule above is the access window's doing.
+update public.events set starts_on = current_date - 9, ends_on = current_date - 9 where id = 'ad000000-0000-0000-0000-0000000000e3';
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000002","email":"mecoord@example.com"}';
+do $$ begin
+  assert (select count(*) from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e3')) = 1,
+         'my events: within the 10 days the Coordinator still sees their job''s count';
+end $$;
+-- Cleo sees Concessions only, at each event she leads.
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000003","email":"mecoord2@example.com"}';
+do $$ begin
+  assert (select station_id from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e1')) = 'ad000000-0000-0000-0000-0000000000b2'
+     and (select signed_up from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e1')) = 1,
+         'my events: a second Coordinator gets only her own job';
+  -- She leads Ushers at the concert, but isn't on its team: no access, no count.
+  assert not exists (select 1 from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e2')),
+         'my events: leading a job without being on the event''s team gives nothing';
+end $$;
+-- A host who leads no job gets nothing (their numbers come from the check-in desk's own reads).
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000001","email":"mehost@example.com"}';
+do $$ begin
+  assert not exists (select 1 from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e1')),
+         'my events: no job led, no Coordinator counts';
+end $$;
+-- Someone with no part in the account gets nothing.
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000006","email":"stranger@example.com"}';
+do $$ begin
+  assert not exists (select 1 from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e1')), 'my events: a stranger gets no counts';
+  assert not exists (select 1 from public.my_last_draft_save()), 'my events: a stranger has no draft to pick up';
+end $$;
+reset role;
+set role anon;
+do $$
+declare ok boolean := false;
+begin
+  begin
+    perform 1 from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e1');
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'my events: the public can''t call my_job_checkins';
+  ok := false;
+  begin
+    perform 1 from public.my_last_draft_save();
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'my events: the public can''t call my_last_draft_save';
+end $$;
+reset role;
+
+-- Where you left off: the draft *you* saved last, never a teammate's save, within 14 days.
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000001","email":"mehost@example.com"}';
+do $$ begin
+  assert (select event_id from public.my_last_draft_save()) = 'ad000000-0000-0000-0000-0000000000d1'
+     and (select area from public.my_last_draft_save()) = 'volunteers',
+         'my events: Where you left off is the draft you saved last (not a Co-host''s newer save, not a published event)';
+end $$;
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000004","email":"mecohost@example.com"}';
+do $$ begin
+  assert (select event_id from public.my_last_draft_save()) = 'ad000000-0000-0000-0000-0000000000d2',
+         'my events: the Co-host''s Where you left off is their own save';
+end $$;
+-- A Coordinator saved nothing: no draft.
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000002","email":"mecoord@example.com"}';
+do $$ begin
+  assert not exists (select 1 from public.my_last_draft_save()), 'my events: no save of your own, no Where you left off';
+end $$;
+reset role;
+-- Older than 14 days: nothing.
+update public.event_saves set saved_at = now() - interval '15 days' where event_id = 'ad000000-0000-0000-0000-0000000000d1';
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000001","email":"mehost@example.com"}';
+do $$ begin
+  assert not exists (select 1 from public.my_last_draft_save()), 'my events: a save older than 14 days isn''t picked up';
+end $$;
+reset role;
+-- Someone who left the account no longer gets their old draft back.
+update public.event_saves set saved_at = now() - interval '1 day' where event_id = 'ad000000-0000-0000-0000-0000000000d1';
+delete from public.organization_members where user_id = 'ad000000-0000-0000-0000-000000000004';
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000004","email":"mecohost@example.com"}';
+do $$ begin
+  assert not exists (select 1 from public.my_last_draft_save()), 'my events: a draft you no longer manage isn''t offered';
+end $$;
+reset role;
+delete from public.events where organization_id = 'ad000000-0000-0000-0000-0000000000a1';
+delete from public.organization_members where organization_id = 'ad000000-0000-0000-0000-0000000000a1';
+delete from public.organizations where id = 'ad000000-0000-0000-0000-0000000000a1';
+
 \echo 'All database security tests passed.'

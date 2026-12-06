@@ -1,0 +1,264 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { LineIcon } from "@/components/line-icon";
+import { FOLD_COOKIE, NOT_NOW_COOKIE, NOT_NOW_DAYS, readFolds, writeFolds, type FoldKey } from "@/lib/my-events";
+
+/** Reads one cookie in the browser. */
+function cookie(name: string) {
+  return document.cookie.split("; ").find((c) => c.startsWith(`${name}=`))?.slice(name.length + 1);
+}
+function setCookie(name: string, value: string, days: number) {
+  document.cookie = `${name}=${encodeURIComponent(value)}; path=/dashboard; max-age=${days * 86_400}; samesite=lax`;
+}
+
+/**
+ * A section the person can fold away (spec 1.7). The heading is a real heading, outside the control; "Hide" or
+ * "Show" is its own 44 px button, announced as expanded or collapsed. The heading row looks the same open or folded.
+ * Folded, one line says what's inside. Remembered on this device only (a cookie, so the page arrives already folded).
+ * With `href` (accounts with 50 or more events), opening Past loads it from the server instead.
+ */
+export function FoldSection({
+  id,
+  title,
+  count,
+  foldKey,
+  initialOpen,
+  canFold,
+  folded,
+  loadHref,
+  children,
+}: {
+  id: string;
+  title: string;
+  count: number;
+  foldKey: FoldKey;
+  initialOpen: boolean;
+  canFold: boolean;
+  folded?: ReactNode;
+  /** Opening it loads it (Past on a big account): a link, not a toggle. */
+  loadHref?: string;
+  children?: ReactNode;
+}) {
+  const [open, setOpen] = useState(initialOpen);
+  const shown = open || !canFold;
+  const listId = `${id}-list`;
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    let folds = readFolds(undefined);
+    try {
+      folds = readFolds(decodeURIComponent(cookie(FOLD_COOKIE) ?? ""));
+    } catch {
+      // A cookie we can't read: start from the defaults.
+    }
+    folds[foldKey] = next;
+    setCookie(FOLD_COOKIE, writeFolds(folds), 365);
+  };
+  const chevron = (
+    <svg aria-hidden viewBox="0 0 20 20" className={`size-5 ${shown ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M5 7.5l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+  const button = "-mr-2 flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-medium text-brand dark:text-foreground";
+  return (
+    <section aria-labelledby={`${id}-h`} id={id} className="scroll-mt-6">
+      <div className="flex min-h-12 items-center justify-between gap-3 border-b border-border">
+        <h2 id={`${id}-h`} className="text-lg font-semibold">
+          {title}
+          <span className="font-normal text-muted"> · {count}</span>
+        </h2>
+        {canFold &&
+          (loadHref && !shown ? (
+            <Link href={loadHref} scroll={false} className={button}>
+              Show<span className="sr-only"> {title}</span>
+              {chevron}
+            </Link>
+          ) : (
+            <button type="button" aria-expanded={shown} aria-controls={listId} onClick={toggle} className={button}>
+              {shown ? "Hide" : "Show"}
+              <span className="sr-only"> {title}</span>
+              {chevron}
+            </button>
+          ))}
+      </div>
+      {!shown && folded && <p className="mt-2 text-sm">{folded}</p>}
+      <ul id={listId} hidden={!shown} className="mt-3 space-y-3">
+        {shown && children}
+      </ul>
+    </section>
+  );
+}
+
+const onConnectionChange = (fn: () => void) => {
+  window.addEventListener("online", fn);
+  window.addEventListener("offline", fn);
+  return () => {
+    window.removeEventListener("online", fn);
+    window.removeEventListener("offline", fn);
+  };
+};
+/** Online, as far as the browser knows (always true on the server: the page can't load from scratch offline). */
+function useOnline() {
+  return useSyncExternalStore(onConnectionChange, () => navigator.onLine, () => true);
+}
+
+const filledBtn =
+  "relative z-10 flex min-h-12 w-full items-center justify-center rounded-md bg-brand px-4 text-center text-sm font-semibold text-brand-foreground hover:bg-brand-hover";
+const outlineBtn =
+  "relative z-10 flex min-h-11 w-full items-center justify-center rounded-md border border-field-border bg-surface px-4 text-center text-sm font-semibold hover:border-brand";
+/** Not available right now (offline): the button keeps its shape with a solid muted fill, and stays focusable (L7, L33). */
+const waitBtn = "relative z-10 flex min-h-12 w-full cursor-not-allowed items-center justify-center rounded-md bg-border px-4 text-center text-sm font-semibold text-foreground";
+
+/**
+ * A Today or Coming up card's one button. With `needsConnection` (check-in), while the phone is offline it keeps
+ * its shape with a muted fill, stays focusable (aria-disabled), and says why right under it (decision 20). The page
+ * only shows this if it was already open when the connection dropped.
+ */
+export function TopButton({ href, label, name, filled, needsConnection = false }: { href: string; label: string; name: string; filled: boolean; needsConnection?: boolean }) {
+  const online = useOnline();
+  const why = useId();
+  if (needsConnection && !online)
+    return (
+      <div className="space-y-1.5">
+        <a
+          role="link"
+          aria-disabled="true"
+          aria-describedby={why}
+          tabIndex={0}
+          className={waitBtn}
+          onClick={(e) => e.preventDefault()}
+        >
+          {label}
+          <span className="sr-only">, {name}</span>
+        </a>
+        <p id={why} className="text-sm">
+          Check-in needs an internet connection. It opens as soon as you&apos;re back online.
+        </p>
+      </div>
+    );
+  return (
+    <Link href={href} className={filled ? filledBtn : outlineBtn}>
+      {label}
+      <span className="sr-only">, {name}</span>
+    </Link>
+  );
+}
+
+/** "Offline · numbers are from 8:41 PM", in the warning color under the numbers, only while offline (decision 20). */
+export function OfflineLine({ loadedAt }: { loadedAt: string }) {
+  const online = useOnline();
+  if (online) return null;
+  const at = new Date(loadedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return <p className="mt-1.5 text-sm font-medium text-warning">Offline · numbers are from {at}</p>;
+}
+
+/**
+ * "Run your own event" for helpers and directors (spec 1.8): always outlined (the page's filled button belongs to
+ * their events), "Ask for an invitation" (it matches "by invitation"), and "Not now", which folds it to one line on
+ * this device for 30 days (decision 19). The line opens it again.
+ */
+export function RunYourOwn({
+  initiallyFolded,
+  text,
+  ask,
+}: {
+  initiallyFolded: boolean;
+  text: string;
+  ask: { href: string; label: string };
+}) {
+  const [folded, setFolded] = useState(initiallyFolded);
+  const icon = <LineIcon name="stadium" inline />;
+  if (folded)
+    return (
+      <p className="text-sm">
+        <button
+          type="button"
+          aria-expanded="false"
+          onClick={() => {
+            setFolded(false);
+            setCookie(NOT_NOW_COOKIE, "", 0);
+          }}
+          className="inline-flex min-h-11 items-center gap-1.5 font-medium text-brand underline underline-offset-4 dark:text-foreground"
+        >
+          {icon}Run your own event
+        </button>
+      </p>
+    );
+  return (
+    <section aria-labelledby="run-own" className="rounded-lg border border-brand/25 bg-brand-soft p-5">
+      <h2 id="run-own" className="text-lg font-semibold">
+        {icon}Run your own event
+      </h2>
+      <p className="mt-1 leading-7 text-muted">{text}</p>
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Link href={ask.href} className="inline-flex min-h-11 items-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold hover:border-brand">
+          {ask.label}
+        </Link>
+        <button
+          type="button"
+          onClick={() => {
+            setCookie(NOT_NOW_COOKIE, "1", NOT_NOW_DAYS);
+            setFolded(true);
+          }}
+          className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-brand underline underline-offset-4 dark:text-foreground"
+        >
+          Not now
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * While the page loads (spec 1.9): three placeholder rows the shape of real rows, at every width, with "Loading
+ * your events…". After about 8 seconds: "Still loading. The signal may be weak." with Try again.
+ */
+export function LoadingRows() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 8000);
+    return () => clearTimeout(t);
+  }, []);
+  const row = (k: number) => (
+    <div key={k} aria-hidden className="rounded-lg border border-border bg-surface p-4 lg:grid lg:grid-cols-[3.5rem_minmax(0,1fr)_minmax(0,16rem)_15rem_1.25rem] lg:items-center lg:gap-4">
+      <div className="flex gap-3 lg:contents">
+        <span className="size-14 shrink-0 rounded-lg bg-brand-soft" />
+        <span className="flex-1 space-y-2 pt-1">
+          <span className="block h-4 w-2/3 rounded bg-border" />
+          <span className="block h-3 w-1/2 rounded bg-border" />
+          <span className="block h-3 w-1/3 rounded bg-border lg:hidden" />
+        </span>
+      </div>
+      <span className="hidden space-y-2 lg:block">
+        <span className="block h-3 w-3/4 rounded bg-border" />
+        <span className="block h-2 w-full rounded bg-border" />
+      </span>
+      <span className="hidden h-11 rounded-md bg-border lg:block" />
+      <span />
+    </div>
+  );
+  return (
+    <div aria-busy="true" className="space-y-3">
+      <div role="status" className="flex min-h-11 flex-wrap items-center justify-between gap-3 text-sm">
+        <span>{slow ? "Still loading. The signal may be weak." : "Loading your events…"}</span>
+        {slow && <TryAgain />}
+      </div>
+      {[0, 1, 2].map(row)}
+    </div>
+  );
+}
+
+/** Try again: reloads the page (the request that's stuck is abandoned). */
+export function TryAgain({ onRetry }: { onRetry?: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => (onRetry ? onRetry() : window.location.reload())}
+      className="inline-flex min-h-11 items-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold hover:border-brand"
+    >
+      Try again
+    </button>
+  );
+}
