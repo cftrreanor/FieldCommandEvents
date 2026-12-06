@@ -86,6 +86,9 @@ declare
   used int;
   invited int;
   people int;
+  target int;
+  removing int;
+  fix text;
 begin
   if tier.code is null or addr like '%@demo.fieldcommandevents.com' then
     return null;
@@ -102,7 +105,7 @@ begin
       -- them in too: the open invitation already uses their license.)
       null;
     elsif ended then
-      return format('The %s package doesn''t include Volunteer Leads and Coordinators.%s Write to us about a package that includes them.',
+      return format('You can''t add Volunteer Leads or Coordinators on the %s package.%s Write to us about a package that includes them.',
                     tier.name,
                     case when public.team_staff_count(p_org) > 0 then ' The ones you have keep their access.' else '' end);
     else
@@ -120,17 +123,30 @@ begin
     if ended then
       invited := least(public.team_invited_count(p_org), used);
       people := used - invited;
+      -- The way forward: the package first, then the exact number to remove (the team gets down to one under the
+      -- limit; the Account Host can't be removed, so never below 1). Light check K1, owner decision 2026-12-06.
+      target := tier.max_team - 1;
+      removing := used - tier.max_team + 1;
+      fix := 'To add someone, write to us about a package with more licenses'
+             || case when target >= 1 then
+                  format(', or get your team down to %s by removing %s %s',
+                         target || case when target = 1 then ' license' else ' licenses' end,
+                         removing,
+                         case when invited > 0 then case when removing = 1 then 'person or invitation' else 'people or invitations' end
+                              else case when removing = 1 then 'person' else 'people' end end)
+                else '' end || '.';
       if invited = 0 then
-        return format('Your team has %s, and the %s package includes %s. Everyone on it keeps their access. To add someone, remove people until there''s room, or write to us about a package with more licenses.',
+        return format('Your team has %s, and the %s package includes %s. Everyone on it keeps their access. %s',
                       people || case when people = 1 then ' person' else ' people' end,
                       tier.name,
-                      tier.max_team || case when tier.max_team = 1 then ' license' else ' licenses' end);
+                      tier.max_team || case when tier.max_team = 1 then ' license' else ' licenses' end,
+                      fix);
       end if;
-      return format('Your team uses %s licenses (%s and %s), and the %s package includes %s. Everyone on it keeps their access, and invitations already sent still work. To add someone, remove people or cancel invitations until there''s room, or write to us about a package with more licenses.',
+      return format('Your team uses %s licenses (%s and %s), and the %s package includes %s. Everyone on it keeps their access, and invitations already sent still work. %s',
                     used,
                     people || case when people = 1 then ' person' else ' people' end,
                     invited || case when invited = 1 then ' invitation' else ' invitations' end,
-                    tier.name, tier.max_team);
+                    tier.name, tier.max_team, fix);
     end if;
     select name into bigger from plan_tiers
      where kind = 'package' and show_on_website and retired_at is null and code not in ('free', 'free_teacher')

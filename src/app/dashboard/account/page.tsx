@@ -7,7 +7,8 @@ import { formatPhone } from "@/lib/phone";
 import { getMyOrganization } from "@/lib/data";
 import { loadOrgPageAccounts, orgPageHref } from "@/lib/org-page-summary";
 import { possessive, toReview, WHY_LINE } from "@/lib/org-page-words";
-import { includedLines, loadAccountPlan, usageLines, type AccountPlan } from "@/lib/plan";
+import { endedPackageSentence, includedLines, loadAccountPlan, usageLines, type AccountPlan } from "@/lib/plan";
+import { CALM_NOTE } from "@/lib/team-words";
 import { freeStatus, freeStatusLong } from "@/lib/admin";
 import { dayWords } from "@/lib/campaign";
 import { accountCampaign, afterFreeWords, freeContents } from "@/lib/campaign-server";
@@ -44,10 +45,8 @@ export default async function AccountPage() {
   const endedOther = ended && !offerFree;
   const otherFree = endedOther && org ? freeStatusLong(org) : null;
   const endedLine =
-    endedOther && plan
-      ? otherFree?.ended
-        ? `Your free ${org?.subscription_status === "trialing" ? "trial" : "pilot"} of ${plan.package_name} ended ${otherFree.day}.`
-        : `Your ${plan.package_name} package ended.`
+    endedOther && plan && org
+      ? `${endedPackageSentence({ packageName: plan.package_name, status: org.subscription_status, freeEnded: !!otherFree?.ended, day: otherFree?.day ?? null })}.`
       : null;
   const shown: AccountPlan | null =
     plan && (endedOffer || endedOther) && freeData
@@ -62,6 +61,7 @@ export default async function AccountPage() {
           volunteer_history: freeData.volunteer_history,
         }
       : plan;
+  const shownPlan = (shown ?? plan) as AccountPlan;
   const mailto = <a href={`mailto:${brand.supportEmail}`} className="font-semibold text-brand underline underline-offset-4">{brand.supportEmail}</a>;
 
   return (
@@ -89,7 +89,7 @@ export default async function AccountPage() {
           )}
           {offerFree && endedOffer && (
             <p className="mt-1 text-sm leading-6 text-muted">
-              Your {campaign} free period for {plan.package_name} ended {dayWords(offerFree.until)}.
+              Your {campaign} free period for the {plan.package_name} package ended {dayWords(offerFree.until)}.
             </p>
           )}
           {endedLine && (
@@ -108,9 +108,18 @@ export default async function AccountPage() {
               <li key={line}>{line}</li>
             ))}
           </ul>
+          {shownPlan.max_team !== null && shownPlan.team > shownPlan.max_team && (
+            // Set apart, said once: what over the limit means, and where to act on it (light check K3, 2026-12-06).
+            <p className={`mt-4 ${CALM_NOTE}`}>
+              Nobody new can be added until your team is within {shownPlan.max_team} {shownPlan.max_team === 1 ? "license" : "licenses"}.{" "}
+              <Link href="/dashboard/team" className="font-medium text-brand underline underline-offset-4">
+                See My team
+              </Link>
+            </p>
+          )}
           <p className="mt-4 text-sm leading-6 text-muted">
             {(offerFree && endedOffer) || endedOther ? (
-              <>Want {plan.package_name} back? Write to us at {mailto}, and a real person replies within a day.</>
+              <>Want the {plan.package_name} package back? Write to us at {mailto}, and a real person replies within a day.</>
             ) : offerFree ? (
               <>Want to keep {plan.package_name} after the free period, or choose another package? Write to us at {mailto}, and a real person replies within a day.</>
             ) : (

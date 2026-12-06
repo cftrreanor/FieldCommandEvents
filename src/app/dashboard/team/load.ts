@@ -1,6 +1,8 @@
 import "server-only";
 import { isOfferedPackage, loadTiers } from "@/lib/package-names";
-import { loadAccountPlan } from "@/lib/plan";
+import { freeStatusLong } from "@/lib/admin";
+import { accountCampaign } from "@/lib/campaign-server";
+import { endedPackageSentence, loadAccountPlan } from "@/lib/plan";
 import { isSchemaError, missing } from "@/lib/schema-check";
 import { createClient } from "@/lib/supabase/server";
 import { REMOVED_RECENTLY_DAYS } from "@/lib/team-words";
@@ -73,6 +75,8 @@ export type Spots = {
   ended: boolean;
   /** Volunteer Leads and Coordinators the account has now (on events that aren't over, or invited). */
   staff: number;
+  /** Why the account is on Free, when it ended: "Your free pilot of the Event Command package ended November 30, 2026" (K2). */
+  endedWhy: string | null;
 };
 export type Host = { userId: string; role: "owner" | "admin"; profile: Profile };
 /** Your own role on someone else's event (or your own, as a Volunteer Lead or Coordinator). */
@@ -465,7 +469,19 @@ async function loadHostView(org: { id: string; name: string; timezone: string },
           ? "expired"
           : null;
   const lastName = last ? (hosts.find((h) => h.userId === last.to_user) ? personName(hosts.find((h) => h.userId === last.to_user)!.profile) : "the co-host") : "";
-  const s = (spotData ?? {}) as { used?: number; invited?: number; max?: number | null; plan?: string | null; event_staff?: boolean; ended?: boolean; staff?: number };
+  const s = (spotData ?? {}) as { used?: number; invited?: number; max?: number | null; plan?: string | null; event_staff?: boolean; ended?: boolean; staff?: number; package_name?: string | null };
+  // On Free since something ended: say what, the way the Account page does (light check K2, 2026-12-06).
+  let endedWhy: string | null = null;
+  if (s.ended && s.package_name) {
+    const [{ data: o }, campaign] = await Promise.all([
+      supabase.from("organizations").select("subscription_status, free_until, default_timezone").eq("id", org.id).maybeSingle(),
+      accountCampaign(supabase, org.id),
+    ]);
+    if (o) {
+      const f = freeStatusLong(o as { subscription_status: string; free_until: string | null; default_timezone: string });
+      endedWhy = endedPackageSentence({ packageName: s.package_name, status: o.subscription_status as string, freeEnded: !!f?.ended, day: f?.day ?? null, campaign });
+    }
+  }
   return {
     kind: "host",
     org: { id: org.id, name: org.name },
@@ -505,6 +521,7 @@ async function loadHostView(org: { id: string; name: string; timezone: string },
       withStaff: packages.find((t) => t.event_staff)?.name ?? null,
       ended: s.ended ?? false,
       staff: s.staff ?? 0,
+      endedWhy,
     },
   };
 }

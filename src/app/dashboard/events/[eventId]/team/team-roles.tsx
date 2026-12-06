@@ -23,9 +23,18 @@ import {
 import { CopyLinkButton, DeleteButton, RemoveButton, SmallActionButton } from "../forms";
 import { AddToTeam, ChoiceWindowButton, type TeamOption } from "./team-windows";
 import { leadWords } from "@/lib/event-types";
-import { brand } from "@/lib/brand";
 import { loadAccountPlan } from "@/lib/plan";
-import { CO_HOST_POWERS, overLicensesLine, staffClosedWords } from "@/lib/team-words";
+import {
+  CO_HOST_POWERS,
+  EMAIL_SLOT,
+  endedLicenseWords,
+  noWayBackWords,
+  overLicensesLine,
+  staffClosedWords,
+  SUBJECT_LICENSES,
+  SUBJECT_STAFF,
+} from "@/lib/team-words";
+import { EmailWords } from "@/components/email-words";
 import { loadCopiedPeople } from "@/lib/duplicate-event";
 import { CopiedCoordinators } from "./copied-coordinators";
 
@@ -164,10 +173,10 @@ export async function TeamRoles({
     wide
       ? supabase
           .rpc("team_spots", { p_org: event.organization_id })
-          .then((r) => (r.data ?? null) as { used: number; max: number | null; plan?: string; ended?: boolean; staff?: number } | null)
+          .then((r) => (r.data ?? null) as { used: number; invited?: number; max: number | null; plan?: string; ended?: boolean; staff?: number } | null)
       : supabase
           .rpc("team_is_full", { p_org: event.organization_id })
-          .then((r) => ({ used: 0, max: r.data ? 0 : null }) as { used: number; max: number | null; plan?: string; ended?: boolean; staff?: number }),
+          .then((r) => ({ used: 0, max: r.data ? 0 : null }) as { used: number; invited?: number; max: number | null; plan?: string; ended?: boolean; staff?: number }),
     // Jobs co-hosts of every event lead on other events (Change… to this event only takes them off those).
     isAccountHost && everyIds.length
       ? supabase.from("station_leads").select("user_id, event_id, stations(name), events(name)").in("user_id", everyIds).neq("event_id", eventId)
@@ -206,19 +215,32 @@ export async function TeamRoles({
       : undefined;
   // Over the limit of the package the account is on now: "Licenses: 6 in use. Free includes 2" (2026-12-06).
   const overLine = spots?.max != null && wide ? overLicensesLine(spots.used, spots.max, spots.plan ?? "") : null;
-  const fullMessage = overLine ? (
+  // Every "can't add" message: the answer first, in the one calm note (light check M4, C6, K1, K6).
+  const overFix =
+    overLine && spots?.max != null
+      ? endedLicenseWords({ used: spots.used, invited: spots.invited ?? 0, max: spots.max, plan: spots.plan ?? "" }, true).fix
+      : null;
+  const fullMessage = overLine && spots?.max != null && overFix ? (
     <>
-      <span className="font-semibold">{overLine}.</span> Everyone on your team keeps their access. Add someone from your team above (they don&apos;t
-      use another license), or remove people or cancel invitations on{" "}
-      <Link href="/dashboard/team" className="font-medium text-brand underline-offset-4 hover:underline">
-        My team
-      </Link>{" "}
-      until there&apos;s room. For a package with more licenses, write to us at {brand.supportEmail}.
+      <span className="font-semibold">You can&apos;t invite someone new right now.</span> The {spots.plan} package includes {spots.max}{" "}
+      {spots.max === 1 ? "license" : "licenses"}, and {spots.used} are in use. Everyone on your team keeps their access. You can still add people from your
+      team above.{" "}
+      {isAccountHost ? (
+        <EmailWords text={overFix} subject={SUBJECT_LICENSES} />
+      ) : (
+        // Only the Account Host changes the package.
+        overFix.replace(`write to us at ${EMAIL_SLOT}`, `ask ${accountHost?.full_name || "the Account Host"}`)
+      )}
+    </>
+  ) : !wide ? (
+    <>
+      <span className="font-semibold">You can&apos;t invite someone new right now.</span> Your team uses all its licenses. You can still add people from
+      your team above, or ask {accountHost?.full_name || "the Account Host"} to make room.
     </>
   ) : (
     <>
-      <span className="font-semibold">All {spots?.max ?? ""} licenses are in use.</span> Add someone from your team above (they don&apos;t
-      use another license), remove someone or cancel an invitation on{" "}
+      <span className="font-semibold">You can&apos;t invite someone new right now.</span> All {spots?.max ?? ""} licenses are in use. Add someone from
+      your team above (they don&apos;t use another license), remove someone or cancel an invitation on{" "}
       <Link href="/dashboard/team" className="font-medium text-brand underline-offset-4 hover:underline">
         My team
       </Link>
@@ -232,18 +254,28 @@ export async function TeamRoles({
 
   // Volunteer Leads and Coordinators the package the account is on now doesn't include: nobody new in those roles.
   const ended = !!plan && plan.active !== plan.package;
+  const haveStaff = (spots?.staff ?? directors.length + leads.length) > 0;
+  // On a package without them, removing one is for good: said wherever they are, and on each Remove (owner decision, P1).
+  const noWayBack = plan && plan.event_staff === false && haveStaff ? noWayBackWords(plan.active_name) : null;
   const staffClosed: ReactNode =
-    plan && plan.event_staff === false
-      ? staffClosedWords({
-          plan: plan.active_name,
-          ended,
-          isHost: access.isHost,
-          haveSome: (spots?.staff ?? directors.length + leads.length) > 0,
-          many: lead.many,
-          accountHost: accountHost?.full_name,
-          writeTo: brand.supportEmail,
-        })
-      : null;
+    plan && plan.event_staff === false ? (
+      <>
+        <EmailWords
+          text={staffClosedWords({
+            plan: plan.active_name,
+            ended,
+            isHost: access.isHost,
+            haveSome: haveStaff,
+            many: lead.many,
+            accountHost: accountHost?.full_name,
+            linked: true,
+            askHost: !isAccountHost,
+          })}
+          subject={SUBJECT_STAFF}
+        />
+        {noWayBack && <span className="mt-2 block font-semibold">{noWayBack}.</span>}
+      </>
+    ) : null;
   const removals = ((removalData ?? []) as Removal[]).filter((r) => r.role !== "co_host" || r.event_id === null || r.event_id === eventId);
   const stationName = (id: string | null) => stations.find((s) => s.id === id)?.name;
   const jobsLed = (userId: string) => stations.filter((s) => s.lead_ids.includes(userId)).map((s) => s.name);
@@ -275,7 +307,12 @@ export async function TeamRoles({
                 : null;
       if (role) entry.roles.push(o.event_over ? `${role} (event ended)` : role);
       // Co-host includes running volunteers, so it takes the place of their Volunteer Lead role here.
-      if (tab === "hosts" && o.kind === "volunteer_director" && o.event_id === eventId) entry.roles.push("Co-host replaces their Volunteer Lead role here");
+      if (tab === "hosts" && o.kind === "volunteer_director" && o.event_id === eventId)
+        entry.roles.push(
+          plan?.event_staff === false
+            ? `Co-host replaces their Volunteer Lead role here, and the ${plan.active_name} package can't give it back`
+            : "Co-host replaces their Volunteer Lead role here",
+        );
       byPerson.set(o.user_id, entry);
     }
     // A short line: the first two roles, then how many more (a Co-host of six events isn't six lines).
@@ -600,7 +637,7 @@ export async function TeamRoles({
                                   points: [
                                     `${first(d.profiles?.full_name || "They")} loses access to ${event.name} right away`,
                                     ...(directors.length === 1 ? [`${event.name} will have no Volunteer Lead, so you and your co-hosts run its volunteers`] : []),
-                                    "You can invite them again from Removed or left recently on My team",
+                                    noWayBack ?? "You can invite them again from Removed or left recently on My team",
                                   ],
                                   confirmLabel: "Remove from this event",
                                 },
@@ -703,7 +740,7 @@ export async function TeamRoles({
                                     points: [
                                       `${first(l.profiles?.full_name || "They")} loses access to ${event.name} right away`,
                                       ...led.map((job) => `${job} will need a new ${lead.one}`),
-                                      "You can invite them again from Removed or left recently on My team",
+                                      noWayBack ?? "You can invite them again from Removed or left recently on My team",
                                     ],
                                     confirmLabel: "Remove from this event",
                                   },
@@ -787,7 +824,7 @@ export async function TeamRoles({
                           <div className="flex flex-wrap items-center gap-1">
                             {mine && (
                               <SmallActionButton action={resendInvitation.bind(null, eventId, inv.id)} label={`Resend invitation to ${inv.email}`}>
-                                {inv.sent_at ? "Send a new invitation" : "Send invitation"}
+                                {inv.sent_at ? "Resend" : "Send invitation"}
                               </SmallActionButton>
                             )}
                             <CopyLinkButton url={`${origin}/invite/${inv.token}`} label="Copy link" />
@@ -811,7 +848,14 @@ export async function TeamRoles({
               {canInvite && (
                 <AddToTeam
                   roleName={roleName}
-                  note={tab === "hosts" ? "Co-hosts run the whole event. If they only need to run volunteers, add a Volunteer Lead instead." : undefined}
+                  note={
+                    tab === "hosts"
+                      ? // No Volunteer Lead to point to on a package without them (light check K5).
+                        plan?.event_staff === false
+                        ? "Co-hosts run the whole event."
+                        : "Co-hosts run the whole event. If they only need to run volunteers, add a Volunteer Lead instead."
+                      : undefined
+                  }
                   scope={tab === "hosts" ? { eventName: event.name, events: allEvents } : undefined}
                   options={optionsFor(tab)}
                   addAction={addTeamMember.bind(null, eventId)}

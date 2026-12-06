@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Badge, Card } from "@/components/ui";
 import { VolunteerTags } from "@/components/volunteer-tags";
 import { kindLabel, type CheckpointKind } from "@/lib/contest-day";
@@ -146,7 +147,7 @@ export function StationPanel({
   /** Team setup's Coordinators tab, where they're sent or removed. */
   teamHref?: string;
   /** Why nobody new can be invited as a Coordinator (the package the account is on now doesn't include them). */
-  noStaff?: string | null;
+  noStaff?: ReactNode;
   /** A volunteer event's job: its own layout and words, saved as people type. */
   job?: JobFacts;
   /** Adults each shift still needs (its job saves spots for adults). */

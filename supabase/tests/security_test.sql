@@ -15152,8 +15152,8 @@ declare
   me uuid := 'f7000000-0000-0000-0000-000000000001';
   spots jsonb := public.team_spots(org);
   plan jsonb := public.account_plan(org);
-  over text := 'Your team uses 6 licenses (4 people and 2 invitations), and the Free package includes 2. Everyone on it keeps their access, and invitations already sent still work. To add someone, remove people or cancel invitations until there''s room, or write to us about a package with more licenses.';
-  staff_words text := 'The Free package doesn''t include Volunteer Leads and Coordinators. The ones you have keep their access. Write to us about a package that includes them.';
+  over text := 'Your team uses 6 licenses (4 people and 2 invitations), and the Free package includes 2. Everyone on it keeps their access, and invitations already sent still work. To add someone, write to us about a package with more licenses, or get your team down to 1 license by removing 5 people or invitations.';
+  staff_words text := 'You can''t add Volunteer Leads or Coordinators on the Free package. The ones you have keep their access. Write to us about a package that includes them.';
   msg text;
 begin
   assert (spots ->> 'used')::int = 6 and (spots ->> 'invited')::int = 2 and (spots ->> 'max')::int = 2 and spots ->> 'plan' = 'Free'
@@ -15205,7 +15205,7 @@ do $$ declare ok boolean := false; msg text; begin
     values ('f7000000-0000-0000-0000-0000000000e1', 'f7000000-0000-0000-0000-000000000007', 'section_lead');
   exception when insufficient_privilege then ok := true; msg := sqlerrm;
   end;
-  assert ok and msg like 'The Free package doesn''t include%', 'free limits: no new Coordinator, however they''re added';
+  assert ok and msg like 'You can''t add Volunteer Leads or Coordinators on the Free package%', 'free limits: no new Coordinator, however they''re added';
   ok := false;
   begin
     insert into public.organization_members (organization_id, user_id, role)
@@ -15266,14 +15266,14 @@ begin
     raise exception 'FAIL: an ended trial over Free''s licenses invited a co-host';
   exception when insufficient_privilege then msg := sqlerrm;
   end;
-  assert msg = 'Your team has 3 people, and the Free package includes 2 licenses. Everyone on it keeps their access. To add someone, remove people until there''s room, or write to us about a package with more licenses.',
+  assert msg = 'Your team has 3 people, and the Free package includes 2 licenses. Everyone on it keeps their access. To add someone, write to us about a package with more licenses, or get your team down to 1 license by removing 2 people.',
          'free limits: an ended trial''s message, with no invitations: ' || msg;
   begin
     insert into public.invitations (event_id, email, role, invited_by) values ('f7000000-0000-0000-0000-0000000000e2', 'trnew@example.com', 'section_lead', me);
     raise exception 'FAIL: an ended trial invited a Coordinator';
   exception when insufficient_privilege then msg := sqlerrm;
   end;
-  assert msg like 'The Free package doesn''t include Volunteer Leads and Coordinators. The ones you have keep their access.%', 'free limits: an ended trial adds no Coordinators: ' || msg;
+  assert msg like 'You can''t add Volunteer Leads or Coordinators on the Free package. The ones you have keep their access.%', 'free limits: an ended trial adds no Coordinators: ' || msg;
   assert exists (select 1 from public.event_staff where event_id = 'f7000000-0000-0000-0000-0000000000e2'
                                                    and user_id = 'f7000000-0000-0000-0000-000000000013'),
          'free limits: an ended trial keeps its Volunteer Lead';
@@ -15294,7 +15294,8 @@ begin
     raise exception 'FAIL: a lapsed paid package at Free''s limit invited a co-host';
   exception when insufficient_privilege then msg := sqlerrm;
   end;
-  assert msg like 'Your team has 2 people, and the Free package includes 2 licenses.%', 'free limits: a lapsed package at the limit: ' || msg;
+  assert msg = 'Your team has 2 people, and the Free package includes 2 licenses. Everyone on it keeps their access. To add someone, write to us about a package with more licenses, or get your team down to 1 license by removing 1 person.',
+         'free limits: a lapsed package at the limit: ' || msg;
 end $$;
 reset role;
 delete from public.organization_members where organization_id = 'f7000000-0000-0000-0000-0000000000a3' and user_id = 'f7000000-0000-0000-0000-000000000022';
@@ -15314,7 +15315,7 @@ begin
     raise exception 'FAIL: a lapsed paid package invited a Volunteer Lead';
   exception when insufficient_privilege then msg := sqlerrm;
   end;
-  assert msg = 'The Free package doesn''t include Volunteer Leads and Coordinators. Write to us about a package that includes them.',
+  assert msg = 'You can''t add Volunteer Leads or Coordinators on the Free package. Write to us about a package that includes them.',
          'free limits: the Volunteer Leads message with none on the team: ' || msg;
 end $$;
 reset role;

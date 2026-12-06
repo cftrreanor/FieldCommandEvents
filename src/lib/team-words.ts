@@ -21,32 +21,43 @@ export const REMOVED_RECENTLY_DAYS = 90;
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** Where a screen puts our address as a mailto link (EmailWords in src/components/email-words.tsx). */
+export const EMAIL_SLOT = "{email}";
+/** The subjects of those emails, so we know what each is about. */
+export const SUBJECT_LICENSES = "Package with more licenses";
+export const SUBJECT_STAFF = "Package with Volunteer Leads and Coordinators";
+/** The calm blue note every "can't add" message uses (never amber, never a box that looks like an input). */
+export const CALM_NOTE = "rounded-lg border border-brand/40 bg-brand-soft px-4 py-3 text-sm leading-6";
+
 /**
  * When the account is on Free because its package, pilot, trial, or free period ended, and its team uses all of
- * Free's licenses or more (2026-12-06 decisions): what the limit is, that nobody lost access, and the way forward.
- * Word for word the database's message (team_add_reason in 20270215000000_free_limits.sql); `writeTo` puts our
- * address in, for screens (an email link always shows the address, L10).
+ * Free's licenses or more (2026-12-06 decisions): what the limit is, that nobody lost access, and the way forward,
+ * the package first and then the exact number to remove. Word for word the database's message (team_add_reason in
+ * 20270215000000_free_limits.sql); `linked` puts EMAIL_SLOT after "write to us at", for screens.
  */
-export function endedLicenseWords(s: { used: number; invited: number; max: number; plan: string }, writeTo?: string) {
+export function endedLicenseWords(s: { used: number; invited: number; max: number; plan: string }, linked = false) {
   const invited = Math.min(s.invited, s.used);
   const people = count(s.used - invited, "person", "people");
-  const us = writeTo ? `write to us at ${writeTo}` : "write to us";
+  const us = linked ? `write to us at ${EMAIL_SLOT}` : "write to us";
   const lead = invited
     ? `Your team uses ${s.used} licenses (${people} and ${count(invited, "invitation", "invitations")}), and the ${s.plan} package includes ${s.max}.`
     : `Your team has ${people}, and the ${s.plan} package includes ${count(s.max, "license", "licenses")}.`;
   const keep = invited ? "Everyone on it keeps their access, and invitations already sent still work." : "Everyone on it keeps their access.";
-  const fix = invited
-    ? `To add someone, remove people or cancel invitations until there's room, or ${us} about a package with more licenses.`
-    : `To add someone, remove people until there's room, or ${us} about a package with more licenses.`;
-  // On a screen that already shows the count: the same sentence, standing on its own.
-  const keepTeam = keep.replace("Everyone on it", "Everyone on your team");
-  return { lead, keep, keepTeam, fix, text: `${lead} ${keep} ${fix}` };
+  // To add one, the team gets down to one under the limit (the Account Host can't be removed, so never below 1).
+  const target = s.max - 1;
+  const remove = s.used - s.max + 1;
+  const what = invited ? (remove === 1 ? "person or invitation" : "people or invitations") : remove === 1 ? "person" : "people";
+  const fix =
+    target >= 1
+      ? `To add someone, ${us} about a package with more licenses, or get your team down to ${count(target, "license", "licenses")} by removing ${remove} ${what}.`
+      : `To add someone, ${us} about a package with more licenses.`;
+  return { lead, keep, fix, target, remove, what, text: `${lead} ${keep} ${fix}` };
 }
 
 /** The same for Volunteer Leads and Coordinators, which Free doesn't include (the database's message too). */
-export function endedStaffWords(plan: string, haveSome: boolean, writeTo?: string) {
-  return `The ${plan} package doesn't include Volunteer Leads and Coordinators.${haveSome ? " The ones you have keep their access." : ""} Write to us${
-    writeTo ? ` at ${writeTo}` : ""
+export function endedStaffWords(plan: string, haveSome: boolean, linked = false) {
+  return `You can't add Volunteer Leads or Coordinators on the ${plan} package.${haveSome ? " The ones you have keep their access." : ""} Write to us${
+    linked ? ` at ${EMAIL_SLOT}` : ""
   } about a package that includes them.`;
 }
 
@@ -55,13 +66,40 @@ export function endedStaffWords(plan: string, haveSome: boolean, writeTo?: strin
  * team setup and for adding a Coordinator from a job. Hosts get the database's words; a Volunteer Lead is pointed to
  * the Account Host. `many` is the event's word for Coordinators.
  */
-export function staffClosedWords(o: { plan: string; ended: boolean; isHost: boolean; haveSome: boolean; many: string; accountHost?: string | null; writeTo?: string }) {
-  if (!o.ended) return `Your ${o.plan} package doesn't include Volunteer Leads and ${o.many}. To add them, see your package on the Account page.`;
-  if (o.isHost) return endedStaffWords(o.plan, o.haveSome, o.writeTo);
-  return `The ${o.plan} package doesn't include ${o.many}, so you can't add one right now. The ones you have keep their access. Ask ${o.accountHost || "the Account Host"} about a package that includes them.`;
+export function staffClosedWords(o: {
+  plan: string;
+  ended: boolean;
+  isHost: boolean;
+  haveSome: boolean;
+  many: string;
+  accountHost?: string | null;
+  linked?: boolean;
+  /** A co-host who isn't the Account Host: only the Account Host changes the package. */
+  askHost?: boolean;
+}) {
+  if (!o.ended) return `You can't add Volunteer Leads or ${o.many} on the ${o.plan} package. To add them, see your package on the Account page.`;
+  if (o.isHost && o.askHost)
+    return `You can't add Volunteer Leads or ${o.many} on the ${o.plan} package.${o.haveSome ? " The ones you have keep their access." : ""} Ask ${
+      o.accountHost || "the Account Host"
+    } about a package that includes them.`;
+  if (o.isHost) return endedStaffWords(o.plan, o.haveSome, o.linked);
+  return `You can't add ${o.many} on the ${o.plan} package. The ones you have keep their access. Ask ${o.accountHost || "the Account Host"} about a package that includes them.`;
 }
 
-/** "Licenses: 6 in use. Free includes 2" when a team is over its package's licenses; null when it isn't. */
+/** On a package without them, removing a Volunteer Lead or Coordinator can't be undone by inviting them again. */
+export const noWayBackWords = (plan: string) => `On the ${plan} package, you can't add a Volunteer Lead or Coordinator back after removing them`;
+
+/** My team's count when a team is over its package's licenses. */
+export function overCountWords(s: { used: number; invited: number; max: number; plan: string }) {
+  const invited = Math.min(s.invited, s.used);
+  const parts = invited ? `${count(s.used - invited, "person", "people")} and ${count(invited, "open invitation", "open invitations")}` : count(s.used, "person", "people");
+  return {
+    count: `${s.used} licenses in use`,
+    rest: `: ${parts} (Volunteer Leads and Coordinators each use one). The ${s.plan} package includes ${s.max}. A license is one spot on your team.`,
+  };
+}
+
+/** "Licenses: 6 in use, and the Free package includes 2" when a team is over its package's licenses; else null. */
 export function overLicensesLine(used: number, max: number | null, plan: string): string | null {
-  return max !== null && used > max ? `Licenses: ${used} in use. ${plan} includes ${max}` : null;
+  return max !== null && used > max ? `Licenses: ${used} in use, and the ${plan} package includes ${max}` : null;
 }

@@ -100,6 +100,17 @@ export function startableTypes(plan: AccountPlan): string[] {
   return [...new Set([...plan.own_event_types, ...unused])];
 }
 
+/**
+ * Why the account is on Free now, in one sentence with the package named as a package (owner, 2026-12-06): "Your free
+ * pilot of the Event Command package ended November 30, 2026". No period, so it can lead a longer sentence.
+ */
+export function endedPackageSentence(o: { packageName: string; status: string; freeEnded: boolean; day: string | null; campaign?: string | null }): string {
+  const pkg = `the ${o.packageName} package`;
+  if (o.freeEnded && o.day && o.campaign && o.status === "comped") return `Your ${o.campaign} free period for ${pkg} ended ${o.day}`;
+  if (o.freeEnded && o.day) return `Your free ${o.status === "trialing" ? "trial" : "pilot"} of ${pkg} ended ${o.day}`;
+  return `Your ${o.packageName} package ended`;
+}
+
 /** The plan's package has lapsed: it publishes under Free until it's renewed. */
 export const planEnded = (plan: AccountPlan) => plan.active !== plan.package;
 
@@ -196,7 +207,9 @@ export function includedLines(plan: AccountPlan): string[] {
     plan.weekly_hours ? "Weekly hours for conferences and meetings" : "Conferences and meetings on set days (weekly hours aren't included)",
     // Volunteer Leads and Coordinators only when the package includes them, whatever the team size.
     // Licenses (2026-12-04 decision 3): each person who signs in to help run events uses one.
-    `${licenses(plan.max_team)}${plan.event_staff ? ", including Volunteer Leads and Coordinators" : ""}. Volunteers, families, spectators, and visiting directors never need a license`,
+    // No periods inside a bullet (light check C10, 2026-12-06).
+    `${licenses(plan.max_team)}, and volunteers, families, spectators, and visiting directors never need one`,
+    plan.event_staff ? "Volunteer Leads and Coordinators, each using a license" : "Volunteer Leads and Coordinators aren't included",
     plan.volunteer_history ? "Volunteer tracking across your events" : "Volunteer tracking isn't included",
   ];
   return lines;
