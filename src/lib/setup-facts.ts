@@ -22,7 +22,7 @@ export async function loadSetupFacts(eventId: string): Promise<SetupFacts | null
   const { data: event } = await supabase
     .from("events")
     .select(
-      "id, organization_id, status, event_type, volunteer_signup_open, volunteer_signup_opens_on, band_registration_open, performance_order_published, director_info, band_registration_deadline, band_registration_opens_on, classifications, finals_published, finalists_revealed, parent_registration_open, parent_registration_closes_at, venue_address, timezone, starts_on",
+      "id, organization_id, status, event_type, volunteer_signup_open, volunteer_signup_opens_on, band_registration_open, performance_order_published, director_info, band_registration_deadline, band_registration_opens_on, classifications, finals_published, finalists_revealed, parent_registration_open, parent_registration_closes_at, venue_address, timezone, starts_on, window_start, window_end",
     )
     .eq("id", eventId)
     .maybeSingle();
@@ -73,6 +73,8 @@ export async function loadSetupFacts(eventId: string): Promise<SetupFacts | null
     eventId,
     eventType: type,
     published: event.status === "published",
+    // A volunteer draft saves from a name and a date (2026-12-06); its times and place come before publishing.
+    detailsMissing: !event.window_start || !event.window_end ? "Add the times" : type === "volunteer" && !event.venue_address ? "Add the place" : null,
     stations: jobs.length,
     shifts,
     readyJobs: jobs.filter((j) => j.showing && j.ready).length,

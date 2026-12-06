@@ -38,6 +38,7 @@ export function SetupSteps({
   const here = preview ? 0 : settings ? -1 : steps.findIndex((s) => pathname === `${base}${s.path}`);
   // A duplicated draft's copied steps: "Copied: check it" until opened; opening one checks it off ("Opened").
   const [openedNow, setOpenedNow] = useState<string[]>([]);
+  const [all, setAll] = useState(false);
   const hereKey = here >= 0 ? steps[here].key : null;
   const hereCopied = hereKey && !preview ? facts.copied?.[hereKey] : undefined;
   useEffect(() => {
@@ -62,7 +63,7 @@ export function SetupSteps({
       : copiedState(s.key) === "copied" || newDates(s.key) > 0
         ? false
         : i === 0
-          ? true
+          ? (facts.done?.[s.key] ?? true)
           : i === last
             ? false
             : (facts.done?.[s.key] ?? (s.key === "volunteers" ? Boolean(facts.volunteersDone) : facts.middleDone)),
@@ -92,7 +93,7 @@ export function SetupSteps({
   const doneCount = done.filter(Boolean).length;
   // Required steps that still need something, named: shown in words on phones too, not only on wider screens.
   const needsWork = steps.filter(
-    (s, i) => !preview && ((!s.optional && i > 0 && i < last) || newDates(s.key) > 0) && !done[i] && Boolean(stepNote(s.key, i)),
+    (s, i) => !preview && ((!s.optional && i < last) || newDates(s.key) > 0) && !done[i] && Boolean(stepNote(s.key, i)),
   );
   const stepList = (className: string) => (
           <ol className={className}>
@@ -141,7 +142,7 @@ export function SetupSteps({
                       {s.label}
                     </Link>
                   )}
-                  <span className={`block text-xs leading-5 [text-wrap:balance] ${done[i] && !now ? "text-success" : needs ? "font-medium text-warning" : copied === "copied" ? "font-medium text-foreground" : "text-muted"}`}>
+                  <span className={`block text-sm leading-5 [text-wrap:balance] ${done[i] && !now ? "text-success" : needs ? "font-medium text-warning" : copied === "copied" ? "font-medium text-foreground" : "text-muted"}`}>
                     {done[i] && !now && <span aria-hidden>✓ </span>}
                     {needs && <span aria-hidden>◆ </span>}
                     {shown}
@@ -151,8 +152,34 @@ export function SetupSteps({
             })}
           </ol>
   );
+  // Each step's words for the phone's strip and list: what the step you're on needs, or its own status.
+  const words = (s: (typeof steps)[number], i: number) => {
+    if (preview) return i === here ? "Now" : "Not yet";
+    if (i === here) {
+      if (unsaved) return "Now · Not saved";
+      if (needsWork.includes(s)) return `Now · ${stepNote(s.key, i) ?? ""}`;
+      return done[i] && i < last ? "Now · All set" : "Now";
+    }
+    if (done[i]) return copiedState(s.key) === "opened" ? "Opened" : "Done";
+    if (needsWork.includes(s)) return stepNote(s.key, i) ?? "Needs work";
+    if (copiedState(s.key) === "copied") return s.optional ? "Optional · Copied: check it" : "Copied: check it";
+    if (s.optional) return (s.key === "volunteers" ? facts.volunteersNote : facts.notes?.[s.key]) ?? "Optional";
+    return i === last && facts.publishNote ? `Not yet · ${facts.publishNote}` : "Not yet";
+  };
+  const mark = (s: (typeof steps)[number], i: number) => (!preview && done[i] && i !== here ? "✓ " : needsWork.includes(s) ? "◆ " : "");
+  const tone = (s: (typeof steps)[number], i: number) =>
+    !preview && done[i] && i !== here ? "text-success" : needsWork.includes(s) ? "font-medium text-warning" : copiedState(s.key) === "copied" ? "font-medium" : "text-muted";
+  const hrefFor = (s: (typeof steps)[number], i: number) => (!deadlineFirst(s.key, i) && facts.newDateHrefs?.[s.key]) || `${base}${s.path}`;
+  const settingsLink = (className: string) =>
+    !preview && here < last ? (
+      <Link href={`${base}/edit?section=details`} className={`${className} min-h-11 items-center text-sm font-medium text-brand underline underline-offset-4 dark:text-foreground`}>
+        Event settings
+      </Link>
+    ) : null;
+  // Other steps that need work, named (this step's own needs are on the page itself).
+  const otherNeeds = needsWork.filter((s) => s !== steps[here]);
   return (
-    <nav aria-label="Event setup" className="mb-6 print:hidden">
+    <nav aria-label="Event setup" className="mb-5 print:hidden">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <p className="text-sm">
           <span className="font-semibold">
@@ -166,55 +193,93 @@ export function SetupSteps({
           </span>
         </p>
         {/* Team, emails, and maps are in Event settings: in reach from every step (the Publish step has its own button). */}
-        {!preview && here < last && (
-          <Link href={`${base}/edit?section=details`} className="ml-auto inline-flex min-h-11 items-center text-sm font-medium text-brand underline underline-offset-4">
-            Event settings
-          </Link>
+        {settingsLink("ml-auto hidden lg:inline-flex")}
+      </div>
+      {/* Under 1024 px: the strip's parts are the links (each 44 px tall), named with their status for screen readers. */}
+      <div className="lg:hidden">
+        <ol className="flex gap-1">
+          {steps.map((s, i) => (
+            <li key={s.key} className="flex-1">
+              {preview || i === here ? (
+                <span aria-current={i === here ? "step" : undefined} aria-label={`${s.label}: ${words(s, i)}`} className="flex min-h-11 items-center">
+                  <span aria-hidden className={`block w-full rounded-sm ${strip(s, i)}`} />
+                </span>
+              ) : (
+                <Link href={hrefFor(s, i)} aria-label={`${s.label}: ${words(s, i)}`} className="flex min-h-11 items-center">
+                  <span aria-hidden className={`block w-full rounded-sm ${strip(s, i)}`} />
+                </Link>
+              )}
+            </li>
+          ))}
+        </ol>
+        {otherNeeds.length > 0 && (
+          <p className="mt-1 text-sm font-medium text-warning">
+            <span aria-hidden>◆ </span>Needs work: {otherNeeds.map((s) => s.label).join(", ")}
+          </p>
+        )}
+        {copiedSteps.length > 0 && <p className="mt-1 text-sm font-medium">Copied: check it · {copiedSteps.map((s) => s.label).join(", ")}</p>}
+        {(() => {
+          const opened = steps.filter((s, i) => i !== here && copiedState(s.key) === "opened" && done[i]);
+          return opened.length > 0 ? <p className="mt-1 text-sm text-muted">Opened: {opened.map((s) => s.label).join(", ")}</p> : null;
+        })()}
+        {/* "See all steps" and "Event settings" share one row, so the step's first box stays high. */}
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            aria-expanded={all}
+            onClick={() => setAll(!all)}
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-brand dark:text-foreground"
+          >
+            <span aria-hidden className={`inline-block transition-transform ${all ? "rotate-90" : ""}`}>
+              ›
+            </span>
+            {all ? "Hide steps" : "See all steps"}
+          </button>
+          {settingsLink("inline-flex")}
+        </div>
+        {all && (
+          <ol className="divide-y divide-border rounded-lg border border-border bg-surface">
+            {steps.map((s, i) => {
+              const now = i === here;
+              const inner = (
+                <>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block ${now ? "font-semibold" : "font-medium"}`}>
+                      {i + 1}. {s.label}
+                    </span>
+                    <span className={`block text-sm ${tone(s, i)}`}>
+                      <span aria-hidden>{mark(s, i)}</span>
+                      {words(s, i)}
+                    </span>
+                  </span>
+                  {!now && !preview && (
+                    <span aria-hidden className="text-xl text-muted">
+                      ›
+                    </span>
+                  )}
+                </>
+              );
+              return (
+                <li key={s.key}>
+                  {now || preview ? (
+                    <span
+                      aria-current={now ? "step" : undefined}
+                      className={`flex min-h-14 items-center gap-3 px-4 py-2 text-sm ${now ? "bg-brand-soft shadow-[inset_4px_0_0_var(--color-brand)]" : ""}`}
+                    >
+                      {inner}
+                    </span>
+                  ) : (
+                    <Link href={hrefFor(s, i)} className="flex min-h-14 items-center gap-3 px-4 py-2 text-sm hover:bg-brand-soft">
+                      {inner}
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
         )}
       </div>
-      {/* Phones: one row of strips, then every step in a list you can open (the two-column grid read wrongly). */}
-      <ol aria-hidden className="mt-2 flex gap-1 sm:hidden">
-        {steps.map((s, i) => (
-          <li key={s.key} className={`flex-1 rounded-full ${strip(s, i)}`} />
-        ))}
-      </ol>
-      {/* Phones: the step you're on first ("Now · Add a job"), then any other step that needs something. */}
-      {needsWork.includes(steps[here]) && (
-        <p className="mt-2 text-sm font-medium text-warning sm:hidden">
-          <span aria-hidden>◆ </span>Now · {stepNote(steps[here].key, here) ?? ""}
-        </p>
-      )}
-      {needsWork.some((s) => s !== steps[here]) && (
-        <p className="mt-1 text-sm font-medium text-warning sm:hidden">
-          <span aria-hidden>◆ </span>
-          {needsWork.includes(steps[here]) ? "Also needs work" : needsWork.length === 1 ? "1 step needs work" : `${needsWork.length} steps need work`}:{" "}
-          {needsWork
-            .filter((s) => s !== steps[here])
-            .map((s) => s.label)
-            .join(", ")}
-        </p>
-      )}
-      {copiedSteps.length > 0 && (
-        // Phones name the copied steps in words too.
-        <p className="mt-1 text-sm font-medium sm:hidden">
-          Copied: check it · {copiedSteps.map((s) => s.label).join(", ")}
-        </p>
-      )}
-      {(() => {
-        // Phones say "Opened" in words too (the strip's color alone doesn't).
-        const opened = steps.filter((s, i) => i !== here && copiedState(s.key) === "opened" && done[i]);
-        return opened.length > 0 ? <p className="mt-1 text-sm text-muted sm:hidden">Opened: {opened.map((s) => s.label).join(", ")}</p> : null;
-      })()}
-      <details className="group sm:hidden">
-        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-brand">
-          <span aria-hidden className="inline-block transition-transform group-open:rotate-90">
-            ›
-          </span>
-          See all steps
-        </summary>
-        {stepList("grid grid-cols-1 gap-y-1")}
-      </details>
-      {stepList(`mt-2 hidden gap-x-3 gap-y-1 sm:grid ${steps.length >= 6 ? "sm:grid-cols-6" : steps.length === 5 ? "sm:grid-cols-5" : steps.length === 4 ? "sm:grid-cols-4" : "sm:grid-cols-3"}`)}
+      {stepList(`mt-2 hidden gap-x-3 gap-y-1 lg:grid ${steps.length >= 6 ? "lg:grid-cols-6" : steps.length === 5 ? "lg:grid-cols-5" : steps.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`)}
     </nav>
   );
 }

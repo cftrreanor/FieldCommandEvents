@@ -1,3 +1,4 @@
+import { AddedJobsNote } from "./added-jobs-note";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
@@ -104,6 +105,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   const justCopied = query.copied === "1";
   // New dates moved or cleared volunteer sign-up's opening day (updateEvent).
   const signupDayKind = query.signupday;
+  // Next on Jobs and shifts added names typed there (volunteer setup, round 2): said here, with Undo.
+  const addedJobs = typeof query.added === "string" ? query.added.split(",").filter((id) => /^[0-9a-f-]{36}$/.test(id)).slice(0, 50) : [];
   const user = await requireUser();
   const supabase = await createClient();
 
@@ -213,7 +216,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   const uploaded = access.isHost ? await uploadedLines(files, tz) : undefined;
   const days = eachDate(event.starts_on, event.ends_on);
   const multiDay = days.length > 1;
-  const windowLabel = formatTimeRange(event.window_start, event.window_end, tz);
+  // A volunteer draft can be saved before its times are in.
+  const windowLabel = event.window_start && event.window_end ? formatTimeRange(event.window_start, event.window_end, tz) : "Times not set yet";
 
   // Totals count only the jobs volunteers can see (hosts and leads read hidden ones too), the same way as Volunteer jobs.
   const totals = volunteerTotals(stations as { id: string; showing?: boolean }[], shifts ?? [], itemRows ?? []);
@@ -1236,6 +1240,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
     <div
       className={dayActions || (checklist && !(steppedSetup && !published) && !fest) ? "lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8" : undefined}
     >
+      {addedJobs.length > 0 && <AddedJobsNote eventId={eventId} ids={addedJobs} />}
       {justPublished && !contestLive && query.copy !== "1" && (
         <SuccessToast
           message={

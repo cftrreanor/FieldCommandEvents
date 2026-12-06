@@ -29,6 +29,8 @@ export type SetupFacts = {
   orgPageShown?: boolean;
   eventType: string;
   published: boolean;
+  /** What Details still needs before publishing ("Add the times", "Add the place"), or null. */
+  detailsMissing?: string | null;
   stations: number;
   shifts: number;
   /** Volunteer jobs with a shift or a thing to bring (what publishing a volunteer event needs). */
@@ -199,7 +201,7 @@ export function setupChecklist(f: SetupFacts): SetupChecklist {
       label: "Add the date, time, and place",
       hint: "Shown on your public page. You can change them later.",
       href: `${base}/edit`,
-      done: true,
+      done: !f.detailsMissing,
       required: true,
     },
   ];

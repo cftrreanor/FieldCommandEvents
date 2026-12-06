@@ -51,6 +51,8 @@ import type { ActionState } from "@/lib/action-state";
 import { SavedBy } from "@/components/saved-by";
 import { LogoForm } from "@/components/logo-form";
 import { SetupLogo } from "../../_components/setup-logo";
+import { VolunteerStepOne } from "../../_components/volunteer-step-one";
+import { volunteerLimit } from "../../_components/volunteer-limit";
 import { loadBrand } from "@/lib/badges";
 import { OrgPageEventControl } from "@/components/org-page-switch";
 import { loadEventOrgPage } from "@/lib/org-page-summary";
@@ -118,6 +120,23 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
     hasConferences(event.event_type) || event.event_type === "volunteer" || event.event_type === "band_contest" || hasRooms(event.event_type);
   const stepOnly = steppedSetup && event.status !== "published" && !asked;
   const detailsPlaces = stepOnly ? await loadNewDatePlaces(eventId, "details") : [];
+  // A volunteer draft's Details step (round 2, 2026-12-06): the form that saves itself from a name and a date. A copy's
+  // "[new date]" places on Details keep today's form, which shows each one.
+  if (stepOnly && event.event_type === "volunteer" && detailsPlaces.length === 0) {
+    const [viewer, logo] = await Promise.all([requireUser(), loadBrand(event.organization_id)]);
+    const { data: isAdmin } = await supabase.rpc("is_org_admin", { org: event.organization_id });
+    return (
+      <div className="mx-auto max-w-5xl" data-required-marks>
+        <VolunteerStepOne
+          organizationId={event.organization_id}
+          event={event}
+          timezone={event.timezone}
+          limit={await volunteerLimit(supabase, event.organization_id, viewer.id, eventId)}
+          more={isAdmin ? <SetupLogo eventId={eventId} logo={logo.logo} color={logo.color} /> : undefined}
+        />
+      </div>
+    );
+  }
   const guided = setupParam === "1" && !steppedSetup;
   const at = SETUP_STEPS.findIndex((s) => s.id === section);
   const prevStep = guided && at > 0 ? setupHref(eventId, SETUP_STEPS[at - 1].id) : undefined;
@@ -422,12 +441,13 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
                     name: event.name,
                     startsOn: event.starts_on,
                     endsOn: event.ends_on,
-                    startTime: utcToZonedTime(event.window_start, event.timezone),
-                    endTime: utcToZonedTime(event.window_end, event.timezone),
+                    // A volunteer draft can be saved before its times are in.
+                    startTime: event.window_start ? utcToZonedTime(event.window_start, event.timezone) : "",
+                    endTime: event.window_end ? utcToZonedTime(event.window_end, event.timezone) : "",
                     timezone: event.timezone,
                     venue: {
                       name: event.venue_name,
-                      address: event.venue_address,
+                      address: event.venue_address ?? "",
                       placeId: event.venue_place_id,
                       lat: event.venue_lat,
                       lng: event.venue_lng,

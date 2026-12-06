@@ -15058,4 +15058,312 @@ do $$ begin
   assert not exists (select 1 from auth.users where email like 'me%@example.com' and id::text like 'ad000000-%'), 'my events: test people cleaned up';
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- Volunteer event setup, part 1 (20270217000000_volunteer_setup_part1.sql, build notes B1–B5)
+-- ---------------------------------------------------------------------------
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('af000000-0000-0000-0000-000000000001', 'vshost@example.com',   '{"full_name":"Vi Host"}'),
+  ('af000000-0000-0000-0000-000000000002', 'vscohost@example.com', '{"full_name":"Cori Cohost"}'),
+  ('af000000-0000-0000-0000-000000000003', 'vscoord@example.com',  '{"full_name":"Cole Coord"}'),
+  ('af000000-0000-0000-0000-000000000004', 'vsother@example.com',  '{"full_name":"Oda Other"}'),
+  ('af000000-0000-0000-0000-000000000005', 'vslead@example.com',   '{"full_name":"Lia Lead"}');
+set session_replication_role = replica;
+insert into public.organizations (id, name, slug, subscription_status, free_until) values
+  ('af000000-0000-0000-0000-0000000000a1', 'Setup Boosters', 'vs-boosters', 'comped', current_date + 200),
+  ('af000000-0000-0000-0000-0000000000a2', 'Setup Others', 'vs-others', 'comped', current_date + 200);
+insert into public.organization_members (organization_id, user_id, role) values
+  ('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-000000000001', 'owner'),
+  ('af000000-0000-0000-0000-0000000000a2', 'af000000-0000-0000-0000-000000000004', 'owner');
+-- e2: another draft on the same account (for jobs from two events in one call).
+insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on, window_start, window_end, venue_address) values
+  ('af000000-0000-0000-0000-0000000000e2', 'af000000-0000-0000-0000-0000000000a1', 'Spring Swap', 'vs-spring-swap', 'draft', 'volunteer', 'America/Chicago',
+   current_date + 40, current_date + 40, now() + interval '40 days', now() + interval '40 days 4 hours', '1 School Rd');
+insert into public.stations (id, event_id, name) values
+  ('af000000-0000-0000-0000-0000000000b9', 'af000000-0000-0000-0000-0000000000e2', 'Swap table');
+set session_replication_role = origin;
+
+-- B1: a host saves a draft from a name and a date; the same request id never makes a second one.
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ declare a uuid; b uuid; begin
+  a := public.create_volunteer_draft('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-00000000f001', '  Fall Festival 2027 ',
+                                     current_date + 60, current_date + 61, 'America/Chicago');
+  b := public.create_volunteer_draft('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-00000000f001', 'Fall Festival 2027',
+                                     current_date + 60, current_date + 61, 'America/Chicago');
+  assert a is not null and a = b, 'volunteer setup: a second create call with the same request id returns the same draft';
+  assert (select count(*) from public.events where name = 'Fall Festival 2027') = 1
+     and (select count(*) from public.event_create_requests where request_id = 'af000000-0000-0000-0000-00000000f001') = 1,
+         'volunteer setup: a second create call with the same request id makes no second event';
+  assert (select name = 'Fall Festival 2027' and status = 'draft' and window_start is null and window_end is null and venue_address is null
+                 and slug::text ~ '^draft-[0-9a-f]{12}$' and ends_on = current_date + 61
+            from public.events where id = a),
+         'volunteer setup: a host can save a draft with no times or place, and its link isn''t made from the name yet';
+  begin
+    perform public.create_volunteer_draft('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-00000000f002', 'No date', null, null, 'America/Chicago');
+    raise exception 'FAIL: a draft was saved without a date';
+  exception when sqlstate 'P0001' then null;
+  end;
+  perform set_config('vs.draft', a::text, false);
+end $$;
+-- Who made which draft is theirs alone: another host doesn't see it, and anon can't read it at all.
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000004","email":"vsother@example.com"}';
+do $$ begin
+  assert (select count(*) from public.event_create_requests) = 0, 'volunteer setup: another host doesn''t see someone''s draft requests';
+end $$;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+reset role;
+set role anon;
+do $$ begin
+  begin
+    perform 1 from public.event_create_requests;
+    assert false, 'volunteer setup: anon can''t read draft requests';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+set role authenticated;
+-- Publishing it is refused, naming what's missing: first the times, then the place.
+do $$ declare msg text; begin
+  begin
+    update public.events set status = 'published' where id = current_setting('vs.draft')::uuid;
+    raise exception 'FAIL: a draft with no times was published';
+  exception when sqlstate 'P0001' then msg := sqlerrm;
+  end;
+  assert msg like '%start and end times%', 'volunteer setup: publishing without times says the times are missing (got: ' || msg || ')';
+  update public.events set window_start = now() + interval '60 days', window_end = now() + interval '60 days 3 hours'
+   where id = current_setting('vs.draft')::uuid;
+  begin
+    update public.events set status = 'published' where id = current_setting('vs.draft')::uuid;
+    raise exception 'FAIL: a draft with no place was published';
+  exception when sqlstate 'P0001' then msg := sqlerrm;
+  end;
+  assert msg like '%where the event happens%', 'volunteer setup: publishing without a place says the place is missing (got: ' || msg || ')';
+end $$;
+-- A stranger (another account's host) can't make a draft on this account.
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000004","email":"vsother@example.com"}';
+do $$ begin
+  begin
+    perform public.create_volunteer_draft('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-00000000f003', 'Theirs',
+                                          current_date + 5, current_date + 5, 'America/Chicago');
+    raise exception 'FAIL: another account''s host made a draft here';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+-- The database refuses a published event with no times, even past the app (the check, not only the trigger).
+do $$ begin
+  begin
+    update public.events set status = 'published', venue_address = null where id = current_setting('vs.draft')::uuid;
+    raise exception 'FAIL: an event with no place was published';
+  exception when check_violation then null;
+  end;
+end $$;
+-- Publishing gives the draft its real link, from its name.
+update public.events set venue_address = '5 Fair Way' where id = current_setting('vs.draft')::uuid;
+set session_replication_role = replica;
+update public.events set status = 'published' where id = 'af000000-0000-0000-0000-0000000000e2';
+set session_replication_role = origin;
+update public.events set status = 'published' where id = current_setting('vs.draft')::uuid;
+do $$ begin
+  assert (select slug::text ~ '^fall-festival-2027-[0-9a-f]{4}$' from public.events where id = current_setting('vs.draft')::uuid),
+         'volunteer setup: publishing makes the link from the name';
+  assert (select slug::text = 'vs-spring-swap' from public.events where id = 'af000000-0000-0000-0000-0000000000e2'),
+         'volunteer setup: an event with its own link keeps it';
+end $$;
+update public.events set status = 'draft' where id in (current_setting('vs.draft')::uuid, 'af000000-0000-0000-0000-0000000000e2');
+update public.events set window_start = null, window_end = null, venue_address = null where id = current_setting('vs.draft')::uuid;
+insert into public.event_staff (event_id, user_id, role) values
+  (current_setting('vs.draft')::uuid, 'af000000-0000-0000-0000-000000000002', 'co_host'),
+  (current_setting('vs.draft')::uuid, 'af000000-0000-0000-0000-000000000003', 'section_lead'),
+  (current_setting('vs.draft')::uuid, 'af000000-0000-0000-0000-000000000005', 'volunteer_director');
+
+-- A co-host of one event can still read and edit their draft with no times or place.
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000002","email":"vscohost@example.com"}';
+do $$ declare n int; begin
+  assert exists (select 1 from public.events where id = current_setting('vs.draft')::uuid and window_start is null),
+         'volunteer setup: a co-host of one event reads their draft with no times';
+  update public.events set name = 'Fall Festival' where id = current_setting('vs.draft')::uuid;
+  get diagnostics n = row_count;
+  assert n = 1, 'volunteer setup: a co-host of one event edits their draft with no times or place';
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  assert not exists (select 1 from public.events where id = current_setting('vs.draft')::uuid), 'volunteer setup: the public can''t read a draft';
+end $$;
+reset role;
+
+-- B4: the flow's Save job makes the job and its shifts together, or neither.
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ declare j uuid; ok boolean; begin
+  j := public.add_job_with_shifts(current_setting('vs.draft')::uuid, ' Ticket table ', 'Sell wristbands',
+         jsonb_build_array(
+           jsonb_build_object('starts_at', now() + interval '60 days', 'ends_at', now() + interval '60 days 1 hour', 'max_capacity', 2),
+           jsonb_build_object('starts_at', now() + interval '60 days 1 hour', 'ends_at', now() + interval '60 days 2 hours', 'max_capacity', 2)));
+  assert (select name = 'Ticket table' and instructions = 'Sell wristbands' from public.stations where id = j), 'volunteer setup: Save job makes the job';
+  assert (select count(*) from public.shifts where station_id = j) = 2, 'volunteer setup: Save job makes its shifts';
+  perform set_config('vs.job', j::text, false);
+  ok := false;
+  begin
+    perform public.add_job_with_shifts(current_setting('vs.draft')::uuid, 'Half saved', null,
+           jsonb_build_array(jsonb_build_object('starts_at', now() + interval '60 days', 'ends_at', now() + interval '60 days 1 hour', 'max_capacity', 0)));
+  exception when sqlstate 'P0001' then ok := true;
+  end;
+  assert ok, 'volunteer setup: a job with a shift of 0 spots is refused';
+  assert not exists (select 1 from public.stations where name = 'Half saved'), 'volunteer setup: the job and its shifts both exist or neither does';
+end $$;
+
+-- B4: a pasted list, trimmed, up to 50.
+do $$ declare n int; ok boolean := false; begin
+  select count(*) into n from public.add_jobs(current_setting('vs.draft')::uuid, array['  Parking  ', '', '   ', 'Gate']);
+  assert n = 2, 'volunteer setup: blank lines are dropped from a pasted list';
+  assert exists (select 1 from public.stations where event_id = current_setting('vs.draft')::uuid and name = 'Parking'),
+         'volunteer setup: pasted names are trimmed';
+  assert (select sort_order from public.stations where event_id = current_setting('vs.draft')::uuid and name = 'Gate')
+       > (select sort_order from public.stations where event_id = current_setting('vs.draft')::uuid and name = 'Parking'),
+         'volunteer setup: pasted jobs keep their order, after the jobs already there';
+  begin
+    perform public.add_jobs(current_setting('vs.draft')::uuid, (select array_agg('Job ' || g) from generate_series(1, 51) g));
+  exception when sqlstate 'P0001' then ok := true;
+  end;
+  assert ok, 'volunteer setup: 51 job names are refused';
+end $$;
+-- A co-host of one event can't add jobs to another event.
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000002","email":"vscohost@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.add_jobs('af000000-0000-0000-0000-0000000000e2', array['Sneaky']);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'volunteer setup: a co-host of another event can''t add jobs';
+end $$;
+
+-- B3: adding shifts keeps the ones there; another event's job, two events at once, and 501 spots are refused.
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ declare n int; ok boolean; begin
+  n := public.add_shifts(array[current_setting('vs.job')::uuid],
+         jsonb_build_array(jsonb_build_object('starts_at', now() + interval '60 days 5 hours', 'ends_at', now() + interval '60 days 9 hours', 'max_capacity', 3)));
+  assert n = 1 and (select count(*) from public.shifts where station_id = current_setting('vs.job')::uuid) = 3,
+         'volunteer setup: adding shifts to a job with shifts keeps them';
+  ok := false;
+  begin
+    perform public.add_shifts(array[current_setting('vs.job')::uuid],
+           jsonb_build_array(jsonb_build_object('starts_at', now() + interval '60 days', 'ends_at', now() + interval '60 days 1 hour', 'max_capacity', 501)));
+  exception when sqlstate 'P0001' then ok := true;
+  end;
+  assert ok, 'volunteer setup: 501 spots on a shift are refused';
+  ok := false;
+  begin
+    perform public.add_shifts(array[current_setting('vs.job')::uuid, 'af000000-0000-0000-0000-0000000000b9'::uuid],
+           jsonb_build_array(jsonb_build_object('starts_at', now() + interval '60 days', 'ends_at', now() + interval '60 days 1 hour', 'max_capacity', 2)));
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'volunteer setup: one call can''t add shifts to two events'' jobs';
+end $$;
+reset role;
+do $$ begin
+  begin
+    insert into public.shifts (station_id, title, starts_at, ends_at, max_capacity)
+    values (current_setting('vs.job')::uuid, 'Too big', now() + interval '60 days', now() + interval '60 days 1 hour', 501);
+    raise exception 'FAIL: a shift with 501 spots was saved';
+  exception when check_violation then null;
+  end;
+end $$;
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000004","email":"vsother@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.add_shifts(array[current_setting('vs.job')::uuid],
+           jsonb_build_array(jsonb_build_object('starts_at', now() + interval '60 days', 'ends_at', now() + interval '60 days 1 hour', 'max_capacity', 2)));
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'volunteer setup: another event''s host can''t add shifts to this job';
+end $$;
+
+-- B2: shift versions. A save from an old version is refused; sign-ups don't count; nobody sets them by hand.
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ declare s public.shifts; v int; ok boolean := false; begin
+  select * into s from public.shifts where station_id = current_setting('vs.job')::uuid order by starts_at limit 1;
+  assert s.version = 1 and s.changed_by = 'af000000-0000-0000-0000-000000000001', 'volunteer setup: a new shift is version 1, by whoever added it';
+  v := public.save_shift(s.id, 1, s.starts_at, s.ends_at, 3, 'Stamp hands');
+  assert v = 2, 'volunteer setup: a save from the current version goes through and makes a new version';
+  begin
+    perform public.save_shift(s.id, 1, s.starts_at, s.ends_at, 4, null);
+  exception when sqlstate '40001' then ok := true;
+  end;
+  assert ok, 'volunteer setup: a save with an old version is refused';
+  assert (select max_capacity from public.shifts where id = s.id) = 3, 'volunteer setup: the refused save changed nothing';
+  assert (select changed_by_name = 'Vi Host' and max_capacity = 3 and version = 2 from public.shift_last_change(s.id)),
+         'volunteer setup: the last change says who made it and the shift as it is now';
+  ok := false;
+  begin
+    update public.shifts set changed_by = 'af000000-0000-0000-0000-000000000004' where id = s.id;
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'volunteer setup: changed_by can''t be set by the client';
+  ok := false;
+  begin
+    update public.shifts set version = 99 where id = s.id;
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'volunteer setup: the version can''t be set by the client';
+  perform set_config('vs.shift', s.id::text, false);
+end $$;
+reset role;
+update public.shifts set registered_count = 1 where id = current_setting('vs.shift')::uuid;
+do $$ begin
+  assert (select version from public.shifts where id = current_setting('vs.shift')::uuid) = 2, 'volunteer setup: sign-ups don''t bump the version';
+end $$;
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000003","email":"vscoord@example.com"}';
+do $$ begin
+  assert not exists (select 1 from public.shift_last_change(current_setting('vs.shift')::uuid)),
+         'volunteer setup: a Coordinator can''t see who changed a shift';
+end $$;
+
+-- B5: the job order in one call, for the event's volunteer managers only.
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.reorder_stations(current_setting('vs.draft')::uuid, array[current_setting('vs.job')::uuid]);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'volunteer setup: a Coordinator can''t change the job order';
+end $$;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000004","email":"vsother@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.reorder_stations(current_setting('vs.draft')::uuid, array[current_setting('vs.job')::uuid]);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'volunteer setup: another account''s host can''t change the job order';
+end $$;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000005","email":"vslead@example.com"}';
+do $$ declare ids uuid[]; ok boolean := false; begin
+  select array_agg(id order by sort_order desc) into ids from public.stations where event_id = current_setting('vs.draft')::uuid;
+  perform public.reorder_stations(current_setting('vs.draft')::uuid, ids);
+  assert (select array_agg(id order by sort_order) from public.stations where event_id = current_setting('vs.draft')::uuid) = ids,
+         'volunteer setup: the event''s Volunteer Lead sets the whole order in one call';
+  begin
+    perform public.reorder_stations(current_setting('vs.draft')::uuid, ids || 'af000000-0000-0000-0000-0000000000b9'::uuid);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'volunteer setup: ids from another event are refused';
+end $$;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ declare first uuid; begin
+  select id into first from public.stations where event_id = current_setting('vs.draft')::uuid and name = 'Gate';
+  -- Move to top: only the one id; the rest keep their order after it.
+  perform public.reorder_stations(current_setting('vs.draft')::uuid, array[first]);
+  assert (select id from public.stations where event_id = current_setting('vs.draft')::uuid order by sort_order limit 1) = first,
+         'volunteer setup: Move to top puts the job first';
+end $$;
+reset role;
+
+delete from public.events where organization_id in ('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-0000000000a2');
+delete from public.organization_members where organization_id in ('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-0000000000a2');
+delete from public.organizations where id in ('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-0000000000a2');
+delete from auth.users where id::text like 'af000000-0000-0000-0000-00000000000_';
+
 \echo 'All database security tests passed.'

@@ -36,6 +36,8 @@ import { SavedBy } from "@/components/saved-by";
 import { volunteerTotals } from "@/lib/volunteer-totals";
 import { LineIcon } from "@/components/line-icon";
 import { sponsorsEnabled } from "@/lib/sponsors-data";
+import { JobsStep, type StepJob } from "./jobs-step";
+import { toMinutes } from "@/lib/volunteer-setup";
 
 export async function generateMetadata({ params }: PageProps<"/dashboard/events/[eventId]/volunteering">): Promise<Metadata> {
   const { eventId } = await params;
@@ -64,6 +66,11 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
     .eq("id", eventId)
     .maybeSingle();
   if (!event) missing();
+  // A volunteer draft's step 2 (round 2, 2026-12-06): the jobs list, each job's page, and the setup drawers. A job's
+  // More options and things to bring (?station=) keep today's page until their own step (part 2).
+  if (event.event_type === "volunteer" && event.status !== "published" && typeof tab !== "string") {
+    return <JobsStepPage eventId={eventId} event={event} />;
+  }
   // Only packages with volunteer tracking keep the 2-year history (20270125000000_volunteer_history_addon_only.sql).
   const keepsHistory = (await loadAccountPlan(supabase, event.organization_id))?.volunteer_history;
   const historyNote =
@@ -214,8 +221,12 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
 
   const tz = event.timezone;
   const days = eachDate(event.starts_on, event.ends_on);
-  const windowLabel = formatTimeRange(event.window_start, event.window_end, tz);
-  const windowTimes = { start: utcToZonedTime(event.window_start, tz).slice(0, 5), end: utcToZonedTime(event.window_end, tz).slice(0, 5) };
+  // A volunteer draft can be saved before its times are in: the shift tools then start from a blank day.
+  const timed = Boolean(event.window_start && event.window_end);
+  const windowLabel = timed ? formatTimeRange(event.window_start, event.window_end, tz) : "Times not set yet";
+  const windowTimes = timed
+    ? { start: utcToZonedTime(event.window_start, tz).slice(0, 5), end: utcToZonedTime(event.window_end, tz).slice(0, 5) }
+    : { start: "09:00", end: "17:00" };
   // Adults each shift still needs, for jobs that save spots for adults (after the 20270110000000 update).
   const { data: needRows } = await supabase.rpc("shift_adult_needs", { p_event_id: eventId });
   const adultsNeeded = Object.fromEntries(((needRows ?? []) as { shift_id: string; adults_needed: number }[]).map((r) => [r.shift_id, r.adults_needed]));
@@ -321,6 +332,12 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
     // data-required-marks: a small asterisk on each box that has to be filled in (globals.css).
     <div data-required-marks>
       {/* While it's a setup step, no "Back to" link: it would jump ahead to Publish. The step bar is the way around. */}
+      {/* A volunteer draft's job opened here (More options, things to bring): back to the new jobs list. */}
+      {event.event_type === "volunteer" && !published && (
+        <Link href={`/dashboard/events/${eventId}/volunteering`} className="mb-3 inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground">
+          ← All jobs
+        </Link>
+      )}
       {!(jobsHere && !published) && (
         <Link href={`/dashboard/events/${eventId}`} className="mb-3 inline-block text-sm text-muted hover:text-foreground">
           ← Back to {event.name}
@@ -773,5 +790,99 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
         </p>
       )}
     </div>
+  );
+}
+
+/** The data step 2 needs: each job with its shifts (in minutes from their day), and job names from past events. */
+async function JobsStepPage({
+  eventId,
+  event,
+}: {
+  eventId: string;
+  event: { organization_id: string; slug: string; name: string; status: string; timezone: string; starts_on: string; ends_on: string; window_start: string | null; window_end: string | null };
+}) {
+  const supabase = await createClient();
+  const tz = event.timezone;
+  const [{ data: stationData, error }, { data: shiftData }, { data: itemData }, places, { data: pastData }] = await Promise.all([
+    supabase.from("stations").select("*").eq("event_id", eventId).order("sort_order").order("created_at"),
+    supabase.from("shifts").select("*").eq("event_id", eventId).order("starts_at"),
+    supabase.from("station_items").select("station_id, needed").eq("event_id", eventId),
+    loadNewDatePlaces(eventId, "jobs"),
+    // "From your past events": this account's other volunteer events' job names, newest first.
+    supabase
+      .from("stations")
+      .select("name, created_at, events!inner(organization_id, event_type)")
+      .eq("events.organization_id", event.organization_id)
+      .eq("events.event_type", "volunteer")
+      .neq("event_id", eventId)
+      .order("created_at", { ascending: false })
+      .limit(200),
+  ]);
+  if (error) missing();
+  const minutes = (iso: string) => toMinutes(utcToZonedTime(iso, tz).slice(0, 5)) ?? 0;
+  const dayCount = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
+  type Row = { id: string; station_id: string; version?: number; starts_at: string; ends_at: string; max_capacity: number; registered_count: number; description: string | null };
+  const shifts = (shiftData ?? []) as Row[];
+  const items = (itemData ?? []) as { station_id: string; needed: number | null }[];
+  const jobs: StepJob[] = ((stationData ?? []) as { id: string; name: string; instructions: string | null; signup_kind?: string | null; checkpoint_kind?: string | null }[])
+    .filter((st) => !st.checkpoint_kind)
+    .map((st) => {
+      const own = items.filter((i) => i.station_id === st.id);
+      return {
+        id: st.id,
+        name: st.name,
+        duties: st.instructions ?? "",
+        items: st.signup_kind === "items",
+        itemCount: own.length,
+        itemsNeeded: own.reduce((n, i) => n + (i.needed ?? 0), 0),
+        newDates: places.filter((p) => p.station_id === st.id).reduce((n, p) => n + p.count, 0),
+        shifts: shifts
+          .filter((sh) => sh.station_id === st.id)
+          .map((sh) => {
+            const day = utcToZonedDate(sh.starts_at, tz);
+            const start = minutes(sh.starts_at);
+            return {
+              id: sh.id,
+              version: sh.version ?? 1,
+              day,
+              start,
+              end: minutes(sh.ends_at) + 1440 * dayCount(day, utcToZonedDate(sh.ends_at, tz)),
+              people: sh.max_capacity,
+              signedUp: sh.registered_count,
+              description: sh.description ?? "",
+            };
+          }),
+      };
+    });
+  const taken = new Set(jobs.map((j) => j.name.trim().toLowerCase()));
+  const pastJobs = [...new Map(((pastData ?? []) as { name: string }[]).map((r) => [r.name.trim().toLowerCase(), r.name.trim()])).entries()]
+    .filter(([k]) => !taken.has(k))
+    .map(([, v]) => v)
+    .slice(0, 8);
+  const days = eachDate(event.starts_on, event.ends_on).map((iso) => ({ iso, label: formatDate(iso, { year: undefined }) }));
+  const hours =
+    event.window_start && event.window_end
+      ? (() => {
+          const start = minutes(event.window_start);
+          const end = minutes(event.window_end);
+          return { start, end: end <= start ? end + 1440 : end };
+        })()
+      : null;
+  return (
+    <JobsStep
+      event={{
+        id: eventId,
+        name: event.name,
+        dates: days.length > 1 ? `${days[0].label} – ${days[days.length - 1].label}` : (days[0]?.label ?? ""),
+        days,
+        hours,
+        published: event.status === "published",
+        previewHref: `/e/${event.slug}/volunteer`,
+        timezone: tz,
+      }}
+      jobs={jobs}
+      pastJobs={pastJobs}
+      next={{ href: `/dashboard/events/${eventId}`, label: "Publish" }}
+    />
   );
 }

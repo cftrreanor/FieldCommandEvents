@@ -547,3 +547,35 @@ html:has(.sticky[class*="bottom-[var(--day-bar"]) {
     scroll-padding-bottom: 13rem;
   }
 }
+
+/* The setup drawer (volunteer setup, round 2): from the bottom under 820 px, from the side from 820 px, sliding in.
+   Its boxes scroll clear of the foot's buttons; motion stops for people who ask for less. */
+.setup-drawer[open] {
+  animation: setup-drawer-up 0.2s ease-out;
+  scroll-padding-bottom: 9rem;
+}
+@media (min-width: 820px) {
+  .setup-drawer[open] {
+    animation-name: setup-drawer-in;
+  }
+  .setup-drawer::backdrop {
+    background: rgb(7 26 49 / 0.35);
+  }
+}
+@keyframes setup-drawer-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0.6;
+  }
+}
+@keyframes setup-drawer-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .setup-drawer[open] {
+    animation: none;
+  }
+}

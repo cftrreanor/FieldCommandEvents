@@ -37,8 +37,8 @@ export function draftStep(kind: StepsKind, facts: SetupStepFacts): { n: number; 
   const steps = SETUP_STEPS[kind].filter((s) => !facts.skip?.includes(s.key) && (s.key !== "sponsors" || facts.sponsorsOn));
   const last = steps.length - 1;
   const done = (key: string, i: number) =>
-    i === 0 ? true : (facts.done?.[key] ?? (key === "volunteers" ? Boolean(facts.volunteersDone) : facts.middleDone));
-  const i = steps.findIndex((s, idx) => idx > 0 && idx < last && !s.optional && !done(s.key, idx));
+    i === 0 ? (facts.done?.[key] ?? true) : (facts.done?.[key] ?? (key === "volunteers" ? Boolean(facts.volunteersDone) : facts.middleDone));
+  const i = steps.findIndex((s, idx) => idx < last && !s.optional && !done(s.key, idx));
   if (i < 0) return { n: steps.length, of: steps.length, label: steps[last].label, note: null, ready: true };
   const key = steps[i].key;
   return { n: i + 1, of: steps.length, label: steps[i].label, note: facts.notes?.[key] ?? facts.middleNote, ready: false };
@@ -51,6 +51,8 @@ function volunteerSteps(f: SetupFacts): SetupStepFacts {
     middleDone,
     middleNote: middleDone ? null : f.stations === 0 ? "Add a job" : emptyJobsNote(empty),
     count: f.stations ? `${f.stations} ${f.stations === 1 ? "job" : "jobs"}` : null,
+    // Step 1 saves from a name and a date: until the times and place are in, it says what it needs.
+    ...(f.detailsMissing ? { done: { details: false }, notes: { details: f.detailsMissing } } : {}),
     // Sign-up set to open on a later day: the Publish step says when, as the Publish page does.
     publishNote: f.volunteerSignupOpen && f.volunteerSignupOpensOn ? `Sign-up opens ${signupDayShort(f.volunteerSignupOpensOn)}` : null,
   };

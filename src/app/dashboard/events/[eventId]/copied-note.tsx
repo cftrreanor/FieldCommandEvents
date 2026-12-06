@@ -21,8 +21,8 @@ export type CopyFacts = {
     timezone: string;
     starts_on: string;
     ends_on: string;
-    window_start: string;
-    window_end: string;
+    window_start: string | null;
+    window_end: string | null;
     payment_link: string | null;
     meals_offered: boolean | null;
     meal_price_cents: number | null;
@@ -55,8 +55,9 @@ export const loadCopyFacts = cache(async (eventId: string): Promise<CopyFacts | 
   ]);
   if (!copy || !event) return null;
   const tz = event.timezone || "America/Chicago";
-  const open = utcToZonedTime(event.window_start, tz).slice(0, 5);
-  const close = utcToZonedTime(event.window_end, tz).slice(0, 5);
+  // A volunteer draft saved before its times: no hours to compare with yet.
+  const open = event.window_start ? utcToZonedTime(event.window_start, tz).slice(0, 5) : "00:00";
+  const close = event.window_end ? utcToZonedTime(event.window_end, tz).slice(0, 5) : "24:00";
   const shiftsOutside = ((shifts ?? []) as { starts_at: string; ends_at: string }[]).filter(
     (s) => utcToZonedTime(s.starts_at, tz).slice(0, 5) < open || utcToZonedTime(s.ends_at, tz).slice(0, 5) > close,
   ).length;

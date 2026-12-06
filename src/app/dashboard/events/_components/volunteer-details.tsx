@@ -1,0 +1,360 @@
+"use client";
+
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { DateField } from "@/components/date-field";
+import { TimeField } from "@/components/time-field";
+import { VenuePicker } from "@/components/venue-picker";
+import { Field, Input, Select, Textarea } from "@/components/ui";
+import { setPending, useLeaveGuard } from "@/components/pending-edits";
+import { OFF, SetupBar, useOnline, type BarStatus } from "@/components/setup-parts";
+import { US_TIMEZONES } from "@/lib/time";
+import { saveVolunteerDetails, type DetailsInput } from "@/app/dashboard/volunteer-setup-actions";
+
+export type DetailsValue = {
+  name: string;
+  startsOn: string;
+  endsOn: string;
+  startTime: string;
+  endTime: string;
+  timezone: string;
+  venueName: string;
+  venueAddress: string;
+  venuePlaceId: string;
+  venueLat: number | null;
+  venueLng: number | null;
+  description: string;
+};
+
+/**
+ * A volunteer event's step 1 (round 2): the name and date first, and it saves by itself as soon as both are in
+ * (owner decision 13). The first save makes the draft once (one request id per page, so a double tap or a retry
+ * makes one event) and the address bar moves to the draft's own page without reloading. Times and the place can
+ * wait until publishing; the place says "Needed before you publish" once the draft is saved.
+ */
+export function VolunteerDetails({
+  organizationId,
+  eventId: savedId,
+  initial,
+  placesOn,
+  limit,
+  more,
+  copy,
+}: {
+  organizationId: string;
+  eventId: string | null;
+  initial: DetailsValue;
+  placesOn: boolean;
+  /** The package's limit for volunteer events, said once here (decision 14). */
+  limit?: ReactNode;
+  /** More options' other parts (the account's logo). */
+  more?: ReactNode;
+  /** "Or copy one of your events ›", before anything is typed. */
+  copy?: ReactNode;
+}) {
+  const key = useId();
+  const [v, setV] = useState(initial);
+  const [multi, setMulti] = useState(initial.endsOn !== "" && initial.endsOn !== initial.startsOn);
+  const [id, setId] = useState(savedId);
+  const [status, setStatus] = useState<"idle" | "waiting" | "saving" | "saved" | "failed">(savedId ? "saved" : "idle");
+  const [error, setError] = useState<string | null>(null);
+  const [tzOpen, setTzOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(Boolean(initial.description));
+  const [nudge, setNudge] = useState(false);
+  const [hasPlace, setHasPlace] = useState(Boolean(initial.venueAddress.trim()));
+  const online = useOnline();
+  const form = useRef<HTMLFormElement>(null);
+  const requestId = useRef<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const busy = useRef(false);
+  const again = useRef(false);
+  const latest = useRef({ v, multi, id });
+  useEffect(() => {
+    latest.current = { v, multi, id };
+  });
+  useLeaveGuard("Your event details");
+
+  // The save below, for retries it schedules itself (a function can't name itself before it's declared).
+  const saveSoon = useRef<() => void>(() => {});
+  const ready = (x: DetailsValue) => x.name.trim() !== "" && /^\d{4}-\d{2}-\d{2}$/.test(x.startsOn);
+
+  const save = useCallback(async () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    const { v: now, multi: many, id: current } = latest.current;
+    if (!ready(now)) return;
+    if (!navigator.onLine) {
+      setPending(key, { kind: "saving", flush: () => saveSoon.current() });
+      return;
+    }
+    // One save at a time: a change made while saving goes in right after it (so the first save makes one draft).
+    if (busy.current) {
+      again.current = true;
+      return;
+    }
+    busy.current = true;
+    setStatus("saving");
+    setPending(key, { kind: "saving" });
+    requestId.current ??= crypto.randomUUID();
+    // The place, as the place box has it now (search or typed).
+    const fd = form.current ? new FormData(form.current) : null;
+    const str = (k: string) => String(fd?.get(k) ?? "");
+    const num = (k: string) => (str(k) === "" ? null : Number(str(k)));
+    const input: DetailsInput = {
+      eventId: current,
+      organizationId,
+      requestId: requestId.current,
+      ...now,
+      endsOn: many && now.endsOn ? now.endsOn : now.startsOn,
+      venueName: str("venueName"),
+      venueAddress: str("venueAddress"),
+      venuePlaceId: str("venuePlaceId"),
+      venueLat: num("venueLat"),
+      venueLng: num("venueLng"),
+    };
+    let r: Awaited<ReturnType<typeof saveVolunteerDetails>>;
+    try {
+      r = await saveVolunteerDetails(input);
+    } catch {
+      r = { ok: false, error: "Couldn't save. Your changes are still here." };
+    }
+    busy.current = false;
+    if (r.ok) {
+      if (!current) {
+        setId(r.id);
+        latest.current.id = r.id;
+        // The draft's own page from now on, without a reload (Back and a refresh both find it).
+        window.history.replaceState(null, "", `/dashboard/events/${r.id}/edit`);
+      }
+      setError(null);
+      if (again.current) {
+        again.current = false;
+        saveSoon.current();
+        return;
+      }
+      setStatus(timer.current ? "waiting" : "saved");
+      if (!timer.current) setPending(key, null);
+    } else {
+      again.current = false;
+      setError(r.error);
+      setStatus("failed");
+      setPending(key, { kind: "failed", flush: () => saveSoon.current() });
+    }
+  }, [key, organizationId]);
+  useEffect(() => {
+    saveSoon.current = () => void save();
+  }, [save]);
+
+  // A moment after each change; straight away when a box is left.
+  const changed = useCallback(() => {
+    if (!ready(latest.current.v)) {
+      setPending(key, latest.current.id ? null : { kind: "incomplete" });
+      return;
+    }
+    setStatus("waiting");
+    setPending(key, { kind: "saving", flush: () => void save() });
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => void save(), 900);
+  }, [key, save]);
+
+  const set = <K extends keyof DetailsValue>(k: K, value: DetailsValue[K]) => {
+    setV((x) => ({ ...x, [k]: value }));
+    latest.current.v = { ...latest.current.v, [k]: value };
+    changed();
+  };
+
+  // Back online: whatever is waiting goes now.
+  useEffect(() => {
+    if (online && (status === "waiting" || status === "failed") && ready(latest.current.v)) void save();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online]);
+  useEffect(() => () => setPending(key, null), [key]);
+
+  // The place box saves too: typed, picked from search, or cleared (search writes hidden inputs, which send no events).
+  const placeBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = placeBox.current;
+    if (!el) return;
+    const seen = () => [...el.querySelectorAll("input")].map((i) => `${i.name}=${i.value}`).join("&");
+    let last = seen();
+    const check = () => {
+      const now = seen();
+      if (now !== last) {
+        last = now;
+        setHasPlace([...el.querySelectorAll<HTMLInputElement>("input[name=venueAddress]")].some((i) => i.value.trim() !== ""));
+        changed();
+      }
+    };
+    const watch = new MutationObserver(check);
+    watch.observe(el, { subtree: true, childList: true, attributes: true });
+    el.addEventListener("input", check);
+    return () => {
+      watch.disconnect();
+      el.removeEventListener("input", check);
+    };
+  }, [changed]);
+
+  const zone = US_TIMEZONES.find((t) => t.value === v.timezone);
+
+  const barStatus: BarStatus = !online
+    ? { kind: "offline" }
+    : status === "failed"
+      ? { kind: "failed", retry: () => void save(), message: error && !error.startsWith("Couldn't save") ? `Not saved. ${error}` : undefined }
+      : status === "saving" || status === "waiting"
+        ? ready(v)
+          ? { kind: "saving" }
+          : { kind: "todo", line: "Add a name and date to save" }
+        : id
+          ? { kind: "draft-saved" }
+          : { kind: "todo", line: "Add a name and date to save" };
+
+  return (
+    <form
+      ref={form}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+      className="flex flex-1 flex-col"
+    >
+      {/* Phones: the form sits on the page (no card edge), so the name and date are in the top half of the screen. */}
+      <div className="grid gap-4 rounded-lg border border-border bg-surface p-4 shadow-card sm:grid-cols-2 sm:p-6 max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
+        <Field label="Event name" className="sm:col-span-2" error={nudge && !v.name.trim() ? "Add the event's name" : undefined}>
+          <Input
+            name="name"
+            required
+            value={v.name}
+            maxLength={120}
+            onChange={(e) => set("name", e.target.value)}
+            onBlur={() => timer.current && void save()}
+            enterKeyHint="next"
+            autoComplete="off"
+          />
+        </Field>
+        <Field label={multi ? "First day" : "Date"} error={nudge && !v.startsOn ? "Pick the date" : undefined}>
+          <DateField name="startsOn" required value={v.startsOn} onChange={(e) => set("startsOn", e.target.value)} />
+        </Field>
+        {multi ? (
+          <Field label="Last day">
+            <DateField
+              name="endsOn"
+              required
+              value={v.endsOn}
+              min={v.startsOn || undefined}
+              rangeMessage="The last day can't be before the first day"
+              onChange={(e) => set("endsOn", e.target.value)}
+            />
+          </Field>
+        ) : (
+          <span className="max-sm:hidden" />
+        )}
+        <label className="-mt-2 flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium sm:col-span-2">
+          <input
+            type="checkbox"
+            checked={multi}
+            onChange={(e) => {
+              setMulti(e.target.checked);
+              latest.current.multi = e.target.checked;
+              changed();
+            }}
+            className="size-5 shrink-0 accent-[var(--color-brand)]"
+          />
+          Runs more than one day
+        </label>
+        {copy && !id && !v.name && copy}
+        {limit && <div className="rounded-lg border border-brand/40 bg-brand-soft px-4 py-3 text-sm leading-6 sm:col-span-2">{limit}</div>}
+        <div className="grid grid-cols-2 gap-3 sm:col-span-2 sm:max-w-[calc(50%-0.5rem)]">
+          <Field label="Start time">
+            <TimeField name="startTime" value={v.startTime} onChange={(e) => set("startTime", e.target.value)} />
+          </Field>
+          <Field label="End time">
+            <TimeField name="endTime" value={v.endTime} after={v.startTime || undefined} onChange={(e) => set("endTime", e.target.value)} />
+          </Field>
+        </div>
+        {multi && <p className="-mt-2 text-sm text-muted sm:col-span-2">The same hours each day. Shifts can differ</p>}
+        <div ref={placeBox} className="sm:col-span-2">
+          {placesOn ? (
+            <VenuePicker
+              searchEnabled
+              required={false}
+              kind="Place"
+              example="For example, Lincoln Elementary"
+              timezone={v.timezone}
+              initial={{ name: initial.venueName, address: initial.venueAddress, placeId: initial.venuePlaceId || null, lat: initial.venueLat, lng: initial.venueLng }}
+            />
+          ) : (
+            <Field label="Place">
+              <Input name="venueAddress" defaultValue={initial.venueAddress} placeholder="School name or address" maxLength={300} enterKeyHint="done" autoComplete="off" className={id && !hasPlace ? "border-warning!" : ""} />
+            </Field>
+          )}
+          {id && !hasPlace && (
+            <p className="mt-1.5 text-sm font-medium text-warning">
+              <span aria-hidden>◆ </span>Needed before you publish
+            </p>
+          )}
+        </div>
+        {tzOpen ? (
+          <Field label="Time zone" className="sm:col-span-2">
+            <Select name="timezone" value={v.timezone} onChange={(e) => set("timezone", e.target.value)}>
+              {US_TIMEZONES.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+              {!zone && <option value={v.timezone}>{v.timezone}</option>}
+            </Select>
+          </Field>
+        ) : (
+          <button
+            type="button"
+            aria-expanded={false}
+            onClick={() => setTzOpen(true)}
+            className="flex min-h-11 items-center justify-between gap-2 rounded-md border border-field-border px-3 text-left text-sm sm:col-span-2"
+          >
+            <span>
+              <span className="font-semibold">Time zone:</span> {zone ? zone.label.replace(" Time (", " (") : v.timezone}
+            </span>
+            <span aria-hidden className="text-muted">
+              ▾
+            </span>
+          </button>
+        )}
+        <div className="sm:col-span-2">
+          <button
+            type="button"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen(!moreOpen)}
+            className="flex min-h-12 w-full items-center justify-between rounded-md border border-field-border px-3 text-left text-sm"
+          >
+            <span>
+              <span className="font-semibold">More options</span>
+              <span className="text-muted"> · description{more ? ", logo" : ""}</span>
+            </span>
+            <span aria-hidden className={`text-xl text-muted transition-transform ${moreOpen ? "rotate-90" : ""}`}>
+              ›
+            </span>
+          </button>
+          {moreOpen && (
+            <div className="mt-4 space-y-5">
+              <Field label="Description (optional)" hint="Shown on your event page, under the name">
+                <Textarea name="description" rows={4} value={v.description} onChange={(e) => set("description", e.target.value)} />
+              </Field>
+              {more}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="mt-6 flex-1" />
+      <SetupBar
+        status={barStatus}
+        next={id ? { href: `/dashboard/events/${id}/volunteering`, label: "Jobs and shifts" } : undefined}
+        action={
+          id ? undefined : (
+            <button type="button" aria-disabled onClick={() => setNudge(true)} className={`${OFF} shrink-0`}>
+              Next: Jobs and shifts&nbsp;<span aria-hidden>→</span>
+            </button>
+          )
+        }
+      />
+    </form>
+  );
+}
