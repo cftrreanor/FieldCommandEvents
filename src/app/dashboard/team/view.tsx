@@ -387,7 +387,9 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
           <h2 className="text-lg font-semibold">It&apos;s just you so far</h2>
           <p className="text-sm leading-6">
             A co-host of every event shares the whole load, start to finish. For one event, use that event&apos;s team setup: add a co-host of
-            just that event, a Volunteer Lead to run volunteers, or Coordinators to lead single jobs like parking or the gate.
+            just that event
+            {/* Volunteer Leads and Coordinators only when the package the account is on now includes them. */}
+            {spots.eventStaff ? ", a Volunteer Lead to run volunteers, or Coordinators to lead single jobs like parking or the gate." : "."}
           </p>
           {isAccountHost && !view.offer && (
             <p className="text-sm leading-6">
@@ -1006,8 +1008,8 @@ function offerOutcome(o: NonNullable<HostView["lastOffer"]>, isAccountHost: bool
 /** How to pass the Account Host role on, with co-hosts to choose from or none yet. */
 const PASS_ON = (coHosts: boolean) =>
   coHosts
-    ? "Choose Offer Account Host role on their row. If they aren't a co-host yet, invite them as one first. They take over the plan, and you stay on as a co-host."
-    : "Invite them as a co-host first. Once they join, you can offer them the Account Host role from their row. They take over the plan, and you stay on as a co-host.";
+    ? "Choose Offer Account Host role on their row. If they aren't a co-host yet, invite them as one first. They take over the package, and you stay on as a co-host."
+    : "Invite them as a co-host first. Once they join, you can offer them the Account Host role from their row. They take over the package, and you stay on as a co-host.";
 
 /** "a, b, and c". */
 const listAnd = (items: string[]) => (items.length < 3 ? items.join(" and ") : `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`);

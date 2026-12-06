@@ -571,7 +571,9 @@ export async function TeamRoles({
                 <div>
                   <h2 className="text-sm font-semibold">Current members</h2>
                   <p className="mt-1 text-sm leading-6 text-muted">
-                    Volunteer Leads run volunteers with you: sign-ups, shifts, volunteers, and check-in. They can add {lead.many}.
+                    Volunteer Leads run volunteers with you: sign-ups, shifts, volunteers, and check-in.
+                    {/* Only when the package the account is on now includes them (account_plan.event_staff). */}
+                    {plan?.event_staff !== false && <> They can add {lead.many}.</>}
                   </p>
                   {directors.length > 0 ? (
                     <ul className="mt-3 divide-y divide-border rounded-lg border border-border">
