@@ -14,6 +14,7 @@ import { NewEventButton } from "@/components/event-type-picker";
 import { loadAccountPlan, pickerGroups, planEnded, startableTypes, typeNotes, endedSentence } from "@/lib/plan";
 import { freeStatus } from "@/lib/admin";
 import { SuccessToast } from "@/components/toaster";
+import { listWords } from "@/lib/my-events";
 import { EventsBoundary, LoadingRows } from "./my-events-client";
 import { EVENT_COLUMNS, MyEventsBody, accountName, type EventSummary, type MyBand, type StaffEvent } from "./my-events-body";
 
@@ -28,7 +29,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const { deleted, withdrawn, stopped, past } = await searchParams;
   const user = await requireUser();
   const supabase = await createClient();
-  const [org, { data: orgRows }, { data: staffRows }, { data: bandRows }] = await Promise.all([
+  // Independent lookups go together, in one round (built check finding 6).
+  const [org, { data: orgRows }, { data: staffRows }, { data: bandRows }, { data: isAdmin }, { data: invited }] = await Promise.all([
     getMyOrganization(),
     // Every organization you host or co-host (RLS shows only your own).
     supabase.from("organizations").select("id, name").order("created_at"),
@@ -41,6 +43,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
          performance_slots(perform_at), finals_slots(perform_at), room_slots(starts_at)`,
       )
       .eq("director_user_id", user.id),
+    // FieldCommand staff: a way in to the pilot requests from the home page.
+    supabase.rpc("is_platform_admin"),
+    // New hosts are invited by FieldCommand (has_host_invitation); admins can always set one up.
+    supabase.rpc("has_host_invitation"),
   ]);
   const myBands = ((bandRows ?? []) as unknown as MyBand[])
     .filter((b): b is MyBand & { events: NonNullable<MyBand["events"]> } => b.events != null)
@@ -49,14 +55,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
     .filter((r): r is StaffEvent & { events: EventSummary } => r.events != null)
     .sort((a, b) => a.events.starts_on.localeCompare(b.events.starts_on));
 
-  // FieldCommand staff: a way in to the pilot requests from the home page.
-  const { data: isAdmin } = await supabase.rpc("is_platform_admin");
-  // New hosts are invited by FieldCommand (has_host_invitation); admins can always set one up.
-  const mayHost = !org && (Boolean(isAdmin) || (await supabase.rpc("has_host_invitation")).data === true);
-  const newRequests = isAdmin
-    ? ((await supabase.from("pilot_requests").select("id", { count: "exact", head: true }).eq("status", "new")).count ?? 0)
-    : 0;
-
+  const mayHost = !org && (Boolean(isAdmin) || invited === true);
   const orgs = orgRows ?? [];
 
   if (!org && helping.length === 0 && myBands.length === 0) {
@@ -87,20 +86,29 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
     );
   }
 
-  // The Account Host and Co-hosts of every event: Duplicate, the plan, and the Organization page are theirs.
-  const adminOrgs = new Set(
-    (await Promise.all(orgs.map(async (o) => ((await supabase.rpc("is_org_admin", { org: o.id })).data ? o.id : null)))).filter(Boolean) as string[],
-  );
+  const coHostRows = helping.filter((r) => r.role === "co_host");
+  const [adminList, plan, { data: ownRows, count: ownCount }, newRequests, coHostAccount] = await Promise.all([
+    // The Account Host and Co-hosts of every event: Duplicate, the plan, and the Organization page are theirs.
+    Promise.all(orgs.map(async (o) => ((await supabase.rpc("is_org_admin", { org: o.id })).data ? o.id : null))),
+    // New event leads with the package's kinds plus any with an unused pass; any other kind can be tried.
+    org ? loadAccountPlan(supabase, org.id) : Promise.resolve(null),
+    org
+      ? supabase.from("events").select("id, status, event_type, starts_on, ends_on", { count: "exact" }).eq("organization_id", org.id)
+      : Promise.resolve({ data: [], count: 0 }),
+    isAdmin
+      ? supabase
+          .from("pilot_requests")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "new")
+          .then((r) => r.count ?? 0)
+      : Promise.resolve(0),
+    coHostRows.length ? accountName(coHostRows[0].events.organization_id) : Promise.resolve(null),
+  ]);
+  const adminOrgs = new Set(adminList.filter(Boolean) as string[]);
   const teacher = org?.account_kind === "teacher";
-  // New event leads with the package's kinds plus any with an unused pass; any other kind can be tried.
-  const plan = org ? await loadAccountPlan(supabase, org.id) : null;
   const included = plan ? startableTypes(plan) : teacher ? ["conference"] : undefined;
-  const { data: ownRows, count: ownCount } = org
-    ? await supabase.from("events").select("id, status, event_type, starts_on, ends_on", { count: "exact" }).eq("organization_id", org.id)
-    : { data: [], count: 0 };
   const ownEvents = (ownRows ?? []) as Parameters<typeof typeNotes>[1];
   const ended = org ? endedSentence(plan, freeStatus(org), org.subscription_status) : null;
-  const coHostRows = helping.filter((r) => r.role === "co_host");
   // A brand-new account sees the kinds of event on the page instead of New event in the title (spec 1.10).
   const brandNew = Boolean(org) && adminOrgs.size > 0 && !ownCount && helping.length === 0 && myBands.length === 0;
   const newEvent = org && !brandNew && (
@@ -114,9 +122,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   );
   // Under the title: whose events these are.
   const adminNames = orgs.filter((o) => adminOrgs.has(o.id)).map((o) => o.name);
-  const coHostName = !adminNames.length && coHostRows.length ? await accountName(coHostRows[0].events.organization_id) : null;
+  const coHostName = !adminNames.length ? coHostAccount : null;
   const sub = adminNames.length
-    ? `Hosting for ${adminNames.join(" and ")}`
+    ? `Hosting for ${listWords(adminNames)}`
     : coHostName
       ? `Co-hosting for ${coHostName}`
       : org

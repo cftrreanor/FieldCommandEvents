@@ -97,6 +97,16 @@ export const FOLD_COOKIE = "me_fold";
 export const NOT_NOW_COOKIE = "me_run_own";
 export const NOT_NOW_DAYS = 30;
 
+/** A cookie's value, decoded safely: one that won't decode reads as unset (so folding falls back to the defaults). */
+export function safeDecode(v: string | undefined) {
+  if (!v) return undefined;
+  try {
+    return decodeURIComponent(v);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Reads the fold cookie ("drafts:0,past:1"): each section's open state, falling back to its default. */
 export function readFolds(cookie: string | undefined): Record<FoldKey, boolean> {
   const out: Record<FoldKey, boolean> = { ...FOLD_DEFAULTS };
@@ -118,9 +128,75 @@ export function dayOf(e: { startsOn: string; endsOn: string; today: string }) {
 /** "Parking lot: 3 of 4 checked in". */
 export const jobCountLine = (job: string, checkedIn: number, signedUp: number) => `${job}: ${checkedIn} of ${signedUp} checked in`;
 
-/** A draft's jobs line: "No jobs yet", or "3 of 9 jobs have no shifts". Null when every job has something. */
+/** A draft's jobs line: "No volunteer jobs yet", or "3 of 9 jobs have no shifts". Null when every job has something. */
 export function jobsNote(jobs: number, empty: number) {
-  if (jobs === 0) return "No jobs yet";
+  if (jobs === 0) return "No volunteer jobs yet";
   if (!empty) return null;
   return `${empty} of ${jobs} ${jobs === 1 ? "job" : "jobs"} ${empty === 1 ? "has" : "have"} no shifts`;
 }
+
+/**
+ * A draft's ◆ line says what's missing, not what to do (built check, severity 1): the step bar's "Add a deadline"
+ * reads "No registration deadline yet" here. The "Next: …" link under it says what to do.
+ */
+const PROBLEM: Record<string, string> = {
+  "Add a job": "No volunteer jobs yet",
+  "No jobs yet": "No volunteer jobs yet",
+  "Add a deadline": "No registration deadline yet",
+  "Add a classification": "No classification yet",
+  "Add a classification and a deadline": "No classification or registration deadline yet",
+  "Add a classification and pick a new deadline": "No classification yet, and the registration deadline has passed",
+  "Pick a new deadline: it has passed": "The registration deadline has passed",
+  "Add your day and hours": "Day and hours not set yet",
+  "Add your weekly hours and dates": "Weekly hours and dates not set yet",
+  "Add your weekly hours": "Weekly hours not set yet",
+  "Add a room": "No rooms yet",
+  "Put a room in the rotation": "No room in the rotation yet",
+};
+export const problemLine = (note: string) => PROBLEM[note] ?? note;
+
+export type DraftStepInfo = { n: number; of: number; label: string; note: string | null };
+export type CopyInfo = { from: string; newDates: number };
+
+/**
+ * The lines a draft's card shows, in order. A copy that still has last time's date shows only that (and where it was
+ * duplicated from): no step line, which would say it's further along than it is (built check finding 3).
+ */
+export function draftLines(step: DraftStepInfo | null, copy: CopyInfo | undefined) {
+  const oldDate = Boolean(copy?.newDates);
+  return {
+    from: copy ? `Duplicated from ${copy.from}` : null,
+    /** "◆ Still has last time's date": the one line that blocks publishing. */
+    oldDate,
+    step: !oldDate && step ? { lead: `Step ${step.n} of ${step.of}:`, label: step.label } : null,
+    /** The ◆ line: what the step is missing. */
+    problem: !oldDate && step?.note ? problemLine(step.note) : null,
+  };
+}
+
+/**
+ * Who has signed up, by kind: "8 bands registered", "No booths added yet". A past event's line never says "yet"
+ * ("No volunteers signed up"): it's over (built check finding 10).
+ */
+export function signupLine(type: string | null, n: number, past = false) {
+  const plural = (one: string, many: string) => (n === 1 ? one : many);
+  const none = (words: string) => `No ${words}${past ? "" : " yet"}`;
+  if (!type || type === "band_contest" || type === "group_event") {
+    const [one, many] = type === "group_event" ? ["group", "groups"] : ["band", "bands"];
+    return n ? `${n} ${plural(one, many)} registered` : none(`${many} registered`);
+  }
+  if (type === "school_visit") return n ? `${n} ${plural("family", "families")} registered` : none("families registered");
+  if (type === "conference" || type === "meeting") return n ? `${n} ${plural("meeting", "meetings")} booked` : none("meetings booked");
+  if (type === "fair") return n ? `${n} ${plural("booth", "booths")} added` : none("booths added");
+  return n ? `${n} ${plural("volunteer", "volunteers")} signed up` : none("volunteers signed up");
+}
+
+/** "Hosting for A, B, and C" (Oxford comma, brand voice). */
+export function listWords(names: string[]) {
+  if (names.length <= 2) return names.join(" and ");
+  return `${names.slice(0, -1).join(", ")}, and ${names.at(-1)}`;
+}
+
+/** A director's contest stays in Your groups until 10 days after it, like a helper's access to an event (decision 14). */
+export const GROUPS_KEEP_DAYS = 10;
+export const keepInGroups = (e: { endsOn: string; today: string }) => daysBetween(e.endsOn, e.today) <= GROUPS_KEEP_DAYS;

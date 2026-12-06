@@ -39,7 +39,7 @@ test("header: links show by priority as the width allows", () => {
 });
 
 test("header: the menu's name says why its dot is there, only while the Organization page is inside it", () => {
-  assert.equal(menuName(1, true), "Menu, 1 to review");
+  assert.equal(menuName(1, true), "Menu, 1 event to review");
   assert.equal(menuName(1, false), "Menu");
   assert.equal(menuName(0, true), "Menu");
 });

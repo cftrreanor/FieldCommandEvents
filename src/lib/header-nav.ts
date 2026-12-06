@@ -24,11 +24,11 @@ export const NAV_LABEL: Record<NavKey, string> = {
 /** The width (px) from which each link sits in the bar: under 640 only My events; 640 adds Volunteer tracking; 768 the Organization page; 1024 the rest, with no ☰. */
 export const BAR_FROM: Record<NavKey, number> = { events: 0, tracking: 640, org: 768, team: 1024, volunteering: 1024, account: 1024, signout: 1024 };
 
-/** A count of three digits or more ("100 to review") won't fit at 1024: Sign out moves into ☰ until 1280 then. */
+/** A count of three digits or more ("100 events to review") won't fit at 1024: Sign out moves into ☰ until 1280 then. */
 export const tightReview = (review: number) => review >= 100;
 
-/** "1 to review", the words on the Organization page link and its menu item. */
-export const reviewWords = (n: number) => `${n} to review`;
+/** "1 event to review", the words on the Organization page link and its menu item (built check). */
+export const reviewWords = (n: number) => `${n} ${n === 1 ? "event" : "events"} to review`;
 
 /** The ☰ button's name: why the dot is there, while the Organization page item is inside the menu. */
 export const menuName = (review: number, orgInMenu: boolean) => (review > 0 && orgInMenu ? `Menu, ${reviewWords(review)}` : "Menu");
@@ -59,11 +59,11 @@ export const headerInner = (width: number) => Math.min(width, 1024) - (width >= 
 /** How wide the bar's contents are at a width, for these links and this review count. */
 export function barWidth(links: NavKey[], width: number, review = 0): number {
   const inBar = barLinks(links, width, review);
-  const pad = width >= 1024 ? 20 : width >= 640 ? 24 : 16; // lg:px-2.5, sm:px-3, px-2
+  const pad = width >= 1024 ? 16 : width >= 640 ? 24 : 16; // lg:px-2, sm:px-3, px-2
   const gap = width >= 640 ? 8 : 4; // sm:gap-2, gap-1
   const items = inBar.map((k) => {
     let w = NAV_LABEL[k].length * CHAR_PX + pad;
-    if (k === "org" && review > 0) w += 8 + reviewWords(review).length * 6.6 + 16; // the white "1 to review" pill (12 px text)
+    if (k === "org" && review > 0) w += 8 + reviewWords(review).length * 6.6 + 16; // the white "1 event to review" pill (12 px text)
     return w;
   });
   if (menuShows(links, width, review)) items.push(MENU_PX);

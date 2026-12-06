@@ -3,6 +3,9 @@ import type { ReactNode } from "react";
 import { LineIcon } from "@/components/line-icon";
 import { eventTypeIcon, eventTypeLabel } from "@/lib/event-types";
 import { TopButton } from "./my-events-client";
+import { linkRow, underline } from "./my-events-styles";
+
+export { linkRow, underline };
 
 /**
  * My events' parts (spec docs/design-specs/2026-12-06-my-events.md). One row shape for every event at every width:
@@ -62,9 +65,6 @@ export function Diamond() {
   );
 }
 
-/** A quiet link inside a card ("Next: …", "Duplicate", "17 shifts short of people right now"). */
-export const linkRow =
-  "relative z-10 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-brand underline underline-offset-4 dark:text-foreground";
 export const outlineButton =
   "relative z-10 flex min-h-11 w-full items-center justify-center rounded-md border border-field-border bg-surface px-4 text-center text-sm font-semibold hover:border-brand";
 
@@ -82,6 +82,10 @@ export type RowView = {
   role?: string;
   /** Hosts for more than one account: the account, named on each card. */
   account?: string;
+  /** Today, another account's event: whose it is ("for Lakeview Band Boosters"). */
+  forAccount?: string;
+  /** Today, and already over: a thin border instead of today's ring. */
+  over?: boolean;
   /** Where things stand (the middle column on a computer). */
   status: ReactNode;
   /** In Today or Coming up: the card's one button, straight under the name and date on a phone. */
@@ -105,7 +109,7 @@ export function EventRow({ row: e, filled = false }: { row: RowView; filled?: bo
   return (
     <article
       className={`relative overflow-hidden rounded-lg border bg-surface shadow-card ${
-        e.tile.look === "today" ? "border-brand ring-1 ring-brand" : top ? "border-brand" : "border-border"
+        e.over ? "border-border" : e.tile.look === "today" ? "border-brand ring-1 ring-brand" : top ? "border-brand" : "border-border"
       }`}
     >
       <div className="p-4 lg:grid lg:grid-cols-[3.5rem_minmax(0,1fr)_minmax(0,16rem)_15rem_1.25rem] lg:items-center lg:gap-4">
@@ -130,12 +134,14 @@ export function EventRow({ row: e, filled = false }: { row: RowView; filled?: bo
               </p>
             )}
             <p className="mt-0.5 text-sm text-muted">
-              <span className="whitespace-nowrap">{e.when}</span>
-              {e.place ? ` · ${e.place}` : ""}
+              {[e.when ? <When key="when" when={e.when} /> : null, e.place, e.forAccount ? `for ${e.forAccount}` : null]
+                .filter(Boolean)
+                .flatMap((part, n) => (n ? [" · ", part] : [part]))}
             </p>
             {!top && <div className="mt-2 lg:hidden">{e.status}</div>}
           </div>
-          <span className="flex lg:hidden">
+          {/* The chevron keeps its own column: a long date wraps before it, never under it. */}
+          <span className="flex w-5 shrink-0 lg:hidden">
             <Chevron />
           </span>
         </div>
@@ -153,6 +159,17 @@ export function EventRow({ row: e, filled = false }: { row: RowView; filled?: bo
       </div>
       {!top && e.action && <div className="border-t border-border px-4 py-1 lg:hidden">{e.action}</div>}
     </article>
+  );
+}
+
+/** The date, each end kept whole: a long range ("Fri, Apr 16 – Sun, Apr 18, 2027") breaks only at the dash. */
+function When({ when }: { when: string }) {
+  const [a, b] = when.split(" – ");
+  if (!b) return <span className="whitespace-nowrap">{when}</span>;
+  return (
+    <>
+      <span className="whitespace-nowrap">{a} –</span> <span className="whitespace-nowrap">{b}</span>
+    </>
   );
 }
 
@@ -177,10 +194,10 @@ export function TopGroup({ title, rows, filledFirst }: { title: string; rows: Ro
 }
 
 /**
- * Where you left off: the draft *you* saved last (within 14 days), naming the step that's next, the same step its
- * card shows. Filled only when nothing is today or coming up.
+ * Where you left off: the draft *you* saved last (within 14 days), with the same "Next: …" words its card shows (just
+ * the name when there's nothing to name). Filled only when nothing is today or coming up.
  */
-export function LeftOff({ name, step, savedOn, href, filled }: { name: string; step: string; savedOn: string; href: string; filled: boolean }) {
+export function LeftOff({ name, next, savedOn, href, filled }: { name: string; next: string | null; savedOn: string; href: string; filled: boolean }) {
   return (
     <section aria-labelledby="left-off" className="rounded-lg border border-brand/30 bg-brand-soft p-4 lg:flex lg:items-center lg:gap-6">
       <div className="min-w-0 flex-1 text-sm">
@@ -188,7 +205,8 @@ export function LeftOff({ name, step, savedOn, href, filled }: { name: string; s
           Where you left off
         </h2>
         <p className="mt-1">
-          <span className="font-semibold">{name}</span> · {step} is next
+          <span className="font-semibold">{name}</span>
+          {next ? ` · ${next}` : ""}
         </p>
         <p className="text-muted">You saved it {savedOn}</p>
       </div>

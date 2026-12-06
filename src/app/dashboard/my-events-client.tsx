@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Component, startTransition, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { LineIcon } from "@/components/line-icon";
+import { linkRow, underline } from "./my-events-styles";
 import { FOLD_COOKIE, NOT_NOW_COOKIE, NOT_NOW_DAYS, readFolds, writeFolds, type FoldKey } from "@/lib/my-events";
 
 /** Reads one cookie in the browser. */
@@ -73,7 +74,7 @@ export function FoldSection({
         </h2>
         {canFold &&
           (loadHref && !shown ? (
-            <Link href={loadHref} scroll={false} className={button}>
+            <Link href={loadHref} scroll={false} className={`${button} no-underline`}>
               Show<span className="sr-only"> {title}</span>
               {chevron}
             </Link>
@@ -136,7 +137,7 @@ export function TopButton({ href, label, name, filled, needsConnection = false }
           <span className="sr-only">, {name}</span>
         </a>
         <p id={why} className="text-sm">
-          Check-in needs an internet connection. It opens as soon as you&apos;re back online.
+          Check-in opens when you&apos;re back online
         </p>
       </div>
     );
@@ -148,12 +149,60 @@ export function TopButton({ href, label, name, filled, needsConnection = false }
   );
 }
 
-/** "Offline · numbers are from 8:41 PM", in the warning color under the numbers, only while offline (decision 20). */
-export function OfflineLine({ loadedAt }: { loadedAt: string }) {
+/**
+ * Under Today's numbers, always: "Updated 1:35 PM" (built check finding 2), or, offline, "Offline · numbers are from
+ * 1:35 PM" in the warning color (decision 20). `at` is the time the server read them, in the event's time zone. The
+ * numbers reload every minute and when the page comes back to the front (AutoRefresh), so the time moves with them.
+ */
+export function UpdatedLine({ at }: { at: string }) {
   const online = useOnline();
-  if (online) return null;
-  const at = new Date(loadedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  return <p className="mt-1.5 text-sm font-medium text-warning">Offline · numbers are from {at}</p>;
+  return online ? (
+    <p className="mt-1.5 text-sm text-muted">Updated {at}</p>
+  ) : (
+    <p className="mt-1.5 text-sm font-medium text-warning">Offline · numbers are from {at}</p>
+  );
+}
+
+/**
+ * The page's one status area for screen readers (built check finding 4): always in the page, so going offline is
+ * announced ("Offline. Numbers are from 1:35 PM") and coming back is too. Empty while online on arrival.
+ */
+export function ConnectionStatus({ at }: { at: string }) {
+  const online = useOnline();
+  const [wentOffline, setWentOffline] = useState(false);
+  if (!online && !wentOffline) setWentOffline(true);
+  return (
+    <p role="status" className="sr-only">
+      {!online ? `Offline. Numbers are from ${at}. Check-in opens when you're back online.` : wentOffline ? "Back online" : ""}
+    </p>
+  );
+}
+
+
+/**
+ * A link that needs a connection ("◆ 8 shifts short of people right now"): while offline it shows as plain text, so
+ * nothing on the page looks live that isn't (built check finding 5).
+ */
+export function OnlineLink({ href, className = "", children }: { href: string; className?: string; children: ReactNode }) {
+  const online = useOnline();
+  const diamond = (
+    <span aria-hidden className="text-warning">
+      ◆
+    </span>
+  );
+  if (!online)
+    return (
+      <p className={`flex min-h-11 items-center gap-1.5 text-sm font-medium ${className}`}>
+        {diamond}
+        <span>{children}</span>
+      </p>
+    );
+  return (
+    <Link href={href} className={`${linkRow} ${className}`}>
+      {diamond}
+      <span className={underline}>{children}</span>
+    </Link>
+  );
 }
 
 /**
@@ -271,12 +320,18 @@ export function TryAgain({ onRetry }: { onRetry?: () => void }) {
   );
 }
 
-/** "Your events didn't load" (spec 1.9): one line and Try again, under the title (which stays). */
+/**
+ * "Your events didn't load" (spec 1.9): one line and Try again, under the title (which stays). It blames the signal
+ * only when the phone is offline; otherwise it doesn't guess (built check, Engineer).
+ */
 export function DidntLoad({ onRetry }: { onRetry?: () => void }) {
+  const online = useOnline();
   return (
     <div role="alert" className="space-y-3 rounded-lg border border-border bg-surface p-5 shadow-card">
       <h2 className="text-lg font-semibold">Your events didn&apos;t load</h2>
-      <p className="text-sm leading-6">The signal may have dropped. Nothing you saved is lost.</p>
+      <p className="text-sm leading-6">
+        {online ? "Something went wrong while loading them." : "The signal may have dropped."} Nothing you saved is lost.
+      </p>
       <TryAgain onRetry={onRetry} />
     </div>
   );

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 /**
  * A ☰ button in the header bar that opens a small menu with the links that don't fit in the bar. Closes on a tap
  * outside, Escape, or moving to another page. `label` is the button's name for screen readers (default "Menu";
- * "Menu, 1 to review" while something waits), and `dot` a mark drawn on the button (the review dot).
+ * "Menu, 1 event to review" while something waits), and `dot` a mark drawn on the button (the review dot).
  */
 export function HeaderMenu({ children, label = "Menu", dot }: { children: React.ReactNode; label?: React.ReactNode; dot?: React.ReactNode }) {
   const [open, setOpen] = useState(false);

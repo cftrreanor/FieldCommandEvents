@@ -359,6 +359,14 @@ transitions to finish, or a filled form's main button is captured mid-fade and r
 - **Seen in:** volunteer sign-up round 3, 2026-12-01 ("Only my child or children" grayed out with its reason
   inside, 2 of 5; "Back to review" before any review, 2 of 5; primary buttons captured mid-transition, 3 of 5).
 
+## L34. Live numbers say how old they are, and are counted where the data lives
+A number that changes on the day ("67 of 155 checked in") always says when it was read ("Updated 1:35 PM"), reloads
+when the page comes back to the front, and switches to "Offline · numbers are from 1:35 PM" with no live links
+around it. Every total is counted in the database, never by fetching rows and counting them on the page: the API
+quietly stops at 1,000 rows. Past or folded sections load their numbers only when they're opened.
+- **Seen in:** My events built check, 2026-12-06 (totals wrong past 1,000 rows, Engineer, severity 3; Today's
+  numbers with no time, 2 of 5; a live "shifts short" link while offline, 2 of 5).
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails
@@ -375,6 +383,7 @@ before the panel sees it.
 - [ ] **L9** Amber only for what's due or blocking
 - [ ] **L10** No link to an empty page; every blocker names its fix
 - [ ] **L31** Every dated promise switches on its date on every page
+- [ ] **L34** Live numbers say when they were read; every total is counted in the database
 - [ ] **L33** Unavailable choices stay focusable with the reason outside; Back names where it goes
 - [ ] **L32** Every cheaper option says what it covers and keeps yearly and one-time apart
 - [ ] **L11** Recipients visible before sending; re-sends keep old links working

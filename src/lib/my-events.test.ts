@@ -2,7 +2,23 @@
 // My events: section order, Coming up, folding, and hidden empty sections (spec docs/design-specs/2026-12-06-my-events.md).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { arrange, dayOf, draftsFoldedLine, foldable, jobsNote, readFolds, soonestLine, writeFolds, type Placeable } from "./my-events.ts";
+import {
+  arrange,
+  dayOf,
+  draftLines,
+  draftsFoldedLine,
+  foldable,
+  jobsNote,
+  keepInGroups,
+  listWords,
+  problemLine,
+  readFolds,
+  safeDecode,
+  signupLine,
+  soonestLine,
+  writeFolds,
+  type Placeable,
+} from "./my-events.ts";
 
 const TODAY = "2026-12-05";
 const ev = (id: string, startsOn: string, status = "published", extra: Partial<Placeable> = {}): Placeable => ({
@@ -93,8 +109,56 @@ test("folding is remembered: Past starts folded, the rest open, and a saved choi
 });
 
 test("draft lines: jobs that still need shifts", () => {
-  assert.equal(jobsNote(0, 0), "No jobs yet");
+  assert.equal(jobsNote(0, 0), "No volunteer jobs yet");
   assert.equal(jobsNote(9, 3), "3 of 9 jobs have no shifts");
   assert.equal(jobsNote(9, 1), "1 of 9 jobs has no shifts");
   assert.equal(jobsNote(9, 0), null);
+});
+
+// Built check fixes (docs/design-reviews/2026-12-06-my-events-built.md).
+test("a copied draft that still has last time's date has no step line (finding 3)", () => {
+  const step = { n: 3, of: 3, label: "Publish", note: null };
+  const copy = { from: "Fall Cleanup Day (Nov 7, 2026)", newDates: 2 };
+  const lines = draftLines(step, copy);
+  assert.equal(lines.step, null, "no \"Step 3 of 3: Publish\" while the date is still last time's");
+  assert.equal(lines.problem, null);
+  assert.equal(lines.oldDate, true);
+  assert.equal(lines.from, "Duplicated from Fall Cleanup Day (Nov 7, 2026)");
+  // Once the dates are changed, the copy is a draft like any other.
+  assert.deepEqual(draftLines(step, { ...copy, newDates: 0 }).step, { lead: "Step 3 of 3:", label: "Publish" });
+  assert.deepEqual(draftLines({ n: 2, of: 3, label: "Jobs and shifts", note: "No jobs yet" }, undefined).problem, "No volunteer jobs yet");
+});
+
+test("◆ draft lines say what's missing", () => {
+  assert.equal(problemLine("Add a deadline"), "No registration deadline yet");
+  assert.equal(problemLine("Add your day and hours"), "Day and hours not set yet");
+  assert.equal(problemLine("Add a job"), "No volunteer jobs yet");
+  assert.equal(problemLine("3 of 9 jobs have no shifts"), "3 of 9 jobs have no shifts", "a line that already names the problem stays");
+});
+
+test("past rows never say \"yet\" (finding 10)", () => {
+  for (const type of [null, "band_contest", "group_event", "school_visit", "conference", "meeting", "fair", "volunteer"])
+    assert.ok(!/\byet\b/.test(signupLine(type, 0, true)), `${type}: ${signupLine(type, 0, true)}`);
+  assert.equal(signupLine("band_contest", 0, true), "No bands registered");
+  assert.equal(signupLine("fair", 0, true), "No booths added");
+  assert.equal(signupLine("volunteer", 0, true), "No volunteers signed up");
+  assert.equal(signupLine("fair", 0), "No booths added yet", "upcoming events still say yet");
+  assert.equal(signupLine("group_event", 1, true), "1 group registered");
+});
+
+test("Hosting for: an Oxford comma with three or more accounts", () => {
+  assert.equal(listWords(["Cedar Ridge PTO"]), "Cedar Ridge PTO");
+  assert.equal(listWords(["A", "B"]), "A and B");
+  assert.equal(listWords(["A", "B", "C"]), "A, B, and C");
+});
+
+test("Your groups keeps a contest until 10 days after it", () => {
+  assert.equal(keepInGroups({ endsOn: "2026-11-25", today: TODAY }), true);
+  assert.equal(keepInGroups({ endsOn: "2026-11-24", today: TODAY }), false);
+});
+
+test("a fold cookie that won't decode falls back to the defaults", () => {
+  assert.equal(safeDecode("%E0%A4%A"), undefined);
+  assert.deepEqual(readFolds(safeDecode("%E0%A4%A")), readFolds(undefined));
+  assert.equal(safeDecode("past%3A1"), "past:1");
 });

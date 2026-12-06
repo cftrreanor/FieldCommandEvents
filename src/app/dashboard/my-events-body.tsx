@@ -11,21 +11,24 @@ import { registrationIsOpen, opensLater } from "@/lib/bands";
 import { canDuplicateKind, duplicateHref } from "@/lib/duplicate-words";
 import { freeStatus } from "@/lib/admin";
 import type { Organization } from "@/lib/data";
-import { conferenceBookedCount } from "@/lib/conference-access";
 import { eventPhase, type BandDay } from "@/lib/contest-day";
 import { bandSteps, dayStatus, type DayStatus, type ProgressRow } from "@/lib/director-day";
-import { groupWords, hasConferences, hasEnsembles, hasRooms, usesJobs } from "@/lib/event-types";
+import { hasConferences, hasEnsembles, hasRooms, usesJobs } from "@/lib/event-types";
 import {
   arrange,
   dayOf,
+  draftLines,
   draftsFoldedLine,
   foldable,
+  isOnToday,
   jobCountLine,
   jobsNote,
+  keepInGroups,
   readFolds,
+  safeDecode,
+  signupLine,
   soonestLine,
   FOLD_COOKIE,
-  LEFT_OFF_DAYS,
   NOT_NOW_COOKIE,
   type Placeable,
 } from "@/lib/my-events";
@@ -36,12 +39,11 @@ import { draftStep, setupStepFacts, stepsKindFor } from "@/lib/setup-step-facts"
 import { createAdminClient, type createClient } from "@/lib/supabase/server";
 import { formatDate, formatTime, utcToZonedDate } from "@/lib/time";
 import { signupDay, signupOpensLaterOn, signupState } from "@/lib/volunteer-signup";
-import { volunteerTotals } from "@/lib/volunteer-totals";
 import { pilotOver, pricingPageLive } from "@/lib/site-pricing";
 import { startHref } from "@/components/site-prices";
 import { pilotCta } from "@/lib/pilot";
-import { FoldSection, OfflineLine, RunYourOwn } from "./my-events-client";
-import { Bar, Diamond, DirectorCard, EventRow, FirstEvent, LeftOff, PilotLine, TopGroup, linkRow, outlineButton, type RowView } from "./my-events-ui";
+import { ConnectionStatus, FoldSection, OnlineLink, RunYourOwn, UpdatedLine } from "./my-events-client";
+import { Bar, Diamond, DirectorCard, EventRow, FirstEvent, LeftOff, PilotLine, TopGroup, linkRow, outlineButton, underline, type RowView } from "./my-events-ui";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -92,8 +94,11 @@ type DirectorBand = MyBand & { events: NonNullable<MyBand["events"]> };
 
 /** How many drafts on My events show their step line (each reads that event's setup); the rest say "Open to see where it stands". */
 const MAX_DRAFT_STEPS = 6;
-/** Accounts with this many events load Past only when it's opened (spec 4a). */
-const BIG_ACCOUNT = 50;
+/** The most events listed (the API's own row limit): an account past it loses its oldest past events from the list. */
+const EVENT_LIST_MAX = 1000;
+/** Event day: how often Today's numbers reload while the page is on screen (built check finding 6). */
+const DAY_REFRESH_SECONDS = 60;
+
 
 const ROLE_LABEL: Record<StaffRole, string> = { volunteer_director: "Volunteer Lead", section_lead: "Coordinator", co_host: "Co-host" };
 
@@ -144,7 +149,7 @@ type DayFacts = {
   hasShifts: boolean;
 };
 
-type Totals = { shiftFilled: number; shiftCap: number; itemsLeft: number; shifts: number; items: number };
+type Totals = { shiftFilled: number; shiftCap: number; itemsLeft: number; shifts: number; items: number; signups: number | null };
 
 type DraftStatus = {
   checklist: SetupChecklist | null;
@@ -177,25 +182,29 @@ export async function MyEventsBody({
   plan: AccountPlan | null;
   staff: (StaffEvent & { events: EventSummary })[];
   bands: DirectorBand[];
-  /** ?past=1 on a big account: load Past. */
+  /** ?past=1: Past was opened, so load it and its numbers. */
   pastOpen: boolean;
   mayHost: boolean;
 }) {
   const now = new Date();
   const loadedAt = now.toISOString();
   const jar = await cookies();
-  const folds = readFolds(jar.get(FOLD_COOKIE)?.value ? decodeURIComponent(jar.get(FOLD_COOKIE)!.value) : undefined);
+  const folds = readFolds(safeDecode(jar.get(FOLD_COOKIE)?.value));
 
-  // Every event on the person's own accounts (RLS shows only what they may see).
-  const hostedEvents = orgs.length
-    ? (((
-        await supabase
-          .from("events")
-          .select(EVENT_COLUMNS)
-          .in("organization_id", orgs.map((o) => o.id))
-          .order("starts_on", { ascending: true })
-      ).data ?? []) as EventSummary[])
-    : [];
+  // Every event on the person's own accounts (RLS shows only what they may see), newest first: the API returns at
+  // most 1,000 rows, so on a very long history it's the oldest past events that are left off the list (their count
+  // still shows on Past events).
+  const { data: hostedRows, count: hostedCount } = orgs.length
+    ? await supabase
+        .from("events")
+        .select(EVENT_COLUMNS, { count: "exact" })
+        .in("organization_id", orgs.map((o) => o.id))
+        .order("starts_on", { ascending: false })
+        .order("id")
+        .limit(EVENT_LIST_MAX)
+    : { data: [], count: 0 };
+  const hostedEvents = ((hostedRows ?? []) as EventSummary[]).reverse();
+  const olderPast = Math.max(0, (hostedCount ?? 0) - hostedEvents.length);
   // A Co-host of one event: their event is a host's row, marked "Co-host" (decision 15), listed once.
   const hostedIds = new Set(hostedEvents.map((e) => e.id));
   const coHostOf = new Set(staff.filter((r) => r.role === "co_host").map((r) => r.events.id));
@@ -228,64 +237,54 @@ export async function MyEventsBody({
   // they still have access, 10 days after it (decision 14, the 2026-11-05 rule): the database hides older ones.
   const helpingItems = staff.filter((r) => r.role !== "co_host" && !hostedIds.has(r.events.id)).map((r) => placed(r.events, { role: r.role }));
   // A Volunteer Lead or Coordinator at one of your own account's events: the host's row already covers it.
-  // Directors: one card per contest; on contest day it goes in Today too.
+  // Directors: one card per contest in Your groups; on contest day it goes in Today instead. Only Today takes them,
+  // so a contest never uses up one of Coming up's three places and then disappears from it.
   const byEvent = new Map<string, DirectorBand[]>();
   for (const b of bands) byEvent.set(b.events.id, [...(byEvent.get(b.events.id) ?? []), b]);
-  const directorItems = [...byEvent.values()].map((list) => placed(list[0].events, { bands: list }));
+  const directorItems = [...byEvent.values()].map((list) => placed(list[0].events, { bands: list })).filter(isOnToday);
 
-  // Today's shifts for the events you check in on: whether today's event is already over, and its numbers.
-  const firstPass = arrange(hostedItems, [...helpingItems, ...directorItems.filter((d) => d.status === "published")]);
+  const sections = arrange(hostedItems, [...helpingItems, ...directorItems]);
+  const helping = sections.helping as Item[];
+  const past = sections.past as Item[];
+  const comingUp = sections.comingUp as Item[];
+  const drafts = sections.drafts as Item[];
   const canDesk = (i: Item) => i.hosted || i.role === "volunteer_director";
-  const dayIds = firstPass.today.filter((i) => canDesk(i as Item)).map((i) => i.id);
-  const day = await dayFacts(supabase, dayIds, (id) => (firstPass.today.find((i) => i.id === id) as Item).ev, now);
-  for (const i of [...hostedItems, ...helpingItems]) {
+  // Past events' numbers load only when Past is open on arrival; folded, Show loads them (built check finding 1).
+  const canFold = foldable(drafts, sections.published, helping, past.length || olderPast ? [1] : []);
+  const pastLoaded = pastOpen || folds.past || !canFold;
+
+  // Every lookup below is independent: they go together, in one round.
+  const pubIds = [...sections.published, ...comingUp.filter((i) => i.hosted)].map((i) => i.id);
+  const pastIds = pastLoaded ? past.filter((i) => i.hosted && (usesJobs(i.ev.event_type) || i.ev.event_type === "fair")).map((i) => i.id) : [];
+  const todaySoFar = sections.today as Item[];
+  const coordIds = [...todaySoFar, ...comingUp, ...helping, ...(pastLoaded ? past : [])].filter((i) => i.role === "section_lead").map((i) => i.id);
+  const otherAccounts = [...new Set(todaySoFar.filter((i) => !i.hosted).map((i) => i.ev.organization_id))];
+  const [day, totals, coord, draftStatus, copied, lastSave, others, liveByBand] = await Promise.all([
+    dayFacts(supabase, todaySoFar.filter(canDesk).map((i) => i.id)),
+    eventCounts(supabase, [...pubIds, ...pastIds]),
+    coordinatorJobs(supabase, userId, coordIds, todaySoFar.filter((i) => i.role === "section_lead").map((i) => i.id)),
+    loadDrafts(supabase, drafts, plan),
+    copiedFromLines(supabase, drafts.map((i) => i.ev.id)),
+    // Where you left off: the draft *you* saved last (my_last_draft_save: your own saves only, within 14 days).
+    supabase.rpc("my_last_draft_save"),
+    accountNames(otherAccounts),
+    directorDays(supabase, todaySoFar, now),
+  ]);
+  // Today's event that's already over goes below the ones under way or still to come.
+  for (const i of todaySoFar) {
     const d = day.get(i.id);
     if (d && i.ev.ends_on === i.today && new Date(d.endsAt) <= now) i.overToday = true;
   }
-  const big = hostedItems.length >= BIG_ACCOUNT;
-  const sections = arrange(hostedItems, [...helpingItems, ...directorItems.filter((d) => d.status === "published")]);
-  // Directors' contests sit in "Your groups", not Helping with; on contest day they're in Today as well.
-  const helping = sections.helping.filter((i) => !(i as Item).bands) as Item[];
-  const past = (sections.past as Item[]).filter((i) => !i.bands);
-  const today = sections.today as Item[];
-  const comingUp = (sections.comingUp as Item[]).filter((i) => !i.bands);
-  const showPast = !big || pastOpen;
+  const today = arrange(todaySoFar.filter((i) => i.hosted), todaySoFar.filter((i) => !i.hosted)).today as Item[];
 
-  // Counts for the rows on screen.
-  const pubIds = [...sections.published, ...comingUp.filter((i) => i.hosted)].map((i) => i.id);
-  const pastIds = showPast ? past.filter((i) => i.hosted && (usesJobs(i.ev.event_type) || i.ev.event_type === "fair")).map((i) => i.id) : [];
-  const [totals, signups] = await Promise.all([
-    jobTotals(supabase, [...pubIds, ...pastIds]),
-    signupCounts(supabase, hostedEvents.filter((e) => pubIds.includes(e.id) || (showPast && pastIds.includes(e.id)))),
-  ]);
-  // Coordinators: the jobs they lead (names they already see), with today's counts from my_job_checkins().
-  const coordIds = [...today, ...comingUp, ...helping, ...past].filter((i) => i.role === "section_lead").map((i) => i.id);
-  const coord = await coordinatorJobs(supabase, userId, coordIds, today.filter((i) => i.role === "section_lead").map((i) => i.id));
-
-  // Drafts: each one's step, from the same checklist as its pages (the soonest few read their whole setup).
-  const drafts = sections.drafts as Item[];
-  const draftStatus = await loadDrafts(supabase, drafts, plan);
-  const copied = await copiedFromLines(supabase, drafts.map((i) => i.ev.id));
-
-  // Where you left off: the draft *you* saved last (my_last_draft_save: your own saves only, within 14 days).
-  const { data: lastSave } = await supabase.rpc("my_last_draft_save");
-  const last = ((lastSave ?? []) as { event_id: string; area: string; saved_at: string }[])[0];
+  const last = ((lastSave.data ?? []) as { event_id: string; area: string; saved_at: string }[])[0];
   const leftOffItem = last ? drafts.find((d) => d.id === last.event_id) : undefined;
-  let leftOff: { name: string; step: string; savedOn: string; href: string } | null = null;
-  if (leftOffItem && last && now.getTime() - Date.parse(last.saved_at) < LEFT_OFF_DAYS * 86_400_000) {
-    let st = draftStatus.get(leftOffItem.id);
+  if (leftOffItem && last) {
+    const st = draftStatus.get(leftOffItem.id);
     if (st && !st.facts) {
       const facts = await loadSetupFacts(leftOffItem.id);
-      st = { ...st, facts, checklist: facts ? setupChecklist(facts) : null };
-      draftStatus.set(leftOffItem.id, st);
+      draftStatus.set(leftOffItem.id, { ...st, facts, checklist: facts ? setupChecklist(facts) : null });
     }
-    const step = st?.facts ? stepFor(st.facts) : null;
-    leftOff = {
-      name: leftOffItem.ev.name,
-      step: step?.label ?? "Details",
-      savedOn: formatDate(utcToZonedDate(last.saved_at, leftOffItem.ev.timezone), { year: undefined }),
-      href: st?.checklist?.next?.href ?? `/dashboard/events/${leftOffItem.id}`,
-    };
   }
 
   // The plan: what ended, who to ask, and the one free conference spot.
@@ -296,6 +295,8 @@ export async function MyEventsBody({
   const ended = accountHostOrg ? endedLine(plan, free, accountHostOrg.subscription_status) : null;
   const accountHost = accountHostOrg && (ended || free?.soon || held) ? await loadAccountHost(supabase, accountHostOrg.id, userId) : null;
   const spotHolder = plan && planEnded(plan) && plan.one_at_a_time.includes("conference") ? holdingEvent("conference", ownEvents) : undefined;
+  // "Updated 1:35 PM" under Today's numbers, in each event's own time zone (the server and the phone agree on it).
+  const updatedAt = (tz: string) => formatTime(loadedAt, tz);
 
   // Name the account on each card for someone who hosts for two accounts.
   const manyAccounts = adminOrgs.size > 1;
@@ -313,10 +314,14 @@ export async function MyEventsBody({
       kind: e.event_type,
       showKind: mixedKinds && i.hosted,
       tile: { date: e.timesUnset ? null : isToday ? today_(e) : e.starts_on, look: isToday ? "today" : isPast ? "past" : "plain" },
-      when: whenLine(e, isPast),
+      // A draft with no day yet says so once, on its ◆ line (the tile says "No date").
+      when: e.timesUnset && !isPast && i.hosted && e.status === "draft" ? "" : whenLine(e, isPast),
       place: where(e),
       role: i.role ? ROLE_LABEL[i.role] : undefined,
       account: manyAccounts && i.hosted ? orgName.get(e.organization_id) : undefined,
+      // Today, an event from someone else's account says whose it is.
+      forAccount: isToday && !i.hosted ? (others.get(e.organization_id) ?? undefined) : undefined,
+      over: isToday && i.overToday,
       status: null,
     };
     if (isToday) return { ...base, ...todayParts(i) };
@@ -369,7 +374,7 @@ export async function MyEventsBody({
                   {jobCountLine(j.name, j.today!.checkedIn, j.today!.signedUp)}
                 </p>
               ))}
-            <OfflineLine loadedAt={loadedAt} />
+            {jobs.some((j) => j.today) && <UpdatedLine at={updatedAt(e.timezone)} />}
           </div>
         ),
       };
@@ -378,7 +383,8 @@ export async function MyEventsBody({
     const screen = i.role === "volunteer_director" ? DAY_SCREEN.volunteer : (DAY_SCREEN[e.event_type ?? "band_contest"] ?? DAY_SCREEN.volunteer);
     if (i.overToday && d)
       return {
-        top: { href: `${href}/volunteers`, label: "See who came", needsConnection: false, outline: true },
+        // The kind's own day screen, as the event-day bar has it.
+        top: { href: `${href}/${screen.path}`, label: "See who came", needsConnection: false, outline: true },
         status: (
           <p className="text-sm font-medium">
             Ended {formatTime(d.endsAt, e.timezone)}
@@ -399,16 +405,13 @@ export async function MyEventsBody({
                 {d.here} of {d.signedUp} checked in{multi ? " today" : ""}
               </p>
               <Bar filled={d.here} cap={d.signedUp} />
+              <UpdatedLine at={updatedAt(e.timezone)} />
             </>
           ) : null}
-          <OfflineLine loadedAt={loadedAt} />
           {d && d.short > 0 && (
-            <Link href={`${href}/volunteers#need-help-now`} className={`${linkRow} mt-0.5`}>
-              <Diamond />
-              <span>
-                {d.short} {d.short === 1 ? "shift" : "shifts"} short of people right now
-              </span>
-            </Link>
+            <OnlineLink href={`${href}/volunteers#need-help-now`} className="mt-0.5">
+              {d.short} {d.short === 1 ? "shift" : "shifts"} short of people right now
+            </OnlineLink>
           )}
         </div>
       ),
@@ -444,7 +447,7 @@ export async function MyEventsBody({
     if (i.role === "volunteer_director") return <p className="text-sm font-medium">You run volunteer check-in</p>;
     const t = totals.get(e.id);
     const badge = stateBadge(e);
-    const n = signups.get(e.id) ?? 0;
+    const n = t?.signups ?? 0;
     return (
       <div className="space-y-1 text-sm">
         {badge && (
@@ -469,42 +472,41 @@ export async function MyEventsBody({
   };
 
   // ---- Drafts: one footer style ----
+  /** A draft's "Next: …" link (Where you left off uses the same words), or that it's ready to publish. */
+  const draftNext = (i: Item): { href: string; label: string; ready: boolean } | null => {
+    const href = `/dashboard/events/${i.id}`;
+    const d = draftStatus.get(i.id);
+    const c = copied.get(i.id);
+    if (c?.newDates) return { href, label: `Next: Change the date in ${c.newDates} ${c.newDates === 1 ? "place" : "places"}`, ready: false };
+    if (d?.checklist && d.checklist.remaining.length === 0 && !d.planBlock) return { href: `${href}#publish`, label: "Ready: Review and publish", ready: true };
+    if (d?.checklist?.next) return { href: d.checklist.next.href, label: `Next: ${d.checklist.next.label}`, ready: false };
+    if (!d?.checklist) return { href, label: "Open to see where it stands", ready: false };
+    return null;
+  };
   const draftParts = (i: Item): Partial<RowView> => {
     const e = i.ev;
-    const href = `/dashboard/events/${e.id}`;
     const d = draftStatus.get(e.id);
-    const c = copied.get(e.id);
-    const step = d?.facts ? stepFor(d.facts) : null;
-    const ready = !!(d?.checklist && d.checklist.remaining.length === 0);
-    const nextLink = c?.newDates
-      ? { href, label: `Next: Change the date in ${c.newDates} ${c.newDates === 1 ? "place" : "places"}` }
-      : d?.checklist?.next
-        ? { href: d.checklist.next.href, label: `Next: ${d.checklist.next.label}` }
-        : !d?.checklist
-          ? { href, label: "Open to see where it stands" }
-          : null;
+    const lines = draftLines(d?.facts ? stepFor(d.facts) : null, copied.get(e.id));
+    const next = draftNext(i);
     // ◆ once per card, only on the line that blocks publishing.
     const status = (
       <div className="space-y-1 text-sm">
-        {c && <p>Duplicated from {c.from}</p>}
-        {c?.newDates ? (
+        {lines.from && <p>{lines.from}</p>}
+        {lines.oldDate && (
           <p className="flex items-start gap-1.5">
             <Diamond />
             <span>Still has last time&apos;s date</span>
           </p>
-        ) : null}
-        {step && (
+        )}
+        {lines.step && (
           <p>
-            <span className="font-semibold">
-              Step {step.n} of {step.of}:
-            </span>{" "}
-            {step.label}
+            <span className="font-semibold">{lines.step.lead}</span> {lines.step.label}
           </p>
         )}
-        {step?.note && (
+        {lines.problem && (
           <p className="flex items-start gap-1.5">
-            {!c?.newDates && <Diamond />}
-            <span>{step.note}</span>
+            <Diamond />
+            <span>{lines.problem}</span>
           </p>
         )}
         {e.volunteer_signup_open && signupOpensLaterOn(e) && <p className="text-muted">Volunteer sign-up opens {signupDay(signupOpensLaterOn(e)!)}, once you publish</p>}
@@ -521,23 +523,23 @@ export async function MyEventsBody({
         )}
       </p>
     ) : null;
-    const action =
-      ready && !d?.planBlock && !c?.newDates ? (
-        <div className="py-1.5">
-          <Link href={`${href}#publish`} className={outlineButton}>
-            Ready: Review and publish<span className="sr-only">, {e.name}</span>
+    const action = next?.ready ? (
+      <div className="py-1.5">
+        <Link href={next.href} className={outlineButton}>
+          {next.label}
+          <span className="sr-only">, {e.name}</span>
+        </Link>
+      </div>
+    ) : (
+      <div>
+        {next && (
+          <Link href={next.href} className={linkRow}>
+            <span className={underline}>{next.label}</span>
           </Link>
-        </div>
-      ) : (
-        <div>
-          {nextLink && (
-            <Link href={nextLink.href} className={linkRow}>
-              {nextLink.label}
-            </Link>
-          )}
-          {plan}
-        </div>
-      );
+        )}
+        {plan}
+      </div>
+    );
     return { status, action };
   };
 
@@ -564,8 +566,8 @@ export async function MyEventsBody({
           <p>
             {t.shiftFilled} of {t.shiftCap} shift spots filled
           </p>
-        ) : signups.has(e.id) ? (
-          <p>{signupLine(e.event_type, signups.get(e.id) ?? 0)}</p>
+        ) : t && t.signups != null ? (
+          <p>{signupLine(e.event_type, t.signups, true)}</p>
         ) : !badge ? (
           <p>Ended</p>
         ) : null}
@@ -574,7 +576,8 @@ export async function MyEventsBody({
     const canCopy = adminOrgs.has(e.organization_id) && i.hosted;
     const action = !canCopy ? undefined : canDuplicateKind(e.event_type) ? (
       <Link href={duplicateHref(e.id, "events")} className={linkRow}>
-        Duplicate<span className="sr-only"> {e.name}</span>
+        <span className={underline}>Duplicate</span>
+        <span className="sr-only"> {e.name}</span>
       </Link>
     ) : (
       <p className="py-2.5 text-sm text-muted">{cantDuplicate(e.event_type)}</p>
@@ -582,31 +585,30 @@ export async function MyEventsBody({
     return { status, action };
   };
 
-  // Directors on contest day: the director's day, as on their band's page.
-  const liveByBand = new Map<string, DayStatus>();
-  await Promise.all(
-    today
-      .filter((i) => i.bands)
-      .flatMap((i) => i.bands!)
-      .filter((b) => b.events.performance_order_published && eventPhase(b.events, now) === "day" && !hasRooms(b.events.event_type))
-      .map(async (b) => {
-        const s = await liveStatus(supabase, b, now);
-        if (s) liveByBand.set(b.id, s);
-      }),
-  );
-
   // The page's one filled button: the first card in Today or Coming up, else Where you left off.
   const topRows = (today.length ? today : comingUp).map((i) => row(i, "top"));
   const draftRows = drafts.map((i) => row(i, "list"));
   const publishedRows = (sections.published as Item[]).map((i) => row(i, "list"));
   const helpingRows = helping.map((i) => row(i, "list"));
-  const pastRows = showPast ? past.map((i) => row(i, "list")) : [];
-  const groupsByEvent = [...byEvent.values()].filter((list) => !today.some((t) => t.id === list[0].events.id));
-  const canFold = foldable(draftRows, publishedRows, helpingRows, past);
-  const readyCount = drafts.filter((i) => {
-    const d = draftStatus.get(i.id);
-    return d?.checklist && d.checklist.remaining.length === 0 && !d.planBlock && !copied.get(i.id)?.newDates;
-  }).length;
+  const pastRows = pastLoaded ? past.map((i) => row(i, "list")) : [];
+  const pastCount = past.length + olderPast;
+  // Your groups: every contest not on today, until 10 days after it.
+  const groupsByEvent = [...byEvent.values()].filter((list) => {
+    const e = list[0].events;
+    return !today.some((t) => t.id === e.id) && keepInGroups({ endsOn: e.ends_on, today: todayIn(e.timezone) });
+  });
+  const readyCount = drafts.filter((i) => draftNext(i)?.ready).length;
+  // Where you left off: the same words as the draft's own card.
+  const leftOffNext = leftOffItem ? draftNext(leftOffItem) : null;
+  const leftOff =
+    leftOffItem && last
+      ? {
+          name: leftOffItem.ev.name,
+          next: leftOffNext?.label ?? null,
+          savedOn: formatDate(utcToZonedDate(last.saved_at, leftOffItem.ev.timezone), { year: undefined }),
+          href: leftOffNext?.href ?? `/dashboard/events/${leftOffItem.id}`,
+        }
+      : null;
   const firstPublished = sections.published[0] as Item | undefined;
   const firstHelping = helping[0];
   const notice = accountHostOrg ? (
@@ -617,7 +619,8 @@ export async function MyEventsBody({
 
   return (
     <div className="space-y-8">
-      {(today.length > 0 || bands.some((b) => eventPhase(b.events, now) === "day")) && <AutoRefresh seconds={30} />}
+      {(today.length > 0 || bands.some((b) => eventPhase(b.events, now) === "day")) && <AutoRefresh seconds={DAY_REFRESH_SECONDS} />}
+      {today.some((i) => day.get(i.id)?.hasShifts || coord.get(i.id)?.some((j) => j.today)) && <ConnectionStatus at={updatedAt(today[0].ev.timezone)} />}
       <TopGroup title="Today" rows={today.length ? topRows : []} filledFirst />
       <TopGroup title="Coming up" rows={today.length ? [] : topRows} filledFirst />
       {/* Never above or between Today's or Coming up's cards. */}
@@ -671,8 +674,9 @@ export async function MyEventsBody({
         <FoldSection id="groups" title="Your groups" count={groupsByEvent.reduce((n, list) => n + list.length, 0)} foldKey="helping" initialOpen canFold={false}>
           {groupsByEvent.map((list) => {
             const e = list[0].events;
-            const rooms = hasRooms(e.event_type);
-            const waiting = rooms && list.every((b) => !firstRoom(b));
+            const statuses = list.map(bandStatus);
+            // Said once per card, the same way on every card.
+            const waiting = statuses.includes(TIMES_NOT_POSTED);
             return (
               <li key={e.id}>
                 <DirectorCard
@@ -682,22 +686,22 @@ export async function MyEventsBody({
                   place={where(e)}
                   kind={e.event_type}
                   note={waiting ? "Your times come by email once the organizer posts the schedule" : null}
-                  groups={list.map((b) => ({ id: b.id, name: b.band_name, school: b.school_name, status: bandStatus(b) }))}
+                  groups={list.map((b, n) => ({ id: b.id, name: b.band_name, school: b.school_name, status: statuses[n] }))}
                 />
               </li>
             );
           })}
         </FoldSection>
       )}
-      {past.length > 0 && (
+      {pastCount > 0 && (
         <FoldSection
           id="past"
           title="Past events"
-          count={past.length}
+          count={pastCount}
           foldKey="past"
-          initialOpen={big ? pastOpen : folds.past || !canFold}
+          initialOpen={pastLoaded}
           canFold={canFold}
-          loadHref={big && !pastOpen ? "/dashboard?past=1#past" : undefined}
+          loadHref={pastLoaded ? undefined : "/dashboard?past=1#past"}
         >
           {pastRows.map((r) => (
             <li key={r.id}>
@@ -781,94 +785,62 @@ function accessEnds(ends: string) {
   return d.toISOString().slice(0, 10);
 }
 
-function signupLine(type: string | null, n: number) {
-  const plural = (one: string, many: string) => (n === 1 ? one : many);
-  if (hasEnsembles(type)) {
-    const w = groupWords(type);
-    return n ? `${n} ${plural(w.one, w.many)} registered` : `No ${w.many} registered yet`;
-  }
-  if (type === "school_visit") return n ? `${n} ${plural("family", "families")} registered` : "No families registered yet";
-  if (hasConferences(type)) return n ? `${n} ${plural("meeting", "meetings")} booked` : "No meetings booked yet";
-  if (type === "fair") return n ? `${n} ${plural("booth", "booths")} added` : "No booths added yet";
-  return n ? `${n} ${plural("volunteer", "volunteers")} signed up` : "No volunteers signed up yet";
-}
-
-/** Who has signed up so far, per event, for kinds that don't run on shifts (and a fair's booths). */
-async function signupCounts(supabase: Supabase, events: EventSummary[]) {
-  const ids = (match: (t: string | null) => boolean) => events.filter((e) => match(e.event_type)).map((e) => e.id);
-  const tally = async (table: string, eventIds: string[], onlyActive = false) => {
-    if (!eventIds.length) return [] as { event_id: string }[];
-    let q = supabase.from(table).select("event_id").in("event_id", eventIds);
-    if (onlyActive) q = q.is("scratched_at", null);
-    return ((await q).data ?? []) as { event_id: string }[];
-  };
-  const rows = (
-    await Promise.all([
-      tally("bands", ids(hasEnsembles), true),
-      tally("parent_registrations", ids((t) => t === "school_visit")),
-      Promise.all(ids(hasConferences).map(async (id) => Array.from({ length: await conferenceBookedCount(supabase, id) }, () => ({ event_id: id })))).then((r) => r.flat()),
-      tally("fair_booths", ids((t) => t === "fair")),
-    ])
-  ).flat();
-  const counts = new Map<string, number>();
-  for (const e of events) if (!usesJobs(e.event_type) || hasEnsembles(e.event_type)) counts.set(e.id, 0);
-  for (const r of rows) counts.set(r.event_id, (counts.get(r.event_id) ?? 0) + 1);
-  return counts;
-}
-
-/** Shift spots and things to bring per event, counted the way every page counts them (volunteerTotals). */
-async function jobTotals(supabase: Supabase, ids: string[]): Promise<Map<string, Totals>> {
+/**
+ * The numbers on hosts' cards, counted in the database (my_event_counts) for every event at once: shift spots and
+ * things to bring the way every page counts them, and the kind's own sign-ups. Never rows fetched and counted here
+ * (the API stops at 1,000 rows without saying so).
+ */
+async function eventCounts(supabase: Supabase, ids: string[]): Promise<Map<string, Totals>> {
   const out = new Map<string, Totals>();
   if (!ids.length) return out;
-  const [{ data: st }, { data: sh }, { data: it }] = await Promise.all([
-    supabase.from("stations").select("id, event_id, showing").in("event_id", ids),
-    supabase.from("shifts").select("station_id, event_id, registered_count, max_capacity").in("event_id", ids),
-    supabase.from("station_items").select("station_id, event_id, claimed_count, needed").in("event_id", ids),
-  ]);
-  for (const id of ids) {
-    const stations = ((st ?? []) as { id: string; event_id: string; showing?: boolean }[]).filter((s) => s.event_id === id);
-    const shifts = ((sh ?? []) as { station_id: string; event_id: string; registered_count: number; max_capacity: number }[]).filter((s) => s.event_id === id);
-    const items = ((it ?? []) as { station_id: string; event_id: string; claimed_count: number; needed: number }[]).filter((s) => s.event_id === id);
-    const t = volunteerTotals(stations, shifts, items);
-    out.set(id, {
-      shiftFilled: t.liveShifts.reduce((n, s) => n + s.registered_count, 0),
-      shiftCap: t.liveShifts.reduce((n, s) => n + s.max_capacity, 0),
-      itemsLeft: t.liveItems.reduce((n, i) => n + Math.max(0, i.needed - i.claimed_count), 0),
-      shifts: t.liveShifts.length,
-      items: t.liveItems.length,
-    });
+  const { data, error } = await supabase.rpc("my_event_counts", { p_events: ids });
+  if (error) throw error;
+  for (const r of (data ?? []) as {
+    event_id: string;
+    shift_filled: number;
+    shift_cap: number;
+    shifts: number;
+    items: number;
+    items_left: number;
+    signups: number | null;
+  }[]) {
+    out.set(r.event_id, { shiftFilled: r.shift_filled, shiftCap: r.shift_cap, shifts: r.shifts, items: r.items, itemsLeft: r.items_left, signups: r.signups });
   }
   return out;
 }
 
-/** Today's check-in numbers for events the person checks in on (hosts, Co-hosts, Volunteer Leads). */
-async function dayFacts(supabase: Supabase, ids: string[], event: (id: string) => EventSummary, now: Date): Promise<Map<string, DayFacts>> {
+/** Today's check-in numbers for events the person checks in on (hosts, Co-hosts, Volunteer Leads): my_events_today. */
+async function dayFacts(supabase: Supabase, ids: string[]): Promise<Map<string, DayFacts>> {
   const out = new Map<string, DayFacts>();
   if (!ids.length) return out;
-  const [{ data: st }, { data: sh }, { data: as }] = await Promise.all([
-    supabase.from("stations").select("id, event_id, showing").in("event_id", ids),
-    supabase.from("shifts").select("id, station_id, event_id, starts_at, ends_at, max_capacity").in("event_id", ids),
-    supabase.from("volunteer_assignments").select("shift_id, checked_in_at, shifts!inner(event_id)").in("shifts.event_id", ids),
-  ]);
-  const showing = new Set(((st ?? []) as { id: string; showing?: boolean }[]).filter((s) => s.showing !== false).map((s) => s.id));
-  const assignments = (as ?? []) as { shift_id: string; checked_in_at: string | null }[];
-  for (const id of ids) {
-    const e = event(id);
-    const today = todayIn(e.timezone);
-    const shifts = ((sh ?? []) as { id: string; station_id: string; event_id: string; starts_at: string; ends_at: string; max_capacity: number }[]).filter(
-      (s) => s.event_id === id && showing.has(s.station_id) && utcToZonedDate(s.starts_at, e.timezone) === today,
-    );
-    const on = new Set(shifts.map((s) => s.id));
-    const mine = assignments.filter((a) => on.has(a.shift_id));
-    const short = shifts.filter((s) => new Date(s.starts_at) <= now && now < new Date(s.ends_at) && mine.filter((a) => a.shift_id === s.id).length < s.max_capacity).length;
-    out.set(id, {
-      here: mine.filter((a) => a.checked_in_at).length,
-      signedUp: mine.length,
-      short,
-      endsAt: shifts.length ? shifts.map((s) => s.ends_at).sort().at(-1)! : e.window_end,
-      hasShifts: shifts.length > 0,
-    });
+  const { data, error } = await supabase.rpc("my_events_today", { p_events: ids });
+  if (error) throw error;
+  for (const r of (data ?? []) as { event_id: string; checked_in: number; signed_up: number; short: number; ends_at: string; has_shifts: boolean }[]) {
+    out.set(r.event_id, { here: r.checked_in, signedUp: r.signed_up, short: r.short, endsAt: r.ends_at, hasShifts: r.has_shifts });
   }
+  return out;
+}
+
+/** The accounts behind other people's events on Today, by id (their public pages show these names anyway). */
+async function accountNames(orgIds: string[]): Promise<Map<string, string>> {
+  if (!orgIds.length) return new Map();
+  const { data } = await createAdminClient().from("organizations").select("id, name").in("id", orgIds);
+  return new Map(((data ?? []) as { id: string; name: string }[]).map((o) => [o.id, o.name]));
+}
+
+/** Directors on contest day: each group's day, as on their band's page. */
+async function directorDays(supabase: Supabase, today: Item[], now: Date): Promise<Map<string, DayStatus>> {
+  const out = new Map<string, DayStatus>();
+  await Promise.all(
+    today
+      .filter((i) => i.bands)
+      .flatMap((i) => i.bands!)
+      .filter((b) => b.events.performance_order_published && eventPhase(b.events, now) === "day" && !hasRooms(b.events.event_type))
+      .map(async (b) => {
+        const s = await liveStatus(supabase, b, now);
+        if (s) out.set(b.id, s);
+      }),
+  );
   return out;
 }
 
@@ -905,32 +877,35 @@ async function coordinatorJobs(supabase: Supabase, userId: string, ids: string[]
   return out;
 }
 
-/** Each draft's setup (the soonest few), the plan check, and the kind's plan words. */
+/**
+ * Each draft's setup (the soonest few), the plan check, and the kind's plan words. The plan check for the drafts past
+ * the first few goes in one trip (my_drafts_publish_blocks), not one per draft.
+ */
 async function loadDrafts(supabase: Supabase, drafts: Item[], plan: AccountPlan | null): Promise<Map<string, DraftStatus>> {
+  const full = drafts.filter((i, n) => n < MAX_DRAFT_STEPS && i.hosted);
+  const rest = drafts.filter((i) => !full.includes(i)).map((i) => i.id);
+  const [facts, blocks] = await Promise.all([
+    Promise.all(full.map((i) => loadSetupFacts(i.id))),
+    rest.length ? supabase.rpc("my_drafts_publish_blocks", { p_events: rest }) : Promise.resolve({ data: [] }),
+  ]);
+  const factsBy = new Map(full.map((i, n) => [i.id, facts[n]]));
+  const blockBy = new Map(((blocks.data ?? []) as { event_id: string; reason: string }[]).map((r) => [r.event_id, r.reason]));
   return new Map(
-    await Promise.all(
-      drafts.map(async (i, n) => {
-        const facts = n < MAX_DRAFT_STEPS && i.hosted ? await loadSetupFacts(i.id) : null;
-        const planBlock = facts ? (facts.planBlock ?? null) : await publishBlockOnly(supabase, i.id);
-        const type = i.ev.event_type ?? "band_contest";
-        return [
-          i.id,
-          {
-            facts,
-            checklist: facts ? setupChecklist(facts) : null,
-            planBlock,
-            kindLocked: plan && !plan.own_event_types.includes(type) ? typeWordsFor(type) : null,
-          },
-        ] as const;
-      }),
-    ),
+    drafts.map((i) => {
+      const f = factsBy.get(i.id) ?? null;
+      const reason = blockBy.get(i.id);
+      const type = i.ev.event_type ?? "band_contest";
+      return [
+        i.id,
+        {
+          facts: f,
+          checklist: f ? setupChecklist(f) : null,
+          planBlock: f ? (f.planBlock ?? null) : reason ? { reason, other: null } : null,
+          kindLocked: plan && !plan.own_event_types.includes(type) ? typeWordsFor(type) : null,
+        },
+      ] as const;
+    }),
   );
-}
-
-/** Why the plan won't let a draft publish (no setup read): for drafts past the first few. */
-async function publishBlockOnly(supabase: Supabase, eventId: string): Promise<SetupFacts["planBlock"]> {
-  const { data, error } = await supabase.rpc("org_can_publish", { p_event: eventId });
-  return !error && typeof data === "string" ? { reason: data, other: null } : null;
 }
 
 /** Drafts made by duplicating: "Fall Cleanup Day (Nov 7, 2026)", and how many "[new date]" places are left. */
@@ -1049,6 +1024,9 @@ async function RunYourOwnBox({ invited, folded }: { invited: boolean; folded: bo
   return <RunYourOwn initiallyFolded={folded} text={text} ask={ask} />;
 }
 
+/** A director's group with no times yet: the same words on every row (built check). */
+const TIMES_NOT_POSTED = "Times not posted yet";
+
 /** Where a band stands at a contest, in one line. */
 function bandStatus(b: DirectorBand): string {
   const e = b.events;
@@ -1056,15 +1034,14 @@ function bandStatus(b: DirectorBand): string {
   if (e.ends_on < todayIn(e.timezone)) return "Completed";
   if (hasRooms(e.event_type)) {
     const first = firstRoom(b);
-    return first ? `First room ${formatDate(utcToZonedDate(first, e.timezone), { year: undefined })}, ${formatTime(first, e.timezone)}` : "Times not posted yet";
+    return first ? `First room ${formatDate(utcToZonedDate(first, e.timezone), { year: undefined })}, ${formatTime(first, e.timezone)}` : TIMES_NOT_POSTED;
   }
   const finals = e.finalists_revealed ? b.finals_slots[0] : undefined;
   if (finals) return finals.perform_at ? `Finalist · performs ${at(finals.perform_at)}` : "Finalist";
   const slot = Array.isArray(b.performance_slots) ? b.performance_slots[0] : b.performance_slots;
   const perform = e.performance_order_published ? slot?.perform_at : null;
   if (perform) return `Performs ${at(perform)}`;
-  if (opensLater(e)) return "Registered · times not posted yet";
-  return registrationIsOpen(e) ? "Registered · times not posted yet" : "Registration closed · times not posted yet";
+  return TIMES_NOT_POSTED;
 }
 
 function firstRoom(b: DirectorBand) {

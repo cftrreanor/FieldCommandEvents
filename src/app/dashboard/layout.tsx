@@ -16,8 +16,8 @@ import { trackingAccounts } from "@/lib/volunteer-tracking";
 import { hasTeamPage } from "./team/load";
 
 const MENU_ITEM = "flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-3 text-left text-white/90 hover:bg-white/10 hover:text-white";
-/** From 1024, links sit a little closer (10 px a side), so all seven fit on one line in the 1024 px header. */
-const LINK = `${headerLinkClass} lg:px-2.5`;
+/** From 1024, links sit a little closer (8 px a side), so all seven fit on one line in the 1024 px header, with "12 events to review" too. */
+const LINK = `${headerLinkClass} lg:px-2`;
 
 /**
  * The organizer header, on one line at every width (owner, 2026-12-06; src/lib/header-nav.ts has the rule and its
@@ -46,7 +46,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
     // never teacher accounts or a Co-host of one event).
     loadOrgPageAccounts(supabase),
   ]);
-  // "1 to review": events a Co-host of one event made, waiting on a page that's on (the same count as the page).
+  // "1 event to review": events a Co-host of one event made, waiting on a page that's on (the same count as the page).
   const review = orgPages.reduce((n, a) => n + (a.summary.page_on && !a.summary.blocked ? a.summary.new_to_review : 0), 0);
   const orgHref = orgPages.length === 1 ? orgPageHref(orgPages[0].id) : "/dashboard/organization";
   const pill = review ? <span className="whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-header">{reviewWords(review)}</span> : null;
