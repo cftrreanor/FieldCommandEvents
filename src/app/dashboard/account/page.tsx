@@ -8,7 +8,7 @@ import { getMyOrganization } from "@/lib/data";
 import { loadOrgPageAccounts, orgPageHref } from "@/lib/org-page-summary";
 import { possessive, toReview, WHY_LINE } from "@/lib/org-page-words";
 import { includedLines, loadAccountPlan, usageLines, type AccountPlan } from "@/lib/plan";
-import { freeStatus } from "@/lib/admin";
+import { freeStatus, freeStatusLong } from "@/lib/admin";
 import { dayWords } from "@/lib/campaign";
 import { accountCampaign, afterFreeWords, freeContents } from "@/lib/campaign-server";
 import { createClient } from "@/lib/supabase/server";
@@ -34,12 +34,23 @@ export default async function AccountPage() {
   const campaign = org && plan ? await accountCampaign(supabase, org.id) : null;
   const free = campaign && org ? freeStatus(org) : null;
   const offerFree = campaign && org?.subscription_status === "comped" && org.free_until && free ? { until: org.free_until, status: free } : null;
-  const freeData = offerFree ? await freeContents() : null;
+  // Any package, pilot, trial, or free period that ended: the account is on Free now (org_tier).
+  const ended = Boolean(plan && plan.active !== plan.package);
+  const freeData = offerFree || ended ? await freeContents() : null;
   // After the offer's free period: the account is on Free, so the card is Free's, from Free's own data, with a quiet
   // note about what ended and one way back (UX F2, UI U1, consultant C1, TMEA built check). No red, no amber.
   const endedOffer = Boolean(offerFree?.status.ended);
+  // The same after a pilot, trial, or paid package ends (L35, 2026-12-06 free limits): Free's card, Free's licenses.
+  const endedOther = ended && !offerFree;
+  const otherFree = endedOther && org ? freeStatusLong(org) : null;
+  const endedLine =
+    endedOther && plan
+      ? otherFree?.ended
+        ? `Your free ${org?.subscription_status === "trialing" ? "trial" : "pilot"} of ${plan.package_name} ended ${otherFree.day}.`
+        : `Your ${plan.package_name} package ended.`
+      : null;
   const shown: AccountPlan | null =
-    plan && endedOffer && freeData
+    plan && (endedOffer || endedOther) && freeData
       ? {
           ...plan,
           package_name: freeData.name,
@@ -65,7 +76,7 @@ export default async function AccountPage() {
 
       {plan && (
         <Card id="plan">
-          <h2 className="text-lg font-semibold">Your package: {endedOffer ? (freeData?.name ?? "Free") : plan.package_name}</h2>
+          <h2 className="text-lg font-semibold">Your package: {endedOffer || endedOther ? (freeData?.name ?? plan.active_name) : plan.package_name}</h2>
           {offerFree && !endedOffer && (
             <>
               {/* Calm, never amber or red, in July too (2026-12-04 review); no countdown (UI U2). */}
@@ -81,11 +92,9 @@ export default async function AccountPage() {
               Your {campaign} free period for {plan.package_name} ended {dayWords(offerFree.until)}.
             </p>
           )}
-          {plan.active !== plan.package && !offerFree && (
-            <p className="mt-2 text-sm leading-6 text-danger">
-              Your package isn&apos;t active right now, so you can publish parent-teacher conferences only. Your published events stay live. Write to us
-              at {mailto} to renew it.
-            </p>
+          {endedLine && (
+            // One quiet line, said once: no red, no amber (L35).
+            <p className="mt-1 text-sm leading-6 text-muted">{endedLine} Your published events stay live, and everyone on your team keeps their access.</p>
           )}
           <h3 className="mt-4 text-sm font-semibold">What&apos;s included</h3>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">
@@ -100,7 +109,7 @@ export default async function AccountPage() {
             ))}
           </ul>
           <p className="mt-4 text-sm leading-6 text-muted">
-            {offerFree && endedOffer ? (
+            {(offerFree && endedOffer) || endedOther ? (
               <>Want {plan.package_name} back? Write to us at {mailto}, and a real person replies within a day.</>
             ) : offerFree ? (
               <>Want to keep {plan.package_name} after the free period, or choose another package? Write to us at {mailto}, and a real person replies within a day.</>

@@ -4,7 +4,7 @@ import { LineIcon } from "@/components/line-icon";
 import { Badge, Card } from "@/components/ui";
 import { brand } from "@/lib/brand";
 import { formatPhone } from "@/lib/phone";
-import { CO_HOST_POWERS, ONE_EVENT_HINT, REMOVAL_NOTE } from "@/lib/team-words";
+import { CO_HOST_POWERS, endedLicenseWords, endedStaffWords, ONE_EVENT_HINT, overLicensesLine, REMOVAL_NOTE } from "@/lib/team-words";
 import { formatDate } from "@/lib/time";
 import {
   cancelTeamInvitation,
@@ -149,6 +149,9 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
   const fullWords = `Your ${spots.plan ?? ""} package includes ${spots.max} licenses, and an invitation uses one as soon as it's sent. Remove someone or cancel an invitation to free a license`;
   const justYou = view.hosts.length === 1 && !view.coHostInvites.length && !view.people.length && !view.eventInvites.length;
   const canAddStaff = spots.eventStaff && !full;
+  // Over the limit of the package the account is on now (Free, after its package or free period ended).
+  const overLine = overLicensesLine(spots.used, spots.max, spots.plan ?? "");
+  const endedWords = full && spots.ended && spots.max !== null ? endedLicenseWords({ used: spots.used, invited: spots.invited, max: spots.max, plan: spots.plan ?? "" }, brand.supportEmail) : null;
   const accountHostName = view.accountHost ? personName(view.accountHost.profile) : "the Account Host";
 
   return (
@@ -157,12 +160,17 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
         <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">My team</h1>
         <p className="mt-2 text-muted">
           Everyone who helps run events for {org.name}.{" "}
-          {spots.max !== null ? (
+          {spots.max !== null && spots.used > spots.max ? (
+            <>
+              <strong className="font-semibold text-foreground">{spots.used} licenses in use</strong>, counting you{invitations}. The {spots.plan} package
+              includes {spots.max}.
+            </>
+          ) : spots.max !== null ? (
             <>
               <strong className="font-semibold text-foreground">
                 {spots.used} of {spots.max}
               </strong>{" "}
-              licenses used on the {spots.plan} plan, counting you{invitations}.
+              licenses used on the {spots.plan} package, counting you{invitations}.
             </>
           ) : (
             <>
@@ -170,7 +178,13 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
             </>
           )}
         </p>
-        {full && (
+        {endedWords ? (
+          // On Free since something ended: calm, not amber (L9, L35). Nobody lost access; this is only about adding.
+          <p role="status" className="mt-4 rounded-lg border border-brand/40 bg-brand-soft px-4 py-3 text-sm leading-6">
+            {/* The count is said once, in the line above (L1); this says what it means and the way forward. */}
+            <strong className="font-semibold">{endedWords.keepTeam}</strong> {endedWords.fix} {PLAN_LINK}.
+          </p>
+        ) : full && (
           <p role="status" className="mt-4 rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm leading-6">
             <strong className="font-semibold">Your team is full.</strong> {fullWords}
             {spots.bigger ? (
@@ -209,7 +223,7 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
               powers={CO_HOST_POWERS}
               hint={ONE_EVENT_HINT}
               // A full team can still make someone already on it a co-host (it takes no new spot).
-              blockedBy={full && !view.people.length && !view.eventInvites.length ? "Your team is full" : null}
+              blockedBy={full && !view.people.length && !view.eventInvites.length ? (overLine ?? "Your team is full") : null}
               candidates={
                 full
                   ? [
@@ -440,7 +454,7 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
                         action={inviteAgain.bind(null, org.id, p.profile.email, last.role === "co_host" ? "volunteer_director" : last.role)}
                       />
                     ) : (
-                      <p className="text-sm text-muted">{spots.eventStaff ? "Free a license to invite again" : "Not in your package"}</p>
+                      <p className="text-sm text-muted">{!spots.eventStaff ? "Not in your package" : overLine ? "Make room on your team to invite again" : "Free a license to invite again"}</p>
                     )
                   }
                 >
@@ -464,7 +478,9 @@ function HostSections({ view, me, becameHost }: { view: HostView; me: string; be
             : r.role !== "co_host" && !spots.eventStaff
               ? "Not in your package"
               : full
-                ? "Free a license to invite again"
+                ? overLine
+                  ? "Make room on your team to invite again"
+                  : "Free a license to invite again"
                 : null
         }
       />
@@ -514,6 +530,10 @@ function NeedsCoordinator({ view, full }: { view: HostView; full: boolean }) {
 
 /** Where Volunteer Leads and Coordinators are added: each event's team setup. */
 function AddStaffLinks({ view, canAdd }: { view: HostView; canAdd: boolean }) {
+  if (!view.spots.eventStaff && view.spots.ended) {
+    // On Free since its package or free period ended: the ones they have stay (2026-12-06 decision 1).
+    return <p className="text-sm leading-6">{endedStaffWords(view.spots.plan ?? "", view.spots.staff > 0, brand.supportEmail)}</p>;
+  }
   if (!view.spots.eventStaff) {
     return (
       <p className="text-sm leading-6">
@@ -850,7 +870,12 @@ function LeadSections({ view }: { view: LeadView }) {
           ) : (
             <p className="rounded-lg border border-dashed border-border px-4 py-3 text-sm text-muted">No Coordinators yet</p>
           )}
-          {view.full ? (
+          {view.noStaff ? (
+            <p className="text-sm text-muted">
+              The {view.noStaff.plan} package doesn&apos;t include Coordinators, so you can&apos;t add one right now.
+              {view.noStaff.ended && " The ones you have keep their access."} Ask {view.accountHost ?? "the Account Host"} about a package that includes them.
+            </p>
+          ) : view.full ? (
             <p className="text-sm text-muted">
               The team is full, so you can&apos;t add a Coordinator right now. Ask {view.accountHost ?? "the Account Host"} to free a license.
             </p>
@@ -870,7 +895,13 @@ function LeadSections({ view }: { view: LeadView }) {
         jobs={view.jobs}
         roles={["section_lead"]}
         spotNote={spotLine(null)}
-        blocked={() => (view.full ? `The team is full. Ask ${view.accountHost ?? "the Account Host"} to free a license` : null)}
+        blocked={() =>
+          view.noStaff
+            ? `Not in the ${view.noStaff.plan} package`
+            : view.full
+              ? `The team is full. Ask ${view.accountHost ?? "the Account Host"} to free a license`
+              : null
+        }
       />
       <PrivacyNote>Only the Account Host, co-hosts, and the event&apos;s Volunteer Leads see Coordinators&apos; emails and phone numbers. {REMOVAL_NOTE}</PrivacyNote>
     </>

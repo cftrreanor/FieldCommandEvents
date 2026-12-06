@@ -135,6 +135,7 @@ export function AddToTeam({
   inviteRole,
   emptyText = "Nobody else on your team yet. Invite someone new below.",
   addNote,
+  closed,
 }: {
   roleName: string;
   note?: ReactNode;
@@ -155,10 +156,20 @@ export function AddToTeam({
   emptyText?: string;
   /** What adding someone from the team does, when it isn't the usual ("Emails them now, before you publish"). */
   addNote?: string;
+  /** Why nobody can be added in this role at all (the package doesn't include it): said in place of both ways to add. */
+  closed?: ReactNode;
 }) {
   const [every, setEvery] = useState(false);
   const role = scope ? (every ? "host" : "co_host") : (inviteRole ?? "");
   const addRole = scope ? (every ? "co_host_every" : "co_host") : (inviteRole ?? "");
+  if (closed) {
+    return (
+      <section className="space-y-2 border-t border-border pt-5">
+        <h2 className="text-sm font-semibold">Add a {roleName}</h2>
+        <p className="rounded-lg border border-border bg-background px-3 py-2 text-sm leading-6">{closed}</p>
+      </section>
+    );
+  }
   return (
     <section className="space-y-5 border-t border-border pt-5">
       <div>

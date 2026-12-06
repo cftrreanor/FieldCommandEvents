@@ -4541,8 +4541,9 @@ reset role;
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000f8', 'closehost@example.com', '{"full_name":"Cleo Closing"}'),
   ('00000000-0000-0000-0000-0000000000f9', 'closeteam@example.com', '{"full_name":"Tad Team"}');
-insert into public.organizations (id, name, slug)
-values ('60000000-0000-0000-0000-000000000001', 'Closing Boosters', 'closing-boosters');
+-- (On an active package: an account whose package has ended can't add Coordinators, 20270215000000_free_limits.sql.)
+insert into public.organizations (id, name, slug, subscription_status)
+values ('60000000-0000-0000-0000-000000000001', 'Closing Boosters', 'closing-boosters', 'comped');
 insert into public.organization_members (organization_id, user_id, role)
 values ('60000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000f8', 'owner');
 insert into public.events (id, organization_id, name, slug, status, starts_on, ends_on, window_start, window_end, venue_address)
@@ -5106,8 +5107,11 @@ values
   ('10000000-0000-0000-0000-0000000000c3', :'org_id', 'Book Fair Helpers', 'book-fair-helpers', 'draft', 'volunteer',
    current_date + 30, current_date + 30, now() + interval '30 days', now() + interval '30 days 4 hours', '1 School Rd');
 reset role;
+-- Added while the package is active (once it has ended, nobody new joins: 20270215000000_free_limits.sql).
+update public.organizations set subscription_status = 'comped' where id = :'org_id';
 insert into public.event_staff (event_id, user_id, role) values
   ('10000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-000000000003', 'section_lead');
+update public.organizations set subscription_status = 'none' where id = :'org_id';
 set role authenticated;
 set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}';
 do $$
@@ -12530,6 +12534,8 @@ values (current_setting('dup.cp')::uuid, '000000dc-0000-0000-0000-000000000001',
 -- Later updates that redefine its functions, run again too, so what follows tests today's versions.
 \ir ../migrations/20270209000000_volunteer_signup_opens_on.sql
 \ir ../migrations/20270209000000_volunteer_signup_opens_on.sql
+\ir ../migrations/20270215000000_free_limits.sql
+\ir ../migrations/20270215000000_free_limits.sql
 do $$
 declare sm jsonb := (select summary from public.event_copies where event_id = current_setting('dup.cp')::uuid);
 begin
@@ -15065,5 +15071,310 @@ end $$;
 update public.plan_tiers t set show_on_website = b.show_on_website, retired_at = b.retired_at,
        price_month_cents = b.price_month_cents, price_year_cents = b.price_year_cents
   from offer_tiers_before b where b.code = t.code;
+
+-- ---------------------------------------------------------------------------
+-- Free's limits once a package or free period has ended (20270215000000_free_limits.sql, owner decisions
+-- 2026-12-06): everyone on the team and every invitation already sent keep their access; nobody new joins until
+-- the team is within the limit of the package the account is on now. Free and active accounts are unchanged.
+-- ---------------------------------------------------------------------------
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('f7000000-0000-0000-0000-000000000001', 'flowner@example.com', '{"full_name":"Fay Owner"}'),
+  ('f7000000-0000-0000-0000-000000000002', 'flcohost@example.com', '{"full_name":"Cal Cohost"}'),
+  ('f7000000-0000-0000-0000-000000000003', 'fllead@example.com', '{"full_name":"Liv Lead"}'),
+  ('f7000000-0000-0000-0000-000000000004', 'flcoord@example.com', '{"full_name":"Cori Coord"}'),
+  ('f7000000-0000-0000-0000-000000000005', 'flinvhost@example.com', '{"full_name":"Ivy Invited"}'),
+  ('f7000000-0000-0000-0000-000000000006', 'flinvcoord@example.com', '{"full_name":"Ike Invited"}'),
+  ('f7000000-0000-0000-0000-000000000007', 'flnew@example.com', '{"full_name":"Nell New"}'),
+  ('f7000000-0000-0000-0000-000000000011', 'trowner@example.com', '{"full_name":"Tara Trial"}'),
+  ('f7000000-0000-0000-0000-000000000012', 'trcohost@example.com', '{"full_name":"Tom Trialco"}'),
+  ('f7000000-0000-0000-0000-000000000013', 'trlead@example.com', '{"full_name":"Tess Triallead"}'),
+  ('f7000000-0000-0000-0000-000000000021', 'pdowner@example.com', '{"full_name":"Pia Paid"}'),
+  ('f7000000-0000-0000-0000-000000000022', 'pdcohost@example.com', '{"full_name":"Pete Paidco"}'),
+  ('f7000000-0000-0000-0000-000000000031', 'frowner@example.com', '{"full_name":"Fern Free"}'),
+  ('f7000000-0000-0000-0000-000000000032', 'frcohost@example.com', '{"full_name":"Finn Freeco"}');
+-- Each account is set up while its package is active (Event Command for the free period, Volunteer Command for
+-- the trial and the paid package), then its package or free period ends.
+insert into public.organizations (id, name, slug, subscription_status, free_until) values
+  ('f7000000-0000-0000-0000-0000000000a1', 'Ended Offer Band', 'fl-ended-offer', 'comped', date '2099-01-01'),
+  ('f7000000-0000-0000-0000-0000000000a2', 'Ended Trial PTO', 'fl-ended-trial', 'trialing', date '2099-01-01'),
+  ('f7000000-0000-0000-0000-0000000000a3', 'Lapsed Paid PTO', 'fl-lapsed-paid', 'active', null),
+  ('f7000000-0000-0000-0000-0000000000a4', 'Always Free PTO', 'fl-always-free', 'none', null);
+do $$ begin
+  perform set_config('app.package_change', 'on', true);
+  update public.organizations set package = 'event' where id = 'f7000000-0000-0000-0000-0000000000a1';
+  update public.organizations set package = 'volunteer' where id in ('f7000000-0000-0000-0000-0000000000a2', 'f7000000-0000-0000-0000-0000000000a3');
+  update public.organizations set package = 'free' where id = 'f7000000-0000-0000-0000-0000000000a4';
+end $$;
+insert into public.organization_members (organization_id, user_id, role) values
+  ('f7000000-0000-0000-0000-0000000000a1', 'f7000000-0000-0000-0000-000000000001', 'owner'),
+  ('f7000000-0000-0000-0000-0000000000a1', 'f7000000-0000-0000-0000-000000000002', 'admin'),
+  ('f7000000-0000-0000-0000-0000000000a2', 'f7000000-0000-0000-0000-000000000011', 'owner'),
+  ('f7000000-0000-0000-0000-0000000000a2', 'f7000000-0000-0000-0000-000000000012', 'admin'),
+  ('f7000000-0000-0000-0000-0000000000a3', 'f7000000-0000-0000-0000-000000000021', 'owner'),
+  ('f7000000-0000-0000-0000-0000000000a3', 'f7000000-0000-0000-0000-000000000022', 'admin'),
+  ('f7000000-0000-0000-0000-0000000000a4', 'f7000000-0000-0000-0000-000000000031', 'owner'),
+  ('f7000000-0000-0000-0000-0000000000a4', 'f7000000-0000-0000-0000-000000000032', 'admin');
+insert into public.events (id, organization_id, name, slug, status, event_type, starts_on, ends_on, window_start, window_end, venue_address, timezone) values
+  ('f7000000-0000-0000-0000-0000000000e1', 'f7000000-0000-0000-0000-0000000000a1', 'Spring Clinic', 'fl-spring-clinic', 'draft', 'volunteer',
+   current_date + 40, current_date + 40, now() + interval '40 days', now() + interval '40 days 5 hours', '1 Band Hall Rd', 'America/Chicago'),
+  ('f7000000-0000-0000-0000-0000000000e2', 'f7000000-0000-0000-0000-0000000000a2', 'Field Day', 'fl-field-day', 'draft', 'volunteer',
+   current_date + 40, current_date + 40, now() + interval '40 days', now() + interval '40 days 5 hours', '2 School Rd', 'America/Chicago'),
+  ('f7000000-0000-0000-0000-0000000000e3', 'f7000000-0000-0000-0000-0000000000a3', 'Book Fair', 'fl-book-fair', 'draft', 'volunteer',
+   current_date + 40, current_date + 40, now() + interval '40 days', now() + interval '40 days 5 hours', '3 School Rd', 'America/Chicago');
+insert into public.stations (id, event_id, name) values
+  ('f7000000-0000-0000-0000-0000000000b1', 'f7000000-0000-0000-0000-0000000000e1', 'Parking');
+insert into public.event_staff (event_id, user_id, role) values
+  ('f7000000-0000-0000-0000-0000000000e1', 'f7000000-0000-0000-0000-000000000003', 'volunteer_director'),
+  ('f7000000-0000-0000-0000-0000000000e1', 'f7000000-0000-0000-0000-000000000004', 'section_lead'),
+  ('f7000000-0000-0000-0000-0000000000e2', 'f7000000-0000-0000-0000-000000000013', 'volunteer_director');
+insert into public.invitations (organization_id, email, as_host, invited_by) values
+  ('f7000000-0000-0000-0000-0000000000a1', 'flinvhost@example.com', true, 'f7000000-0000-0000-0000-000000000001');
+insert into public.invitations (organization_id, event_id, email, role, station_id, invited_by) values
+  ('f7000000-0000-0000-0000-0000000000a1', 'f7000000-0000-0000-0000-0000000000e1', 'flinvcoord@example.com', 'section_lead',
+   'f7000000-0000-0000-0000-0000000000b1', 'f7000000-0000-0000-0000-000000000001');
+-- The free period ended yesterday; the trial too; the paid package was cancelled.
+update public.organizations set free_until = current_date - 1 where id in ('f7000000-0000-0000-0000-0000000000a1', 'f7000000-0000-0000-0000-0000000000a2');
+update public.organizations set subscription_status = 'canceled' where id = 'f7000000-0000-0000-0000-0000000000a3';
+create temp table fl_before as
+  select (select count(*) from public.organization_members where organization_id = 'f7000000-0000-0000-0000-0000000000a1') as members,
+         (select count(*) from public.event_staff where event_id = 'f7000000-0000-0000-0000-0000000000e1') as staff,
+         (select count(*) from public.invitations where organization_id = 'f7000000-0000-0000-0000-0000000000a1' and accepted_at is null) as invites;
+grant select on fl_before to authenticated;
+
+-- 1. An ended free period (Event Command, unlimited, while it lasted): 6 licenses in use, Free includes 2.
+set role authenticated;
+set request.jwt.claims = '{"sub":"f7000000-0000-0000-0000-000000000001","email":"flowner@example.com"}';
+do $$
+declare
+  org uuid := 'f7000000-0000-0000-0000-0000000000a1';
+  ev uuid := 'f7000000-0000-0000-0000-0000000000e1';
+  me uuid := 'f7000000-0000-0000-0000-000000000001';
+  spots jsonb := public.team_spots(org);
+  plan jsonb := public.account_plan(org);
+  over text := 'Your team uses 6 licenses (4 people and 2 invitations), and the Free package includes 2. Everyone on it keeps their access, and invitations already sent still work. To add someone, remove people or cancel invitations until there''s room, or write to us about a package with more licenses.';
+  staff_words text := 'The Free package doesn''t include Volunteer Leads and Coordinators. The ones you have keep their access. Write to us about a package that includes them.';
+  msg text;
+begin
+  assert (spots ->> 'used')::int = 6 and (spots ->> 'invited')::int = 2 and (spots ->> 'max')::int = 2 and spots ->> 'plan' = 'Free'
+         and (spots ->> 'ended')::boolean and spots ->> 'package_name' = 'Event Command' and not (spots ->> 'event_staff')::boolean
+         and (spots ->> 'staff')::int = 3,
+         'free limits: an ended free period counts Free''s licenses, and says what ended: ' || spots::text;
+  assert public.team_is_full(org), 'free limits: an ended free period over Free''s licenses is full';
+  assert (plan ->> 'max_team')::int = 2 and not (plan ->> 'event_staff')::boolean and plan ->> 'own_max_team' is null
+         and (plan ->> 'own_event_staff')::boolean and (plan ->> 'team')::int = 6,
+         'free limits: account_plan gives the licenses of the package it''s on now: ' || plan::text;
+  -- A new co-host of every event, or of one event.
+  begin
+    insert into public.invitations (organization_id, email, as_host, invited_by) values (org, 'flnew@example.com', true, me);
+    raise exception 'FAIL: an ended free period over Free''s licenses invited a new co-host';
+  exception when insufficient_privilege then msg := sqlerrm;
+  end;
+  assert msg = over, 'free limits: the over-the-limit message: ' || msg;
+  begin
+    insert into public.invitations (event_id, email, role, invited_by) values (ev, 'flnew@example.com', 'co_host', me);
+    raise exception 'FAIL: an ended free period invited a new co-host of one event';
+  exception when insufficient_privilege then msg := sqlerrm;
+  end;
+  assert msg = over, 'free limits: a new co-host of one event gets the same message: ' || msg;
+  -- A new Volunteer Lead or Coordinator, or someone already on the team in one of those roles.
+  begin
+    insert into public.invitations (event_id, email, role, invited_by) values (ev, 'flnew@example.com', 'volunteer_director', me);
+    raise exception 'FAIL: an ended free period invited a Volunteer Lead';
+  exception when insufficient_privilege then msg := sqlerrm;
+  end;
+  assert msg = staff_words, 'free limits: the Volunteer Leads and Coordinators message: ' || msg;
+  begin
+    insert into public.invitations (event_id, email, role, invited_by) values (ev, 'flcohost@example.com', 'section_lead', me);
+    raise exception 'FAIL: an ended free period made a co-host a Coordinator';
+  exception when insufficient_privilege then msg := sqlerrm;
+  end;
+  assert msg = staff_words, 'free limits: no new Coordinators, even from the team: ' || msg;
+  -- Someone already on the team becomes a co-host without a new license (the rule stays).
+  insert into public.invitations (organization_id, email, as_host, invited_by) values (org, 'flcoord@example.com', true, me);
+  delete from public.invitations where organization_id = org and email = 'flcoord@example.com';
+  -- Demo addresses never count.
+  insert into public.invitations (organization_id, email, as_host, invited_by) values (org, 'fl-sample@demo.fieldcommandevents.com', true, me);
+  delete from public.invitations where organization_id = org and email = 'fl-sample@demo.fieldcommandevents.com';
+end $$;
+reset role;
+do $$ declare ok boolean := false; msg text; begin
+  -- Not even the server adds someone new.
+  begin
+    insert into public.event_staff (event_id, user_id, role)
+    values ('f7000000-0000-0000-0000-0000000000e1', 'f7000000-0000-0000-0000-000000000007', 'section_lead');
+  exception when insufficient_privilege then ok := true; msg := sqlerrm;
+  end;
+  assert ok and msg like 'The Free package doesn''t include%', 'free limits: no new Coordinator, however they''re added';
+  ok := false;
+  begin
+    insert into public.organization_members (organization_id, user_id, role)
+    values ('f7000000-0000-0000-0000-0000000000a1', 'f7000000-0000-0000-0000-000000000007', 'admin');
+  exception when insufficient_privilege then ok := true; msg := sqlerrm;
+  end;
+  assert ok and msg like 'Your team uses 6 licenses%', 'free limits: no new co-host, however they''re added';
+  -- Nobody was removed and nothing was cancelled.
+  assert (select members from fl_before) = (select count(*) from public.organization_members where organization_id = 'f7000000-0000-0000-0000-0000000000a1')
+     and (select staff from fl_before) = (select count(*) from public.event_staff where event_id = 'f7000000-0000-0000-0000-0000000000e1')
+     and (select invites from fl_before) = (select count(*) from public.invitations where organization_id = 'f7000000-0000-0000-0000-0000000000a1' and accepted_at is null),
+         'free limits: everyone on the team and every open invitation stay';
+end $$;
+-- The Volunteer Lead still runs volunteers; the co-host still hosts.
+set role authenticated;
+set request.jwt.claims = '{"sub":"f7000000-0000-0000-0000-000000000003","email":"fllead@example.com"}';
+do $$ begin
+  assert public.can_manage_volunteers('f7000000-0000-0000-0000-0000000000e1'), 'free limits: the Volunteer Lead keeps their access';
+end $$;
+set request.jwt.claims = '{"sub":"f7000000-0000-0000-0000-000000000002","email":"flcohost@example.com"}';
+do $$ begin
+  assert public.is_event_admin('f7000000-0000-0000-0000-0000000000e1'), 'free limits: the co-host keeps their access';
+end $$;
+-- Invitations sent before still work: the co-host and the Coordinator accept.
+reset role;
+select set_config('test.fl_host_token', (select token::text from public.invitations where email = 'flinvhost@example.com'), false) \g /dev/null
+select set_config('test.fl_coord_token', (select token::text from public.invitations where email = 'flinvcoord@example.com'), false) \g /dev/null
+set role authenticated;
+set request.jwt.claims = '{"sub":"f7000000-0000-0000-0000-000000000005","email":"flinvhost@example.com"}';
+select public.accept_invitation(current_setting('test.fl_host_token')::uuid) \g /dev/null
+set request.jwt.claims = '{"sub":"f7000000-0000-0000-0000-000000000006","email":"flinvcoord@example.com"}';
+select public.accept_invitation(current_setting('test.fl_coord_token')::uuid) \g /dev/null
+reset role;
+do $$ begin
+  assert exists (select 1 from public.organization_members where organization_id = 'f7000000-0000-0000-0000-0000000000a1'
+                                                            and user_id = 'f7000000-0000-0000-0000-000000000005' and role = 'admin'),
+         'free limits: a co-host invitation sent before is accepted';
+  assert exists (select 1 from public.event_staff where event_id = 'f7000000-0000-0000-0000-0000000000e1'
+                                                   and user_id = 'f7000000-0000-0000-0000-000000000006' and role = 'section_lead')
+     and exists (select 1 from public.station_leads where station_id = 'f7000000-0000-0000-0000-0000000000b1'
+                                                     and user_id = 'f7000000-0000-0000-0000-000000000006'),
+         'free limits: a Coordinator invitation sent before is accepted, with its job';
+  assert (select count(*) from public.org_team('f7000000-0000-0000-0000-0000000000a1')) = 6, 'free limits: accepting uses no new license';
+end $$;
+
+-- 2. An ended trial (Volunteer Command): 3 people, Free includes 2, one Volunteer Lead.
+set role authenticated;
+set request.jwt.claims = '{"sub":"f7000000-0000-0000-0000-000000000011","email":"trowner@example.com"}';
+do $$
+declare
+  org uuid := 'f7000000-0000-0000-0000-0000000000a2';
+  me uuid := 'f7000000-0000-0000-0000-000000000011';
+  msg text;
+begin
+  assert (public.team_spots(org) ->> 'ended')::boolean and (public.team_spots(org) ->> 'max')::int = 2, 'free limits: an ended trial is on Free''s licenses';
+  begin
+    insert into public.invitations (organization_id, email, as_host, invited_by) values (org, 'trnew@example.com', true, me);
+    raise exception 'FAIL: an ended trial over Free''s licenses invited a co-host';
+  exception when insufficient_privilege then msg := sqlerrm;
+  end;
+  assert msg = 'Your team has 3 people, and the Free package includes 2 licenses. Everyone on it keeps their access. To add someone, remove people until there''s room, or write to us about a package with more licenses.',
+         'free limits: an ended trial''s message, with no invitations: ' || msg;
+  begin
+    insert into public.invitations (event_id, email, role, invited_by) values ('f7000000-0000-0000-0000-0000000000e2', 'trnew@example.com', 'section_lead', me);
+    raise exception 'FAIL: an ended trial invited a Coordinator';
+  exception when insufficient_privilege then msg := sqlerrm;
+  end;
+  assert msg like 'The Free package doesn''t include Volunteer Leads and Coordinators. The ones you have keep their access.%', 'free limits: an ended trial adds no Coordinators: ' || msg;
+  assert exists (select 1 from public.event_staff where event_id = 'f7000000-0000-0000-0000-0000000000e2'
+                                                   and user_id = 'f7000000-0000-0000-0000-000000000013'),
+         'free limits: an ended trial keeps its Volunteer Lead';
+end $$;
+reset role;
+
+-- 3. A lapsed paid package (Volunteer Command): at the limit, then within it after removing someone.
+set role authenticated;
+set request.jwt.claims = '{"sub":"f7000000-0000-0000-0000-000000000021","email":"pdowner@example.com"}';
+do $$
+declare
+  org uuid := 'f7000000-0000-0000-0000-0000000000a3';
+  me uuid := 'f7000000-0000-0000-0000-000000000021';
+  msg text;
+begin
+  begin
+    insert into public.invitations (organization_id, email, as_host, invited_by) values (org, 'pdnew@example.com', true, me);
+    raise exception 'FAIL: a lapsed paid package at Free''s limit invited a co-host';
+  exception when insufficient_privilege then msg := sqlerrm;
+  end;
+  assert msg like 'Your team has 2 people, and the Free package includes 2 licenses.%', 'free limits: a lapsed package at the limit: ' || msg;
+end $$;
+reset role;
+delete from public.organization_members where organization_id = 'f7000000-0000-0000-0000-0000000000a3' and user_id = 'f7000000-0000-0000-0000-000000000022';
+set role authenticated;
+do $$
+declare
+  org uuid := 'f7000000-0000-0000-0000-0000000000a3';
+  me uuid := 'f7000000-0000-0000-0000-000000000021';
+  msg text;
+begin
+  -- Within Free's limit, a co-host joins as usual.
+  insert into public.invitations (organization_id, email, as_host, invited_by) values (org, 'pdnew@example.com', true, me);
+  assert (public.team_spots(org) ->> 'used')::int = 2, 'free limits: within the limit, the invitation uses a license';
+  -- Free still has no Volunteer Leads (and no "ones you have" when there are none).
+  begin
+    insert into public.invitations (event_id, email, role, invited_by) values ('f7000000-0000-0000-0000-0000000000e3', 'pdlead@example.com', 'volunteer_director', me);
+    raise exception 'FAIL: a lapsed paid package invited a Volunteer Lead';
+  exception when insufficient_privilege then msg := sqlerrm;
+  end;
+  assert msg = 'The Free package doesn''t include Volunteer Leads and Coordinators. Write to us about a package that includes them.',
+         'free limits: the Volunteer Leads message with none on the team: ' || msg;
+end $$;
+reset role;
+-- Paid again: the package's own limits (5 licenses, with Volunteer Leads), as before.
+update public.organizations set subscription_status = 'active' where id = 'f7000000-0000-0000-0000-0000000000a3';
+set role authenticated;
+do $$
+declare
+  org uuid := 'f7000000-0000-0000-0000-0000000000a3';
+  me uuid := 'f7000000-0000-0000-0000-000000000021';
+begin
+  assert not (public.team_spots(org) ->> 'ended')::boolean and (public.team_spots(org) ->> 'max')::int = 5
+         and public.team_spots(org) ->> 'plan' = 'Volunteer Command', 'free limits: an active package keeps its own licenses';
+  insert into public.invitations (event_id, email, role, invited_by) values ('f7000000-0000-0000-0000-0000000000e3', 'pdlead@example.com', 'volunteer_director', me);
+  assert (public.team_spots(org) ->> 'used')::int = 3, 'free limits: an active package invites a Volunteer Lead';
+end $$;
+reset role;
+
+-- 4. An account on Free all along: the same rules and words as before.
+set role authenticated;
+set request.jwt.claims = '{"sub":"f7000000-0000-0000-0000-000000000031","email":"frowner@example.com"}';
+do $$
+declare
+  org uuid := 'f7000000-0000-0000-0000-0000000000a4';
+  me uuid := 'f7000000-0000-0000-0000-000000000031';
+  msg text;
+begin
+  assert not (public.team_spots(org) ->> 'ended')::boolean, 'free limits: Free all along hasn''t ended';
+  begin
+    insert into public.invitations (organization_id, email, as_host, invited_by) values (org, 'frnew@example.com', true, me);
+    raise exception 'FAIL: a full Free account invited a co-host';
+  exception when insufficient_privilege then msg := sqlerrm;
+  end;
+  assert msg like 'Your team is full: your Free package includes 2 licenses%', 'free limits: Free''s full-team message is unchanged: ' || msg;
+  begin
+    insert into public.invitations (organization_id, email, as_host, invited_by) values (org, 'frnew2@example.com', true, me);
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+delete from public.organization_members where organization_id = 'f7000000-0000-0000-0000-0000000000a4' and user_id = 'f7000000-0000-0000-0000-000000000032';
+insert into public.events (id, organization_id, name, slug, status, event_type, starts_on, ends_on, window_start, window_end, venue_address, timezone) values
+  ('f7000000-0000-0000-0000-0000000000e4', 'f7000000-0000-0000-0000-0000000000a4', 'Fall Conferences', 'fl-free-conf', 'draft', 'conference',
+   current_date + 40, current_date + 40, now() + interval '40 days', now() + interval '40 days 5 hours', '4 School Rd', 'America/Chicago');
+set role authenticated;
+do $$
+declare
+  org uuid := 'f7000000-0000-0000-0000-0000000000a4';
+  me uuid := 'f7000000-0000-0000-0000-000000000031';
+  msg text;
+begin
+  insert into public.invitations (organization_id, email, as_host, invited_by) values (org, 'frnew@example.com', true, me);
+  begin
+    insert into public.invitations (event_id, email, role, invited_by) values ('f7000000-0000-0000-0000-0000000000e4', 'frlead@example.com', 'volunteer_director', me);
+    raise exception 'FAIL: a Free account invited a Volunteer Lead';
+  exception when insufficient_privilege then msg := sqlerrm;
+  end;
+  assert msg like 'Your Free package doesn''t include Volunteer Leads and Coordinators.%', 'free limits: Free''s Volunteer Leads message is unchanged: ' || msg;
+end $$;
+reset role;
+drop table fl_before;
 
 \echo 'All database security tests passed.'

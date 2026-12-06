@@ -16,3 +16,39 @@ export const REMOVAL_NOTE = "Removing someone takes away their access right away
 
 /** How long a removed person stays in "Removed or left recently". */
 export const REMOVED_RECENTLY_DAYS = 90;
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * When the account is on Free because its package, pilot, trial, or free period ended, and its team uses all of
+ * Free's licenses or more (2026-12-06 decisions): what the limit is, that nobody lost access, and the way forward.
+ * Word for word the database's message (team_add_reason in 20270215000000_free_limits.sql); `writeTo` puts our
+ * address in, for screens (an email link always shows the address, L10).
+ */
+export function endedLicenseWords(s: { used: number; invited: number; max: number; plan: string }, writeTo?: string) {
+  const invited = Math.min(s.invited, s.used);
+  const people = count(s.used - invited, "person", "people");
+  const us = writeTo ? `write to us at ${writeTo}` : "write to us";
+  const lead = invited
+    ? `Your team uses ${s.used} licenses (${people} and ${count(invited, "invitation", "invitations")}), and the ${s.plan} package includes ${s.max}.`
+    : `Your team has ${people}, and the ${s.plan} package includes ${count(s.max, "license", "licenses")}.`;
+  const keep = invited ? "Everyone on it keeps their access, and invitations already sent still work." : "Everyone on it keeps their access.";
+  const fix = invited
+    ? `To add someone, remove people or cancel invitations until there's room, or ${us} about a package with more licenses.`
+    : `To add someone, remove people until there's room, or ${us} about a package with more licenses.`;
+  // On a screen that already shows the count: the same sentence, standing on its own.
+  const keepTeam = keep.replace("Everyone on it", "Everyone on your team");
+  return { lead, keep, keepTeam, fix, text: `${lead} ${keep} ${fix}` };
+}
+
+/** The same for Volunteer Leads and Coordinators, which Free doesn't include (the database's message too). */
+export function endedStaffWords(plan: string, haveSome: boolean, writeTo?: string) {
+  return `The ${plan} package doesn't include Volunteer Leads and Coordinators.${haveSome ? " The ones you have keep their access." : ""} Write to us${
+    writeTo ? ` at ${writeTo}` : ""
+  } about a package that includes them.`;
+}
+
+/** "Licenses: 6 in use. Free includes 2" when a team is over its package's licenses; null when it isn't. */
+export function overLicensesLine(used: number, max: number | null, plan: string): string | null {
+  return max !== null && used > max ? `Licenses: ${used} in use. ${plan} includes ${max}` : null;
+}

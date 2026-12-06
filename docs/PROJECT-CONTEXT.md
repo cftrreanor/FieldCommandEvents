@@ -100,6 +100,11 @@ public event and organization page has one footer line: the product name and tag
   prices: yearly is one payment that never renews; monthly renews each month until canceled (the owner invoices
   monthly by hand until Stripe monthly is ready, a must-have before August 1, 2027).
   During the pilot every account gets Schedule Command.
+  When a paid package, pilot, trial, or free period (such as TMEA 2027) ends, the account is on Free for everything:
+  publishing and the team (2026-12-06). Everyone on the team and every invitation already sent keep their access, and
+  nobody new joins (no co-host, Volunteer Lead, Coordinator, or invitation) until the team is within Free's licenses.
+  The Account page shows "Your package: Free", one quiet line about what ended, and "Licenses: 6 in use. Free includes 2"
+  when over; My team and event team setup say the same, with the way forward.
 - **Pricing page, admin side** (admin Packages page): a site-level "Pricing page: Hidden / Live" switch with
   "Preview the page" (going live confirms and lists what changes across the site; it can't go live with no package
   card); per package "Show on website", "Best for" (blank means the page writes one), and one "Recommended"; "Show
@@ -220,6 +225,10 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
 
 Keep the last ten or so; older ones are in git history and `docs/design-decisions/`.
 
+- 2026-12-06 (PR pending): Free's limits once a package or free period ends: an account on Free after a paid package,
+  pilot, trial, or sign-up offer ends follows Free's licenses and has no new Volunteer Leads or Coordinators. Nobody is
+  removed and invitations already sent still work; the Account page, My team, and event team setup say what the limit
+  is, that everyone keeps their access, and how to make room
 - 2026-12-06 (PR pending): /tmea built-page check fixes: "Other school staff" role, an hourly digest during the offer
   window, a request kept on the device until it's sent, the form paused on the live site without bot-check keys, the
   ended account page showing Free, giving the offer applies the package, one shared package card on /tmea and

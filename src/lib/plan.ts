@@ -5,6 +5,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 // pricing.ts imports this file too; passWords is only called inside functions, so the cycle is safe.
 import { passWords } from "./pricing.ts";
+import { overLicensesLine } from "./team-words.ts";
 import { formatDate, utcToZonedDate } from "./time.ts";
 
 export const PACKAGES = [
@@ -65,9 +66,13 @@ export type AccountPlan = {
   own_event_types: string[];
   one_at_a_time: string[];
   weekly_hours: boolean;
-  /** Null is unlimited. */
+  /** Licenses (null is unlimited) and Volunteer Leads and Coordinators, of the package it's on now: Free once its
+   * package or free period has ended (20270215000000_free_limits.sql). */
   max_team: number | null;
   event_staff: boolean;
+  /** The same, for the account's own package (before that update, absent). */
+  own_max_team?: number | null;
+  own_event_staff?: boolean;
   volunteer_history: boolean;
   /** The Volunteer tracking page shows: the package includes it, or it did before a downgrade and there's history. */
   volunteer_tracking: boolean;
@@ -200,7 +205,11 @@ export function includedLines(plan: AccountPlan): string[] {
 /** Usage against the limits: "Volunteer events published: 1 of 1", "Licenses: 2 of 2". */
 export function usageLines(plan: AccountPlan): string[] {
   const lines = sortTypes(plan.one_at_a_time).map((t) => `${capitalize(typeWords(t))} published: ${plan.published[t] ?? 0} of 1`);
-  lines.push(plan.max_team === null ? `Licenses in use: ${plan.team}` : `Licenses: ${plan.team} of ${plan.max_team}`);
+  // Over the limit (its package ended with a bigger team): "Licenses: 6 in use. Free includes 2" (2026-12-06).
+  lines.push(
+    overLicensesLine(plan.team, plan.max_team, plan.active_name) ??
+      (plan.max_team === null ? `Licenses in use: ${plan.team}` : `Licenses: ${plan.team} of ${plan.max_team}`),
+  );
   for (const t of sortTypes(Object.keys(plan.passes_unused))) {
     const n = plan.passes_unused[t];
     if (n > 0) lines.push(`Unused ${passWords(t)}${n === 1 ? "" : "es"}: ${n}`);

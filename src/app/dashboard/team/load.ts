@@ -1,5 +1,6 @@
 import "server-only";
 import { isOfferedPackage, loadTiers } from "@/lib/package-names";
+import { loadAccountPlan } from "@/lib/plan";
 import { isSchemaError, missing } from "@/lib/schema-check";
 import { createClient } from "@/lib/supabase/server";
 import { REMOVED_RECENTLY_DAYS } from "@/lib/team-words";
@@ -68,6 +69,10 @@ export type Spots = {
   /** The smallest package with more licenses, and the smallest with Volunteer Leads and Coordinators. */
   bigger: string | null;
   withStaff: string | null;
+  /** On Free now because its package, pilot, trial, or free period ended (20270215000000_free_limits.sql). */
+  ended: boolean;
+  /** Volunteer Leads and Coordinators the account has now (on events that aren't over, or invited). */
+  staff: number;
 };
 export type Host = { userId: string; role: "owner" | "admin"; profile: Profile };
 /** Your own role on someone else's event (or your own, as a Volunteer Lead or Coordinator). */
@@ -119,6 +124,8 @@ export type LeadView = {
   /** Who frees one: the Account Host. */
   accountHost: string | null;
   jobs: EventJobs;
+  /** The package the account is on now doesn't include Coordinators: its name, and whether it ended (Free since). */
+  noStaff: { plan: string; ended: boolean } | null;
 };
 /** An account you're on: as its Account Host, a co-host, or on one of its event teams. */
 export type TeamAccount = {
@@ -458,7 +465,7 @@ async function loadHostView(org: { id: string; name: string; timezone: string },
           ? "expired"
           : null;
   const lastName = last ? (hosts.find((h) => h.userId === last.to_user) ? personName(hosts.find((h) => h.userId === last.to_user)!.profile) : "the co-host") : "";
-  const s = (spotData ?? {}) as { used?: number; invited?: number; max?: number | null; plan?: string | null; event_staff?: boolean };
+  const s = (spotData ?? {}) as { used?: number; invited?: number; max?: number | null; plan?: string | null; event_staff?: boolean; ended?: boolean; staff?: number };
   return {
     kind: "host",
     org: { id: org.id, name: org.name },
@@ -496,6 +503,8 @@ async function loadHostView(org: { id: string; name: string; timezone: string },
       eventStaff: s.event_staff ?? true,
       bigger: packages.find((t) => s.max != null && (t.max_team === null || t.max_team > s.max))?.name ?? null,
       withStaff: packages.find((t) => t.event_staff)?.name ?? null,
+      ended: s.ended ?? false,
+      staff: s.staff ?? 0,
     },
   };
 }
@@ -527,6 +536,8 @@ async function loadLeadView(ledEvents: TeamEvent[], origin: string, orgId: strin
   ]);
   check(leadResults);
   const [{ data: staffData }, { data: leadData }, { data: inviteData }, { data: removalData }, { data: fullData }] = leadResults;
+  // Whether the package the account is on now includes Coordinators (Volunteer Leads can read it).
+  const plan = await loadAccountPlan(supabase, orgId);
   const staff = (staffData ?? []) as unknown as StaffRow[];
   const leads = (leadData ?? []) as unknown as LeadRow[];
   const invites = ((inviteData ?? []) as unknown as InviteRow[]).map((i) => toInvite(i, events, origin));
@@ -535,6 +546,7 @@ async function loadLeadView(ledEvents: TeamEvent[], origin: string, orgId: strin
     kind: "lead",
     full: fullData === true,
     accountHost,
+    noStaff: plan && plan.event_staff === false ? { plan: plan.active_name, ended: plan.active !== plan.package } : null,
     jobs: await loadJobs(ids),
     events: ledEvents
       .sort((a, b) => a.starts_on.localeCompare(b.starts_on))

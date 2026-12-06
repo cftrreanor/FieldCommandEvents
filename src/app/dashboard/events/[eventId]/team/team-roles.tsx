@@ -23,7 +23,9 @@ import {
 import { CopyLinkButton, DeleteButton, RemoveButton, SmallActionButton } from "../forms";
 import { AddToTeam, ChoiceWindowButton, type TeamOption } from "./team-windows";
 import { leadWords } from "@/lib/event-types";
-import { CO_HOST_POWERS } from "@/lib/team-words";
+import { brand } from "@/lib/brand";
+import { loadAccountPlan } from "@/lib/plan";
+import { CO_HOST_POWERS, endedStaffWords, overLicensesLine } from "@/lib/team-words";
 import { loadCopiedPeople } from "@/lib/duplicate-event";
 import { CopiedCoordinators } from "./copied-coordinators";
 
@@ -149,7 +151,7 @@ export async function TeamRoles({
   // How far each co-host of one event reaches on the account (the account's hosts can see it).
   const eventCoHosts = hosts.filter((h) => h.kind === "event");
   const everyIds = hosts.filter((h) => h.kind === "every").map((h) => h.user_id);
-  const [{ data: reachData }, { data: accountEvents }, spots, { data: otherJobs }] = await Promise.all([
+  const [{ data: reachData }, { data: accountEvents }, spots, { data: otherJobs }, plan] = await Promise.all([
     wide && eventCoHosts.length
       ? supabase
           .from("event_staff")
@@ -160,12 +162,18 @@ export async function TeamRoles({
       : Promise.resolve({ data: [] }),
     wide ? supabase.from("events").select("id, ends_on, timezone").eq("organization_id", event.organization_id) : Promise.resolve({ data: [] }),
     wide
-      ? supabase.rpc("team_spots", { p_org: event.organization_id }).then((r) => (r.data ?? null) as { used: number; max: number | null } | null)
-      : supabase.rpc("team_is_full", { p_org: event.organization_id }).then((r) => ({ used: 0, max: r.data ? 0 : null })),
+      ? supabase
+          .rpc("team_spots", { p_org: event.organization_id })
+          .then((r) => (r.data ?? null) as { used: number; max: number | null; plan?: string; ended?: boolean; staff?: number } | null)
+      : supabase
+          .rpc("team_is_full", { p_org: event.organization_id })
+          .then((r) => ({ used: 0, max: r.data ? 0 : null }) as { used: number; max: number | null; plan?: string; ended?: boolean; staff?: number }),
     // Jobs co-hosts of every event lead on other events (Change… to this event only takes them off those).
     isAccountHost && everyIds.length
       ? supabase.from("station_leads").select("user_id, event_id, stations(name), events(name)").in("user_id", everyIds).neq("event_id", eventId)
       : Promise.resolve({ data: [] }),
+    // What the package the account is on now includes (Free, once its package or free period ended).
+    loadAccountPlan(supabase, event.organization_id),
   ]);
   const jobsElsewhere = (userId: string) =>
     ((otherJobs ?? []) as unknown as { user_id: string; stations: { name: string } | null; events: { name: string } | null }[])
@@ -196,7 +204,18 @@ export async function TeamRoles({
     spots?.max != null && wide
       ? `It uses 1 of your ${spots.max} licenses as soon as it's sent (${spots.used} in use now). Adding someone already on your team doesn't use another.`
       : undefined;
-  const fullMessage = (
+  // Over the limit of the package the account is on now: "Licenses: 6 in use. Free includes 2" (2026-12-06).
+  const overLine = spots?.max != null && wide ? overLicensesLine(spots.used, spots.max, spots.plan ?? "") : null;
+  const fullMessage = overLine ? (
+    <>
+      <span className="font-semibold">{overLine}.</span> Everyone on your team keeps their access. Add someone from your team above (they don&apos;t
+      use another license), or remove people or cancel invitations on{" "}
+      <Link href="/dashboard/team" className="font-medium text-brand underline-offset-4 hover:underline">
+        My team
+      </Link>{" "}
+      until there&apos;s room. For a package with more licenses, write to us at {brand.supportEmail}.
+    </>
+  ) : (
     <>
       <span className="font-semibold">All {spots?.max ?? ""} licenses are in use.</span> Add someone from your team above (they don&apos;t
       use another license), remove someone or cancel an invitation on{" "}
@@ -211,6 +230,16 @@ export async function TeamRoles({
     </>
   );
 
+  // Volunteer Leads and Coordinators the package the account is on now doesn't include: nobody new in those roles.
+  const ended = !!plan && plan.active !== plan.package;
+  const staffClosed: ReactNode =
+    plan && plan.event_staff === false
+      ? ended
+        ? access.isHost
+          ? endedStaffWords(plan.active_name, (spots?.staff ?? directors.length + leads.length) > 0, brand.supportEmail)
+          : `The ${plan.active_name} package doesn't include ${lead.many}, so you can't add one right now. The ones you have keep their access. Ask ${accountHost?.full_name || "the Account Host"} about a package that includes them.`
+        : `Your ${plan.active_name} package doesn't include Volunteer Leads and ${lead.many}. To add them, see your package on the Account page.`
+      : null;
   const removals = ((removalData ?? []) as Removal[]).filter((r) => r.role !== "co_host" || r.event_id === null || r.event_id === eventId);
   const stationName = (id: string | null) => stations.find((s) => s.id === id)?.name;
   const jobsLed = (userId: string) => stations.filter((s) => s.lead_ids.includes(userId)).map((s) => s.name);
@@ -789,6 +818,7 @@ export async function TeamRoles({
                   emptyText={wide ? undefined : "Nobody else on this event's team yet. Invite someone new below."}
                   full={full}
                   fullMessage={fullMessage}
+                  closed={tab !== "hosts" ? staffClosed : null}
                 />
               )}
 
