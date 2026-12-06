@@ -231,7 +231,7 @@ export async function sendCampaignReminders(origin: string, stopAt: number): Pro
 }
 
 /**
- * Every campaign's waiting digest, from the hourly job and the daily job: each sends only when it has new requests
+ * Every campaign's waiting digest, from the daily job (requests send theirs right away, at most hourly): each sends only when it has new requests
  * and its wait is up (an hour while the offer is open, a day after that).
  */
 export async function flushCampaignDigests(origin: string): Promise<number> {

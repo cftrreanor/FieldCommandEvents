@@ -66,7 +66,7 @@ after the tab was closed; 23, the form paused on the live site without bot-check
 - 5 s2 offline re-send fails bot check: wait for token before auto re-send (poll cf-turnstile-response w/ limit); don't reset Turnstile on offline-blocked submit.
   Fixed: the automatic re-send waits up to 15 seconds for a fresh bot-check pass, and the bot check resets only after a real send.
 - 6 s2 digest can skip requests: same advisory lock in claim or digested_at per request; mark covered after successful send; hourly digest during convention (owner? vercel cron hourly).
-  Fixed: each request is marked once a digest that includes it is sent (campaign_digested_at), under the same lock; a failed send leaves them for the next one. Hourly during the offer window when there are new requests, daily otherwise (Vercel cron /api/cron/hourly). Security test cases added.
+  Fixed: each request is marked once a digest that includes it is sent (campaign_digested_at), under the same lock; a failed send leaves them for the next one. Hourly during the offer window when there are new requests, daily otherwise: a new request sends the digest at most hourly, and the daily job sends what's left (no hourly cron, which Vercel's free plan refuses). Security test cases added.
 - 7 s2 duplicate within hour: update package, programs, role, phone, has-account (not in_time), or return stored package for confirmation.
   Fixed: a repeat within the hour updates package, programs, role, phone, and has-account (not in time). Security test case added.
 - 8 s1/2 reusable: dynamic [offer] route + "Add a sign-up offer" admin, or note in PROJECT-CONTEXT that a new offer needs code.

@@ -342,7 +342,7 @@ async function runDailyJob() {
   const { error: droppedPurgeError } = await admin.rpc("purge_dropped_shifts");
   if (droppedPurgeError && !isSchemaError(droppedPurgeError)) console.error("purge_dropped_shifts failed", droppedPurgeError);
 
-  // Sign-up offers: any requests the hourly digest hasn't covered yet, and the one reminder a month before a campaign
+  // Sign-up offers: any requests no digest has covered yet (a request sends one at most hourly; this catches the rest), and the one reminder a month before a campaign
   // account's free period ends (June 1 for July 31). Other free-period reminders skip accounts with a campaign, so
   // nobody gets two.
   const offerDigests = Date.now() - started < 280_000 ? await flushCampaignDigests(origin) : 0;
