@@ -23,7 +23,8 @@ per page and shown from that one result. Don't repeat the same fact in three pla
 - **Seen in:** event setup (four different step counts), My events (three names for what ended),
   volunteer jobs v1 (totals: "2 of 8" vs "2 of 20"), band contest v2 ("0 bands" next to
   "12 registered", 8 of 8 reviewers), band PR3 ("2 already invited" in one card, "1 of 3 invited"
-  in the next: both true, counted differently, 4 of 4 reviewers).
+  in the next: both true, counted differently, 4 of 4 reviewers), My team mock-ups 2026-12-06 ("Free includes 2" next to
+  "get down to 1 by removing 5" with no reason given, 5 of 5; an expired invitation counted in the total).
 - **Same word, same count:** if two cards say "invited", they count the same people. Define the
   count once, in one helper, and say what it is ("invited who haven't registered").
 - **Mock-ups too:** sample data follows one timeline. Check every number against every other screen.
@@ -142,7 +143,8 @@ and add a word like "Ended". Only disabled controls fade, and they say why.
 Every claim on a screen, in an email, or on the website must be true in the code today: "one
 tap", "directions", "in one step", "the order is filled in", "add a plan", "last year's contest".
 - **Why:** a broken promise costs more trust than a modest one earns.
-- **Seen in:** setup redesign v1 (plan words), My events ("free" claim), band contest v1 and v2.
+- **Seen in:** setup redesign v1 (plan words), My events ("free" claim), band contest v1 and v2, My team mock-ups
+  2026-12-06 ("ask Dana to invite you again" and "Invite again" false on Free; Invite offering roles the database refuses).
 - **Check:** for each promise, find the code that keeps it.
 - **Again in:** positioning pages, 2026-11-10 (website said "up to four others" when the product allows six; "leads
   see contact details only on event day" when Volunteer Leads always do; "children's names stay with your team"
@@ -201,6 +203,9 @@ sideways scrolling; long words and links wrap cleanly; tab rows don't wrap into 
   items or their status. A screen with many items (jobs, stations, shifts, volunteers) gets, on
   phones, an overview list that shows every item's status, with a "Needs work" filter (and a total
   where it helps, like "31 of 52 spots filled"). See docs/design-decisions/2026-12-06-mobile-standards.md.
+  A long page of people or events puts what needs someone at the top ("Needs you · 2", shown only when something
+  waits); a folded card says "· 1 needs you". Seen again in My team mock-ups 2026-12-06 (an expired invitation and an
+  empty job about 2,400 px down, 3 of 5).
 
 ## L13. One main action; keep destructive actions apart
 One filled button per view. Delete and close sit away from it, in red, with a confirmation that
@@ -367,6 +372,20 @@ quietly stops at 1,000 rows. Past or folded sections load their numbers only whe
 - **Seen in:** My events built check, 2026-12-06 (totals wrong past 1,000 rows, Engineer, severity 3; Today's
   numbers with no time, 2 of 5; a live "shifts short" link while offline, 2 of 5).
 
+## L35. Phones get the short version: act-on text shows, explanations sit behind an ⓘ
+Sort every line of explaining text three ways before drawing it:
+1. **Must act on:** stays visible, at most two lines, answer first. Anything more opens in place under a link such as
+   "What you can do".
+2. **Read once:** what a role can do, what a license is, who sees these details, and similar. These go behind an ⓘ
+   button that opens the text right below it on tap. No hover bubbles or floating popovers. The ⓘ is a real button
+   with a name ("About hosts") and a 44 × 44 px target.
+3. **Repeats:** cut. Say a thing once, where it's acted on; a warning about an action goes in that action's confirm.
+
+Budget: no paragraph of explaining text over two lines on a 390 px screen, and a section heading carries at most one
+line under it. Every fact and rule still exists, just one tap away. Count lines before and after in the spec.
+- **Seen in:** My team round 1, 2026-12-06 (the owner: "there is a lot of text explaining things"). Round 2 cut the
+  over-the-limit screen from 34 lines of explaining text to 6 and moved its main action into the top half.
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails
@@ -383,6 +402,7 @@ before the panel sees it.
 - [ ] **L9** Amber only for what's due or blocking
 - [ ] **L10** No link to an empty page; every blocker names its fix
 - [ ] **L31** Every dated promise switches on its date on every page
+- [ ] **L35** Act-on text at most two lines; read-once text behind an ⓘ that opens in place; no repeats; line counts in the spec
 - [ ] **L34** Live numbers say when they were read; every total is counted in the database
 - [ ] **L33** Unavailable choices stay focusable with the reason outside; Back names where it goes
 - [ ] **L32** Every cheaper option says what it covers and keeps yearly and one-time apart

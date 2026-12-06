@@ -1,0 +1,10 @@
+# Reviewer tally
+
+After every check, one row: for each reviewer, the number of findings rated 2 or higher that only they raised (and in
+brackets, all findings rated 2 or higher they raised). A role with 0 new in three checks in a row is proposed to the
+owner for dropping from that kind of check (owner, 2026-12-06: `docs/design-decisions/2026-12-06-panel-size.md`).
+
+| Date | Check | UX | UI | Content | Engineer | Consultant | Others |
+|------|-------|----|----|---------|----------|------------|--------|
+| 2026-12-06 | My team mock-up panel | 1 (5) | 0 (4) | 3 (8) | 6 (9) | 2 (9) | — |
+| 2026-12-06 | My team light check (round 3) | 1 (6) | — | 1 (5) | 8 (13) | 2 (9) | — |
