@@ -14,7 +14,7 @@ import { NewEventButton } from "@/components/event-type-picker";
 import { loadAccountPlan, pickerGroups, planEnded, startableTypes, typeNotes, endedSentence } from "@/lib/plan";
 import { freeStatus } from "@/lib/admin";
 import { SuccessToast } from "@/components/toaster";
-import { LoadingRows } from "./my-events-client";
+import { EventsBoundary, LoadingRows } from "./my-events-client";
 import { EVENT_COLUMNS, MyEventsBody, accountName, type EventSummary, type MyBand, type StaffEvent } from "./my-events-body";
 
 export const metadata: Metadata = { title: "My events" };
@@ -150,20 +150,22 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           </Link>
         )}
       </div>
-      <Suspense fallback={<LoadingRows />}>
-        <MyEventsBody
-          supabase={supabase}
-          userId={user.id}
-          org={org}
-          orgs={orgs}
-          adminOrgs={adminOrgs}
-          plan={plan}
-          staff={helping}
-          bands={myBands}
-          pastOpen={past === "1"}
-          mayHost={mayHost}
-        />
-      </Suspense>
+      <EventsBoundary>
+        <Suspense fallback={<LoadingRows />}>
+          <MyEventsBody
+            supabase={supabase}
+            userId={user.id}
+            org={org}
+            orgs={orgs}
+            adminOrgs={adminOrgs}
+            plan={plan}
+            staff={helping}
+            bands={myBands}
+            pastOpen={past === "1"}
+            mayHost={mayHost}
+          />
+        </Suspense>
+      </EventsBoundary>
     </div>
   );
 }

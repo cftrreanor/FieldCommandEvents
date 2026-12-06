@@ -515,7 +515,7 @@ export async function MyEventsBody({
         <LockIcon className="size-4 text-warning" />
         <span>{d.planBlock.other ? `You can publish this after ${d.planBlock.other.name} ends.` : "To publish, you need a plan."}</span>
         {accountHost && accountHostOrg && !d.planBlock.other && (
-          <span className="inline-flex min-h-11 items-center">
+          <span className="inline-flex min-h-11 items-center [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
             <PlanAsk host={accountHost} orgName={accountHostOrg.name} kind={d.kindLocked ?? undefined} />
           </span>
         )}
@@ -668,7 +668,7 @@ export async function MyEventsBody({
         </FoldSection>
       )}
       {groupsByEvent.length > 0 && (
-        <FoldSection id="groups" title="Your groups" count={bands.length} foldKey="helping" initialOpen canFold={false}>
+        <FoldSection id="groups" title="Your groups" count={groupsByEvent.reduce((n, list) => n + list.length, 0)} foldKey="helping" initialOpen canFold={false}>
           {groupsByEvent.map((list) => {
             const e = list[0].events;
             const rooms = hasRooms(e.event_type);
@@ -988,7 +988,12 @@ function PlanNotice({
       </p>
     );
   }
-  const ask = accountHost ? <PlanAsk host={accountHost} orgName={org.name} variant="button" /> : null;
+  // Every link in it is a 44 px target, the email address too.
+  const ask = accountHost ? (
+    <span className="block [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
+      <PlanAsk host={accountHost} orgName={org.name} variant="button" />
+    </span>
+  ) : null;
   if (ended) {
     const body = (
       <>

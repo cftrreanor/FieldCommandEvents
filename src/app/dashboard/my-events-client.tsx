@@ -1,7 +1,9 @@
 "use client";
 
+import * as Sentry from "@sentry/nextjs";
 import Link from "next/link";
-import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { Component, startTransition, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { LineIcon } from "@/components/line-icon";
 import { FOLD_COOKIE, NOT_NOW_COOKIE, NOT_NOW_DAYS, readFolds, writeFolds, type FoldKey } from "@/lib/my-events";
 
@@ -214,13 +216,12 @@ export function RunYourOwn({
 /**
  * While the page loads (spec 1.9): three placeholder rows the shape of real rows, at every width, with "Loading
  * your events…". After about 8 seconds: "Still loading. The signal may be weak." with Try again.
+ *
+ * The switch is CSS (globals.css, .me-wait), not a timer: React doesn't hydrate a placeholder while the page is still
+ * streaming in, so a timer here would never run on the slow connection it's for. Try again is a plain link for the
+ * same reason (it loads the page afresh).
  */
 export function LoadingRows() {
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setSlow(true), 8000);
-    return () => clearTimeout(t);
-  }, []);
   const row = (k: number) => (
     <div key={k} aria-hidden className="rounded-lg border border-border bg-surface p-4 lg:grid lg:grid-cols-[3.5rem_minmax(0,1fr)_minmax(0,16rem)_15rem_1.25rem] lg:items-center lg:gap-4">
       <div className="flex gap-3 lg:contents">
@@ -241,14 +242,21 @@ export function LoadingRows() {
   );
   return (
     <div aria-busy="true" className="space-y-3">
-      <div role="status" className="flex min-h-11 flex-wrap items-center justify-between gap-3 text-sm">
-        <span>{slow ? "Still loading. The signal may be weak." : "Loading your events…"}</span>
-        {slow && <TryAgain />}
+      <div role="status" className="me-wait text-sm">
+        <span className="me-wait-now flex min-h-11 items-center">Loading your events…</span>
+        <span className="me-wait-later flex flex-wrap items-center gap-x-4 gap-y-3">
+          <span className="flex min-h-11 items-center">Still loading. The signal may be weak.</span>
+          <a href="/dashboard" className={tryAgainClass}>
+            Try again
+          </a>
+        </span>
       </div>
       {[0, 1, 2].map(row)}
     </div>
   );
 }
+
+const tryAgainClass = "inline-flex min-h-11 items-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold hover:border-brand";
 
 /** Try again: reloads the page (the request that's stuck is abandoned). */
 export function TryAgain({ onRetry }: { onRetry?: () => void }) {
@@ -256,9 +264,53 @@ export function TryAgain({ onRetry }: { onRetry?: () => void }) {
     <button
       type="button"
       onClick={() => (onRetry ? onRetry() : window.location.reload())}
-      className="inline-flex min-h-11 items-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold hover:border-brand"
+      className={tryAgainClass}
     >
       Try again
     </button>
   );
+}
+
+/** "Your events didn't load" (spec 1.9): one line and Try again, under the title (which stays). */
+export function DidntLoad({ onRetry }: { onRetry?: () => void }) {
+  return (
+    <div role="alert" className="space-y-3 rounded-lg border border-border bg-surface p-5 shadow-card">
+      <h2 className="text-lg font-semibold">Your events didn&apos;t load</h2>
+      <p className="text-sm leading-6">The signal may have dropped. Nothing you saved is lost.</p>
+      <TryAgain onRetry={onRetry} />
+    </div>
+  );
+}
+
+/**
+ * Around the events (not the title, subtitle, or New event): if they fail to load, only this part says so, and
+ * Try again asks the server for them again. Errors above it fall to dashboard/error.tsx.
+ */
+export function EventsBoundary({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  return <Boundary onRetry={() => startTransition(() => router.refresh())}>{children}</Boundary>;
+}
+
+class Boundary extends Component<{ children: ReactNode; onRetry: () => void }, { failed: (Error & { digest?: string }) | null }> {
+  state: { failed: (Error & { digest?: string }) | null } = { failed: null };
+  static getDerivedStateFromError(error: Error) {
+    return { failed: error };
+  }
+  componentDidCatch(error: Error & { digest?: string }) {
+    if (!String(error?.digest ?? "").startsWith("NEXT_")) Sentry.captureException(error);
+  }
+  render() {
+    const failed = this.state.failed;
+    if (!failed) return this.props.children;
+    // Next's own redirects and not-found signals pass through to Next.
+    if (String(failed.digest ?? "").startsWith("NEXT_")) throw failed;
+    return (
+      <DidntLoad
+        onRetry={() => {
+          this.setState({ failed: null });
+          this.props.onRetry();
+        }}
+      />
+    );
+  }
 }
