@@ -26,7 +26,7 @@ export async function sendVolunteerDigests(admin: SupabaseClient, origin: string
   const since = new Date(now - 86_400_000).toISOString();
   let sent = 0;
   for (const { event_id: eventId } of picked ?? []) {
-    const { data: event } = await admin.from("events").select("id, name, timezone, ends_on").eq("id", eventId).maybeSingle();
+    const { data: event } = await admin.from("events").select("*").eq("id", eventId).maybeSingle();
     if (!event || event.ends_on < utcToZonedDate(new Date(now).toISOString(), event.timezone)) continue;
 
     const [{ data: added }, { data: dropped }, { data: switched }, { data: shiftRows }, { data: itemsAdded }, { data: itemRows }] = await Promise.all([
@@ -48,7 +48,11 @@ export async function sendVolunteerDigests(admin: SupabaseClient, origin: string
       shift_id: string;
       volunteers: { full_name: string; contact: { full_name: string } | null } | null;
     }[];
-    const left = (dropped ?? []) as { shift_id: string | null; item_id?: string | null; full_name: string }[];
+    // Sign-ups canceled because the organizer hid that part (20270220000000) stay out: they chose it, and each person
+    // got their own email (spec 2026-12-07, R3-B6).
+    const left = ((dropped ?? []) as { shift_id: string | null; item_id?: string | null; full_name: string; canceled_reason?: string | null }[]).filter(
+      (d) => d.canceled_reason !== "part_hidden",
+    );
     const moved = (switched ?? []) as { full_name: string; from_shift_id: string; to_shift_id: string }[];
     const bringing = (itemsAdded ?? []) as unknown as { item_id: string; note: string | null; volunteers: { full_name: string } | null }[];
     if (!signedUp.length && !left.length && !moved.length && !bringing.length) continue;
@@ -87,10 +91,14 @@ export async function sendVolunteerDigests(admin: SupabaseClient, origin: string
         detail: d.item_id ? what(d.item_id) : d.shift_id ? where(d.shift_id) : "a shift that was removed",
       })),
     };
-    const open = [...shifts.values()].filter((s) => (s.stations as { showing?: boolean } | null)?.showing !== false);
+    // A hidden part's spots aren't counted either (station_in_use: a volunteer event's unchecked part).
+    const inUse = (st: { showing?: boolean; signup_kind?: string } | null) =>
+      st?.showing !== false &&
+      (event.event_type !== "volunteer" || (st?.signup_kind === "items" ? event.uses_items !== false : event.uses_shifts !== false));
+    const open = [...shifts.values()].filter((s) => inUse(s.stations as { showing?: boolean; signup_kind?: string } | null));
     const filled = open.reduce((n, s) => n + s.registered_count, 0);
     const spots = open.reduce((n, s) => n + s.max_capacity, 0);
-    const openItems = [...items.values()].filter((i) => (i.stations as { showing?: boolean } | null)?.showing !== false);
+    const openItems = [...items.values()].filter((i) => inUse(i.stations as { showing?: boolean; signup_kind?: string } | null));
     const covered = openItems.reduce((n, i) => n + i.claimed_count, 0);
     const needed = openItems.reduce((n, i) => n + i.needed, 0);
     const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;

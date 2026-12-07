@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { brand } from "@/lib/brand";
 import { isUnpublishedCopy, loadCopyCoordinators } from "@/lib/duplicate-event";
 import { createClient } from "@/lib/supabase/server";
+import { words } from "@/lib/kind-words";
 
 /**
  * Publishes or unpublishes an event as the signed-in person, so the database's plan checks (publish_gate) and
@@ -20,7 +21,11 @@ export async function changePublished(eventId: string, publish: boolean, signupO
   await requireUser();
   if (publish && !fromCopyWindow && (await isUnpublishedCopy(eventId))) {
     const waiting = (await loadCopyCoordinators(eventId)).some((c) => (c.status === "held" || c.status === "expired") && c.can_send);
-    if (waiting) return { error: "Choose who gets an invitation first: publish from the event page, where you tick who's emailed." };
+    if (waiting) {
+      // Volunteer events say "check"; other kinds keep main's "tick" (owner row 46).
+      const { data: kind } = await (await createClient()).from("events").select("event_type").eq("id", eventId).maybeSingle();
+      return { error: `Choose who gets an invitation first: publish from the event page, where you ${words(kind?.event_type).tick} who's emailed.` };
+    }
   }
   const supabase = await createClient();
   const { data, error } = await supabase

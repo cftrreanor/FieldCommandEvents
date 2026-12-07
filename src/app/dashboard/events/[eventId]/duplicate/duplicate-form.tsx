@@ -1,5 +1,7 @@
 "use client";
 
+import { newRequestId } from "@/lib/request-id";
+import { copyWords } from "@/lib/duplicate-words";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -76,6 +78,7 @@ export function DuplicateForm({
     if (selectName) nameBox.current?.select();
   }, [selectName]);
   const contest = source.kind === "band_contest" || source.kind === "group_event";
+  const cw = copyWords(source.kind);
   const length = daysBetween(source.startsOn, source.endsOn);
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= source.today;
   const end = valid ? addDays(day, length) : null;
@@ -108,7 +111,7 @@ export function DuplicateForm({
       return;
     }
     // Made once and kept: a retry with the same id returns the copy the first try made.
-    requestId.current ??= crypto.randomUUID();
+    requestId.current ??= newRequestId();
     setBusy(true);
     setProblem(null);
     const data = new FormData();
@@ -241,7 +244,7 @@ export function DuplicateForm({
           )}
           {problem?.kind === "failed" && (
             <div role="alert" className="rounded-md border border-danger/40 bg-danger/5 px-3 py-2 text-sm leading-6 text-danger">
-              <p className="font-semibold">Couldn&apos;t duplicate {source.name}</p>
+              <p className="font-semibold">Couldn&apos;t {cw.verb} {source.name}</p>
               <p>{problem.text}</p>
             </div>
           )}
@@ -263,7 +266,7 @@ export function DuplicateForm({
                   My events<span className="sr-only"> (opens in a new tab)</span>
                 </Link>
               </p>
-              <p>The connection dropped last time, so the first copy may be there. If it isn&apos;t, press Duplicate event again to make one with this name and date.</p>
+              <p>The connection dropped last time, so the first copy may be there. If it isn&apos;t, press {cw.title} again to make one with this name and date.</p>
             </div>
           )}
           <div className="flex flex-wrap items-center gap-3">
@@ -275,10 +278,10 @@ export function DuplicateForm({
                 className="inline-flex min-h-11 cursor-wait items-center gap-2 rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground"
               >
                 <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-brand-foreground border-t-transparent motion-reduce:animate-none" />
-                Duplicating…
+                {cw.ing}
               </button>
             ) : (
-              <Button type="submit">{problem?.kind === "failed" || problem?.kind === "dropped" ? "Try again" : "Duplicate event"}</Button>
+              <Button type="submit">{problem?.kind === "failed" || problem?.kind === "dropped" ? "Try again" : cw.title}</Button>
             )}
             {!busy && (
               <Link href={cancelHref} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-muted hover:text-foreground">

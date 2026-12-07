@@ -2,17 +2,20 @@
 
 import { DIGEST_PARTS, type DigestPrefs } from "@/lib/notify-kinds";
 
-/** Asked when someone saves their own summary with nothing ticked. */
-export const DIGEST_OFF_CONFIRM = "Turn off your volunteer summary? With nothing ticked, you won't get any volunteer summary emails for this event.";
+/** Asked when someone saves their own summary with nothing checked. */
+export const DIGEST_OFF_CONFIRM = "Turn off your volunteer summary? With nothing checked, you won't get any volunteer summary emails for this event.";
+/** Main's words, for kinds other than volunteer events (owner row 46). */
+export const DIGEST_OFF_CONFIRM_TICK = "Turn off your volunteer summary? With nothing ticked, you won't get any volunteer summary emails for this event.";
+export const digestOffConfirm = (vol: boolean) => (vol ? DIGEST_OFF_CONFIRM : DIGEST_OFF_CONFIRM_TICK);
 
-/** What a daily volunteer summary includes: a tick for new bookings, changes, and cancellations. */
+/** What a daily volunteer summary includes: a check for new bookings, changes, and cancellations. */
 export function DigestChoices({
   name,
   value,
   onChange,
   who,
 }: {
-  /** The form field each tick sends (its value is the part's key). */
+  /** The form field each check sends (its value is the part's key). */
   name: string;
   value: DigestPrefs;
   onChange: (next: DigestPrefs) => void;

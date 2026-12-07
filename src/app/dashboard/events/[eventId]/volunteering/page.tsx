@@ -1,3 +1,4 @@
+import { loadVolunteerSetup } from "@/lib/volunteer-setup-data";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -26,7 +27,17 @@ import { createStation, moveCheckpoint, publishAndOpenSignups, setVolunteerSignu
 import { ActionButton, CopyLinkButton, NewStationForm, type LeadOption } from "../forms";
 import { StationTabs, UnsavedChangesProvider } from "./station-steps";
 import { NewDatesElsewhere } from "@/components/new-date-note";
-import { eventToday, signupBadge, signupDay, signupDayHint, signupDayShort, signupLastDay, signupOpensAt, signupOpensLaterOn, signupRangeMessage, signupState } from "@/lib/volunteer-signup";
+import {
+  eventToday,
+  signupBadge,
+  signupDayHint,
+  signupLastDay,
+  signupOpensAt,
+  signupOpensLaterOn,
+  signupRangeMessage,
+  signupState,
+  signupWhen,
+} from "@/lib/volunteer-signup";
 import { RefreshAt } from "@/components/auto-refresh";
 import { SignupOpensField } from "../signup-opens-field";
 import { FAIR_ZONES, hasBands, hasBooths, hasRooms, leadWords, usesJobs, volunteerAreaName } from "@/lib/event-types";
@@ -38,6 +49,9 @@ import { SavedBy } from "@/components/saved-by";
 import { volunteerTotals } from "@/lib/volunteer-totals";
 import { LineIcon } from "@/components/line-icon";
 import { sponsorsEnabled } from "@/lib/sponsors-data";
+import { JobsStep, type StepJob } from "./jobs-step";
+import { toMinutes } from "@/lib/volunteer-setup";
+import { words } from "@/lib/kind-words";
 
 export async function generateMetadata({ params }: PageProps<"/dashboard/events/[eventId]/volunteering">): Promise<Metadata> {
   const { eventId } = await params;
@@ -45,8 +59,16 @@ export async function generateMetadata({ params }: PageProps<"/dashboard/events/
   return { title: volunteerAreaName(data?.event_type) };
 }
 
-type HostRow = { user_id: string; role: "owner" | "admin"; profiles: { full_name: string; email: string } | null };
-type StaffRow = { user_id: string; role: "volunteer_director" | "section_lead" | "co_host"; profiles: { full_name: string; email: string } | null };
+type HostRow = {
+  user_id: string;
+  role: "owner" | "admin";
+  profiles: { full_name: string; email: string } | null;
+};
+type StaffRow = {
+  user_id: string;
+  role: "volunteer_director" | "section_lead" | "co_host";
+  profiles: { full_name: string; email: string } | null;
+};
 const roleLabel = (role: StaffRow["role"], type: string | null) =>
   role === "volunteer_director" ? "Volunteer Lead" : role === "co_host" ? "Co-host" : leadWords(type).one;
 const HOST_LABEL = { owner: "Host", admin: "Co-host" } as const;
@@ -62,10 +84,18 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
 
   const { data: event } = await supabase
     .from("events")
-    .select("id, organization_id, slug, name, status, event_type, volunteer_signup_open, volunteer_signup_opens_on, timezone, starts_on, ends_on, window_start, window_end")
+    .select(
+      "id, organization_id, slug, name, status, event_type, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at, timezone, starts_on, ends_on, window_start, window_end",
+    )
     .eq("id", eventId)
     .maybeSingle();
   if (!event) missing();
+  // A volunteer event's Jobs and shifts (round 2, 2026-12-06): the jobs list, each job's page, and the setup drawers,
+  // before and after publishing (a live event's Edit shift saves with Save and says who gets an updated invite). A
+  // job's More options (?station=) keeps today's page; items to bring have their own step.
+  if (event.event_type === "volunteer" && typeof tab !== "string" && typeof more !== "string") {
+    return <JobsStepPage eventId={eventId} event={event} />;
+  }
   // Only packages with volunteer tracking keep the 2-year history (20270125000000_volunteer_history_addon_only.sql).
   const accountPlan = await loadAccountPlan(supabase, event.organization_id);
   const keepsHistory = accountPlan?.volunteer_history;
@@ -81,34 +111,41 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
     : { data: [] };
   const locations = (roomData ?? []).map((r) => [r.name, r.note].filter(Boolean).join(" · "));
 
-  const [{ data: stationData, error: stationsError }, { data: shiftData }, { data: staff }, { data: leadRows }, { data: hostData }, { data: inviteData }] = await Promise.all([
-    supabase
-      .from("stations")
-      // Every column: showing arrives with the 20270105000000 update.
-      .select("*")
-      .eq("event_id", eventId)
-      .order("sort_order")
-      .order("created_at"),
-    supabase
-      .from("shifts")
-      // Every column: adults_only and min_age arrive with the 20270102000000 update.
-      .select("*")
-      .eq("event_id", eventId)
-      .order("starts_at"),
-    supabase.from("event_staff").select("user_id, role, profiles(full_name, email)").eq("event_id", eventId),
-    supabase.from("station_leads").select("station_id, user_id").eq("event_id", eventId).order("created_at"),
-    // Only hosts can read the organization's members (co-hosts can lead stations too).
-    access.isHost
-      ? supabase
-          .from("organization_members")
-          .select("user_id, role, profiles(full_name, email)")
-          .eq("organization_id", event.organization_id)
-          .order("created_at")
-      : Promise.resolve({ data: [] }),
-    // Coordinators invited but not joined yet, shown on their sign-up.
-    // Held for publishing (a duplicated event's Coordinators) have no link yet: they show as "not emailed yet" below.
-    supabase.from("invitations").select("email, station_id").eq("event_id", eventId).eq("role", "section_lead").is("accepted_at", null).not("token", "is", null),
-  ]);
+  const [{ data: stationData, error: stationsError }, { data: shiftData }, { data: staff }, { data: leadRows }, { data: hostData }, { data: inviteData }] =
+    await Promise.all([
+      supabase
+        .from("stations")
+        // Every column: showing arrives with the 20270105000000 update.
+        .select("*")
+        .eq("event_id", eventId)
+        .order("sort_order")
+        .order("created_at"),
+      supabase
+        .from("shifts")
+        // Every column: adults_only and min_age arrive with the 20270102000000 update.
+        .select("*")
+        .eq("event_id", eventId)
+        .order("starts_at"),
+      supabase.from("event_staff").select("user_id, role, profiles(full_name, email)").eq("event_id", eventId),
+      supabase.from("station_leads").select("station_id, user_id").eq("event_id", eventId).order("created_at"),
+      // Only hosts can read the organization's members (co-hosts can lead stations too).
+      access.isHost
+        ? supabase
+            .from("organization_members")
+            .select("user_id, role, profiles(full_name, email)")
+            .eq("organization_id", event.organization_id)
+            .order("created_at")
+        : Promise.resolve({ data: [] }),
+      // Coordinators invited but not joined yet, shown on their sign-up.
+      // Held for publishing (a duplicated event's Coordinators) have no link yet: they show as "not emailed yet" below.
+      supabase
+        .from("invitations")
+        .select("email, station_id")
+        .eq("event_id", eventId)
+        .eq("role", "section_lead")
+        .is("accepted_at", null)
+        .not("token", "is", null),
+    ]);
   // Check-in stations first, in the band's order, matching the volunteer sign-up page.
   if (stationsError) missing();
   // A volunteer event's (or band contest's) jobs: the setup redesign's words, layout, and saving as you type.
@@ -124,14 +161,26 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
   const places = published ? [] : await loadNewDatePlaces(eventId, bandsHere || festival ? "volunteers" : "jobs");
   const placesFor = (id: string) => places.filter((p) => p.station_id === id).reduce((n, p) => n + p.count, 0);
   // The job on screen (no ?station= opens the first one).
-  const shownId = typeof tab === "string" && tab !== "new" && tab !== "import" && tab !== "order" ? tab : sortStations((stationData ?? []) as unknown as Omit<Station, "lead_ids">[])[0]?.id;
+  const shownId =
+    typeof tab === "string" && tab !== "new" && tab !== "import" && tab !== "order"
+      ? tab
+      : sortStations((stationData ?? []) as unknown as Omit<Station, "lead_ids">[])[0]?.id;
   const elsewhere = places.filter((p) => p.station_id !== shownId);
   const nextPlace = elsewhere[0] ?? null;
   const nextStep = nextPlace
-    ? { href: newDateSpotHref(`/dashboard/events/${eventId}`, nextPlace), label: `Next up: Add the new date${nextPlace.job ? ` in ${nextPlace.job}` : ""}` }
+    ? {
+        href: newDateSpotHref(`/dashboard/events/${eventId}`, nextPlace),
+        label: `Next up: Add the new date${nextPlace.job ? ` in ${nextPlace.job}` : ""}`,
+      }
     : sponsorsNext
-      ? { href: `/dashboard/events/${eventId}/sponsors`, label: "Next up: Sponsors" }
-      : { href: `/dashboard/events/${eventId}#publish`, label: "Next up: Publish" };
+      ? {
+          href: `/dashboard/events/${eventId}/sponsors`,
+          label: "Next up: Sponsors",
+        }
+      : {
+          href: `/dashboard/events/${eventId}#publish`,
+          label: "Next up: Publish",
+        };
   const stations = sortStations((stationData ?? []) as unknown as Omit<Station, "lead_ids">[]).map((st) => ({
     ...st,
     lead_ids: (leadRows ?? []).filter((l) => l.station_id === st.id).map((l) => l.user_id),
@@ -175,25 +224,40 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
   const other = tab === "import" && !jobsHere ? "import" : tab === "order" && hasBands(event.event_type) ? "order" : null;
   const adding = !other && (tab === "new" || stations.length === 0);
   const current = adding || other ? null : (stations.find((s) => s.id === tab) ?? stations[0]);
+  // A volunteer event says "items to bring"; band contests and group events keep main's "things to bring" (decision 46).
+  const thing = words(event.event_type).thing;
   // Where this job's copied text still holds "[new date]" (its name, location, and instructions sit under More options).
   const placeWords: Record<string, string> = {
     "job-name": "its name",
     location: "its location (More options, below)",
     instructions: "its instructions (More options, below)",
     shift: "a shift",
-    item: "a thing to bring",
+    item: thing === "item" ? "an item to bring" : "a thing to bring",
   };
   const newDateHere = [...new Set(places.filter((x) => x.station_id && x.station_id === current?.id).map((x) => placeWords[x.what] ?? "its text"))];
   const currentShifts = current ? shifts.filter((s) => s.station_id === current.id) : [];
   const currentItems = current ? items.filter((i) => i.station_id === current.id) : [];
   // Who's bringing what, with the address each is reached at: their own, or a teen's own record reached at a parent's
   // email (contact_email, from the 20270212000000 update; before it, read without).
-  type ItemRow = { id: string; item_id: string; note: string | null; volunteers: { full_name: string; email: string | null; contact_email?: string | null; phone: string | null } | null };
+  type ItemRow = {
+    id: string;
+    item_id: string;
+    note: string | null;
+    volunteers: {
+      full_name: string;
+      email: string | null;
+      contact_email?: string | null;
+      phone: string | null;
+    } | null;
+  };
   const loadItemSignups = async (withContact: boolean) =>
     supabase
       .from("item_signups")
       .select(`id, item_id, note, volunteers(full_name, email, ${withContact ? "contact_email, " : ""}phone)`)
-      .in("item_id", currentItems.map((i) => i.id))
+      .in(
+        "item_id",
+        currentItems.map((i) => i.id),
+      )
       .order("created_at");
   let itemRows: ItemRow[] | null = null;
   if (current?.signup_kind === "items" && currentItems.length) {
@@ -217,10 +281,19 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
 
   const tz = event.timezone;
   const days = eachDate(event.starts_on, event.ends_on);
-  const windowLabel = formatTimeRange(event.window_start, event.window_end, tz);
-  const windowTimes = { start: utcToZonedTime(event.window_start, tz).slice(0, 5), end: utcToZonedTime(event.window_end, tz).slice(0, 5) };
+  // A volunteer draft can be saved before its times are in: the shift tools then start from a blank day.
+  const timed = Boolean(event.window_start && event.window_end);
+  const windowLabel = timed ? formatTimeRange(event.window_start, event.window_end, tz) : "Times not set yet";
+  const windowTimes = timed
+    ? {
+        start: utcToZonedTime(event.window_start, tz).slice(0, 5),
+        end: utcToZonedTime(event.window_end, tz).slice(0, 5),
+      }
+    : { start: "09:00", end: "17:00" };
   // Adults each shift still needs, for jobs that save spots for adults (after the 20270110000000 update).
-  const { data: needRows } = await supabase.rpc("shift_adult_needs", { p_event_id: eventId });
+  const { data: needRows } = await supabase.rpc("shift_adult_needs", {
+    p_event_id: eventId,
+  });
   const adultsNeeded = Object.fromEntries(((needRows ?? []) as { shift_id: string; adults_needed: number }[]).map((r) => [r.shift_id, r.adults_needed]));
   const origin = await getOrigin();
   const signupUrl = `${origin}/e/${event.slug}/volunteer`;
@@ -228,12 +301,12 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
     QRCode.toString(signupUrl, { type: "svg", margin: 1, width: 160 }),
     QRCode.toDataURL(signupUrl, { margin: 2, width: 1024 }),
   ]);
-  // Each job's own shifts and things to bring, and the jobs volunteers can see that have some.
+  // Each job's own shifts and items to bring, and the jobs volunteers can see that have some.
   const ownShifts = (id: string) => shifts.filter((x) => x.station_id === id);
   const ownItems = (id: string) => items.filter((x) => x.station_id === id);
   const hasSome = (st: Station) => ownShifts(st.id).length + ownItems(st.id).length > 0;
   // Totals count only what volunteers can see, the same way as the event page.
-  const { sentence } = volunteerTotals(stations, shifts, items);
+  const { sentence } = volunteerTotals(stations, shifts, items, event.event_type === "volunteer");
   // Volunteer sign-up's state, with its opening day (volunteer events and fairs can set one).
   const state = signupState(event);
   const badge = signupBadge(event);
@@ -278,25 +351,34 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
     ...(access.isHost ? [{ id: user.id, label: "Me" }] : []),
     ...hosts
       .filter((h) => h.user_id !== user.id)
-      .map((h) => ({ id: h.user_id, label: `${h.profiles?.full_name || h.profiles?.email || "Team member"} (${HOST_LABEL[h.role]})` })),
-    ...[...new Map(staffRows.filter((s) => s.user_id !== user.id && !hosts.some((h) => h.user_id === s.user_id)).map((s) => [s.user_id, s])).values()].map((s) => ({
-      id: s.user_id,
-      label: `${s.profiles?.full_name || s.profiles?.email || "Team member"} (${roleLabel(s.role, event.event_type)})`,
-    })),
+      .map((h) => ({
+        id: h.user_id,
+        label: `${h.profiles?.full_name || h.profiles?.email || "Team member"} (${HOST_LABEL[h.role]})`,
+      })),
+    ...[...new Map(staffRows.filter((s) => s.user_id !== user.id && !hosts.some((h) => h.user_id === s.user_id)).map((s) => [s.user_id, s])).values()].map(
+      (s) => ({
+        id: s.user_id,
+        label: `${s.profiles?.full_name || s.profiles?.email || "Team member"} (${roleLabel(s.role, event.event_type)})`,
+      }),
+    ),
   ];
   // Each shift as a spreadsheet might name it: "Parking 9:00–11:00 AM", "Morning Parking"…
   const multiDay = days.length > 1;
   // Only jobs volunteers can see take sign-ups, imported ones included.
-  const shiftChoices: Choice[] = shifts.filter((sh) => stations.some((st) => st.id === sh.station_id && st.showing !== false)).map((sh) => {
-    const station = stations.find((s) => s.id === sh.station_id)?.name ?? "";
-    const time = formatTimeRange(sh.starts_at, sh.ends_at, tz, { zone: false });
-    const day = multiDay ? `${formatDate(utcToZonedDate(sh.starts_at, tz), { year: undefined })} ` : "";
-    return {
-      value: sh.id,
-      label: `${station}: ${sh.title} · ${day}${time}`,
-      also: [sh.title, `${station} ${sh.title}`, `${station} ${time}`, `${sh.title} ${time}`, `${station} ${day}${time}`],
-    };
-  });
+  const shiftChoices: Choice[] = shifts
+    .filter((sh) => stations.some((st) => st.id === sh.station_id && st.showing !== false))
+    .map((sh) => {
+      const station = stations.find((s) => s.id === sh.station_id)?.name ?? "";
+      const time = formatTimeRange(sh.starts_at, sh.ends_at, tz, {
+        zone: false,
+      });
+      const day = multiDay ? `${formatDate(utcToZonedDate(sh.starts_at, tz), { year: undefined })} ` : "";
+      return {
+        value: sh.id,
+        label: `${station}: ${sh.title} · ${day}${time}`,
+        also: [sh.title, `${station} ${sh.title}`, `${station} ${time}`, `${sh.title} ${time}`, `${station} ${day}${time}`],
+      };
+    });
   const tabHref = (id: string) => `/dashboard/events/${eventId}/volunteering?station=${id}`;
 
   // Your own daily volunteer summary: whether the hosts picked you, and what it includes (after the 20270102000000 update).
@@ -306,7 +388,10 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
   ]);
   const digest = isSchemaError(digestError)
     ? null
-    : { receiving: Boolean(digestPicked?.memberIds.includes(user.id)), prefs: (myDigest as DigestPrefs | null) ?? ALL_DIGEST };
+    : {
+        receiving: Boolean(digestPicked?.memberIds.includes(user.id)),
+        prefs: (myDigest as DigestPrefs | null) ?? ALL_DIGEST,
+      };
 
   // Volunteers from a spreadsheet: a tab on most events, under "More options" on a volunteer event.
   const importVolunteersBlock = (
@@ -315,14 +400,13 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
       <p className="mt-1 mb-4 text-sm text-muted">
         {jobsHere ? (
           <>
-            Optional. Have names from a paper sheet or another sign-up site? Add them to their shifts here. Use one row for
-            each person and shift. People who share an email are signed up together. If a shift is full, it gets more spots.
+            Optional. Have names from a paper sheet or another sign-up site? Add them to their shifts here. Use one row for each person and shift. People who
+            share an email are signed up together. If a shift is full, it gets more spots.
           </>
         ) : (
           <>
-            Optional. Already have sign-ups from a paper sheet or another sign-up site? Add them to their shifts here. One row
-            per person per shift; people who share an email are signed up together, on the same shifts. A full shift makes
-            room for them.
+            Optional. Already have sign-ups from a paper sheet or another sign-up site? Add them to their shifts here. One row per person per shift; people who
+            share an email are signed up together, on the same shifts. A full shift makes room for them.
           </>
         )}
       </p>
@@ -350,14 +434,25 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
     // data-required-marks: a small asterisk on each box that has to be filled in (globals.css).
     <div data-required-marks>
       {/* While it's a setup step, no "Back to" link: it would jump ahead to Publish. The step bar is the way around. */}
+      {/* A volunteer draft's job opened here (More options, items to bring): back to the new jobs list. */}
+      {event.event_type === "volunteer" && !published && (
+        <Link
+          href={`/dashboard/events/${eventId}/volunteering`}
+          className="mb-3 inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground"
+        >
+          ← All jobs
+        </Link>
+      )}
       {!(jobsHere && !published) && (
         <Link href={`/dashboard/events/${eventId}`} className="mb-3 inline-block text-sm text-muted hover:text-foreground">
           ← Back to {event.name}
         </Link>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">{/* The step's own name, as in the step bar and the event page's button (light check, 2026-11-08). */}
-          {volunteerAreaName(event.event_type)}</h1>
+        <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">
+          {/* The step's own name, as in the step bar and the event page's button (light check, 2026-11-08). */}
+          {volunteerAreaName(event.event_type)}
+        </h1>
         {/* A volunteer event's "+ Add a job" sits by the title, so it's never scrolled out of sight with the tabs. */}
         {jobsHere && stations.length > 0 && (
           <Link
@@ -372,30 +467,30 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
       <SavedBy eventId={eventId} area="volunteers" className="mt-2" />
       {/* Volunteer events keep this note at the end, so the jobs come first. */}
       {!jobsHere && (
-      <p className="mt-1 text-sm text-muted">
-        <LineIcon name="lock" inline />Volunteers&apos; details are deleted 10 days after the event.{historyNote}
-      </p>
+        <p className="mt-1 text-sm text-muted">
+          <LineIcon name="lock" inline />
+          Volunteers&apos; details are deleted 10 days after the event.
+          {historyNote}
+        </p>
       )}
 
       {jobsHere && published && (
         <p className="mt-4 flex gap-2 rounded-lg border border-brand/25 bg-brand-soft px-4 py-3 text-sm leading-6">
           <span aria-hidden>ⓘ</span>
           <span>
-            <span className="font-semibold">This event is published.</span> Changes reach volunteers as soon as they save. A job shows
-            on the sign-up page once it has a shift or a thing to bring. People already signed up get an email if their shift&apos;s time changes.
+            <span className="font-semibold">This event is published.</span> Changes reach volunteers as soon as they save. A job shows on the sign-up page once
+            it has a shift or {thing === "item" ? "an item" : "a thing"} to bring. People already signed up get an email if their shift&apos;s time changes.
           </span>
         </p>
       )}
 
       {/* A volunteer event's draft publishes from its last step (the event page), so its sign-up link waits until then. */}
       {!(jobsHere && !published) && (
-      <Card className="mt-6">
+        <Card className="mt-6">
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={badge.tone}>{badge.text}</Badge>
-              <span className="text-sm text-muted">
-                {sentence}
-              </span>
+              <span className="text-sm text-muted">{sentence}</span>
             </div>
             <div>
               <p className="text-sm font-medium">Sign-up link</p>
@@ -424,22 +519,25 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                 {event.status !== "published" && access.isHost && unpublishedCopy ? (
                   // A copy never published: its publish window, where who gets emailed is chosen.
                   <PublishCopyLink eventId={eventId} version="now" className="px-3!">
-                    {draftOpensOn ? `Publish, sign-up opens ${signupDayShort(draftOpensOn)}` : "Publish and open sign-ups"}
+                    {draftOpensOn ? `Publish, sign-up opens ${signupWhen(event, { short: true })}` : "Publish and open sign-ups"}
                   </PublishCopyLink>
-                ) : event.status !== "published" && access.isHost && (
-                  <ActionButton
-                    action={publishAndOpenSignups.bind(null, eventId)}
-                    variant="go"
-                    className="min-h-11 px-3! text-sm!"
-                    pendingText="Publishing…"
-                    confirmMessage={
-                      draftOpensOn
-                        ? `Publish the event? Your event page goes live, and volunteer sign-up opens ${signupDay(draftOpensOn)}. Before then, the sign-up page says when it opens.`
-                        : "Publish the event and open volunteer sign-ups? Your event page goes live and people can start signing up."
-                    }
-                  >
-                    {draftOpensOn ? `Publish, sign-up opens ${signupDayShort(draftOpensOn)}` : "Publish and open sign-ups"}
-                  </ActionButton>
+                ) : (
+                  event.status !== "published" &&
+                  access.isHost && (
+                    <ActionButton
+                      action={publishAndOpenSignups.bind(null, eventId)}
+                      variant="go"
+                      className="min-h-11 px-3! text-sm!"
+                      pendingText="Publishing…"
+                      confirmMessage={
+                        draftOpensOn
+                          ? `Publish the event? Your event page goes live, and volunteer sign-up opens ${signupWhen(event)}. Before then, the sign-up page says when it opens.`
+                          : "Publish the event and open volunteer sign-ups? Your event page goes live and people can start signing up."
+                      }
+                    >
+                      {draftOpensOn ? `Publish, sign-up opens ${signupWhen(event, { short: true })}` : "Publish and open sign-ups"}
+                    </ActionButton>
+                  )
                 )}
               </div>
               {/* On its own line, and quiet while sign-up is open, so it isn't tapped by mistake. */}
@@ -449,7 +547,11 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                     action={setVolunteerSignupOpen.bind(null, eventId, !event.volunteer_signup_open)}
                     variant={event.volunteer_signup_open ? "quiet-stop" : "go"}
                     className="min-h-11 px-3! text-sm!"
-                    confirmMessage={event.volunteer_signup_open ? "Close volunteer sign-up? People won't be able to sign up anymore. Everyone already signed up keeps their spot." : undefined}
+                    confirmMessage={
+                      event.volunteer_signup_open
+                        ? "Close volunteer sign-up? People won't be able to sign up anymore. Everyone already signed up keeps their spot."
+                        : undefined
+                    }
                   >
                     {event.volunteer_signup_open ? "Close volunteer sign-up" : "Open volunteer sign-up"}
                   </ActionButton>
@@ -470,7 +572,11 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                     role="img"
                     dangerouslySetInnerHTML={{ __html: qrSvg }}
                   />
-                  <a href={qrPng} download={`${event.slug}-volunteer-qr.png`} className="inline-flex min-h-11 items-center text-xs font-medium text-brand underline-offset-4 hover:underline">
+                  <a
+                    href={qrPng}
+                    download={`${event.slug}-volunteer-qr.png`}
+                    className="inline-flex min-h-11 items-center text-xs font-medium text-brand underline-offset-4 hover:underline"
+                  >
                     Download QR code
                   </a>
                 </div>
@@ -483,6 +589,9 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                 id="signup-opens"
                 eventId={eventId}
                 initial={event.volunteer_signup_opens_on ?? ""}
+                initialTime={event.volunteer_signup_opens_at}
+                withTime={event.event_type === "volunteer"}
+                timezone={event.timezone}
                 today={today}
                 lastDay={signupLastDay(event)}
                 rangeMessage={signupRangeMessage(event, signupLastDay(event))}
@@ -497,22 +606,20 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                         variant="secondary"
                         className="min-h-11 px-3! text-sm!"
                         pendingText="Opening…"
-                        confirmMessage={`Open volunteer sign-up now? Volunteers can sign up from today instead of ${signupDay(event.volunteer_signup_opens_on!)}. Nobody is emailed.`}
+                        confirmMessage={`Open volunteer sign-up now? Volunteers can sign up from today instead of ${signupWhen(event)}. Nobody is emailed.`}
                         confirmLabel="Open sign-up now"
                       >
                         Open sign-up now
                       </ActionButton>
-                      <RefreshAt at={signupOpensAt(event.volunteer_signup_opens_on!, event.timezone).toISOString()} />
+                      <RefreshAt at={signupOpensAt(event.volunteer_signup_opens_on!, event.timezone, event.volunteer_signup_opens_at).toISOString()} />
                     </>
                   )
                 }
               />
             )}
-            {event.status !== "published" && !access.isHost && (
-              <p className="text-sm text-muted">Sign-ups open once the event&apos;s host publishes it.</p>
-            )}
+            {event.status !== "published" && !access.isHost && <p className="text-sm text-muted">Sign-ups open once the event&apos;s host publishes it.</p>}
           </div>
-      </Card>
+        </Card>
       )}
 
       <section className={jobsHere ? "mt-4" : "mt-10"} aria-labelledby="signups-heading">
@@ -524,10 +631,10 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
           <p className="mt-1 mb-4 text-sm text-muted">
             {jobsHere
               ? bandsHere
-                ? "A job is a way to help, like parking, concessions, or the gate, or a list of things to bring, like water for the judges. Volunteers pick a shift or an item. A job can also be a check-in stop that bands go through on contest day."
+                ? `A job is a way to help, like parking, concessions, or the gate, or a list of ${thing}s to bring, like water for the judges. Volunteers pick a shift or an item. A job can also be a check-in stop that bands go through on contest day.`
                 : festival
-                  ? "A job is a way to help, like room monitors, ushers, or the welcome table, or a list of things to bring, like water for the judges. Volunteers pick a shift or an item."
-                  : "A job is a way to help, like parking or picking up litter, or a list of things to bring, like water and trash bags. Volunteers pick a shift or an item."
+                  ? `A job is a way to help, like room monitors, ushers, or the welcome table, or a list of ${thing}s to bring, like water for the judges. Volunteers pick a shift or an item.`
+                  : `A job is a way to help, like parking or picking up litter, or a list of ${thing}s to bring, like water and trash bags. Volunteers pick a shift or an item.`
               : "Each sign-up is a job, a place, or a list of things to bring, like Parking, Concessions, or a potluck. People sign up for its time slots or its items."}
           </p>
         )}
@@ -541,11 +648,7 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
             }))}
           />
         )}
-        <UnsavedChangesProvider
-          key={current?.id ?? "new"}
-          needsDetails={false}
-          needsShifts={false}
-        >
+        <UnsavedChangesProvider key={current?.id ?? "new"} needsDetails={false} needsShifts={false}>
           <StationTabs
             tabs={stations.map((st) => {
               const own = ownShifts(st.id);
@@ -561,12 +664,19 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                 filled: own.reduce((n, x) => n + x.registered_count, 0) + itemsHere.reduce((n, x) => n + x.claimed_count, 0),
                 capacity: own.reduce((n, x) => n + x.max_capacity, 0) + itemsHere.reduce((n, x) => n + x.needed, 0),
                 job: jobsHere,
+                vol: event.event_type === "volunteer",
                 stop: jobsHere ? (st.checkpoint_order ?? undefined) : undefined,
                 needsLead: jobsHere && Boolean(st.checkpoint_kind) && st.lead_ids.length === 0,
                 newDates: placesFor(st.id),
               };
             })}
-            add={jobsHere ? (adding && stations.length > 0 ? { href: tabHref("new"), active: true, label: "New job" } : undefined) : { href: tabHref("new"), active: adding }}
+            add={
+              jobsHere
+                ? adding && stations.length > 0
+                  ? { href: tabHref("new"), active: true, label: "New job" }
+                  : undefined
+                : { href: tabHref("new"), active: adding }
+            }
             label={jobsHere ? "Jobs" : undefined}
             extra={[
               ...(jobsHere
@@ -603,7 +713,10 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
               // A copy: this job's copied text still holds "[new date]" (publishing waits for it). Say where.
               <p className="mb-2 rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-sm leading-6">
                 <span className="font-semibold">
-                  <span aria-hidden className="text-warning">◆ </span>Add the new date
+                  <span aria-hidden className="text-warning">
+                    ◆{" "}
+                  </span>
+                  Add the new date
                 </span>{" "}
                 · &ldquo;[new date]&rdquo; is in {newDateHere.join(" and ")}. Replace it with the new date, or take it out.
               </p>
@@ -633,20 +746,25 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                   current.checkpoint_kind
                     ? jobsHere
                       ? currentShifts.length
-                        ? "Check-in stops always take shifts. To switch to things to bring, set Band check-in stop to Not a stop in More options, then delete this job's shifts."
-                        : "Check-in stops always take shifts. To switch to things to bring, set Band check-in stop to Not a stop in More options."
+                        ? `Check-in stops always take shifts. To switch to ${thing}s to bring, set Band check-in stop to Not a stop in More options, then delete this job's shifts.`
+                        : `Check-in stops always take shifts. To switch to ${thing}s to bring, set Band check-in stop to Not a stop in More options.`
                       : "A check-in stop always takes time slots."
                     : current.signup_kind === "items"
                       ? currentItems.length
                         ? `To switch to ${jobsHere ? "shifts" : "time slots"}, first delete this ${jobsHere ? "job" : "sign-up"}'s items.`
                         : null
                       : currentShifts.length
-                        ? `To switch to ${jobsHere ? "things to bring" : "items to bring"}, first delete this ${jobsHere ? "job" : "sign-up"}'s ${jobsHere ? "shifts" : "time slots"}.`
+                        ? `To switch to ${jobsHere ? `${thing}s` : "items"} to bring, first delete this ${jobsHere ? "job" : "sign-up"}'s ${jobsHere ? "shifts" : "time slots"}.`
                         : null
                 }
                 leadOptions={leadOptions}
                 pendingInvites={(inviteData ?? []).filter((inv) => inv.station_id === current.id).map((inv) => inv.email)}
-                heldInvites={copiedLeads.filter((c) => c.station_id === current.id || (c.station_ids ?? []).includes(current.id)).map((c) => ({ name: c.name, expired: c.status === "expired" }))}
+                heldInvites={copiedLeads
+                  .filter((c) => c.station_id === current.id || (c.station_ids ?? []).includes(current.id))
+                  .map((c) => ({
+                    name: c.name,
+                    expired: c.status === "expired",
+                  }))}
                 teamHref={`/dashboard/events/${eventId}/edit?section=team&tab=section-leads`}
                 noStaff={noStaff}
                 job={
@@ -655,6 +773,7 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                         ready: hasSome(current),
                         allReady: stations.every(hasSome),
                         items: current.signup_kind === "items",
+                        vol: event.event_type === "volunteer",
                         stops: bandsHere ? checkpoints.length : undefined,
                         openMore: more === "1",
                         links: {
@@ -662,27 +781,31 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                           addJob: tabHref("new"),
                           preview: previewHref,
                           next: published
-                            ? { href: `/dashboard/events/${eventId}`, label: "Back to the event" }
+                            ? {
+                                href: `/dashboard/events/${eventId}`,
+                                label: "Back to the event",
+                              }
                             : bandsHere || festival || nextPlace
                               ? nextStep
-                              : { href: `/dashboard/events/${eventId}#publish`, label: "Next up: Publish your event" },
+                              : {
+                                  href: `/dashboard/events/${eventId}#publish`,
+                                  label: "Next up: Publish your event",
+                                },
                         },
                       }
                     : undefined
                 }
               />
             ) : other === "import" ? (
-              <Card>
-                {importVolunteersBlock}
-              </Card>
+              <Card>{importVolunteersBlock}</Card>
             ) : other === "order" ? (
               <Card>
                 <h3 className="font-semibold">{jobsHere ? "Band check-in order" : "Check-in order"}</h3>
                 {checkpoints.length > 0 ? (
                   <>
                     <p className="mt-0.5 text-sm text-muted">
-                      The stops each band goes through on contest day, in order. Contest-day screens use this order to show whether
-                      each band is on track. Stops also come first in the job tabs, in this order.
+                      The stops each band goes through on contest day, in order. Contest-day screens use this order to show whether each band is on track. Stops
+                      also come first in the job tabs, in this order.
                     </p>
                     <CheckInOrderList
                       stops={checkpoints.map((c, i) => {
@@ -740,15 +863,19 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                 </h3>
                 <p className="mt-1 mb-4 text-sm text-muted">
                   {jobsHere
-                    ? "Choose shifts or things to bring, then name the job. You add the times or items next."
+                    ? `Choose shifts or ${thing}s to bring, then name the job. You add the times or items next.`
                     : "Name it and choose its type. You'll add its details, Coordinators, and time slots or items next."}
                 </p>
-                <NewStationForm action={createStation.bind(null, eventId)} openTab job={jobsHere} />
+                <NewStationForm action={createStation.bind(null, eventId)} openTab job={jobsHere} vol={event.event_type === "volunteer"} />
                 {jobsHere && !published && stations.length === 0 && (
                   // The same pinned bar as the other setup steps: optional for a band contest; a volunteer event needs a job first.
                   <div className="sticky bottom-[var(--day-bar,0px)] z-10 -mx-4 -mb-4 mt-6 flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 rounded-b-lg border-t-2 border-border bg-surface px-4 py-3 shadow-[0_-6px_16px_rgb(0_0_0/0.10)] sm:-mx-6 sm:-mb-6 sm:px-6">
                     <p className="hidden min-w-0 flex-1 text-sm text-muted sm:block">
-                      {bandsHere ? "Optional. Add jobs any time before contest day." : festival ? "Optional. Add jobs any time before the festival." : "Publishing needs at least one job."}
+                      {bandsHere
+                        ? "Optional. Add jobs any time before contest day."
+                        : festival
+                          ? "Optional. Add jobs any time before the festival."
+                          : "Publishing needs at least one job."}
                     </p>
                     <Link
                       href={bandsHere || festival ? nextStep.href : `/dashboard/events/${eventId}#publish`}
@@ -769,21 +896,14 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
             action={saveMyDigestPrefs.bind(null, eventId)}
             prefs={digest.prefs}
             receiving={digest.receiving}
+            vol={event.event_type === "volunteer"}
             hostsLink={access.isHost ? `/dashboard/events/${eventId}/edit?section=emails#notifications` : undefined}
           />
         </section>
       )}
       {/* A job's sign-ups, below the daily summary: the job's own card is just for setting it up. */}
       {jobsHere && current && (
-        <JobSignups
-          station={current}
-          shifts={currentShifts}
-          items={currentItems}
-          itemSignups={itemSignups}
-          roster={roster}
-          event={event}
-          eventId={eventId}
-        />
+        <JobSignups station={current} shifts={currentShifts} items={currentItems} itemSignups={itemSignups} roster={roster} event={event} eventId={eventId} />
       )}
       {jobsHere && (
         // Away from the jobs, so it doesn't pull focus from setting them up.
@@ -799,9 +919,155 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
       )}
       {jobsHere && (
         <p className="mt-6 text-sm text-muted">
-          <LineIcon name="lock" inline />Volunteers&apos; details are deleted 10 days after the event.{historyNote}
+          <LineIcon name="lock" inline />
+          Volunteers&apos; details are deleted 10 days after the event.
+          {historyNote}
         </p>
       )}
     </div>
+  );
+}
+
+/** The data step 2 needs: each job with its shifts (in minutes from their day), and job names from past events. */
+async function JobsStepPage({
+  eventId,
+  event,
+}: {
+  eventId: string;
+  event: {
+    organization_id: string;
+    slug: string;
+    name: string;
+    status: string;
+    timezone: string;
+    starts_on: string;
+    ends_on: string;
+    window_start: string | null;
+    window_end: string | null;
+    volunteer_signup_open: boolean;
+    volunteer_signup_opens_on?: string | null;
+  };
+}) {
+  const supabase = await createClient();
+  const tz = event.timezone;
+  const [{ data: stationData, error }, { data: shiftData }, { data: itemData }, places, { data: pastData }, setup] = await Promise.all([
+    supabase.from("stations").select("*").eq("event_id", eventId).order("sort_order").order("created_at"),
+    supabase.from("shifts").select("*").eq("event_id", eventId).order("starts_at"),
+    supabase.from("station_items").select("station_id, needed, claimed_count").eq("event_id", eventId),
+    loadNewDatePlaces(eventId, "jobs"),
+    // "From your past events": this account's other volunteer events' job names, newest first.
+    supabase
+      .from("stations")
+      .select("name, created_at, events!inner(organization_id, event_type)")
+      .eq("events.organization_id", event.organization_id)
+      .eq("events.event_type", "volunteer")
+      .neq("event_id", eventId)
+      .order("created_at", { ascending: false })
+      .limit(200),
+    loadVolunteerSetup(supabase, eventId),
+  ]);
+  if (error) missing();
+  const minutes = (iso: string) => toMinutes(utcToZonedTime(iso, tz).slice(0, 5)) ?? 0;
+  const dayCount = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
+  type Row = {
+    id: string;
+    station_id: string;
+    version?: number;
+    starts_at: string;
+    ends_at: string;
+    max_capacity: number;
+    registered_count: number;
+    description: string | null;
+  };
+  const shifts = (shiftData ?? []) as Row[];
+  const items = (itemData ?? []) as {
+    station_id: string;
+    needed: number | null;
+    claimed_count: number | null;
+  }[];
+  const jobs: StepJob[] = (
+    (stationData ?? []) as {
+      id: string;
+      name: string;
+      instructions: string | null;
+      signup_kind?: string | null;
+      checkpoint_kind?: string | null;
+    }[]
+  )
+    // Items to bring are their own step: this list is the jobs with shifts.
+    .filter((st) => !st.checkpoint_kind && st.signup_kind !== "items")
+    .map((st) => {
+      const own = items.filter((i) => i.station_id === st.id);
+      return {
+        id: st.id,
+        name: st.name,
+        duties: st.instructions ?? "",
+        items: st.signup_kind === "items",
+        itemCount: own.length,
+        itemsNeeded: own.reduce((n, i) => n + (i.needed ?? 0), 0),
+        newDates: places.filter((p) => p.station_id === st.id).reduce((n, p) => n + p.count, 0),
+        shifts: shifts
+          .filter((sh) => sh.station_id === st.id)
+          .map((sh) => {
+            const day = utcToZonedDate(sh.starts_at, tz);
+            const start = minutes(sh.starts_at);
+            return {
+              id: sh.id,
+              version: sh.version ?? 1,
+              day,
+              start,
+              end: minutes(sh.ends_at) + 1440 * dayCount(day, utcToZonedDate(sh.ends_at, tz)),
+              people: sh.max_capacity,
+              signedUp: sh.registered_count,
+              description: sh.description ?? "",
+            };
+          }),
+      };
+    });
+  // Most recent first; the flow leaves out this event's own jobs and shows six at a time.
+  const pastJobs = [...new Map(((pastData ?? []) as { name: string }[]).map((r) => [r.name.trim().toLowerCase(), r.name.trim()])).values()];
+  // Live: published, or people have signed up (the same rule as a meetings event's More options). A live event's
+  // shift changes save with Save and tell the people signed up.
+  const signedUp = shifts.reduce((n, sh) => n + sh.registered_count, 0) + items.reduce((n, i) => n + (i.claimed_count ?? 0), 0);
+  const live = event.status === "published" || signedUp > 0;
+  const coordinators = Object.fromEntries(setup.jobs.filter((j) => j.leads.length).map((j) => [j.id, j.leads.map((l) => l.name).join(", ")]));
+  const days = eachDate(event.starts_on, event.ends_on).map((iso) => ({
+    iso,
+    label: formatDate(iso, { year: undefined }),
+  }));
+  const hours =
+    event.window_start && event.window_end
+      ? (() => {
+          const start = minutes(event.window_start);
+          const end = minutes(event.window_end);
+          return { start, end: end <= start ? end + 1440 : end };
+        })()
+      : null;
+  return (
+    <JobsStep
+      event={{
+        id: eventId,
+        name: event.name,
+        dates: days.length > 1 ? `${days[0].label} – ${days[days.length - 1].label}` : (days[0]?.label ?? ""),
+        days,
+        hours,
+        published: live,
+        badge: event.status === "published" ? signupBadge(event) : null,
+        previewHref: `/e/${event.slug}/volunteer`,
+        timezone: tz,
+      }}
+      jobs={jobs}
+      pastJobs={pastJobs}
+      coordinators={coordinators}
+      next={
+        event.status === "published"
+          ? null
+          : // Coordinators run jobs, so they come next for both shapes (owner row 27).
+            {
+              href: `/dashboard/events/${eventId}/coordinators`,
+              label: "Coordinators",
+            }
+      }
+    />
   );
 }

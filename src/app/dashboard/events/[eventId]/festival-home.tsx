@@ -46,12 +46,12 @@ export type FestivalFacts = {
   minutesPerGroup: number;
   volunteers: {
     jobs: number;
-    /** Shift spots and things to bring: filled, and how many there are. */
+    /** Shift spots and items to bring: filled, and how many there are. */
     filled: number;
     capacity: number;
     sentence: string;
     signupOpen: boolean;
-    /** Jobs volunteers can't see yet (no shift or thing to bring). */
+    /** Jobs volunteers can't see yet (no shift or item to bring). */
     notShowing: number;
   };
   dates: string;

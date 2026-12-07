@@ -24,14 +24,14 @@ export async function cancelMyShift(assignmentId: string): Promise<ActionState> 
   const booker = await whoBookedThem(assignmentId);
   const { data: link } = await createAdminClient()
     .from("volunteer_assignments")
-    .select("volunteers(events(slug, status, timezone, volunteer_signup_open, volunteer_signup_opens_on))")
+    .select("volunteers(events(slug, status, timezone, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at))")
     .eq("id", assignmentId)
     .maybeSingle();
   const ev = (link?.volunteers as unknown as { events: SignupWindow & { slug: string } } | null)?.events;
   // Only while sign-up is open now (not waiting for its opening day).
   const signupPath = ev && signupIsOpen(ev) ? `/e/${ev.slug}/volunteer` : null;
   const pass = await readPass();
-  let cancelled = false;
+  let canceled = false;
 
   if (hasPass(pass)) {
     const { data, error } = await createAdminClient().rpc("cancel_with_pass", {
@@ -40,15 +40,15 @@ export async function cancelMyShift(assignmentId: string): Promise<ActionState> 
       p_assignment_tokens: pass.a,
     });
     if (error) return { error: friendlyDbError(error) };
-    cancelled = data === true;
+    canceled = data === true;
   }
-  if (!cancelled && (await getUser())) {
+  if (!canceled && (await getUser())) {
     const supabase = await createClient();
     const { error } = await supabase.rpc("cancel_assignment", { p_assignment_id: assignmentId });
     if (error) return { error: friendlyDbError(error) };
-    cancelled = true;
+    canceled = true;
   }
-  if (!cancelled) return { error: "This device doesn't have access to that shift anymore. Use the link in your email." };
+  if (!canceled) return { error: "This device doesn't have access to that shift anymore. Use the link in your email." };
 
   if (entry) {
     const origin = await getOrigin();
@@ -140,7 +140,7 @@ async function shiftLabel(shiftId: string) {
 /** Cancel something I signed up to bring: with this device's pass, or signed in. */
 export async function cancelMyItem(signupId: string): Promise<ActionState> {
   const pass = await readPass();
-  let cancelled = false;
+  let canceled = false;
   if (hasPass(pass)) {
     const { data, error } = await createAdminClient().rpc("cancel_item_with_pass", {
       p_signup_id: signupId,
@@ -148,14 +148,14 @@ export async function cancelMyItem(signupId: string): Promise<ActionState> {
       p_item_tokens: pass.a,
     });
     if (error) return { error: friendlyDbError(error) };
-    cancelled = data === true;
+    canceled = data === true;
   }
-  if (!cancelled && (await getUser())) {
+  if (!canceled && (await getUser())) {
     const { data, error } = await (await createClient()).rpc("cancel_my_item", { p_signup_id: signupId });
     if (error) return { error: friendlyDbError(error) };
-    cancelled = data === true;
+    canceled = data === true;
   }
-  if (!cancelled) return { error: "This device doesn't have access to that sign-up anymore. Use the link in your email." };
+  if (!canceled) return { error: "This device doesn't have access to that sign-up anymore. Use the link in your email." };
   revalidatePath("/my");
   return { ok: true };
 }

@@ -93,6 +93,9 @@ phone, and desktop shouldn't get worse to make room for them.
 - **Never loosen privacy.** Each role sees only what it needs, and children's details stay tightly limited. A smaller
   layout or a drawer never shows more than desktop does. If a spec needs a database change, say so; it comes as a SQL
   file the owner runs, with a matching case in `supabase/tests/security_test.sql`.
+- **Short words on phones (owner rule):** follow design lesson L37. Text people must act on is at most two lines,
+  read-once explanations go behind an ⓘ that opens in place, and repeats are cut. Report line counts before and
+  after in every spec.
 - **Realistic data, every time:** 8–15 jobs or stations, 30+ shifts, 50+ volunteers, some full, some partly filled,
   some empty. Check both the **draft and published** states, **light and dark**, at **390, 820, and 1440** widths.
   Made-up people only.

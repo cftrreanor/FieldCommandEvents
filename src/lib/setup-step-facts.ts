@@ -1,4 +1,4 @@
-import { signupDayShort } from "@/lib/volunteer-signup";
+import { signupWhen } from "@/lib/volunteer-signup";
 import {
   bandRegistrationMissing,
   emptyJobsNote,
@@ -7,7 +7,7 @@ import {
   festivalRoomsToFix,
   type SetupFacts,
 } from "@/lib/setup-checklist";
-import { SETUP_STEPS, type SetupStepFacts, type StepsKind } from "@/lib/setup-steps";
+import { SETUP_STEPS, volunteerSkips, type SetupStepFacts, type StepsKind } from "@/lib/setup-steps";
 import { hasConferences, hasRooms } from "@/lib/event-types";
 
 /**
@@ -34,26 +34,67 @@ export function setupStepFacts(kind: StepsKind, f: SetupFacts): SetupStepFacts {
  * shifts") and what it needs, or Publish once every step is done. Optional steps never count as the step to do.
  */
 export function draftStep(kind: StepsKind, facts: SetupStepFacts): { n: number; of: number; label: string; note: string | null; ready: boolean } {
+  // A volunteer draft with nothing checked on Details: only Details is known yet.
+  if (facts.needs && !facts.needs.shifts && !facts.needs.items) return { n: 1, of: 0, label: "Details", note: "Check what you need help with", ready: false };
   const steps = SETUP_STEPS[kind].filter((s) => !facts.skip?.includes(s.key) && (s.key !== "sponsors" || facts.sponsorsOn));
   const last = steps.length - 1;
   const done = (key: string, i: number) =>
-    i === 0 ? true : (facts.done?.[key] ?? (key === "volunteers" ? Boolean(facts.volunteersDone) : facts.middleDone));
-  const i = steps.findIndex((s, idx) => idx > 0 && idx < last && !s.optional && !done(s.key, idx));
+    i === 0 ? (facts.done?.[key] ?? true) : (facts.done?.[key] ?? (key === "volunteers" ? Boolean(facts.volunteersDone) : facts.middleDone));
+  // Items to bring blocks only an items-only event (with jobs too, it never stops publishing).
+  const blocks = (key: string) => key !== "things" || Boolean(facts.itemsBlock);
+  const i = steps.findIndex((s, idx) => idx < last && !s.optional && blocks(s.key) && !done(s.key, idx));
   if (i < 0) return { n: steps.length, of: steps.length, label: steps[last].label, note: null, ready: true };
   const key = steps[i].key;
   return { n: i + 1, of: steps.length, label: steps[i].label, note: facts.notes?.[key] ?? facts.middleNote, ready: false };
 }
 
 function volunteerSteps(f: SetupFacts): SetupStepFacts {
-  const empty = f.emptyJobs ?? [];
-  const middleDone = (f.readyJobs ?? 0) > 0 && empty.length === 0;
+  // Items to bring are their own step now: Jobs and shifts counts and flags shift jobs only.
+  const empty = (f.emptyJobs ?? []).filter((j) => !j.items);
+  const shiftJobs = f.shiftJobs ?? f.stations;
+  const middleDone = readyShiftJobs(f) > 0 && empty.length === 0;
+  const extra = f.volunteer;
+  const needs = f.needs ?? { shifts: true, items: true };
+  const things = extra?.things ?? 0;
+  // Step 1 saves from a name and a date. Its times and place are flagged once the next step has been started (a job
+  // or an item added), not while the organizer is still on step 1 for the first time.
+  const started = (needs.shifts ? shiftJobs : 0) + (needs.items ? things : 0) > 0;
+  const details = f.detailsMissing ? (started ? f.detailsMissing : null) : undefined;
+  // Items to bring: done once it has an item. Only an items-only event needs one to publish (owner row 22); with
+  // both, it still says "Add an item" but never blocks.
+  const itemsOnly = needs.items && !needs.shifts;
   return {
-    middleDone,
-    middleNote: middleDone ? null : f.stations === 0 ? "Add a job" : emptyJobsNote(empty),
-    count: f.stations ? `${f.stations} ${f.stations === 1 ? "job" : "jobs"}` : null,
+    middleDone: needs.shifts ? middleDone : things > 0,
+    middleNote: needs.shifts
+      ? middleDone ? null : shiftJobs <= 0 ? "Add a job" : empty.length === 1 ? `${empty[0].name} needs a shift` : `${empty.length} jobs need a shift`
+      : things > 0 ? null : "Add an item",
+    count: needs.shifts ? (shiftJobs > 0 ? `${shiftJobs} ${shiftJobs === 1 ? "job" : "jobs"}` : null) : things > 0 ? `${things} ${things === 1 ? "item" : "items"}` : null,
+    done: {
+      ...(details !== undefined ? { details: false } : {}),
+      things: things > 0,
+      // Done once every job has a Coordinator; until then it says how many do ("Optional · 1 of 9 jobs").
+      coords: shiftJobs > 0 && (extra?.coordinated ?? 0) >= shiftJobs,
+    },
+    notes: {
+      ...(details !== undefined ? { details } : {}),
+      things: things > 0 ? null : "Add an item",
+      coords: extra?.coordsOff
+        ? "Not in your package"
+        : (extra?.coordinated ?? 0) > 0
+          ? `Optional · ${extra?.coordinated} of ${shiftJobs} ${shiftJobs === 1 ? "job" : "jobs"}`
+          : "Optional",
+    },
+    needs: f.needs ?? null,
+    itemsBlock: itemsOnly,
+    skip: f.needs ? volunteerSkips(f.needs) : undefined,
     // Sign-up set to open on a later day: the Publish step says when, as the Publish page does.
-    publishNote: f.volunteerSignupOpen && f.volunteerSignupOpensOn ? `Sign-up opens ${signupDayShort(f.volunteerSignupOpensOn)}` : null,
+    publishNote: f.volunteerSignupOpen && f.volunteerSignupOpensOn ? `Sign-up opens ${signupWhen({ timezone: f.timezone ?? "America/Chicago", volunteer_signup_opens_on: f.volunteerSignupOpensOn, volunteer_signup_opens_at: f.volunteerSignupOpensAt }, { short: true })}` : null,
   };
+}
+
+/** Shift jobs volunteers can see that have a shift (readyJobs counts item lists with a thing too). */
+function readyShiftJobs(f: SetupFacts) {
+  return f.readyShiftJobs ?? f.readyJobs ?? 0;
 }
 
 function bandSteps(f: SetupFacts): SetupStepFacts {

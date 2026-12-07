@@ -70,6 +70,8 @@ set, and a quick check of one screen stays a quick check.
 - `docs/PROJECT-CONTEXT.md`
 - `.claude/skills/design-review/people.md`: build for those six people
 - `docs/design-lessons.md`: run its self-check before screenshots go to review
+- `docs/engineering-lessons.md`: read it before writing a migration, action, or email, and run its self-check before
+  handing back (say in the hand-back that you did)
 - `docs/event-setup-pattern.md` and `docs/DESIGN.md`
 - every file in `docs/design-decisions/`, especially `2026-12-06-mobile-standards.md`
 - the code for the screens involved

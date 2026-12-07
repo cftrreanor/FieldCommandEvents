@@ -2,6 +2,7 @@
 // every organizer screen shares, so the Organization page, Event settings, the Publish step, My events, and the
 // Account card say the same thing the same way (design lessons L1 and L5). Safe to import in client components;
 // no imports, so `npm test` can run it directly.
+import { words } from "./kind-words.ts";
 
 /** The kinds that can be on the page (the database checks too: events_on_org_page_kind). */
 export const ORG_PAGE_KINDS = ["volunteer", "fair"] as const;
@@ -127,11 +128,13 @@ export function reasonWords(reason: OrgPageReason | null, opts: { needsReview?: 
   }
 }
 
-/** "2 spots open", "10 things still needed", or both, for a listed event. */
-export function needWords(spots: number, items: number): string {
+/** "2 spots open", "10 items still needed", or both, for a listed event. */
+export function needWords(spots: number, items: number, kind: string | null = "volunteer"): string {
+  // Volunteer events say "items"; other kinds keep main's "things" (owner row 46).
+  const one = words(kind).thing;
   const parts = [
     spots > 0 ? `${spots} ${spots === 1 ? "spot" : "spots"} open` : null,
-    items > 0 ? `${items} ${items === 1 ? "thing" : "things"} still needed` : null,
+    items > 0 ? `${items} ${items === 1 ? one : `${one}s`} still needed` : null,
   ].filter(Boolean);
   return parts.join(" and ") || "Listed";
 }

@@ -31,6 +31,7 @@ import {
 } from "@/lib/volunteer-emails";
 import { addToPass, forgetPass, readPass } from "@/lib/volunteer-pass";
 import { passContact } from "./remembered";
+import { volWords } from "@/lib/kind-words";
 
 /** One shift on the confirmation screen: the job, its day and time, where to report, and calendar links. */
 export type ConfirmedShift = { title: string; detail: string; reportTo: string | null; googleUrl: string; icsUrl: string };
@@ -62,7 +63,8 @@ const payloadSchema = z.object({
   booker: z.object({
     name: z.string().trim().min(2, "Please enter your first and last name.").max(200),
     email: z.string().trim().toLowerCase().email("Please enter a valid email address."),
-    phone: z.string().trim().min(1, "Please enter your mobile phone number."),
+    // Optional when only items are picked (owner row 30); a shift still needs it (checked below).
+    phone: z.string().trim().max(40, "Please enter a 10-digit cell phone number."),
     minor: z.boolean(),
     age: age.nullable(),
   }),
@@ -76,7 +78,7 @@ const payloadSchema = z.object({
         minor: z.boolean(),
         age: age.nullable(),
         email: z.string().trim().toLowerCase().email("Please check the email for everyone you're adding, or leave it blank.").or(z.literal("")),
-        phone: z.string().trim(),
+        phone: z.string().trim().max(40, "Please enter a 10-digit cell phone number."),
         shiftIds: z.array(uuid).min(1, "Pick at least one shift for everyone you're adding.").max(12, "Please pick 12 shifts or fewer."),
       }),
     )
@@ -125,8 +127,15 @@ export async function signUpVolunteer(eventId: string, _prev: SignupState, formD
   const onFile = booker.phone === PHONE_ON_FILE && !booker.minor ? await passContact(await readPass(), eventId) : null;
   const carried = onFile && !onFile.minor && onFile.phone && onFile.email.toLowerCase() === booker.email.trim().toLowerCase() ? onFile.phone : null;
   if (booker.phone === PHONE_ON_FILE && !carried) return { error: "Please enter your cell phone number." };
-  const phone = normalizePhone(carried ?? booker.phone);
-  if (!phone) return { error: "Please enter a 10-digit cell phone number." };
+  // Only volunteer events have the new words and the optional phone; other kinds keep main's (owner row 46).
+  const { data: kindRow } = await createAdminClient().from("events").select("event_type").eq("id", eventId).maybeSingle();
+  const vol = kindRow?.event_type === "volunteer";
+  // Someone only bringing items can leave the phone blank (R3-B12); a shift, or anyone added, needs it.
+  const itemsOnly = vol && shiftIds.length === 0 && people.length === 0;
+  const typed = carried ?? booker.phone;
+  if (!typed && !itemsOnly) return { error: "Please enter your mobile phone number." };
+  const phone = typed ? normalizePhone(typed) : null;
+  if (typed && !phone) return { error: "Please enter a 10-digit cell phone number." };
   if (booker.minor && booker.age == null) return { error: "Please enter your age." };
   // Only an adult can sign up a volunteer under 13 (sign_up_volunteer and sign_up_group refuse it too, in the same words).
   if (booker.minor && needsAdult(booker.age)) return { error: UNDER_13 };
@@ -150,7 +159,7 @@ export async function signUpVolunteer(eventId: string, _prev: SignupState, formD
     if (booker.minor) return { error: "Pick a shift for yourself first. Then you can add other people." };
   }
   const anyMinor = booker.minor || people.some((p) => p.minor);
-  if (anyMinor && !consent) return { error: "Please tick the box to confirm permission for everyone under 18." };
+  if (anyMinor && !consent) return { error: `Please ${volWords(vol).tick} the box to confirm permission for everyone under 18.` };
   if (!(await passesBotCheck(formData))) return { error: BOT_CHECK_FAILED };
 
   const result = await saveSignup(
@@ -193,7 +202,7 @@ async function saveSignup(
     others,
     consent: anyMinor,
   }: {
-    booker: { name: string; email: string; phone: string; minor: boolean; age: number | null };
+    booker: { name: string; email: string; phone: string | null; minor: boolean; age: number | null };
     shiftIds: string[];
     items: SignupPayload["items"];
     people: SignupPayload["people"];
@@ -264,7 +273,7 @@ async function saveSignup(
     items.length
       ? admin
           .from("item_signups")
-          .select("id, item_id, note, manage_token, station_items(name, stations(name))")
+          .select("id, item_id, note, manage_token, station_items(name, host_note, stations(name))")
           .eq("volunteer_id", volunteerId)
           .in("item_id", items.map((p) => p.item))
       : Promise.resolve({ data: [] }),
@@ -279,13 +288,14 @@ async function saveSignup(
     item_id: string;
     note: string | null;
     manage_token: string;
-    station_items: { name: string; stations: { name: string } | null } | null;
+    station_items: { name: string; host_note?: string | null; stations: { name: string } | null } | null;
   }[];
   const freshItems = brought.filter((b) => !itemsHad.has(b.id));
   const itemLines: ItemLine[] = freshItems.map((b) => ({
     name: b.station_items?.name ?? "An item",
     station: b.station_items?.stations?.name ?? "",
     note: b.note,
+    hostNote: b.station_items?.host_note ?? null,
   }));
   const booked = (assignments ?? []) as { id: string; shift_id: string; manage_token: string }[];
   const fresh = booked.filter((a) => isNew(a.id));
@@ -494,7 +504,7 @@ const confirmSchema = z.object({
   adult: z.boolean(),
   name: z.string().trim().max(200),
   email: z.string().trim().toLowerCase().max(320),
-  phone: z.string().trim().max(40),
+  phone: z.string().trim().max(40, "Please enter a 10-digit cell phone number."),
 });
 
 const TOO_MANY = "That's a lot of sign-ups in a few minutes. Please wait a little, then try again.";
@@ -502,7 +512,7 @@ const TOO_MANY = "That's a lot of sign-ups in a few minutes. Please wait a littl
 /**
  * Signs the remembered person (pass_contact for this event's account, read again here: never from the page) up for
  * one shift, filling in only what the device doesn't have (name, email, phone) from the form. One adult only: the
- * remembered booker is an adult, or, with no details on this device, "I'm 18 or older" is ticked (confirmAgeProblem);
+ * remembered booker is an adult, or, with no details on this device, "I'm 18 or older" is checked (confirmAgeProblem);
  * anyone under 18 uses the full form, which checks ages and asks for a guardian's consent. Through sign_up_group like
  * every sign-up; the new shift joins this device's pass, the usual confirmation email goes out, and the sign-up is
  * counted under the confirm step's own source.
@@ -523,7 +533,8 @@ export async function confirmWithPass(eventId: string, _prev: ConfirmState, form
 
   const pass = await readPass();
   const remembered = fresh ? null : await passContact(pass, eventId);
-  const ageProblem = confirmAgeProblem({ remembered, adultTicked: adult });
+  const { data: kindRow } = await createAdminClient().from("events").select("event_type").eq("id", eventId).maybeSingle();
+  const ageProblem = confirmAgeProblem({ remembered, adultChecked: adult, vol: kindRow?.event_type === "volunteer" });
   if (ageProblem) return { error: ageProblem };
   // The first-time path leans on the invisible bot check: without it set up on the live site, it's refused.
   if (!remembered && !botCheckConfigured() && process.env.VERCEL_ENV === "production") {

@@ -10,7 +10,7 @@ import { addDays, isOrgPageKind, NEVER_LISTED, shortDay, type EventOrgPageStatus
 import { isSchemaError, missing } from "@/lib/schema-check";
 import { createClient } from "@/lib/supabase/server";
 import { utcToZonedDate } from "@/lib/time";
-import { signupState } from "@/lib/volunteer-signup";
+import { signupClock, signupState, signupWhen } from "@/lib/volunteer-signup";
 import type { HelpItem } from "../org-page-actions";
 import { HelpAnytime } from "./help-anytime";
 import type { OrgPageNeed } from "@/components/org-page-switch";
@@ -33,10 +33,11 @@ type EventRow = {
   org_page_needs_review: boolean;
   volunteer_signup_open: boolean;
   volunteer_signup_opens_on: string | null;
+  volunteer_signup_opens_at?: string | null;
 };
 
 type Listing = {
-  events: { slug: string; open_spots: number; items_needed: number; opens_on: string | null; happening_now?: boolean }[];
+  events: { slug: string; open_spots: number; items_needed: number; opens_on: string | null; happening_now?: boolean; kind?: string }[];
 } | null;
 
 /**
@@ -67,7 +68,7 @@ export default async function OrganizationPage({ searchParams }: PageProps<"/das
   const [{ data: eventData, error: eventsError }, { data: helpData }, origin] = await Promise.all([
     supabase
       .from("events")
-      .select("id, name, slug, event_type, status, starts_on, ends_on, timezone, on_org_page, org_page_needs_review, volunteer_signup_open, volunteer_signup_opens_on")
+      .select("id, name, slug, event_type, status, starts_on, ends_on, timezone, on_org_page, org_page_needs_review, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at")
       .eq("organization_id", org.id)
       .order("starts_on")
       .order("name"),
@@ -112,7 +113,7 @@ export default async function OrganizationPage({ searchParams }: PageProps<"/das
         startsOn: e.starts_on,
         endsOn: e.ends_on,
         draft: e.status !== "published",
-        signup: s === "draft" ? null : s === "later" ? `Sign-up opens ${shortDay(e.volunteer_signup_opens_on!)}` : s === "open" ? "Sign-up open" : "Sign-up closed",
+        signup: s === "draft" ? null : s === "later" ? `Sign-up opens ${e.event_type === "volunteer" ? signupWhen(e, { short: true }) : shortDay(e.volunteer_signup_opens_on!)}` : s === "open" ? "Sign-up open" : "Sign-up closed",
       };
     });
     // The preview before turning on is the real page: its parts, the group's color and logo, and what each event
@@ -142,7 +143,7 @@ export default async function OrganizationPage({ searchParams }: PageProps<"/das
   ]);
   const statusOf = new Map(statuses);
   const needOf = new Map<string, OrgPageNeed>(
-    (listing?.events ?? []).map((x) => [x.slug, { spots: x.open_spots, items: x.items_needed, opensOn: x.opens_on, now: Boolean(x.happening_now) }]),
+    (listing?.events ?? []).map((x) => [x.slug, { spots: x.open_spots, items: x.items_needed, opensOn: x.opens_on, now: Boolean(x.happening_now), kind: x.kind }]),
   );
   const rows: OrgEventRow[] = upcoming
     .map((e) => ({
@@ -226,7 +227,7 @@ async function currentSlug(supabase: Awaited<ReturnType<typeof createClient>>, o
 
 /**
  * What each upcoming event would show on the page today, for the preview before turning on: the same facts the
- * public read gives (org_page_rows), worked out from the event's own shifts and things to bring, since the public
+ * public read gives (org_page_rows), worked out from the event's own shifts and items to bring, since the public
  * read answers only once the page is on. `why`: why it wouldn't be listed today (null when it would).
  */
 async function previewListing(supabase: Awaited<ReturnType<typeof createClient>>, events: EventRow[]): Promise<PreviewEvent[]> {
@@ -234,7 +235,7 @@ async function previewListing(supabase: Awaited<ReturnType<typeof createClient>>
   const { data } = await supabase
     .from("events")
     .select(
-      "id, slug, name, event_type, status, starts_on, ends_on, timezone, venue_name, volunteer_signup_open, volunteer_signup_opens_on, shifts(id, starts_at, ends_at, max_capacity, registered_count, stations(name, showing, signup_kind)), station_items(needed, claimed_count, stations(showing))",
+      "id, slug, name, event_type, status, starts_on, ends_on, timezone, venue_name, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at, shifts(id, starts_at, ends_at, max_capacity, registered_count, stations(name, showing, signup_kind)), station_items(needed, claimed_count, stations(showing))",
     )
     .in(
       "id",
@@ -286,6 +287,7 @@ async function previewListing(supabase: Awaited<ReturnType<typeof createClient>>
       open_spots: spots,
       items_needed: items,
       opens_on: state === "later" ? e.volunteer_signup_opens_on : null,
+      opens_at: state === "later" ? signupClock(e.volunteer_signup_opens_at) : null,
       happening_now: happeningNow,
       soonest_shift: first ? { id: first.id, starts_at: first.starts_at, ends_at: first.ends_at, job: first.stations?.name ?? "" } : null,
     };

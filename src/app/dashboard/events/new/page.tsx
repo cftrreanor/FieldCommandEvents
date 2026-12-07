@@ -25,6 +25,10 @@ import { requireUser } from "@/lib/auth";
 import { PlanAsk } from "@/components/plan-ask";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/time";
+import { VolunteerStepOne } from "../_components/volunteer-step-one";
+import { volunteerLimit } from "../_components/volunteer-limit";
+import { CopyEventLink } from "../_components/copy-event-link";
+import { words } from "@/lib/kind-words";
 
 export const metadata: Metadata = { title: "New event" };
 
@@ -80,7 +84,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
       <div className="space-y-2">
         <p>
           <strong>You&apos;re trying {typeWords(trial)}.</strong> Set it up and preview it as much as you like. While you&apos;re trying it,
-          emails go only to people on your {org.name} account. Publishing it, or inviting partners, volunteers, or families, needs a plan
+          emails go only to people on your {org.name} account. Publishing it, or inviting partners, volunteers, or families, needs a {words(trial).plan}
           that includes {typeWords(trial)}.
         </p>
         {host && (
@@ -90,7 +94,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
         )}
         <p>
           <Link href="/dashboard/account" className="font-medium text-brand underline underline-offset-4">
-            See your plan
+            See your {words(trial).plan}
           </Link>
         </p>
       </div>
@@ -107,6 +111,30 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
     const past = isAdmin && canDuplicateKind(type) ? await pastEvents(supabase, org.id, type) : [];
     // A date already typed before (or kept from starting over) stays.
     const day = typeof on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(on) ? on : undefined;
+    // A volunteer event (round 2, 2026-12-06): one form that saves itself from a name and a date, with the package's
+    // line inside it, and the pinned bar with Next.
+    if (type === "volunteer") {
+      const viewer = await requireUser();
+      const form = (
+        <VolunteerStepOne
+          organizationId={org.id}
+          event={null}
+          timezone={org.default_timezone}
+          day={day}
+          limit={await volunteerLimit(supabase, org.id, viewer.id, null)}
+          more={brand && <SetupLogo eventId={null} logo={brand.logo} color={brand.color} />}
+          copy={past.length > 0 ? <CopyEventLink events={past} limit={await volunteerLimit(supabase, org.id, viewer.id, null)} /> : undefined}
+        >
+          {changeKind}
+        </VolunteerStepOne>
+      );
+      return (
+        <div className="mx-auto max-w-5xl" data-required-marks>
+          <SetupSteps eventId="" kind="volunteer" facts={{ middleDone: false, middleNote: null, count: null, needs: { shifts: false, items: false } }} preview />
+          {form}
+        </div>
+      );
+    }
     const details = (
       <Card className="mt-6">
         <h2 className="text-lg font-semibold">Event details</h2>
@@ -127,16 +155,14 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
     );
     return (
       <div className="mx-auto max-w-5xl" data-required-marks>
-        {type === "volunteer" || type === "band_contest" || type === "group_event" ? (
+        {type === "band_contest" || type === "group_event" ? (
           <FirstStep
-            kind={type === "volunteer" ? "volunteer" : type === "group_event" ? "festival" : "band"}
-            sponsorsOn={type !== "volunteer" && (await sponsorsEnabled(org.id))}
+            kind={type === "group_event" ? "festival" : "band"}
+            sponsorsOn={await sponsorsEnabled(org.id)}
             intro={
-              type === "volunteer"
-                ? "Add your team, maps, and volunteer jobs whenever you're ready, from Event settings."
-                : type === "group_event"
-                  ? "What families and group directors see first. You can change any of it later."
-                  : "Add your team and maps whenever you're ready, from Event settings."
+              type === "group_event"
+                ? "What families and group directors see first. You can change any of it later."
+                : "Add your team and maps whenever you're ready, from Event settings."
             }
           >
             {changeKind}
@@ -148,7 +174,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
         )}
         {trialNote}
         {/* Once an event is picked to start from, the blank form folds away behind "Or fill in the details yourself". */}
-        {past.length > 0 ? <StartFromEvent events={past} kindWords={KIND_WORDS[type] ?? "an event"}>{details}</StartFromEvent> : details}
+        {past.length > 0 ? <StartFromEvent events={past} kindWords={KIND_WORDS[type] ?? "an event"} eventType={type}>{details}</StartFromEvent> : details}
       </div>
     );
   }
@@ -232,6 +258,8 @@ async function pastEvents(supabase: Awaited<ReturnType<typeof createClient>>, or
       date: formatDate(e.starts_on),
       dates: longRange(e.starts_on, e.ends_on),
       venue: e.venue_name,
-      summary: parts.length ? `Brings ${listAnd(parts)}` : "Brings its details",
+      // What the copy gets, in plain words (consultant, built check 1: "Brings its details" was vague).
+      // Other kinds keep main's words (owner row 46).
+      summary: type === "volunteer" ? (parts.length ? `Copies ${listAnd(parts)}` : "Copies its name, times, and place") : parts.length ? `Brings ${listAnd(parts)}` : "Brings its details",
     }));
 }

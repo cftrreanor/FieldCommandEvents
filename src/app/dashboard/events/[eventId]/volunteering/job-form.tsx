@@ -15,6 +15,7 @@ import type { JobLinks } from "./job-parts";
 import { flushPending, onRetry, pendingCounts, setPending, settled, usePendingCounts } from "@/components/pending-edits";
 import { useStepEdits } from "./station-steps";
 import { NextLabel } from "@/components/next-label";
+import { volWords } from "@/lib/kind-words";
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
@@ -27,8 +28,8 @@ const OFFLINE = "Check your connection, then try again.";
 type SaveState = "idle" | "waiting" | "saving" | "saved" | "failed";
 
 /**
- * A volunteer event's (or band contest's) job: its name here (right under "Shifts / Things to bring"), then "More options"
- * drawn further down the card, after its shifts or things to bring. Everything saves itself a moment
+ * A volunteer event's (or band contest's) job: its name here (right under "Shifts / Items to bring"), then "More options"
+ * drawn further down the card, after its shifts or items to bring. Everything saves itself a moment
  * after the last change; the bar pinned to the bottom says so, and holds Delete job and Add another job.
  */
 export function JobForm({
@@ -42,6 +43,7 @@ export function JobForm({
   ready,
   allReady,
   items,
+  vol = false,
   bands,
   openMore,
 }: {
@@ -66,6 +68,8 @@ export function JobForm({
   ready: boolean;
   allReady: boolean;
   items: boolean;
+  /** A volunteer event says "item to bring"; band contests and group events keep "thing to bring". */
+  vol?: boolean;
   /** A band contest: the job can be a stop on the bands' contest-day check-in path. */
   bands?: boolean;
   /** Open "More options" from the start (arrived from "Make it a stop"). */
@@ -173,7 +177,7 @@ export function JobForm({
     [],
   );
 
-  // Everything not saved on the job's page: this form, its things to bring, and shifts or things typed in but not added.
+  // Everything not saved on the job's page: this form, its items to bring, and shifts or things typed in but not added.
   const pending = usePendingCounts();
   const unsaved = pending.saving + pending.failed + pending.unadded > 0;
 
@@ -199,7 +203,7 @@ export function JobForm({
   }, []);
 
   // Any link to another page of the app while something isn't saved: save it first, then go.
-  // If it can't save, or a shift or thing to bring is typed in but not added, ask.
+  // If it can't save, or a shift or item to bring is typed in but not added, ask.
   const leaving = useRef(false);
   useEffect(() => {
     const guard = (e: MouseEvent) => {
@@ -222,7 +226,7 @@ export function JobForm({
             saved
               ? {
                   title: "Leave without adding it?",
-                  message: "You typed a shift or a thing to bring that isn't added yet.",
+                  message: `You typed a shift or ${volWords(vol).aBring} that isn't added yet.`,
                   confirmLabel: "Leave anyway",
                   cancelLabel: "Stay here",
                 }
@@ -240,7 +244,7 @@ export function JobForm({
     };
     document.addEventListener("click", guard, true);
     return () => document.removeEventListener("click", guard, true);
-  }, [router]);
+  }, [router, vol]);
 
   return (
     <ActionForm id={FORM} action={save$} className="space-y-3" resetOnSuccess={false} onEdit={changed}>
@@ -299,7 +303,7 @@ export function JobForm({
         </details>
       </InSlot>
       <InSlot id="signup-bar">
-        <JobBar save={save} why={why} pending={pending} retry={submit} remove={remove} links={links} signedUp={signedUp} ready={ready} allReady={allReady} items={items} bands={bands} />
+        <JobBar save={save} why={why} pending={pending} retry={submit} remove={remove} links={links} signedUp={signedUp} ready={ready} allReady={allReady} items={items} vol={vol} bands={bands} />
       </InSlot>
     </ActionForm>
   );
@@ -325,7 +329,7 @@ const SAVE_WORDS: Record<SaveState, string> = {
 
 /**
  * The job's bar, pinned to the bottom of the screen: whether everything on the job is saved, Delete job,
- * Add another job, and the next step. Until the job has a shift or a thing to bring, the next step is
+ * Add another job, and the next step. Until the job has a shift or an item to bring, the next step is
  * greyed out with a note saying why; once every job has one, publishing is the main button.
  */
 function JobBar({
@@ -339,6 +343,7 @@ function JobBar({
   ready,
   allReady,
   items,
+  vol,
   bands,
 }: {
   save: SaveState;
@@ -351,12 +356,13 @@ function JobBar({
   ready: boolean;
   allReady: boolean;
   items: boolean;
+  vol: boolean;
   /** A band contest publishes without volunteer jobs, so an empty job never holds back the next step. */
   bands?: boolean;
 }) {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // A thing to bring that just finished saving says "Saved" too, not just the job's own fields.
+  // An item to bring that just finished saving says "Saved" too, not just the job's own fields.
   const [itemSaved, setItemSaved] = useState(false);
   const [wasSaving, setWasSaving] = useState(pending.saving);
   if (pending.saving !== wasSaving) {
@@ -366,7 +372,8 @@ function JobBar({
   const button = "inline-flex min-h-11 items-center justify-center rounded-md px-4 text-sm font-semibold transition";
   const filled = `${button} bg-brand text-brand-foreground hover:bg-brand-hover`;
   const outline = `${button} border-[1.5px] border-brand bg-surface text-brand hover:bg-brand-soft`;
-  const needs = items ? "a thing to bring" : "a shift";
+  const thing = volWords(vol).thing;
+  const needs = items ? volWords(vol).aBring : "a shift";
   // The job's own form first, then the rest of the page's edits.
   const failedHere = save === "failed";
   const itemFailed = !failedHere && pending.failed > 0;
@@ -385,7 +392,7 @@ function JobBar({
             </span>
           ) : itemFailed ? (
             <span className="font-semibold text-danger">
-              Not saved. Give each thing to bring a name and a number, and check your connection.{" "}
+              Not saved. Give each {thing} to bring a name and a number, and check your connection.{" "}
               <button type="button" onClick={flushPending} className="underline underline-offset-2">
                 Try again
               </button>
@@ -413,7 +420,7 @@ function JobBar({
             onClick={async () => {
               const ok = await confirmDialog({
                 title: "Delete this job?",
-                message: "Its shifts and things to bring are deleted too.",
+                message: `Its shifts and ${thing}s to bring are deleted too.`,
                 confirmLabel: "Delete job",
                 danger: true,
               });

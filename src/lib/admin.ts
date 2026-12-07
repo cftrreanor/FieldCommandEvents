@@ -80,6 +80,9 @@ export type AdminLogRow = {
     code?: string;
     /** package_created, package_retired, package_restored: the package's name at the time. */
     name?: string;
+    /** signup_change_emails_gave_up: how many emails ran out of tries, and the event (its name is `name`). */
+    count?: number;
+    event_id?: string;
     /** campaign_changed: each changed field, from and to. */
     changes?: Record<string, { from: unknown; to: unknown }>;
     /** campaign_pdf_uploaded: the file's name. */
@@ -115,6 +118,10 @@ export function describeAdminLog(r: AdminLogRow, names?: Record<string, string>)
   if (r.action === "plan_changed") return `Plan: ${planWithEnd(fromObj)} → ${planWithEnd(toObj)}`;
   if (r.action === "invite_host") return `Invited ${r.details.email ?? "someone"} to host${invitationChoices(r, names)}`;
   if (r.action === "invitation_plan_changed") return `Changed ${r.details.email ?? "someone"}'s host invitation${invitationChoices(r, names) || ": nothing chosen"}`;
+  if (r.action === "signup_change_emails_gave_up") {
+    const n = r.details.count ?? 0;
+    return `Couldn't email ${n === 1 ? "1 person" : `${n} people`} about canceled sign-ups for ${r.details.name ?? "an event"} (3 tries each)`;
+  }
   if (r.action === "account_closed") return "Closed the account (deleted 90 days later)";
   if (r.action === "account_reopened") return "Reopened the account";
   if (r.action === "teacher_upgraded")
@@ -198,4 +205,9 @@ function campaignChanges(changes: unknown, names?: Record<string, string>): stri
     from === null || from === undefined || from === "" ? `${CAMPAIGN_FIELDS[k] ?? k} set to ${word(k, to)}` : `${CAMPAIGN_FIELDS[k] ?? k} ${word(k, from)} → ${word(k, to)}`,
   );
   return parts.length ? parts.join("; ") : "settings saved";
+}
+
+/** Who made a logged change: the admin, or the app's own daily job for what it logs itself. */
+export function adminLogBy(r: AdminLogRow) {
+  return r.admin?.full_name || r.admin?.email || (r.action === "signup_change_emails_gave_up" ? "The daily job" : "Unknown admin");
 }

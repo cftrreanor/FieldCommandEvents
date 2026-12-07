@@ -41,7 +41,7 @@ Reference files in this folder:
 - `people.md`: the six people every design is checked against.
 - `roles.md`: the briefs for the seven team roles and the consultant.
 - `standards.md`: accessibility, content, and flow checks, plus where each comes from.
-- `routing.md`: which roles review which kind of change (full panel or light check).
+- `routing.md`: which roles review which kind of change (the four sizes).
 - `report-template.md`: the report layout.
 
 Decisions are logged in `docs/design-decisions/` (see its README).
@@ -70,11 +70,16 @@ before starting, for example: "Light check: wording only. Content Manager + Mark
   decided: check one or two screenshots against the self-check in `docs/design-lessons.md`, and say
   in the PR that it was a quick fix and what you checked.
 - **Light check** is for small tweaks. It uses only the roles that row names.
-- **Built-page check** is for built pages: UX, UI, Content, and Engineer (plus the consultant for a
-  new feature), or a light check of what changed after a passing designer sign-off and tests.
-- **Full panel** is for mock-ups of new features, new flows, and new pages.
-- If you aren't sure, go one size up, not straight to the full panel.
-- A light check moves up to a full panel if any reviewer rates a finding 3 or higher, or if the
+- **Mock-up panel** is for mock-ups of new features, new flows, and new pages: UX, UI, Content,
+  Engineer, and the consultant.
+- **Built-page check** is for built pages: the Engineer and the consultant. UX, UI, or Content join
+  only for what people see that differs from the approved mock-ups.
+- **Full panel** (all seven roles plus the consultant) is only for a brand-new feature's kickoff.
+  Product Manager, Product Owner, and Marketing Manager otherwise join only for website pages and
+  pricing (owner, 2026-12-06: `docs/design-decisions/2026-12-06-panel-size.md`).
+- After every check, add a row to `docs/design-reviews/reviewer-tally.md` (see `routing.md`).
+- If you aren't sure, go one size up.
+- A light check moves up to a mock-up panel if any reviewer rates a finding 3 or higher, or if the
   change turns out to touch more than one page's flow.
 
 ## 2. Gather the material
@@ -124,9 +129,9 @@ Run each reviewer as its **own subagent, in parallel**, using the Agent tool. Gi
 - the material and the brief from step 2,
 - the report format for findings (below).
 
-**Never give a reviewer** `docs/design-lessons.md`, the chat history, our design rationale, earlier review findings, or
+**Never give a reviewer** `docs/design-lessons.md`, `docs/engineering-lessons.md`, the chat history, our design rationale, earlier review findings, or
 the other reviewers' output. A reviewer that knows why we chose something tends to agree with it.
-That is the whole point of this panel. Each brief's "Do not read" list names `docs/design-lessons.md`,
+That is the whole point of this panel. Each brief's "Do not read" list names `docs/design-lessons.md`, `docs/engineering-lessons.md`,
 `docs/design-reviews/*.md`, `docs/design-decisions/`, and earlier screenshot folders.
 
 **Keep it lean.** Each reviewer's prompt names only the files it needs. Routine checks (wording,
@@ -199,7 +204,9 @@ After the owner decides, open `docs/design-lessons.md`:
   `scripts/design-lint.mjs` when a computer can catch it.
 - A finding seen for the second time (in this review and an earlier one): add a new lesson, with
   the rule, why, and where it was seen.
-- Commit the lessons with the review report.
+- Do the same for the Engineer's findings in `docs/engineering-lessons.md` (rules E1 onward, with its own
+  self-check that the builder runs before handing back).
+- Update both files after every review, before reporting to the owner, and commit them with the review report.
 
 ## What this panel is not
 

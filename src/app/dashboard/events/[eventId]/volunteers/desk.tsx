@@ -380,7 +380,7 @@ function WalkUpForm({
 }) {
   const [others, setOthers] = useState<{ name: string; minor: boolean }[]>([]);
   const [minor, setMinor] = useState(false);
-  // Same as the signup page: say so as soon as someone under 18 is ticked.
+  // Same as the signup page: say so as soon as someone under 18 is checked.
   const blocked = adultsOnly && (minor || others.some((o) => o.minor));
   // Everyone in the group needs a spot; past that, the desk confirms adding anyway.
   const full = gaps < 1 + others.length;

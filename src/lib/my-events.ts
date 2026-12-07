@@ -3,6 +3,7 @@
  * docs/design-decisions/2026-12-06-my-events.md). Which section each event goes in, in what order, and the words a
  * folded section shows. Pure (no React, no database), so `npm test` covers it (my-events.test.ts).
  */
+import { words } from "./kind-words.ts";
 
 /** Coming up: events in the next 7 days, shown only when nothing is on today (decisions 13 and 17). */
 export const COMING_UP_DAYS = 7;
@@ -162,13 +163,15 @@ export type CopyInfo = { from: string; newDates: number };
  * The lines a draft's card shows, in order. A copy that still has last time's date shows only that (and where it was
  * duplicated from): no step line, which would say it's further along than it is (built check finding 3).
  */
-export function draftLines(step: DraftStepInfo | null, copy: CopyInfo | undefined) {
+export function draftLines(step: DraftStepInfo | null, copy: CopyInfo | undefined, eventType: string | null = null) {
   const oldDate = Boolean(copy?.newDates);
   return {
-    from: copy ? `Duplicated from ${copy.from}` : null,
+    // Volunteer events say "Copied"; other kinds keep "Duplicated" (owner row 46).
+    from: copy ? `${words(eventType).copy.Past} from ${copy.from}` : null,
     /** "◆ Still has last time's date": the one line that blocks publishing. */
     oldDate,
-    step: !oldDate && step ? { lead: `Step ${step.n} of ${step.of}:`, label: step.label } : null,
+    // "of" is 0 while the number of steps isn't known yet (a volunteer draft with nothing checked: "Step 1: Details").
+    step: !oldDate && step ? { lead: step.of ? `Step ${step.n} of ${step.of}:` : `Step ${step.n}:`, label: step.label } : null,
     /** The ◆ line: what the step is missing. */
     problem: !oldDate && step?.note ? problemLine(step.note) : null,
   };

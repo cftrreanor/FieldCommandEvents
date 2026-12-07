@@ -3,11 +3,12 @@ import { cache, type ReactNode } from "react";
 import { LineIcon } from "@/components/line-icon";
 import { requireUser } from "@/lib/auth";
 import { loadCopyPublishCheck, type CopyPublishCheck, type DuplicateSummary } from "@/lib/duplicate-event";
-import { addDays, firstName, listAnd, mapsAndDocuments, newDateSpotHref, newDateSpotLabel, offsetWords, places, plural, shortRange, type NewDateSpot } from "@/lib/duplicate-words";
+import { addDays, bringWords, copyWords, firstName, listAnd, mapsAndDocuments, newDateSpotHref, newDateSpotLabel, offsetWords, places, plural, shortRange, type NewDateSpot } from "@/lib/duplicate-words";
 import { loadAccountHost } from "@/lib/plan";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, utcToZonedDate, utcToZonedTime } from "@/lib/time";
 import { StartOverButton } from "./start-over";
+import { words } from "@/lib/kind-words";
 
 export type CopyFacts = {
   check: CopyPublishCheck;
@@ -21,8 +22,8 @@ export type CopyFacts = {
     timezone: string;
     starts_on: string;
     ends_on: string;
-    window_start: string;
-    window_end: string;
+    window_start: string | null;
+    window_end: string | null;
     payment_link: string | null;
     meals_offered: boolean | null;
     meal_price_cents: number | null;
@@ -55,8 +56,9 @@ export const loadCopyFacts = cache(async (eventId: string): Promise<CopyFacts | 
   ]);
   if (!copy || !event) return null;
   const tz = event.timezone || "America/Chicago";
-  const open = utcToZonedTime(event.window_start, tz).slice(0, 5);
-  const close = utcToZonedTime(event.window_end, tz).slice(0, 5);
+  // A volunteer draft saved before its times: no hours to compare with yet.
+  const open = event.window_start ? utcToZonedTime(event.window_start, tz).slice(0, 5) : "00:00";
+  const close = event.window_end ? utcToZonedTime(event.window_end, tz).slice(0, 5) : "24:00";
   const shiftsOutside = ((shifts ?? []) as { starts_at: string; ends_at: string }[]).filter(
     (s) => utcToZonedTime(s.starts_at, tz).slice(0, 5) < open || utcToZonedTime(s.ends_at, tz).slice(0, 5) > close,
   ).length;
@@ -101,9 +103,12 @@ export function NewDateList({
   spots,
   className = "",
   groupLabel,
+  kind = null,
 }: {
   base: string;
   spots: NewDateSpot[];
+  /** The event's kind, for its words (owner row 46). */
+  kind?: string | null;
   className?: string;
   /** The page each place is fixed on, as a heading over its places (Maps and documents has its own, with its link). */
   groupLabel?: (step: string) => { label: string; href: string };
@@ -112,9 +117,9 @@ export function NewDateList({
   const item = (s: NewDateSpot, i: number) => (
     <li key={`${s.step}-${s.what}-${s.station_id ?? s.job ?? ""}-${s.detail ?? i}`} className="[overflow-wrap:anywhere]">
       <Link href={newDateSpotHref(base, s)} className={LINK}>
-        {newDateSpotLabel(s)}
+        {newDateSpotLabel(s, kind)}
       </Link>
-      {s.what === "item" && s.job && s.job !== "Things to bring" ? <span className="text-muted"> · {s.job}</span> : null}
+      {s.what === "item" && s.job && !/^(items|things) to bring$/i.test(s.job) ? <span className="text-muted"> · {s.job}</span> : null}
       {s.count > 1 && <span className="text-muted"> · {places(s.count)}</span>}
     </li>
   );
@@ -150,6 +155,9 @@ export async function CopiedNote({ facts: f, place = "event" }: { facts: CopyFac
   const base = `/dashboard/events/${event.id}`;
   const contest = event.event_type === "band_contest" || event.event_type === "group_event";
   const regName = event.event_type === "group_event" ? "Registration" : "Band registration";
+  // Volunteer events use the new words; other kinds keep main's (owner row 46).
+  const cw = copyWords(event.event_type);
+  const emailsTab = words(event.event_type).emailsTab;
   const items: { href: string; link: string; where: string }[] = contest
     ? [
         { href: `${base}/bands`, link: "The fee in the information for directors", where: regName },
@@ -164,12 +172,12 @@ export async function CopiedNote({ facts: f, place = "event" }: { facts: CopyFac
           : []),
         { href: `${base}/edit`, link: "The description", where: "Details" },
         ...(f.files ? [{ href: `${base}/edit?section=files`, link: "Maps and documents", where: `${mapsAndDocuments(f.files)} came over` }] : []),
-        { href: `${base}/edit?section=emails`, link: "Where replies go, and who gets notified", where: "Email settings, not copied" },
+        { href: `${base}/edit?section=emails`, link: "Where replies go, and who gets notified", where: `${emailsTab}, not copied` },
       ]
     : [
         { href: `${base}/edit`, link: "The description", where: "Details" },
         ...(f.files ? [{ href: `${base}/edit?section=files`, link: "Maps and documents", where: `${mapsAndDocuments(f.files)} came over` }] : []),
-        { href: `${base}/edit?section=emails`, link: "Where replies go, and who gets notified", where: "Email settings, not copied" },
+        { href: `${base}/edit?section=emails`, link: "Where replies go, and who gets notified", where: `${emailsTab}, not copied` },
       ];
   // On Band registration, its own items say "below".
   const shown = place === "registration" ? items.map((i) => (i.href === `${base}/bands` ? { ...i, where: i.where === regName ? "below" : i.where } : i)) : items;
@@ -191,7 +199,7 @@ export async function CopiedNote({ facts: f, place = "event" }: { facts: CopyFac
       [
         summary.jobs ? plural(summary.jobs, "job", "jobs") : "",
         summary.shifts ? plural(summary.shifts, "shift", "shifts") : "",
-        summary.items ? plural(summary.items, "thing to bring", "things to bring") : "",
+        summary.items ? plural(summary.items, ...bringWords(event.event_type)) : "",
         summary.rooms ? plural(summary.rooms, "room", "rooms") : "",
         f.files ? mapsAndDocuments(f.files) : "",
       ].filter(Boolean),
@@ -205,8 +213,8 @@ export async function CopiedNote({ facts: f, place = "event" }: { facts: CopyFac
       : emailedBefore.length
         ? [`${listAnd(emailedBefore.map((p) => p.name))} ${emailedBefore.length === 1 ? "was" : "were"} emailed an invitation that has expired. Nobody is emailed now`]
         : [`It was never published, and nobody was emailed${held.length ? `, including the ${plural(held.length, "Coordinator", "Coordinators")}` : ""}`]),
-    `${check.source?.name ?? "The event you duplicated"} doesn't change`,
-    "You go back to Duplicate event, with the name and first day kept",
+    `${check.source?.name ?? `The event you ${cw.past}`} doesn't change`,
+    `You go back to ${cw.title}, with the name and first day kept`,
   ];
   const sourceLine = (
     <>
@@ -253,7 +261,7 @@ export async function CopiedNote({ facts: f, place = "event" }: { facts: CopyFac
                 </span>
                 <Link href={newDateSpotHref(base, s)} className={LINK}>
                   {s.unmarked ? "Change the old dates in " : "Add the new date in "}
-                  {lowerFirst(newDateSpotLabel({ ...s, unmarked: false }))}
+                  {lowerFirst(newDateSpotLabel({ ...s, unmarked: false }, event.event_type))}
                 </Link>
                 {s.count > 1 && <span className="font-normal text-muted"> · {places(s.count)}</span>}
               </li>
@@ -345,7 +353,15 @@ export function CopiedStepsLine({ facts: f, labels }: { facts: CopyFacts; labels
   if (!left.length) return null;
   return (
     <p className="mt-2 text-sm">
-      <span className="font-semibold">Copied: check it</span> · {listAnd(left)}
+      {f.event.event_type === "volunteer" ? (
+        <>
+          <span className="font-semibold">Copied: check</span> {listAnd(left)}
+        </>
+      ) : (
+        <>
+          <span className="font-semibold">Copied: check it</span> · {listAnd(left)}
+        </>
+      )}
     </p>
   );
 }

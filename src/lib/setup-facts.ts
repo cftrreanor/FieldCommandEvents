@@ -9,10 +9,11 @@ import { tooLongRooms, type Room } from "@/lib/rooms";
 import { isSponsorKind } from "@/lib/sponsors";
 import { loadEventSponsors } from "@/lib/sponsors-data";
 import { utcToZonedDate } from "@/lib/time";
-import { signupOpensLaterOn } from "@/lib/volunteer-signup";
+import { signupClock, signupOpensLaterOn } from "@/lib/volunteer-signup";
+import { loadAccountPlan } from "@/lib/plan";
 
 /**
- * Everything the setup checklist ticks from, read fresh for one event.
+ * Everything the setup checklist checks from, read fresh for one event.
  * Hosts only (null for anyone else), so the event page and every page
  * around it show the same checklist.
  */
@@ -22,7 +23,7 @@ export async function loadSetupFacts(eventId: string): Promise<SetupFacts | null
   const { data: event } = await supabase
     .from("events")
     .select(
-      "id, organization_id, status, event_type, volunteer_signup_open, volunteer_signup_opens_on, band_registration_open, performance_order_published, director_info, band_registration_deadline, band_registration_opens_on, classifications, finals_published, finalists_revealed, parent_registration_open, parent_registration_closes_at, venue_address, timezone, starts_on",
+      "id, organization_id, status, event_type, uses_shifts, uses_items, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at, band_registration_open, performance_order_published, director_info, band_registration_deadline, band_registration_opens_on, classifications, finals_published, finalists_revealed, parent_registration_open, parent_registration_closes_at, venue_address, timezone, starts_on, window_start, window_end",
     )
     .eq("id", eventId)
     .maybeSingle();
@@ -69,13 +70,18 @@ export async function loadSetupFacts(eventId: string): Promise<SetupFacts | null
   // Why the account's plan won't let this publish (packages: what's included, one at a time), or null.
   // For "one at a time", the event that's already published, to link to.
   const planBlock = event.status === "published" ? null : await publishBlock(supabase, eventId, type, event.organization_id);
+  const volunteerExtra = type === "volunteer" ? await loadVolunteerExtra(supabase, eventId, event.organization_id) : null;
   return {
     eventId,
     eventType: type,
     published: event.status === "published",
+    // A volunteer draft saves from a name and a date (2026-12-06); its times and place come before publishing.
+    detailsMissing: detailsMissing(event, type),
     stations: jobs.length,
     shifts,
     readyJobs: jobs.filter((j) => j.showing && j.ready).length,
+    shiftJobs: jobs.filter((j) => !j.items).length,
+    readyShiftJobs: jobs.filter((j) => !j.items && j.showing && j.ready).length,
     emptyJobs: jobs.filter((j) => j.showing && !j.ready).map(({ id, name, items }) => ({ id, name, items })),
     checkInStops,
     directorInvites,
@@ -85,6 +91,7 @@ export async function loadSetupFacts(eventId: string): Promise<SetupFacts | null
     volunteerSignupOpen: event.volunteer_signup_open,
     // Only a day still to come: one that's here already just means "open".
     volunteerSignupOpensOn: signupOpensLaterOn(event),
+    volunteerSignupOpensAt: signupClock(event.volunteer_signup_opens_at),
     timezone: event.timezone,
     bandRegistrationOpen: Boolean(event.band_registration_open),
     scheduleShared: Boolean(event.performance_order_published),
@@ -127,6 +134,9 @@ export async function loadSetupFacts(eventId: string): Promise<SetupFacts | null
       : null,
     conferencePlaceMissing: conferenceHere ? placeMissing(conference, event.venue_address, event.event_type) : null,
     planBlock,
+    volunteer: volunteerExtra,
+    // "What do you need help with?" (20270220000000): which volunteer steps the event has.
+    needs: type === "volunteer" ? { shifts: Boolean(event.uses_shifts), items: Boolean(event.uses_items) } : null,
     sponsors: sponsorData
       ? {
           on: sponsorData.enabled,
@@ -138,9 +148,28 @@ export async function loadSetupFacts(eventId: string): Promise<SetupFacts | null
   };
 }
 
+/** What Details still needs before publishing: the times, and a volunteer event's place ("Add the place and times"). */
+function detailsMissing(event: { window_start: string | null; window_end: string | null; venue_address: string | null }, type: string) {
+  const times = !event.window_start || !event.window_end;
+  const place = type === "volunteer" && !event.venue_address;
+  return times && place ? "Add the place and times" : times ? "Add the times" : place ? "Add the place" : null;
+}
+
+/** A volunteer event's optional steps: items to bring listed, jobs with a Coordinator, and whether the package has them. */
+async function loadVolunteerExtra(supabase: Awaited<ReturnType<typeof createClient>>, eventId: string, orgId: string): Promise<SetupFacts["volunteer"]> {
+  const [{ count: things }, { data: leads }, { data: invites }, plan] = await Promise.all([
+    supabase.from("station_items").select("id", { count: "exact", head: true }).eq("event_id", eventId),
+    supabase.from("station_leads").select("station_id").eq("event_id", eventId),
+    supabase.from("invitations").select("station_id, extra_station_ids").eq("event_id", eventId).eq("role", "section_lead").is("accepted_at", null).not("station_id", "is", null),
+    loadAccountPlan(supabase, orgId),
+  ]);
+  const jobs = new Set([...(leads ?? []).map((l) => l.station_id as string), ...(invites ?? []).flatMap((i) => [i.station_id as string, ...((i.extra_station_ids as string[]) ?? [])])]);
+  return { things: things ?? 0, coordinated: jobs.size, coordsOff: plan ? !plan.event_staff : false };
+}
+
 /**
  * Each job (station): whether volunteers can see it, and whether it has a shift
- * or a thing to bring yet (what it needs before it's worth showing).
+ * or an item to bring yet (what it needs before it's worth showing).
  */
 async function loadJobs(supabase: Awaited<ReturnType<typeof createClient>>, eventId: string) {
   const [{ data: stations }, { data: shifts }, { data: items }] = await Promise.all([

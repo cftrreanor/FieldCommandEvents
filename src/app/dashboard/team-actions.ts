@@ -465,7 +465,7 @@ async function tellHostsSomeoneLeft(
 }
 
 /**
- * Email someone that they were removed, when the remover ticked "Let them know by email".
+ * Email someone that they were removed, when the remover checked "Let them know by email".
  * Returns the address it went to, or null.
  */
 async function tellRemoved(formData: FormData, removedId: string, orgId: string | null, roles: string[]): Promise<string | null> {

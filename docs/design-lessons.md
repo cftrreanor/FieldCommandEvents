@@ -23,7 +23,8 @@ per page and shown from that one result. Don't repeat the same fact in three pla
 - **Seen in:** event setup (four different step counts), My events (three names for what ended),
   volunteer jobs v1 (totals: "2 of 8" vs "2 of 20"), band contest v2 ("0 bands" next to
   "12 registered", 8 of 8 reviewers), band PR3 ("2 already invited" in one card, "1 of 3 invited"
-  in the next: both true, counted differently, 4 of 4 reviewers).
+  in the next: both true, counted differently, 4 of 4 reviewers), My team mock-ups 2026-12-06 ("Free includes 2" next to
+  "get down to 1 by removing 5" with no reason given, 5 of 5; an expired invitation counted in the total).
 - **Same word, same count:** if two cards say "invited", they count the same people. Define the
   count once, in one helper, and say what it is ("invited who haven't registered").
 - **Mock-ups too:** sample data follows one timeline. Check every number against every other screen.
@@ -62,6 +63,9 @@ itself, not only the bar. Save one field at a time, so two co-hosts don't undo e
   box, never while they type. Nothing typed is added or saved on leaving the box: it waits for Add,
   and leaving the page asks.
 - **Build with:** `src/components/pending-edits.ts` (`setPending`, `useLeaveGuard`).
+- **Again in:** volunteer setup built, part 2 (2026-12-07): a note, list name, or rename was thrown away by Next while
+  the bar said "Saved" (consultant, severity 3). **Sharper rule:** every open box (a note, a rename, a new list) counts
+  as unsaved. The bar says what's waiting ("Note not saved"), and Next saves it before moving on.
 
 ## L4. The screen's rules are the database's rules
 Anything the page says can't happen ("publishing needs a deadline", "can't delete a job with
@@ -94,6 +98,9 @@ a word for two things on one screen.
 - **Also seen in:** band PR 1 built ("Publish and open registration" next to a checklist step
   "Open band registration"; "emailed when you publish" meaning the *schedule*). When one button
   does two things, no other step may offer either one again, and "publish" always names its object.
+- **Again in:** volunteer needs re-check, 2026-12-07 (the item cancel email said "closed item sign-up" while the
+  drawer's "Close item sign-up instead" meant everyone keeps their sign-up; a leftover "people" next to
+  "Volunteers"). "Close" means sign-ups stay; a cancel email says "stopped taking".
 - **Again in:** My team mock-ups ("Cancel" for a window and for an invitation) and built ("hosts"
   meaning both the Account Host plus co-hosts and something separate; messages pointing to a
   "Pending" list that only another page has; two names for where Coordinators are added).
@@ -113,6 +120,10 @@ a word for two things on one screen.
 - **Again in:** My events mock-ups, 2026-12-06 (no connection was "No signal" on the new page and "No connection"
   in the app's auto-refresh line; 4 of 8 on the offline card). The owner chose "Offline" everywhere (decision 20).
   **Sharper rule:** a state the app already names (offline, loading, closed) uses that name; grep before writing a new one.
+- **Again in:** volunteer setup built, part 2 ("They see who signs up" read as the volunteers, not the Coordinator) and
+  the needs-question light check ("Hide items" and "Hide who" in one drawer; "item sign-up" for both a person's pick
+  and the page being open). **Check:** in each drawer or card, read every verb and noun once more for a second meaning.
+
 ## L6. Dark mode: muted text is white
 In dark mode `--muted` is pure white, so anything that relies on grey looks live or filled in.
 - Greyed-out controls use `text-disabled` and a dashed border, plus a reason in words.
@@ -144,7 +155,10 @@ and add a word like "Ended". Only disabled controls fade, and they say why.
 Every claim on a screen, in an email, or on the website must be true in the code today: "one
 tap", "directions", "in one step", "the order is filled in", "add a plan", "last year's contest".
 - **Why:** a broken promise costs more trust than a modest one earns.
-- **Seen in:** setup redesign v1 (plan words), My events ("free" claim), band contest v1 and v2.
+- **Seen in:** setup redesign v1 (plan words), My events ("free" claim), band contest v1 and v2, My team mock-ups
+  2026-12-06 ("ask Dana to invite you again" and "Invite again" false on Free; Invite offering roles the database refuses); volunteer setup
+  mock-ups 2026-12-06: "Nobody is emailed" while new Coordinators are emailed at once, 4 of 5; "Changes kept here" with no
+  offline queue; a draft with no date that the database can't store, Engineer severity 4).
 - **Check:** for each promise, find the code that keeps it.
 - **Again in:** positioning pages, 2026-11-10 (website said "up to four others" when the product allows six; "leads
   see contact details only on event day" when Volunteer Leads always do; "children's names stay with your team"
@@ -183,6 +197,13 @@ the one missing thing and gives one button to fix it.
   about a bigger team" was a bare email link that does nothing without a mail app).
   **Sharper rule:** a button that can't be offered leaves its reason in its place ("Free a team
   spot to invite again"). An email link always shows the address as text beside it.
+- **Again in:** volunteer setup built, part 2 (published Items to bring had no back link, no step bar, and no button)
+  and the needs-question light check ("Close item sign-up instead" had no visible closed state and no way to reopen).
+  **Sharper rule:** every state someone can enter, including after publishing and after choosing to close something,
+  shows that state and a way out and back ("← <event name>", "Reopen item sign-up").
+- **Again in:** volunteer needs built (a closed items-only sign-up page offered "See the shifts"; the Coordinators page
+  of an items-only event had no step bar or way on). **Check:** a part that's unchecked never appears by name on any
+  page.
 
 ## L11. Show who gets emailed before anything is sent
 Before an email goes out, the sender can see and untick every recipient. Mark people already
@@ -193,6 +214,10 @@ breaks the link in an earlier email.
   directors hidden in a scrolling box; the question didn't name them; reminders to failed addresses).
 - **Sharper rule:** no list of recipients scrolls inside its own box, and the question before
   sending names them. Claim each email before sending, so two senders never double up.
+- **Again in:** volunteer needs re-check, 2026-12-07 (the confirm named two people with no email, then the
+  message after confirming dropped their names, and their sign-ups were gone; 2 of 2 reviewers, severity 3).
+  **Sharper rule:** anyone the app can't email stays named, with their phone if there is one, in the message
+  that stays until dismissed. The person must never have to remember a name from a drawer that closed.
 
 ## L12. Phone basics
 Buttons and links people tap are 44 px tall with 14 px words. **Checked automatically**
@@ -203,6 +228,9 @@ sideways scrolling; long words and links wrap cleanly; tab rows don't wrap into 
   items or their status. A screen with many items (jobs, stations, shifts, volunteers) gets, on
   phones, an overview list that shows every item's status, with a "Needs work" filter (and a total
   where it helps, like "31 of 52 spots filled"). See docs/design-decisions/2026-12-06-mobile-standards.md.
+  A long page of people or events puts what needs someone at the top ("Needs you · 2", shown only when something
+  waits); a folded card says "· 1 needs you". Seen again in My team mock-ups 2026-12-06 (an expired invitation and an
+  empty job about 2,400 px down, 3 of 5).
 
 ## L13. One main action; keep destructive actions apart
 One filled button per view. Delete and close sit away from it, in red, with a confirmation that
@@ -214,6 +242,15 @@ says what happens to the people involved (and offers the way back, like "You can
   confirm window per page (question as title, bullets, an outlined way out that names what you
   keep, red for anything that takes access away), passed `danger` explicitly, never guessed from
   the words.
+- **Again in:** the needs-question mock-ups (Publish blocked had a filled button in the card and an outlined one in the
+  bar; an empty Items step had no filled button at all) and part 2 built. **Sharper rule:** the one filled button lives
+  in the pinned bar; a card may explain, but never holds a second copy of the main action.
+- **Again in:** volunteer needs built (the sign-up page's "Review and confirm" turned gray like a switched-off button
+  while the form still had empty boxes). **Sharper rule:** a page's one main button keeps its fill (`data-solid`) and
+  says what's missing when tapped early; the gray "not ready" fill is for secondary submits only.
+- **Again in:** volunteer needs built (2026-12-07): the sign-up page's "Review and confirm" was gray like the button
+  beside it; the can't-publish bar's filled button opened another event; no filled button while a note was open.
+  **Check:** on each screen, name the one filled button and say what it fixes; if it leaves the page, it's wrong.
 
 ## L14. Line icons, not emoji
 Use `LineIcon` and `IconTile` (src/components/line-icon.tsx). **Checked automatically** (emoji).
@@ -226,6 +263,9 @@ style each.
 - **Again in:** Meetings as built (tabs and a Save button, while volunteer and band setup use steps
   that save themselves). **Sharper rule:** every event type sets up with the same stepped shell; a type
   that hasn't moved to it yet is listed as a known gap, not left to be found in review.
+- **Again in:** volunteer needs built (Event settings and the setup Details step edit the same event with different
+  words, "Lasts" against "Runs" and "Venue" against "Place", and different controls). **Sharper rule:** one field has
+  one label and one control wherever it's edited.
 
 ## L16. Say who can see personal details
 Wherever a phone number, email, or child's details are entered or shown, say in one line who
@@ -327,6 +367,10 @@ pointing to it. One problem shows one error, next to its field. A success banner
   card (5 of 8), then three times with a green "Duplicated" banner on top (consultant, UI); a past date showing the
   field's and the form's errors (7 of 8).
 - **Check:** on each screen, every list item and every error appears once; nothing green sits above an amber blocker.
+- **Again in:** volunteer setup built, part 2 ("You can publish now" in the box and the bar) and the needs-question
+  mock-ups (the same "Needs work" status under the step bar, in the bar, and in the card; publish bullets repeated
+  behind an ⓘ that was already open). **Check:** each status sentence appears once per screen.
+- **Again in:** volunteer needs built ("Copied: check …" at the top, in a card, and as four lines in the bar).
 
 ## L30. Every marker or blocker leads to a box someone can edit
 Anything that blocks publishing, or asks someone to fill something in, links to a visible, editable box with the thing
@@ -390,6 +434,38 @@ or amber. Offer accounts get the offer's words, never the pilot's, on banners an
   severity 3; pilot banners and "Pilot (free)" on TMEA accounts).
 - **Check:** move an account's free-through date into the past and read the dashboard, Account page, and admin row.
 
+## L37. Phones get the short version: act-on text shows, explanations sit behind an ⓘ
+Sort every line of explaining text three ways before drawing it:
+1. **Must act on:** stays visible, at most two lines, answer first. Anything more opens in place under a link such as
+   "What you can do".
+2. **Read once:** what a role can do, what a license is, who sees these details, and similar. These go behind an ⓘ
+   button that opens the text right below it on tap. No hover bubbles or floating popovers. The ⓘ is a real button
+   with a name ("About hosts") and a 44 × 44 px target.
+3. **Repeats:** cut. Say a thing once, where it's acted on; a warning about an action goes in that action's confirm.
+
+Budget: no paragraph of explaining text over two lines on a 390 px screen, and a section heading carries at most one
+line under it. Every fact and rule still exists, just one tap away. Count lines before and after in the spec.
+- **Seen in:** My team round 1, 2026-12-06 (the owner: "there is a lot of text explaining things"). Round 2 cut the
+  over-the-limit screen from 34 lines of explaining text to 6 and moved its main action into the top half.
+
+## L38. A count uses one unit, and totals say "spots"
+A card's headline and its tiles count the same kind of thing. Totals of places to fill are "spots" ("17 of 25 spots
+filled"); a count of kinds of thing says so in its own line ("4 items still need someone").
+- **Why:** "9 items · 3 still needed" beside "14 of 22 signed up" reads as nine things, then three, then fourteen.
+- **Seen in:** the needs-question mock-ups (Items card mixed items and amounts; Content, UI, consultant) and the light
+  check ("17 of 25 signed up to bring" read as 17 of 25 people; consultant).
+- **Check:** every number on a card can be read aloud with the same noun after it.
+
+## L39. Links show the site once and never break mid-word
+A link in a note or instruction shows a short label and the site name once ("Recipe (allrecipes.com)"), breaks only
+after "/" or ".", keeps a closing ")" that belongs to the address, and tells screen readers ", opens in a new tab".
+- **Seen in:** volunteer setup built, part 2 ("allrecipes.com/recip e/…", the site read twice, no new-tab warning;
+  consultant, Content) and the needs-question mock-ups (the same break and a stray period after the link; UI,
+  consultant).
+- **Build with:** `src/lib/linkify.ts` and `src/components/linkified.tsx`. Never format links by hand.
+- **Again in:** volunteer needs built ("allrecipes.com (allrecipes.com)"). **Sharper rule:** leave out "(site)" when
+  the link text already is the site.
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails
@@ -399,17 +475,18 @@ before the panel sees it.
 - [ ] **L2** Empty, first-time, failed, already-done, closed, and blocked states exist
 - [ ] **L3** Saving shows its states; nothing typed can be lost by leaving
 - [ ] **L4** Every "can't" on screen has a database rule and a security test (or is planned)
-- [ ] **L5** No word means two things; no thing has two names
+- [ ] **L5** No word means two things; no thing has two names (in emails too: "closed" never means canceled)
 - [ ] **L6** Dark mode: greyed-out looks greyed out, empty looks empty, red buttons readable
 - [ ] **L7** Nothing faded that still works
 - [ ] **L8** Every promise is true in the code
 - [ ] **L9** Amber only for what's due or blocking
 - [ ] **L10** No link to an empty page; every blocker names its fix
 - [ ] **L31** Every dated promise switches on its date on every page
+- [ ] **L37** Act-on text at most two lines; read-once text behind an ⓘ that opens in place; no repeats; line counts in the spec
 - [ ] **L34** Live numbers say when they were read; every total is counted in the database
 - [ ] **L33** Unavailable choices stay focusable with the reason outside; Back names where it goes
 - [ ] **L32** Every cheaper option says what it covers and keeps yearly and one-time apart
-- [ ] **L11** Recipients visible before sending; re-sends keep old links working
+- [ ] **L11** Recipients visible before sending; re-sends keep old links working; people who can't be emailed stay named after the confirm
 - [ ] **L12** 44 px targets, status in words on phones, no sideways scroll; nothing (items or status) hidden in a sideways row; many items get a phone overview list with a "Needs work" filter
 - [ ] **L13** One filled button; destructive actions apart and confirmed
 - [ ] **L14** No emoji
@@ -428,6 +505,8 @@ before the panel sees it.
 - [ ] **L35** Focus ring solid and offset everywhere; a refused form's problem list is at the top and takes focus
 - [ ] **L36** After anything ends, the account sees the package it's on now, once, calmly, in the offer's own words
 - [ ] **L25** Every screenshot matches its words, is seen as its people see it, and is cropped on white space
+- [ ] **L38** Every number on a card has the same noun after it; totals say "spots"
+- [ ] **L39** Links use the shared helper: short label, site once, no mid-word break, new-tab warning
 - [ ] `npm run lint` passes (includes the automatic checks)
 
 ## L22. Nothing is red until someone has had a go

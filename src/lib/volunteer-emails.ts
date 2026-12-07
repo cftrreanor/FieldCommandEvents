@@ -1,6 +1,6 @@
 import "server-only";
 import { brand } from "@/lib/brand";
-import { emailLayout, pause, sendEmail, type CalendarInvite } from "@/lib/email";
+import { emailLayout, pause, sendEmail, withLinks, type CalendarInvite } from "@/lib/email";
 import { buildIcs, googleCalendarUrl, type IcsEvent } from "@/lib/ics";
 import { firstNames } from "@/lib/group-signup";
 import { formatPhone } from "@/lib/phone";
@@ -110,9 +110,14 @@ function shiftRow(e: CalendarEntry, tz: string, origin: string, multiDay: boolea
 }
 
 /** Something they signed up to bring (no time, so no calendar invite). */
-export type ItemLine = { name: string; station: string; note: string | null };
+export type ItemLine = { name: string; station: string; note: string | null; /** The organizer's note on the thing (links tappable in the HTML mail). */ hostNote?: string | null };
 
-const itemRow = (it: ItemLine) => ({ title: `Bringing: ${it.name}`, detail: [it.station, it.note].filter(Boolean).join(" · ") });
+const itemRow = (it: ItemLine) => ({
+  title: `Bringing: ${it.name}`,
+  detail: [it.station, it.note].filter(Boolean).join(" · "),
+  // The organizer's note can hold a link (owner row 12); the volunteer's own note never becomes one.
+  hostNote: it.hostNote ?? null,
+});
 
 /**
  * Someone the booker signed up, with their shifts ("Concessions: 6:00 PM – 8:00 PM CDT"). `emailed`: they gave an email
@@ -182,7 +187,8 @@ async function sendItemsConfirmation(items: ItemLine[], person: SignupPerson, or
       : { button: { label: onlyOthers ? "Change or cancel their shifts" : "View or cancel my sign-ups", url: link } }),
     footer: onlyOthers
       ? `You're receiving this because you signed up ${who} to volunteer through ${brand.name}. This link is just for you; anyone you forward it to can change and cancel these shifts.`
-      : `You're receiving this because you signed up to volunteer through ${brand.name}. This link is just for you; anyone you forward it to can view and cancel your sign-ups.`,
+      : // Someone who only picked items (spec 2026-12-07, screen 12): they didn't sign up to volunteer for a shift.
+        `You're receiving this because you signed up to bring an item through ${brand.name}. Keep this link private. Anyone who has it can change your sign-ups.`,
   });
   return sendEmail({
     to: person.email,
@@ -203,7 +209,7 @@ export async function sendItemsReminder(items: ItemLine[], person: SignupPerson,
     ],
     rows: items.map(itemRow),
     button: { label: "View or cancel my sign-ups", url: manageUrl(origin, { access_token: person.accessToken }) },
-    footer: `You're receiving this because you signed up to volunteer through ${brand.name}.`,
+    footer: `You're receiving this because you signed up to bring an item through ${brand.name}.`,
   });
   return sendEmail({ to: person.email, eventId: person.eventId, subject: `Tomorrow: what you're bringing to ${person.eventName}`, html, text });
 }
@@ -385,7 +391,7 @@ export async function sendShiftReminder(entries: CalendarEntry[], tz: string, or
           `Also tomorrow: ${firstNames(theirNames)}'s ${theirs.length === 1 ? "shift" : "shifts"}, listed below. You can change or cancel ${theirs.length === 1 ? "it" : "them"} with the button below too.`,
         ]
       : []),
-    ...everyone.filter((e) => e.instructions).map((e) => `${e.station_name}: ${e.instructions}`),
+    ...everyone.filter((e) => e.instructions).map((e) => withLinks(`${e.station_name}: ${e.instructions}`)),
     ...(leads.length ? [`Questions on the day? ${theirs.length ? "The" : "Your"} ${leads.length === 1 ? "lead is" : "leads are"} ${leads.join(" and ")}.`] : []),
   ];
   const custom = customWords("volunteer_reminder", await loadSystemEmail("volunteer_reminder"), volunteerVars(first));
@@ -433,7 +439,7 @@ export async function sendContactReminder(
     heading: `See you tomorrow at ${first.event_name}`,
     paragraphs: [
       `Hi ${contact.name.split(" ")[0]}, a reminder that ${who} ${names.length === 1 ? "is" : "are"} volunteering tomorrow${first.venue_name ? ` at ${first.venue_name}` : ""}. Here ${entries.length === 1 ? "is the shift" : "are the shifts"}.`,
-      ...entries.filter((e) => e.instructions).map((e) => `${e.station_name}: ${e.instructions}`),
+      ...entries.filter((e) => e.instructions).map((e) => withLinks(`${e.station_name}: ${e.instructions}`)),
       ...(leads.length ? [`Questions on the day? The ${leads.length === 1 ? "lead is" : "leads are"} ${leads.join(" and ")}.`] : []),
       "Can't make it anymore? Please cancel below so someone else can take the spot.",
     ],

@@ -20,6 +20,7 @@ import { CALM_NOTE, CO_HOST_POWERS } from "@/lib/team-words";
 import { TimeField } from "@/components/time-field";
 import { NewDateNote, useNewDatePlace, useNewDatePlaces } from "@/components/new-date-note";
 import { blankOldDates } from "@/lib/old-dates";
+import { volWords } from "@/lib/kind-words";
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
@@ -412,7 +413,7 @@ export function GenerateShiftsForm({
         >
           <NumberInput name="capacity" placeholder="e.g. 4" required onChange={(e) => setCapacity(Number(e.target.value) || 0)} />
         </Field>
-        {/* Off unless asked for; once ticked, how much (15 minutes to start). */}
+        {/* Off unless asked for; once checked, how much (15 minutes to start). */}
         <div className="col-span-2 space-y-2">
           <label className="flex min-h-11 items-center gap-3 text-sm">
             <input
@@ -665,7 +666,7 @@ export function BuildShifts({
 }
 
 /** "1. Create stations": a sign-up's name. Its leads are picked on its row; the rest comes in step 2. */
-/** A station signs people up for times (shifts) or for things to bring (items). */
+/** A station signs people up for times (shifts) or for items to bring (items). */
 const SIGNUP_KINDS = [
   { value: "shifts", label: "Time slots", hint: "People sign up for a time, like setting up from 5 to 6 PM" },
   { value: "items", label: "Items to bring", hint: "People sign up to bring something, like desserts or drinks" },
@@ -680,12 +681,15 @@ function SignupKindPicker({
   disabled = false,
   note,
   job = false,
+  vol = false,
 }: {
   value: SignupKind;
   onChange: (kind: SignupKind) => void;
   disabled?: boolean;
   note: string;
   job?: boolean;
+  /** A volunteer event says "Items to bring"; band contests and group events keep "Things to bring". */
+  vol?: boolean;
 }) {
   return (
     <fieldset disabled={disabled}>
@@ -705,7 +709,7 @@ function SignupKindPicker({
               className="mt-1 h-4 w-4 shrink-0 accent-[var(--brand)]"
             />
             <span>
-              <span className="block text-sm font-semibold">{job ? (k.value === "shifts" ? "Shifts" : "Things to bring") : k.label}</span>
+              <span className="block text-sm font-semibold">{job ? (k.value === "shifts" ? "Shifts" : volWords(vol).BringList) : k.label}</span>
               <span className="block text-sm text-muted">{k.hint}</span>
             </span>
           </label>
@@ -723,12 +727,15 @@ export function NewStationForm({
   action,
   openTab = false,
   job = false,
+  vol = false,
 }: {
   action: Action;
   /** Go to the new sign-up's tab once it's added. */
   openTab?: boolean;
   /** A volunteer event's job (see StationForm). */
   job?: boolean;
+  /** A volunteer event (its words: items to bring). */
+  vol?: boolean;
 }) {
   const [kind, setKind] = useState<SignupKind>("shifts");
   const picker = (
@@ -736,7 +743,8 @@ export function NewStationForm({
       value={kind}
       onChange={setKind}
       job={job}
-      note={job ? "You can change this later, until you add shifts or things to bring." : "You can change this later, until you add time slots or items."}
+      vol={vol}
+      note={job ? `You can change this later, until you add shifts or ${volWords(vol).bringMany}.` : "You can change this later, until you add time slots or items."}
     />
   );
   return (
@@ -811,7 +819,7 @@ export function ItemsEditor({
   );
 }
 
-/** On a phone, a job's thing to bring stacks: its name across the row, then "Needed", how many, and Delete. */
+/** On a phone, a job's item to bring stacks: its name across the row, then "Needed", how many, and Delete. */
 const itemPhone = "grid-cols-[auto_5rem_minmax(0,1fr)]";
 function NeededLabel() {
   return (
@@ -824,7 +832,7 @@ function NeededLabel() {
 /** The things-to-bring columns: item, needed, (signed up,) and its buttons. */
 const itemCols = (autosave: boolean) => (autosave ? "sm:grid-cols-[minmax(0,1fr)_7rem_6rem]" : "sm:grid-cols-[minmax(0,1fr)_7rem_6rem_9rem]");
 
-/** One thing to bring: its name and how many, saved with its Save button, or by itself a moment after a change. */
+/** One item to bring: its name and how many, saved with its Save button, or by itself a moment after a change. */
 function ItemRow({ item: it, autosave }: { item: EditableItem; autosave: boolean }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // A copied item's name too long to mark (100 characters): this one, if its name still holds a date.
@@ -1223,8 +1231,8 @@ export function ActionButton({
 }: {
   action: Action;
   children: React.ReactNode;
-  /** "go" (green) and "stop" (red outline) for switching something on or off; "quiet-stop" is red text. */
-  variant?: "primary" | "secondary" | "go" | "stop" | "quiet-stop";
+  /** "go" (green) and "stop" (red outline) for switching something on or off; "quiet-stop" is red text; "link" is quiet. */
+  variant?: "primary" | "secondary" | "go" | "stop" | "quiet-stop" | "link";
   confirmMessage?: string;
   /** The confirm window's button, naming what happens ("Close registration"). */
   confirmLabel?: string;

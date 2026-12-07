@@ -1,0 +1,17 @@
+# Reviewer tally
+
+After every check, one row: for each reviewer, the number of findings rated 2 or higher that only they raised (and in
+brackets, all findings rated 2 or higher they raised). A role with 0 new in three checks in a row is proposed to the
+owner for dropping from that kind of check (owner, 2026-12-06: `docs/design-decisions/2026-12-06-panel-size.md`).
+
+| Date | Check | UX | UI | Content | Engineer | Consultant | Others |
+|------|-------|----|----|---------|----------|------------|--------|
+| 2026-12-06 | My team mock-up panel | 1 (5) | 0 (4) | 3 (8) | 6 (9) | 2 (9) | — |
+| 2026-12-06 | My team light check (round 3) | 1 (6) | — | 1 (5) | 8 (13) | 2 (9) | — |
+| 2026-12-06 | Volunteer setup mock-up panel | 2 (9) | 3 (9) | 4 (11) | 6 (8) | 2 (12) | — |
+| 2026-12-06 | Volunteer setup built-page check, part 1 | 1 (5) | — | — | 5 (5) | 3 (8) | — |
+| 2026-12-07 | Volunteer setup built-page check, part 2 and fixes | 2 (6) | — | 3 (5) | 7 (7) | 4 (7) | — |
+| 2026-12-07 | Volunteer needs question mock-up panel | 3 (7) | 4 (7) | 1 (4) | 7 (9) | 4 (8) | — |
+| 2026-12-07 | Volunteer needs question light check (round 2) | — | — | 2 (2) | 7 (9) | 3 (4) | — |
+| 2026-12-07 | Volunteer needs built-page check (with part 2 fixes) | 1 (7) | — | 6 (11) | 4 (4) | 2 (7) | — |
+| 2026-12-07 | Volunteer needs re-check (after built-check fixes) | — | — | — | 2 (3) | 2 (3) | — |

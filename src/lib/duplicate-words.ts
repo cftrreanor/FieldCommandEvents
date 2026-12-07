@@ -3,6 +3,7 @@
 // so the browser can use it too.
 
 import { formatDate, utcToZonedDate } from "@/lib/time";
+import { words } from "@/lib/kind-words";
 
 /** The kinds of event with jobs, the ones that can be duplicated. */
 export const DUPLICABLE = ["volunteer", "fair", "band_contest", "group_event"] as const;
@@ -158,7 +159,7 @@ export function newDateStepLabel(step: string, kind: string | null | undefined) 
  * What the place is, in plain words: "The description", "A Litter pickup shift (10:30 AM)", "An item in Things to
  * bring", "Map name: Park map [new date]", "Trail crew's instructions".
  */
-export function newDateSpotLabel(s: NewDateSpot) {
+export function newDateSpotLabel(s: NewDateSpot, kind: string | null = null) {
   const job = s.job ?? "a job";
   const label = (() => {
     switch (s.what) {
@@ -189,7 +190,7 @@ export function newDateSpotLabel(s: NewDateSpot) {
       case "shift":
         return `A ${job} shift${s.detail ? ` (${s.detail})` : ""}`;
       case "item":
-        return "An item in Things to bring";
+        return `An item in ${words(kind).BringList}`;
       default:
         return `${job}'s instructions`;
     }
@@ -249,8 +250,17 @@ export function comesOverParts(kind: string | null | undefined, c: DuplicateCoun
     c.rooms ? plural(c.rooms, "room", "rooms") : "",
     c.jobs ? plural(c.jobs, "job", "jobs") : "",
     c.shifts ? plural(c.shifts, "shift", "shifts") : "",
-    c.items ? plural(c.items, "thing to bring", "things to bring") : "",
+    c.items ? plural(c.items, ...bringWords(kind)) : "",
     c.files ? mapsAndDocuments(c.files) : "",
     c.coordinators ? coordinatorWords(c.coordinators, c.invited) : "",
   ].filter(Boolean);
 }
+
+/** "Copy" or "Duplicate" by kind of event (owner, 2026-12-07; owner row 46): from words(kind). */
+export const copyWords = (eventType: string | null | undefined) => words(eventType).copy;
+
+/** "check" for volunteer events, "tick" for the kinds still on main's words: from words(kind). */
+export const tickWord = (eventType: string | null | undefined) => words(eventType).tick;
+
+/** "item to bring" for volunteer events, "thing to bring" for other kinds: from words(kind). */
+export const bringWords = (eventType: string | null | undefined): [string, string] => [words(eventType).bringOne, words(eventType).bringMany];

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Card, Field, Select } from "@/components/ui";
-import { duplicateHref } from "@/lib/duplicate-words";
+import { copyWords, duplicateHref } from "@/lib/duplicate-words";
 
 export type PastEvent = {
   id: string;
@@ -23,7 +23,9 @@ export type PastEvent = {
  * away behind "Or fill in the details yourself" (kept as typed). Picking alone changes nothing. Shown only when
  * there's an event to start from.
  */
-export function StartFromEvent({ events, kindWords, children }: { events: PastEvent[]; kindWords: string; children: ReactNode }) {
+export function StartFromEvent({ events, kindWords, eventType, children }: { events: PastEvent[]; kindWords: string; eventType: string; children: ReactNode }) {
+  // Volunteer events say "Copy"; other kinds keep "Duplicate" (owner row 46).
+  const cw = copyWords(eventType);
   const [picked, setPicked] = useState("");
   const [showForm, setShowForm] = useState(false);
   const choice = events.find((e) => e.id === picked) ?? null;
@@ -31,9 +33,9 @@ export function StartFromEvent({ events, kindWords, children }: { events: PastEv
     <>
       <Card className="mt-6">
         <h2 className="text-lg font-semibold">Start from one of your events</h2>
-        <p className="mt-1 text-sm text-muted">Duplicate {kindWords} you&apos;ve run, on new dates. Or fill in the details below to start fresh.</p>
+        <p className="mt-1 text-sm text-muted">{cw.Verb} {kindWords} you&apos;ve run, on new dates. Or fill in the details below to start fresh.</p>
         <div className="mt-4 space-y-3">
-          <Field label="Event to duplicate">
+          <Field label={cw.toCopy}>
             <Select value={picked} onChange={(e) => setPicked(e.target.value)}>
               <option value="">Start fresh</option>
               {events.map((e) => (
@@ -59,7 +61,7 @@ export function StartFromEvent({ events, kindWords, children }: { events: PastEv
                   href={duplicateHref(choice.id, "new")}
                   className="inline-flex min-h-11 items-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground shadow-sm hover:brightness-95"
                 >
-                  Duplicate event
+                  {cw.title}
                 </Link>
                 <span className="text-sm text-muted">Next, you pick the new dates and see what comes over</span>
               </div>

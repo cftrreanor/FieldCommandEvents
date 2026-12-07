@@ -2,21 +2,23 @@
 
 import { useState } from "react";
 import { ActionForm } from "@/components/action-form";
-import { DIGEST_OFF_CONFIRM, DigestChoices } from "@/components/digest-choices";
+import { digestOffConfirm, DigestChoices } from "@/components/digest-choices";
 import { SubmitButton } from "@/components/submit-button";
 import { Card } from "@/components/ui";
 import type { ActionState } from "@/lib/action-state";
 import type { DigestPrefs } from "@/lib/notify-kinds";
+import { volWords } from "@/lib/kind-words";
 
 /**
  * Volunteer Setup → Your daily volunteer summary: what your own summary
- * includes. Saving with nothing ticked asks first (only you see it).
+ * includes. Saving with nothing checked asks first (only you see it).
  */
 export function DigestCard({
   action,
   prefs,
   receiving,
   hostsLink,
+  vol = false,
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   prefs: DigestPrefs;
@@ -24,6 +26,8 @@ export function DigestCard({
   receiving: boolean;
   /** For hosts: where to choose who gets it. */
   hostsLink?: string;
+  /** A volunteer event: the new tab name and words. Other kinds keep main's (owner row 46). */
+  vol?: boolean;
 }) {
   const [value, setValue] = useState(prefs);
   const off = !Object.values(value).some(Boolean);
@@ -37,7 +41,7 @@ export function DigestCard({
             action={action}
             resetOnSuccess={false}
             className="mt-2 space-y-3"
-            confirmMessage={off ? DIGEST_OFF_CONFIRM : undefined}
+            confirmMessage={off ? digestOffConfirm(vol) : undefined}
             confirmLabel={off ? "Turn it off" : undefined}
           >
             <DigestChoices name="digest" value={value} onChange={setValue} />
@@ -49,10 +53,10 @@ export function DigestCard({
           You don&apos;t get the daily summary of new sign-ups, changes, and cancellations for this event.{" "}
           {hostsLink ? (
             <a href={hostsLink} className="font-medium text-brand underline-offset-4 hover:underline">
-              Choose who gets it in Email settings
+              Choose who gets it in {volWords(vol).emailsTab}
             </a>
           ) : (
-            "Ask a host to add you in Event settings, under Email settings."
+            `Ask a host to add you in Event settings, under ${volWords(vol).emailsTab}.`
           )}
         </p>
       )}

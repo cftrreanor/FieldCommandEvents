@@ -1,12 +1,13 @@
 import { groupWords, hasBooths, hasConferences, hasEnsembles, hasParents, hasRooms, isMeeting } from "@/lib/event-types";
 import { formatDate } from "@/lib/time";
-import { signupOpensClock } from "@/lib/volunteer-signup";
+import { signupOpensClock, signupWhen } from "@/lib/volunteer-signup";
 import { NOBODY_EMAILED_SHOWN } from "@/lib/org-page-words";
+import { volWords } from "@/lib/kind-words";
 
 /**
  * The host's setup checklist for one event: what to do before publishing,
  * the publish step itself, and what to open once it's live. Each step is
- * ticked from the event's real data, so it can't drift from what's set up.
+ * checked from the event's real data, so it can't drift from what's set up.
  */
 export type SetupStep = {
   id: string;
@@ -29,10 +30,15 @@ export type SetupFacts = {
   orgPageShown?: boolean;
   eventType: string;
   published: boolean;
+  /** What Details still needs before publishing ("Add the times", "Add the place"), or null. */
+  detailsMissing?: string | null;
   stations: number;
   shifts: number;
-  /** Volunteer jobs with a shift or a thing to bring (what publishing a volunteer event needs). */
+  /** Volunteer jobs with a shift or an item to bring (what publishing a volunteer event needs). */
   readyJobs?: number;
+  /** Volunteer events: jobs with shifts (not things-to-bring lists), and those volunteers can see with a shift. */
+  shiftJobs?: number;
+  readyShiftJobs?: number;
   /** Volunteer jobs with neither yet: volunteers won't see them on the sign-up page. */
   emptyJobs?: { id: string; name: string; items: boolean }[];
   /** Stations marked as check-in stops (band contests). */
@@ -47,6 +53,8 @@ export type SetupFacts = {
   volunteerSignupOpen: boolean;
   /** The day volunteer sign-up opens by itself, when it's still to come (null: no day, or it's here). */
   volunteerSignupOpensOn?: string | null;
+  /** Its time on that day ("19:00"), or null for the start of the day. */
+  volunteerSignupOpensAt?: string | null;
   /** The event's time zone (the "12:00 AM Central Time" sign-up opens). */
   timezone?: string;
   bandRegistrationOpen: boolean;
@@ -92,6 +100,10 @@ export type SetupFacts = {
    * "one at a time", the event already published. Null when the plan allows it.
    */
   planBlock?: { reason: string; other: { id: string; name: string } | null } | null;
+  /** A volunteer event's optional steps (Items to bring, Coordinators). */
+  volunteer?: { things: number; coordinated: number; coordsOff: boolean } | null;
+  /** A volunteer event's answer to "What do you need help with?" (null for other kinds). */
+  needs?: { shifts: boolean; items: boolean } | null;
   /**
    * Band contests, festivals, and fairs on accounts with the Sponsors add-on (on: false with it off): how many
    * sponsors are kept, how many show, and the Presented by sponsor if it shows. For the optional Sponsors step and
@@ -128,7 +140,7 @@ export type SetupChecklist = {
 const BEFORE_ORDER = ["details", "registration", "director-info", "booths", "conference-times", "conference-place", "parents-close", "rooms", "shifts", "sponsors", "team", "files"];
 
 /**
- * A volunteer event's jobs: done once a job has a shift or a thing to bring
+ * A volunteer event's jobs: done once a job has a shift or an item to bring
  * (the database won't publish without one).
  */
 function jobsStep(f: SetupFacts, base: string): SetupStep {
@@ -142,11 +154,11 @@ function jobsStep(f: SetupFacts, base: string): SetupStep {
     href: `${base}/volunteering${empty.length ? `?station=${empty[0].id}` : ""}`,
     done: ready > 0 && empty.length === 0,
     required: true,
-    partial: f.stations > 0 && (ready === 0 || empty.length > 0) ? { fraction: 0.5, note: emptyJobsNote(empty) } : undefined,
+    partial: f.stations > 0 && (ready === 0 || empty.length > 0) ? { fraction: 0.5, note: emptyJobsNote(empty, f.eventType === "volunteer") } : undefined,
   };
 }
 
-/** "Litter pickup needs a shift" / "2 jobs need a shift or a thing to bring". */
+/** "Litter pickup needs a shift" / "2 jobs need a shift or an item to bring". */
 /** What a band contest still needs before directors can register ("Add a deadline"), or null. */
 export function bandRegistrationMissing(f: Pick<SetupFacts, "registrationDeadline" | "classifications" | "registrationDeadlinePast" | "published">) {
   const cls = (f.classifications ?? 0) > 0;
@@ -181,9 +193,11 @@ export function festivalRoomsToFix(f: Pick<SetupFacts, "roomTwoAtOnce">) {
   return f.roomTwoAtOnce ? `Fix ${f.roomTwoAtOnce}'s time` : null;
 }
 
-export function emptyJobsNote(empty: { name: string; items: boolean }[]) {
-  if (empty.length === 1) return `${empty[0].name} needs ${empty[0].items ? "a thing to bring" : "a shift"}`;
-  return `${empty.length} jobs need a shift or a thing to bring`;
+export function emptyJobsNote(empty: { name: string; items: boolean }[], vol = false) {
+  // A volunteer event says "item to bring"; band contests and group events keep "thing to bring".
+  const thing = volWords(vol).aBring;
+  if (empty.length === 1) return `${empty[0].name} needs ${empty[0].items ? thing : "a shift"}`;
+  return `${empty.length} jobs need a shift or ${thing}`;
 }
 
 export function setupChecklist(f: SetupFacts): SetupChecklist {
@@ -199,7 +213,7 @@ export function setupChecklist(f: SetupFacts): SetupChecklist {
       label: "Add the date, time, and place",
       hint: "Shown on your public page. You can change them later.",
       href: `${base}/edit`,
-      done: true,
+      done: !f.detailsMissing,
       required: true,
     },
   ];
@@ -359,7 +373,7 @@ export function setupChecklist(f: SetupFacts): SetupChecklist {
       label: "Open volunteer sign-up",
       hint:
         f.published && f.volunteerSignupOpen && f.volunteerSignupOpensOn
-          ? `Opens ${formatDate(f.volunteerSignupOpensOn, { year: undefined })}. Share the sign-up link or QR code now: until then, the page says when it opens.`
+          ? `Opens ${signupWhen({ timezone: f.timezone ?? "America/Chicago", volunteer_signup_opens_on: f.volunteerSignupOpensOn, volunteer_signup_opens_at: f.volunteerSignupOpensAt })}. Share the sign-up link or QR code now: until then, the page says when it opens.`
           : "Then share the sign-up link or QR code.",
       href: `${base}/volunteering`,
       done: f.published && f.volunteerSignupOpen,
@@ -581,11 +595,11 @@ function publishEffectsBase(f: SetupFacts): string[] {
 }
 
 /** What publishing does to volunteer sign-up: opens now, on its day, or stays closed. */
-export function volunteerSignupEffect(f: Pick<SetupFacts, "volunteerSignupOpen" | "volunteerSignupOpensOn" | "timezone">): string {
-  if (f.volunteerSignupOpen && f.volunteerSignupOpensOn) return signupOpensOnEffect(f.volunteerSignupOpensOn, f.timezone);
+export function volunteerSignupEffect(f: Pick<SetupFacts, "volunteerSignupOpen" | "volunteerSignupOpensOn" | "volunteerSignupOpensAt" | "timezone">): string {
+  if (f.volunteerSignupOpen && f.volunteerSignupOpensOn) return signupOpensOnEffect(f.volunteerSignupOpensOn, f.timezone, f.volunteerSignupOpensAt);
   return f.volunteerSignupOpen ? "Volunteer sign-up opens right away (it was left on)." : "Volunteer sign-up stays closed until you open it.";
 }
 
 /** The "When you publish" line for sign-up that opens on a set day. */
-export const signupOpensOnEffect = (day: string, timezone = "America/Chicago") =>
-  `Volunteer sign-up opens on ${formatDate(day, { year: undefined })} at ${signupOpensClock(timezone)}. Before then, the sign-up page says when it opens.`;
+export const signupOpensOnEffect = (day: string, timezone = "America/Chicago", time?: string | null) =>
+  `Volunteer sign-up opens on ${formatDate(day, { year: undefined })} at ${signupOpensClock(timezone, time)}. Before then, the sign-up page says when it opens.`;

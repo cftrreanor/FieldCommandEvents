@@ -124,6 +124,8 @@ test("a copied draft that still has last time's date has no step line (finding 3
   assert.equal(lines.problem, null);
   assert.equal(lines.oldDate, true);
   assert.equal(lines.from, "Duplicated from Fall Cleanup Day (Nov 7, 2026)");
+  // Volunteer events say "Copied" (owner row 46 keeps "Duplicated" for the rest).
+  assert.equal(draftLines(step, copy, "volunteer").from, "Copied from Fall Cleanup Day (Nov 7, 2026)");
   // Once the dates are changed, the copy is a draft like any other.
   assert.deepEqual(draftLines(step, { ...copy, newDates: 0 }).step, { lead: "Step 3 of 3:", label: "Publish" });
   assert.deepEqual(draftLines({ n: 2, of: 3, label: "Jobs and shifts", note: "No jobs yet" }, undefined).problem, "No volunteer jobs yet");

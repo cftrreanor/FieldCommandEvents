@@ -1,3 +1,4 @@
+import { volunteerLive } from "@/lib/volunteer-setup-data";
 import { loadNewDatePlaces } from "@/lib/duplicate-event";
 import { newDateSpotHref } from "@/lib/duplicate-words";
 import type { Metadata } from "next";
@@ -29,7 +30,7 @@ import { DuplicatePanel } from "./duplicate-panel";
 import { PublishCopyLink } from "../copy-publish";
 import { SignupOpensField } from "../signup-opens-field";
 import { SuccessToast } from "@/components/toaster";
-import { eventToday, signupBadge, signupDayToast, signupDay, signupDayHint, signupLastDay, signupRangeMessage, signupState } from "@/lib/volunteer-signup";
+import { eventToday, signupBadge, signupDayHint, signupDayToast, signupLastDay, signupRangeMessage, signupState, signupWhen } from "@/lib/volunteer-signup";
 import { isUnpublishedCopy } from "@/lib/duplicate-event";
 import { reopenBandRegistration, setBandRegistrationOpen } from "../../../band-actions";
 import { ReopenRegistration } from "../bands/reopen-registration";
@@ -52,12 +53,19 @@ import type { ActionState } from "@/lib/action-state";
 import { SavedBy } from "@/components/saved-by";
 import { LogoForm } from "@/components/logo-form";
 import { SetupLogo } from "../../_components/setup-logo";
+import { VolunteerStepOne } from "../../_components/volunteer-step-one";
+import { NeedsField, NeedsNoteSlot } from "../../_components/need-boxes";
+import { volunteerLimit } from "../../_components/volunteer-limit";
 import { loadBrand } from "@/lib/badges";
 import { OrgPageEventControl } from "@/components/org-page-switch";
 import { loadEventOrgPage } from "@/lib/org-page-summary";
 import { possessive } from "@/lib/org-page-words";
+import { words as kindWords } from "@/lib/kind-words";
 
 export const metadata: Metadata = { title: "Event settings" };
+// Step 1 saves as people type; a moved last day waits 30 seconds to settle before the Account Host is emailed. Unchecking
+// a part of a live event emails everyone it canceled, all in one go (signup-change-emails), which can take minutes.
+export const maxDuration = 300;
 
 const TYPE_SUMMARY = {
   band_contest: "Bands register, get performance times, and are checked in on contest day, alongside your volunteers.",
@@ -96,7 +104,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
   const { data: event } = await supabase
     .from("events")
     .select(
-      "id, slug, organization_id, name, status, event_type, created_by, timezone, starts_on, ends_on, window_start, window_end, venue_name, venue_address, venue_place_id, venue_lat, venue_lng, band_registration_open, band_registration_deadline, band_registration_opens_on, public_notes, volunteer_signup_open, volunteer_signup_opens_on",
+      "id, slug, organization_id, name, status, event_type, created_by, timezone, starts_on, ends_on, window_start, window_end, venue_name, venue_address, venue_place_id, venue_lat, venue_lng, band_registration_open, band_registration_deadline, band_registration_opens_on, public_notes, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at, uses_shifts, uses_items",
     )
     .eq("id", eventId)
     .maybeSingle();
@@ -118,6 +126,34 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
     hasConferences(event.event_type) || event.event_type === "volunteer" || event.event_type === "band_contest" || hasRooms(event.event_type);
   const stepOnly = steppedSetup && event.status !== "published" && !asked;
   const detailsPlaces = stepOnly ? await loadNewDatePlaces(eventId, "details") : [];
+  // A volunteer draft's Details step (round 2, 2026-12-06): the form that saves itself from a name and a date. A copy's
+  // "[new date]" places on Details keep today's form, which shows each one.
+  // Not once people have signed up (live, though unpublished): then its changes save with Save, as Event settings do.
+  if (stepOnly && event.event_type === "volunteer" && detailsPlaces.length === 0 && (await volunteerLive(supabase, eventId)).signedUp === 0) {
+    const [viewer, logo] = await Promise.all([requireUser(), loadBrand(event.organization_id)]);
+    const { data: isAdmin } = await supabase.rpc("is_org_admin", { org: event.organization_id });
+    // A copy says where its checks came from (spec 2026-12-07, screen 04).
+    // Only a note: if this read fails, the note is left off and the failure logged.
+    const { data: copied, error: copiedError } = await supabase.from("event_copies").select("source_event_id, days_moved").eq("event_id", eventId).is("first_published_at", null).maybeSingle();
+    const source = copied?.source_event_id ? await supabase.from("events").select("name").eq("id", copied.source_event_id).maybeSingle() : null;
+    if (copiedError || source?.error) console.error("Reading where this copy came from failed", copiedError ?? source?.error);
+    const from = (source?.data?.name as string | undefined) ?? undefined;
+    // "Copied from Winter Carnival. Every shift moved to Sat, Dec 4, 2027" (built check, copied events).
+    const copiedLine = from ? `Copied from ${from}.${copied?.days_moved ? ` Every shift moved to ${formatDate(event.starts_on)}` : ""}`.replace(/\.$/, "") : undefined;
+    return (
+      <div className="mx-auto max-w-5xl" data-required-marks>
+        <VolunteerStepOne
+          organizationId={event.organization_id}
+          event={event}
+          timezone={event.timezone}
+          limit={await volunteerLimit(supabase, event.organization_id, viewer.id, eventId)}
+          more={isAdmin ? <SetupLogo eventId={eventId} logo={logo.logo} color={logo.color} /> : undefined}
+          from={from}
+          copiedLine={copiedLine}
+        />
+      </div>
+    );
+  }
   const guided = setupParam === "1" && !steppedSetup;
   const at = SETUP_STEPS.findIndex((s) => s.id === section);
   const prevStep = guided && at > 0 ? setupHref(eventId, SETUP_STEPS[at - 1].id) : undefined;
@@ -299,7 +335,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
   const sections: SettingsSection[] = [
     { id: "details", label: "Event details", done: true, status: eventTypeLabel(event.event_type) },
     { id: "team", label: "Team setup", done: teamCount > 0, status: teamCount ? `${teamCount} ${teamCount === 1 ? "person" : "people"}` : "Optional" },
-    { id: "emails", label: "Email settings", done: Boolean(replyRow || notifySaved), status: replyRow || notifySaved ? "Saved" : "Default" },
+    { id: "emails", label: kindWords(event.event_type).emailsTab, done: Boolean(replyRow || notifySaved), status: replyRow || notifySaved ? "Saved" : "Default" },
     ...(conference ? [] : [{ id: "files", label: "Maps and documents", done: files.length > 0, status: files.length ? `${files.length} ${files.length === 1 ? "file" : "files"}` : "Optional" }]),
     { id: "more", label: "Publishing and more", done: event.status === "published", status: event.status === "published" ? "Live" : "Draft" },
   ];
@@ -397,6 +433,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
           <SavedBy eventId={eventId} area={["details", "files"]} className="mt-2" />
           {/* Only where there are boxes to fill in. */}
           {section !== "more" && <p className="mt-1 text-sm text-muted">Boxes marked * are required.</p>}
+          {event.event_type === "volunteer" && <NeedsNoteSlot eventId={eventId} />}
         </>
       )}
       {/* A meetings draft's Details step: the step bar is the one menu, so no second one beside it (decisions 2026-11-08). */}
@@ -422,12 +459,13 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
                     name: event.name,
                     startsOn: event.starts_on,
                     endsOn: event.ends_on,
-                    startTime: utcToZonedTime(event.window_start, event.timezone),
-                    endTime: utcToZonedTime(event.window_end, event.timezone),
+                    // A volunteer draft can be saved before its times are in.
+                    startTime: event.window_start ? utcToZonedTime(event.window_start, event.timezone) : "",
+                    endTime: event.window_end ? utcToZonedTime(event.window_end, event.timezone) : "",
                     timezone: event.timezone,
                     venue: {
                       name: event.venue_name,
-                      address: event.venue_address,
+                      address: event.venue_address ?? "",
                       placeId: event.venue_place_id,
                       lat: event.venue_lat,
                       lng: event.venue_lng,
@@ -449,7 +487,9 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
                         { href: newDateSpotHref(`/dashboard/events/${eventId}`, detailsPlaces[0]), label: "Next up: Add the new date" }
                       : stepOnly
                       ? event.event_type === "volunteer"
-                        ? { href: `/dashboard/events/${eventId}/volunteering`, label: "Next up: Jobs and shifts" }
+                        ? !event.uses_shifts && event.uses_items
+                          ? { href: `/dashboard/events/${eventId}/things`, label: "Next up: Items to bring" }
+                          : { href: `/dashboard/events/${eventId}/volunteering`, label: "Next up: Jobs and shifts" }
                         : event.event_type === "band_contest"
                           ? { href: `/dashboard/events/${eventId}/bands`, label: "Next up: Band registration" }
                           : hasRooms(event.event_type)
@@ -458,6 +498,11 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
                       : undefined
                   }
                   setup={guided ? { next: nextStep } : undefined}
+                  needs={
+                    event.event_type === "volunteer" ? (
+                      <NeedsField eventId={eventId} initial={{ shifts: event.uses_shifts === true, items: event.uses_items === true }} published={event.status === "published"} />
+                    ) : undefined
+                  }
                   extra={guided && badgesHere ? <SetupLogo eventId={eventId} logo={brand.logo} color={brand.color} /> : undefined}
                 />
               </Panel>
@@ -584,6 +629,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
                       extras={notifyExtras}
                       max={MAX_EXTRA_EMAILS}
                       digestPrefs={digestPrefs}
+                      vol={event.event_type === "volunteer"}
                       meId={me.id}
                     />
                     <p className="mt-3 text-sm text-muted">
@@ -649,6 +695,9 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
                     <SignupOpensField
                       eventId={eventId}
                       initial={event.volunteer_signup_opens_on ?? ""}
+                      initialTime={event.volunteer_signup_opens_at}
+                      withTime={event.event_type === "volunteer"}
+                      timezone={event.timezone}
                       today={eventToday(event.timezone)}
                       lastDay={signupLastDay(event)}
                       rangeMessage={signupRangeMessage(event, signupLastDay(event))}
@@ -661,7 +710,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
                             action={setVolunteerSignupOpen.bind(null, eventId, true)}
                             variant="secondary"
                             pendingText="Opening…"
-                            confirmMessage={`Open volunteer sign-up now? Volunteers can sign up from today instead of ${signupDay(event.volunteer_signup_opens_on!)}. Nobody is emailed.`}
+                            confirmMessage={`Open volunteer sign-up now? Volunteers can sign up from today instead of ${signupWhen(event)}. Nobody is emailed.`}
                             confirmLabel="Open sign-up now"
                           >
                             Open sign-up now

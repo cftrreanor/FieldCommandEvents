@@ -739,7 +739,7 @@ function InviteRow({
   manage: boolean;
   what: string;
   full?: boolean;
-  /** The plan limits licenses (so cancelling frees one). */
+  /** The plan limits licenses (so canceling frees one). */
   limited?: boolean;
 }) {
   // An expired link says so first, and offers a new link instead of copying the dead one.

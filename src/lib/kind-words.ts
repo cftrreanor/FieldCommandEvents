@@ -1,0 +1,89 @@
+/**
+ * The words that differ by kind of event, in one place (re-check finding 5, engineering lesson E4). Volunteer events
+ * have the volunteer setup's words (owner decisions 21, 43, and the 2026-12-07 rows); every other kind keeps main's
+ * words until it moves to the same steps (owner row 46, docs/ROADMAP.md). Pure, no imports, so `npm test` covers it
+ * (kind-words.test.ts) and the browser can use it.
+ *
+ * Add a word here, not as `kind === "volunteer" ? … : …` in a page.
+ */
+
+const VOLUNTEER = {
+  /** One thing people sign up to bring. */
+  thing: "item",
+  things: "items",
+  aThing: "an item",
+  Things: "Items",
+  /** "item to bring", "items to bring". */
+  bringOne: "item to bring",
+  bringMany: "items to bring",
+  aBring: "an item to bring",
+  /** The list's name, as on the step bar and the cards. */
+  BringList: "Items to bring",
+  /** Shifts and the list together. */
+  ShiftsAndBring: "Shifts and items to bring",
+  /** Who's bringing a thing, on the public sign-up page. */
+  Bringing: "Bringing",
+  /** A checkbox. */
+  tick: "check",
+  Tick: "Check",
+  ticked: "checked",
+  NotTicked: "Not checked",
+  /** Making another event from this one. */
+  copy: { title: "Copy event", Verb: "Copy", verb: "copy", Past: "Copied", past: "copied", ing: "Copying…", toCopy: "Event to copy" },
+  /** A copied Coordinator's note on Publish. */
+  copiedCheck: "Copied: check",
+  /** The dates on Details. */
+  startDate: "First day",
+  endDate: "Last day",
+  multiDay: "Runs more than one day",
+  endHint: "Starts as the first day. Pick the last day.",
+  endBeforeStart: "The last day can't be before the first day",
+  /** Details' description field. */
+  descriptionLabel: "Description (optional)",
+  descriptionHint: "Shown on your event page, under the name",
+  /** The email section of Event settings. */
+  emailsTab: "Emails and reminders",
+  /** What a paid account buys. */
+  plan: "package",
+  /** American spelling on volunteer pages. */
+  canceling: "Canceling…",
+} as const;
+
+const MAIN: { [K in keyof typeof VOLUNTEER]: K extends "copy" ? { [C in keyof typeof VOLUNTEER.copy]: string } : string } = {
+  thing: "thing",
+  things: "things",
+  aThing: "a thing",
+  Things: "Things",
+  bringOne: "thing to bring",
+  bringMany: "things to bring",
+  aBring: "a thing to bring",
+  BringList: "Things to bring",
+  ShiftsAndBring: "Shifts and things to bring",
+  Bringing: "Coming",
+  tick: "tick",
+  Tick: "Tick",
+  ticked: "ticked",
+  NotTicked: "Not ticked",
+  copy: { title: "Duplicate event", Verb: "Duplicate", verb: "duplicate", Past: "Duplicated", past: "duplicated", ing: "Duplicating…", toCopy: "Event to duplicate" },
+  copiedCheck: "Copied: check it",
+  startDate: "Start date",
+  endDate: "End date",
+  multiDay: "Lasts more than one day",
+  endHint: "Starts as the start date. Pick the last day.",
+  endBeforeStart: "End date can't be before the start date",
+  descriptionLabel: "Description",
+  descriptionHint: "Optional. Shown on your public page.",
+  emailsTab: "Email settings",
+  plan: "plan",
+  canceling: "Cancelling…",
+};
+
+export type KindWords = typeof MAIN;
+
+/** The words for a kind of event ("volunteer", "band_contest", "fair", "group_event", …). */
+export function words(kind: string | null | undefined): KindWords {
+  return kind === "volunteer" ? VOLUNTEER : MAIN;
+}
+
+/** The same, where a page only knows whether it's a volunteer event. */
+export const volWords = (vol: boolean | null | undefined): KindWords => (vol ? VOLUNTEER : MAIN);

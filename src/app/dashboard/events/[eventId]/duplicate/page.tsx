@@ -5,7 +5,7 @@ import { Card } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { getEventAccess } from "@/lib/data";
 import { duplicateCounts } from "@/lib/duplicate-event";
-import { canDuplicateKind, comesOverParts, coordinatorWords, duplicateBack, listAnd, longRange, mapsAndDocuments, plural } from "@/lib/duplicate-words";
+import { canDuplicateKind, comesOverParts, bringWords, copyWords, coordinatorWords, duplicateBack, listAnd, longRange, mapsAndDocuments, plural } from "@/lib/duplicate-words";
 import { eventTypeLabel } from "@/lib/event-types";
 import { loadAccountHost } from "@/lib/plan";
 import { missing } from "@/lib/schema-check";
@@ -13,7 +13,11 @@ import { createClient } from "@/lib/supabase/server";
 import { formatTimeRange, utcToZonedDate } from "@/lib/time";
 import { DuplicateForm, type DuplicateSource } from "./duplicate-form";
 
-export const metadata: Metadata = { title: "Duplicate event" };
+export async function generateMetadata({ params }: PageProps<"/dashboard/events/[eventId]/duplicate">): Promise<Metadata> {
+  const { eventId } = await params;
+  const { data } = await (await createClient()).from("events").select("event_type").eq("id", eventId).maybeSingle();
+  return { title: copyWords(data?.event_type).title };
+}
 
 /**
  * Duplicate event (owner decisions: docs/design-decisions/2026-11-20-duplicate-event.md): one page from every way
@@ -28,17 +32,18 @@ export default async function DuplicatePage({ params, searchParams }: PageProps<
   const supabase = await createClient();
   const { data: ev } = await supabase
     .from("events")
-    .select("id, name, event_type, status, organization_id, timezone, starts_on, ends_on, venue_name, band_registration_deadline, band_registration_opens_on, volunteer_signup_opens_on, classifications")
+    .select("id, name, event_type, status, organization_id, timezone, starts_on, ends_on, venue_name, band_registration_deadline, band_registration_opens_on, volunteer_signup_opens_on, volunteer_signup_opens_at, classifications")
     .eq("id", eventId)
     .maybeSingle();
   if (!ev) missing();
+  const cw = copyWords(ev.event_type);
   const back = duplicateBack(typeof from === "string" ? from : undefined, eventId, ev.event_type ?? "", ev.name);
   const header = (
     <>
       <Link href={back.href} className="mb-3 inline-flex min-h-11 items-center text-sm text-muted hover:text-foreground">
         ← {back.label}
       </Link>
-      <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">Duplicate event</h1>
+      <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">{cw.title}</h1>
     </>
   );
   if (!canDuplicateKind(ev.event_type)) {
@@ -65,12 +70,12 @@ export default async function DuplicatePage({ params, searchParams }: PageProps<
       <div className="mx-auto max-w-3xl">
         {header}
         <Card className="mt-6 space-y-3 text-sm leading-6">
-          <p className="font-semibold">{host.name ? `${host.name} can duplicate this event for you.` : "Your Account Host can duplicate this event for you."}</p>
-          <p className="text-muted">Only the Account Host and Co-hosts of every event can duplicate events. You&apos;re a Co-host of {ev.name} only.</p>
+          <p className="font-semibold">{host.name ? `${host.name} can ${cw.verb} this event for you.` : `Your Account Host can ${cw.verb} this event for you.`}</p>
+          <p className="text-muted">Only the Account Host and Co-hosts of every event can {cw.verb} events. You&apos;re a Co-host of {ev.name} only.</p>
           {host.email && (
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <a
-                href={`mailto:${host.email}?subject=${encodeURIComponent(`Duplicate ${ev.name}?`)}`}
+                href={`mailto:${host.email}?subject=${encodeURIComponent(`${cw.Verb} ${ev.name}?`)}`}
                 className="inline-flex min-h-11 items-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold hover:border-brand"
               >
                 Email {host.name.split(/\s+/)[0] || "them"}
@@ -170,7 +175,7 @@ export default async function DuplicatePage({ params, searchParams }: PageProps<
           <li>
             {plural(stations.length, "volunteer job", "volunteer jobs")}
             {stops ? `, ${plural(stops, "check-in stop", "check-in stops")}` : ""}, {plural(source.counts.shifts, "shift", "shifts")}
-            {source.counts.items ? `, and ${plural(source.counts.items, "thing to bring", "things to bring")}` : ""}
+            {source.counts.items ? `, and ${plural(source.counts.items, ...bringWords(ev.event_type))}` : ""}
           </li>
         )}
         {mapsLine}
@@ -188,7 +193,7 @@ export default async function DuplicatePage({ params, searchParams }: PageProps<
         {stations.length > 0 && (
           <li>
             {plural(stations.length, "volunteer job", "volunteer jobs")} and {plural(source.counts.shifts, "shift", "shifts")}
-            {source.counts.items ? `, and ${plural(source.counts.items, "thing to bring", "things to bring")}` : ""}
+            {source.counts.items ? `, and ${plural(source.counts.items, ...bringWords(ev.event_type))}` : ""}
           </li>
         )}
         {mapsLine}
@@ -202,7 +207,7 @@ export default async function DuplicatePage({ params, searchParams }: PageProps<
           </li>
         )}
         {source.counts.shifts > 0 && <li>{shiftsLine}</li>}
-        {source.counts.items > 0 && <li>{plural(source.counts.items, "thing to bring", "things to bring")}, with how many of each are needed</li>}
+        {source.counts.items > 0 && <li>{plural(source.counts.items, ...bringWords(ev.event_type))}, with how many of each are needed</li>}
         {ev.event_type === "fair" && <li>Zones</li>}
         {mapsLine}
         {newDateLine}

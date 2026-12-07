@@ -1,6 +1,6 @@
 "use client";
 
-import { signupOpensClock } from "@/lib/volunteer-signup";
+import { signupOpensClock, signupWhen } from "@/lib/volunteer-signup";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -10,6 +10,7 @@ import { toast } from "@/components/toaster";
 import { Button } from "@/components/ui";
 import { listAnd } from "@/lib/duplicate-words";
 import { formatDate } from "@/lib/time";
+import { words } from "@/lib/kind-words";
 
 export type PublishPerson = { id: string; name: string; email: string; jobs: string[]; expired: boolean };
 export type PublishBlocked = { name: string; jobs: string[]; why: string };
@@ -20,8 +21,8 @@ export type Version = "now" | "later" | "plain" | "register";
 /**
  * Publishing a duplicated event: the same buttons as any draft, each opening a window that says what publishing
  * does in that version (open sign-up now or later; a contest's or festival's registration, now or on its opening
- * day), lists copied steps nobody has opened, and names, ticked, who'll be emailed an invitation. Every other
- * Publish button on a never-published copy comes here (?publish=…) and opens this window. Publishing runs first, as the signed-in person (the plan is checked); then the ticked
+ * day), lists copied steps nobody has opened, and names, checked, who'll be emailed an invitation. Every other
+ * Publish button on a never-published copy comes here (?publish=…) and opens this window. Publishing runs first, as the signed-in person (the plan is checked); then the checked
  * invitations go. Nobody is emailed twice.
  */
 export function CopyPublish({
@@ -32,6 +33,7 @@ export function CopyPublish({
   opensOn,
   deadline,
   signupOpensOn = null,
+  signupOpensTime = null,
   timezone = "America/Chicago",
   people,
   blocked,
@@ -48,9 +50,11 @@ export function CopyPublish({
   deadline: string | null;
   /** A volunteer event's day sign-up opens by itself, when it's after today: "now" opens it on that day. */
   signupOpensOn?: string | null;
+  /** Its time on that day ("19:00:00"), or null for the start of the day. */
+  signupOpensTime?: string | null;
   /** The event's time zone, for "at 12:00 AM Central Time". */
   timezone?: string;
-  /** Not emailed yet (or expired), and can be sent: ticked to start. */
+  /** Not emailed yet (or expired), and can be sent: checked to start. */
   people: PublishPerson[];
   /** Not emailed yet, and can't be sent now (with why). */
   blocked: PublishBlocked[];
@@ -64,7 +68,7 @@ export function CopyPublish({
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [version, setVersion] = useState<Version>("now");
-  const [ticked, setTicked] = useState<string[]>(people.map((p) => p.id));
+  const [checked, setChecked] = useState<string[]>(people.map((p) => p.id));
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [dropped, setDropped] = useState(false);
@@ -74,7 +78,7 @@ export function CopyPublish({
 
   const open = (v: Version) => {
     setVersion(v);
-    setTicked(people.map((p) => p.id));
+    setChecked(people.map((p) => p.id));
     setFailure(null);
     setDropped(false);
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -93,11 +97,11 @@ export function CopyPublish({
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked]);
-  const going = people.filter((p) => ticked.includes(p.id));
+  const going = people.filter((p) => checked.includes(p.id));
   const who = listAnd(going.map((p) => p.name));
   const count = `${going.length} ${going.length === 1 ? "Coordinator" : "Coordinators"}`;
   // Contests and festivals: the title asks one thing (publish, and email); the sentence says when registration opens.
-  const onDay = version === "now" && signupOpensOn ? `with sign-up opening ${formatDate(signupOpensOn, { year: undefined })}` : null;
+  const onDay = version === "now" && signupOpensOn ? `with sign-up opening ${signupWhen({ timezone, volunteer_signup_opens_on: signupOpensOn, volunteer_signup_opens_at: signupOpensTime })}` : null;
   const doing = onDay ?? (version === "now" ? "open sign-up" : version === "later" ? "open sign-up later" : "");
   const title = going.length
     ? `Publish ${eventName}${doing ? `, ${doing},` : ""} and email ${who}?`
@@ -110,7 +114,7 @@ export function CopyPublish({
     ? `Publish${doing ? `, ${doing},` : ""} and email ${count}`
     : version === "now"
       ? signupOpensOn
-        ? `Publish, sign-up opens ${formatDate(signupOpensOn, { weekday: undefined, year: undefined })}`
+        ? `Publish, sign-up opens ${signupWhen({ timezone, volunteer_signup_opens_on: signupOpensOn, volunteer_signup_opens_at: signupOpensTime }, { short: true })}`
         : "Publish and open sign-up"
       : version === "later"
         ? "Publish, open sign-up later"
@@ -122,7 +126,7 @@ export function CopyPublish({
   const sentence =
     version === "now"
       ? signupOpensOn
-        ? `Your public page goes online, and volunteer sign-up opens on ${formatDate(signupOpensOn, { year: undefined })} at ${signupOpensClock(timezone)}. Before then, the sign-up page says when it opens. Volunteers aren't emailed.`
+        ? `Your public page goes online, and volunteer sign-up opens on ${formatDate(signupOpensOn, { year: undefined })} at ${signupOpensClock(timezone, signupOpensTime)}. Before then, the sign-up page says when it opens. Volunteers aren't emailed.`
         : "Your public page goes online and volunteer sign-up opens right away. Volunteers aren't emailed."
       : version === "later"
         ? "Your public page goes online. Sign-up stays closed until you open it, so people can see the event but can't sign up yet. Volunteers aren't emailed."
@@ -135,7 +139,7 @@ export function CopyPublish({
     setBusy(true);
     setFailure(null);
     try {
-      const r = await publishCopy(eventId, ticked, version === "now" || version === "later" ? version : undefined);
+      const r = await publishCopy(eventId, checked, version === "now" || version === "later" ? version : undefined);
       if (r.error) {
         setBusy(false);
         // The server read the event's state before choosing these words: still a draft, nobody emailed.
@@ -176,7 +180,7 @@ export function CopyPublish({
         <div className="mt-5 space-y-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <button type="button" onClick={() => open("now")} className={go}>
-              {signupOpensOn ? `Publish, sign-up opens ${formatDate(signupOpensOn, { weekday: undefined, year: undefined })}` : "Publish and open sign-up"}
+              {signupOpensOn ? `Publish, sign-up opens ${signupWhen({ timezone, volunteer_signup_opens_on: signupOpensOn, volunteer_signup_opens_at: signupOpensTime }, { short: true })}` : "Publish and open sign-up"}
             </button>
             <a href={previewHref} target="_blank" className="inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline">
               Preview the sign-up page
@@ -217,7 +221,9 @@ export function CopyPublish({
             {unopened.length > 0 && (
               <div className="mt-4 rounded-md border border-border bg-background px-3 py-2 text-sm leading-6">
                 <p>
-                  <span className="font-semibold">Copied: check it</span> ·{" "}
+                  {/* Other kinds keep main's "Copied: check it ·" (owner row 46). */}
+                  <span className="font-semibold">{words(kind).copiedCheck}</span>
+                  {kind === "volunteer" ? " " : " · "}
                   {unopened.map((u, i) => (
                     <span key={u.label}>
                       {i > 0 && (i === unopened.length - 1 ? (unopened.length > 2 ? ", and " : " and ") : ", ")}
@@ -241,9 +247,9 @@ export function CopyPublish({
                         <label className="flex min-h-11 items-start gap-3 px-3 py-3 text-sm">
                           <input
                             type="checkbox"
-                            checked={ticked.includes(p.id)}
+                            checked={checked.includes(p.id)}
                             disabled={busy}
-                            onChange={() => setTicked((t) => (t.includes(p.id) ? t.filter((x) => x !== p.id) : [...t, p.id]))}
+                            onChange={() => setChecked((t) => (t.includes(p.id) ? t.filter((x) => x !== p.id) : [...t, p.id]))}
                             className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--brand)]"
                           />
                           <span className="min-w-0">

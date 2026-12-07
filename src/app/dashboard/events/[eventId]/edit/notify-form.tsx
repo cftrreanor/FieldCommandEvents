@@ -5,7 +5,7 @@ import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Button, Input } from "@/components/ui";
 import type { ActionState } from "@/lib/action-state";
-import { DIGEST_OFF_CONFIRM, DigestChoices } from "@/components/digest-choices";
+import { digestOffConfirm, DigestChoices } from "@/components/digest-choices";
 import { ALL_DIGEST, type DigestPrefs, type NotifyKind } from "@/lib/notify-kinds";
 
 export type TeamMember = { id: string; name: string; email: string | null; role: string };
@@ -14,7 +14,7 @@ type Extra = { key: number; email: string; kinds: NotifyKind[] };
 
 /**
  * Edit details → Email settings → Who gets notifications: each person on the
- * team, and each other address, with a tick for each kind of email.
+ * team, and each other address, with a check for each kind of email.
  */
 export function NotifyForm({
   action,
@@ -26,11 +26,12 @@ export function NotifyForm({
   bare = false,
   digestPrefs = {},
   meId,
+  vol = false,
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   kinds: Kind[];
   members: TeamMember[];
-  /** Who's ticked now for each kind (the saved choice, or who gets them today). */
+  /** Who's checked now for each kind (the saved choice, or who gets them today). */
   picked: Partial<Record<NotifyKind, string[]>>;
   extras: { email: string; kinds: NotifyKind[] }[];
   max: number;
@@ -40,6 +41,8 @@ export function NotifyForm({
   digestPrefs?: Record<string, DigestPrefs>;
   /** The person saving: only they're warned when turning their own summary off. */
   meId?: string;
+  /** A volunteer event: the new words. Other kinds keep main's (owner row 46). */
+  vol?: boolean;
 }) {
   // Who gets the volunteer summary, and what each person's includes.
   const hasDigest = kinds.some((k) => k.kind === "volunteer_digest");
@@ -157,7 +160,7 @@ export function NotifyForm({
       action={action}
       resetOnSuccess={false}
       className="space-y-5"
-      confirmMessage={myOff ? DIGEST_OFF_CONFIRM : undefined}
+      confirmMessage={myOff ? digestOffConfirm(vol) : undefined}
       confirmLabel={myOff ? "Turn it off" : undefined}
     >
       {hasDigest && <input type="hidden" name="digestChoices" value="1" />}
@@ -167,7 +170,7 @@ export function NotifyForm({
   );
 }
 
-/** A tick for each kind of email (one plain checkbox when the event sends only one kind). */
+/** A check for each kind of email (one plain checkbox when the event sends only one kind). */
 function KindChecks({
   kinds,
   name,
@@ -185,7 +188,7 @@ function KindChecks({
   disabled?: boolean;
   one: boolean;
   who: string;
-  /** Told when a tick changes. */
+  /** Told when a check changes. */
   onToggle?: (kind: NotifyKind, on: boolean) => void;
 }) {
   return (

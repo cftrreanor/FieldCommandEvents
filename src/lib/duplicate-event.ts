@@ -85,7 +85,7 @@ export type CopyPublishCheck = {
   /** Every spot still holding "[new date]", in step order. Publishing waits for them (the database checks too). */
   newDates: NewDateSpot[];
   invitations: CopyCoordinator[];
-  /** Ticked in the publish window: not emailed yet, or expired, and able to be sent. */
+  /** Checked in the publish window: not emailed yet, or expired, and able to be sent. */
   toOffer: CopyCoordinator[];
   /** Not emailed yet or expired, and can't be sent now (with why). */
   cantSend: CopyCoordinator[];
@@ -262,7 +262,7 @@ export async function loadCopiedPeople(eventId: string): Promise<{ people: Copie
 
 /**
  * What duplicating each event brings, counted once for every screen that names it (the Event settings panel, New
- * event's "Start from one of your events", and the Duplicate page): jobs, shifts, things to bring, maps and
+ * event's "Start from one of your events", and the Duplicate page): jobs, shifts, items to bring, maps and
  * documents, rooms, and Coordinators (and how many of them are invited again, not already on the account's team).
  */
 export async function duplicateCounts(eventIds: string[], orgId: string): Promise<Map<string, DuplicateCounts>> {

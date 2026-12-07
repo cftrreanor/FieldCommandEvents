@@ -8,6 +8,11 @@ export const SETUP_STEPS = {
   volunteer: [
     { key: "details", label: "Details", path: "/edit", optional: false },
     { key: "jobs", label: "Jobs and shifts", path: "/volunteering", optional: false },
+    // Coordinators run jobs, so they come right after them (owner row 27). Optional: never blocks publishing.
+    { key: "coords", label: "Coordinators", path: "/coordinators", optional: true },
+    // What the organizer checked on Details, so never marked Optional (spec 2026-12-07, R2). Only an items-only event
+    // needs an item to publish.
+    { key: "things", label: "Items to bring", path: "/things", optional: false },
     { key: "publish", label: "Publish", path: "", optional: false },
   ],
   // A band contest: what directors need to register, volunteers if it has them (never blocks), then publishing opens registration.
@@ -49,6 +54,16 @@ export const STEP_PATHS: Record<StepsKind, string[]> = {
   meeting: SETUP_STEPS.meeting.map((s) => s.path),
 };
 
+/**
+ * A volunteer event's steps follow "What do you need help with?" on Details (owner rows 22, 25, 27): Jobs and shifts
+ * and Coordinators with People to work jobs and shifts, Items to bring with Items to bring. Nothing checked yet: only
+ * Details is known. One rule for the step bar, See all steps, Publish, My events, and the setup checklist.
+ */
+export function volunteerSkips(needs: { shifts: boolean; items: boolean }): string[] {
+  if (!needs.shifts && !needs.items) return ["jobs", "coords", "things"];
+  return [...(needs.shifts ? [] : ["jobs", "coords"]), ...(needs.items ? [] : ["things"])];
+}
+
 export type SetupStepFacts = {
   /** The middle step is done (a job volunteers can see; what directors need to register). */
   middleDone: boolean;
@@ -60,6 +75,12 @@ export type SetupStepFacts = {
   middleNote: string | null;
   /** Shown beside the middle step's name ("3 jobs"). */
   count: string | null;
+  /** Shown beside a step's name, by key, when it isn't the middle one (an items-only event's "9 items"). */
+  counts?: Partial<Record<string, string | null>>;
+  /** A volunteer event's answer to "What do you need help with?" (null for other kinds). */
+  needs?: { shifts: boolean; items: boolean } | null;
+  /** Items to bring is the step publishing needs (an items-only volunteer event). Otherwise it never blocks. */
+  itemsBlock?: boolean;
   /** Steps with more than one middle step (meetings): each step's own done and note, by key. */
   done?: Partial<Record<string, boolean>>;
   notes?: Partial<Record<string, string | null>>;

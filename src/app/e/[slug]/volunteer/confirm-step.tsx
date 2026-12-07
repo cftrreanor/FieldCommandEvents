@@ -68,7 +68,7 @@ export function ConfirmStep({
   eventName: string;
   /** The full form, for a different shift. */
   pickHref: string;
-  /** The full form with this shift ticked and "I'm under 18" ticked. */
+  /** The full form with this shift checked and "I'm under 18" checked. */
   underHref: string;
   /** The full form at "Who are you signing up?", this shift carried over (to the first child, for only children). */
   childHref: string;

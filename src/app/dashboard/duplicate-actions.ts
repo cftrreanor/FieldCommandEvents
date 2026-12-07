@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { signupOpensLaterOn } from "@/lib/volunteer-signup";
+import { signupOpensLaterOn, signupWhen } from "@/lib/volunteer-signup";
 import { friendlyDbError, type ActionState } from "@/lib/action-state";
 import { requireUser } from "@/lib/auth";
 import { copyCopiedFiles, loadCopyCoordinators, type CopiedFile, type DuplicateResult } from "@/lib/duplicate-event";
@@ -11,13 +11,14 @@ import { publishAndOpenBandRegistration } from "./band-actions";
 import { sendInvitation } from "@/lib/send-invitation";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { formatDate, utcToZonedDate } from "@/lib/time";
+import { words } from "@/lib/kind-words";
 
 // Duplicate event (owner decisions: docs/design-decisions/2026-11-20-duplicate-event.md). Every rule is in the
 // database (20270207000000_duplicate_event.sql): who may duplicate, what comes over, held invitations, and Delete
 // and start over. These actions add the stored files, the emails, and what each screen shows next.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const STEPS = ["details", "jobs", "registration", "volunteers", "rooms"] as const;
+const STEPS = ["details", "jobs", "registration", "volunteers", "rooms", "things", "coords"] as const;
 
 export type DuplicateState = ActionState & {
   eventId?: string;
@@ -200,12 +201,12 @@ export async function discardCopy(eventId: string): Promise<ActionState> {
 export type PublishCopyState = ActionState & {
   /** Emailed an invitation just now. */
   emailed?: { name: string; email: string }[];
-  /** Ticked but not emailed, and why (they stay "Not emailed yet" to send later). */
+  /** Checked but not emailed, and why (they stay "Not emailed yet" to send later). */
   notEmailed?: { invitationId: string; name: string; email: string; why: string }[];
 };
 
 /**
- * Publish the copy, then email the Coordinators ticked in the publish window. Publishes as the signed-in person
+ * Publish the copy, then email the Coordinators checked in the publish window. Publishes as the signed-in person
  * (the plan checks run); if publishing fails, nobody is emailed. Only invitations not emailed yet, or expired, are
  * sent, so unpublishing and publishing again never emails anyone twice. `signup`: a volunteer event or fair opens
  * sign-up now or later; a contest or festival leaves it out (registration opens on its date).
@@ -215,7 +216,7 @@ export async function publishCopy(eventId: string, send: string[], signup?: "now
   const supabase = await createClient();
   const { data: ev } = await supabase
     .from("events")
-    .select("event_type, name, timezone, band_registration_opens_on, volunteer_signup_opens_on")
+    .select("event_type, name, timezone, band_registration_opens_on, volunteer_signup_opens_on, volunteer_signup_opens_at")
     .eq("id", eventId)
     .maybeSingle();
   if (!ev) return { error: "Only the event's host can publish it." };
@@ -235,13 +236,13 @@ export async function publishCopy(eventId: string, send: string[], signup?: "now
   }
 
   const people = await loadCopyCoordinators(eventId);
-  const ticked = people.filter((p) => send.includes(p.invitation_id) && (p.status === "held" || p.status === "expired"));
+  const checked = people.filter((p) => send.includes(p.invitation_id) && (p.status === "held" || p.status === "expired"));
   const emailed: { name: string; email: string }[] = [];
   const notEmailed: { invitationId: string; name: string; email: string; why: string }[] = [];
   // After publishing, in small batches (each uses a license as it's sent; a full team stops the rest with the
   // reason). The page allows enough time for a long list (maxDuration on the event page).
-  for (let i = 0; i < ticked.length; i += 3) {
-    const batch = ticked.slice(i, i + 3);
+  for (let i = 0; i < checked.length; i += 3) {
+    const batch = checked.slice(i, i + 3);
     const results = await Promise.all(batch.map((p) => sendCopyInvitation(p.invitation_id, p.status === "expired" ? "expired" : "held")));
     results.forEach((sent, j) => {
       const p = batch[j];
@@ -249,12 +250,12 @@ export async function publishCopy(eventId: string, send: string[], signup?: "now
       else notEmailed.push({ invitationId: p.invitation_id, name: p.name, email: p.email, why: sent });
     });
   }
-  // Everyone else still not emailed: unticked in the window, or couldn't be sent now. The message names them too.
-  const left = people.filter((p) => (p.status === "held" || p.status === "expired") && !ticked.includes(p));
+  // Everyone else still not emailed: unchecked in the window, or couldn't be sent now. The message names them too.
+  const left = people.filter((p) => (p.status === "held" || p.status === "expired") && !checked.includes(p));
   revalidatePath(`/dashboard/events/${eventId}`, "layout");
   revalidatePath("/dashboard", "layout");
 
-  const signupLater = signsUp && signup === "now" ? signupOpensLaterOn({ timezone: ev.timezone || "America/Chicago", volunteer_signup_opens_on: ev.volunteer_signup_opens_on }) : null;
+  const signupLater = signsUp && signup === "now" ? signupOpensLaterOn({ timezone: ev.timezone || "America/Chicago", volunteer_signup_opens_on: ev.volunteer_signup_opens_on, volunteer_signup_opens_at: ev.volunteer_signup_opens_at }) : null;
   const opensLater = ev.band_registration_opens_on && ev.band_registration_opens_on > utcToZonedDate(new Date().toISOString(), ev.timezone || "America/Chicago");
   const head = registers
     ? opensLater
@@ -264,7 +265,7 @@ export async function publishCopy(eventId: string, send: string[], signup?: "now
       ? signup === "later"
         ? "Published. Sign-up is closed until you open it"
         : signupLater
-          ? `Published. Volunteer sign-up opens ${formatDate(signupLater, { year: undefined })}`
+          ? `Published. Volunteer sign-up opens ${signupWhen({ timezone: ev.timezone || "America/Chicago", volunteer_signup_opens_on: signupLater, volunteer_signup_opens_at: ev.volunteer_signup_opens_at })}`
           : "Published, and sign-up is open"
       : "Published";
   // Only what happened to the event: the amber card below Links to share names anyone not emailed, with the buttons to
@@ -273,7 +274,7 @@ export async function publishCopy(eventId: string, send: string[], signup?: "now
     ok: true,
     message: `${head}.`,
     emailed,
-    notEmailed: [...notEmailed, ...left.map((p) => ({ invitationId: p.invitation_id, name: p.name, email: p.email, why: "Not ticked when publishing" }))],
+    notEmailed: [...notEmailed, ...left.map((p) => ({ invitationId: p.invitation_id, name: p.name, email: p.email, why: `${words(ev.event_type).NotTicked} when publishing` }))],
   };
 }
 

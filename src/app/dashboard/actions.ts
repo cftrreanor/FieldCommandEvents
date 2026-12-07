@@ -11,16 +11,17 @@ import { eventForShare, shareLink } from "@/lib/share";
 import { requireUser } from "@/lib/auth";
 import { emailMovedMeetings } from "@/app/e/[slug]/book/data";
 import { getOrigin } from "@/lib/data";
-import { emailLayout, sendEmail } from "@/lib/email";
 import { normalizePhone } from "@/lib/phone";
 import { slugify } from "@/lib/slug";
-import { signupDayClearedLine, signupDayMovedLine, signupLastDay, signupRangeMessage } from "@/lib/volunteer-signup";
+import { signupDayClearedLine, signupDayMovedLine, signupLastDay, signupRangeMessage, signupState } from "@/lib/volunteer-signup";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { asksChildName } from "@/lib/conference-settings";
 import { FILES_BUCKET } from "@/lib/event-files";
 import { formatDate, eachDate, isValidTimezone, utcToZonedDate, utcToZonedTime, zonedToUtc } from "@/lib/time";
 import { planShifts, toMinutes } from "@/lib/shift-plan";
 import { loadCalendarEntries, sendShiftUpdates } from "@/lib/volunteer-emails";
+import { tellAccountHostDatesMoved } from "@/lib/dates-moved";
+import { words } from "@/lib/kind-words";
 
 // Every action re-checks who is signed in; the database's Row Level Security
 // then decides what they're allowed to change.
@@ -42,19 +43,22 @@ const coordinate = (limit: number) =>
     z.number().min(-limit).max(limit).optional().catch(undefined),
   );
 
-function firstIssue(error: z.ZodError) {
+function firstIssue(error: z.ZodError, eventType?: unknown) {
   const issue = error.issues[0];
   const field = issue.path.join(".");
-  return field ? `${labelFor(field)}: ${issue.message}` : issue.message;
+  return field ? `${labelFor(field, eventType)}: ${issue.message}` : issue.message;
 }
 
-function labelFor(field: string) {
+function labelFor(field: string, eventType?: unknown) {
+  // Volunteer events say "First day" and "Last day"; other kinds keep main's words (owner row 46).
+  if (field === "startsOn") return words(typeof eventType === "string" ? eventType : null).startDate;
+  if (field === "endsOn") return words(typeof eventType === "string" ? eventType : null).endDate;
   const labels: Record<string, string> = {
     fullName: "Your name",
     orgName: "Organization name",
     name: "Name",
-    startsOn: "Start date",
-    endsOn: "End date",
+    startsOn: "First day",
+    endsOn: "Last day",
     startTime: "Start time",
     endTime: "End time",
     venueAddress: "Venue",
@@ -145,7 +149,8 @@ const eventSchema = z
     askChildNameField: z.string().optional(),
   })
   .refine((v) => hasConferences(v.eventType) || Boolean(v.venueAddress), { message: "Required", path: ["venueAddress"] })
-  .refine((v) => v.endsOn >= v.startsOn, { message: "End date can't be before the start date", path: ["endsOn"] })
+  .refine((v) => v.eventType !== "volunteer" || v.endsOn >= v.startsOn, { message: words("volunteer").endBeforeStart, path: ["endsOn"] })
+  .refine((v) => v.eventType === "volunteer" || v.endsOn >= v.startsOn, { message: words(null).endBeforeStart, path: ["endsOn"] })
   .refine((v) => v.endsOn > v.startsOn || v.endTime > v.startTime, {
     message: "End time must be after the start time",
     path: ["endTime"],
@@ -154,7 +159,7 @@ const eventSchema = z
 export async function createEvent(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const parsed = eventSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  if (!parsed.success) return { error: firstIssue(parsed.error, formData.get("eventType")) };
   const v = parsed.data;
   const eventType = formData.get("eventType");
   const newDescription = String(formData.get("description") ?? "").trim();
@@ -217,13 +222,13 @@ export async function createEvent(_prev: ActionState, formData: FormData): Promi
 export async function updateEvent(eventId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser();
   const parsed = eventSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  if (!parsed.success) return { error: firstIssue(parsed.error, formData.get("eventType")) };
   const v = parsed.data;
 
   const supabase = await createClient();
   const { data: before } = await supabase
     .from("events")
-    .select("timezone, starts_on, ends_on, organization_id, window_start, venue_name, venue_address, name, event_type, status, band_registration_deadline, volunteer_signup_open, volunteer_signup_opens_on")
+    .select("timezone, starts_on, ends_on, organization_id, window_start, venue_name, venue_address, name, event_type, status, band_registration_deadline, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at")
     .eq("id", eventId)
     .maybeSingle();
   // Saving by itself is for drafts: a live event's changes can email volunteers, so they wait for Save.
@@ -317,10 +322,10 @@ async function signupDayMoved(
   before: { volunteer_signup_open?: boolean | null; volunteer_signup_opens_on?: string | null },
 ): Promise<{ kind: "moved" | "cleared"; message: string } | null> {
   if (!before.volunteer_signup_open || !before.volunteer_signup_opens_on) return null;
-  const { data: after } = await supabase.from("events").select("status, volunteer_signup_opens_on").eq("id", eventId).maybeSingle();
+  const { data: after } = await supabase.from("events").select("status, volunteer_signup_opens_on, volunteer_signup_opens_at").eq("id", eventId).maybeSingle();
   if (!after || after.volunteer_signup_opens_on === before.volunteer_signup_opens_on) return null;
   return after.volunteer_signup_opens_on
-    ? { kind: "moved", message: signupDayMovedLine(after.volunteer_signup_opens_on) }
+    ? { kind: "moved", message: signupDayMovedLine(after.volunteer_signup_opens_on, after.volunteer_signup_opens_at) }
     : { kind: "cleared", message: signupDayClearedLine(after.status === "published") };
 }
 
@@ -406,20 +411,22 @@ export type SignupDaySave = { ok?: true; error?: string; retry?: boolean; change
  * open; once published, it stays closed until it's opened. A fair's day comes before fair day (online sign-up
  * closes then).
  */
-export async function saveVolunteerSignupOpensOn(eventId: string, day: string): Promise<SignupDaySave> {
+export async function saveVolunteerSignupOpensOn(eventId: string, day: string, time = ""): Promise<SignupDaySave> {
   await requireUser();
   const value = day.trim();
+  const clock = time.trim();
   if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) return { error: "Pick a valid date." };
+  if (clock && !/^\d{2}:\d{2}$/.test(clock)) return { error: "Pick a valid time." };
   const supabase = await createClient();
   const { data: ev } = await supabase
     .from("events")
-    .select("status, event_type, timezone, starts_on, ends_on, volunteer_signup_open, volunteer_signup_opens_on")
+    .select("status, event_type, timezone, starts_on, ends_on, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at")
     .eq("id", eventId)
     .maybeSingle();
   if (!ev) return { error: "Only the event's host can change when sign-up opens." };
   const today = utcToZonedDate(new Date().toISOString(), ev.timezone);
   const live = ev.status === "published";
-  const openNow = live && ev.volunteer_signup_open && (!ev.volunteer_signup_opens_on || ev.volunteer_signup_opens_on <= today);
+  const openNow = live && signupState(ev) === "open";
   if (value && openNow) return { error: "Sign-up is already open. To open it on a later day, close it first." };
   const lastDay = signupLastDay(ev);
   if (value && ((value !== ev.volunteer_signup_opens_on && value < today) || value > lastDay)) return { error: signupRangeMessage(ev, lastDay) };
@@ -427,7 +434,11 @@ export async function saveVolunteerSignupOpensOn(eventId: string, day: string): 
   // written (two organizers saving at once can't close a sign-up the other just opened).
   let update = supabase
     .from("events")
-    .update(value ? { volunteer_signup_opens_on: value, volunteer_signup_open: true } : { volunteer_signup_opens_on: null, volunteer_signup_open: false })
+    .update(
+      value
+        ? { volunteer_signup_opens_on: value, volunteer_signup_opens_at: clock || null, volunteer_signup_open: true }
+        : { volunteer_signup_opens_on: null, volunteer_signup_opens_at: null, volunteer_signup_open: false },
+    )
     .eq("id", eventId)
     .eq("status", ev.status)
     .eq("volunteer_signup_open", ev.volunteer_signup_open);
@@ -613,7 +624,7 @@ export async function updateStation(
   return { ok: true, message: formData.get("intent") === "later" ? "Saved. Finish the rest when you're ready." : "Sign-up saved." };
 }
 
-/** A sign-up's leads become exactly these: the newly ticked are added (in the order shown), the unticked removed. */
+/** A sign-up's leads become exactly these: the newly checked are added (in the order shown), the unchecked removed. */
 async function syncStationLeads(
   supabase: Awaited<ReturnType<typeof createClient>>,
   eventId: string,
@@ -674,7 +685,11 @@ export async function deleteStation(eventId: string, stationId: string): Promise
     .select("id", { count: "exact", head: true })
     .eq("station_id", stationId)
     .gt("claimed_count", 0);
-  if (claimed) return { error: "People have signed up to bring things for it, so it can't be deleted." };
+  if (claimed) {
+    // Volunteer events say "items"; other kinds keep main's "things" (owner row 46).
+    const { data: kind } = await supabase.from("events").select("event_type").eq("id", eventId).maybeSingle();
+    return { error: `People have signed up to bring ${words(kind?.event_type).things} for it, so it can't be deleted.` };
+  }
 
   const { error } = await supabase.from("stations").delete().eq("id", stationId);
   if (error) return { error: friendlyDbError(error) };
@@ -682,7 +697,7 @@ export async function deleteStation(eventId: string, stationId: string): Promise
   return { ok: true };
 }
 
-/** A job's Shifts / Things to bring switch: only while it has neither (the database refuses otherwise). */
+/** A job's Shifts / Items to bring switch: only while it has neither (the database refuses otherwise). */
 export async function setSignupKind(eventId: string, stationId: string, kind: "shifts" | "items"): Promise<ActionState> {
   await requireUser();
   const supabase = await createClient();
@@ -728,7 +743,7 @@ export async function updateItem(eventId: string, itemId: string, _prev: ActionS
   if (error) return { error: error.code === "P0001" ? error.message : friendlyDbError(error) };
   if (!data?.length) return { error: "Only the event's hosts and Volunteer Leads can change this." };
   revalidatePath(`/dashboard/events/${eventId}`, "layout");
-  // Saved as they type (a volunteer event's things to bring): the row says so, no message needed.
+  // Saved as they type (a volunteer event's items to bring): the row says so, no message needed.
   return formData.get("auto") ? { ok: true } : { ok: true, message: "Saved." };
 }
 
@@ -998,31 +1013,4 @@ export async function setEventType(eventId: string, type: string): Promise<Actio
   revalidatePath(`/dashboard/events/${eventId}`, "layout");
   revalidatePath("/dashboard");
   return { ok: true, message: `Done: this is now a ${eventTypeLabel(type).toLowerCase()}.` };
-}
-
-/** Email the Account Host when a co-host of one event moves the event's last day later. */
-async function tellAccountHostDatesMoved(eventId: string, orgId: string, from: string, to: string) {
-  const user = await requireUser();
-  const supabase = await createClient();
-  const { data: wide } = await supabase.rpc("is_org_admin", { org: orgId });
-  if (wide) return;
-  const admin = createAdminClient();
-  const [{ data: owner }, { data: me }, { data: ev }] = await Promise.all([
-    admin.from("organization_members").select("profiles(email)").eq("organization_id", orgId).eq("role", "owner").maybeSingle(),
-    admin.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
-    admin.from("events").select("name").eq("id", eventId).maybeSingle(),
-  ]);
-  const to_ = (owner as unknown as { profiles: { email: string } | null } | null)?.profiles?.email;
-  if (!to_ || !ev) return;
-  const who = me?.full_name || user.email;
-  const { html, text } = emailLayout({
-    heading: `${who} moved ${ev.name} to end ${formatDate(to)}`,
-    paragraphs: [
-      `${who}, a co-host of ${ev.name} only, moved its last day from ${formatDate(from)} to ${formatDate(to)}.`,
-      "Co-hosts of one event keep access until 10 days after its last day, so they'll keep access longer. You can change or remove co-hosts in the event's team setup.",
-    ],
-    button: { label: "Open team setup", url: `${await getOrigin()}/dashboard/events/${eventId}/edit?section=team` },
-    footer: "You're getting this because you're the Account Host.",
-  });
-  await sendEmail({ to: to_, subject: `${who} moved ${ev.name}'s dates`, html, text });
 }

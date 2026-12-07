@@ -213,7 +213,7 @@ export function ConfirmButton({
   pendingText: string;
   /** Red for anything that takes access away (the default). */
   danger?: boolean;
-  /** "Let Priya know by email": a box, ticked, that emails the person removed. */
+  /** "Let Priya know by email": a box, checked, that emails the person removed. */
   notifyLabel?: string;
 }) {
   const { ref, key, open, close } = useWindow();
@@ -246,7 +246,7 @@ export function ConfirmButton({
   );
 }
 
-/** "Let Marcus know by email": ticked to start; the email says who removed them and who to ask. */
+/** "Let Marcus know by email": checked to start; the email says who removed them and who to ask. */
 export function NotifyBox({ label }: { label: string }) {
   return (
     <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">

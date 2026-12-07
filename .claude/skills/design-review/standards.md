@@ -56,6 +56,9 @@ Source: `docs/brand-voice.md` (house rules) plus plain-language practice.
 - **Empty states:** say what goes here and give the first action.
 - **Same thing, same word:** one name per thing, everywhere.
 - **Right moment:** help text appears where and when it's needed, not in a wall at the top.
+- **Phone text budget (owner rule, design lesson L37):** on a 390 px screen, text people must act on is at most two
+  lines with the rest one tap away; read-once explanations sit behind an ⓘ that opens in place; nothing is said twice.
+  Flag any explaining paragraph over two lines.
 - **House rules:** no exclamation points, the Oxford comma, no periods on incomplete headlines,
   buttons, bullets, or labels, "organizer" for the role, "sign-up" (noun) vs "sign up" (verb),
   and in-app permission names stay "Host", "Co-host", and "Account Host".

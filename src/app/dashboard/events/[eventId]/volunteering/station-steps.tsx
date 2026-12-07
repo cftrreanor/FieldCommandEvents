@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { useTabInView } from "@/components/use-tab-in-view";
 import { folderTab, folderTabNote, folderTabRow } from "@/components/folder-tabs";
+import { volWords } from "@/lib/kind-words";
 
 /** The two steps inside each sign-up. */
 export type StationStep = "details" | "shifts";
@@ -48,7 +49,7 @@ export function UnsavedChangesProvider({
 /** For a step's form: report whether it has answers that aren't saved. Outside a sign-up's steps, does nothing. */
 export function useStepEdits(step: StationStep | undefined) {
   // Only the (stable) setter, not the whole context: the context changes as soon as a step turns dirty, and a
-  // new function here would re-run the job form's effects, which cancelled its first scheduled save (a single
+  // new function here would re-run the job form's effects, which canceled its first scheduled save (a single
   // change, like picking a band check-in stop, then never saved).
   const setDirty = useContext(Progress)?.setDirty;
   return useCallback(
@@ -115,8 +116,10 @@ export type StationTab = {
   items?: boolean;
   filled: number;
   capacity: number;
-  /** A volunteer event's job (its words: shifts, things to bring). */
+  /** A volunteer event's job (its words: shifts, items to bring). */
   job?: boolean;
+  /** A volunteer event (its words: items to bring); band contests and group events keep "things to bring". */
+  vol?: boolean;
   /** A band contest's check-in stop: its place in the order. */
   stop?: number;
   /** A check-in stop with no Coordinator: nobody can check bands in there on contest day. */
@@ -132,7 +135,7 @@ function status(t: StationTab, unsaved: boolean) {
   // A volunteer event's job: what it needs, or how full it is.
   if (t.job) {
     const stop = t.stop ? `Stop ${t.stop} · ` : "";
-    if (!t.capacity) return stop + (t.items ? "Needs a thing to bring" : "Needs a shift");
+    if (!t.capacity) return stop + (t.items ? `Needs ${volWords(t.vol).aBring}` : "Needs a shift");
     if (t.needsLead) return `${stop}Needs a Coordinator`;
     return `${stop}${t.filled} of ${t.capacity} ${t.items ? "covered" : "filled"}`;
   }
@@ -179,7 +182,7 @@ export function StationTabs({
         {tabs.map((t) => {
           const unsaved = t.active && Boolean(progress?.dirty.details);
           // Something to do (no shifts yet, unfinished, unsaved): an amber line under the name.
-          // A job: what the status line says it needs (a shift or a thing to bring); other sign-ups also count unfinished details.
+          // A job: what the status line says it needs (a shift or an item to bring); other sign-ups also count unfinished details.
           const needs = unsaved || Boolean(t.newDates) || (t.job ? !t.capacity || Boolean(t.needsLead) : !t.configured);
           return (
             <li key={t.id}>

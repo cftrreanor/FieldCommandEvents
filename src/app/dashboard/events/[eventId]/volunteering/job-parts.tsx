@@ -1,5 +1,6 @@
 import { setSignupKind } from "../../../actions";
 import { ActionButton } from "../forms";
+import { volWords } from "@/lib/kind-words";
 
 /** Ways on from a job's bar (always in reach on a phone): another job, a preview, and the next step. */
 export type JobLinks = {
@@ -12,11 +13,13 @@ export type JobLinks = {
 
 /** What a volunteer event's job panel needs beyond the station itself. */
 export type JobFacts = {
-  /** It has a shift or a thing to bring (what volunteers sign up for). */
+  /** It has a shift or an item to bring (what volunteers sign up for). */
   ready: boolean;
   /** Every job of the event has one, so the next step is publishing. */
   allReady: boolean;
   items: boolean;
+  /** A volunteer event (its words: items to bring); band contests and group events keep "things to bring". */
+  vol?: boolean;
   links: JobLinks;
   /** A band contest: how many check-in stops there are ("Stop 1 of 3"). */
   stops?: number;
@@ -25,7 +28,7 @@ export type JobFacts = {
 };
 
 /**
- * The top of a volunteer event's job: does it take shifts or things to bring? Switches straight
+ * The top of a volunteer event's job: does it take shifts or items to bring? Switches straight
  * away while the job has neither; after that it says what it is and why it can't change.
  */
 export function JobKindSwitch({
@@ -33,15 +36,17 @@ export function JobKindSwitch({
   stationId,
   kind,
   locked,
+  vol = false,
 }: {
   eventId: string;
   stationId: string;
   kind: "shifts" | "items";
   locked: string | null;
+  vol?: boolean;
 }) {
   const choices = [
     { value: "shifts", label: "Shifts", hint: "People sign up for a time" },
-    { value: "items", label: "Things to bring", hint: "People sign up to bring something" },
+    { value: "items", label: volWords(vol).BringList, hint: "People sign up to bring something" },
   ] as const;
   return (
     <div>
