@@ -92,12 +92,12 @@ confirm.
 
 | # | Question | Recommendation | Owner decision |
 |---|----------|----------------|----------------|
-| 47 | "Restore the date-change email note" | The earlier wording wasn't in the history, so the note when shifts move with the dates now ends "People already signed up get an email about the change." | To confirm |
-| 48 | "Nobody is emailed" on a copy's Publish | Says "Nobody is emailed." only when no Coordinator is checked; otherwise "Nobody is emailed but the Coordinators you check." so it stays true | To confirm |
-| 49 | Which shifts "already happened" (row 44) | A shift that has started stays, and so does anyone checked in early for a later one. The confirm counts both as "N shifts already happened and stay on the record" | To confirm |
-| 50 | The event page when every part in use is closed | Instead of "Sign up to bring an item", a quiet card "Item sign-up is closed" (or "Volunteer sign-up is closed") with "See the items to bring", like the sign-up page | To confirm |
-| 51 | Where the emails send from (Engineer, severity 2) | From Event settings' own action, which now runs for up to 300 seconds and claims 50 at a time until the batch is done; the daily sweep picks up anything left | To confirm |
-| 52 | Coordinator emails naming several jobs | "Relay races and Sack race" (with the Oxford comma for three or more), not the stored "Relay races, Sack race" | To confirm |
+| 47 | "Restore the date-change email note" | The earlier wording wasn't in the history, so the note when shifts move with the dates now ends "People already signed up get an email about the change." | Owner: "Approve all six" (2026-12-07) |
+| 48 | "Nobody is emailed" on a copy's Publish | Says "Nobody is emailed." only when no Coordinator is checked; otherwise "Nobody is emailed but the Coordinators you check." so it stays true | Owner: "Approve all six" (2026-12-07) |
+| 49 | Which shifts "already happened" (row 44) | A shift that has started stays, and so does anyone checked in early for a later one. The confirm counts both as "N shifts already happened and stay on the record" | Owner: "Approve all six" (2026-12-07) |
+| 50 | The event page when every part in use is closed | Instead of "Sign up to bring an item", a quiet card "Item sign-up is closed" (or "Volunteer sign-up is closed") with "See the items to bring", like the sign-up page | Owner: "Approve all six" (2026-12-07) |
+| 51 | Where the emails send from (Engineer, severity 2) | From Event settings' own action, which now runs for up to 300 seconds and claims 50 at a time until the batch is done; the daily sweep picks up anything left | Owner: "Approve all six" (2026-12-07) |
+| 52 | Coordinator emails naming several jobs | "Relay races and Sack race" (with the Oxford comma for three or more), not the stored "Relay races, Sack race" | Owner: "Approve all six" (2026-12-07) |
 
 ### Decision 46: what the builder gated or undid
 

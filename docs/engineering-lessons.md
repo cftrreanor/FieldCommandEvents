@@ -47,6 +47,9 @@ rows, never from the page, the web address, or memory.
   left the rest for the once-a-day cron; people with no email address were canceled with no email. **Sharper rule:**
   a batch keeps claiming until none are left, from a route with a long enough `maxDuration`, and anyone who can't be
   emailed is counted and named before the action, so a person tells them.
+- **Again in:** volunteer needs re-check (2026-12-07): the daily sweep sent one page of 200 and stopped, and rows
+  that failed three times were dropped silently. **Sharper rule:** the sweep loops pages like the batch does, and
+  an email that runs out of tries is flagged so the organizer is told.
 - **Build with:** `room_schedule_emails` (migration 20270130) and `signup_change_emails`.
 
 ## E4. A rule on a shared table is scoped and tested against the rows already there
@@ -58,6 +61,10 @@ functions update columns in. A backfill runs as a report first and changes no pu
 - **Seen in:** volunteer setup built, part 2 (the opening-time trigger refused `reschedule_event`, which moves the
   start before the opening day) and the needs-question light check (the "at least one box" check would have failed
   every published non-volunteer event; severity 4).
+- **Again in:** volunteer needs re-check (2026-12-07), in the app instead of the database: volunteer-only wording was
+  gated by `kind === "volunteer"` in about 40 places with no test for other kinds, and one new page (who's bringing
+  what) opened for any kind. **Sharper rule:** wording that differs by kind comes from one `words(kind)` helper, a
+  unit test asserts other kinds keep their words, and every new page for one kind redirects the others.
 - **Check:** run the migration on the local database, which has every event type, and add a security test that a
   published event of another kind still saves.
 
@@ -86,6 +93,9 @@ depend on a part being on take a share lock.
 - **Seen in:** volunteer setup built, part 1 (shift versions) and part 2 (`removeThing` checked "claimed", then
   deleted), and the needs-question panel and light check (the list could change while the drawer was open; a sign-up
   could land mid-switch).
+- **Again in:** volunteer needs re-check (2026-12-07): the cancel deleted rows using a "stays" flag read a moment
+  earlier, so a check-in landing in between was deleted. **Sharper rule:** the `delete`'s own `where` re-checks the
+  condition (`checked_in_at is null and starts_at > now()`), so the compare catches the change.
 
 ## E8. Every change goes through its guarded function
 When a change needs a confirm, an email, or a check, grant only what creating a row needs (`insert`), and make every
@@ -99,11 +109,11 @@ later change call the security-definer function. A plain `update` from a second 
 
 - [ ] **E1** Every new column: grants checked for anon and authenticated, and a test reads it as the right and wrong person
 - [ ] **E2** Every add takes a request id or unique key; every email fires only on a new row
-- [ ] **E3** Every email comes from a stored row with a status and a retry; "who was emailed" is read from those rows; a batch finishes in one go; people with no email are named first
-- [ ] **E4** Every new check or trigger names its event type; the migration ran locally against every event type; a backfill ran as a report first
+- [ ] **E3** Every email comes from a stored row with a status and a retry; "who was emailed" is read from those rows; a batch and the sweep both finish in one go; out-of-tries rows are flagged; people with no email are named first and after
+- [ ] **E4** Every new check or trigger names its event type; the migration ran locally against every event type; a backfill ran as a report first; kind-specific words come from one helper with a test for other kinds; one-kind pages redirect the rest
 - [ ] **E5** Every Supabase call checks `error`; nothing raw reaches a screen or email
 - [ ] **E6** Every state shown on the page matches the database's rule, with a test that they agree
-- [ ] **E7** No read-then-act across two calls; a lock or one statement, compared with what the person saw
+- [ ] **E7** No read-then-act across two calls; a lock or one statement whose own `where` re-checks the condition, compared with what the person saw
 - [ ] **E8** Changes that need a confirm or an email can't be made with a plain update; a test proves it
 - [ ] The project rules: grants in the same migration file, safe to run twice, functions redefined from their latest version, a security test for every RLS and security-definer change
 - [ ] `npm run lint && npm run typecheck && npm test && npm run test:db && npm run build` pass

@@ -96,6 +96,9 @@ a word for two things on one screen.
 - **Also seen in:** band PR 1 built ("Publish and open registration" next to a checklist step
   "Open band registration"; "emailed when you publish" meaning the *schedule*). When one button
   does two things, no other step may offer either one again, and "publish" always names its object.
+- **Again in:** volunteer needs re-check, 2026-12-07 (the item cancel email said "closed item sign-up" while the
+  drawer's "Close item sign-up instead" meant everyone keeps their sign-up; a leftover "people" next to
+  "Volunteers"). "Close" means sign-ups stay; a cancel email says "stopped taking".
 - **Again in:** My team mock-ups ("Cancel" for a window and for an invitation) and built ("hosts"
   meaning both the Account Host plus co-hosts and something separate; messages pointing to a
   "Pending" list that only another page has; two names for where Coordinators are added).
@@ -209,6 +212,10 @@ breaks the link in an earlier email.
   directors hidden in a scrolling box; the question didn't name them; reminders to failed addresses).
 - **Sharper rule:** no list of recipients scrolls inside its own box, and the question before
   sending names them. Claim each email before sending, so two senders never double up.
+- **Again in:** volunteer needs re-check, 2026-12-07 (the confirm named two people with no email, then the
+  message after confirming dropped their names, and their sign-ups were gone; 2 of 2 reviewers, severity 3).
+  **Sharper rule:** anyone the app can't email stays named, with their phone if there is one, in the message
+  that stays until dismissed. The person must never have to remember a name from a drawer that closed.
 
 ## L12. Phone basics
 Buttons and links people tap are 44 px tall with 14 px words. **Checked automatically**
@@ -445,7 +452,7 @@ before the panel sees it.
 - [ ] **L2** Empty, first-time, failed, already-done, closed, and blocked states exist
 - [ ] **L3** Saving shows its states; nothing typed can be lost by leaving
 - [ ] **L4** Every "can't" on screen has a database rule and a security test (or is planned)
-- [ ] **L5** No word means two things; no thing has two names
+- [ ] **L5** No word means two things; no thing has two names (in emails too: "closed" never means canceled)
 - [ ] **L6** Dark mode: greyed-out looks greyed out, empty looks empty, red buttons readable
 - [ ] **L7** Nothing faded that still works
 - [ ] **L8** Every promise is true in the code
@@ -456,7 +463,7 @@ before the panel sees it.
 - [ ] **L34** Live numbers say when they were read; every total is counted in the database
 - [ ] **L33** Unavailable choices stay focusable with the reason outside; Back names where it goes
 - [ ] **L32** Every cheaper option says what it covers and keeps yearly and one-time apart
-- [ ] **L11** Recipients visible before sending; re-sends keep old links working
+- [ ] **L11** Recipients visible before sending; re-sends keep old links working; people who can't be emailed stay named after the confirm
 - [ ] **L12** 44 px targets, status in words on phones, no sideways scroll; nothing (items or status) hidden in a sideways row; many items get a phone overview list with a "Needs work" filter
 - [ ] **L13** One filled button; destructive actions apart and confirmed
 - [ ] **L14** No emoji
