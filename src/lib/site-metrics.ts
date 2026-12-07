@@ -14,7 +14,12 @@ export const MARKETING_PAGES = [
   { path: "/meetings", label: "Meetings" },
   { path: "/school-administrators", label: "For administrators" },
   { path: "/student-data-privacy", label: "Student data privacy" },
+  // The sign-up offer page for TMEA 2027 (not in the main menu): its booth QR code says ?source=booth.
+  { path: "/tmea", label: "TMEA page" },
 ] as const;
+
+/** The source a booth's QR code link carries (?source=booth), as Site visits names it. */
+export const BOOTH_SOURCE = "Booth QR code";
 
 export type SiteEvent = "view" | "section" | "click" | "pilot_open" | "pilot_sent";
 
@@ -50,11 +55,13 @@ const SOCIAL: [RegExp, string][] = [
 ];
 
 /**
- * Where a visitor came from, as a short label: a campaign tag (?utm_source=),
+ * Where a visitor came from, as a short label: a booth's QR code (?source=booth), a campaign tag (?utm_source=),
  * a search engine, a social site, another website's name, or direct.
  */
 export function sourceOf(referrer: string, search: string, ownHost: string): string {
-  const utm = new URLSearchParams(search).get("utm_source");
+  const params = new URLSearchParams(search);
+  if (params.get("source") === "booth") return BOOTH_SOURCE;
+  const utm = params.get("utm_source");
   if (utm) return cleanSource(`Campaign: ${utm}`);
   let host: string;
   try {

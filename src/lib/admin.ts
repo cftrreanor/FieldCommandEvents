@@ -1,5 +1,4 @@
 import "server-only";
-import { PILOT_END } from "@/lib/pilot";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { missing } from "@/lib/schema-check";
@@ -33,11 +32,10 @@ export const PLANS = [
 ] as const;
 export type PlanStatus = (typeof PLANS)[number]["value"];
 
-export const planLabel = (status: string) => PLANS.find((p) => p.value === status)?.label ?? status;
+/** The plan's label; an account from a sign-up offer on its free period says the offer, "TMEA 2027 (free)" (UI U5). */
+export const planLabel = (status: string, offer?: string | null) =>
+  status === "comped" && offer ? `${offer} (free)` : (PLANS.find((p) => p.value === status)?.label ?? status);
 export const isFreePlan = (status: string) => PLANS.some((p) => p.value === status && p.free);
-
-/** Default last day for a new pilot: the day the pilot ends (src/lib/pilot.ts). */
-export const DEFAULT_PILOT_END = PILOT_END;
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5);
 
@@ -51,6 +49,12 @@ export function freeStatus(org: { subscription_status: string; free_until: strin
   if (left <= 30)
     return { ended: false, soon: true, left, day, text: left === 0 ? "Free period ends today" : `Free period ends in ${left} day${left === 1 ? "" : "s"}` };
   return { ended: false, soon: false, left, day, text: `Free through ${day}` };
+}
+
+/** freeStatus with the day in full ("December 24, 2026"), for words a host reads (UI U14, TMEA built check). */
+export function freeStatusLong(org: { subscription_status: string; free_until: string | null; default_timezone: string }) {
+  const f = freeStatus(org);
+  return f && org.free_until ? { ...f, day: formatDate(org.free_until, { weekday: undefined, month: "long" }) } : f;
 }
 
 export type AdminLogRow = {
@@ -79,6 +83,12 @@ export type AdminLogRow = {
     /** signup_change_emails_gave_up: how many emails ran out of tries, and the event (its name is `name`). */
     count?: number;
     event_id?: string;
+    /** campaign_changed: each changed field, from and to. */
+    changes?: Record<string, { from: unknown; to: unknown }>;
+    /** campaign_pdf_uploaded: the file's name. */
+    file?: string;
+    /** campaign_offer_given for an existing account. */
+    existing_account?: boolean;
   };
   created_at: string;
   admin: { full_name: string; email: string } | null;
@@ -158,7 +168,43 @@ export function describeAdminLog(r: AdminLogRow, names?: Record<string, string>)
   if (r.action === "pricing_request_reopened") return `Moved ${r.details.email ?? "a"} pricing request back to To handle`;
   if (r.action === "system_email_changed") return `Changed the wording of the “${systemEmail(r.details.key ?? "")?.name ?? r.details.key}” email`;
   if (r.action === "system_email_reset") return `Reset the “${systemEmail(r.details.key ?? "")?.name ?? r.details.key}” email to its original wording`;
+  if (r.action === "campaign_changed") return `${r.details.name ?? "Sign-up offer"}: ${campaignChanges(r.details.changes, names)}`;
+  if (r.action === "campaign_pdf_uploaded") return `${r.details.name ?? "Sign-up offer"}: booster club overview uploaded${r.details.file ? ` (${r.details.file})` : ""}`;
+  if (r.action === "campaign_pdf_removed") return `${r.details.name ?? "Sign-up offer"}: booster club overview removed`;
+  if (r.action === "campaign_offer_given")
+    return r.details.existing_account
+      ? `Gave ${r.organization?.name ?? "an account"} the offer: free through ${r.details.free_until ? formatDate(r.details.free_until, { weekday: undefined }) : "?"}`
+      : `${r.details.email ?? "A request"}: gives the offer`;
+  if (r.action === "campaign_offer_not_given") return `${r.details.email ?? "A request"}: doesn't get the offer${r.details.note ? ` (${r.details.note})` : ""}`;
+  if (r.action === "campaign_cohost_invited") return `Invited ${r.details.email ?? "someone"} as a co-host on ${r.organization?.name ?? "an account"}`;
   return r.action.replaceAll("_", " ");
+}
+
+const CAMPAIGN_FIELDS: Record<string, string> = {
+  short_name: "short name",
+  offer_ends_on: "offer ends",
+  free_through: "free through",
+  convention_starts_on: "convention starts",
+  convention_ends_on: "convention ends",
+  city: "city",
+  booth: "booth number",
+  call_link: "call link",
+  packages: "packages in the offer",
+};
+
+/** "booth number set to 1234, free through Jul 31, 2027 → Aug 31, 2027" */
+function campaignChanges(changes: unknown, names?: Record<string, string>): string {
+  const all = (changes ?? {}) as Record<string, { from: unknown; to: unknown }>;
+  const word = (k: string, v: unknown) => {
+    if (v === null || v === undefined || v === "") return "blank";
+    if (Array.isArray(v)) return v.length ? v.map((x) => packageLabel(String(x), names)).join(", ") : "none";
+    if (/_on$|free_through/.test(k) && typeof v === "string") return formatDate(v, { weekday: undefined });
+    return String(v);
+  };
+  const parts = Object.entries(all).map(([k, { from, to }]) =>
+    from === null || from === undefined || from === "" ? `${CAMPAIGN_FIELDS[k] ?? k} set to ${word(k, to)}` : `${CAMPAIGN_FIELDS[k] ?? k} ${word(k, from)} → ${word(k, to)}`,
+  );
+  return parts.length ? parts.join("; ") : "settings saved";
 }
 
 /** Who made a logged change: the admin, or the app's own daily job for what it logs itself. */

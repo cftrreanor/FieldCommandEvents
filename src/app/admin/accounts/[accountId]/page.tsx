@@ -1,8 +1,9 @@
-import { PILOT_END, requestWord } from "@/lib/pilot";
-import { pilotOver } from "@/lib/site-pricing";
+import { freeUntilHint, notPast, requestWord, SCHOOL_PILOT_END, suggestedFreeUntil } from "@/lib/pilot";
+import { pilotOver, pilotToday } from "@/lib/site-pricing";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ADMIN_LOG_COLUMNS, DEFAULT_PILOT_END, describeAdminLog, freeStatus, isFreePlan, PLANS, planLabel, requirePlatformAdmin, type AdminLogRow } from "@/lib/admin";
+import { campaignNames } from "@/lib/campaign-server";
+import { ADMIN_LOG_COLUMNS, describeAdminLog, freeStatus, isFreePlan, PLANS, planLabel, requirePlatformAdmin, type AdminLogRow } from "@/lib/admin";
 import { ADMIN_TZ, ago, byNewest, stageLabel, type TimelineItem } from "@/lib/admin-crm";
 import { eventTypeLabel } from "@/lib/event-types";
 import { isSchemaError, missing } from "@/lib/schema-check";
@@ -84,6 +85,8 @@ export default async function AccountPage({ params }: PageProps<"/admin/accounts
   const openFollowUps = notes.filter((n) => n.follow_up_on && !n.done_at);
   const events = [...account.events].sort((a, b) => b.starts_on.localeCompare(a.starts_on));
   const teacher = account.account_kind === "teacher";
+  // From a sign-up offer: "TMEA 2027 (free)" while on its free period (UI U5, TMEA built check).
+  const offerName = account.campaign ? ((await campaignNames())[account.campaign] ?? account.campaign) : null;
   // Before 20261128000000_teacher_admin.sql there's no suspended_at.
   const suspendable = "suspended_at" in account;
   const suspendedAt = account.suspended_at ?? null;
@@ -120,7 +123,7 @@ export default async function AccountPage({ params }: PageProps<"/admin/accounts
     ...requests.map((r) => ({
       at: r.created_at,
       kind: "pipeline" as const,
-      title: `${requestWord(r.created_at.slice(0, 10) > PILOT_END)} from ${r.name}`,
+      title: `${requestWord(r.created_at.slice(0, 10) > SCHOOL_PILOT_END)} from ${r.name}`,
       detail: `Stage: ${stageLabel(r.status)}`,
       href: `/admin/pipeline/${r.id}`,
     })),
@@ -193,11 +196,12 @@ export default async function AccountPage({ params }: PageProps<"/admin/accounts
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <HealthPill level={account.health.level} />
             <Tag tone={account.subscription_status === "active" ? "success" : isFreePlan(account.subscription_status) ? "brand" : "neutral"}>
-              {planLabel(account.subscription_status)}
+              {planLabel(account.subscription_status, offerName)}
             </Tag>
             {free && <span className={free.ended || free.soon ? "text-warning" : ""}>{free.text}</span>}
             <span>Joined {formatDate(utcToZonedDate(account.created_at, ADMIN_TZ), { weekday: undefined })}</span>
             {teacher && <Tag tone="brand">Teacher (free){account.school ? ` · ${account.school}` : ""}</Tag>}
+            {offerName && account.subscription_status !== "comped" && <Tag tone="brand">{offerName}</Tag>}
             {suspendedAt && <Tag tone="danger">Suspended</Tag>}
             {closedAt && <Tag tone="warning">Closed · deleted {deleteOn}</Tag>}
           </span>
@@ -294,7 +298,7 @@ export default async function AccountPage({ params }: PageProps<"/admin/accounts
           <Panel title="Details">
             <Facts
               items={[
-                ["Plan", planLabel(account.subscription_status)],
+                ["Plan", planLabel(account.subscription_status, offerName)],
                 ["Free through", account.free_until ? formatDate(account.free_until, { weekday: undefined }) : "—"],
                 ...(hasPackages
                   ? ([
@@ -314,8 +318,11 @@ export default async function AccountPage({ params }: PageProps<"/admin/accounts
                   action={setPlan.bind(null, account.id)}
                   plans={PLANS}
                   status={account.subscription_status}
-                  freeUntil={account.free_until}
-                  defaultEnd={DEFAULT_PILOT_END}
+                  // A last free day that's already past isn't offered again (the plan above still shows it).
+                  freeUntil={notPast(account.free_until, pilotToday())}
+                  // The suggested last free day follows the package and the calendar (src/lib/pilot.ts); the admin can change it.
+                  defaultEnd={suggestedFreeUntil(account.package, pilotToday())}
+                  endHint={freeUntilHint(account.package, pilotToday(), names, false)}
                 />
               </div>
             </details>

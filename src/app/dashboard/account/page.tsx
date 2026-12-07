@@ -7,7 +7,11 @@ import { formatPhone } from "@/lib/phone";
 import { getMyOrganization } from "@/lib/data";
 import { loadOrgPageAccounts, orgPageHref } from "@/lib/org-page-summary";
 import { possessive, toReview, WHY_LINE } from "@/lib/org-page-words";
-import { includedLines, loadAccountPlan, usageLines } from "@/lib/plan";
+import { endedPackageSentence, includedLines, loadAccountPlan, usageLines, type AccountPlan } from "@/lib/plan";
+import { CALM_NOTE } from "@/lib/team-words";
+import { freeStatus, freeStatusLong } from "@/lib/admin";
+import { dayWords } from "@/lib/campaign";
+import { accountCampaign, afterFreeWords, freeContents } from "@/lib/campaign-server";
 import { createClient } from "@/lib/supabase/server";
 import { PasswordSection, ProfileForm } from "./forms";
 
@@ -27,6 +31,37 @@ export default async function AccountPage() {
     supabase.auth.getUser(),
   ]);
   const hasPassword = !!auth.user?.user_metadata?.has_password;
+  // An account from a sign-up offer: its free-through date and what Free includes, from Free's data (decision 12).
+  const campaign = org && plan ? await accountCampaign(supabase, org.id) : null;
+  const free = campaign && org ? freeStatus(org) : null;
+  const offerFree = campaign && org?.subscription_status === "comped" && org.free_until && free ? { until: org.free_until, status: free } : null;
+  // Any package, pilot, trial, or free period that ended: the account is on Free now (org_tier).
+  const ended = Boolean(plan && plan.active !== plan.package);
+  const freeData = offerFree || ended ? await freeContents() : null;
+  // After the offer's free period: the account is on Free, so the card is Free's, from Free's own data, with a quiet
+  // note about what ended and one way back (UX F2, UI U1, consultant C1, TMEA built check). No red, no amber.
+  const endedOffer = Boolean(offerFree?.status.ended);
+  // The same after a pilot, trial, or paid package ends (L35, 2026-12-06 free limits): Free's card, Free's licenses.
+  const endedOther = ended && !offerFree;
+  const otherFree = endedOther && org ? freeStatusLong(org) : null;
+  const endedLine =
+    endedOther && plan && org
+      ? `${endedPackageSentence({ packageName: plan.package_name, status: org.subscription_status, freeEnded: !!otherFree?.ended, day: otherFree?.day ?? null })}.`
+      : null;
+  const shown: AccountPlan | null =
+    plan && (endedOffer || endedOther) && freeData
+      ? {
+          ...plan,
+          package_name: freeData.name,
+          own_event_types: freeData.event_types,
+          one_at_a_time: freeData.one_at_a_time,
+          weekly_hours: freeData.weekly_hours,
+          max_team: freeData.max_team,
+          event_staff: freeData.event_staff,
+          volunteer_history: freeData.volunteer_history,
+        }
+      : plan;
+  const shownPlan = (shown ?? plan) as AccountPlan;
   const mailto = <a href={`mailto:${brand.supportEmail}`} className="font-semibold text-brand underline underline-offset-4">{brand.supportEmail}</a>;
 
   return (
@@ -41,27 +76,55 @@ export default async function AccountPage() {
 
       {plan && (
         <Card id="plan">
-          <h2 className="text-lg font-semibold">Your plan: {plan.package_name}</h2>
-          {plan.active !== plan.package && (
-            <p className="mt-2 text-sm leading-6 text-danger">
-              Your plan isn&apos;t active right now, so you can publish parent-teacher conferences only. Your published events stay live. Write to us
-              at {mailto} to renew it.
+          <h2 className="text-lg font-semibold">Your package: {endedOffer || endedOther ? (freeData?.name ?? plan.active_name) : plan.package_name}</h2>
+          {offerFree && !endedOffer && (
+            <>
+              {/* Calm, never amber or red, in July too (2026-12-04 review); no countdown (UI U2). */}
+              <div className="mt-3 border-l-4 border-brand bg-brand-soft px-3 py-2 leading-7 dark:border-foreground">
+                <p className="font-semibold">Free through {dayWords(offerFree.until)}</p>
+                <p className="text-sm leading-6">From the {campaign} offer</p>
+              </div>
+              <p className="mt-3 text-sm leading-6">{afterFreeWords(offerFree.until, freeData)}</p>
+            </>
+          )}
+          {offerFree && endedOffer && (
+            <p className="mt-1 text-sm leading-6 text-muted">
+              Your {campaign} free period for the {plan.package_name} package ended {dayWords(offerFree.until)}.
             </p>
+          )}
+          {endedLine && (
+            // One quiet line, said once: no red, no amber (L35).
+            <p className="mt-1 text-sm leading-6 text-muted">{endedLine} Your published events stay live, and everyone on your team keeps their access.</p>
           )}
           <h3 className="mt-4 text-sm font-semibold">What&apos;s included</h3>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">
-            {includedLines(plan).map((line) => (
+            {includedLines(shown ?? plan).map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>
           <h3 className="mt-4 text-sm font-semibold">What you&apos;re using</h3>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">
-            {usageLines(plan).map((line) => (
+            {usageLines(shown ?? plan).map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>
+          {shownPlan.max_team !== null && shownPlan.team > shownPlan.max_team && (
+            // Set apart, said once: what over the limit means, and where to act on it (light check K3, 2026-12-06).
+            <p className={`mt-4 ${CALM_NOTE}`}>
+              Nobody new can be added until your team is within {shownPlan.max_team} {shownPlan.max_team === 1 ? "license" : "licenses"}.{" "}
+              <Link href="/dashboard/team" className="font-medium text-brand underline underline-offset-4">
+                See My team
+              </Link>
+            </p>
+          )}
           <p className="mt-4 text-sm leading-6 text-muted">
-            Need more, or an event your plan doesn&apos;t include? Write to us at {mailto} about an upgrade or a one-time event pass.
+            {(offerFree && endedOffer) || endedOther ? (
+              <>Want the {plan.package_name} package back? Write to us at {mailto}, and a real person replies within a day.</>
+            ) : offerFree ? (
+              <>Want to keep {plan.package_name} after the free period, or choose another package? Write to us at {mailto}, and a real person replies within a day.</>
+            ) : (
+              <>Need more, or an event your package doesn&apos;t include? Write to us at {mailto} about an upgrade or a one-time event pass.</>
+            )}
           </p>
         </Card>
       )}

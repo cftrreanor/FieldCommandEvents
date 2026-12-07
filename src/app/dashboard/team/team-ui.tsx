@@ -116,10 +116,11 @@ export function InviteCoHostButton({
   }
   return (
     <>
-      <Button type="button" onClick={open}>
-        {full ? "Make someone a co-host" : "Invite a co-host"}
+      {/* Over the limit the window only offers people already on the team, so it says so, in an outline button (light check K7, M2). */}
+      <Button type="button" variant={full ? "secondary" : "primary"} onClick={open}>
+        {full ? "Make a team member a co-host" : "Invite a co-host"}
       </Button>
-      <Window dialogRef={ref} formKey={key} close={close} title={full ? "Make someone a co-host" : "Invite a co-host"}>
+      <Window dialogRef={ref} formKey={key} close={close} title={full ? "Make a team member a co-host" : "Invite a co-host"}>
         <p className="mt-2 text-sm leading-6">{powers}</p>
         {hint && <p className="mt-2 text-sm leading-6 text-muted">{hint}</p>}
         <ActionForm action={action} onSuccess={close} className="mt-4 space-y-4">
@@ -127,7 +128,7 @@ export function InviteCoHostButton({
             // A full team: pick someone already on it (no typing, and no new spot).
             <fieldset className="space-y-1">
               <legend className="mb-1 text-sm leading-6">
-                <span className="font-medium">Your team is full.</span> Choose someone already on it. It doesn&apos;t take another team spot.
+                Choose someone already on your team. They don&apos;t use another license.
               </legend>
               {candidates.map((c) => (
                 <label key={c.email} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 text-sm hover:bg-background">
@@ -310,13 +311,16 @@ export function RemovePersonButton({
   choices,
   action,
   limited = true,
+  noWayBack = null,
 }: {
   name: string;
   firstName: string;
   choices: RemoveChoice[];
   action: Action;
-  /** The plan limits team spots, so the window says whether one opens up. */
+  /** The plan limits licenses, so the window says whether one opens up. */
   limited?: boolean;
+  /** On a package without Volunteer Leads and Coordinators: they can't be added back (noWayBackWords), in place of "invite them again". */
+  noWayBack?: string | null;
 }) {
   const { ref, key, open, close } = useWindow();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -383,9 +387,9 @@ export function RemovePersonButton({
                 {kept.length > 0 ? <>, and stays on as {kept.map((k) => k.label).join(" and ")}</> : null}
               </>,
               ...leaves,
-              ...(limited ? [kept.length > 0 ? `${firstName} keeps their team spot` : "A team spot opens up"] : []),
+              ...(limited ? [kept.length > 0 ? `${firstName} keeps their license` : "A license opens up"] : []),
               "We'll email the event's other Volunteer Leads and the Account Host about the change (not you)",
-              "You can invite them again from Removed or left recently",
+              noWayBack ?? "You can invite them again from Removed or left recently",
             ]}
           />
           )}
@@ -409,7 +413,7 @@ const STAFF_LABEL: Record<StaffRole, string> = { volunteer_director: "Volunteer 
 /**
  * "Invite again": bring someone back in one step. A co-host is asked once and invited to the
  * account. A Volunteer Lead or Coordinator gets a window: a reminder of last time, the event
- * (picked on purpose, never for you), the role, the job for a Coordinator, and the team spot it takes.
+ * (picked on purpose, never for you), the role, the job for a Coordinator, and the license it takes.
  */
 export function InviteAgainButton({
   name,

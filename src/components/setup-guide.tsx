@@ -107,7 +107,7 @@ function ScrollPanel({ header, children }: { header: ReactNode; children: ReactN
           tabIndex={0}
           role="region"
           aria-label="Setup steps"
-          className={`scroll-pt-8 scroll-pb-20 overflow-y-auto rounded-b-lg px-5 pb-5 outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${header ? "" : "rounded-t-lg pt-5"}`}
+          className={`scroll-pt-8 scroll-pb-20 overflow-y-auto rounded-b-lg px-5 pb-5 outline-none focus-visible:ring-2 focus-visible:ring-brand ${header ? "" : "rounded-t-lg pt-5"}`}
         >
           <div>{children}</div>
         </div>

@@ -57,7 +57,7 @@ export default async function CoordinatorsPage({ params, searchParams }: PagePro
         team={list}
         teamFull={full}
         maxTeam={plan?.max_team ?? null}
-        packageName={plan?.package_name ?? null}
+        packageName={plan?.active_name ?? null}
         off={plan ? !plan.event_staff : false}
         viewerId={user.id}
         openJob={typeof job === "string" ? job : null}

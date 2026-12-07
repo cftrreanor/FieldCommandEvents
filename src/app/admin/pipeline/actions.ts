@@ -10,7 +10,7 @@ import { renderEmail } from "@/lib/email-format";
 import { EMAIL_LINK_DAYS } from "@/lib/email-link-age";
 import { hostWelcomeLink } from "@/lib/host-invite-link";
 import { invitePackageChoices, loadTiers, tierNames } from "@/lib/package-names";
-import { invitePackageLabel, inviteStatusLabel, isInviteStatus } from "@/lib/invitation-plan";
+import { hasFreeDay, invitePackageLabel, inviteStatusLabel, isInviteStatus } from "@/lib/invitation-plan";
 import { fillTemplate, firstName, siteLinks } from "@/lib/merge-fields";
 import { normalizePhone } from "@/lib/phone";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
@@ -49,8 +49,11 @@ export async function sendHostInvitation(pilotRequestId: string | null, _prev: A
   // A package retired since this invitation or lead was saved stays allowed for it (it was promised then).
   if (!invitePackageChoices(await loadTiers(), await savedInvitePackage(email, pilotRequestId)).some((p) => p.value === pkg))
     fieldErrors.package = "Pick a package.";
-  if (!isInviteStatus(status)) fieldErrors.status = "Pick a free pilot or a trial.";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(freeUntil)) fieldErrors.freeUntil = "Pick the last day of the free period.";
+  // Free Teacher has no end date: left blank, they start with no free period (status "none"; it's free on its own).
+  const noPlan = pkg === "free_teacher" && !freeUntil;
+  const planStatus = noPlan ? "none" : status;
+  if (!isInviteStatus(planStatus)) fieldErrors.status = "Pick a free period, a trial, or no free period.";
+  if (hasFreeDay(planStatus) && !/^\d{4}-\d{2}-\d{2}$/.test(freeUntil)) fieldErrors.freeUntil = "Pick the last day of the free period.";
   if (Object.keys(fieldErrors).length) return fieldErrorState(fieldErrors);
 
   const supabase = await createClient();
@@ -62,8 +65,8 @@ export async function sendHostInvitation(pilotRequestId: string | null, _prev: A
       p_organization: organization || null,
       p_phone: phone,
       p_package: pkg,
-      p_plan_status: status,
-      p_free_until: freeUntil,
+      p_plan_status: planStatus,
+      p_free_until: hasFreeDay(planStatus) ? freeUntil : null,
       p_template: /^[0-9a-f-]{36}$/i.test(templateId) ? templateId : null,
       p_request: pilotRequestId,
     });
@@ -77,14 +80,23 @@ export async function sendHostInvitation(pilotRequestId: string | null, _prev: A
     p_organization: organization || null,
     p_phone: phone,
     p_package: pkg,
-    p_plan_status: status,
-    p_free_until: freeUntil,
+      p_plan_status: planStatus,
+      p_free_until: hasFreeDay(planStatus) ? freeUntil : null,
     p_request: pilotRequestId,
   });
   if (error) return { error: error.code === "P0001" || error.code === "42501" ? error.message : friendlyDbError(error) };
   revalidatePath("/admin", "layout");
 
-  const plan = `${invitePackageLabel(pkg, await tierNames())}, ${inviteStatusLabel(status).toLowerCase()} through ${formatDate(freeUntil, { weekday: undefined })}`;
+  const pkgName = invitePackageLabel(pkg, await tierNames());
+  const plan = hasFreeDay(planStatus)
+    ? `${pkgName}, ${inviteStatusLabel(planStatus).toLowerCase()} through ${formatDate(freeUntil, { weekday: undefined })}`
+    : noPlan
+      ? `${pkgName}, with no end date`
+      : `${pkgName}, no free period`;
+  // From a sign-up offer: the welcome says "account", not "pilot spot".
+  const fromOffer = pilotRequestId
+    ? Boolean((await createAdminClient().from("pilot_requests").select("campaign").eq("id", pilotRequestId).maybeSingle()).data?.campaign)
+    : false;
   if (!sendNow) return { ok: true, message: `Saved: ${plan}. No email was sent.` };
 
   const origin = await getOrigin();
@@ -98,8 +110,8 @@ export async function sendHostInvitation(pilotRequestId: string | null, _prev: A
       name,
       first_name: firstName(name),
       organization,
-      plan: `${invitePackageLabel(pkg, await tierNames())} (${inviteStatusLabel(status).toLowerCase()})`,
-      free_until: formatDate(freeUntil, { weekday: undefined }),
+      plan: fromOffer || noPlan ? pkgName : `${pkgName} (${inviteStatusLabel(planStatus).toLowerCase()})`,
+      free_until: hasFreeDay(planStatus) ? formatDate(freeUntil, { weekday: undefined }) : "",
       my_name: await myName(user.id),
       ...siteLinks(origin, email),
       ...(welcome && {
@@ -117,15 +129,15 @@ export async function sendHostInvitation(pilotRequestId: string | null, _prev: A
       name,
       email,
       organization,
-      plan: `${invitePackageLabel(pkg, await tierNames())} (${inviteStatusLabel(status).toLowerCase()})`,
-      free_until: formatDate(freeUntil, { weekday: undefined }),
+      plan: fromOffer || noPlan ? pkgName : `${pkgName} (${inviteStatusLabel(planStatus).toLowerCase()})`,
+      free_until: hasFreeDay(planStatus) ? formatDate(freeUntil, { weekday: undefined }) : "",
     });
     message = {
       subject: custom?.subject || `Your ${brand.name} host invitation`,
       ...emailLayout({
         heading: custom?.heading || `You're invited to host on ${brand.name}`,
         paragraphs: custom?.paragraphs ?? [
-          `Hi ${firstName(name)}. Your pilot spot is ready. Tap the button below to set up your account and create your first event.`,
+          `Hi ${firstName(name)}. ${fromOffer ? "Your account is ready." : "Your pilot spot is ready."} Tap the button below to set up your account and create your first event.`,
           `There's no password to remember: the button signs you in as ${email}. It works for ${EMAIL_LINK_DAYS} days. After that, sign in with this email address and we'll email you a sign-in link.`,
         ],
         button: { label: custom?.button || "Set up my account", url },

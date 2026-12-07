@@ -12,7 +12,8 @@ import { RequestAccess } from "@/components/request-access";
 import { OnboardingForm } from "./onboarding-form";
 import { NewEventButton } from "@/components/event-type-picker";
 import { loadAccountPlan, pickerGroups, planEnded, startableTypes, typeNotes, endedSentence } from "@/lib/plan";
-import { freeStatus } from "@/lib/admin";
+import { freeStatusLong } from "@/lib/admin";
+import { accountCampaign } from "@/lib/campaign-server";
 import { SuccessToast } from "@/components/toaster";
 import { listWords } from "@/lib/my-events";
 import { EventsBoundary, LoadingRows } from "./my-events-client";
@@ -108,7 +109,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const teacher = org?.account_kind === "teacher";
   const included = plan ? startableTypes(plan) : teacher ? ["conference"] : undefined;
   const ownEvents = (ownRows ?? []) as Parameters<typeof typeNotes>[1];
-  const ended = org ? endedSentence(plan, freeStatus(org), org.subscription_status) : null;
+  // An account from a sign-up offer says so ("Your TMEA 2027 free period ended"), never "free pilot".
+  const campaign = org ? await accountCampaign(supabase, org.id) : null;
+  const ended = org ? endedSentence(plan, freeStatusLong(org), org.subscription_status, campaign) : null;
   // A brand-new account sees the kinds of event on the page instead of New event in the title (spec 1.10).
   const brandNew = Boolean(org) && adminOrgs.size > 0 && !ownCount && helping.length === 0 && myBands.length === 0;
   const newEvent = org && !brandNew && (
@@ -171,6 +174,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             bands={myBands}
             pastOpen={past === "1"}
             mayHost={mayHost}
+            campaign={campaign}
           />
         </Suspense>
       </EventsBoundary>

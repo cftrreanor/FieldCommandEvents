@@ -7,7 +7,7 @@ import { brand } from "@/lib/brand";
 import { askDialog } from "@/components/confirm-dialog";
 
 export const editorField =
-  "w-full rounded-sm border border-border bg-surface px-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
+  "w-full rounded-sm border border-border bg-surface px-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand focus:ring-offset-1 focus:ring-offset-background";
 
 /** Sample details for previewing a template before it's sent to anyone. */
 export const SAMPLE_VARS: MergeVars = {
@@ -15,7 +15,7 @@ export const SAMPLE_VARS: MergeVars = {
   name: "Jordan Lee",
   organization: "Lakeside HS Band Boosters",
   plan: "Pilot (free)",
-  free_until: "Jan 1, 2027",
+  free_until: "Jun 30, 2027",
   next_event: "Lakeside Marching Classic (Oct 24, 2026)",
   next_event_url: "https://www.fieldcommandevents.com/e/lakeside-marching-classic",
 };

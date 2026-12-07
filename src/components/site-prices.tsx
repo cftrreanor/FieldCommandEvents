@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { JumpLink } from "@/components/jump-link";
 import { headerLinkClass } from "@/components/logo";
+import { AFTER_PILOT_NOTE, OTHER_GROUPS_PACKAGES, OTHER_GROUPS_PRICES, otherGroupsLine, PILOT_NOTE, type PilotPhase } from "@/lib/pilot";
 
 // The website's links to the pricing page, shown only while it's switched on (sitePricing() in
 // src/lib/site-pricing.ts), and the header's main button, which follows the pilot's end (src/lib/pilot.ts).
@@ -65,6 +66,7 @@ export function HeaderCta({
   live,
   joinHref,
   label = "Join the pilot",
+  afterLabel = "Get started",
   kinds = [],
 }: {
   afterPilot: boolean;
@@ -72,14 +74,58 @@ export function HeaderCta({
   /** The pilot form: "#join" on its own page, "/#join" elsewhere. */
   joinHref: string;
   label?: string;
+  /** Its words once the pilot ends ("Start free" on the conferences page, where a teacher account is always free). */
+  afterLabel?: string;
   /** The page's kind of event, filled in on the request form. */
   kinds?: readonly string[];
 }) {
-  const text = afterPilot ? "Get started" : label;
+  const text = afterPilot ? afterLabel : label;
   // The request form says where it came from: "Get started: ask about a package" (Content F10).
   return (
     <CtaLink href={startHref({ live, afterPilot }, joinHref, kinds)} className={HEADER_CTA_CLASS}>
       {text}
     </CtaLink>
+  );
+}
+
+type PilotSite = { live: boolean; phase: PilotPhase };
+
+/**
+ * Who else the pilot is free for, as a sentence after the school line (docs/design-decisions/2026-12-02-pilot-dates.md):
+ * through January 1, 2027, other groups and anyone who only needs meeting scheduling; from January 2 through June 30,
+ * 2027, other groups go to the packages (linked only while the pricing page is live); after that, nothing.
+ */
+export function OtherGroupsLine({ site, linkClassName }: { site: PilotSite; linkClassName: string }) {
+  if (site.phase === "both") return <>{otherGroupsLine()}</>;
+  if (site.phase === "over") return null;
+  if (!site.live) return <>{OTHER_GROUPS_PRICES}</>;
+  // A full sentence, so the words after it read on (OTHER_GROUPS_PACKAGES, with its link).
+  return (
+    <>
+      {OTHER_GROUPS_PACKAGES.replace(/\.$/, "")} on our{" "}
+      <Link href={PRICES_LINK.href} className={linkClassName}>
+        packages and prices
+      </Link>{" "}
+      page.
+    </>
+  );
+}
+
+/**
+ * Under a hero's main button: during the pilot, the school line and a reply within a day, then who else it's free
+ * for on a line of its own; once it's over (`after`), only the reply. `extra` follows the school line ("No credit card.").
+ */
+export function PilotHeroNote({ site, after, extra = "" }: { site: PilotSite; after: boolean; extra?: string }) {
+  if (after) return <p className="mt-4 text-sm text-on-dark-mute">{AFTER_PILOT_NOTE}</p>;
+  return (
+    <>
+      <p className="mt-4 text-sm text-on-dark-mute">
+        {PILOT_NOTE}
+        {extra && ` ${extra}`}
+      </p>
+      <p className="mt-1 text-sm text-on-dark-mute">
+        <OtherGroupsLine site={site} linkClassName="font-semibold text-white underline underline-offset-4" />
+      </p>
+    </>
   );
 }

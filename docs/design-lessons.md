@@ -54,7 +54,9 @@ itself, not only the bar. Save one field at a time, so two co-hosts don't undo e
   edits, offline, typed shifts), band contest v1 and v2 (Next up leaves with a failed save), band
   PR 1 built (failed field's red border hidden by the focus ring; "Please try again. Retry"; errors
   shown mid-typing; leaving the box added half-typed text), start from a previous contest (filling
-  in from another contest replaced typed times and venue without asking; now asks, naming each field).
+  in from another contest replaced typed times and venue without asking; now asks, naming each field), /tmea
+  built check 2026-12-06 (a request waiting for signal was lost when the tab closed, severity 3; now kept on the
+  device until sent, and re-sent only after a fresh bot check).
 - **Sharper rules:** the failed box stays red *while it has focus* (`aria-invalid` plus an
   important border). Offer Retry only when trying again can work (a dropped connection), and name
   the connection. Check a value's format before saving; say what's wrong when the person leaves the
@@ -384,7 +386,8 @@ public page, the header, FAQs and their search data, in-app lines, and admin lab
 claims to change words that change on their own.
 - **Why:** a page that goes live after the date otherwise opens by promising something that has ended.
 - **Seen in:** Pricing page mock-ups 2026-11-22 (7 of 8), built check (home and conferences pages), and the follow-up
-  (two "Get started" forms, the date said three ways).
+  (two "Get started" forms, the date said three ways); pilot dates wording check 2026-12-04 (", when the pilot ends"
+  beside a date that was only one group's end, and an admin form suggesting a day already past).
 - **Check:** move the date back locally and read every public page, both with the switch on and off; grep for the date.
 
 ## L32. A cheaper option says what it covers
@@ -411,7 +414,27 @@ quietly stops at 1,000 rows. Past or folded sections load their numbers only whe
 - **Seen in:** My events built check, 2026-12-06 (totals wrong past 1,000 rows, Engineer, severity 3; Today's
   numbers with no time, 2 of 5; a live "shifts short" link while offline, 2 of 5).
 
-## L35. Phones get the short version: act-on text shows, explanations sit behind an ⓘ
+## L35. Focus you can see, and a problem list people land on
+Keyboard focus is a solid 2px brand ring with an offset (at least 3:1 against what's around it), on every input,
+admin ones included; a field with a problem turns its border and ring to the danger color. When a form refuses a
+send, the list of problems sits at the top of the form, takes focus, and says "Fix the N answers marked below",
+while each field keeps its own message.
+- **Why:** a faint ring loses keyboard users, and a summary under the button (or one that says "above" while
+  sitting below) is read last or not at all.
+- **Seen in:** /tmea built check 2026-12-06: the input ring at 1.6:1 (consultant, UI Designer), and "Fix the 5
+  answers marked above" under the button (4 of 5 reviewers).
+- **Check:** Tab through each form in light and dark; send it empty and see where focus lands.
+
+## L36. An account sees what it's on now
+When a free period, trial, or plan ends, every screen names the package the account is on now ("Your package: Free")
+and lists that package's contents and limits from its own data; what ended is one quiet line, said once, with no red
+or amber. Offer accounts get the offer's words, never the pilot's, on banners and admin badges too.
+- **Why:** a page that still lists the old package's features after it ended promises what the account can't do.
+- **Seen in:** /tmea built check 2026-12-06 (the August account page listed Event Command, 4 of 5 reviewers,
+  severity 3; pilot banners and "Pilot (free)" on TMEA accounts).
+- **Check:** move an account's free-through date into the past and read the dashboard, Account page, and admin row.
+
+## L37. Phones get the short version: act-on text shows, explanations sit behind an ⓘ
 Sort every line of explaining text three ways before drawing it:
 1. **Must act on:** stays visible, at most two lines, answer first. Anything more opens in place under a link such as
    "What you can do".
@@ -425,7 +448,7 @@ line under it. Every fact and rule still exists, just one tap away. Count lines 
 - **Seen in:** My team round 1, 2026-12-06 (the owner: "there is a lot of text explaining things"). Round 2 cut the
   over-the-limit screen from 34 lines of explaining text to 6 and moved its main action into the top half.
 
-## L36. A count uses one unit, and totals say "spots"
+## L38. A count uses one unit, and totals say "spots"
 A card's headline and its tiles count the same kind of thing. Totals of places to fill are "spots" ("17 of 25 spots
 filled"); a count of kinds of thing says so in its own line ("4 items still need someone").
 - **Why:** "9 items · 3 still needed" beside "14 of 22 signed up" reads as nine things, then three, then fourteen.
@@ -433,7 +456,7 @@ filled"); a count of kinds of thing says so in its own line ("4 items still need
   check ("17 of 25 signed up to bring" read as 17 of 25 people; consultant).
 - **Check:** every number on a card can be read aloud with the same noun after it.
 
-## L37. Links show the site once and never break mid-word
+## L39. Links show the site once and never break mid-word
 A link in a note or instruction shows a short label and the site name once ("Recipe (allrecipes.com)"), breaks only
 after "/" or ".", keeps a closing ")" that belongs to the address, and tells screen readers ", opens in a new tab".
 - **Seen in:** volunteer setup built, part 2 ("allrecipes.com/recip e/…", the site read twice, no new-tab warning;
@@ -459,7 +482,7 @@ before the panel sees it.
 - [ ] **L9** Amber only for what's due or blocking
 - [ ] **L10** No link to an empty page; every blocker names its fix
 - [ ] **L31** Every dated promise switches on its date on every page
-- [ ] **L35** Act-on text at most two lines; read-once text behind an ⓘ that opens in place; no repeats; line counts in the spec
+- [ ] **L37** Act-on text at most two lines; read-once text behind an ⓘ that opens in place; no repeats; line counts in the spec
 - [ ] **L34** Live numbers say when they were read; every total is counted in the database
 - [ ] **L33** Unavailable choices stay focusable with the reason outside; Back names where it goes
 - [ ] **L32** Every cheaper option says what it covers and keeps yearly and one-time apart
@@ -479,9 +502,11 @@ before the panel sees it.
 - [ ] **L29** Each list once, where it's acted on; one error per problem; no green above a blocker
 - [ ] **L30** Every blocker links to a visible, editable box, counted under its own page
 - [ ] **L28** A printable record says when it's still changing, and is final only when the app says so
+- [ ] **L35** Focus ring solid and offset everywhere; a refused form's problem list is at the top and takes focus
+- [ ] **L36** After anything ends, the account sees the package it's on now, once, calmly, in the offer's own words
 - [ ] **L25** Every screenshot matches its words, is seen as its people see it, and is cropped on white space
-- [ ] **L36** Every number on a card has the same noun after it; totals say "spots"
-- [ ] **L37** Links use the shared helper: short label, site once, no mid-word break, new-tab warning
+- [ ] **L38** Every number on a card has the same noun after it; totals say "spots"
+- [ ] **L39** Links use the shared helper: short label, site once, no mid-word break, new-tab warning
 - [ ] `npm run lint` passes (includes the automatic checks)
 
 ## L22. Nothing is red until someone has had a go

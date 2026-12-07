@@ -76,7 +76,7 @@ export function FieldError({ id, children }: { id?: string; children: ReactNode 
 }
 
 const inputClass =
-  "min-h-11 w-full rounded-sm border border-field-border bg-surface px-3 text-base outline-none transition focus:border-brand focus:ring-[3px] focus:ring-brand/25 aria-invalid:border-danger";
+  "min-h-11 w-full rounded-sm border border-field-border bg-surface px-3 text-base outline-none transition focus:border-brand focus:ring-2 focus:ring-brand focus:ring-offset-2 focus:ring-offset-background aria-invalid:border-danger aria-invalid:focus:border-danger aria-invalid:focus:ring-danger";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={cx(inputClass, className)} {...props} />;

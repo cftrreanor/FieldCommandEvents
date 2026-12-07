@@ -189,7 +189,7 @@ Each is a SQL file the owner runs, with grants in the same file and matching cas
 
 L1/L26 numbers worked out from `data.ts` (14 sign-ups from 9 people; 17 of 25 from 13); L5 one filled button per
 screen (08, 10, 17's red button is the only filled one); L11 emails claimed before sending (R-B4); L13 red only for
-taking sign-ups away (17, 23, 24); L22 nothing ticked on a fresh event; L28 the printed list says it may change; L35
+taking sign-ups away (17, 23, 24); L22 nothing ticked on a fresh event; L28 the printed list says it may change; L37
 the live drawer's main line is three lines at 390.
 
 ### R6. Screens changed and new
@@ -407,7 +407,7 @@ before.
 | Sideways scrolling | none | none at 390 or 1440 on any screen |
 | Tap targets | 44 px except the date and time pickers' 42 px buttons (known gap, audit 1.9) | the same; the share links' address line is 19 px tall, as today's Links to share |
 
-**Explaining text (L35), lines at 390:** Details adds 1 ("You can change this later"). Items to bring: 1. Publish ready: 2
+**Explaining text (L37), lines at 390:** Details adds 1 ("You can change this later"). Items to bring: 1. Publish ready: 2
 (the ⓘ holds 3 read-once lines). Drafts' confirm drawers: 6 lines in 3 bullets. The published confirm: 6 lines plus the
 email's words (2) and the list. Event page cards: none. Sign-up page: 2.
 
@@ -433,7 +433,7 @@ email's words (2) and the list. Event page cards: none. Sign-up page: 2.
 - **L22:** nothing picked on a fresh event; red only after Next is tried.
 - **L24:** the step bar stays the one tracker.
 - **L29:** each list once.
-- **L35:** line counts above.
+- **L37:** line counts above.
 
 ## 7. Wording for the panel to weigh (not owner questions)
 

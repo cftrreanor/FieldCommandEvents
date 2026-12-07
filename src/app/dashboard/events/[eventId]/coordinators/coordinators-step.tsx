@@ -325,13 +325,13 @@ function CoordinatorDrawer({
               </span>
               , so you can&apos;t invite someone new
             </span>
-            <button type="button" aria-expanded={fullInfo} aria-label="About team spots" onClick={() => setFullInfo(!fullInfo)} className={INFO}>
+            <button type="button" aria-expanded={fullInfo} aria-label="About licenses" onClick={() => setFullInfo(!fullInfo)} className={INFO}>
               <LineIcon name="info" className="size-6" />
             </button>
           </p>
           {fullInfo && (
             <p className="mt-1">
-              Your {packageName ? `${packageName} ` : ""}package includes {maxTeam ?? "a set number of"} team spots, and an invitation takes one as soon as it&apos;s sent. Remove someone or cancel an invitation on My team to free a spot.
+              Your {packageName ? `${packageName} ` : ""}package includes {maxTeam ?? "a set number of"} {maxTeam === 1 ? "license" : "licenses"}, and an invitation uses one as soon as it&apos;s sent. Remove someone or cancel an invitation on My team to free a license.
             </p>
           )}
           <Link href="/dashboard/team" className={`${LINK} inline-flex min-h-11 items-center`}>

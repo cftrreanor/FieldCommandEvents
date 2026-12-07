@@ -222,11 +222,12 @@ export function LeftOff({ name, next, savedOn, href, filled }: { name: string; n
   );
 }
 
-/** The quiet free pilot line, under the events while nothing about it is due. */
-export function PilotLine({ word, day }: { word: string; day: string }) {
+/** The quiet free pilot line, under the events while nothing about it is due ("from the TMEA 2027 offer" for an offer's account). */
+export function PilotLine({ word, day, from }: { word: string; day: string; from?: string }) {
   return (
     <p className="text-sm text-muted">
       {word} through <strong className="text-foreground">{day}</strong>
+      {from && `, ${from}`}
     </p>
   );
 }

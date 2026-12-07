@@ -176,7 +176,7 @@ Row 12: a host puts a link (a casserole recipe) in a thing's note or a list's in
 | Keyboard open (390 × 500) | screens 10, 18 | Place 360–404 with its line above the bar at 435 (04); Volunteers per shift 291–335 (10); Their email 216–260 (18); job name 143–187 (53). Drawer button at 443–487 in all three drawers |
 | Sideways scrolling | none | none at 390, 820, or 1440 (every screen measured) |
 
-**Explaining text (L35), lines at 390:** step 1: 1 (Boxes marked * are required). A job open: 4. Things to bring: 3.
+**Explaining text (L37), lines at 390:** step 1: 1 (Boxes marked * are required). A job open: 4. Things to bring: 3.
 Coordinators: 1. Publish ready: 5; almost: 8 (the amber box is 3 + the counts and When you publish). Each flow screen:
 1–3. Over two lines: the package lines on step 1 (29: 3 lines; 30: 4 lines with the button) and the co-host Publish
 line (24: 3 lines). These are the report's exact words, which people must act on; the owner can trim them.
@@ -230,7 +230,7 @@ The package words change in the database messages too ("package", never "plan"),
 - **L29:** the copied note is said once (the step bar line), the job list once.
 - **L33:** Back on the flow's first screen and Save Coordinator with nobody picked stay focusable, with the reason
   beside them.
-- **L35:** line counts in R2.5. Round 2b: our own explaining text is at most 2 lines on each new screen; on 59 the
+- **L37:** line counts in R2.5. Round 2b: our own explaining text is at most 2 lines on each new screen; on 59 the
   Casserole note runs 3 lines at 390, but that's the host's own words.
 - **Round 2b:** L22 ideas start closed and nothing is picked; L12 the link's target is 45 px and every chip and quiet
   link is 44 px; L6 the covered thing on 59 uses the disabled color, not a fade (design-lint clean); L13 one filled
@@ -408,7 +408,7 @@ Today's pages for comparison: `today-step1-*`, `today-jobs-*`, `today-publish-*`
 | Sideways scrolling | 4 jobs: tabs scroll | none at 390, 820, or 1440 |
 | Drawer, keyboard open (390 × 500) | n/a | the focused box and the drawer's main button both in view (screens 10, 18) |
 
-**Explaining text (L35), lines at 390:** step 1: 14 → 1. A job open: 36 → 4. Publish: 32 → 6. On the jobs list, the
+**Explaining text (L37), lines at 390:** step 1: 14 → 1. A job open: 36 → 4. Publish: 32 → 6. On the jobs list, the
 only explaining text is the 2-line total; the rest is one row per job. No paragraph is over two lines, except one: the
 package limit (screen 23). It keeps the database's decided words, which run 5 lines at 390. Shortening them would
 change the words the database and every other page use, so they stay as they are in this round.
@@ -459,7 +459,7 @@ From `docs/design-reviews/2026-12-06-mobile-foundation-mockups.md`:
   - L22: nothing red until tried.
   - L24: the step bar is the only tracker. The jobs list tracks jobs, not steps.
   - L29: each list appears once.
-  - L35: line counts above.
+  - L37: line counts above.
 - **Known gaps carried from today:** the date and time picker buttons are 42 × 42 px (audit 1.9). They show as 42 in
   every measurement here.
 - **Wording to settle:** the Coordinators note says "package" (as My team decided), while the publish limit's decided

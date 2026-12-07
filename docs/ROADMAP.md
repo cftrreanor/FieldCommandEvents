@@ -117,8 +117,13 @@ Last updated October 2026.
 - **"Host" stays** the in-app name for the account permission level; the website says "organizer".
 - **Conference summaries are print or save-as-PDF**, never emailed with children's names, so the
   30-day deletion promise holds for what's in the app.
-- **The pilot ends January 1, 2027** (Oct 2026), for every pilot account: the site says so, and a
-  new pilot's free period ends that day by default (`PILOT_END` in src/lib/pilot.ts).
+- **Two pilot end dates** (Dec 2026; replaces "the pilot ends January 1, 2027 for everyone", Oct 2026):
+  schools, PTOs, and booster clubs are free through June 30, 2027 on every package except Schedule
+  Command; Schedule Command on its own, and other groups (congregations, clubs, and the like), end
+  January 1, 2027; Free Teacher is always free. The site says so, and the admin's invite and plan forms
+  suggest the date for the package (`SCHOOL_PILOT_END` and `SCHEDULE_PILOT_END` in src/lib/pilot.ts).
+  There's no organization-type field, so the admin decides per account
+  (`docs/design-decisions/2026-12-02-pilot-dates.md`).
 - **One published conference at a time during the pilot** (Oct 2026), for every account. The app
   says so before Publish, names the conference that's already up, and offers "write to us" for
   more. Upgrading isn't offered yet: the Teacher free / Teacher paid split above comes first.

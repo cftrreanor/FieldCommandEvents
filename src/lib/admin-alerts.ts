@@ -25,9 +25,12 @@ async function adminEmails() {
 }
 
 /** Emails the team about something new (one email each). Never throws. */
-export async function notifyAdmins(message: { subject: string; html: string; text: string; replyTo?: string }) {
+/** True when it reached at least one admin (the sign-up offer's digest marks its requests covered only then). */
+export async function notifyAdmins(message: { subject: string; html: string; text: string; replyTo?: string }): Promise<boolean> {
+  let any = false;
   for (const [i, to] of (await adminEmails()).entries()) {
     if (i) await pause();
-    await sendEmail({ to, ...message });
+    if (await sendEmail({ to, ...message })) any = true;
   }
+  return any;
 }

@@ -6,6 +6,7 @@ import { NumberInput } from "@/components/number-input";
 import { Field, Input } from "@/components/ui";
 import { EVENT_TYPES } from "@/lib/event-types";
 import type { Tier } from "@/lib/package-names";
+import type { PilotPhase } from "@/lib/pilot";
 import { confirmDialog } from "@/components/confirm-dialog";
 import { dollars, isFreePackage, PACKAGES } from "@/lib/plan";
 import { bestFor, kindLabel, passLabel, sortKinds, stacksOn } from "@/lib/pricing";
@@ -136,14 +137,14 @@ export function PackagesGrid({
   counts,
   live,
   botCheck,
-  afterPilot,
+  phase,
 }: {
   packages: Tier[];
   passes: Tier[];
   counts: Record<string, number>;
   live: boolean;
   botCheck: boolean;
-  afterPilot: boolean;
+  phase: PilotPhase;
 }) {
   const [editing, setEditingState] = useState<Editing | null>(null);
   const [creating, setCreating] = useState(false);
@@ -273,7 +274,7 @@ export function PackagesGrid({
   return (
     // Room under the page while the saved message shows, so it never covers a control (consultant 9).
     <div className={`space-y-4 ${saved ? "pb-28" : ""}`}>
-      <PricingPageSwitch packages={packages} passes={passes} live={live} botCheck={botCheck} afterPilot={afterPilot} />
+      <PricingPageSwitch packages={packages} passes={passes} live={live} botCheck={botCheck} phase={phase} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted lg:hidden">Scroll sideways to see every package →</p>
         <button
@@ -448,12 +449,12 @@ export function PackagesGrid({
             {sectionRow("Volunteers and team")}
             {row("Volunteer tracking", (p) => yesNo(p, "volunteer_history", "Volunteer tracking"))}
             {row("Volunteer Leads and Coordinators", (p) => yesNo(p, "event_staff", "Volunteer Leads and Coordinators"))}
-            {row("Team spots", (p) =>
+            {row("Licenses", (p) =>
               cell(
                 p.max_team == null ? "Unlimited" : String(p.max_team),
                 "border border-border",
                 () => setEditing({ kind: "team", code: p.code }),
-                `Team spots on ${p.name}: ${p.max_team ?? "unlimited"}`,
+                `Licenses on ${p.name}: ${p.max_team ?? "unlimited"}`,
               ),
             )}
             {row("Weekly hours", (p) => yesNo(p, "weekly_hours", "Weekly hours"))}
@@ -744,7 +745,7 @@ function Editor({
         message = `${YES_NO_LABEL[editing.kind as keyof typeof YES_NO_LABEL]}: ${SETTING_LABEL[choice].toLowerCase()} on ${pkg.name}.`;
       } else if (editing.kind === "team") {
         next = { ...before, max_team: teamNumber };
-        message = `${pkg.name} now has ${teamNumber == null ? "unlimited" : teamNumber} team spots.`;
+        message = `${pkg.name} now has ${teamNumber == null ? "unlimited" : teamNumber} licenses.`;
       }
       const r = await savePackage(pkg.code, next, note);
       if ("error" in r) return setError(r.error);
@@ -763,7 +764,7 @@ function Editor({
             : editing.kind === "best_for"
               ? `Best for: ${pkg?.name}`
               : editing.kind === "team"
-                ? `Team spots on ${pkg?.name}`
+                ? `Licenses on ${pkg?.name}`
                 : editing.kind === "details"
                   ? pkg && !CANT_RETIRE.includes(pkg.code)
                     ? `${pkg.name}: name, prices, and retiring`
@@ -877,7 +878,7 @@ function Editor({
       )}
 
       {editing.kind === "team" && (
-        <Field label="Team spots" hint={`Leave empty for unlimited. Now: ${pkg?.max_team ?? "unlimited"}.`} className="mt-3 max-w-xs">
+        <Field label="Licenses" hint={`Leave empty for unlimited. Now: ${pkg?.max_team ?? "unlimited"}.`} className="mt-3 max-w-xs">
           <NumberInput value={team} onChange={(e) => setTeam(e.target.value)} />
         </Field>
       )}
