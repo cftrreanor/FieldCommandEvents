@@ -28,7 +28,13 @@ export function VenuePicker({
   kind = "Venue",
   example = "For example, Panther Stadium",
   required = true,
+  onChange,
 }: {
+  /**
+   * Called when the place it submits changes: picked, typed by hand, or cleared (Change, or back to search). Typing in
+   * the search box isn't a change: nothing is picked yet. For a form that saves itself.
+   */
+  onChange?: (value: VenueValue) => void;
   /** Off in a step that saves itself: the rest saves while the address is still to come. */
   required?: boolean;
   searchEnabled: boolean;
@@ -55,16 +61,35 @@ export function VenuePicker({
       : null,
   );
   const [notice, setNotice] = useState<string | null>(null);
+  const nameBox = useRef<HTMLInputElement>(null);
+  const addressBox = useRef<HTMLInputElement>(null);
+  // What the boxes say when typed by hand (they keep what was there when switched back to).
+  const typed = () => ({ name: nameBox.current?.value ?? initial?.name ?? "", address: addressBox.current?.value ?? initial?.address ?? "" });
+  const toManual = () => {
+    setMode("manual");
+    onChange?.({ name: initial?.name ?? "", address: initial?.address ?? "" });
+  };
+  const toSearch = () => {
+    setMode("search");
+    onChange?.({ address: "" });
+  };
 
   if (mode === "manual") {
     return (
       <div className="grid gap-4">
         {notice && <p className="text-sm text-muted">{notice}</p>}
         <Field label={`${kind} name (optional)`}>
-          <Input name="venueName" defaultValue={initial?.name ?? ""} placeholder={example} />
+          <Input ref={nameBox} name="venueName" defaultValue={initial?.name ?? ""} placeholder={example} onChange={() => onChange?.(typed())} />
         </Field>
         <Field label={`${kind} address`}>
-          <Input name="venueAddress" defaultValue={initial?.address ?? ""} required={required} autoComplete="street-address" />
+          <Input
+            ref={addressBox}
+            name="venueAddress"
+            defaultValue={initial?.address ?? ""}
+            required={required}
+            autoComplete="street-address"
+            onChange={() => onChange?.(typed())}
+          />
         </Field>
         {searchEnabled && (
           <button
@@ -72,7 +97,7 @@ export function VenuePicker({
             className="justify-self-start text-sm font-medium text-brand underline-offset-4 hover:underline"
             onClick={() => {
               setNotice(null);
-              setMode("search");
+              toSearch();
             }}
           >
             Search Google Maps instead
@@ -94,12 +119,18 @@ export function VenuePicker({
             <p className="text-sm font-medium">{place.name ?? `${kind} address`}</p>
             <p className="text-sm text-muted">{place.address}</p>
           </div>
-          <Button type="button" variant="secondary" className="min-h-9 shrink-0" onClick={() => setMode("search")}>
+          <Button type="button" variant="secondary" className="min-h-9 shrink-0" onClick={toSearch}>
             Change
           </Button>
         </div>
         <Field label={`${kind} name`} hint="What people call it. You can edit this.">
-          <Input name="venueName" key={place.placeId} defaultValue={place.name ?? ""} placeholder={example} />
+          <Input
+            name="venueName"
+            key={place.placeId}
+            defaultValue={place.name ?? ""}
+            placeholder={example}
+            onChange={(e) => onChange?.({ ...place, name: e.target.value })}
+          />
         </Field>
       </div>
     );
@@ -113,12 +144,13 @@ export function VenuePicker({
       onSelect={(p) => {
         setPlace(p);
         setMode("selected");
+        onChange?.(p);
       }}
       onUnavailable={(message) => {
         setNotice(message);
-        setMode("manual");
+        toManual();
       }}
-      onManual={() => setMode("manual")}
+      onManual={toManual}
     />
   );
 }

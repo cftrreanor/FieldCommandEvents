@@ -68,6 +68,8 @@ export function VolunteerDetails({
   const [v, setV] = useState(initial);
   const [multi, setMulti] = useState(initial.endsOn !== "" && initial.endsOn !== initial.startsOn);
   const [id, setId] = useState(savedId);
+  // Opened as a new event: after the first save the address bar names the draft, but this is still the new-event page.
+  const [onNewPage] = useState(!savedId);
   const [status, setStatus] = useState<"idle" | "waiting" | "saving" | "saved" | "failed">(savedId ? "saved" : "idle");
   const [error, setError] = useState<string | null>(null);
   const [tzOpen, setTzOpen] = useState(false);
@@ -133,6 +135,7 @@ export function VolunteerDetails({
       organizationId,
       requestId: requestId.current,
       base: base.current,
+      onNewPage,
       ...now,
       endsOn: many && now.endsOn ? now.endsOn : now.startsOn,
       venueName: str("venueName"),
@@ -172,7 +175,7 @@ export function VolunteerDetails({
       setStatus("failed");
       setPending(key, { kind: "failed", flush: () => saveSoon.current() });
     }
-  }, [key, organizationId]);
+  }, [key, organizationId, onNewPage]);
   useEffect(() => {
     saveSoon.current = () => void save();
   }, [save]);
@@ -202,29 +205,13 @@ export function VolunteerDetails({
   }, [online]);
   useEffect(() => () => setPending(key, null), [key]);
 
-  // The place box saves too: typed, picked from search, or cleared (search writes hidden inputs, which send no events).
-  const placeBox = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = placeBox.current;
-    if (!el) return;
-    const seen = () => [...el.querySelectorAll("input")].map((i) => `${i.name}=${i.value}`).join("&");
-    let last = seen();
-    const check = () => {
-      const now = seen();
-      if (now !== last) {
-        last = now;
-        setHasPlace([...el.querySelectorAll<HTMLInputElement>("input[name=venueAddress]")].some((i) => i.value.trim() !== ""));
-        changed();
-      }
-    };
-    const watch = new MutationObserver(check);
-    watch.observe(el, { subtree: true, childList: true, attributes: true });
-    el.addEventListener("input", check);
-    return () => {
-      watch.disconnect();
-      el.removeEventListener("input", check);
-    };
-  }, [changed]);
+  // The place saves too: typed, picked from search, or cleared. VenuePicker says when (inside React's own event), not a
+  // listener on the DOM: a store update from a native "input" listener re-renders before React reads the box, which
+  // wiped each letter typed in the search box (engineering lessons: native listeners and controlled inputs).
+  const placeChanged = (address: string | null | undefined) => {
+    setHasPlace(Boolean(address?.trim()));
+    changed();
+  };
 
   const zone = US_TIMEZONES.find((t) => t.value === v.timezone);
   const answered = needs.shifts || needs.items;
@@ -317,6 +304,7 @@ export function VolunteerDetails({
         <NeedBoxes
           ref={firstBox}
           eventId={id}
+          onNewPage={onNewPage}
           value={needs}
           tried={tried}
           from={needs.shifts === initialNeeds.shifts && needs.items === initialNeeds.items ? from : null}
@@ -336,7 +324,6 @@ export function VolunteerDetails({
         </div>
         {multi && <p className="-mt-2 text-sm text-muted sm:col-span-2">The same hours each day. Shifts can differ</p>}
         <div
-          ref={placeBox}
           className="sm:col-span-2"
           onBlur={(e) => {
             if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPlaceLeft(true);
@@ -349,11 +336,12 @@ export function VolunteerDetails({
               kind="Place"
               example="For example, Lincoln Elementary"
               timezone={v.timezone}
+              onChange={(p) => placeChanged(p.address)}
               initial={{ name: initial.venueName, address: initial.venueAddress, placeId: initial.venuePlaceId || null, lat: initial.venueLat, lng: initial.venueLng }}
             />
           ) : (
             <Field label="Place">
-              <Input name="venueAddress" defaultValue={initial.venueAddress} placeholder="School name or address" maxLength={300} enterKeyHint="done" autoComplete="off" className={id && !hasPlace && placeLeft ? "border-warning!" : ""} />
+              <Input name="venueAddress" defaultValue={initial.venueAddress} onChange={(e) => placeChanged(e.target.value)} placeholder="School name or address" maxLength={300} enterKeyHint="done" autoComplete="off" className={id && !hasPlace && placeLeft ? "border-warning!" : ""} />
             </Field>
           )}
           {id && !hasPlace && placeLeft && (

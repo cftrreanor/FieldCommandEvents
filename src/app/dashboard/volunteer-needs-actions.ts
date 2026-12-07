@@ -162,6 +162,8 @@ export async function setVolunteerNeeds(
   eventId: string,
   needs: Needs,
   seenIds: string[] = [],
+  /** From the new-event page: no refresh (see DetailsInput.onNewPage). */
+  onNewPage = false,
 ): Promise<{ ok: true; changed: boolean; people: number; signups: number; kept: number; noEmail: NoEmailPerson[] } | (Fail & { stale?: true })> {
   await requireUser();
   if (!UUID.test(eventId)) return { ok: false, error: "Event not found." };
@@ -182,7 +184,7 @@ export async function setVolunteerNeeds(
     const batch = r.batch;
     after(() => sendSignupChangeEmails(batch).catch((e) => console.error("Sending sign-up change emails failed", e)));
   }
-  revalidatePath(`/dashboard/events/${eventId}`, "layout");
+  if (!onNewPage) revalidatePath(`/dashboard/events/${eventId}`, "layout");
   return { ok: true, changed: Boolean(r.changed), people: r.people ?? 0, signups: r.signups ?? 0, kept: r.kept ?? 0, noEmail: r.no_email_people ?? [] };
 }
 

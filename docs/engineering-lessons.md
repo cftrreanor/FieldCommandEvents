@@ -105,6 +105,29 @@ later change call the security-definer function. A plain `update` from a second 
   check (update rights on the two checkboxes would let a stale tab hide sign-ups with no email).
 - **Check:** a security test does the direct `update` as a host and expects it refused.
 
+## E9. Nothing outside React sets state while a controlled box is being typed in
+Watch a form part through its own callbacks (an `onChange` prop on the component), never a native `input` listener or
+a MutationObserver that calls `setState` or a store's notify. A store update from a native listener re-renders at once,
+before React reads the box, so a controlled box gets its old value back: each letter typed disappears. Stores notify
+only when what readers show changes, not on every letter.
+- **Why:** the check passes with plain (uncontrolled) boxes, then breaks the first controlled one (address search) only
+  where it's turned on, which is production.
+- **Seen in:** volunteer event Details after PR 386 (the place box watcher wiped every letter typed in address search
+  and re-rendered the page twice a letter); `setPending` re-rendered every reader of the pending store at every letter
+  on every autosaving step.
+- **Check:** with search mocked (`page.route` on `/api/places/*`), type into each search box at 390 wide and read the
+  box back; count renders per letter with a React Profiler.
+
+## E10. After moving the address bar with `history.replaceState`, nothing refreshes the page
+A server action that calls `revalidatePath` refreshes the page the address bar names. If `replaceState` moved it to
+another route (the new-event form now saying `/dashboard/events/[id]/edit`), the refresh loads that route in place of
+the one on screen: the form remounts and loses what's typed, mid-sentence. Such a page's actions skip the refresh
+(`onNewPage`), or the page moves with the router instead.
+- **Why:** it looks fine until the second save, and Next's docs only promise `usePathname` stays in step.
+- **Seen in:** volunteer event Details after PR 386 (checking a box after the first save swapped in the draft's page,
+  emptying the place box and the boxes typed into since).
+- **Check:** on a new event, save once, then check a box and type: a Profiler mount count stays the same.
+
 ## Self-check before handing back a build
 
 - [ ] **E1** Every new column: grants checked for anon and authenticated, and a test reads it as the right and wrong person
@@ -115,6 +138,8 @@ later change call the security-definer function. A plain `update` from a second 
 - [ ] **E6** Every state shown on the page matches the database's rule, with a test that they agree
 - [ ] **E7** No read-then-act across two calls; a lock or one statement whose own `where` re-checks the condition, compared with what the person saw
 - [ ] **E8** Changes that need a confirm or an email can't be made with a plain update; a test proves it
+- [ ] **E9** No native listener or observer sets state while a controlled box is typed in; stores notify only on a real change
+- [ ] **E10** A page that moved its address bar with `replaceState` makes no server call that refreshes it
 - [ ] The project rules: grants in the same migration file, safe to run twice, functions redefined from their latest version, a security test for every RLS and security-definer change
 - [ ] `npm run lint && npm run typecheck && npm test && npm run test:db && npm run build` pass
 
