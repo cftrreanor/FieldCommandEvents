@@ -10,3 +10,4 @@ owner for dropping from that kind of check (owner, 2026-12-06: `docs/design-deci
 | 2026-12-06 | My team light check (round 3) | 1 (6) | — | 1 (5) | 8 (13) | 2 (9) | — |
 | 2026-12-06 | Volunteer setup mock-up panel | 2 (9) | 3 (9) | 4 (11) | 6 (8) | 2 (12) | — |
 | 2026-12-06 | Volunteer setup built-page check, part 1 | 1 (5) | — | — | 5 (5) | 3 (8) | — |
+| 2026-12-07 | Volunteer setup built-page check, part 2 and fixes | 2 (6) | — | 3 (5) | 7 (7) | 4 (7) | — |
