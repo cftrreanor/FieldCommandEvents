@@ -53,7 +53,9 @@ export const NeedBoxes = forwardRef<HTMLInputElement, {
   onEmailed?: (text: string) => void;
   /** Inside a form with its own Save (Event settings): the boxes say they save on their own. */
   instant?: boolean;
-}>(function NeedBoxes({ eventId, value, onChange, tried = false, from, published = false, onNote, onEmailed, instant = false }, firstBox) {
+  /** Still on the new-event page after the first save: saves don't refresh the page (DetailsInput.onNewPage). */
+  onNewPage?: boolean;
+}>(function NeedBoxes({ eventId, value, onChange, tried = false, from, published = false, onNote, onEmailed, instant = false, onNewPage = false }, firstBox) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState<Asking | null>(null);
@@ -66,7 +68,7 @@ export const NeedBoxes = forwardRef<HTMLInputElement, {
       onChange(next);
       return { ok: true as const, changed: true, people: 0, signups: 0, kept: 0, noEmail: [] as NoEmailPerson[] };
     }
-    const r = await setVolunteerNeeds(eventId, next, seen).catch(() => ({ ok: false as const, error: "Couldn't save. Check your connection and try again." }));
+    const r = await setVolunteerNeeds(eventId, next, seen, onNewPage).catch(() => ({ ok: false as const, error: "Couldn't save. Check your connection and try again." }));
     if (r.ok) onChange(next);
     return r;
   };

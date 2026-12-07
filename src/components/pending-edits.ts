@@ -47,8 +47,12 @@ export function setPending(key: string, entry: Entry | null) {
       }, NO_ANSWER_MS),
     );
   }
+  const before = entries.get(key);
   if (entry) entries.set(key, entry);
   else if (!entries.delete(key)) return;
+  // The same state again (a form saying "saving" at every letter typed): nothing a reader shows changed, so nothing
+  // re-renders. The entry is still replaced, so the newest flush is the one used.
+  if (entry && before && before.kind === entry.kind && before.line === entry.line && Boolean(before.flush) === Boolean(entry.flush)) return;
   version++;
   listeners.forEach((l) => l());
 }
