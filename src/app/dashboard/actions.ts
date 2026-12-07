@@ -42,19 +42,22 @@ const coordinate = (limit: number) =>
     z.number().min(-limit).max(limit).optional().catch(undefined),
   );
 
-function firstIssue(error: z.ZodError) {
+function firstIssue(error: z.ZodError, eventType?: unknown) {
   const issue = error.issues[0];
   const field = issue.path.join(".");
-  return field ? `${labelFor(field)}: ${issue.message}` : issue.message;
+  return field ? `${labelFor(field, eventType)}: ${issue.message}` : issue.message;
 }
 
-function labelFor(field: string) {
+function labelFor(field: string, eventType?: unknown) {
+  // Volunteer events say "First day" and "Last day"; other kinds keep main's words (owner row 46).
+  if (eventType !== "volunteer" && field === "startsOn") return "Start date";
+  if (eventType !== "volunteer" && field === "endsOn") return "End date";
   const labels: Record<string, string> = {
     fullName: "Your name",
     orgName: "Organization name",
     name: "Name",
-    startsOn: "Start date",
-    endsOn: "End date",
+    startsOn: "First day",
+    endsOn: "Last day",
     startTime: "Start time",
     endTime: "End time",
     venueAddress: "Venue",
@@ -145,7 +148,8 @@ const eventSchema = z
     askChildNameField: z.string().optional(),
   })
   .refine((v) => hasConferences(v.eventType) || Boolean(v.venueAddress), { message: "Required", path: ["venueAddress"] })
-  .refine((v) => v.endsOn >= v.startsOn, { message: "End date can't be before the start date", path: ["endsOn"] })
+  .refine((v) => v.eventType !== "volunteer" || v.endsOn >= v.startsOn, { message: "The last day can't be before the first day", path: ["endsOn"] })
+  .refine((v) => v.eventType === "volunteer" || v.endsOn >= v.startsOn, { message: "End date can't be before the start date", path: ["endsOn"] })
   .refine((v) => v.endsOn > v.startsOn || v.endTime > v.startTime, {
     message: "End time must be after the start time",
     path: ["endTime"],
@@ -154,7 +158,7 @@ const eventSchema = z
 export async function createEvent(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
   const parsed = eventSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  if (!parsed.success) return { error: firstIssue(parsed.error, formData.get("eventType")) };
   const v = parsed.data;
   const eventType = formData.get("eventType");
   const newDescription = String(formData.get("description") ?? "").trim();
@@ -217,7 +221,7 @@ export async function createEvent(_prev: ActionState, formData: FormData): Promi
 export async function updateEvent(eventId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser();
   const parsed = eventSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: firstIssue(parsed.error) };
+  if (!parsed.success) return { error: firstIssue(parsed.error, formData.get("eventType")) };
   const v = parsed.data;
 
   const supabase = await createClient();
@@ -680,7 +684,11 @@ export async function deleteStation(eventId: string, stationId: string): Promise
     .select("id", { count: "exact", head: true })
     .eq("station_id", stationId)
     .gt("claimed_count", 0);
-  if (claimed) return { error: "People have signed up to bring things for it, so it can't be deleted." };
+  if (claimed) {
+    // Volunteer events say "items"; other kinds keep main's "things" (owner row 46).
+    const { data: kind } = await supabase.from("events").select("event_type").eq("id", eventId).maybeSingle();
+    return { error: `People have signed up to bring ${kind?.event_type === "volunteer" ? "items" : "things"} for it, so it can't be deleted.` };
+  }
 
   const { error } = await supabase.from("stations").delete().eq("id", stationId);
   if (error) return { error: friendlyDbError(error) };

@@ -12544,6 +12544,9 @@ values (current_setting('dup.cp')::uuid, '000000dc-0000-0000-0000-000000000001',
 -- (And the needs question redefines the fixes' copy trigger: copies carry both checks. Run twice: safe to run again.)
 \ir ../migrations/20270220000000_volunteer_needs.sql
 \ir ../migrations/20270220000000_volunteer_needs.sql
+-- (And its fixes redefine the needs change: past shifts and check-ins stay. Run twice: safe to run again.)
+\ir ../migrations/20270221000000_volunteer_needs_fixes.sql
+\ir ../migrations/20270221000000_volunteer_needs_fixes.sql
 do $$
 declare sm jsonb := (select summary from public.event_copies where event_id = current_setting('dup.cp')::uuid);
 begin
@@ -16160,7 +16163,7 @@ begin
   select array_agg(id) into ids from public.item_signups where event_id = 'af000000-0000-0000-0000-00000000ae01';
   begin
     perform public.set_volunteer_needs('af000000-0000-0000-0000-00000000ae01', true, false, ids[1:2]);
-  exception when sqlstate 'FC409' then ok := sqlerrm like 'Someone just signed up.%';
+  exception when sqlstate 'FC409' then ok := sqlerrm = 'The sign-up list changed. Check it before you continue';
   end;
   assert ok, 'needs: a list that changed since it was shown is refused';
   assert (select count(*) from public.item_signups where event_id = 'af000000-0000-0000-0000-00000000ae01') = 3
@@ -16506,6 +16509,138 @@ do $$ declare ok boolean := false; begin
   assert ok, 'needs: a sign-up to a hidden job is refused';
 end $$;
 reset role;
+
+-- Row 44 (built check): unchecking jobs on an event that's underway cancels and emails only shifts that haven't started
+-- and people not checked in; the rest stay on the record. Row 45: anyone with no email is counted and named first, by
+-- the same rule the cancel uses (volunteer_part_signups). Made-up people only.
+set session_replication_role = replica;
+insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on, window_start, window_end,
+                           venue_address, volunteer_signup_open, uses_shifts, uses_items) values
+  ('af000000-0000-0000-0000-00000000ae05', 'af000000-0000-0000-0000-0000000000a1', 'Spring Fair', 'vs-spring-fair', 'published', 'volunteer',
+   'America/Chicago', current_date, current_date, now() - interval '3 hours', now() + interval '5 hours', '1 School Rd', true, true, true);
+insert into public.stations (id, event_id, name, signup_kind, sort_order) values
+  ('af000000-0000-0000-0000-00000000ae75', 'af000000-0000-0000-0000-00000000ae05', 'Ticket booth', 'shifts', 1),
+  ('af000000-0000-0000-0000-00000000ae76', 'af000000-0000-0000-0000-00000000ae05', 'Snacks', 'items', 2);
+insert into public.shifts (id, station_id, event_id, title, starts_at, ends_at, max_capacity, registered_count) values
+  ('af000000-0000-0000-0000-00000000ae85', 'af000000-0000-0000-0000-00000000ae75', 'af000000-0000-0000-0000-00000000ae05', 'Early',
+   now() - interval '3 hours', now() - interval '1 hour', 4, 1),
+  ('af000000-0000-0000-0000-00000000ae86', 'af000000-0000-0000-0000-00000000ae75', 'af000000-0000-0000-0000-00000000ae05', 'Late',
+   now() + interval '2 hours', now() + interval '4 hours', 4, 3);
+insert into public.station_items (id, station_id, event_id, name, needed, sort_order) values
+  ('af000000-0000-0000-0000-00000000ae96', 'af000000-0000-0000-0000-00000000ae76', 'af000000-0000-0000-0000-00000000ae05', 'Popcorn', 2, 1);
+insert into public.volunteers (id, event_id, full_name, email, contact_id) values
+  ('af000000-0000-0000-0000-00000000aec1', 'af000000-0000-0000-0000-00000000ae05', 'Morgan Lee', 'morgan.lee@example.com', null),
+  ('af000000-0000-0000-0000-00000000aec2', 'af000000-0000-0000-0000-00000000ae05', 'Casey Patel', 'casey.patel@example.com', null),
+  ('af000000-0000-0000-0000-00000000aec3', 'af000000-0000-0000-0000-00000000ae05', 'Drew Kim', 'drew.kim@example.com', null),
+  ('af000000-0000-0000-0000-00000000aec4', 'af000000-0000-0000-0000-00000000ae05', 'Quinn Foster', null, null);
+insert into public.volunteer_assignments (id, shift_id, volunteer_id, checked_in_at) values
+  -- Morgan worked the early shift (it started): stays.
+  ('af000000-0000-0000-0000-00000000aed1', 'af000000-0000-0000-0000-00000000ae85', 'af000000-0000-0000-0000-00000000aec1', null),
+  -- Casey checked in early for the late shift: stays.
+  ('af000000-0000-0000-0000-00000000aed2', 'af000000-0000-0000-0000-00000000ae86', 'af000000-0000-0000-0000-00000000aec2', now()),
+  -- Drew and Quinn (no email) are on the late shift: canceled.
+  ('af000000-0000-0000-0000-00000000aed3', 'af000000-0000-0000-0000-00000000ae86', 'af000000-0000-0000-0000-00000000aec3', null),
+  ('af000000-0000-0000-0000-00000000aed4', 'af000000-0000-0000-0000-00000000ae86', 'af000000-0000-0000-0000-00000000aec4', null);
+set session_replication_role = origin;
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000004","email":"vsother@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform 1 from public.volunteer_part_signups('af000000-0000-0000-0000-00000000ae05', 'shifts');
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'needs: another account''s host can''t read who a change would cancel';
+end $$;
+reset role;
+set role anon;
+do $$ declare ok boolean := false; begin
+  begin
+    perform 1 from public.volunteer_part_signups('af000000-0000-0000-0000-00000000ae05', 'shifts');
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'needs: nor can anyone signed out';
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ declare r jsonb; ok boolean := false; begin
+  assert (select count(*) from public.volunteer_part_signups('af000000-0000-0000-0000-00000000ae05', 'shifts') where stays) = 2,
+    'needs: a shift that started and a check-in stay';
+  assert (select count(*) from public.volunteer_part_signups('af000000-0000-0000-0000-00000000ae05', 'shifts') where not stays and to_email is null) = 1,
+    'needs: one person to cancel has no email';
+  -- The list on screen leaves out the sign-ups that stay; showing them too is a different list.
+  begin
+    perform public.set_volunteer_needs('af000000-0000-0000-0000-00000000ae05', false, true,
+      array['af000000-0000-0000-0000-00000000aed1', 'af000000-0000-0000-0000-00000000aed3', 'af000000-0000-0000-0000-00000000aed4']::uuid[]);
+  exception when sqlstate 'FC409' then ok := true;
+  end;
+  assert ok, 'needs: a list that includes a past shift is refused';
+  r := public.set_volunteer_needs('af000000-0000-0000-0000-00000000ae05', false, true,
+    array['af000000-0000-0000-0000-00000000aed3', 'af000000-0000-0000-0000-00000000aed4']::uuid[]);
+  assert (r ->> 'signups')::int = 2 and (r ->> 'people')::int = 1 and (r ->> 'kept')::int = 2 and (r ->> 'kept_shifts')::int = 2
+     and (r ->> 'no_email')::int = 1,
+    'needs: two canceled, one emailed, one with no email, two kept on two shifts';
+  perform set_config('needs.batch3', r ->> 'batch', false);
+end $$;
+reset role;
+do $$ begin
+  assert exists (select 1 from public.volunteer_assignments where id = 'af000000-0000-0000-0000-00000000aed1')
+     and exists (select 1 from public.volunteer_assignments where id = 'af000000-0000-0000-0000-00000000aed2'),
+    'needs: the past shift and the check-in stay on the record';
+  assert not exists (select 1 from public.volunteer_assignments where id in ('af000000-0000-0000-0000-00000000aed3', 'af000000-0000-0000-0000-00000000aed4')),
+    'needs: the late shift''s other sign-ups are canceled';
+  assert (select registered_count from public.shifts where id = 'af000000-0000-0000-0000-00000000ae86') = 1
+     and (select registered_count from public.shifts where id = 'af000000-0000-0000-0000-00000000ae85') = 1,
+    'needs: the counts drop only by those canceled';
+  assert (select count(*) from public.signup_change_emails where batch = current_setting('needs.batch3')::uuid and kind = 'shifts_hidden') = 1
+     and exists (select 1 from public.signup_change_emails where batch = current_setting('needs.batch3')::uuid and to_email = 'drew.kim@example.com'),
+    'needs: only Drew is emailed';
+  assert not exists (select 1 from public.signup_change_emails where to_email in ('morgan.lee@example.com', 'casey.patel@example.com')),
+    'needs: nobody whose sign-up stays is told it''s canceled';
+end $$;
+
+-- A batch is claimed in pages until it's done (the sender loops); each page is claimed once.
+set role service_role;
+set request.jwt.claims = '{"role":"service_role"}';
+do $$ declare n int; begin
+  select count(*) into n from public.claim_signup_change_emails(current_setting('needs.batch3')::uuid, 1);
+  assert n = 1, 'needs: the first page';
+  select count(*) into n from public.claim_signup_change_emails(current_setting('needs.batch3')::uuid, 1);
+  assert n = 0, 'needs: then none are left to claim';
+end $$;
+reset role;
+
+-- Every part in use closed on its own: the organization page says "sign-up closed", not "full".
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ begin
+  perform public.set_part_signup_closed('af000000-0000-0000-0000-00000000ae05', 'items', true);
+end $$;
+reset role;
+do $$ begin
+  assert (select reason from public.org_page_rows('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-00000000ae05'))
+         in ('signup_closed', 'page_off', 'switched_off'),
+    'needs: an event with every part closed is never "full"';
+  assert (select reason from public.org_page_rows('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-00000000ae05')) is distinct from 'full',
+    'needs: not "full"';
+end $$;
+
+-- The old register_volunteer refuses a hidden shift part too, and sign_up_group locks the event first.
+set role service_role;
+set request.jwt.claims = '{"role":"service_role"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.register_volunteer('af000000-0000-0000-0000-00000000ae05', 'Avery Park', 'avery.park@example.com', '+15125550111',
+                                      array['af000000-0000-0000-0000-00000000ae86']::uuid[]);
+  exception when sqlstate 'P0001' then ok := sqlerrm = 'Shift sign-up is closed';
+  end;
+  assert ok, 'needs: the old sign-up path refuses a hidden job';
+end $$;
+reset role;
+do $$ declare def text := pg_get_functiondef('public.sign_up_group(uuid, text, text, text, uuid[], boolean, int, jsonb, jsonb, text)'::regprocedure); begin
+  assert position('for share' in def) > 0 and position('for share' in def) < position('Sign-ups with this email wait for each other' in def),
+    'needs: sign_up_group locks the event before the email lock';
+end $$;
 
 -- R3-B9: a copy of an items-only event is items-only and still has its hidden jobs; it never carries sign-ups.
 set role authenticated;

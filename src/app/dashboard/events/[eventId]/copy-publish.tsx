@@ -220,7 +220,9 @@ export function CopyPublish({
             {unopened.length > 0 && (
               <div className="mt-4 rounded-md border border-border bg-background px-3 py-2 text-sm leading-6">
                 <p>
-                  <span className="font-semibold">Copied: check</span>{" "}
+                  {/* Other kinds keep main's "Copied: check it ·" (owner row 46). */}
+                  <span className="font-semibold">{kind === "volunteer" ? "Copied: check" : "Copied: check it"}</span>
+                  {kind === "volunteer" ? " " : " · "}
                   {unopened.map((u, i) => (
                     <span key={u.label}>
                       {i > 0 && (i === unopened.length - 1 ? (unopened.length > 2 ? ", and " : " and ") : ", ")}

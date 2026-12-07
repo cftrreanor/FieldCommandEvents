@@ -20,8 +20,24 @@ export async function volunteerLimit(
   userId: string,
   eventId: string | null,
 ): Promise<ReactNode> {
+  return (await volunteerLimitParts(supabase, orgId, userId, eventId))?.node ?? null;
+}
+
+/**
+ * The same, in parts, for Publish: the card's words with no button of their own (the other event is a link), and the
+ * one filled button for the bar ("Change your package" or "Email Pat Rivera"), which fixes it (L13).
+ */
+export async function volunteerLimitParts(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  orgId: string,
+  userId: string,
+  eventId: string | null,
+): Promise<{ node: ReactNode; card: ReactNode; action: { href: string; label: string } | null } | null> {
   const plan = await loadAccountPlan(supabase, orgId);
   if (!plan) return null;
+  const host = () => loadAccountHost(supabase, orgId, userId);
+  const action = (h: Host, subject: string) =>
+    h.isMe ? { href: "/dashboard/account", label: "Change your package" } : h.email ? { href: `mailto:${h.email}?subject=${encodeURIComponent(subject)}`, label: `Email ${h.name}` } : null;
   if (startableTypes(plan).includes("volunteer")) {
     if (!plan.one_at_a_time.includes("volunteer")) return null;
     const { data } = await supabase
@@ -33,43 +49,68 @@ export async function volunteerLimit(
     const live = holdingEvent("volunteer", (data ?? []).filter((e) => e.id !== eventId));
     if (!live) return null;
     const until = formatDate(live.ends_on, { weekday: undefined, year: undefined });
-    const host = await loadAccountHost(supabase, orgId, userId);
-    if (host.isMe)
-      return (
+    const h = await host();
+    const subject = "Publishing two volunteer events";
+    const tail = h.isMe ? "To publish both, change your package." : `To publish both, ${accountHostWho(h)} can change your package.`;
+    return {
+      node: (
         <>
           <p>
-            {live.name} is using your one published event until {until}. To publish both, change your package.
+            {live.name} is using your one published event until {until}. {tail}
           </p>
+          {h.isMe ? (
+            <Link href="/dashboard/account" className={`${OUTLINE} mt-2`}>
+              Change your package
+            </Link>
+          ) : (
+            <EmailHost host={h} subject={subject} />
+          )}
+        </>
+      ),
+      card: (
+        <>
+          <p>
+            <Link href={`/dashboard/events/${live.id}`} className="font-medium text-brand underline underline-offset-4 dark:text-foreground">
+              {live.name}
+            </Link>{" "}
+            is using your one published event until {until}. {tail}
+          </p>
+          {!h.isMe && h.email && <p className="mt-1 text-muted [overflow-wrap:anywhere]">{h.email}</p>}
+          {!h.isMe && !h.email && h.unknown && <EmailHost host={h} subject={subject} />}
+        </>
+      ),
+      action: action(h, subject),
+    };
+  }
+  const h = await host();
+  const subject = "Volunteer events in our package";
+  const words = h.isMe ? (
+    <p>Your package doesn&apos;t include volunteer events yet. You can set this one up now and change your package before you publish.</p>
+  ) : (
+    <p>Your package doesn&apos;t include volunteer events yet. You can set this one up now. {accountHostWho(h, true)} can change it before you publish.</p>
+  );
+  return {
+    node: (
+      <>
+        {words}
+        {h.isMe ? (
           <Link href="/dashboard/account" className={`${OUTLINE} mt-2`}>
             Change your package
           </Link>
-        </>
-      );
-    return (
-      <>
-        <p>
-          {live.name} is using your one published event until {until}. To publish both, {accountHostWho(host)} can change your package.
-        </p>
-        <EmailHost host={host} subject="Publishing two volunteer events" />
+        ) : (
+          <EmailHost host={h} subject={subject} />
+        )}
       </>
-    );
-  }
-  const host = await loadAccountHost(supabase, orgId, userId);
-  if (host.isMe)
-    return (
+    ),
+    card: (
       <>
-        <p>Your package doesn&apos;t include volunteer events yet. You can set this one up now and change your package before you publish.</p>
-        <Link href="/dashboard/account" className={`${OUTLINE} mt-2`}>
-          Change your package
-        </Link>
+        {words}
+        {!h.isMe && h.email && <p className="mt-1 text-muted [overflow-wrap:anywhere]">{h.email}</p>}
+        {!h.isMe && !h.email && h.unknown && <EmailHost host={h} subject={subject} />}
       </>
-    );
-  return (
-    <>
-      <p>Your package doesn&apos;t include volunteer events yet. You can set this one up now. {accountHostWho(host, true)} can change it before you publish.</p>
-      <EmailHost host={host} subject="Volunteer events in our package" />
-    </>
-  );
+    ),
+    action: action(h, subject),
+  };
 }
 
 type Host = Awaited<ReturnType<typeof loadAccountHost>>;

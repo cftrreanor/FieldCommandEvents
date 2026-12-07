@@ -65,9 +65,10 @@ export function kindWords(e: Pick<OrgListingEvent, "kind" | "soonest_shift" | "i
 
 /** "3 spots open", "10 items still needed": facts, never pressure. */
 export const spotWords = (n: number) => plural(n, "spot open", "spots open");
-export function needWords(e: Pick<OrgListingEvent, "open_spots" | "items_needed">) {
+export function needWords(e: Pick<OrgListingEvent, "open_spots" | "items_needed"> & { kind?: string }) {
   if (e.open_spots > 0) return spotWords(e.open_spots);
-  return plural(e.items_needed, "item still needed", "items still needed");
+  // Volunteer events say "items"; other kinds keep main's "things" (owner row 46).
+  return e.kind && e.kind !== "volunteer" ? plural(e.items_needed, "thing still needed", "things still needed") : plural(e.items_needed, "item still needed", "items still needed");
 }
 
 /** The day a row goes under: its first day, or today for something already under way. */

@@ -607,7 +607,7 @@ export function JobsStep({
               {shown?.items && (
                 <div className="rounded-lg border border-border bg-surface p-4 text-sm shadow-card sm:p-6">
                   <h2 className="text-xl font-semibold">{shown.name}</h2>
-                  <p className="mt-1 text-muted">Volunteers bring things for this job.</p>
+                  <p className="mt-1 text-muted">Volunteers bring items for this job.</p>
                   <Link href={`?station=${shown.id}`} className={`${OUTLINE} mt-3`}>
                     Open its items to bring
                   </Link>

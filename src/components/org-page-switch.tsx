@@ -13,7 +13,7 @@ import { cohostLine, needWords, reasonWords, shortDay, SWITCH_LABEL, WHO_CHOOSES
 // fixes 6 and 7). A Co-host of one event sees it locked, with who can change it.
 
 /** What a listed event shows: open spots, items still needed, the day sign-up opens, and whether a shift is under way. */
-export type OrgPageNeed = { spots: number; items: number; opensOn: string | null; now?: boolean } | null;
+export type OrgPageNeed = { spots: number; items: number; opensOn: string | null; now?: boolean; kind?: string | null } | null;
 
 type Save = { kind: "idle" } | { kind: "saving"; on: boolean } | { kind: "saved" } | { kind: "failed"; tried: boolean; error: string; retry: boolean };
 
@@ -72,7 +72,7 @@ export function StatusLine({ status, need, you = true, draft = false }: { status
     : need && need.now && !need.spots && !need.items
       ? "Happening now"
       : need
-        ? needWords(need.spots, need.items)
+        ? needWords(need.spots, need.items, need.kind)
         : null;
   return (
     <span>

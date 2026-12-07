@@ -119,6 +119,7 @@ export function EventForm({
         {hasShifts && (
           <p className="rounded-md bg-brand-soft px-3 py-2 text-sm sm:col-span-2">
             Changing the date moves your existing shifts with it. A 7:00 AM shift stays at 7:00 AM on the new day.
+            {eventType === "volunteer" && " People already signed up get an email about the change."}
           </p>
         )}
         {conference ? (
@@ -148,7 +149,7 @@ export function EventForm({
           </>
         ) : (
           <>
-            <EventDates startsOn={initial.startsOn} endsOn={initial.endsOn} startTime={initial.startTime} endTime={initial.endTime} hint={dateHint} focus={focusDate} />
+            <EventDates startsOn={initial.startsOn} endsOn={initial.endsOn} startTime={initial.startTime} endTime={initial.endTime} hint={dateHint} focus={focusDate} vol={eventType === "volunteer"} />
             {needs && (
               // Its own saves: a box changed here isn't an edit for this form's Save.
               <div className="sm:col-span-2" onChange={(e) => e.stopPropagation()} onInput={(e) => e.stopPropagation()}>
@@ -181,7 +182,14 @@ export function EventForm({
       {!conference && (
         <fieldset className="grid gap-4">
           <legend className="mb-3 w-full border-b border-border pt-2 pb-1 font-semibold">Where</legend>
-          <VenuePicker searchEnabled={venueSearchEnabled} initial={initial.venue} timezone={timezone} {...(eventType && eventType !== "band_contest" ? { example: "For example, Oak Hills Elementary" } : {})} />
+          <VenuePicker
+            searchEnabled={venueSearchEnabled}
+            initial={initial.venue}
+            timezone={timezone}
+            // A volunteer event's Details step says "Place": one label wherever the field is edited (L15).
+            {...(eventType === "volunteer" ? { kind: "Place" } : {})}
+            {...(eventType && eventType !== "band_contest" ? { example: "For example, Oak Hills Elementary" } : {})}
+          />
         </fieldset>
       )}
 
@@ -233,7 +241,10 @@ export function EventForm({
         // id: the copy's links land here (#new-date puts the cursor on the marker).
         <div id="description" className="scroll-mt-24 space-y-1.5">
           <input type="hidden" name="descriptionField" value="1" />
-          <Field label="Description" hint="Optional. Shown on your public page.">
+          <Field
+            label={eventType === "volunteer" ? "Description (optional)" : "Description"}
+            hint={eventType === "volunteer" ? "Shown on your event page, under the name" : "Optional. Shown on your public page."}
+          >
             <Textarea name="description" maxLength={4000} rows={4} defaultValue={initial.description} />
           </Field>
           <NewDateNote value={initial.description} spot="description" field="description" />
@@ -285,6 +296,7 @@ function EventDates({
   endTime,
   hint,
   focus = false,
+  vol = false,
 }: {
   startsOn?: string;
   endsOn?: string;
@@ -292,6 +304,8 @@ function EventDates({
   endTime?: string;
   hint?: string;
   focus?: boolean;
+  /** A volunteer event's words ("Runs more than one day", "First day"); other kinds keep main's (owner row 46). */
+  vol?: boolean;
 }) {
   const [multi, setMulti] = useState(Boolean(startsOn && endsOn && endsOn !== startsOn));
   const [start, setStart] = useState(startsOn ?? "");
@@ -305,7 +319,7 @@ function EventDates({
     <>
       {/* The checkbox sits right under the date, level with the end date's hint. */}
       <div className="flex flex-col gap-1.5">
-        <Field label={multi ? "Start date" : "Date"} hint={hint}>
+        <Field label={multi ? (vol ? "First day" : "Start date") : "Date"} hint={hint}>
           <DateField
             name="startsOn"
             required
@@ -330,11 +344,11 @@ function EventDates({
             }}
             className="h-4 w-4 shrink-0 accent-[var(--brand)]"
           />
-          Lasts more than one day
+          {vol ? "Runs more than one day" : "Lasts more than one day"}
         </label>
       </div>
       {multi ? (
-        <Field label="End date" hint="Starts as the start date. Pick the last day.">
+        <Field label={vol ? "Last day" : "End date"} hint={vol ? "Starts as the first day. Pick the last day." : "Starts as the start date. Pick the last day."}>
           <DateField
             name="endsOn"
             required

@@ -143,7 +143,7 @@ export function VolunteerPublishForm({
                   {
                     v: "now" as const,
                     t: "When you publish",
-                    s: itemsOnly ? "People can pick an item right away" : "Volunteers can sign up right away",
+                    s: itemsOnly ? "Volunteers can pick an item right away" : "Volunteers can sign up right away",
                   },
                   {
                     v: "day" as const,

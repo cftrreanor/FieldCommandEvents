@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getEventAccess } from "@/lib/data";
@@ -25,17 +24,9 @@ export default async function CoordinatorsPage({ params, searchParams }: PagePro
   const { data: event, error } = await supabase.from("events").select("id, organization_id, status, event_type, uses_shifts, uses_items").eq("id", eventId).maybeSingle();
   if (error || !event) missing();
   if (event.event_type !== "volunteer") redirect(`/dashboard/events/${eventId}/volunteering`);
-  // Coordinators run jobs: an event without People to work jobs and shifts has none (B7), and says how to change that.
-  if (!event.uses_shifts)
-    return (
-      <div className="mx-auto max-w-5xl">
-        <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">Coordinators</h1>
-        <p className="mt-3 text-sm leading-6">This event has no jobs, so it has no Coordinators</p>
-        <Link href={`/dashboard/events/${eventId}/edit`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground">
-          Change what you need help with
-        </Link>
-      </div>
-    );
+  // Coordinators run jobs: an event without People to work jobs and shifts has none (B7). An old link or bookmark goes
+  // to Details, where that's changed (built check: no dead ends, L10).
+  if (!event.uses_shifts) redirect(event.status === "published" ? `/dashboard/events/${eventId}/edit?section=details` : `/dashboard/events/${eventId}/edit`);
   const { data: onAccount } = await supabase.rpc("is_org_admin", { org: event.organization_id });
   const [{ jobs }, plan, { data: staff }, { data: members }] = await Promise.all([
     loadVolunteerSetup(supabase, eventId),

@@ -153,7 +153,7 @@ function jobsStep(f: SetupFacts, base: string): SetupStep {
     href: `${base}/volunteering${empty.length ? `?station=${empty[0].id}` : ""}`,
     done: ready > 0 && empty.length === 0,
     required: true,
-    partial: f.stations > 0 && (ready === 0 || empty.length > 0) ? { fraction: 0.5, note: emptyJobsNote(empty) } : undefined,
+    partial: f.stations > 0 && (ready === 0 || empty.length > 0) ? { fraction: 0.5, note: emptyJobsNote(empty, f.eventType === "volunteer") } : undefined,
   };
 }
 
@@ -192,9 +192,11 @@ export function festivalRoomsToFix(f: Pick<SetupFacts, "roomTwoAtOnce">) {
   return f.roomTwoAtOnce ? `Fix ${f.roomTwoAtOnce}'s time` : null;
 }
 
-export function emptyJobsNote(empty: { name: string; items: boolean }[]) {
-  if (empty.length === 1) return `${empty[0].name} needs ${empty[0].items ? "an item to bring" : "a shift"}`;
-  return `${empty.length} jobs need a shift or an item to bring`;
+export function emptyJobsNote(empty: { name: string; items: boolean }[], vol = false) {
+  // A volunteer event says "item to bring"; band contests and group events keep "thing to bring".
+  const thing = vol ? "an item to bring" : "a thing to bring";
+  if (empty.length === 1) return `${empty[0].name} needs ${empty[0].items ? thing : "a shift"}`;
+  return `${empty.length} jobs need a shift or ${thing}`;
 }
 
 export function setupChecklist(f: SetupFacts): SetupChecklist {

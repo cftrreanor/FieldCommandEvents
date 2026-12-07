@@ -117,6 +117,8 @@ export type StationTab = {
   capacity: number;
   /** A volunteer event's job (its words: shifts, items to bring). */
   job?: boolean;
+  /** A volunteer event (its words: items to bring); band contests and group events keep "things to bring". */
+  vol?: boolean;
   /** A band contest's check-in stop: its place in the order. */
   stop?: number;
   /** A check-in stop with no Coordinator: nobody can check bands in there on contest day. */
@@ -132,7 +134,7 @@ function status(t: StationTab, unsaved: boolean) {
   // A volunteer event's job: what it needs, or how full it is.
   if (t.job) {
     const stop = t.stop ? `Stop ${t.stop} · ` : "";
-    if (!t.capacity) return stop + (t.items ? "Needs an item to bring" : "Needs a shift");
+    if (!t.capacity) return stop + (t.items ? (t.vol ? "Needs an item to bring" : "Needs a thing to bring") : "Needs a shift");
     if (t.needsLead) return `${stop}Needs a Coordinator`;
     return `${stop}${t.filled} of ${t.capacity} ${t.items ? "covered" : "filled"}`;
   }

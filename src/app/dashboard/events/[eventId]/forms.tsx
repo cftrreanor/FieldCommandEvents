@@ -121,7 +121,7 @@ export function StationForm({
             onChange={setSignup}
             disabled={Boolean(signupKind.locked)}
             job={job}
-            note={signupKind.locked ?? (job ? "You can change this until you add shifts or items to bring." : "You can change this until you add time slots or items.")}
+            note={signupKind.locked ?? (job ? "You can change this until you add shifts or things to bring." : "You can change this until you add time slots or items.")}
           />
           {/* A locked choice still says what it is, so saving never changes it. */}
           {signupKind.locked && <input type="hidden" name="signupKind" value={signup} />}
@@ -680,12 +680,15 @@ function SignupKindPicker({
   disabled = false,
   note,
   job = false,
+  vol = false,
 }: {
   value: SignupKind;
   onChange: (kind: SignupKind) => void;
   disabled?: boolean;
   note: string;
   job?: boolean;
+  /** A volunteer event says "Items to bring"; band contests and group events keep "Things to bring". */
+  vol?: boolean;
 }) {
   return (
     <fieldset disabled={disabled}>
@@ -705,7 +708,7 @@ function SignupKindPicker({
               className="mt-1 h-4 w-4 shrink-0 accent-[var(--brand)]"
             />
             <span>
-              <span className="block text-sm font-semibold">{job ? (k.value === "shifts" ? "Shifts" : "Items to bring") : k.label}</span>
+              <span className="block text-sm font-semibold">{job ? (k.value === "shifts" ? "Shifts" : vol ? "Items to bring" : "Things to bring") : k.label}</span>
               <span className="block text-sm text-muted">{k.hint}</span>
             </span>
           </label>
@@ -723,12 +726,15 @@ export function NewStationForm({
   action,
   openTab = false,
   job = false,
+  vol = false,
 }: {
   action: Action;
   /** Go to the new sign-up's tab once it's added. */
   openTab?: boolean;
   /** A volunteer event's job (see StationForm). */
   job?: boolean;
+  /** A volunteer event (its words: items to bring). */
+  vol?: boolean;
 }) {
   const [kind, setKind] = useState<SignupKind>("shifts");
   const picker = (
@@ -736,7 +742,8 @@ export function NewStationForm({
       value={kind}
       onChange={setKind}
       job={job}
-      note={job ? "You can change this later, until you add shifts or items to bring." : "You can change this later, until you add time slots or items."}
+      vol={vol}
+      note={job ? `You can change this later, until you add shifts or ${vol ? "items" : "things"} to bring.` : "You can change this later, until you add time slots or items."}
     />
   );
   return (
@@ -1218,8 +1225,8 @@ export function ActionButton({
 }: {
   action: Action;
   children: React.ReactNode;
-  /** "go" (green) and "stop" (red outline) for switching something on or off; "quiet-stop" is red text. */
-  variant?: "primary" | "secondary" | "go" | "stop" | "quiet-stop";
+  /** "go" (green) and "stop" (red outline) for switching something on or off; "quiet-stop" is red text; "link" is quiet. */
+  variant?: "primary" | "secondary" | "go" | "stop" | "quiet-stop" | "link";
   confirmMessage?: string;
   /** The confirm window's button, naming what happens ("Close registration"). */
   confirmLabel?: string;

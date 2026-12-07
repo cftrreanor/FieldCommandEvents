@@ -4,6 +4,7 @@ import { forwardRef, useState, type ReactNode } from "react";
 import { DoneNote } from "@/components/setup-parts";
 import { SetupDrawer } from "@/components/setup-drawer";
 import { DANGER_FILLED, FILLED, OUTLINE } from "@/components/setup-parts";
+import { setNeedsNote, useNeedsNote } from "@/components/needs-store";
 import { plural } from "@/lib/volunteer-setup";
 import { needsDropInfo, setPartClosed, setVolunteerNeeds, type DropInfo, type DropPerson, type Needs, type Part } from "@/app/dashboard/volunteer-needs-actions";
 
@@ -22,7 +23,8 @@ const BOXES: { part: Part; title: string; line: string }[] = [
 /** Something that just changed, for the page to show at its top ("✓ Jobs and shifts hidden …"), with Undo when it can be undone. */
 export type NeedsNote = { text: string; undo?: () => Promise<void> };
 
-type Asking = { part: Part; info: DropInfo; fresh: Set<string>; stale: boolean };
+/** `stale`: the words to show when the list changed since it was shown (or since the box was tapped). */
+type Asking = { part: Part; info: DropInfo; fresh: Set<string>; stale: string | null };
 
 const people = (n: number) => plural(n, "person", "people");
 
@@ -37,7 +39,11 @@ export const NeedBoxes = forwardRef<HTMLInputElement, {
   /** A published event keeps at least one checked. */
   published?: boolean;
   onNote?: (note: NeedsNote | null) => void;
-}>(function NeedBoxes({ eventId, value, onChange, tried = false, from, published = false, onNote }, firstBox) {
+  /** A change that emailed people: its note goes at the top of the page and stays until dismissed. */
+  onEmailed?: (text: string) => void;
+  /** Inside a form with its own Save (Event settings): the boxes say they save on their own. */
+  instant?: boolean;
+}>(function NeedBoxes({ eventId, value, onChange, tried = false, from, published = false, onNote, onEmailed, instant = false }, firstBox) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState<Asking | null>(null);
@@ -48,7 +54,7 @@ export const NeedBoxes = forwardRef<HTMLInputElement, {
   const save = async (next: Needs, seen: string[] = []) => {
     if (!eventId) {
       onChange(next);
-      return { ok: true as const, changed: true, people: 0, signups: 0 };
+      return { ok: true as const, changed: true, people: 0, signups: 0, kept: 0, noEmail: 0 };
     }
     const r = await setVolunteerNeeds(eventId, next, seen).catch(() => ({ ok: false as const, error: "Couldn't save. Check your connection and try again." }));
     if (r.ok) onChange(next);
@@ -81,16 +87,25 @@ export const NeedBoxes = forwardRef<HTMLInputElement, {
     }
     const work = part === "shifts" ? got.info.jobs : got.info.items;
     if (!work && !got.info.people.length) {
-      // Nothing behind the box: it changes at once.
+      // Nothing behind the box: it changes at once. If someone signed up since, the confirm opens instead.
       onNote?.(null);
       setBusy(true);
       const r = await save(next);
+      if (!r.ok && "stale" in r && r.stale) {
+        const again = await needsDropInfo(eventId, part).catch(() => null);
+        setBusy(false);
+        if (again?.ok) {
+          setListOpen(true);
+          setAsking({ part, info: again.info, fresh: new Set(again.info.people.map((p) => p.key)), stale: r.error });
+        } else setError("The sign-up list changed, and the new list didn't load. Nothing was canceled. Try again");
+        return;
+      }
       setBusy(false);
       if (!r.ok) setError(r.error);
       return;
     }
     setListOpen(false);
-    setAsking({ part, info: got.info, fresh: new Set(), stale: false });
+    setAsking({ part, info: got.info, fresh: new Set(), stale: null });
   };
 
   const before = value;
@@ -112,7 +127,7 @@ export const NeedBoxes = forwardRef<HTMLInputElement, {
           const seen = new Set(info.people.map((p) => p.key));
           const fresh = new Set(again.info.people.filter((p) => !seen.has(p.key) || p.ids.some((id) => !info.people.find((q) => q.key === p.key)?.ids.includes(id))).map((p) => p.key));
           setListOpen(true);
-          setAsking({ part, info: again.info, fresh, stale: true });
+          setAsking({ part, info: again.info, fresh, stale: "Someone just signed up. The list below is updated. Check it before you continue" });
         } else setError("Someone just signed up, and the new list didn't load. Nothing was canceled. Try again");
         return;
       }
@@ -123,7 +138,10 @@ export const NeedBoxes = forwardRef<HTMLInputElement, {
     setWorking(false);
     setAsking(null);
     if (info.people.length) {
-      onNote?.({ text: `${part === "items" ? "Item" : "Shift"} sign-ups canceled.${r.people ? ` We're emailing ${people(r.people)}` : ""}`.replace(/\.$/, "") });
+      // Counted as the confirm counted: email addresses (a parent who signed up two children gets one).
+      const text = `${part === "items" ? "Item" : "Shift"} sign-ups canceled.${r.people ? ` We're emailing ${people(r.people)}` : ""}`.replace(/\.$/, "");
+      if (onEmailed) onEmailed(text);
+      else onNote?.({ text });
     } else {
       const text =
         part === "shifts" ? `Jobs and shifts hidden. ${plural(info.jobs, "job")} saved, not deleted` : `Items to bring hidden. ${plural(info.items, "item")} saved, not deleted`;
@@ -165,7 +183,7 @@ export const NeedBoxes = forwardRef<HTMLInputElement, {
             <span aria-hidden>▲ </span>Check at least one to see your next step
           </>
         ) : (
-          `${from ? `From ${from}. ` : ""}Check one or both. You can change this later`
+          `${from ? `From ${from}. ` : ""}Check one or both. ${instant ? "Changes to these boxes save right away" : "You can change this later"}`
         )}
       </p>
       <div className="mt-2 space-y-2">
@@ -253,6 +271,7 @@ function confirmFor(
               <li>They&apos;re hidden, not deleted</li>
               <li>They leave the steps and the sign-up page</li>
               {coordLine(false) && <li>{coordLine(false)}</li>}
+              {info.kept > 0 && <li>{keptLine(info.keptShifts)}</li>}
               <li>Check People to work jobs and shifts again to show them</li>
             </ul>
           ),
@@ -273,18 +292,20 @@ function confirmFor(
   }
   const n = info.people.length;
   const k = info.signups;
+  const none = info.noEmail.length;
   const list = [...info.people].sort((x, y) => Number(a.fresh.has(y.key)) - Number(a.fresh.has(x.key)));
   const items = part === "items";
   return {
     title: items ? `Hide items and cancel ${plural(k, "sign-up")}?` : `Hide jobs and cancel ${plural(k, "sign-up")}?`,
     keep: items ? "Keep items" : "Keep jobs",
-    go: `Cancel sign-ups and email ${people(n)}`,
+    go: info.emails ? `Cancel sign-ups and email ${people(info.emails)}` : "Cancel sign-ups",
     danger: true,
     body: (
       <div className="text-sm leading-6">
         {a.stale && (
           <p role="alert" className="mb-3 rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 font-medium text-danger">
-            <span aria-hidden>▲ </span>Someone just signed up. The list below is updated. Check it before you continue
+            <span aria-hidden>▲ </span>
+            {a.stale}
           </p>
         )}
         <p>
@@ -297,6 +318,12 @@ function confirmFor(
           {!items && coordLine(true) ? ` ${coordLine(true)}` : ""}
           {info.others ? (items ? ` The ${plural(info.others, "volunteer")} on shifts aren't emailed.` : ` The ${people(info.others)} bringing items aren't emailed.`) : ""}
         </p>
+        {!items && info.kept > 0 && <p className="mt-2">{keptLine(info.keptShifts)}</p>}
+        {none > 0 && (
+          <p className="mt-2 font-medium">
+            {none === 1 ? "1 person has no email." : `${none} people have no email.`} You&apos;ll need to tell them yourself: {joinList(info.noEmail)}
+          </p>
+        )}
         <SeeList people={list} fresh={a.fresh} open={ui.listOpen} setOpen={ui.setListOpen} />
         <div className="mt-4 border-t border-border pt-3">
           <p className="font-semibold">Want to keep their sign-ups?</p>
@@ -341,6 +368,11 @@ function SeeList({ people: list, fresh, open, setOpen }: { people: DropPerson[];
   );
 }
 
+/** Row 44: sign-ups on shifts that have started, or of anyone checked in, aren't canceled. */
+function keptLine(shifts: number) {
+  return shifts === 1 ? "1 shift already happened and stays on the record" : `${shifts} shifts already happened and stay on the record`;
+}
+
 function joinList(xs: string[]) {
   if (xs.length <= 1) return xs[0] ?? "";
   if (xs.length === 2) return `${xs[0]} and ${xs[1]}`;
@@ -369,7 +401,30 @@ export function NeedsField({ eventId, initial, published }: { eventId: string; i
           {note.text}
         </DoneNote>
       )}
-      <NeedBoxes eventId={eventId} value={needs} onChange={setNeeds} published={published} onNote={setNote} />
+      <NeedBoxes
+        eventId={eventId}
+        value={needs}
+        onChange={setNeeds}
+        published={published}
+        instant
+        onNote={setNote}
+        onEmailed={(text) => {
+          setNote(null);
+          setNeedsNote({ eventId, text });
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+      />
     </div>
+  );
+}
+
+/** The top of Event settings: a change that emailed people, until it's dismissed (built check, severity 3). */
+export function NeedsNoteSlot({ eventId }: { eventId: string }) {
+  const text = useNeedsNote(eventId);
+  if (!text) return null;
+  return (
+    <DoneNote className="mt-4" onDismiss={() => setNeedsNote(null)}>
+      {text}
+    </DoneNote>
   );
 }

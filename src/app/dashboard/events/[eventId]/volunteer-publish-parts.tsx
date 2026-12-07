@@ -14,19 +14,20 @@ export function Info({ name, line, children, className = "" }: { name: string; l
   const id = useId();
   return (
     <div className={className}>
-      <div className="flex items-start gap-1">
-        <div className="min-w-0 flex-1 pt-2.5">{line}</div>
+      {/* The ⓘ sits at the end of its sentence, on the same line (built check), never alone at the edge. */}
+      <p className="text-sm">
+        {line}
         <button
           type="button"
           aria-expanded={open}
           aria-controls={id}
           aria-label={name}
           onClick={() => setOpen(!open)}
-          className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-base text-brand dark:text-foreground"
+          className="-my-3 ml-0.5 inline-flex size-11 items-center justify-center rounded-full align-middle text-base text-brand dark:text-foreground"
         >
           <LineIcon name="info" className="size-6" />
         </button>
-      </div>
+      </p>
       {open && (
         <div id={id} className="mt-1 space-y-1 rounded-md border border-border bg-background p-3 text-sm">
           {children}

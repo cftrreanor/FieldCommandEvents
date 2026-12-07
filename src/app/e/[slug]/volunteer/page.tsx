@@ -6,7 +6,7 @@ import { Card } from "@/components/ui";
 import { missing } from "@/lib/schema-check";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { formatDate, formatDateRange, formatTimeRange, utcToZonedDate, zoneName } from "@/lib/time";
-import { signupIsOpen, signupOpensAt, signupState, signupWhen } from "@/lib/volunteer-signup";
+import { signupDay, signupIsOpen, signupOpensAt, signupOpensClock, signupState, signupWhen } from "@/lib/volunteer-signup";
 import { RefreshAt } from "@/components/auto-refresh";
 import { LineIcon } from "@/components/line-icon";
 import { currentSpots, signUpVolunteer } from "./actions";
@@ -28,7 +28,7 @@ const loadEvent = cache(async (slug: string) => {
   const supabase = await createClient();
   const { data } = await supabase
     .from("events")
-    .select("id, name, status, event_type, timezone, starts_on, ends_on, venue_name, venue_address, venue_place_id, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at, public_notes, uses_shifts, uses_items, shifts_signup_closed, items_signup_closed")
+    .select("id, name, status, event_type, timezone, starts_on, ends_on, venue_name, venue_address, venue_place_id, window_start, window_end, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at, public_notes, uses_shifts, uses_items, shifts_signup_closed, items_signup_closed")
     .eq("slug", slug)
     .maybeSingle();
   return data;
@@ -231,7 +231,9 @@ export default async function VolunteerSignupPage({
   ) : (
     <EventHeading band={band} eyebrow={itemsOnly ? "Sign-up" : "Volunteer sign-up"} title={event.name}>
       <p className="mt-2 text-muted">
-        {formatDateRange(event.starts_on, event.ends_on)} · All times {zoneName(tz)}
+        {/* The day and the event's hours, with the zone (built check); without hours yet, the zone alone. */}
+        {formatDateRange(event.starts_on, event.ends_on)} ·{" "}
+        {vol && event.window_start && event.window_end ? formatTimeRange(event.window_start, event.window_end, tz) : `All times ${zoneName(tz)}`}
       </p>
       <p className="mt-1 text-muted">
         {[event.venue_name, event.venue_address].filter(Boolean).join(" · ")} ·{" "}
@@ -315,7 +317,9 @@ export default async function VolunteerSignupPage({
             Volunteer sign-up opens {signupWhen(event)}
           </p>
           <p className="mt-1 text-sm text-muted">
-            Opens {signupWhen(event, { zone: true })}. You can look over the shifts now.
+            {vol
+              ? `Opens ${signupWhen(event, { zone: true })}. You can look over the shifts now.`
+              : `Opens at ${signupOpensClock(tz)}, the start of ${signupDay(opensOn)}. You can look over the shifts now.`}
           </p>
           {/* A calendar file for the opening day, linking back here (nothing is emailed). */}
           <a
@@ -367,7 +371,7 @@ export default async function VolunteerSignupPage({
         // Full or closed: "More ways to help" right under the note; this event's shifts read-only behind a disclosure.
         <>
           {more}
-          {publicStations.length > 0 && <ClosedShifts stations={publicStations} />}
+          {publicStations.length > 0 && <ClosedShifts vol={vol} stations={publicStations} />}
         </>
       ) : (
         <div className="mt-8">
@@ -383,6 +387,7 @@ export default async function VolunteerSignupPage({
               action={signUpVolunteer.bind(null, event.id)}
               spots={currentSpots.bind(null, event.id)}
               stations={formStations}
+              vol={vol}
               disabled={!isOpen}
               opensOn={opensOn ? signupWhen(event) : undefined}
               keepsHistory={keepsHistory}
@@ -415,12 +420,14 @@ export default async function VolunteerSignupPage({
   );
 }
 
-/** Full or closed: this event's shifts and items to bring, read-only, behind "See the shifts". */
-function ClosedShifts({ stations }: { stations: PublicStation[] }) {
+/** Full or closed: this event's shifts and items to bring, read-only, behind a line named for what's in it. */
+function ClosedShifts({ stations, vol }: { stations: PublicStation[]; vol: boolean }) {
+  const shifts = stations.some((st) => st.shifts.length > 0);
+  const items = stations.some((st) => st.items.length > 0);
   return (
     <details className="group mt-10 rounded-lg border border-border bg-surface">
       <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 font-semibold [&::-webkit-details-marker]:hidden">
-        <span className="flex-1">See the shifts</span>
+        <span className="flex-1">{!vol ? "See the shifts" : shifts && items ? "See the shifts and items" : items ? "See the items to bring" : "See the shifts"}</span>
         <svg aria-hidden viewBox="0 0 20 20" className="size-5 shrink-0 text-muted transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>

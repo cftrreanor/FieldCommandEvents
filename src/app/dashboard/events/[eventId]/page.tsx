@@ -72,7 +72,7 @@ import { NotEmailedLine } from "./team/copied-coordinators";
 import { loadCopiedPeople } from "@/lib/duplicate-event";
 import { PublishOrgLine } from "@/components/org-page-switch";
 import { loadEventOrgPage } from "@/lib/org-page-summary";
-import { copyStepLabel, copyStepPath, listAnd as listWords, mapsAndDocuments, newDateBlocker, newDateStepLabel, places, plural as pluralWords } from "@/lib/duplicate-words";
+import { bringWords, copyStepLabel, copyWords, copyStepPath, listAnd as listWords, mapsAndDocuments, newDateBlocker, newDateStepLabel, places, plural as pluralWords } from "@/lib/duplicate-words";
 
 export const metadata: Metadata = { title: "Event setup" };
 // Publishing a copy sends its Coordinators' invitations after it publishes, in small batches: room for a long list.
@@ -132,6 +132,10 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
         return data as { uses_shifts: boolean; uses_items: boolean; shifts_signup_closed: boolean; items_signup_closed: boolean } | null;
       })()
     : null;
+  // Every part the event uses is closed on its own (owner row 29): the page-wide Close sign-up has nothing to close.
+  const allPartsClosed = Boolean(
+    needsRow && (needsRow.uses_shifts || needsRow.uses_items) && (!needsRow.uses_shifts || needsRow.shifts_signup_closed) && (!needsRow.uses_items || needsRow.items_signup_closed),
+  );
   const bandsHere = hasBands(event.event_type);
   // Band contests and group events both take registrations; groups move through rooms.
   const groupsHere = hasEnsembles(event.event_type);
@@ -244,7 +248,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   // A volunteer event counts only the parts it uses (spec 2026-12-07): an unchecked part's jobs or items are hidden.
   const inUse = (st: { signup_kind?: string | null }) => !needsRow || (st.signup_kind === "items" ? needsRow.uses_items : needsRow.uses_shifts);
   // Totals count only the jobs volunteers can see (hosts and leads read hidden ones too), the same way as Volunteer jobs.
-  const totals = volunteerTotals(stations.filter(inUse) as { id: string; showing?: boolean }[], shifts ?? [], itemRows ?? []);
+  const totals = volunteerTotals(stations.filter(inUse) as { id: string; showing?: boolean }[], shifts ?? [], itemRows ?? [], event.event_type === "volunteer");
   const liveShifts = totals.liveShifts;
   const signedUp = totals.filled;
 
@@ -365,7 +369,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
       })),
     ...totals.liveItems
       .filter((i) => i.claimed_count < i.needed)
-      .map((i) => ({ id: i.id, label: `${stationName(i.station_id) ?? "Station"} · ${i.name}`, when: "Items to bring", sort: "~", filled: i.claimed_count, capacity: i.needed })),
+      .map((i) => ({ id: i.id, label: `${stationName(i.station_id) ?? "Station"} · ${i.name}`, when: event.event_type === "volunteer" ? "Items to bring" : "Things to bring", sort: "~", filled: i.claimed_count, capacity: i.needed })),
   ]
     .sort((a, b) => a.filled / a.capacity - b.filled / b.capacity || a.sort.localeCompare(b.sort))
     .slice(0, 3);
@@ -470,12 +474,14 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
             url: `${publicUrl}/volunteer`,
             on: event.volunteer_signup_open,
             off: "Sign-up is closed",
+            // Close sign-up is a quiet link set apart from Copy link and QR code; hidden while every part in use is
+            // closed on its own (there's nothing left to close).
             control:
-              access.isHost && published && !past && !signupLater ? (
+              access.isHost && published && !past && !signupLater && !(event.volunteer_signup_open && allPartsClosed) ? (
                 <ActionButton
                   action={setVolunteerSignupOpen.bind(null, eventId, !event.volunteer_signup_open)}
-                  variant={event.volunteer_signup_open ? "quiet-stop" : "secondary"}
-                  className={event.volunteer_signup_open ? "-ml-3" : undefined}
+                  variant={event.volunteer_signup_open ? "link" : "secondary"}
+                  className={event.volunteer_signup_open ? "ml-4" : undefined}
                   confirmMessage={
                     event.volunteer_signup_open
                       ? needsRow.uses_shifts
@@ -1165,7 +1171,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
               <ul className="mt-1">
                 {liveEmpty.map((j) => (
                   <li key={j.id}>
-                    {j.name} needs {j.items ? "an item to bring" : "a shift"}.{" "}
+                    {j.name} needs {j.items ? (event.event_type === "volunteer" ? "an item to bring" : "a thing to bring") : "a shift"}.{" "}
                     <Link
                       href={`/dashboard/events/${eventId}/volunteering?station=${j.id}`}
                       className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4"
@@ -1366,6 +1372,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
             ? // Meetings and conferences set up in steps too, so publishing leads the page (decisions 2026-11-07).
               ["publish", "attention", "signups", "schedule", "volunteers", "day", "sponsors", "files"]
             : ["next", "attention", "signups", "schedule", "volunteers", "publish", "day", "sponsors", "files"];
+  const dayOnTop = Boolean(needsRow) && published && isEventDay && Boolean(blocks.day);
   const labels: Record<string, string> = {
     day: dayTitle,
     // The same words as the sections they jump to (light check, 2026-11-08).
@@ -1431,6 +1438,12 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
               <Badge tone={published ? "live" : "neutral"}>{published ? "Published" : "Draft: only your team can see this"}</Badge>
               {/* Volunteer sign-up waiting for its day: the same short badge as every organizer screen. */}
               {signupLater && <Badge tone="neutral">Sign-up opens {signupWhen(event, { short: true })}</Badge>}
+              {/* A volunteer event's one sign-up page: open or closed, in the header (spec 2026-12-07, row 18). */}
+              {needsRow && published && !signupLater && (
+                <Badge tone={event.volunteer_signup_open && !allPartsClosed ? "live" : "neutral"}>
+                  {event.volunteer_signup_open && !allPartsClosed ? "Sign-up open" : "Sign-up closed"}
+                </Badge>
+              )}
               <Badge tone="info">{eventTypeLabel(event.event_type)}</Badge>
             </div>
             <p className="mt-3 text-muted">
@@ -1466,6 +1479,9 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
         {/* Just duplicated: what came over, in the same place (not over the step bar). */}
         {justCopied && copyFacts && <PublishedNote eventId={eventId} text={copiedToast(copyFacts)} tone="info" />}
         {copyFacts && <CopiedNote facts={copyFacts} />}
+
+        {/* A volunteer event on its day: check-in comes first, above the links (built check). */}
+        {dayOnTop && blocks.day}
 
         {contestLive && inviteable ? (
           <GetTheWordOut
@@ -1534,9 +1550,11 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
           </nav>
         )}
 
-        {order.map((k) => (
-          <Fragment key={k}>{blocks[k]}</Fragment>
-        ))}
+        {order
+          .filter((k) => !(dayOnTop && k === "day"))
+          .map((k) => (
+            <Fragment key={k}>{blocks[k]}</Fragment>
+          ))}
 
       </div>
     </div>
@@ -1794,6 +1812,7 @@ function PublishPanel({
           eventId={facts.eventId}
           initial={day.initial}
           initialTime={day.initialTime}
+          withTime={facts.eventType === "volunteer"}
           timezone={day.timezone}
           today={day.today}
           lastDay={day.lastDay}
@@ -2115,7 +2134,7 @@ function ShareLinks({ rows, qrs, slug, canFix }: { rows: ShareRow[]; qrs: (strin
                 >
                   {r.url.replace(/^https?:\/\//, "")} ↗
                 </a>
-                <span className="flex shrink-0 items-center gap-x-4 whitespace-nowrap">
+                <span className={`flex shrink-0 ${r.control ? "items-center " : ""}gap-x-4 whitespace-nowrap`}>
                   <CopyLink url={r.url} className={linkClass} />
                   {qrs[i] && (
                     <a href={qrs[i]!} download={`${slug}-${r.url.split("/").pop()}-qr.png`} className={linkClass}>
@@ -2477,6 +2496,7 @@ async function copyPublishParts(f: CopyFacts, previewHref: string, userId: strin
               base={base}
               spots={check.newDates}
               className="mt-2"
+              kind={event.event_type}
               groupLabel={(step) => ({ label: newDateStepLabel(step, event.event_type), href: `${base}${copyStepPath(step)}` })}
             />
           ),
@@ -2495,7 +2515,7 @@ async function copyPublishParts(f: CopyFacts, previewHref: string, userId: strin
         previewHref={previewHref}
         opensOn={reg?.band_registration_opens_on && reg.band_registration_opens_on > today ? reg.band_registration_opens_on : null}
         deadline={reg?.band_registration_deadline ?? null}
-        signupOpensOn={reg?.volunteer_signup_open && reg.volunteer_signup_opens_on && reg.volunteer_signup_opens_on >= today ? reg.volunteer_signup_opens_on : null}
+        signupOpensOn={reg?.volunteer_signup_open && reg.volunteer_signup_opens_on && (event.event_type === "volunteer" ? reg.volunteer_signup_opens_on >= today : reg.volunteer_signup_opens_on > today) ? reg.volunteer_signup_opens_on : null}
         signupOpensTime={reg?.volunteer_signup_opens_at ?? null}
         timezone={event.timezone || "America/Chicago"}
         people={check.toOffer.map((p) => ({ id: p.invitation_id, name: p.name, email: p.email, jobs: p.jobs, expired: p.status === "expired" }))}
@@ -2520,16 +2540,18 @@ async function copyPublishParts(f: CopyFacts, previewHref: string, userId: strin
 function copiedToast(f: CopyFacts) {
   const { summary } = f;
   const left = f.check.newDates.reduce((n, d) => n + d.count, 0);
-  if (left > 0) return `Duplicated. Fill in the new date in ${places(left)}, then publish.`;
+  // Volunteer events say "Copied"; other kinds keep "Duplicated" (owner row 46).
+  const cw = copyWords(f.event.event_type);
+  if (left > 0) return `${cw.Past}. Fill in the new date in ${places(left)}, then publish.`;
   const parts = [
     summary.rooms ? pluralWords(summary.rooms, "room", "rooms") : "",
     summary.jobs ? pluralWords(summary.jobs, "job", "jobs") : "",
     summary.shifts ? pluralWords(summary.shifts, "shift", "shifts") : "",
-    summary.items ? pluralWords(summary.items, "item to bring", "items to bring") : "",
+    summary.items ? pluralWords(summary.items, ...bringWords(f.event.event_type)) : "",
     f.files ? mapsAndDocuments(f.files) : "",
   ].filter(Boolean);
   const total = (summary.rooms ?? 0) + summary.jobs + summary.shifts + summary.items + f.files;
   return parts.length
-    ? `Duplicated: ${listWords(parts)} ${total === 1 ? "is" : "are"} ready on the new dates. Check what came over, then publish`
-    : "Duplicated: the details are ready on the new dates. Check what came over, then publish";
+    ? `${cw.Past}: ${listWords(parts)} ${total === 1 ? "is" : "are"} ready on the new dates. Check what came over, then publish`
+    : `${cw.Past}: the details are ready on the new dates. Check what came over, then publish`;
 }

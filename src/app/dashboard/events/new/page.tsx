@@ -82,7 +82,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
       <div className="space-y-2">
         <p>
           <strong>You&apos;re trying {typeWords(trial)}.</strong> Set it up and preview it as much as you like. While you&apos;re trying it,
-          emails go only to people on your {org.name} account. Publishing it, or inviting partners, volunteers, or families, needs a package
+          emails go only to people on your {org.name} account. Publishing it, or inviting partners, volunteers, or families, needs a {trial === "volunteer" ? "package" : "plan"}
           that includes {typeWords(trial)}.
         </p>
         {host && (
@@ -92,7 +92,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
         )}
         <p>
           <Link href="/dashboard/account" className="font-medium text-brand underline underline-offset-4">
-            See your package
+            {trial === "volunteer" ? "See your package" : "See your plan"}
           </Link>
         </p>
       </div>
@@ -172,7 +172,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
         )}
         {trialNote}
         {/* Once an event is picked to start from, the blank form folds away behind "Or fill in the details yourself". */}
-        {past.length > 0 ? <StartFromEvent events={past} kindWords={KIND_WORDS[type] ?? "an event"}>{details}</StartFromEvent> : details}
+        {past.length > 0 ? <StartFromEvent events={past} kindWords={KIND_WORDS[type] ?? "an event"} eventType={type}>{details}</StartFromEvent> : details}
       </div>
     );
   }
@@ -257,6 +257,7 @@ async function pastEvents(supabase: Awaited<ReturnType<typeof createClient>>, or
       dates: longRange(e.starts_on, e.ends_on),
       venue: e.venue_name,
       // What the copy gets, in plain words (consultant, built check 1: "Brings its details" was vague).
-      summary: parts.length ? `Copies ${listAnd(parts)}` : "Copies its name, times, and place",
+      // Other kinds keep main's words (owner row 46).
+      summary: type === "volunteer" ? (parts.length ? `Copies ${listAnd(parts)}` : "Copies its name, times, and place") : parts.length ? `Brings ${listAnd(parts)}` : "Brings its details",
     }));
 }

@@ -123,7 +123,7 @@ const sections: Audience["sections"] = [
     ],
     screen: {
       src: "/screens/conference-meet-options.webp",
-      alt: "Conference setup on a phone: pick in person, video, or phone call, then your school and room.",
+      alt: "Conference setup on a phone: tick in person, video, or phone call, then your school and room.",
     },
   },
   {

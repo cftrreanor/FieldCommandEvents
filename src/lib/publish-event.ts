@@ -20,7 +20,11 @@ export async function changePublished(eventId: string, publish: boolean, signupO
   await requireUser();
   if (publish && !fromCopyWindow && (await isUnpublishedCopy(eventId))) {
     const waiting = (await loadCopyCoordinators(eventId)).some((c) => (c.status === "held" || c.status === "expired") && c.can_send);
-    if (waiting) return { error: "Choose who gets an invitation first: publish from the event page, where you check who's emailed." };
+    if (waiting) {
+      // Volunteer events say "check"; other kinds keep main's "tick" (owner row 46).
+      const { data: kind } = await (await createClient()).from("events").select("event_type").eq("id", eventId).maybeSingle();
+      return { error: `Choose who gets an invitation first: publish from the event page, where you ${kind?.event_type === "volunteer" ? "check" : "tick"} who's emailed.` };
+    }
   }
   const supabase = await createClient();
   const { data, error } = await supabase

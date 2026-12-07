@@ -42,6 +42,7 @@ export function JobForm({
   ready,
   allReady,
   items,
+  vol = false,
   bands,
   openMore,
 }: {
@@ -66,6 +67,8 @@ export function JobForm({
   ready: boolean;
   allReady: boolean;
   items: boolean;
+  /** A volunteer event says "item to bring"; band contests and group events keep "thing to bring". */
+  vol?: boolean;
   /** A band contest: the job can be a stop on the bands' contest-day check-in path. */
   bands?: boolean;
   /** Open "More options" from the start (arrived from "Make it a stop"). */
@@ -222,7 +225,7 @@ export function JobForm({
             saved
               ? {
                   title: "Leave without adding it?",
-                  message: "You typed a shift or an item to bring that isn't added yet.",
+                  message: `You typed a shift or ${vol ? "an item" : "a thing"} to bring that isn't added yet.`,
                   confirmLabel: "Leave anyway",
                   cancelLabel: "Stay here",
                 }
@@ -240,7 +243,7 @@ export function JobForm({
     };
     document.addEventListener("click", guard, true);
     return () => document.removeEventListener("click", guard, true);
-  }, [router]);
+  }, [router, vol]);
 
   return (
     <ActionForm id={FORM} action={save$} className="space-y-3" resetOnSuccess={false} onEdit={changed}>
@@ -299,7 +302,7 @@ export function JobForm({
         </details>
       </InSlot>
       <InSlot id="signup-bar">
-        <JobBar save={save} why={why} pending={pending} retry={submit} remove={remove} links={links} signedUp={signedUp} ready={ready} allReady={allReady} items={items} bands={bands} />
+        <JobBar save={save} why={why} pending={pending} retry={submit} remove={remove} links={links} signedUp={signedUp} ready={ready} allReady={allReady} items={items} vol={vol} bands={bands} />
       </InSlot>
     </ActionForm>
   );
@@ -339,6 +342,7 @@ function JobBar({
   ready,
   allReady,
   items,
+  vol,
   bands,
 }: {
   save: SaveState;
@@ -351,6 +355,7 @@ function JobBar({
   ready: boolean;
   allReady: boolean;
   items: boolean;
+  vol: boolean;
   /** A band contest publishes without volunteer jobs, so an empty job never holds back the next step. */
   bands?: boolean;
 }) {
@@ -366,7 +371,8 @@ function JobBar({
   const button = "inline-flex min-h-11 items-center justify-center rounded-md px-4 text-sm font-semibold transition";
   const filled = `${button} bg-brand text-brand-foreground hover:bg-brand-hover`;
   const outline = `${button} border-[1.5px] border-brand bg-surface text-brand hover:bg-brand-soft`;
-  const needs = items ? "an item to bring" : "a shift";
+  const thing = vol ? "item" : "thing";
+  const needs = items ? (vol ? "an item to bring" : "a thing to bring") : "a shift";
   // The job's own form first, then the rest of the page's edits.
   const failedHere = save === "failed";
   const itemFailed = !failedHere && pending.failed > 0;
@@ -385,7 +391,7 @@ function JobBar({
             </span>
           ) : itemFailed ? (
             <span className="font-semibold text-danger">
-              Not saved. Give each item to bring a name and a number, and check your connection.{" "}
+              Not saved. Give each {thing} to bring a name and a number, and check your connection.{" "}
               <button type="button" onClick={flushPending} className="underline underline-offset-2">
                 Try again
               </button>
@@ -413,7 +419,7 @@ function JobBar({
             onClick={async () => {
               const ok = await confirmDialog({
                 title: "Delete this job?",
-                message: "Its shifts and items to bring are deleted too.",
+                message: `Its shifts and ${thing}s to bring are deleted too.`,
                 confirmLabel: "Delete job",
                 danger: true,
               });

@@ -72,12 +72,17 @@ function volunteerSteps(f: SetupFacts): SetupStepFacts {
     done: {
       ...(details !== undefined ? { details: false } : {}),
       things: things > 0,
-      coords: (extra?.coordinated ?? 0) > 0,
+      // Done once every job has a Coordinator; until then it says how many do ("Optional · 1 of 9 jobs").
+      coords: shiftJobs > 0 && (extra?.coordinated ?? 0) >= shiftJobs,
     },
     notes: {
       ...(details !== undefined ? { details } : {}),
       things: things > 0 ? null : "Add an item",
-      coords: extra?.coordsOff ? "Not in your package" : "Optional",
+      coords: extra?.coordsOff
+        ? "Not in your package"
+        : (extra?.coordinated ?? 0) > 0
+          ? `Optional · ${extra?.coordinated} of ${shiftJobs} ${shiftJobs === 1 ? "job" : "jobs"}`
+          : "Optional",
     },
     needs: f.needs ?? null,
     itemsBlock: itemsOnly,

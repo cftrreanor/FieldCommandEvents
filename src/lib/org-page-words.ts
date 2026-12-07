@@ -128,10 +128,12 @@ export function reasonWords(reason: OrgPageReason | null, opts: { needsReview?: 
 }
 
 /** "2 spots open", "10 items still needed", or both, for a listed event. */
-export function needWords(spots: number, items: number): string {
+export function needWords(spots: number, items: number, kind: string | null = "volunteer"): string {
+  // Volunteer events say "items"; other kinds keep main's "things" (owner row 46).
+  const one = kind === "volunteer" ? "item" : "thing";
   const parts = [
     spots > 0 ? `${spots} ${spots === 1 ? "spot" : "spots"} open` : null,
-    items > 0 ? `${items} ${items === 1 ? "item" : "items"} still needed` : null,
+    items > 0 ? `${items} ${items === 1 ? one : `${one}s`} still needed` : null,
   ].filter(Boolean);
   return parts.join(" and ") || "Listed";
 }

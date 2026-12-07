@@ -158,7 +158,7 @@ export function newDateStepLabel(step: string, kind: string | null | undefined) 
  * What the place is, in plain words: "The description", "A Litter pickup shift (10:30 AM)", "An item in Things to
  * bring", "Map name: Park map [new date]", "Trail crew's instructions".
  */
-export function newDateSpotLabel(s: NewDateSpot) {
+export function newDateSpotLabel(s: NewDateSpot, kind: string | null = null) {
   const job = s.job ?? "a job";
   const label = (() => {
     switch (s.what) {
@@ -189,7 +189,7 @@ export function newDateSpotLabel(s: NewDateSpot) {
       case "shift":
         return `A ${job} shift${s.detail ? ` (${s.detail})` : ""}`;
       case "item":
-        return "An item in Items to bring";
+        return kind === "volunteer" ? "An item in Items to bring" : "An item in Things to bring";
       default:
         return `${job}'s instructions`;
     }
@@ -249,8 +249,25 @@ export function comesOverParts(kind: string | null | undefined, c: DuplicateCoun
     c.rooms ? plural(c.rooms, "room", "rooms") : "",
     c.jobs ? plural(c.jobs, "job", "jobs") : "",
     c.shifts ? plural(c.shifts, "shift", "shifts") : "",
-    c.items ? plural(c.items, "item to bring", "items to bring") : "",
+    c.items ? plural(c.items, ...bringWords(kind)) : "",
     c.files ? mapsAndDocuments(c.files) : "",
     c.coordinators ? coordinatorWords(c.coordinators, c.invited) : "",
   ].filter(Boolean);
 }
+
+/**
+ * "Copy" or "Duplicate" by kind of event: volunteer events say "Copy event" and "Copied" (owner, 2026-12-07); every
+ * other kind keeps "Duplicate event" and "Duplicated" until it moves to the same steps (owner row 46, docs/ROADMAP.md).
+ */
+export function copyWords(eventType: string | null | undefined) {
+  return eventType === "volunteer"
+    ? { title: "Copy event", Verb: "Copy", verb: "copy", Past: "Copied", past: "copied", ing: "Copying…", toCopy: "Event to copy" }
+    : { title: "Duplicate event", Verb: "Duplicate", verb: "duplicate", Past: "Duplicated", past: "duplicated", ing: "Duplicating…", toCopy: "Event to duplicate" };
+}
+
+/** "Not checked" for volunteer events, "Not ticked" for the kinds still on main's words (owner row 46). */
+export const tickWord = (eventType: string | null | undefined) => (eventType === "volunteer" ? "check" : "tick");
+
+/** "item to bring" for volunteer events (owner row 21); other kinds keep main's "thing to bring" (owner row 46). */
+export const bringWords = (eventType: string | null | undefined): [string, string] =>
+  eventType === "volunteer" ? ["item to bring", "items to bring"] : ["thing to bring", "things to bring"];

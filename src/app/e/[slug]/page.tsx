@@ -9,7 +9,7 @@ import { Fragment } from "react";
 import { Badge, Card } from "@/components/ui";
 import { getUser } from "@/lib/auth";
 import { opensLater, registrationIsOpen } from "@/lib/bands";
-import { missing } from "@/lib/schema-check";
+import { isSchemaError, missing } from "@/lib/schema-check";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatDateRange, formatTime, formatTimeRange, utcToZonedDate, zoneAbbreviation, zoneName } from "@/lib/time";
 import { readPass } from "@/lib/volunteer-pass";
@@ -19,7 +19,7 @@ import { closesAtLabel, parentRegistrationClosed } from "@/lib/parents";
 import { ScheduleUpdateBanner } from "@/components/schedule-update-banner";
 import { EventBannerSlot } from "@/components/event-banner-slot";
 import { AutoRefresh, RefreshAt } from "@/components/auto-refresh";
-import { signupIsOpen, signupOpensAt, signupState, signupWhen } from "@/lib/volunteer-signup";
+import { signupDay, signupIsOpen, signupOpensAt, signupState, signupWhen } from "@/lib/volunteer-signup";
 import { FairBooths, boothHosts, type PublicBooth } from "./fair-booths";
 import { PresentedBy, SponsorLiveLine, SponsorThanks, partnersNotSponsors } from "./public-sponsors";
 import { isSponsorKind, type PublicSponsor } from "@/lib/sponsors";
@@ -153,9 +153,15 @@ export default async function EventPublicPage({ params }: Params) {
   // On fair day, volunteers who show up are added at the desk, not online.
   const fairDay = hasBooths(event.event_type) && isEventDay;
   // A volunteer event's page is mostly about signing up.
-  const signUp = !bandsHere && signupIsOpen(event) && !isVolunteer && !fairDay;
+  const parts = event.event_type === "volunteer" ? await volunteerParts(event.id) : { shifts: true, items: false, closed: false };
+  const canSignUp = !bandsHere && signupIsOpen(event) && !isVolunteer && !fairDay;
+  const signUp = canSignUp && !parts.closed;
+  const signupClosed = canSignUp && parts.closed;
   // Sign-up switched on and waiting for its day (in the event's time zone): the page says when.
   const signupLater = !bandsHere && !isVolunteer && !fairDay && signupState(event) === "later" ? event.volunteer_signup_opens_on! : null;
+  // A volunteer event names only the parts it uses (L10): an items-only event never says "shifts".
+  const itemsOnly = parts.items && !parts.shifts;
+  const seeWhat = parts.shifts && parts.items ? "See the shifts and items" : itemsOnly ? "See the items to bring" : "See the shifts";
   const parentsClosed = hasParents(event.event_type) ? parentRegistrationClosed(event) : "draft";
   const parentsOpen = hasParents(event.event_type) && !parentsClosed;
   // Registration has closed, but parents who didn't register can still come with an ID.
@@ -228,7 +234,7 @@ export default async function EventPublicPage({ params }: Params) {
   );
   const cards = (
     <>
-      {(isVolunteer || bandsOpen || bandsLater || signUp || signupLater || parentsOpen || parentWalkIns) && event.status === "published" && (
+      {(isVolunteer || bandsOpen || bandsLater || signUp || signupClosed || signupLater || parentsOpen || parentWalkIns) && event.status === "published" && (
         <div className="mt-8 grid gap-3 sm:grid-cols-2">
           {parentWalkIns && (
             <Link href={`/e/${slug}/parents`} className="block">
@@ -255,19 +261,34 @@ export default async function EventPublicPage({ params }: Params) {
           {signUp && (
             <Link href={`/e/${slug}/volunteer`} className="block">
               <Card className="h-full border-brand transition hover:bg-brand-soft">
-                <p className="font-semibold text-brand">Sign up to volunteer</p>
-                <p className="mt-1 text-sm text-muted">Pick a shift that works for you. It takes about a minute.</p>
+                <p className="font-semibold text-brand">{itemsOnly ? "Sign up to bring an item" : "Sign up to volunteer"}</p>
+                <p className="mt-1 text-sm text-muted">
+                  {itemsOnly ? "Pick something to bring" : parts.items ? "Pick a shift or something to bring" : "Pick a shift that works for you"}. It takes about a minute.
+                </p>
+              </Card>
+            </Link>
+          )}
+          {signupClosed && (
+            <Link href={`/e/${slug}/volunteer`} className="block">
+              <Card className="h-full transition hover:border-brand">
+                <p className="font-semibold">{itemsOnly ? "Item sign-up is closed" : "Volunteer sign-up is closed"}</p>
+                <p className="mt-2 text-sm font-semibold text-brand underline underline-offset-4">
+                  {seeWhat} <span aria-hidden>→</span>
+                </p>
               </Card>
             </Link>
           )}
           {signupLater && (
             <Link href={`/e/${slug}/volunteer`} className="block">
-              {/* Looks tappable: the brand border and title, and a "See the shifts" link line, like a button. */}
+              {/* Looks tappable: the brand border and title, and a "See the shifts" link line, like a button. Named for
+                  what the event uses. */}
               <Card className="h-full border-brand transition hover:bg-brand-soft">
-                <p className="font-semibold text-brand">Volunteer sign-up opens {signupWhen(event, { zone: true })}</p>
-                <p className="mt-1 text-sm text-muted">See the shifts now, and come back {signupWhen(event)} to sign up.</p>
+                <p className="font-semibold text-brand">{itemsOnly ? "Sign-up" : "Volunteer sign-up"} opens {event.event_type === "volunteer" ? signupWhen(event, { zone: true }) : signupDay(signupLater)}</p>
+                <p className="mt-1 text-sm text-muted">
+                  {seeWhat} now, and come back {signupWhen(event)} to sign up.
+                </p>
                 <p className="mt-2 text-sm font-semibold text-brand underline underline-offset-4">
-                  See the shifts <span aria-hidden>→</span>
+                  {seeWhat} <span aria-hidden>→</span>
                 </p>
                 <RefreshAt at={signupOpensAt(signupLater, tz, event.volunteer_signup_opens_at).toISOString()} />
               </Card>
@@ -276,9 +297,13 @@ export default async function EventPublicPage({ params }: Params) {
           {isVolunteer && (
             <Link href="/my" className="block">
               <Card className="h-full transition hover:border-brand">
-                <p className="font-semibold">Your volunteer shifts</p>
+                <p className="font-semibold">{itemsOnly ? "Your sign-up" : "Your volunteer shifts"}</p>
                 <p className="mt-1 text-sm text-muted">
-                  {signupIsOpen(event) && !fairDay ? "See your shifts, or sign up for more." : "See your shifts and who to report to."}
+                  {itemsOnly
+                    ? "See what you're bringing."
+                    : signupIsOpen(event) && !fairDay
+                      ? "See your shifts, or sign up for more."
+                      : "See your shifts and who to report to."}
                 </p>
               </Card>
             </Link>
@@ -457,6 +482,23 @@ function ScheduleList({
 }
 
 /** Has this visitor volunteered for this event, from this device or with their account? */
+/** Which parts a volunteer event uses (20270220000000). Before that migration runs, every event is shifts only. */
+async function volunteerParts(eventId: string): Promise<{ shifts: boolean; items: boolean; closed: boolean }> {
+  const { data, error } = await (await createClient())
+    .from("events")
+    .select("uses_shifts, uses_items, shifts_signup_closed, items_signup_closed")
+    .eq("id", eventId)
+    .maybeSingle();
+  if (error) {
+    if (!isSchemaError(error)) console.error("Reading which parts the event uses failed", error);
+    return { shifts: true, items: false, closed: false };
+  }
+  const shifts = data?.uses_shifts !== false;
+  const items = data?.uses_items === true;
+  // Every part in use closed on its own: no "Sign up" card (the sign-up page says it's closed).
+  return { shifts, items, closed: (!shifts || data?.shifts_signup_closed === true) && (!items || data?.items_signup_closed === true) };
+}
+
 async function volunteersHere(slug: string, eventId: string) {
   if ((await readPass()).e.includes(slug)) return true;
   const user = await getUser();

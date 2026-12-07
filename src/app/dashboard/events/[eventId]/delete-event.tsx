@@ -8,7 +8,7 @@ import type { ActionState } from "@/lib/action-state";
 
 /**
  * "Delete event", with a confirmation that spells out what's lost and
- * asks the host to check that they understand before the red button works.
+ * asks the host to tick that they understand before the red button works.
  */
 export function DeleteEventButton({
   name,

@@ -123,7 +123,9 @@ export default async function BringingPage({ params }: PageProps<"/dashboard/eve
           </thead>
           {rows.map(({ it, names: who }) => {
             const left = Math.max(0, it.needed - who.length);
-            const lines = [...who, ...Array.from({ length: left }, () => "")];
+            // At most 5 blank lines an item; the rest is one line ("+ 55 more spots"), so a big need stays one page.
+            const blanks = Math.min(left, 5);
+            const lines = [...who, ...Array.from({ length: blanks }, () => ""), ...(left > blanks ? [`+ ${left - blanks} more ${left - blanks === 1 ? "spot" : "spots"}`] : [])];
             return (
               <tbody key={it.id} className="break-inside-avoid border-b border-black">
                 {lines.map((nm, i) => (
@@ -136,9 +138,11 @@ export default async function BringingPage({ params }: PageProps<"/dashboard/eve
                         </>
                       )}
                     </td>
-                    <td className="py-2 pr-3 align-bottom">{nm || <span aria-label="Open spot" className="block border-b border-black/60 pt-4" />}</td>
+                    <td className={`py-2 pr-3 align-bottom ${nm.startsWith("+ ") && i >= who.length ? "text-xs" : ""}`}>
+                      {nm || <span aria-label="Open spot" className="block border-b border-black/60 pt-4" />}
+                    </td>
                     <td className="py-2 text-center align-bottom">
-                      <span aria-hidden className="inline-block size-4 border border-black" />
+                      {!(nm.startsWith("+ ") && i >= who.length) && <span aria-hidden className="inline-block size-4 border border-black" />}
                     </td>
                   </tr>
                 ))}

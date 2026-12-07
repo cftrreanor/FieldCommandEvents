@@ -219,7 +219,7 @@ function KindTags({ account, hideTeacher = false }: { account: { account_kind?: 
   );
 }
 
-/** Packages to show, as checkboxes in a drop-down: none checked shows every package. */
+/** Packages to show, as checkboxes in a drop-down: none ticked shows every package. */
 function PackagePicker({ selected, names, codes }: { selected: string[]; names: Record<string, string>; codes: string[] }) {
   const label =
     selected.length === 0 ? "All packages" : selected.length <= 2 ? selected.map((p) => packageLabel(p, names)).join(", ") : `${selected.length} packages`;
@@ -240,7 +240,7 @@ function PackagePicker({ selected, names, codes }: { selected: string[]; names: 
             {packageLabel(code, names)}
           </label>
         ))}
-        <p className="mt-1 px-2 text-xs text-muted">Check none for every package. Then select Apply.</p>
+        <p className="mt-1 px-2 text-xs text-muted">Tick none for every package. Then select Apply.</p>
       </fieldset>
     </details>
   );

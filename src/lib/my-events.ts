@@ -162,10 +162,11 @@ export type CopyInfo = { from: string; newDates: number };
  * The lines a draft's card shows, in order. A copy that still has last time's date shows only that (and where it was
  * duplicated from): no step line, which would say it's further along than it is (built check finding 3).
  */
-export function draftLines(step: DraftStepInfo | null, copy: CopyInfo | undefined) {
+export function draftLines(step: DraftStepInfo | null, copy: CopyInfo | undefined, eventType: string | null = null) {
   const oldDate = Boolean(copy?.newDates);
   return {
-    from: copy ? `Duplicated from ${copy.from}` : null,
+    // Volunteer events say "Copied"; other kinds keep "Duplicated" (owner row 46).
+    from: copy ? `${eventType === "volunteer" ? "Copied" : "Duplicated"} from ${copy.from}` : null,
     /** "◆ Still has last time's date": the one line that blocks publishing. */
     oldDate,
     // "of" is 0 while the number of steps isn't known yet (a volunteer draft with nothing checked: "Step 1: Details").

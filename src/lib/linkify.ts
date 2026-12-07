@@ -50,7 +50,7 @@ const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").rep
 export function linkifyHtml(text: string): string {
   return linkParts(text)
     .map((p) =>
-      "href" in p ? `<a href="${escape(p.href)}" target="_blank" rel="noopener noreferrer nofollow ugc">${escape(p.label)}</a> (${escape(p.site)})` : escape(p.text),
+      "href" in p ? `<a href="${escape(p.href)}" target="_blank" rel="noopener noreferrer nofollow ugc">${escape(p.label)}</a>${p.label === p.site ? "" : ` (${escape(p.site)})`}` : escape(p.text),
     )
     .join("");
 }

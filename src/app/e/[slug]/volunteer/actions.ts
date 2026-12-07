@@ -126,8 +126,11 @@ export async function signUpVolunteer(eventId: string, _prev: SignupState, formD
   const onFile = booker.phone === PHONE_ON_FILE && !booker.minor ? await passContact(await readPass(), eventId) : null;
   const carried = onFile && !onFile.minor && onFile.phone && onFile.email.toLowerCase() === booker.email.trim().toLowerCase() ? onFile.phone : null;
   if (booker.phone === PHONE_ON_FILE && !carried) return { error: "Please enter your cell phone number." };
+  // Only volunteer events have the new words and the optional phone; other kinds keep main's (owner row 46).
+  const { data: kindRow } = await createAdminClient().from("events").select("event_type").eq("id", eventId).maybeSingle();
+  const vol = kindRow?.event_type === "volunteer";
   // Someone only bringing items can leave the phone blank (R3-B12); a shift, or anyone added, needs it.
-  const itemsOnly = shiftIds.length === 0 && people.length === 0;
+  const itemsOnly = vol && shiftIds.length === 0 && people.length === 0;
   const typed = carried ?? booker.phone;
   if (!typed && !itemsOnly) return { error: "Please enter your mobile phone number." };
   const phone = typed ? normalizePhone(typed) : null;
@@ -155,7 +158,7 @@ export async function signUpVolunteer(eventId: string, _prev: SignupState, formD
     if (booker.minor) return { error: "Pick a shift for yourself first. Then you can add other people." };
   }
   const anyMinor = booker.minor || people.some((p) => p.minor);
-  if (anyMinor && !consent) return { error: "Please check the box to confirm permission for everyone under 18." };
+  if (anyMinor && !consent) return { error: `Please ${vol ? "check" : "tick"} the box to confirm permission for everyone under 18.` };
   if (!(await passesBotCheck(formData))) return { error: BOT_CHECK_FAILED };
 
   const result = await saveSignup(
@@ -529,7 +532,8 @@ export async function confirmWithPass(eventId: string, _prev: ConfirmState, form
 
   const pass = await readPass();
   const remembered = fresh ? null : await passContact(pass, eventId);
-  const ageProblem = confirmAgeProblem({ remembered, adultChecked: adult });
+  const { data: kindRow } = await createAdminClient().from("events").select("event_type").eq("id", eventId).maybeSingle();
+  const ageProblem = confirmAgeProblem({ remembered, adultChecked: adult, vol: kindRow?.event_type === "volunteer" });
   if (ageProblem) return { error: ageProblem };
   // The first-time path leans on the invisible bot check: without it set up on the live site, it's refused.
   if (!remembered && !botCheckConfigured() && process.env.VERCEL_ENV === "production") {

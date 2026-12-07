@@ -8,24 +8,27 @@ import { usePendingCounts } from "@/components/pending-edits";
 import { listAnd } from "@/lib/duplicate-words";
 import { useNeedsNow } from "@/components/needs-store";
 import { SETUP_STEPS as STEPS, volunteerSkips, type SetupStepFacts, type StepsKind } from "@/lib/setup-steps";
+import { MainSetupSteps } from "@/components/setup-steps-main";
+
+type StepsProps = {
+  eventId: string;
+  kind: StepsKind;
+  facts: SetupStepFacts;
+  /** The new-event form, before the event exists: step 1 is "Now", the rest "Not yet", and none are links yet. */
+  preview?: boolean;
+};
+
+/** Volunteer events get the redesigned step bar; every other kind keeps main's (owner decision 46). */
+export function SetupSteps(props: StepsProps) {
+  return props.kind === "volunteer" ? <VolunteerSetupSteps {...props} /> : <MainSetupSteps {...props} />;
+}
 
 /**
  * An event before it's published: its steps along the top (Details, its middle step, a band contest's
  * optional Volunteers, the optional Sponsors on accounts with the add-on, and the event page to publish; up to 6), each a link, with the one you're on marked
  * "Now". Status is said in words at every width, not by color alone. Optional steps never block.
  */
-export function SetupSteps({
-  eventId,
-  kind,
-  facts,
-  preview = false,
-}: {
-  eventId: string;
-  kind: StepsKind;
-  facts: SetupStepFacts;
-  /** The new-event form, before the event exists: step 1 is "Now", the rest "Not yet", and none are links yet. */
-  preview?: boolean;
-}) {
+function VolunteerSetupSteps({ eventId, kind, facts, preview = false }: StepsProps) {
   const pathname = usePathname();
   // Something on this page isn't saved: the step it's on doesn't say ready.
   const pending = usePendingCounts();
@@ -43,7 +46,7 @@ export function SetupSteps({
   // The same rule as the page: any section asked for, by ?section= or an old ?step= link.
   const settings = query.has("section") || query.has("step");
   const here = preview ? 0 : settings ? -1 : steps.findIndex((s) => pathname === `${base}${s.path}`);
-  // A duplicated draft's copied steps: "Copied: check it" until opened; opening one checks it off ("Opened").
+  // A duplicated draft's copied steps: "Copied: check it" until opened; opening one checks it off ("Done").
   const [openedNow, setOpenedNow] = useState<string[]>([]);
   const [all, setAll] = useState(false);
   const hereKey = here >= 0 ? steps[here].key : null;
@@ -125,12 +128,10 @@ export function SetupSteps({
               // One wording for the copied state everywhere: "Copied: check it" (after "Optional · " too).
               const copiedNote = copied === "copied" ? "Copied: check it" : null;
               const optionalNote = s.optional && !done[i] ? (copiedNote ? `Optional · ${copiedNote}` : ((s.key === "volunteers" ? facts.volunteersNote : facts.notes?.[s.key]) ?? "Optional")) : null;
-              // The step you're on says "Now", "Now · All set" once it has everything it needs, or "Now · Not saved".
+              // The step you're on says "Now", "Now · Done" once it has everything it needs, or "Now · Not saved".
               const note =
                 done[i] && !now
-                  ? copied === "opened"
-                    ? "Opened"
-                    : "Done"
+                  ? "Done"
                   : now && unsaved
                     ? `Now · ${pending.line ?? "Not saved"}`
                     : needs
@@ -142,7 +143,7 @@ export function SetupSteps({
                         ? copied === "copied"
                           ? `Now · ${s.optional ? "Optional · " : ""}Copied: check it`
                           : done[i] && i < last
-                            ? "Now · All set"
+                            ? "Now · Done"
                             : optionalNote
                               ? `Now · ${optionalNote}`
                               : "Now"
@@ -178,9 +179,9 @@ export function SetupSteps({
     if (i === here) {
       if (unsaved) return `Now · ${pending.line ?? "Not saved"}`;
       if (needsWork.includes(s)) return `Now · ${stepNote(s.key, i) ?? ""}`;
-      return done[i] && i < last ? "Now · All set" : "Now";
+      return done[i] && i < last ? "Now · Done" : "Now";
     }
-    if (done[i]) return copiedState(s.key) === "opened" ? "Opened" : "Done";
+    if (done[i]) return "Done";
     if (needsWork.includes(s)) return stepNote(s.key, i) ?? "Needs work";
     if (copiedState(s.key) === "copied") return s.optional ? "Optional · Copied: check it" : "Copied: check it";
     if (s.optional) return (s.key === "volunteers" ? facts.volunteersNote : facts.notes?.[s.key]) ?? "Optional";

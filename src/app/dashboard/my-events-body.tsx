@@ -465,7 +465,7 @@ export async function MyEventsBody({
           </>
         )}
         {!usesJobs(e.event_type) || hasEnsembles(e.event_type) ? <p className={t?.shifts ? "text-muted" : "font-medium"}>{signupLine(e.event_type, n)}</p> : null}
-        {t && t.itemsLeft > 0 && <p className="text-muted">{t.itemsLeft} items to bring still needed</p>}
+        {t && t.itemsLeft > 0 && <p className="text-muted">{t.itemsLeft} {e.event_type === "volunteer" ? "items" : "things"} to bring still needed</p>}
         {spotHolder?.id === e.id && <p className="text-muted">Uses your one free conference spot through {formatDate(spotHolder.ends_on, { weekday: undefined, year: undefined })}</p>}
       </div>
     );
@@ -486,7 +486,7 @@ export async function MyEventsBody({
   const draftParts = (i: Item): Partial<RowView> => {
     const e = i.ev;
     const d = draftStatus.get(e.id);
-    const lines = draftLines(d?.facts ? stepFor(d.facts) : null, copied.get(e.id));
+    const lines = draftLines(d?.facts ? stepFor(d.facts) : null, copied.get(e.id), e.event_type);
     const next = draftNext(i);
     // ◆ once per card, only on the line that blocks publishing.
     const status = (
@@ -576,7 +576,7 @@ export async function MyEventsBody({
     const canCopy = adminOrgs.has(e.organization_id) && i.hosted;
     const action = !canCopy ? undefined : canDuplicateKind(e.event_type) ? (
       <Link href={duplicateHref(e.id, "events")} className={linkRow}>
-        <span className={underline}>Duplicate</span>
+        <span className={underline}>{e.event_type === "volunteer" ? "Copy" : "Duplicate"}</span>
         <span className="sr-only"> {e.name}</span>
       </Link>
     ) : (

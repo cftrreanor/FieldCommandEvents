@@ -30,3 +30,26 @@ export function useNeedsNow(eventId: string | null): Needs | null {
     () => null,
   );
 }
+
+/**
+ * A change that emailed people ("Item sign-ups canceled. We're emailing 9 people"), shown at the top of Event settings
+ * until it's dismissed (built check, severity 3). Kept here so a page refresh after the save doesn't lose it.
+ */
+let note: { eventId: string; text: string } | null = null;
+const noteListeners = new Set<() => void>();
+
+export function setNeedsNote(next: { eventId: string; text: string } | null) {
+  note = next;
+  noteListeners.forEach((l) => l());
+}
+
+export function useNeedsNote(eventId: string): string | null {
+  return useSyncExternalStore(
+    (l) => {
+      noteListeners.add(l);
+      return () => void noteListeners.delete(l);
+    },
+    () => (note && note.eventId === eventId ? note.text : null),
+    () => null,
+  );
+}

@@ -45,6 +45,7 @@ export function VolunteerDetails({
   copy,
   needs: initialNeeds,
   from,
+  copiedLine,
 }: {
   organizationId: string;
   eventId: string | null;
@@ -60,6 +61,8 @@ export function VolunteerDetails({
   needs: Needs;
   /** The copied event's name, for "From Winter Carnival. Check one or both …". */
   from?: string | null;
+  /** "Copied from Winter Carnival. Every shift moved to Sat, Dec 4, 2027": a copy not yet published. */
+  copiedLine?: string;
 }) {
   const key = useId();
   const [v, setV] = useState(initial);
@@ -267,6 +270,7 @@ export function VolunteerDetails({
       {/* Phones: the form sits on the page (no card edge), so the name and date are in the top half of the screen. */}
       <div className="grid gap-4 rounded-lg border border-border bg-surface p-4 shadow-card sm:grid-cols-2 sm:p-6 max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
         {copy && !id && !v.name && <div className="sm:col-span-2">{copy}</div>}
+        {copiedLine && <p className="rounded-lg bg-brand-soft px-4 py-2.5 text-sm sm:col-span-2">{copiedLine}</p>}
         <Field label="Event name" className="sm:col-span-2" error={nudge && !v.name.trim() ? "Add the event's name" : undefined}>
           <Input
             name="name"
@@ -359,7 +363,7 @@ export function VolunteerDetails({
           )}
         </div>
         {tzOpen ? (
-          <Field label="Time zone" className="sm:col-span-2">
+          <Field label="Event time zone" className="sm:col-span-2">
             <Select name="timezone" value={v.timezone} onChange={(e) => set("timezone", e.target.value)}>
               {US_TIMEZONES.map((t) => (
                 <option key={t.value} value={t.value}>
@@ -377,7 +381,7 @@ export function VolunteerDetails({
             className="flex min-h-11 items-center justify-between gap-2 rounded-md border border-field-border px-3 text-left text-sm sm:col-span-2"
           >
             <span>
-              <span className="font-semibold">Time zone:</span> {zone ? zone.label.replace(" Time (", " (") : v.timezone}
+              <span className="font-semibold">Event time zone:</span> {zone ? zone.label.replace(" Time (", " (") : v.timezone}
             </span>
             <span aria-hidden className="text-muted">
               ▾

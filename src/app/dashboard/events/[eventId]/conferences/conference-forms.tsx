@@ -42,7 +42,7 @@ import { TimeField } from "@/components/time-field";
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
 // Which tabs have unsaved changes: publishing waits until they're saved or
-// canceled (see "Setup pages" in docs/DESIGN.md).
+// cancelled (see "Setup pages" in docs/DESIGN.md).
 const Editing = createContext<{ editing: string[]; set: (id: string, on: boolean) => void }>({ editing: [], set: () => {} });
 
 /** The setup tabs and the Publish button, sharing which tabs are being edited. */
@@ -273,7 +273,7 @@ function TimesForm({
   const starts = meetingStarts(from, to, lengths);
   const weeklyHours = groups.flatMap((g) => (g.start && g.end && g.end > g.start ? g.days.map((day) => ({ day, start: g.start, end: g.end })) : []));
   const perWeek = weeklyMeetingCount(weeklyHours, lengths);
-  // Booked meetings these times would leave out: named before saving, and saving needs a check.
+  // Booked meetings these times would leave out: named before saving, and saving needs a tick.
   // Only the meetings this change leaves out: ones already outside (an earlier change, a day off) aren't counted again.
   const key = (b: BookedTime) => `${b.date} ${b.time} ${b.who}`;
   const alreadyOut = new Set(
@@ -1134,7 +1134,7 @@ function WaitingRoomGuide({ hours, meeting }: { hours: string; meeting?: boolean
           </li>
           <li>Schedule a meeting from your first {meeting ? "meeting" : "conference"} to your last.</li>
           <li>
-            Under Security, check <strong>Waiting Room</strong>. Leave &ldquo;Allow participants to join before
+            Under Security, tick <strong>Waiting Room</strong>. Leave &ldquo;Allow participants to join before
             host&rdquo; off.
           </li>
           <li>Copy the invite link and paste it below.</li>

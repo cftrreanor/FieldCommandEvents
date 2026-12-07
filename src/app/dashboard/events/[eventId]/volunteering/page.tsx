@@ -220,13 +220,15 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
   const other = tab === "import" && !jobsHere ? "import" : tab === "order" && hasBands(event.event_type) ? "order" : null;
   const adding = !other && (tab === "new" || stations.length === 0);
   const current = adding || other ? null : (stations.find((s) => s.id === tab) ?? stations[0]);
+  // A volunteer event says "items to bring"; band contests and group events keep main's "things to bring" (decision 46).
+  const thing = event.event_type === "volunteer" ? "item" : "thing";
   // Where this job's copied text still holds "[new date]" (its name, location, and instructions sit under More options).
   const placeWords: Record<string, string> = {
     "job-name": "its name",
     location: "its location (More options, below)",
     instructions: "its instructions (More options, below)",
     shift: "a shift",
-    item: "an item to bring",
+    item: thing === "item" ? "an item to bring" : "a thing to bring",
   };
   const newDateHere = [...new Set(places.filter((x) => x.station_id && x.station_id === current?.id).map((x) => placeWords[x.what] ?? "its text"))];
   const currentShifts = current ? shifts.filter((s) => s.station_id === current.id) : [];
@@ -300,7 +302,7 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
   const ownItems = (id: string) => items.filter((x) => x.station_id === id);
   const hasSome = (st: Station) => ownShifts(st.id).length + ownItems(st.id).length > 0;
   // Totals count only what volunteers can see, the same way as the event page.
-  const { sentence } = volunteerTotals(stations, shifts, items);
+  const { sentence } = volunteerTotals(stations, shifts, items, event.event_type === "volunteer");
   // Volunteer sign-up's state, with its opening day (volunteer events and fairs can set one).
   const state = signupState(event);
   const badge = signupBadge(event);
@@ -447,7 +449,7 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
           <span aria-hidden>ⓘ</span>
           <span>
             <span className="font-semibold">This event is published.</span> Changes reach volunteers as soon as they save. A job shows on the sign-up page once
-            it has a shift or an item to bring. People already signed up get an email if their shift&apos;s time changes.
+            it has a shift or {thing === "item" ? "an item" : "a thing"} to bring. People already signed up get an email if their shift&apos;s time changes.
           </span>
         </p>
       )}
@@ -558,6 +560,7 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                 eventId={eventId}
                 initial={event.volunteer_signup_opens_on ?? ""}
                 initialTime={event.volunteer_signup_opens_at}
+                withTime={event.event_type === "volunteer"}
                 timezone={event.timezone}
                 today={today}
                 lastDay={signupLastDay(event)}
@@ -598,11 +601,11 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
           <p className="mt-1 mb-4 text-sm text-muted">
             {jobsHere
               ? bandsHere
-                ? "A job is a way to help, like parking, concessions, or the gate, or a list of items to bring, like water for the judges. Volunteers pick a shift or an item. A job can also be a check-in stop that bands go through on contest day."
+                ? `A job is a way to help, like parking, concessions, or the gate, or a list of ${thing}s to bring, like water for the judges. Volunteers pick a shift or an item. A job can also be a check-in stop that bands go through on contest day.`
                 : festival
-                  ? "A job is a way to help, like room monitors, ushers, or the welcome table, or a list of items to bring, like water for the judges. Volunteers pick a shift or an item."
-                  : "A job is a way to help, like parking or picking up litter, or a list of items to bring, like water and trash bags. Volunteers pick a shift or an item."
-              : "Each sign-up is a job, a place, or a list of items to bring, like Parking, Concessions, or a potluck. People sign up for its time slots or its items."}
+                  ? `A job is a way to help, like room monitors, ushers, or the welcome table, or a list of ${thing}s to bring, like water for the judges. Volunteers pick a shift or an item.`
+                  : `A job is a way to help, like parking or picking up litter, or a list of ${thing}s to bring, like water and trash bags. Volunteers pick a shift or an item.`
+              : "Each sign-up is a job, a place, or a list of things to bring, like Parking, Concessions, or a potluck. People sign up for its time slots or its items."}
           </p>
         )}
         {places.length > 0 && (
@@ -631,6 +634,7 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                 filled: own.reduce((n, x) => n + x.registered_count, 0) + itemsHere.reduce((n, x) => n + x.claimed_count, 0),
                 capacity: own.reduce((n, x) => n + x.max_capacity, 0) + itemsHere.reduce((n, x) => n + x.needed, 0),
                 job: jobsHere,
+                vol: event.event_type === "volunteer",
                 stop: jobsHere ? (st.checkpoint_order ?? undefined) : undefined,
                 needsLead: jobsHere && Boolean(st.checkpoint_kind) && st.lead_ids.length === 0,
                 newDates: placesFor(st.id),
@@ -712,15 +716,15 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                   current.checkpoint_kind
                     ? jobsHere
                       ? currentShifts.length
-                        ? "Check-in stops always take shifts. To switch to items to bring, set Band check-in stop to Not a stop in More options, then delete this job's shifts."
-                        : "Check-in stops always take shifts. To switch to items to bring, set Band check-in stop to Not a stop in More options."
+                        ? `Check-in stops always take shifts. To switch to ${thing}s to bring, set Band check-in stop to Not a stop in More options, then delete this job's shifts.`
+                        : `Check-in stops always take shifts. To switch to ${thing}s to bring, set Band check-in stop to Not a stop in More options.`
                       : "A check-in stop always takes time slots."
                     : current.signup_kind === "items"
                       ? currentItems.length
                         ? `To switch to ${jobsHere ? "shifts" : "time slots"}, first delete this ${jobsHere ? "job" : "sign-up"}'s items.`
                         : null
                       : currentShifts.length
-                        ? `To switch to items to bring, first delete this ${jobsHere ? "job" : "sign-up"}'s ${jobsHere ? "shifts" : "time slots"}.`
+                        ? `To switch to ${jobsHere ? `${thing}s` : "items"} to bring, first delete this ${jobsHere ? "job" : "sign-up"}'s ${jobsHere ? "shifts" : "time slots"}.`
                         : null
                 }
                 leadOptions={leadOptions}
@@ -738,6 +742,7 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                         ready: hasSome(current),
                         allReady: stations.every(hasSome),
                         items: current.signup_kind === "items",
+                        vol: event.event_type === "volunteer",
                         stops: bandsHere ? checkpoints.length : undefined,
                         openMore: more === "1",
                         links: {
@@ -827,10 +832,10 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                 </h3>
                 <p className="mt-1 mb-4 text-sm text-muted">
                   {jobsHere
-                    ? "Choose shifts or items to bring, then name the job. You add the times or items next."
+                    ? `Choose shifts or ${thing}s to bring, then name the job. You add the times or items next.`
                     : "Name it and choose its type. You'll add its details, Coordinators, and time slots or items next."}
                 </p>
-                <NewStationForm action={createStation.bind(null, eventId)} openTab job={jobsHere} />
+                <NewStationForm action={createStation.bind(null, eventId)} openTab job={jobsHere} vol={event.event_type === "volunteer"} />
                 {jobsHere && !published && stations.length === 0 && (
                   // The same pinned bar as the other setup steps: optional for a band contest; a volunteer event needs a job first.
                   <div className="sticky bottom-[var(--day-bar,0px)] z-10 -mx-4 -mb-4 mt-6 flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 rounded-b-lg border-t-2 border-border bg-surface px-4 py-3 shadow-[0_-6px_16px_rgb(0_0_0/0.10)] sm:-mx-6 sm:-mb-6 sm:px-6">
@@ -860,6 +865,7 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
             action={saveMyDigestPrefs.bind(null, eventId)}
             prefs={digest.prefs}
             receiving={digest.receiving}
+            vol={event.event_type === "volunteer"}
             hostsLink={access.isHost ? `/dashboard/events/${eventId}/edit?section=emails#notifications` : undefined}
           />
         </section>

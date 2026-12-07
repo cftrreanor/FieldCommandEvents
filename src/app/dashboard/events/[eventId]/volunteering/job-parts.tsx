@@ -17,6 +17,8 @@ export type JobFacts = {
   /** Every job of the event has one, so the next step is publishing. */
   allReady: boolean;
   items: boolean;
+  /** A volunteer event (its words: items to bring); band contests and group events keep "things to bring". */
+  vol?: boolean;
   links: JobLinks;
   /** A band contest: how many check-in stops there are ("Stop 1 of 3"). */
   stops?: number;
@@ -33,15 +35,17 @@ export function JobKindSwitch({
   stationId,
   kind,
   locked,
+  vol = false,
 }: {
   eventId: string;
   stationId: string;
   kind: "shifts" | "items";
   locked: string | null;
+  vol?: boolean;
 }) {
   const choices = [
     { value: "shifts", label: "Shifts", hint: "People sign up for a time" },
-    { value: "items", label: "Items to bring", hint: "People sign up to bring something" },
+    { value: "items", label: vol ? "Items to bring" : "Things to bring", hint: "People sign up to bring something" },
   ] as const;
   return (
     <div>

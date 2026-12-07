@@ -37,7 +37,7 @@ export function orgPageCardWords(s: OrgPageSummary, today: string): string {
 export async function loadEventOrgPage(
   supabase: Awaited<ReturnType<typeof createClient>>,
   event: { id: string; slug: string; organization_id: string; event_type: string | null },
-): Promise<{ status: EventOrgPageStatus; need: { spots: number; items: number; opensOn: string | null; now: boolean } | null; orgName: string } | null> {
+): Promise<{ status: EventOrgPageStatus; need: { spots: number; items: number; opensOn: string | null; now: boolean; kind: string | null } | null; orgName: string } | null> {
   if (!isOrgPageKind(event.event_type)) return null;
   const { data, error } = await supabase.rpc("event_org_page_status", { p_event: event.id });
   if (error || !data) return null;
@@ -51,7 +51,7 @@ export async function loadEventOrgPage(
   const mine = listing?.events?.find((x) => x.slug === event.slug);
   return {
     status,
-    need: mine ? { spots: mine.open_spots, items: mine.items_needed, opensOn: mine.opens_on, now: Boolean(mine.happening_now) } : null,
+    need: mine ? { spots: mine.open_spots, items: mine.items_needed, opensOn: mine.opens_on, now: Boolean(mine.happening_now), kind: event.event_type } : null,
     orgName: (org?.name as string | undefined) ?? "your account",
   };
 }

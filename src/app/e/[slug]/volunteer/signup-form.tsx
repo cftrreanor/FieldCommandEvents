@@ -72,7 +72,7 @@ export type PublicShift = {
   /** Spots saved for adults (18+) that the shift still needs: under-18s can't take them. */
   adultsNeeded: number;
 };
-/** Someitem to bring (Desserts), how many are still needed, and who's bringing what so far. */
+/** Something to bring (Desserts), how many are still needed, and who's bringing what so far. */
 export type PublicItem = {
   id: string;
   name: string;
@@ -125,6 +125,7 @@ export function SignupForm({
   prefill,
   startMinor = false,
   footer,
+  vol = false,
 }: {
   action: (prev: SignupState, formData: FormData) => Promise<SignupState>;
   /** Spots left on each shift right now (checked again on the review screen). */
@@ -155,6 +156,8 @@ export function SignupForm({
   startMinor?: boolean;
   /** A line under the form ("Already signed up?"), hidden once they've signed up (the confirmation has its own). */
   footer?: ReactNode;
+  /** A volunteer event: the new words and layout. Other kinds keep main's (owner row 46). */
+  vol?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const pathname = usePathname();
@@ -314,26 +317,74 @@ export function SignupForm({
   );
   const addLabel = childOnly ? "Save and add another child" : "Save and add another person";
 
-  // The two ways on from a person's shifts. "Me and others" with no one added yet: adding someone is the main way on.
+  // What a person has to pick before going on, in this page's words (an items-only page never says "shift").
+  const pickFirst = !vol ? "Pick at least one shift or item above." : hasShifts ? (hasItems ? "Pick a shift or an item first" : "Pick a shift first") : "Pick an item first";
+  // The two ways on from a person's shifts. "Review and confirm" is the one full-width filled button (L13), filled even
+  // while a box is still empty (data-solid: tapping it says what's missing); adding
+  // someone is a quiet link under it. "Me and others" with no one added yet: adding someone is the main way on.
+  // People added always take shifts, so an items-only page doesn't offer it.
   const nextButtons = (who: number) => {
     const addFirst = who === BOOKER && signing === "others" && people.length === 0;
+    const canAdd = hasShifts && people.length < MAX_OTHERS && signing !== "me";
+    const waiting = who === BOOKER && !addFirst && mine.length === 0 && pickedItems.size === 0 && people.length === 0;
+    if (!vol)
+      return (
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-3">
+            {addFirst && (
+              <Button type="submit" name="next" value="add" disabled={disabled}>
+                {addLabel}
+              </Button>
+            )}
+            <Button type="submit" name="next" value="finish" variant={addFirst ? "secondary" : "primary"} disabled={disabled}>
+              Review and confirm
+            </Button>
+            {!addFirst && people.length < MAX_OTHERS && signing !== "me" && (
+              <Button type="submit" name="next" value="add" variant="secondary" disabled={disabled}>
+                {addLabel}
+              </Button>
+            )}
+          </div>
+          {people.length >= MAX_OTHERS && (
+            <p className="text-sm text-muted">
+              That&apos;s the most for one sign-up: {childOnly ? `${MAX_OTHERS} people` : `you and ${MAX_OTHERS} others`}. To sign up more people, start a
+              new sign-up after this one.
+            </p>
+          )}
+          {who !== BOOKER && (
+            <p className="text-sm">
+              <button type="button" className="inline-flex min-h-11 items-center font-medium text-danger underline-offset-4 hover:underline" onClick={() => removePerson(who)}>
+                Remove {firstName(who)}
+              </button>
+            </p>
+          )}
+        </div>
+      );
     return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-3">
-        {addFirst && (
-          <Button type="submit" name="next" value="add" disabled={disabled}>
-            {addLabel}
-          </Button>
-        )}
-        <Button type="submit" name="next" value="finish" variant={addFirst ? "secondary" : "primary"} disabled={disabled}>
+      {addFirst ? (
+        <Button type="submit" name="next" value="add" disabled={disabled} className="w-full text-base" data-solid>
+          {addLabel}
+        </Button>
+      ) : (
+        <Button type="submit" name="next" value="finish" disabled={disabled} className="w-full text-base" data-solid>
           Review and confirm
         </Button>
-        {!addFirst && people.length < MAX_OTHERS && signing !== "me" && (
-          <Button type="submit" name="next" value="add" variant="secondary" disabled={disabled}>
-            {addLabel}
-          </Button>
-        )}
-      </div>
+      )}
+      {waiting && !disabled && <p className="text-center text-sm text-muted">{pickFirst}</p>}
+      {(addFirst || canAdd) && (
+        <p className="text-center">
+          <button
+            type="submit"
+            name="next"
+            value={addFirst ? "finish" : "add"}
+            disabled={disabled}
+            className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-brand underline underline-offset-4 disabled:opacity-50 dark:text-foreground"
+          >
+            {addFirst ? "Review and confirm" : addLabel}
+          </button>
+        </p>
+      )}
       {people.length >= MAX_OTHERS && (
         <p className="text-sm text-muted">
           That&apos;s the most for one sign-up: {childOnly ? `${MAX_OTHERS} people` : `you and ${MAX_OTHERS} others`}. To sign up more people, start a
@@ -369,12 +420,12 @@ export function SignupForm({
     // An adult can sign up just the people they add: no shift for themselves.
     const nothingForMe = mine.length === 0 && pickedItems.size === 0;
     if (who === BOOKER && me.minor && next === "add" && mine.length === 0) return setProblem("Pick a shift for yourself first. Then you can add other people.");
-    if (who === BOOKER && nothingForMe && next !== "add" && (me.minor || people.length === 0)) return setProblem("Pick at least one shift or item above.");
+    if (who === BOOKER && nothingForMe && next !== "add" && (me.minor || people.length === 0)) return setProblem(pickFirst);
     if (who !== BOOKER && shiftsOf(who).length === 0) return setProblem(`Pick at least one shift for ${firstName(who)}.`);
     const overlap = shiftsOf(who).find((id) => clash(id, who));
     if (overlap) {
       const s = shiftById.get(overlap)!;
-      return setProblem(`${who === BOOKER ? "You have" : `${firstName(who)} has`} two shifts at the same time (${s.station.name}, ${s.when}). Uncheck one to go on.`);
+      return setProblem(`${who === BOOKER ? "You have" : `${firstName(who)} has`} two shifts at the same time (${s.station.name}, ${s.when}). ${vol ? "Uncheck" : "Untick"} one to go on.`);
     }
     setProblem(null);
     setClearedNote(null);
@@ -496,7 +547,10 @@ export function SignupForm({
             {ageLimited
               ? `${name} is ${p.age || "under 18"}, so shifts for older volunteers are grayed out.`
               : `Pick as many as ${p.name.trim() ? `${name} likes` : "they like"}, as long as the times don't overlap.`}
-            {hasItems && (childOnly ? " Items to bring are picked by adults: you can add one on the review step." : " Items to bring go on your own list, not theirs.")}
+            {hasItems &&
+              (childOnly
+                ? ` ${vol ? "Items" : "Things"} to bring are picked by adults: you can add one on the review step.`
+                : ` ${vol ? "Items" : "Things"} to bring go on your own list, not theirs.`)}
           </p>
         </div>
         {mine.length > 0 && (
@@ -730,7 +784,7 @@ export function SignupForm({
           ) : flags.size > 0 ? (
             <p className="text-center text-sm text-muted">Pick a new shift for anyone flagged above to confirm.</p>
           ) : anyMinor && !consent ? (
-            <p className="text-center text-sm text-muted">Check the box above to confirm.</p>
+            <p className="text-center text-sm text-muted">{vol ? "Check" : "Tick"} the box above to confirm.</p>
           ) : null}
           <p className="text-sm leading-6 text-muted">
             Contact details are shared only with the event team.
@@ -824,6 +878,7 @@ export function SignupForm({
       stations={stations}
       hasItems={hasItems}
       hasShifts={hasShifts}
+      vol={vol}
       mine={mine}
       setMine={setMine}
       pickedItems={pickedItems}
@@ -864,6 +919,7 @@ function BookerStep({
   stations,
   hasItems,
   hasShifts,
+  vol,
   mine,
   setMine,
   pickedItems,
@@ -898,6 +954,7 @@ function BookerStep({
   stations: PublicStation[];
   hasItems: boolean;
   hasShifts: boolean;
+  vol: boolean;
   mine: string[];
   setMine: (fn: (prev: string[]) => string[]) => void;
   pickedItems: Map<string, string>;
@@ -985,13 +1042,13 @@ function BookerStep({
           {waiting
             ? hasItems
               ? hasShifts
-                ? "Shifts and items to bring"
-                : "Items to bring"
+                ? vol ? "Shifts and items to bring" : "Shifts and things to bring"
+                : vol ? "Items to bring" : "Things to bring"
               : "Shifts"
             : hasItems
               ? hasShifts
                 ? "1. Pick what you'll do"
-                : "1. Pick an item to bring"
+                : vol ? "1. Pick an item to bring" : "1. Pick what you'll bring"
               : "1. Pick your shifts"}
         </h2>
         <p className="mt-1 text-sm text-muted">
@@ -999,7 +1056,13 @@ function BookerStep({
             ? "What's still needed right now."
             : (
               <>
-                {hasShifts && hasItems
+                {!vol ? (
+                  <>
+                    {hasShifts && "Choose as many shifts as you like, as long as the times don't overlap."}
+                    {hasShifts && hasItems && " "}
+                    {hasItems && "Pick something to bring. Everyone can see what's still needed."}
+                  </>
+                ) : hasShifts && hasItems
                   ? "Pick any shifts that don't overlap. You can also bring something; everyone sees what's still needed"
                   : hasShifts
                     ? "Choose as many shifts as you like, as long as the times don't overlap."
@@ -1054,7 +1117,7 @@ function BookerStep({
             {st.location && <p className="text-sm text-muted">{st.location}</p>}
             {st.instructions && (
               <p className="mt-2 text-sm leading-6 text-muted">
-                <Linkified text={st.instructions} />
+                {vol ? <Linkified text={st.instructions} /> : st.instructions}
               </p>
             )}
             {st.items.length > 0 && (
@@ -1083,7 +1146,7 @@ function BookerStep({
                         <span className="shrink-0 text-sm font-medium">{it.left <= 0 ? "Covered" : `${it.left} of ${it.needed} still needed`}</span>
                       </label>
                       )}
-                      {it.note && (
+                      {vol && it.note && (
                         <p className="pl-8 text-sm leading-6 text-muted">
                           <Linkified text={it.note} />
                         </p>
@@ -1099,7 +1162,7 @@ function BookerStep({
                           className="mt-2"
                         />
                       )}
-                      {it.coming.length > 0 && <p className="mt-1 text-sm text-muted">Coming: {it.coming.join(", ")}</p>}
+                      {it.coming.length > 0 && <p className="mt-1 text-sm text-muted">{vol ? "Bringing" : "Coming"}: {it.coming.join(", ")}</p>}
                     </li>
                   );
                 })}
@@ -1151,7 +1214,7 @@ function BookerStep({
           )}
           {childOnly ? (
             <p className="text-sm text-muted">You need to be 18 or older to sign up only your child.</p>
-          ) : !hasShifts ? (
+          ) : vol && !hasShifts ? (
             // Items are picked by adults (spec 2026-12-07, screen 21): no under-18 box.
             <p className="text-sm text-muted">You must be 18 or older to sign up</p>
           ) : (
@@ -1202,7 +1265,7 @@ function BookerStep({
             </div>
           ) : (
           <Field
-            label={me.minor ? "Parent or guardian's cell phone" : hasShifts ? "Cell phone" : "Cell phone (optional)"}
+            label={me.minor ? "Parent or guardian's cell phone" : hasShifts || !vol ? "Cell phone" : "Cell phone (optional)"}
             hint={
               childOnly
                 ? `Also used for each child you add without their own number. ${PHONE_SEEN_BY}`
@@ -1211,7 +1274,7 @@ function BookerStep({
                   : PHONE_SEEN_BY
             }
           >
-            <Input type="tel" inputMode="tel" autoComplete="tel" required={hasShifts} value={me.phone} onChange={(e) => set({ phone: e.target.value })} />
+            <Input type="tel" inputMode="tel" autoComplete="tel" required={hasShifts || !vol} value={me.phone} onChange={(e) => set({ phone: e.target.value })} />
           </Field>
           )}
           </>

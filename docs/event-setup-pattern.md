@@ -72,7 +72,7 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
     sign-up" is on the Sign-up page row of Links to share; per-part close ("Close item sign-up instead") is offered
     only in the live drawer, and a closed part says so on its card with Reopen. A part that's unchecked but still
     has work leaves one quiet line ("4 items are hidden, not deleted · Show them again"), not a card. An items-only
-    event has no Event day card.
+    event has no Event day card. On event day, the Event day card goes to the top (owner row 45).
 19. **Each area's management page:** a status card with the link to share, Copy link, and Preview, then
     the settings (often in tabs).
 20. **Unpublish and Delete live only in Event settings, Publishing and more.** Unpublish says, for each
@@ -84,6 +84,9 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
     **Departure (volunteer events, owner row 26):** unchecking a part with sign-ups cancels them all and emails
     each person, with no per-person choice. Its drawer acts right away (not on Save), says "You can't undo this"
     under the red button, and refuses if someone signed up while it was open (the list comes back, newest first).
+    Shifts that have started and people checked in stay on the record and are counted on the confirm; anyone with
+    no email is named there to tell yourself; the done note stays at the top of the page until dismissed (owner
+    rows 44–45).
 
 ## 6. Words
 22. **One word per thing, one thing per word,** across every kind of event and every screen. [L5]

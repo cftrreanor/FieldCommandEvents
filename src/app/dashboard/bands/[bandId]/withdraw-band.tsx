@@ -8,7 +8,7 @@ import type { ActionState } from "@/lib/action-state";
 
 /**
  * "Withdraw this band", with a confirmation that says what happens and asks
- * the director to check that they understand before the red button works.
+ * the director to tick that they understand before the red button works.
  */
 export function WithdrawBandButton({
   bandName,

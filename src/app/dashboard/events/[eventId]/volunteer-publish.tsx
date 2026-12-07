@@ -4,13 +4,13 @@ import { loadCopyCoordinators, loadCopyPublishCheck, loadCopySteps } from "@/lib
 import { loadSetupFacts } from "@/lib/setup-facts";
 import type { createClient } from "@/lib/supabase/server";
 import { isSchemaError } from "@/lib/schema-check";
-import { listAnd, shortRange } from "@/lib/duplicate-words";
+import { shortRange } from "@/lib/duplicate-words";
 import { SETUP_STEPS, volunteerSkips } from "@/lib/setup-steps";
 import { formatDate, formatTimeRange, utcToZonedDate, zoneName } from "@/lib/time";
 import { loadVolunteerSetup, setupTotals } from "@/lib/volunteer-setup-data";
 import { plural } from "@/lib/volunteer-setup";
 import { signupLastDay, signupOpensLaterOn, signupWhen } from "@/lib/volunteer-signup";
-import { volunteerLimit } from "../_components/volunteer-limit";
+import { volunteerLimitParts } from "../_components/volunteer-limit";
 import { Info, PublishedCard } from "./volunteer-publish-parts";
 import { ItemsCard } from "./volunteer-cards";
 import { VolunteerPublishForm } from "./volunteer-publish-form";
@@ -58,13 +58,14 @@ const sub = (e: Event) =>
  * limit, and co-host states, each in the database's and the data's own words. The publish button is pinned in the bar.
  */
 export async function VolunteerPublishStep({ supabase, event, viewerId }: { supabase: Supabase; event: Event; viewerId: string }) {
-  const [facts, setup, copy, copySteps, limit] = await Promise.all([
+  const [facts, setup, copy, copySteps, limitParts] = await Promise.all([
     loadSetupFacts(event.id),
     loadVolunteerSetup(supabase, event.id),
     loadCopyPublishCheck(event.id),
     loadCopySteps(event.id),
-    volunteerLimit(supabase, event.organization_id, viewerId, event.id),
+    volunteerLimitParts(supabase, event.organization_id, viewerId, event.id),
   ]);
+  const limit = limitParts?.card ?? null;
   const t = setupTotals(setup.jobs, setup.lists);
   // What the organizer checked on Details decides what publishing needs (spec 2026-12-07, B4; the database checks too).
   const needs = facts?.needs ?? { shifts: true, items: true };
@@ -148,7 +149,7 @@ export async function VolunteerPublishStep({ supabase, event, viewerId }: { supa
       <VolunteerPublishForm
         eventId={event.id}
         ready={!blocked && !limited}
-        readyWords={copiedLeft.length ? `Copied: check ${listAnd(copiedLeft.map((c) => c.label))}` : empty.length ? "You can publish now" : undefined}
+        readyWords={copiedLeft.length ? `Copied: check ${plural(copiedLeft.length, "step")}` : empty.length ? "You can publish now" : undefined}
         blockedWords={
           blocked
             ? {
@@ -177,9 +178,8 @@ export async function VolunteerPublishStep({ supabase, event, viewerId }: { supa
                   ? { href: `${base}/volunteering?job=${firstEmpty.id}`, label: `Add shifts to ${short(firstEmpty.name)}` }
                   : { href: `${base}/volunteering`, label: "Add a job" }
             : limited
-              ? planBlock?.other
-                ? { href: `/dashboard/events/${planBlock.other.id}`, label: `Open ${short(planBlock.other.name)}` }
-                : undefined
+              ? // The bar's one filled button fixes it (L13): the package, or the Account Host who can change it.
+                (limitParts?.action ?? undefined)
               : undefined
         }
         people={people}
@@ -277,7 +277,7 @@ export async function VolunteerPublishStep({ supabase, event, viewerId }: { supa
                 </>
               )}
             </div>
-            {planBlock?.other && (
+            {!limit && planBlock?.other && (
               <Link href={`/dashboard/events/${planBlock.other.id}`} className={`${LINK} mt-1 inline-flex min-h-11 items-center text-sm`}>
                 Open {planBlock.other.name}
               </Link>
@@ -288,7 +288,7 @@ export async function VolunteerPublishStep({ supabase, event, viewerId }: { supa
             <h2 className="text-lg font-semibold">{empty.length ? "Almost ready to publish" : "Ready to publish"}</h2>
             <p className="mt-1 text-sm tabular-nums">
               {itemsOnly
-                ? `${plural(t.things, "item")} · ${thingsNeeded} needed`
+                ? `${plural(t.things, "item")} · ${thingsNeeded} spots`
                 : `${plural(t.jobs, "job")} · ${plural(t.shifts, "shift")} · ${t.spots} spots${needs.items && t.things ? ` · ${plural(t.things, "item")} to bring` : ""}`}
             </p>
             {needs.items && !itemsOnly && t.things === 0 && (
@@ -326,10 +326,10 @@ export async function VolunteerPublishStep({ supabase, event, viewerId }: { supa
               className="mt-4"
               name="About publishing"
               line={
-                <p className="text-sm">
+                <>
                   <span className="font-semibold">When you publish,</span> your sign-up page goes online.{" "}
-                  {isCopy ? "Volunteers aren't emailed." : "Nobody is emailed."}
-                </p>
+                  {isCopy && people.length ? "Nobody is emailed but the Coordinators you check." : "Nobody is emailed."}
+                </>
               }
             >
               <ul className="list-disc pl-5">
@@ -388,7 +388,7 @@ export async function VolunteerPublished({ supabase, event }: { supabase: Supaba
   const open = things.filter((x) => x.claimed < x.needed).sort((a, b) => a.claimed / a.needed - b.claimed / b.needed);
   // The full day and time sign-up opens, the same rule the database uses (volunteer_signup_is_open).
   const later = event.volunteer_signup_open ? signupOpensLaterOn(timed) : null;
-  const opensWords = later ? `Sign-up opens ${signupWhen(timed, { zone: true })}` : usesShifts ? "Volunteers can sign up now" : "People can pick an item now";
+  const opensWords = later ? `Sign-up opens ${signupWhen(timed, { zone: true })}` : usesShifts ? "Volunteers can sign up now" : "Volunteers can pick an item now";
   const base = `/dashboard/events/${event.id}`;
   const percent = t.spots ? Math.round((t.filled / t.spots) * 100) : 0;
   return (
@@ -452,7 +452,7 @@ export async function VolunteerPublished({ supabase, event }: { supabase: Supaba
         See the public event page
       </a>
       <Link href={base} className={`${LINK} mt-3 inline-flex min-h-11 items-center self-start text-sm`}>
-        Open the event page
+        Manage this event
       </Link>
     </div>
   );

@@ -53,7 +53,7 @@ import { SavedBy } from "@/components/saved-by";
 import { LogoForm } from "@/components/logo-form";
 import { SetupLogo } from "../../_components/setup-logo";
 import { VolunteerStepOne } from "../../_components/volunteer-step-one";
-import { NeedsField } from "../../_components/need-boxes";
+import { NeedsField, NeedsNoteSlot } from "../../_components/need-boxes";
 import { volunteerLimit } from "../../_components/volunteer-limit";
 import { loadBrand } from "@/lib/badges";
 import { OrgPageEventControl } from "@/components/org-page-switch";
@@ -62,8 +62,9 @@ import { possessive } from "@/lib/org-page-words";
 import { pilotOver } from "@/lib/site-pricing";
 
 export const metadata: Metadata = { title: "Event settings" };
-// Step 1 saves as people type; a moved last day waits 30 seconds to settle before the Account Host is emailed.
-export const maxDuration = 60;
+// Step 1 saves as people type; a moved last day waits 30 seconds to settle before the Account Host is emailed. Unchecking
+// a part of a live event emails everyone it canceled, all in one go (signup-change-emails), which can take minutes.
+export const maxDuration = 300;
 
 const TYPE_SUMMARY = {
   band_contest: "Bands register, get performance times, and are checked in on contest day, alongside your volunteers.",
@@ -132,10 +133,12 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
     const { data: isAdmin } = await supabase.rpc("is_org_admin", { org: event.organization_id });
     // A copy says where its checks came from (spec 2026-12-07, screen 04).
     // Only a note: if this read fails, the note is left off and the failure logged.
-    const { data: copied, error: copiedError } = await supabase.from("event_copies").select("source_event_id").eq("event_id", eventId).is("first_published_at", null).maybeSingle();
+    const { data: copied, error: copiedError } = await supabase.from("event_copies").select("source_event_id, days_moved").eq("event_id", eventId).is("first_published_at", null).maybeSingle();
     const source = copied?.source_event_id ? await supabase.from("events").select("name").eq("id", copied.source_event_id).maybeSingle() : null;
     if (copiedError || source?.error) console.error("Reading where this copy came from failed", copiedError ?? source?.error);
     const from = (source?.data?.name as string | undefined) ?? undefined;
+    // "Copied from Winter Carnival. Every shift moved to Sat, Dec 4, 2027" (built check, copied events).
+    const copiedLine = from ? `Copied from ${from}.${copied?.days_moved ? ` Every shift moved to ${formatDate(event.starts_on)}` : ""}`.replace(/\.$/, "") : undefined;
     return (
       <div className="mx-auto max-w-5xl" data-required-marks>
         <VolunteerStepOne
@@ -145,6 +148,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
           limit={await volunteerLimit(supabase, event.organization_id, viewer.id, eventId)}
           more={isAdmin ? <SetupLogo eventId={eventId} logo={logo.logo} color={logo.color} /> : undefined}
           from={from}
+          copiedLine={copiedLine}
         />
       </div>
     );
@@ -330,7 +334,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
   const sections: SettingsSection[] = [
     { id: "details", label: "Event details", done: true, status: eventTypeLabel(event.event_type) },
     { id: "team", label: "Team setup", done: teamCount > 0, status: teamCount ? `${teamCount} ${teamCount === 1 ? "person" : "people"}` : "Optional" },
-    { id: "emails", label: "Email settings", done: Boolean(replyRow || notifySaved), status: replyRow || notifySaved ? "Saved" : "Default" },
+    { id: "emails", label: event.event_type === "volunteer" ? "Emails and reminders" : "Email settings", done: Boolean(replyRow || notifySaved), status: replyRow || notifySaved ? "Saved" : "Default" },
     ...(conference ? [] : [{ id: "files", label: "Maps and documents", done: files.length > 0, status: files.length ? `${files.length} ${files.length === 1 ? "file" : "files"}` : "Optional" }]),
     { id: "more", label: "Publishing and more", done: event.status === "published", status: event.status === "published" ? "Live" : "Draft" },
   ];
@@ -428,6 +432,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
           <SavedBy eventId={eventId} area={["details", "files"]} className="mt-2" />
           {/* Only where there are boxes to fill in. */}
           {section !== "more" && <p className="mt-1 text-sm text-muted">Boxes marked * are required.</p>}
+          {event.event_type === "volunteer" && <NeedsNoteSlot eventId={eventId} />}
         </>
       )}
       {/* A meetings draft's Details step: the step bar is the one menu, so no second one beside it (decisions 2026-11-08). */}
@@ -618,6 +623,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
                       extras={notifyExtras}
                       max={MAX_EXTRA_EMAILS}
                       digestPrefs={digestPrefs}
+                      vol={event.event_type === "volunteer"}
                       meId={me.id}
                     />
                     <p className="mt-3 text-sm text-muted">
@@ -684,6 +690,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
                       eventId={eventId}
                       initial={event.volunteer_signup_opens_on ?? ""}
                       initialTime={event.volunteer_signup_opens_at}
+                      withTime={event.event_type === "volunteer"}
                       timezone={event.timezone}
                       today={eventToday(event.timezone)}
                       lastDay={signupLastDay(event)}

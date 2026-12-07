@@ -89,12 +89,15 @@ export function CopiedCoordinators({
   people,
   published,
   leadTitle,
+  vol = false,
 }: {
   eventId: string;
   eventName: string;
   people: CopiedPerson[];
   published: boolean;
   leadTitle: string;
+  /** A volunteer event spells it "Canceling"; other kinds keep main's "Cancelling" until their redesign (decision 46). */
+  vol?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -214,7 +217,7 @@ export function CopiedCoordinators({
                       resetOnSuccess={false}
                       className="contents"
                     >
-                      <SubmitButton variant="quiet-danger" pendingText="Canceling…" className={ROW_BUTTON}>
+                      <SubmitButton variant="quiet-danger" pendingText={vol ? "Canceling…" : "Cancelling…"} className={ROW_BUTTON}>
                         Cancel invitation
                       </SubmitButton>
                     </ActionForm>

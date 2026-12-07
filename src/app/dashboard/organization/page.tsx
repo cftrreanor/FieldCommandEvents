@@ -6,7 +6,7 @@ import { getOrigin } from "@/lib/data";
 import { brandColor, loadOrgBrand, logoVersion } from "@/lib/org-brand";
 import { loadOrgPageAccounts, orgPageHref } from "@/lib/org-page-summary";
 import type { OrgListingEvent } from "@/lib/org-page";
-import { addDays, isOrgPageKind, NEVER_LISTED, type EventOrgPageStatus, type OrgPageSummary } from "@/lib/org-page-words";
+import { addDays, isOrgPageKind, NEVER_LISTED, shortDay, type EventOrgPageStatus, type OrgPageSummary } from "@/lib/org-page-words";
 import { isSchemaError, missing } from "@/lib/schema-check";
 import { createClient } from "@/lib/supabase/server";
 import { utcToZonedDate } from "@/lib/time";
@@ -37,7 +37,7 @@ type EventRow = {
 };
 
 type Listing = {
-  events: { slug: string; open_spots: number; items_needed: number; opens_on: string | null; happening_now?: boolean }[];
+  events: { slug: string; open_spots: number; items_needed: number; opens_on: string | null; happening_now?: boolean; kind?: string }[];
 } | null;
 
 /**
@@ -113,7 +113,7 @@ export default async function OrganizationPage({ searchParams }: PageProps<"/das
         startsOn: e.starts_on,
         endsOn: e.ends_on,
         draft: e.status !== "published",
-        signup: s === "draft" ? null : s === "later" ? `Sign-up opens ${signupWhen(e, { short: true })}` : s === "open" ? "Sign-up open" : "Sign-up closed",
+        signup: s === "draft" ? null : s === "later" ? `Sign-up opens ${e.event_type === "volunteer" ? signupWhen(e, { short: true }) : shortDay(e.volunteer_signup_opens_on!)}` : s === "open" ? "Sign-up open" : "Sign-up closed",
       };
     });
     // The preview before turning on is the real page: its parts, the group's color and logo, and what each event
@@ -143,7 +143,7 @@ export default async function OrganizationPage({ searchParams }: PageProps<"/das
   ]);
   const statusOf = new Map(statuses);
   const needOf = new Map<string, OrgPageNeed>(
-    (listing?.events ?? []).map((x) => [x.slug, { spots: x.open_spots, items: x.items_needed, opensOn: x.opens_on, now: Boolean(x.happening_now) }]),
+    (listing?.events ?? []).map((x) => [x.slug, { spots: x.open_spots, items: x.items_needed, opensOn: x.opens_on, now: Boolean(x.happening_now), kind: x.kind }]),
   );
   const rows: OrgEventRow[] = upcoming
     .map((e) => ({

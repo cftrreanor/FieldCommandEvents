@@ -20,7 +20,8 @@ export function Linkified({ text }: { text: string }) {
               ))}
               <span className="sr-only">, opens in a new tab</span>
             </a>
-            <span aria-hidden> ({p.site})</span>
+            {/* The site once: left off when the link's words already are the site (L37). */}
+            {p.label !== p.site && <span aria-hidden> ({p.site})</span>}
           </span>
         ) : (
           <span key={i}>{p.text}</span>

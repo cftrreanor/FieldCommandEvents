@@ -13,6 +13,7 @@ import { getUser } from "@/lib/auth";
 import { getOrigin } from "@/lib/data";
 import { googleCalendarUrl } from "@/lib/ics";
 import { formatPhone } from "@/lib/phone";
+import { isSchemaError } from "@/lib/schema-check";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { formatDate, formatTime, formatTimeRange, utcToZonedDate } from "@/lib/time";
 import { icsDownloadUrl } from "@/lib/volunteer-emails";
@@ -141,7 +142,20 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
   const eventsWithoutShifts = [...signupLinks.entries()].filter(([id]) => !byEvent.has(id) && !itemsByEvent.has(id));
 
   // Shifts each one could switch to: open spots, allowed for their age, in an event still taking sign-ups (pass holders only).
-  const switchable = hasPass(pass) ? upcoming.filter((r) => !r.checked_in_at && signupLinks.has(r.event_id)) : [];
+  const switchableAll = hasPass(pass) ? upcoming.filter((r) => !r.checked_in_at && signupLinks.has(r.event_id)) : [];
+  // Not in an event whose shift part is hidden or closed (20270220000000): switching is picking a shift, which the
+  // database refuses there too (swap_shift_with_pass).
+  const shiftsShut = new Set<string>();
+  if (switchableAll.length) {
+    const { data: parts, error: partsError } = await createAdminClient()
+      .from("events")
+      .select("id, event_type, uses_shifts, shifts_signup_closed")
+      .in("id", [...new Set(switchableAll.map((r) => r.event_id))]);
+    if (partsError && !isSchemaError(partsError)) console.error("Reading which events take shift switches failed", partsError);
+    for (const e of (parts ?? []) as { id: string; event_type: string; uses_shifts: boolean; shifts_signup_closed: boolean }[])
+      if (e.event_type === "volunteer" && (!e.uses_shifts || e.shifts_signup_closed)) shiftsShut.add(e.id);
+  }
+  const switchable = switchableAll.filter((r) => !shiftsShut.has(r.event_id));
   const switchTo = new Map<string, { id: string; label: string }[]>();
   if (switchable.length) {
     const admin = createAdminClient();

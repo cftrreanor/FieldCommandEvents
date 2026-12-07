@@ -83,18 +83,40 @@ departures are listed after them for the owner to confirm.
 | 43 | The public item list's "Coming: Riley, Jordan" | Owner: the wording is wrong; they're bringing something, not coming. Use "Bringing: Riley, Jordan" (names kept, still hidden for volunteers under 18) | "I don't like the coming for people that have signed up, it's more that they are bringing something" |
 | 44 | Unchecking jobs while a published event is underway (built check, docs/design-reviews/2026-12-07-volunteer-needs-built.md) | Cancel and email only shifts that haven't started and aren't checked in; past shifts and check-ins stay on the record, and the confirm says how many | Yes |
 | 45 | Every other finding from the built check, then a short re-check, then ask about GitHub | Fix all as the report recommends (including naming volunteers with no email on the confirm) | Yes |
+| 46 | Shared changes that reach other kinds of events ("Copy event" wording, "check" not "tick", Event settings labels, shared step bar, bottom bar, and drawer polish) | Keep this release volunteer-only: gate or undo anything other kinds would see, and list the rest in docs/ROADMAP.md (Later) for when those kinds are redesigned | Owner: "Let's just stick with the volunteer event for now, and log other things as something to do when we get to those event types" |
 
-## Built-check fixes: the builder's choices (rows 43–45, `docs/design-reviews/2026-12-07-volunteer-needs-built.md`)
+## Built-check fixes: the builder's choices (rows 47–52, for rows 43–45, `docs/design-reviews/2026-12-07-volunteer-needs-built.md`)
 
 The fixes follow the report's words. Where the report left a choice, the builder's pick is below for the owner to
 confirm.
 
 | # | Question | Recommendation | Owner decision |
 |---|----------|----------------|----------------|
-| 46 | "Restore the date-change email note" | The earlier wording wasn't in the history, so the note when shifts move with the dates now ends "People already signed up get an email about the change." | To confirm |
-| 47 | "Nobody is emailed" on a copy's Publish | Says "Nobody is emailed." only when no Coordinator is checked; otherwise "Nobody is emailed but the Coordinators you check." so it stays true | To confirm |
-| 48 | Which shifts "already happened" (row 44) | A shift that has started stays, and so does anyone checked in early for a later one. The confirm counts both as "N shifts already happened and stay on the record" | To confirm |
-| 49 | The event page when every part in use is closed | Instead of "Sign up to bring an item", a quiet card "Item sign-up is closed" (or "Volunteer sign-up is closed") with "See the items to bring", like the sign-up page | To confirm |
-| 50 | Where the emails send from (Engineer, severity 2) | From Event settings' own action, which now runs for up to 300 seconds and claims 50 at a time until the batch is done; the daily sweep picks up anything left | To confirm |
-| 51 | Coordinator emails naming several jobs | "Relay races and Sack race" (with the Oxford comma for three or more), not the stored "Relay races, Sack race" | To confirm |
-| 46 | Shared changes that reach other kinds of events ("Copy event" wording, "check" not "tick", Event settings labels, shared step bar, bottom bar, and drawer polish) | Keep this release volunteer-only: gate or undo anything other kinds would see, and list the rest in docs/ROADMAP.md (Later) for when those kinds are redesigned | Owner: "Let's just stick with the volunteer event for now, and log other things as something to do when we get to those event types" |
+| 47 | "Restore the date-change email note" | The earlier wording wasn't in the history, so the note when shifts move with the dates now ends "People already signed up get an email about the change." | To confirm |
+| 48 | "Nobody is emailed" on a copy's Publish | Says "Nobody is emailed." only when no Coordinator is checked; otherwise "Nobody is emailed but the Coordinators you check." so it stays true | To confirm |
+| 49 | Which shifts "already happened" (row 44) | A shift that has started stays, and so does anyone checked in early for a later one. The confirm counts both as "N shifts already happened and stay on the record" | To confirm |
+| 50 | The event page when every part in use is closed | Instead of "Sign up to bring an item", a quiet card "Item sign-up is closed" (or "Volunteer sign-up is closed") with "See the items to bring", like the sign-up page | To confirm |
+| 51 | Where the emails send from (Engineer, severity 2) | From Event settings' own action, which now runs for up to 300 seconds and claims 50 at a time until the batch is done; the daily sweep picks up anything left | To confirm |
+| 52 | Coordinator emails naming several jobs | "Relay races and Sack race" (with the Oxford comma for three or more), not the stored "Relay races, Sack race" | To confirm |
+
+### Decision 46: what the builder gated or undid
+
+Checked against `origin/main` with `git diff`, and by comparing a band contest, a fair, and a group event page by page
+on both builds (390 wide; the text matched apart from the port, and the band contest's setup page and Event settings
+matched to the pixel: `docs/design-reviews/2026-12-07-volunteer-needs-built-2/band-*`).
+
+- **Gated to volunteer events** (other kinds get main's words or layout): "Copy event" / "Copied" (Duplicate event,
+  Duplicated); "check" / "Check" (tick); "Emails and reminders" (Email settings); "Runs more than one day", "First day",
+  "Last day", and the description hint on Event settings; the sign-up time box next to the opening day; "Items to bring"
+  on job pages, totals, and the org page ("Things to bring" for band contests, group events, and fairs); the sign-up
+  form's new words and layout; the dashboard's "Sign-up opens" day format; a copy's publish window counting today; the
+  Copied: check line; the US "Canceling" on copied Coordinators.
+- **Gated by drawing main's version**: the step bar. Volunteer events get the redesigned bar; every other kind draws
+  `src/components/setup-steps-main.tsx`, main's file as it was.
+- **Undone** (back to main's file): the Account admin page, band withdraw, conference actions, forms and summary,
+  delete event, pilot form, school administrators, parent-teacher conferences, `src/lib/conferences.ts`, and the
+  "Duplicating" line on the student data privacy page. The privacy page keeps "Items to bring", since it describes the
+  volunteer item list.
+- **Left as is**: links in emails for job instructions and item notes (main links nothing), and changes only volunteer
+  events reach (their own pages, drawers, and pinned bar).
+

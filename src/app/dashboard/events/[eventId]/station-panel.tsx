@@ -206,7 +206,7 @@ export function StationPanel({
         // then its items or time slots, edited right in their rows.
         <div className={job ? "mt-4 space-y-5" : "mt-5 space-y-8"}>
           {/* A volunteer event's job starts with what volunteers sign up for: shifts or items to bring. */}
-          {job && <JobKindSwitch eventId={eventId} stationId={station.id} kind={itemsStation ? "items" : "shifts"} locked={kindLocked} />}
+          {job && <JobKindSwitch eventId={eventId} stationId={station.id} kind={itemsStation ? "items" : "shifts"} locked={kindLocked} vol={job.vol} />}
           <div id="station-details" className="scroll-mt-6">
             {job ? (
               <JobForm
@@ -220,6 +220,7 @@ export function StationPanel({
                 ready={job.ready}
                 allReady={job.allReady}
                 items={job.items}
+                vol={job.vol}
                 bands={hasBands(event.event_type)}
                 openMore={job.openMore}
               />
@@ -249,7 +250,7 @@ export function StationPanel({
             <section id="items" aria-labelledby="items-heading" className={`scroll-mt-6 border-t border-border ${job ? "pt-4" : "pt-6"}`}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h4 id="items-heading" className="text-base font-semibold">
-                  Items to bring
+                  {job && !job.vol ? "Things to bring" : "Items to bring"}
                 </h4>
                 <p className="text-sm text-muted">Sign-ups stop when an item is covered</p>
               </div>

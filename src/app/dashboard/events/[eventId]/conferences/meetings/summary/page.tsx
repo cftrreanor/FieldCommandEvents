@@ -69,9 +69,9 @@ export default async function MeetingSummaryPage({ params }: PageProps<"/dashboa
   const met = bookings.filter((b) => b.outcome === "met").length;
   const noShows = bookings.filter((b) => b.outcome === "no_show").length;
   // Printed before the day (no meeting has started): a sheet to work from, with how they're meeting, a
-  // number, their note, and a blank box to check, instead of "Not marked" on every row (decisions 2026-11-07).
+  // number, their note, and a blank box to tick, instead of "Not marked" on every row (decisions 2026-11-07).
   // A sheet to work from while any meeting is still to come (the day itself included): how, a number,
-  // and the note. Each row then shows a box to check if it's still to come, or how it went.
+  // and the note. Each row then shows a box to tick if it's still to come, or how it went.
   const nowIso = new Date().toISOString();
   const beforeDay = bookings.some((b) => b.starts_at > nowIso);
   const upcoming = (b: { starts_at: string }) => b.starts_at > nowIso;
@@ -144,7 +144,7 @@ export default async function MeetingSummaryPage({ params }: PageProps<"/dashboa
                 </>
               )}
               {outcomesReady && (
-                // Before any meeting has happened it's only a column of boxes to check on paper.
+                // Before any meeting has happened it's only a column of boxes to tick on paper.
                 <th scope="col" className={`${metOnScreen ? "" : "hidden print:table-cell"} w-12 py-2 font-semibold`}>
                   Met
                 </th>
@@ -173,7 +173,7 @@ export default async function MeetingSummaryPage({ params }: PageProps<"/dashboa
                 {outcomesReady && (
                   <td data-label="Met" className={`${upcoming(b) ? "max-sm:hidden" : "max-sm:block"} ${metOnScreen ? "" : "hidden"} whitespace-nowrap py-2 max-sm:py-0.5 max-sm:whitespace-normal max-sm:before:mr-1 max-sm:before:font-semibold max-sm:before:content-[attr(data-label)] max-sm:empty:hidden print:table-cell`}>
                     {upcoming(b) ? (
-                      // A box to check on paper; on screen it would look like a button.
+                      // A box to tick on paper; on screen it would look like a button.
                       <span aria-label="Not yet" className="hidden size-5 rounded-sm border-2 border-foreground align-middle print:inline-block" />
                     ) : b.outcome ? (
                       OUTCOME_LABEL[b.outcome]

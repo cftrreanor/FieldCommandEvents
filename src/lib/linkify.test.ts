@@ -38,3 +38,9 @@ test("a closing bracket that belongs to the address stays in it; one around it s
   assert.deepEqual(around.at(-1), { text: ")." });
   assert.equal((around[1] as { href: string }).href, "https://example.com/cups");
 });
+
+test("a bare site isn't named twice", () => {
+  const html = linkifyHtml("Map at https://example.com");
+  assert.ok(html.endsWith(">example.com</a>"));
+  assert.ok(linkifyHtml("Map at https://example.com/map").endsWith("</a> (example.com)"));
+});

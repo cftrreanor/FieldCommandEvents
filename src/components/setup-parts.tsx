@@ -234,7 +234,20 @@ export function Chip({ label, picked, onPick }: { label: string; picked: boolean
 }
 
 /** Something that just happened ("✓ Saved Ticket table · 3 shifts, 6 spots"), with Undo when it can be undone. */
-export function DoneNote({ children, onUndo, undoing = false, className = "" }: { children: ReactNode; onUndo?: () => void; undoing?: boolean; className?: string }) {
+export function DoneNote({
+  children,
+  onUndo,
+  undoing = false,
+  onDismiss,
+  className = "",
+}: {
+  children: ReactNode;
+  onUndo?: () => void;
+  undoing?: boolean;
+  /** A note that stays until it's dismissed (a change that emailed people). */
+  onDismiss?: () => void;
+  className?: string;
+}) {
   return (
     <div role="status" className={`flex items-center justify-between gap-3 rounded-lg border border-success/40 bg-success/10 px-4 py-1.5 text-sm ${className}`}>
       <span className="py-1.5">
@@ -246,6 +259,11 @@ export function DoneNote({ children, onUndo, undoing = false, className = "" }: 
       {onUndo && (
         <button type="button" onClick={onUndo} disabled={undoing} className="-mr-2 inline-flex min-h-11 shrink-0 items-center px-2 font-semibold text-brand underline underline-offset-4 disabled:opacity-60 dark:text-foreground">
           {undoing ? "Undoing…" : "Undo"}
+        </button>
+      )}
+      {onDismiss && (
+        <button type="button" onClick={onDismiss} className="-mr-2 inline-flex min-h-11 shrink-0 items-center px-2 font-semibold text-brand underline underline-offset-4 dark:text-foreground">
+          Dismiss
         </button>
       )}
     </div>

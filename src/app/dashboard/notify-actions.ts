@@ -33,7 +33,7 @@ export async function saveNotifyRecipients(eventId: string, _prev: ActionState, 
   if (bad) return { error: `"${bad.email}" doesn't look like an email address.` };
   if (new Set(typed.map((x) => x.email)).size > MAX_EXTRA_EMAILS) return { error: `Add up to ${MAX_EXTRA_EMAILS} other addresses.` };
   const unpicked = typed.find((x) => !x.kinds.some((k) => kinds.some((n) => n.kind === k)));
-  if (unpicked) return { error: `Check at least one kind of email for ${unpicked.email}, or remove it.` };
+  if (unpicked) return { error: `${event.event_type === "volunteer" ? "Check" : "Tick"} at least one kind of email for ${unpicked.email}, or remove it.` };
 
   const rows = kinds.map(({ kind }) => ({
     event_id: eventId,
@@ -82,9 +82,11 @@ export async function saveMyDigestPrefs(eventId: string, _prev: ActionState, for
   if (isSchemaError(error)) return { error: "This needs a database update first. Please write to us." };
   if (error) return { error: error.code === "42501" ? "Only the event's hosts and Volunteer Leads can change this." : friendlyDbError(error) };
   revalidatePath(`/dashboard/events/${eventId}/volunteering`);
+  // Volunteer events say "checked"; other kinds keep main's "ticked" (owner row 46).
+  const { data: kind } = await supabase.from("events").select("event_type").eq("id", eventId).maybeSingle();
   return {
     ok: true,
-    message: picked.length ? "Saved. Your daily summary includes what you checked." : "Saved. You won't get volunteer summary emails for this event.",
+    message: picked.length ? `Saved. Your daily summary includes what you ${kind?.event_type === "volunteer" ? "checked" : "ticked"}.` : "Saved. You won't get volunteer summary emails for this event.",
   };
 }
 

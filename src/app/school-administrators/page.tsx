@@ -282,7 +282,7 @@ export default async function AdministratorsPage() {
               <>
                 <h2 className="text-3xl font-normal leading-[1.02] tracking-tight sm:text-4xl">{CTA}</h2>
                 <p className="mt-3 leading-7 text-muted">
-                  Check the kinds of events your campus runs, and a person on our team replies within a day to help you get set up.
+                  Tick the kinds of events your campus runs, and a person on our team replies within a day to help you get set up.
                   {site.live && (
                     <>
                       {" "}
@@ -298,7 +298,7 @@ export default async function AdministratorsPage() {
                 <p className="inline-flex rounded-full bg-accent-soft px-3 py-1 text-sm font-medium">Limited spots</p>
                 <h2 className="mt-4 text-3xl font-normal leading-[1.02] tracking-tight sm:text-4xl">{CTA}</h2>
                 <p className="mt-3 leading-7 text-muted">
-                  It&apos;s free through {PILOT_END_LABEL}, when the pilot ends. Check the kinds of events your campus runs.{" "}
+                  It&apos;s free through {PILOT_END_LABEL}, when the pilot ends. Tick the kinds of events your campus runs.{" "}
                   <Link href="/#pilot" className="text-brand underline">
                     See the pilot details
                   </Link>

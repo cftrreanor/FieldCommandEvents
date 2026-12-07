@@ -273,7 +273,7 @@ export async function publishCopy(eventId: string, send: string[], signup?: "now
     ok: true,
     message: `${head}.`,
     emailed,
-    notEmailed: [...notEmailed, ...left.map((p) => ({ invitationId: p.invitation_id, name: p.name, email: p.email, why: "Not checked when publishing" }))],
+    notEmailed: [...notEmailed, ...left.map((p) => ({ invitationId: p.invitation_id, name: p.name, email: p.email, why: ev.event_type === "volunteer" ? "Not checked when publishing" : "Not ticked when publishing" }))],
   };
 }
 

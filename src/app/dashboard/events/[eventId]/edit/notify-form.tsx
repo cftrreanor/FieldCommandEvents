@@ -5,7 +5,7 @@ import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Button, Input } from "@/components/ui";
 import type { ActionState } from "@/lib/action-state";
-import { DIGEST_OFF_CONFIRM, DigestChoices } from "@/components/digest-choices";
+import { digestOffConfirm, DigestChoices } from "@/components/digest-choices";
 import { ALL_DIGEST, type DigestPrefs, type NotifyKind } from "@/lib/notify-kinds";
 
 export type TeamMember = { id: string; name: string; email: string | null; role: string };
@@ -26,6 +26,7 @@ export function NotifyForm({
   bare = false,
   digestPrefs = {},
   meId,
+  vol = false,
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   kinds: Kind[];
@@ -40,6 +41,8 @@ export function NotifyForm({
   digestPrefs?: Record<string, DigestPrefs>;
   /** The person saving: only they're warned when turning their own summary off. */
   meId?: string;
+  /** A volunteer event: the new words. Other kinds keep main's (owner row 46). */
+  vol?: boolean;
 }) {
   // Who gets the volunteer summary, and what each person's includes.
   const hasDigest = kinds.some((k) => k.kind === "volunteer_digest");
@@ -157,7 +160,7 @@ export function NotifyForm({
       action={action}
       resetOnSuccess={false}
       className="space-y-5"
-      confirmMessage={myOff ? DIGEST_OFF_CONFIRM : undefined}
+      confirmMessage={myOff ? digestOffConfirm(vol) : undefined}
       confirmLabel={myOff ? "Turn it off" : undefined}
     >
       {hasDigest && <input type="hidden" name="digestChoices" value="1" />}

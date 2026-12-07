@@ -236,6 +236,9 @@ says what happens to the people involved (and offers the way back, like "You can
 - **Again in:** the needs-question mock-ups (Publish blocked had a filled button in the card and an outlined one in the
   bar; an empty Items step had no filled button at all) and part 2 built. **Sharper rule:** the one filled button lives
   in the pinned bar; a card may explain, but never holds a second copy of the main action.
+- **Again in:** volunteer needs built (the sign-up page's "Review and confirm" turned gray like a switched-off button
+  while the form still had empty boxes). **Sharper rule:** a page's one main button keeps its fill (`data-solid`) and
+  says what's missing when tapped early; the gray "not ready" fill is for secondary submits only.
 - **Again in:** volunteer needs built (2026-12-07): the sign-up page's "Review and confirm" was gray like the button
   beside it; the can't-publish bar's filled button opened another event; no filled button while a note was open.
   **Check:** on each screen, name the one filled button and say what it fixes; if it leaves the page, it's wrong.

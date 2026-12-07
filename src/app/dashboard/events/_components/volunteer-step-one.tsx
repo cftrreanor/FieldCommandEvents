@@ -34,6 +34,7 @@ export function VolunteerStepOne({
   more,
   copy,
   from,
+  copiedLine,
   children,
 }: {
   organizationId: string;
@@ -48,6 +49,8 @@ export function VolunteerStepOne({
   copy?: ReactNode;
   /** A copy's source event name, while its answer is still the copied one. */
   from?: string | null;
+  /** A copy not yet published: where it came from and where its shifts moved. */
+  copiedLine?: string;
   /** Under the title (a new event's "Change the kind of event"). */
   children?: ReactNode;
 }) {
@@ -74,6 +77,7 @@ export function VolunteerStepOne({
           more={more}
           copy={copy}
           from={from}
+          copiedLine={copiedLine}
           needs={{ shifts: event?.uses_shifts === true, items: event?.uses_items === true }}
           initial={{
             name: event?.name ?? "",

@@ -370,7 +370,7 @@ function ThingList({
             <span className={titled ? undefined : "sr-only"}>{list.name}</span>
             {list.things.length > 0 && (
               <span className={`block text-sm text-muted tabular-nums ${titled ? "font-normal" : "font-semibold"}`}>
-                {plural(list.things.length, "item")} · {needed} needed
+                {plural(list.things.length, "item")} · {needed} spots
               </span>
             )}
           </h2>
@@ -395,8 +395,14 @@ function ThingList({
           </form>
         )}
         {list.id && renaming === null && (
-          <button type="button" onClick={() => setRenaming(list.name)} aria-label={`Rename ${list.name}`} className={`${LINK} inline-flex min-h-11 shrink-0 items-center text-sm`}>
-            Rename
+          <button
+            type="button"
+            onClick={() => setRenaming(DEFAULT_LIST.test(list.name.trim()) ? "" : list.name)}
+            aria-label={DEFAULT_LIST.test(list.name.trim()) ? undefined : `Rename ${list.name}`}
+            className={`${LINK} inline-flex min-h-11 shrink-0 items-center text-sm`}
+          >
+            {/* A group still on its default name is named, not renamed. */}
+            {DEFAULT_LIST.test(list.name.trim()) ? "Name this list" : "Rename"}
           </button>
         )}
       </div>
@@ -418,7 +424,7 @@ function ThingList({
         </div>
         {typed.trim() && (
           <p className="text-sm font-medium text-warning">
-            <span aria-hidden>◆ </span>Not added yet. Next adds it
+            <span aria-hidden>◆ </span>Not added yet. Press Add or Next to keep it
           </p>
         )}
         {chips.total > 0 && (
@@ -611,7 +617,8 @@ function ThingRow({
             Links starting with https:// can be tapped
           </p>
           <div className="flex gap-2">
-            <button type="submit" className={`${OUTLINE} shrink-0`}>
+            {/* The one filled button while a note is open (L13). */}
+            <button type="submit" className={`${FILLED} shrink-0`}>
               Save note
             </button>
             <button

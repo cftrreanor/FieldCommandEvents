@@ -714,10 +714,10 @@ export async function TeamRoles({
                   <div className="mt-2 space-y-2">
                     {copiedWaiting.length > 0 && (
                       <p className="text-sm leading-6 text-muted">
-                        Copied from {copied.source ?? "the event you duplicated"}, for the same jobs. They can&apos;t help run it until they accept.
+                        Copied from {copied.source ?? `the event you ${event.event_type === "volunteer" ? "copied" : "duplicated"}`}, for the same jobs. They can&apos;t help run it until they accept.
                       </p>
                     )}
-                    <CopiedCoordinators eventId={eventId} eventName={event.name} people={copied.people} published={copied.published} leadTitle={lead.one} />
+                    <CopiedCoordinators eventId={eventId} eventName={event.name} people={copied.people} published={copied.published} leadTitle={lead.one} vol={event.event_type === "volunteer"} />
                   </div>
                 )}
                 {tab === "section-leads" && !access.isHost && heldCount > 0 && (

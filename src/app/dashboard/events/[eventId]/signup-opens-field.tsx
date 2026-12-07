@@ -23,6 +23,7 @@ export function SignupOpensField({
   initial,
   initialTime = null,
   timezone = "America/Chicago",
+  withTime = false,
   today,
   lastDay,
   rangeMessage,
@@ -42,6 +43,8 @@ export function SignupOpensField({
   /** The saved time on that day ("19:00:00"), or null for the start of the day. */
   initialTime?: string | null;
   timezone?: string;
+  /** Volunteer events pick a time on the day too; other kinds keep the day only, as on main (owner row 46). */
+  withTime?: boolean;
   /** Today in the event's time zone (YYYY-MM-DD). */
   today: string;
   /** The last day sign-up can open on (signupLastDay: the event's last day, or the day before a fair). */
@@ -156,7 +159,7 @@ export function SignupOpensField({
           rangeMessage={rangeMessage}
           className="max-w-xs"
         />
-        {value && (
+        {value && withTime && (
           <div className="w-40">
             <TimeField value={time} onChange={(e) => void save(value, e.target.value)} aria-label="Time sign-up opens (optional)" />
           </div>
@@ -184,7 +187,9 @@ export function SignupOpensField({
           ? "Saving…"
           : status === "saved"
             ? saved
-              ? `Saved. Sign-up opens ${signupWhen({ timezone, volunteer_signup_opens_on: saved, volunteer_signup_opens_at: savedTime }, { zone: true })}`
+              ? withTime
+                ? `Saved. Sign-up opens ${signupWhen({ timezone, volunteer_signup_opens_on: saved, volunteer_signup_opens_at: savedTime }, { zone: true })}`
+                : `Saved. Sign-up opens ${formatDate(saved, { year: undefined })}`
               : live
                 ? "Saved. Sign-up stays closed until you open it"
                 : blankLine
