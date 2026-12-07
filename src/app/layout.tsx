@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { brand } from "@/lib/brand";
 import { SITE_URL } from "@/lib/site-url";
@@ -9,6 +9,7 @@ import { RequiredFields } from "@/components/required-fields";
 import { QaBar } from "@/components/qa-bar";
 import { SiteMetrics } from "@/components/site-metrics";
 import { FeedbackButton } from "@/components/feedback-button";
+import { KeyboardInset } from "@/components/keyboard-inset";
 
 // The design system's faces: Inter (variable, so the in-between 460/540 weights
 // render) for everything, JetBrains Mono for codes.
@@ -32,6 +33,14 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
+// The phone keyboard: Android Chrome (and Firefox) shrink the page for it, so drawers and pinned bars sit on it. iPhone
+// Safari ignores this; KeyboardInset measures what it covers there (spec docs/design-specs/2026-12-07-keyboard.md).
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  interactiveWidget: "resizes-content",
+};
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -39,6 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col font-sans">
+        <KeyboardInset />
         <QaBar />
         <SiteMetrics />
         {children}

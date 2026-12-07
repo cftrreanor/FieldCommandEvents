@@ -84,7 +84,9 @@ export function AutosaveBar({
   todo?: string | null;
 }) {
   return (
-    <div className="sticky bottom-[var(--day-bar,0px)] z-10 -mx-4 -mb-4 flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 rounded-b-lg border-t-2 border-border bg-surface px-4 py-3 shadow-[0_-6px_16px_rgb(0_0_0/0.10)] sm:-mx-6 sm:-mb-6 sm:px-6">
+    // While typing it stays one line: "◆ Not saved yet" beside Next, its second part stepping aside (keyboard spec, K8).
+    // With no Next beside it (Event settings on a draft) there's room, so the reason stays (quick check C6).
+    <div className="kb-one-line sticky bottom-[var(--pin-bottom,0px)] z-10 -mx-4 -mb-4 flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 rounded-b-lg border-t-2 border-border bg-surface px-4 py-3 shadow-[0_-6px_16px_rgb(0_0_0/0.10)] sm:-mx-6 sm:-mb-6 sm:px-6">
       {/* A long "not saved yet" note takes its own line on phones, above the button, instead of a narrow column. */}
       {/* Its own line above the button when the two don't fit side by side. */}
       <div className={`min-w-[min(100%,9.5rem)] flex-1 text-sm ${todo || status.kind === "incomplete" ? "basis-full sm:basis-auto" : ""}`} role="status">
@@ -101,7 +103,7 @@ export function AutosaveBar({
           </p>
         ) : status.kind === "incomplete" ? (
           <p className="font-medium text-warning">
-            <span aria-hidden>◆ </span>Not saved yet. Fill in “{status.what}”.
+            <span aria-hidden>◆ </span>Not saved yet<span className={next ? "kb-hide" : undefined}>. Fill in “{status.what}”.</span>
           </p>
         ) : status.kind === "saving" || status.kind === "waiting" ? (
           <p className="text-muted">Saving…</p>
@@ -114,7 +116,7 @@ export function AutosaveBar({
           </p>
         ) : todo ? (
           <p className="font-medium text-warning">
-            <span aria-hidden>◆ </span>Not saved yet. {todo}
+            <span aria-hidden>◆ </span>Not saved yet<span className={next ? "kb-hide" : undefined}>. {todo}</span>
           </p>
         ) : (
           // Short, so the bar stays one line over the form on phones; the same words at every width.

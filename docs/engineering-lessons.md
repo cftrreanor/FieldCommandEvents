@@ -117,6 +117,10 @@ only when what readers show changes, not on every letter.
   on every autosaving step.
 - **Check:** with search mocked (`page.route` on `/api/places/*`), type into each search box at 390 wide and read the
   box back; count renders per letter with a React Profiler.
+- **Again in:** keyboard fix quick-check fixes, 2026-12-07 (the shared keyboard measure in the root layout marked pinned
+  bars `data-stuck` before React had hydrated the page under them: a hydration mismatch, shown as "1 Issue" in dev).
+  **Also:** code in the root layout changes only `<html>` until the page has loaded and gone idle; check with Next's
+  dev overlay showing no issues on each screen.
 
 ## E10. After moving the address bar with `history.replaceState`, nothing refreshes the page
 A server action that calls `revalidatePath` refreshes the page the address bar names. If `replaceState` moved it to

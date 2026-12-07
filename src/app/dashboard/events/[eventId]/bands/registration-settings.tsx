@@ -742,7 +742,7 @@ export function RegistrationSettings({
       </div>
 
       {/* Pinned to the bottom of the screen: whether everything is saved, and the way on. */}
-      <div className="sticky bottom-[var(--day-bar,0px)] z-10 rounded-b-xl border-t-2 border-border bg-surface px-4 py-3 shadow-[0_-6px_16px_rgb(0_0_0/0.10)] sm:px-6">
+      <div className="sticky bottom-[var(--pin-bottom,0px)] z-10 rounded-b-xl border-t-2 border-border bg-surface px-4 py-3 shadow-[0_-6px_16px_rgb(0_0_0/0.10)] sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           {/* Its own line above the button when the two don't fit side by side. */}
           <div className="min-w-[min(100%,9.5rem)] flex-1 text-sm" role="status">

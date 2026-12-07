@@ -50,7 +50,11 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
     never says "Saved" while it's open, and Next saves or adds it before going on.
 12. **Nothing turns red until someone has had a go.** A box turns red only after it's left empty or Next is
     pressed, and it says why underneath ("Fill this in"). [L22]
-13. **The pinned bar never covers the box being typed in,** and stays one line on phones. [L21]
+13. **The pinned bar never covers the box being typed in,** and stays one line on phones. [L21] With the phone
+    keyboard up, drawers and pinned bars sit on the keyboard with their main button in view, a multi-screen
+    drawer's question stays pinned, and the keyboard's Next goes through the boxes in order, the last box doing the
+    main action (a drawer, the sign-up page) or closing the keyboard (a full page); a box needed first takes it there
+    instead. Phones only: a laptop's Enter is unchanged. [L40]
 
 ## 4. Publishing
 14. **The Publish step is the event page.** While it can't publish, it says "Not ready to publish yet",
@@ -141,6 +145,8 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
 | Which steps a volunteer event shows (from its two checkboxes) | `src/lib/setup-steps.ts` (`volunteerSkips`) and `src/components/needs-store.ts` (the bar follows the boxes before a reload) |
 | "What do you need help with?" and its confirms | `src/app/dashboard/events/_components/need-boxes.tsx` and `src/app/dashboard/volunteer-needs-actions.ts` |
 | A volunteer event's Jobs and Items cards, the hidden line, and Reopen | `src/app/dashboard/events/[eventId]/volunteer-cards.tsx` |
+| The phone keyboard: drawers and pinned bars on it (`--kb`, `bottom-[var(--pin-bottom,0px)]`), one-line bars while typing (`kb-hide`, `kb-one-line`), the day tab bar stepping aside | `src/components/keyboard-inset.tsx`, `src/lib/keyboard.ts`, and `src/app/globals.css` |
+| The keyboard's Next and Enter: the drawer's `onEnter`, a step form's `enterMoves()` (or `ActionForm`'s `enterNext`), a pinned question (`data-question`) | `src/components/enter-moves.ts` and `src/components/setup-drawer.tsx` |
 
 ### Checklist for a new kind of event
 - [ ] Its steps are added to `SETUP_STEPS`: Details, its own step(s), Publish.
@@ -155,4 +161,8 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
 - [ ] `PublishPanel` names what's missing with one button to it, and `publishEffects` says what opens.
 - [ ] Unpublish and Delete say what happens to its people, in its own words.
 - [ ] The setup checklist counts the same steps as the step bar.
+- [ ] Its drawers pass their main action as `onEnter`, its step forms use `enterMoves()`, and its pinned bars sit at
+  `bottom-[var(--pin-bottom,0px)]`; its must-fill boxes say `required` or `aria-required`; its sign-up page marks
+  its main button `data-enter-main`; checked with a 300 px keyboard over a 390 × 844 page, on its side, and Enter at
+  1024 px unchanged (L40).
 - [ ] Mock-ups and screenshots at three widths, light and dark, through the design-review skill.

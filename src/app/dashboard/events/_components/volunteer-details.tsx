@@ -3,6 +3,7 @@
 import { newRequestId } from "@/lib/request-id";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { DateField } from "@/components/date-field";
+import { enterMoves } from "@/components/enter-moves";
 import { TimeField } from "@/components/time-field";
 import { VenuePicker } from "@/components/venue-picker";
 import { Field, Input, Select, Textarea } from "@/components/ui";
@@ -232,6 +233,8 @@ export function VolunteerDetails({
   return (
     <form
       ref={form}
+      // The keyboard's Next goes through the boxes; the last closes the keyboard (keyboard spec, rule 4e).
+      {...enterMoves()}
       onSubmit={(e) => {
         e.preventDefault();
         void save();

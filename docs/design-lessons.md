@@ -331,6 +331,9 @@ screen's edge.
 - **Seen in:** band contest mock-ups (sticky bar covers content; sidebar clipped with no cue), band PR 1
   built (phone setup bar covers buttons), layout fixes 2026-11-09 (footer under the bar; panel heading
   scrolled away; fade covered the focused step).
+- **Again in:** keyboard fix quick check, 2026-12-07 ("Add 2 jobs" half under the pinned bar while pasting; half-cut
+  lines like "Not sure? We'll start you with the whole event" at the edges of scrolling drawers). With the keyboard up
+  there is less room, so a box's own button and help text scroll above the bar, and scroll edges fade.
 - **Again in:** "Sign-up opens" built, 2026-11-20 (a job's pinned bar wraps to about 12rem on a phone, taller than the
   7rem scroll padding, so a focused box stopped under it). **Sharper rule:** measure each pinned bar at 390 px; the
   scroll padding is at least its height (focus a box just under it with Tab and check).
@@ -405,6 +408,9 @@ the review has been reached; before that it names the step it returns to. Screen
 transitions to finish, or a filled form's main button is captured mid-fade and reads as "not ready".
 - **Seen in:** volunteer sign-up round 3, 2026-12-01 ("Only my child or children" grayed out with its reason
   inside, 2 of 5; "Back to review" before any review, 2 of 5; primary buttons captured mid-transition, 3 of 5).
+- **Again in:** keyboard fix quick check, 2026-12-07 (a focus ring captured mid-fade, so two sign-up boxes both looked
+  focused; a grey "Save changes" that still worked beside "Unsaved changes"). **Sharper rule:** focus rings change
+  at once (no transition), and a Save that has nothing to save isn't shown at all, rather than shown faded.
 
 ## L34. Live numbers say how old they are, and are counted where the data lives
 A number that changes on the day ("67 of 155 checked in") always says when it was read ("Updated 1:35 PM"), reloads
@@ -466,6 +472,25 @@ after "/" or ".", keeps a closing ")" that belongs to the address, and tells scr
 - **Again in:** volunteer needs built ("allrecipes.com (allrecipes.com)"). **Sharper rule:** leave out "(site)" when
   the link text already is the site.
 
+## L40. The keyboard covers the page; it doesn't shorten it
+On a phone, the keyboard is a layer over the bottom of the page. The page keeps its full height (Android Chrome), or
+keeps it and scrolls under the keyboard (iPhone Safari), so anything pinned to the page's bottom edge, a drawer's foot
+or a step's pinned bar, ends up under the keyboard. A drawer sits on the keyboard's top edge with its main button in
+view; a pinned bar sits on it at one line; a multi-screen drawer keeps its question in view; the keyboard's Next moves
+through the boxes in screen order and the last box does the main action. See docs/design-specs/2026-12-07-keyboard.md.
+- **Why:** with the main button under the keyboard there's no visible way forward, and people think they're stuck.
+- **Seen in:** the owner's report from an Android phone, 2026-12-07 (Add a job: "there isn't a way to see the next
+  button"; the question on 2 of 4 scrolled away). Earlier, the volunteer setup and mobile foundation specs
+  (2026-12-06) passed the same drawer with an imitated keyboard, and the panel's F8 had asked for a real-phone check.
+- **Check:** imitate the keyboard by covering the bottom 300 px of a 390 × 844 page, never by making the window
+  shorter (a shorter window shortens the page too, so it always passes). Then check on a real Android phone and a real
+  iPhone before sign-off.
+- **Again in:** keyboard fix quick check, 2026-12-07 (the new Enter also changed Enter at a laptop, so Event settings
+  stopped saving on Enter; Go did nothing while an earlier box was empty). **Sharper rule:** keyboard behavior for
+  phones runs only on touch screens (`pointer: coarse`), checked at 1024 px against main; when the main action isn't
+  ready, Enter goes to the first missing box, and the key's word says what it will do. Check a phone on its side too
+  (844 × 390 with the keyboard up leaves under 200 px).
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails
@@ -507,6 +532,7 @@ before the panel sees it.
 - [ ] **L25** Every screenshot matches its words, is seen as its people see it, and is cropped on white space
 - [ ] **L38** Every number on a card has the same noun after it; totals say "spots"
 - [ ] **L39** Links use the shared helper: short label, site once, no mid-word break, new-tab warning
+- [ ] **L40** Keyboard checked as a 300 px cover over a 390 × 844 page (not a shorter window): the focused box, its label, and the main button all show above it; a multi-screen drawer keeps its question; Next goes through the boxes in order; on its side (844 × 390) too; a laptop's Enter unchanged
 - [ ] `npm run lint` passes (includes the automatic checks)
 
 ## L22. Nothing is red until someone has had a go

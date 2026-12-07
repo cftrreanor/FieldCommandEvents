@@ -329,7 +329,7 @@ export function StationPanel({
       )}
       {canManage && (
         // The sign-up's footer (its save bar) renders here: pinned to the bottom of the screen until the card ends.
-        <div id="signup-bar" className="sticky bottom-[var(--day-bar,0px)] z-10 -mx-4 -mb-4 mt-6 sm:-mx-6 sm:-mb-6" />
+        <div id="signup-bar" className="sticky bottom-[var(--pin-bottom,0px)] z-10 -mx-4 -mb-4 mt-6 sm:-mx-6 sm:-mb-6" />
       )}
     </Card>
   );

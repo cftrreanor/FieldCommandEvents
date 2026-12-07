@@ -416,18 +416,148 @@ select:has(> option[value=""][disabled]:checked) option {
   }
 }
 
-/* Any save bar pinned to the bottom of a form (they all sit at bottom-[var(--day-bar,0px)]): keyboard focus
-   and jumps stop above it, at every width, so the box being typed in is never under it (WCAG 2.4.11,
-   light check, 2026-11-08). */
-html:has(.sticky[class*="bottom-[var(--day-bar"]) {
-  scroll-padding-bottom: 7rem;
+/* The phone keyboard (spec docs/design-specs/2026-12-07-keyboard.md, lesson L40). src/components/keyboard-inset.tsx
+   keeps `--kb` (how much of the page the keyboard covers: iPhone; 0 on Android, where the page shrinks for it),
+   `--vvh` (the visible height), and data-keyboard="up" on <html>. Every bar pinned to the bottom of a page sits at
+   bottom-[var(--pin-bottom,0px)]: above the event-day tab bar, and on the keyboard while it's up. */
+:root {
+  --pin-bottom: max(var(--day-bar, 0px), var(--kb, 0px));
+  /* Focus and jumps stop above the keyboard on any page (pages with a pinned bar add its height below). */
+  scroll-padding-bottom: var(--kb, 0px);
+}
+/* While typing: the day tab bar and the event page's setup bar are navigation, not the page's action, so they step
+   aside (K10; on Android they'd otherwise rise onto the keyboard), and pinned bars keep their first line only
+   ("✓ Draft saved", not "Only your team sees it"), beside Next (K8, rule 4f). */
+:root[data-keyboard="up"] {
+  --pin-bottom: var(--kb, 0px);
+}
+:root[data-keyboard="up"] [data-day-tabs],
+:root[data-keyboard="up"] [data-setup-bar],
+:root[data-keyboard="up"] .kb-hide {
+  display: none;
+}
+:root[data-keyboard="up"] .kb-one-line {
+  flex-wrap: nowrap;
+}
+:root[data-keyboard="up"] .kb-one-line > * {
+  flex-basis: auto;
+  min-width: 0;
+}
+/* The status keeps its words on one line ("◆ Not saved yet"), and so does the Next beside it ("Next up: Band
+   registration →" never wraps, quick check C8): with the keyboard up it's a size smaller to fit. */
+:root[data-keyboard="up"] .kb-one-line > [role="status"] {
+  flex: none;
+  white-space: nowrap;
+}
+/* Alone in the bar (no Next beside it), the status has the room to say why, on a second line if it must (C6). */
+:root[data-keyboard="up"] .kb-one-line > [role="status"]:only-child {
+  flex: 1 1 auto;
+  white-space: normal;
+}
+:root[data-keyboard="up"] .kb-one-line > :is(a, button) {
+  flex: none;
+  white-space: nowrap;
+}
+:root[data-keyboard="up"] .kb-one-line:has(> [role="status"]) > :is(a, button) {
+  padding-inline: 0.75rem;
+  font-size: 0.875rem;
+}
+
+/* With the keyboard up there is little room, so scroll edges fade instead of cutting a line in half (quick check C7,
+   lesson L21): a drawer's scrolling part at an edge with more beyond it, and the content scrolling under a pinned bar
+   (data-stuck, src/components/keyboard-inset.tsx). The box being typed in stays 24 px clear of both. */
+[data-drawer-body][data-fade-bottom] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+}
+[data-drawer-body][data-fade-top] {
+  mask-image: linear-gradient(to bottom, transparent, #000 1.5rem);
+}
+[data-drawer-body][data-fade-top][data-fade-bottom] {
+  mask-image: linear-gradient(to bottom, transparent, #000 1.5rem, #000 calc(100% - 1.5rem), transparent);
+}
+@media (max-width: 1023.98px) {
+  .sticky[class*="bottom-[var(--pin-bottom"][data-stuck]::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
+    height: 1.5rem;
+    background: linear-gradient(to top, var(--surface), transparent);
+    pointer-events: none;
+  }
+}
+
+/* Little room (a phone on its side with the keyboard up, data-room="short"): a drawer's header and question scroll
+   away with its content and only the foot stays pinned, so the box being typed in has room (quick check E2). */
+:root[data-room="short"] .setup-drawer[open] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-bottom: 5rem;
+}
+:root[data-room="short"] .setup-drawer [data-drawer-handle] {
+  display: none;
+}
+:root[data-room="short"] .setup-drawer [data-drawer-body] {
+  flex: none;
+  min-height: auto;
+  overflow: visible;
+  mask-image: none;
+}
+:root[data-room="short"] .setup-drawer [data-question] {
+  position: static;
+  margin-top: 0;
+}
+:root[data-room="short"] .setup-drawer [data-drawer-foot] {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: inherit;
+  padding-block: 0.5rem;
+}
+:root[data-room="short"] .setup-drawer [data-drawer-foot]::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  height: 1.5rem;
+  background: linear-gradient(to top, var(--surface), transparent);
+  pointer-events: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-room="short"] .setup-drawer [data-drawer-foot]::before {
+    background: linear-gradient(to top, var(--raised), transparent);
+  }
+}
+
+/* A multi-screen drawer's question ("When do you need help?") stays pinned at the top of the scrolling part, so its
+   boxes scroll under it (K4). */
+[data-question] {
+  position: sticky;
+  top: -0.25rem;
+  z-index: 1;
+  margin-top: -0.25rem;
+  padding-block: 0.25rem;
+  background: var(--surface);
+  outline: none;
+}
+@media (prefers-color-scheme: dark) {
+  .team-window [data-question] {
+    background: var(--raised);
+  }
+}
+
+/* Any save bar pinned to the bottom of a form (they all sit at bottom-[var(--pin-bottom,0px)]): keyboard focus
+   and jumps stop above it and the keyboard, at every width, so the box being typed in is never under either (WCAG
+   2.4.11, light check, 2026-11-08). */
+html:has(.sticky[class*="bottom-[var(--pin-bottom"]) {
+  scroll-padding-bottom: calc(7rem + var(--kb, 0px));
 }
 
 /* Phones and tablets: the setup bar is pinned along the bottom, so keyboard focus and links to a
    spot on the page stop above it instead of behind it. */
 @media (max-width: 1023.98px) {
   html:has([data-setup-bar]) {
-    scroll-padding-bottom: 6rem;
+    scroll-padding-bottom: calc(6rem + var(--kb, 0px));
   }
   /* Room under everything (the footer included) so the end of the page can scroll clear of the bar. */
   html:has([data-setup-bar]) body {
@@ -544,7 +674,7 @@ html:has(.sticky[class*="bottom-[var(--day-bar"]) {
    12rem, taller than the 7rem above, so keyboard focus stops above all of it (light check, 2026-11-20). */
 @media (max-width: 639.98px) {
   html:has(#signup-bar:not(:empty)) {
-    scroll-padding-bottom: 13rem;
+    scroll-padding-bottom: calc(13rem + var(--kb, 0px));
   }
 }
 
