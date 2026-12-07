@@ -83,3 +83,18 @@ departures are listed after them for the owner to confirm.
 | 43 | The public item list's "Coming: Riley, Jordan" | Owner: the wording is wrong; they're bringing something, not coming. Use "Bringing: Riley, Jordan" (names kept, still hidden for volunteers under 18) | "I don't like the coming for people that have signed up, it's more that they are bringing something" |
 | 44 | Unchecking jobs while a published event is underway (built check, docs/design-reviews/2026-12-07-volunteer-needs-built.md) | Cancel and email only shifts that haven't started and aren't checked in; past shifts and check-ins stay on the record, and the confirm says how many | Yes |
 | 45 | Every other finding from the built check, then a short re-check, then ask about GitHub | Fix all as the report recommends (including naming volunteers with no email on the confirm) | Yes |
+
+## Built-check fixes: the builder's choices (rows 43–45, `docs/design-reviews/2026-12-07-volunteer-needs-built.md`)
+
+The fixes follow the report's words. Where the report left a choice, the builder's pick is below for the owner to
+confirm.
+
+| # | Question | Recommendation | Owner decision |
+|---|----------|----------------|----------------|
+| 46 | "Restore the date-change email note" | The earlier wording wasn't in the history, so the note when shifts move with the dates now ends "People already signed up get an email about the change." | To confirm |
+| 47 | "Nobody is emailed" on a copy's Publish | Says "Nobody is emailed." only when no Coordinator is checked; otherwise "Nobody is emailed but the Coordinators you check." so it stays true | To confirm |
+| 48 | Which shifts "already happened" (row 44) | A shift that has started stays, and so does anyone checked in early for a later one. The confirm counts both as "N shifts already happened and stay on the record" | To confirm |
+| 49 | The event page when every part in use is closed | Instead of "Sign up to bring an item", a quiet card "Item sign-up is closed" (or "Volunteer sign-up is closed") with "See the items to bring", like the sign-up page | To confirm |
+| 50 | Where the emails send from (Engineer, severity 2) | From Event settings' own action, which now runs for up to 300 seconds and claims 50 at a time until the batch is done; the daily sweep picks up anything left | To confirm |
+| 51 | Coordinator emails naming several jobs | "Relay races and Sack race" (with the Oxford comma for three or more), not the stored "Relay races, Sack race" | To confirm |
+| 46 | Shared changes that reach other kinds of events ("Copy event" wording, "check" not "tick", Event settings labels, shared step bar, bottom bar, and drawer polish) | Keep this release volunteer-only: gate or undo anything other kinds would see, and list the rest in docs/ROADMAP.md (Later) for when those kinds are redesigned | Owner: "Let's just stick with the volunteer event for now, and log other things as something to do when we get to those event types" |

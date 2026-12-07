@@ -102,6 +102,14 @@ Last updated October 2026.
   10-second refresh isn't fast enough
 - Only if testers ask: a "your conference summary is ready" email with a link (no names in the
   email); "Connect Zoom" / Google Meet so each family gets its own meeting link
+- **When other event kinds get their phone-first redesign** (owner, 2026-12-07: the volunteer setup redesign stays
+  volunteer-only; carry these over then, kind by kind):
+  - "Copy event" instead of "Duplicate event" (and "Copied", not "Duplicated") everywhere
+  - "check" instead of "tick" in every message, and US "canceled"
+  - one label per field on Event settings and setup: "Runs more than one day" and "Place"
+  - the shared step bar, pinned bottom bar, and drawers as built for volunteer setup (one filled button in the bar,
+    status in words, "Now · Done", drawers from the bottom on phones with confirms inside)
+  - the design and engineering lessons learned on volunteer setup (docs/design-lessons.md, docs/engineering-lessons.md)
 
 ## Decisions made
 - **No built-in video.** Teachers paste their own Zoom or Meet link. "Connect Zoom" is the next
