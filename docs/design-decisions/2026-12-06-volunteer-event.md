@@ -57,3 +57,6 @@
 | 26 | A published event drops a part people signed up for | Cancel those sign-ups and email every one of them, with no silent untick, a stored email list, a stale-list check, and "Close item sign-up instead" offered in the same drawer | Yes |
 | 27 | Step order | Details, Jobs and shifts, Coordinators, Items to bring, Publish (Coordinators run jobs) | Yes |
 | 28 | Every other finding from the mock-up panel | Fix all as the report recommends, redraw, short check, then build into the same release | Yes |
+| 29 | Close item (or shift) sign-up on the Items card too? (light check, docs/design-reviews/2026-12-07-volunteer-needs-light-check.md) | No separate switch for now. Once a part is closed, its card says so and offers "Reopen item sign-up" | Yes |
+| 30 | Cell phone for parents on items-only events | Optional, with "Cell phone (optional)". Events with shifts keep asking for it | Yes |
+| 31 | Every finding from the light check, then build | Fix all, the designer finishes the spec, and the builder builds after the current fixes | Yes. Owner adds: "You can't undo this" goes centered under the red button, in normal weight, not bold |
