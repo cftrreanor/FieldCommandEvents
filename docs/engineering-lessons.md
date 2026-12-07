@@ -1,0 +1,108 @@
+# Engineering lessons
+
+What the Software Engineer on the review panel keeps finding, written as rules, so a built page doesn't get dinged for
+the same thing twice. Each lesson came from at least two reviews (listed under "Seen in"). The design side has its own
+file, `docs/design-lessons.md`.
+
+**How this file is used** (see `.claude/skills/design-review/SKILL.md`, step 7):
+- **Before** building anything (a migration, an action, an email): read it.
+- **Before** handing a build back for review: go through the self-check at the end, fix what fails, and say in the
+  hand-back that you ran it.
+- **After** every review: an Engineer finding seen for the second time becomes a lesson here. A lesson that gets dinged
+  again gets a sharper rule, or an automatic check.
+- **Never** show this file to the reviewers. They review cold; this file only changes what we do before they look.
+
+## E1. A new column gets the grants for everyone who reads it, and a test as that person
+Tables here use column-level grants, so adding a column is also deciding who may read and write it. Grant `select` to
+every role that reads it (not only `insert`), keep it from roles that mustn't see it, and test it by reading as that
+role. A test that inserts as the superuser proves nothing about grants.
+- **Why:** a read that names one ungranted column fails as a whole, and if the error is ignored (E5), the data just
+  vanishes from the page.
+- **Seen in:** volunteer setup built, part 1 (anon could read `shifts.changed_by`) and part 2 (`invitations.invitee_name`
+  granted insert but not select, so every invited Coordinator vanished; severity 4).
+- **Check:** for each new column, `has_column_privilege` for anon and authenticated is what you meant, and a security
+  test reads it as a host and as someone who mustn't.
+
+## E2. Every add and every send is safe to tap twice or retry
+Anything that adds rows takes a request id, or has a unique key that makes a second try a no-op. Anything that emails
+does so only when a row was newly inserted, never because the action ran.
+- **Why:** phones on weak signal retry, and people double-tap. Two jobs, two lists, or two "You're the Coordinator"
+  emails follow.
+- **Seen in:** volunteer setup built, part 1 (retries double-added jobs and shifts; a double tap on Save shift showed a
+  false conflict) and part 2 (Coordinator save emailed every time; lists and items had no request id).
+- **Build with:** `src/lib/request-id.ts` and the `setup_requests` table. Use `.select()` on an upsert to learn
+  whether the row is new.
+
+## E3. Emails go out from a stored list
+An action that emails people writes one row per email first (a unique key, the name, email, and text copied in, and a
+status of queued, sending, sent, or failed, with `claimed_at` and `tries`), in the same transaction as the change. A
+sender claims rows, and the daily cron retries stale ones. Recipients and "who was emailed" always come from those
+rows, never from the page, the web address, or memory.
+- **Why:** without a stored list, a crash or a lost connection means people are cancelled and never told, or told
+  twice, and nobody can say which.
+- **Seen in:** volunteer setup built, part 2 ("Emailed X" read from the web address; the date-move email waited inside
+  `after()` with no `maxDuration`) and the needs-question mock-up panel and light check (the cancel emails had no table,
+  then no "sending" state).
+- **Build with:** `room_schedule_emails` (migration 20270130) and `signup_change_emails`.
+
+## E4. A rule on a shared table is scoped and tested against the rows already there
+`events` and other tables hold every kind of event. A new check, trigger, or default names the event type it's for,
+and is tried against existing rows: published events of other kinds, old events with odd data, and the order other
+functions update columns in. A backfill runs as a report first and changes no published page.
+- **Why:** a check that's true for new volunteer events can fail every published band contest, and the migration
+  stops.
+- **Seen in:** volunteer setup built, part 2 (the opening-time trigger refused `reschedule_event`, which moves the
+  start before the opening day) and the needs-question light check (the "at least one box" check would have failed
+  every published non-volunteer event; severity 4).
+- **Check:** run the migration on the local database, which has every event type, and add a security test that a
+  published event of another kind still saves.
+
+## E5. No error is ignored, and no raw error is shown
+Every Supabase call checks `error`. A failed read logs it and shows the page's normal failure state; a failed write
+says what didn't happen in plain words. System text never reaches the screen or an email.
+- **Why:** an ignored error turned a missing grant into "nobody is invited", which looked like a working page.
+- **Seen in:** volunteer setup built, part 2 (the Coordinator loader swallowed a refused read; "Saved, but the email
+  didn't go: ${sent}" showed raw system text) and part 1 (save failures all said the same thing).
+
+## E6. The page and the database decide a state the same way
+"Open", "live", "ready to publish", and similar states are worked out in one place, a database function or one shared
+helper the database matches, with a test that the two agree, including time zones and daylight saving.
+- **Why:** when the page thinks sign-up is open and the database doesn't, a parent fills in the whole form and is
+  turned away.
+- **Seen in:** volunteer setup built, part 1 (an unpublished event with sign-ups treated as a draft) and part 2 (the
+  page ignored the sign-up opening time), and the needs-question light check ("live" meant published, not "has
+  sign-ups").
+- **Build with:** `src/lib/volunteer-signup.ts` and its test.
+
+## E7. Check-then-act happens in one step
+Don't read a count, then act on it in a second call. Lock the row (`for update`), or do it in one statement
+(`delete … returning`), and compare against what the person saw (a version, or the ids on screen). Public writes that
+depend on a part being on take a share lock.
+- **Why:** someone signs up in the gap and is cancelled without being told, or a thing with a sign-up is deleted.
+- **Seen in:** volunteer setup built, part 1 (shift versions) and part 2 (`removeThing` checked "claimed", then
+  deleted), and the needs-question panel and light check (the list could change while the drawer was open; a sign-up
+  could land mid-switch).
+
+## E8. Every change goes through its guarded function
+When a change needs a confirm, an email, or a check, grant only what creating a row needs (`insert`), and make every
+later change call the security-definer function. A plain `update` from a second tab or an old page must be refused.
+- **Why:** a direct update skips the confirm and the emails.
+- **Seen in:** volunteer setup built, part 1 (the step 1 update still ran on a live event) and the needs-question light
+  check (update rights on the two checkboxes would let a stale tab hide sign-ups with no email).
+- **Check:** a security test does the direct `update` as a host and expects it refused.
+
+## Self-check before handing back a build
+
+- [ ] **E1** Every new column: grants checked for anon and authenticated, and a test reads it as the right and wrong person
+- [ ] **E2** Every add takes a request id or unique key; every email fires only on a new row
+- [ ] **E3** Every email comes from a stored row with a status and a retry; "who was emailed" is read from those rows
+- [ ] **E4** Every new check or trigger names its event type; the migration ran locally against every event type; a backfill ran as a report first
+- [ ] **E5** Every Supabase call checks `error`; nothing raw reaches a screen or email
+- [ ] **E6** Every state shown on the page matches the database's rule, with a test that they agree
+- [ ] **E7** No read-then-act across two calls; a lock or one statement, compared with what the person saw
+- [ ] **E8** Changes that need a confirm or an email can't be made with a plain update; a test proves it
+- [ ] The project rules: grants in the same migration file, safe to run twice, functions redefined from their latest version, a security test for every RLS and security-definer change
+- [ ] `npm run lint && npm run typecheck && npm test && npm run test:db && npm run build` pass
+
+**Candidates for automatic checks** (not built yet): a lint that flags a Supabase call whose `error` is never read
+(E5), and a test that lists every column added by a migration with its grants (E1).

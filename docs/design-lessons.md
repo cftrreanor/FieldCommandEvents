@@ -61,6 +61,9 @@ itself, not only the bar. Save one field at a time, so two co-hosts don't undo e
   box, never while they type. Nothing typed is added or saved on leaving the box: it waits for Add,
   and leaving the page asks.
 - **Build with:** `src/components/pending-edits.ts` (`setPending`, `useLeaveGuard`).
+- **Again in:** volunteer setup built, part 2 (2026-12-07): a note, list name, or rename was thrown away by Next while
+  the bar said "Saved" (consultant, severity 3). **Sharper rule:** every open box (a note, a rename, a new list) counts
+  as unsaved. The bar says what's waiting ("Note not saved"), and Next saves it before moving on.
 
 ## L4. The screen's rules are the database's rules
 Anything the page says can't happen ("publishing needs a deadline", "can't delete a job with
@@ -112,6 +115,10 @@ a word for two things on one screen.
 - **Again in:** My events mock-ups, 2026-12-06 (no connection was "No signal" on the new page and "No connection"
   in the app's auto-refresh line; 4 of 8 on the offline card). The owner chose "Offline" everywhere (decision 20).
   **Sharper rule:** a state the app already names (offline, loading, closed) uses that name; grep before writing a new one.
+- **Again in:** volunteer setup built, part 2 ("They see who signs up" read as the volunteers, not the Coordinator) and
+  the needs-question light check ("Hide items" and "Hide who" in one drawer; "item sign-up" for both a person's pick
+  and the page being open). **Check:** in each drawer or card, read every verb and noun once more for a second meaning.
+
 ## L6. Dark mode: muted text is white
 In dark mode `--muted` is pure white, so anything that relies on grey looks live or filled in.
 - Greyed-out controls use `text-disabled` and a dashed border, plus a reason in words.
@@ -185,6 +192,10 @@ the one missing thing and gives one button to fix it.
   about a bigger team" was a bare email link that does nothing without a mail app).
   **Sharper rule:** a button that can't be offered leaves its reason in its place ("Free a team
   spot to invite again"). An email link always shows the address as text beside it.
+- **Again in:** volunteer setup built, part 2 (published Items to bring had no back link, no step bar, and no button)
+  and the needs-question light check ("Close item sign-up instead" had no visible closed state and no way to reopen).
+  **Sharper rule:** every state someone can enter, including after publishing and after choosing to close something,
+  shows that state and a way out and back ("← <event name>", "Reopen item sign-up").
 
 ## L11. Show who gets emailed before anything is sent
 Before an email goes out, the sender can see and untick every recipient. Mark people already
@@ -219,6 +230,9 @@ says what happens to the people involved (and offers the way back, like "You can
   confirm window per page (question as title, bullets, an outlined way out that names what you
   keep, red for anything that takes access away), passed `danger` explicitly, never guessed from
   the words.
+- **Again in:** the needs-question mock-ups (Publish blocked had a filled button in the card and an outlined one in the
+  bar; an empty Items step had no filled button at all) and part 2 built. **Sharper rule:** the one filled button lives
+  in the pinned bar; a card may explain, but never holds a second copy of the main action.
 
 ## L14. Line icons, not emoji
 Use `LineIcon` and `IconTile` (src/components/line-icon.tsx). **Checked automatically** (emoji).
@@ -332,6 +346,9 @@ pointing to it. One problem shows one error, next to its field. A success banner
   card (5 of 8), then three times with a green "Duplicated" banner on top (consultant, UI); a past date showing the
   field's and the form's errors (7 of 8).
 - **Check:** on each screen, every list item and every error appears once; nothing green sits above an amber blocker.
+- **Again in:** volunteer setup built, part 2 ("You can publish now" in the box and the bar) and the needs-question
+  mock-ups (the same "Needs work" status under the step bar, in the bar, and in the card; publish bullets repeated
+  behind an ⓘ that was already open). **Check:** each status sentence appears once per screen.
 
 ## L30. Every marker or blocker leads to a box someone can edit
 Anything that blocks publishing, or asks someone to fill something in, links to a visible, editable box with the thing
@@ -388,6 +405,22 @@ line under it. Every fact and rule still exists, just one tap away. Count lines 
 - **Seen in:** My team round 1, 2026-12-06 (the owner: "there is a lot of text explaining things"). Round 2 cut the
   over-the-limit screen from 34 lines of explaining text to 6 and moved its main action into the top half.
 
+## L36. A count uses one unit, and totals say "spots"
+A card's headline and its tiles count the same kind of thing. Totals of places to fill are "spots" ("17 of 25 spots
+filled"); a count of kinds of thing says so in its own line ("4 items still need someone").
+- **Why:** "9 items · 3 still needed" beside "14 of 22 signed up" reads as nine things, then three, then fourteen.
+- **Seen in:** the needs-question mock-ups (Items card mixed items and amounts; Content, UI, consultant) and the light
+  check ("17 of 25 signed up to bring" read as 17 of 25 people; consultant).
+- **Check:** every number on a card can be read aloud with the same noun after it.
+
+## L37. Links show the site once and never break mid-word
+A link in a note or instruction shows a short label and the site name once ("Recipe (allrecipes.com)"), breaks only
+after "/" or ".", keeps a closing ")" that belongs to the address, and tells screen readers ", opens in a new tab".
+- **Seen in:** volunteer setup built, part 2 ("allrecipes.com/recip e/…", the site read twice, no new-tab warning;
+  consultant, Content) and the needs-question mock-ups (the same break and a stray period after the link; UI,
+  consultant).
+- **Build with:** `src/lib/linkify.ts` and `src/components/linkified.tsx`. Never format links by hand.
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails
@@ -425,6 +458,8 @@ before the panel sees it.
 - [ ] **L30** Every blocker links to a visible, editable box, counted under its own page
 - [ ] **L28** A printable record says when it's still changing, and is final only when the app says so
 - [ ] **L25** Every screenshot matches its words, is seen as its people see it, and is cropped on white space
+- [ ] **L36** Every number on a card has the same noun after it; totals say "spots"
+- [ ] **L37** Links use the shared helper: short label, site once, no mid-word break, new-tab warning
 - [ ] `npm run lint` passes (includes the automatic checks)
 
 ## L22. Nothing is red until someone has had a go

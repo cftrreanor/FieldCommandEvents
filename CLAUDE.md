@@ -27,6 +27,9 @@
   designs against it before review, and log any departure as an owner decision in docs/design-decisions/.
 - Before mocking up or building anything people see, read docs/design-lessons.md (what the review panel
   keeps finding). Run its self-check before every review, and add repeat findings to it afterward.
+- Before building a migration, server action, or email, read docs/engineering-lessons.md (what the panel's Engineer
+  keeps finding). Run its self-check before handing a build back for review, and add repeat Engineer findings to it
+  after every review, along with the design lessons.
 - When a page's main data is missing, call `missing()` from src/lib/schema-check.ts, not
   `notFound()`: it shows "a database update is needed" when a migration hasn't been run yet.
 - Keep docs/PROJECT-CONTEXT.md current: any PR that changes what people see or do updates it (the

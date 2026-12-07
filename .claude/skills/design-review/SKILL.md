@@ -129,9 +129,9 @@ Run each reviewer as its **own subagent, in parallel**, using the Agent tool. Gi
 - the material and the brief from step 2,
 - the report format for findings (below).
 
-**Never give a reviewer** `docs/design-lessons.md`, the chat history, our design rationale, earlier review findings, or
+**Never give a reviewer** `docs/design-lessons.md`, `docs/engineering-lessons.md`, the chat history, our design rationale, earlier review findings, or
 the other reviewers' output. A reviewer that knows why we chose something tends to agree with it.
-That is the whole point of this panel. Each brief's "Do not read" list names `docs/design-lessons.md`,
+That is the whole point of this panel. Each brief's "Do not read" list names `docs/design-lessons.md`, `docs/engineering-lessons.md`,
 `docs/design-reviews/*.md`, `docs/design-decisions/`, and earlier screenshot folders.
 
 **Keep it lean.** Each reviewer's prompt names only the files it needs. Routine checks (wording,
@@ -204,7 +204,9 @@ After the owner decides, open `docs/design-lessons.md`:
   `scripts/design-lint.mjs` when a computer can catch it.
 - A finding seen for the second time (in this review and an earlier one): add a new lesson, with
   the rule, why, and where it was seen.
-- Commit the lessons with the review report.
+- Do the same for the Engineer's findings in `docs/engineering-lessons.md` (rules E1 onward, with its own
+  self-check that the builder runs before handing back).
+- Update both files after every review, before reporting to the owner, and commit them with the review report.
 
 ## What this panel is not
 
