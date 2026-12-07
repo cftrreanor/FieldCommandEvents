@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { phoneKeyboard } from "@/components/enter-moves";
 import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import {
   ChoiceRows,
@@ -879,30 +880,41 @@ function JobTextDrawer({ open, onClose, event, job, run }: { open: boolean; onCl
     setProblem(null);
     onClose();
   };
+  // One save at a time, from the button or the keyboard (quick check E5).
+  const [saving, setSaving] = useState(false);
+  const busy = useRef(false);
   const saveText = async () => {
+    if (busy.current) return;
     if (!name.trim()) return setProblem("Add the job's name");
-    if (await run(() => saveJobText(event.id, job.id, name, duties))) onClose();
+    busy.current = true;
+    setSaving(true);
+    try {
+      if (await run(() => saveJobText(event.id, job.id, name, duties))) onClose();
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
   };
   return (
     <SetupDrawer
       open={open}
       title={`Change ${job.name}`}
       onClose={close}
-      onEnter={() => void saveText()}
+      onEnter={saveText}
       foot={
         <DrawerFoot note={problem && <p className="text-sm font-semibold text-danger">{problem}</p>}>
           <button type="button" onClick={close} className={OUTLINE}>
             Cancel
           </button>
-          <button type="button" onClick={() => void saveText()} className={FILLED}>
-            Save
+          <button type="button" onClick={() => void saveText()} aria-disabled={saving || undefined} className={FILLED}>
+            {saving ? "Saving…" : "Save"}
           </button>
         </DrawerFoot>
       }
     >
       <div className="grid gap-4">
         <Field label="Job name">
-          <Input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} autoComplete="off" enterKeyHint="next" />
+          <Input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} aria-required autoComplete="off" enterKeyHint="next" />
         </Field>
         <Field label="What will they do? (optional)">
           <Input value={duties} onChange={(e) => setDuties(e.target.value)} autoComplete="off" enterKeyHint="go" />
@@ -1013,7 +1025,7 @@ function AddShiftsDrawer({
       open={open}
       title={`Add shifts to ${job.name}`}
       onClose={close}
-      onEnter={() => void add()}
+      onEnter={add}
       foot={
         <DrawerFoot
           note={
@@ -1693,8 +1705,19 @@ function AddJobFlow({
           <label ref={(el) => void (question.current = el)} data-question tabIndex={-1} htmlFor="flow-name" className="text-xl font-semibold">
             What&apos;s the job?
           </label>
-          {/* Next on the keyboard goes to "What will they do?", on both phones (owner, 2026-12-07); its key goes on. */}
-          <Input id="flow-name" ref={nameBox} value={a.name} maxLength={120} onChange={(x) => set({ name: x.target.value })} enterKeyHint="next" autoComplete="off" />
+          {/* Next on the keyboard goes to "What will they do?", on both phones (owner, 2026-12-07); its key goes on. On a
+              laptop, Enter goes to 2 of 4 as it always has (quick check C1). */}
+          <Input
+            id="flow-name"
+            ref={nameBox}
+            value={a.name}
+            maxLength={120}
+            onChange={(x) => set({ name: x.target.value })}
+            onKeyDown={(x) => x.key === "Enter" && !phoneKeyboard() && (x.preventDefault(), nextStep())}
+            aria-required
+            enterKeyHint="next"
+            autoComplete="off"
+          />
           {kept && !flowStarted(a) && (
             <div className="rounded-lg border border-brand/40 bg-brand-soft px-3 py-2 text-sm">
               <p className="font-semibold [overflow-wrap:anywhere]">{kept.a.name.trim() || "A job"} isn&apos;t saved yet</p>

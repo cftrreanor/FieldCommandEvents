@@ -408,6 +408,9 @@ the review has been reached; before that it names the step it returns to. Screen
 transitions to finish, or a filled form's main button is captured mid-fade and reads as "not ready".
 - **Seen in:** volunteer sign-up round 3, 2026-12-01 ("Only my child or children" grayed out with its reason
   inside, 2 of 5; "Back to review" before any review, 2 of 5; primary buttons captured mid-transition, 3 of 5).
+- **Again in:** keyboard fix quick check, 2026-12-07 (a focus ring captured mid-fade, so two sign-up boxes both looked
+  focused; a grey "Save changes" that still worked beside "Unsaved changes"). **Sharper rule:** focus rings change
+  at once (no transition), and a Save that has nothing to save isn't shown at all, rather than shown faded.
 
 ## L34. Live numbers say how old they are, and are counted where the data lives
 A number that changes on the day ("67 of 155 checked in") always says when it was read ("Updated 1:35 PM"), reloads
@@ -482,6 +485,11 @@ through the boxes in screen order and the last box does the main action. See doc
 - **Check:** imitate the keyboard by covering the bottom 300 px of a 390 × 844 page, never by making the window
   shorter (a shorter window shortens the page too, so it always passes). Then check on a real Android phone and a real
   iPhone before sign-off.
+- **Again in:** keyboard fix quick check, 2026-12-07 (the new Enter also changed Enter at a laptop, so Event settings
+  stopped saving on Enter; Go did nothing while an earlier box was empty). **Sharper rule:** keyboard behavior for
+  phones runs only on touch screens (`pointer: coarse`), checked at 1024 px against main; when the main action isn't
+  ready, Enter goes to the first missing box, and the key's word says what it will do. Check a phone on its side too
+  (844 × 390 with the keyboard up leaves under 200 px).
 
 ## Self-check before a review
 
@@ -524,7 +532,7 @@ before the panel sees it.
 - [ ] **L25** Every screenshot matches its words, is seen as its people see it, and is cropped on white space
 - [ ] **L38** Every number on a card has the same noun after it; totals say "spots"
 - [ ] **L39** Links use the shared helper: short label, site once, no mid-word break, new-tab warning
-- [ ] **L40** Keyboard checked as a 300 px cover over a 390 × 844 page (not a shorter window): the focused box, its label, and the main button all show above it; a multi-screen drawer keeps its question; Next goes through the boxes in order
+- [ ] **L40** Keyboard checked as a 300 px cover over a 390 × 844 page (not a shorter window): the focused box, its label, and the main button all show above it; a multi-screen drawer keeps its question; Next goes through the boxes in order; on its side (844 × 390) too; a laptop's Enter unchanged
 - [ ] `npm run lint` passes (includes the automatic checks)
 
 ## L22. Nothing is red until someone has had a go

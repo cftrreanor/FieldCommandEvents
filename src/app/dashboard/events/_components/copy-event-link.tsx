@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { DateField } from "@/components/date-field";
+import { phoneKeyboard } from "@/components/enter-moves";
 import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { ChoiceRows, FILLED, OFF, OUTLINE } from "@/components/setup-parts";
 import { Field, Input } from "@/components/ui";
@@ -65,7 +66,8 @@ export function CopyEventLink({ events, limit }: { events: PastEvent[]; limit?: 
         open={open}
         title="Copy one of your events"
         onClose={() => setOpen(false)}
-        // Enter goes from New first day to the name, then copies (never submits the Details form behind it).
+        // The keyboard's key goes from New first day to the name, then copies; with the first day still empty it goes
+        // back there (quick check C2). Never submits the Details form behind it.
         onEnter={copy}
         foot={
           <DrawerFoot
@@ -88,7 +90,17 @@ export function CopyEventLink({ events, limit }: { events: PastEvent[]; limit?: 
           </DrawerFoot>
         }
       >
-        <div className="grid gap-4">
+        <div
+          className="grid gap-4"
+          // On a laptop, Enter in a box copies, as it always has (quick check C1); on a phone the keyboard's key moves
+          // through the boxes first (SetupDrawer). Never submits the Details form behind it.
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !phoneKeyboard() && e.target instanceof HTMLInputElement && e.target.type !== "radio") {
+              e.preventDefault();
+              copy();
+            }
+          }}
+        >
           <p className="text-sm text-muted">
             Jobs, shifts, items to bring, and Coordinators are copied. Sign-ups aren&apos;t. Every shift moves to the new first day
           </p>

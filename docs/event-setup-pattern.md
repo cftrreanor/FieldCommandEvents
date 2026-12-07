@@ -53,7 +53,8 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
 13. **The pinned bar never covers the box being typed in,** and stays one line on phones. [L21] With the phone
     keyboard up, drawers and pinned bars sit on the keyboard with their main button in view, a multi-screen
     drawer's question stays pinned, and the keyboard's Next goes through the boxes in order, the last box doing the
-    main action (a drawer, the sign-up page) or closing the keyboard (a full page). [L40]
+    main action (a drawer, the sign-up page) or closing the keyboard (a full page); a box needed first takes it there
+    instead. Phones only: a laptop's Enter is unchanged. [L40]
 
 ## 4. Publishing
 14. **The Publish step is the event page.** While it can't publish, it says "Not ready to publish yet",
@@ -161,5 +162,7 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
 - [ ] Unpublish and Delete say what happens to its people, in its own words.
 - [ ] The setup checklist counts the same steps as the step bar.
 - [ ] Its drawers pass their main action as `onEnter`, its step forms use `enterMoves()`, and its pinned bars sit at
-  `bottom-[var(--pin-bottom,0px)]`; checked with a 300 px keyboard over a 390 × 844 page (L40).
+  `bottom-[var(--pin-bottom,0px)]`; its must-fill boxes say `required` or `aria-required`; its sign-up page marks
+  its main button `data-enter-main`; checked with a 300 px keyboard over a 390 × 844 page, on its side, and Enter at
+  1024 px unchanged (L40).
 - [ ] Mock-ups and screenshots at three widths, light and dark, through the design-review skill.

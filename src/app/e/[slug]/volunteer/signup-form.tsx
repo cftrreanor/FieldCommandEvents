@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { startTransition, useActionState, useState, type ReactNode } from "react";
 import { ActionPendingContext } from "@/components/action-form";
 import { BotCheck } from "@/components/bot-check";
-import { enterMoves, pressMainButton } from "@/components/enter-moves";
+import { enterMoves, pressMain } from "@/components/enter-moves";
 import { NumberInput } from "@/components/number-input";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge, Button, Card, Field, FormMessage, Input } from "@/components/ui";
@@ -35,9 +35,10 @@ const HISTORY_YEARS = 2;
  * How long details are kept, on the full form (everyone in the group). `anyMinor`: someone under 18 is in the group,
  * so the permission record, which is kept, is named as the exception.
  */
-// The keyboard's Go moves through the boxes, and the last presses the page's main button ("Review and confirm"),
-// never sending the form early from Full name (keyboard spec K9, lesson L22).
-const ENTER = enterMoves({ action: pressMainButton, hint: "go" });
+// On phones, the keyboard's Next moves through the boxes, and the last box's Go presses the step's main button
+// ("Review and confirm", or "Next: pick Sam's shifts"), marked data-enter-main: never "Save and add another person",
+// and never sending the form early from Full name (keyboard spec K9, lesson L22, quick check E6).
+const ENTER = enterMoves(pressMain);
 
 export function retentionLine(keepsHistory: boolean, anyMinor = false) {
   if (keepsHistory)
@@ -342,7 +343,7 @@ export function SignupForm({
                 {addLabel}
               </Button>
             )}
-            <Button type="submit" name="next" value="finish" variant={addFirst ? "secondary" : "primary"} disabled={disabled}>
+            <Button type="submit" name="next" value="finish" variant={addFirst ? "secondary" : "primary"} disabled={disabled} data-enter-main>
               Review and confirm
             </Button>
             {!addFirst && people.length < MAX_OTHERS && signing !== "me" && (
@@ -373,7 +374,7 @@ export function SignupForm({
           {addLabel}
         </Button>
       ) : (
-        <Button type="submit" name="next" value="finish" disabled={disabled} className="w-full text-base" data-solid>
+        <Button type="submit" name="next" value="finish" disabled={disabled} className="w-full text-base" data-solid data-enter-main>
           Review and confirm
         </Button>
       )}
@@ -385,6 +386,7 @@ export function SignupForm({
             name="next"
             value={addFirst ? "finish" : "add"}
             disabled={disabled}
+            data-enter-main={addFirst || undefined}
             className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-brand underline underline-offset-4 disabled:opacity-50 dark:text-foreground"
           >
             {addFirst ? "Review and confirm" : addLabel}
@@ -518,7 +520,7 @@ export function SignupForm({
           </Field>
         </Card>
         <div className="flex flex-wrap gap-3">
-          <Button type="submit">Next: pick {p.name.trim() ? `${p.name.trim().split(/\s+/)[0]}'s` : "their"} shifts</Button>
+          <Button type="submit" data-enter-main>Next: pick {p.name.trim() ? `${p.name.trim().split(/\s+/)[0]}'s` : "their"} shifts</Button>
           <Button type="button" variant="ghost" onClick={back}>
             {reviewed ? "Back to review" : i === 0 ? "Back to your details" : `Back to ${firstName(i - 1)}'s shifts`}
           </Button>
@@ -1293,7 +1295,7 @@ function BookerStep({
         <div className="space-y-3">
           <FormMessage error={problem} />
           {childOnly ? (
-            <Button type="submit" disabled={disabled}>
+            <Button type="submit" disabled={disabled} data-enter-main>
               {added ? "Review and confirm" : "Next: add your child"}
             </Button>
           ) : (

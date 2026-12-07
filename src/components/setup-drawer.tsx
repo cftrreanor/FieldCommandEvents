@@ -37,8 +37,9 @@ export function SetupDrawer({
   /** Closing with something not saved: asked in the drawer's own foot, in place of the usual foot. */
   asking?: ReactNode;
   closeLabel?: string;
-  /** The main action, done by Enter in the last box (the same check the button does). */
-  onEnter?: () => void;
+  /** The main action, done by Enter in the last box (the same check the button does). While a save it starts is still
+   * going, Enter doesn't start another (E5). */
+  onEnter?: () => void | Promise<unknown>;
   /** The last box's key word: "go" (default) or "send". */
   enterHint?: "go" | "send";
 }) {
@@ -49,6 +50,8 @@ export function SetupDrawer({
   const openRef = useRef(open);
   // The latest main action: a time box's Enter does it a moment later, once the time it took is in.
   const onEnterRef = useRef(onEnter);
+  const acting = useRef(false);
+  const body = useRef<HTMLDivElement>(null);
   const id = useId();
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -72,6 +75,38 @@ export function SetupDrawer({
       if (back?.isConnected) back.focus();
     }
   }, [open]);
+
+  // The scrolling part fades at an edge with more beyond it, instead of cutting a line in half (quick check C7). Not at
+  // the top under a pinned question, which has its own edge.
+  useEffect(() => {
+    const el = body.current;
+    if (!open || !el) return;
+    const edges = () => {
+      const more = el.scrollHeight - el.clientHeight > 1;
+      el.toggleAttribute("data-fade-top", more && el.scrollTop > 1 && !el.querySelector("[data-question]"));
+      el.toggleAttribute("data-fade-bottom", more && el.scrollTop + el.clientHeight < el.scrollHeight - 1);
+    };
+    edges();
+    el.addEventListener("scroll", edges, { passive: true });
+    const sized = new ResizeObserver(edges);
+    sized.observe(el);
+    for (const c of el.children) sized.observe(c);
+    return () => {
+      el.removeEventListener("scroll", edges);
+      sized.disconnect();
+    };
+  }, [open, children]);
+
+  // The main action from the keyboard, once at a time (E5).
+  const enter = () => {
+    if (acting.current) return;
+    const done = onEnterRef.current?.();
+    if (!(done instanceof Promise)) return;
+    acting.current = true;
+    void done.finally(() => {
+      acting.current = false;
+    });
+  };
 
   // The phone's Back closes it: an entry in the history while it's open, taken back off when it closes another way.
   // (Taken off a moment later, and only if it's still shut, so a remount while open keeps its entry.)
@@ -138,10 +173,10 @@ export function SetupDrawer({
       }}
       onKeyDown={trap}
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      className="setup-drawer team-window mx-0 mt-auto mb-[var(--kb,0px)] max-h-[calc(var(--vvh,100dvh)-0.75rem)] w-full max-w-none flex-col rounded-t-[24px] border border-field-border p-0 text-left text-foreground shadow-elevated open:flex min-[820px]:my-0 min-[820px]:mr-0 min-[820px]:ml-auto min-[820px]:h-[var(--vvh,100dvh)] min-[820px]:max-h-none min-[820px]:w-[28rem] min-[820px]:rounded-none min-[820px]:rounded-l-[24px]"
+      className="setup-drawer team-window mx-0 mt-auto mb-[var(--kb,0px)] max-h-[calc(var(--vvh,100dvh)-0.75rem)] w-full max-w-none flex-col rounded-t-[24px] border border-field-border p-0 text-left text-foreground shadow-elevated open:flex min-[820px]:mt-[var(--vvtop,0px)] min-[820px]:mb-0 min-[820px]:mr-0 min-[820px]:ml-auto min-[820px]:h-[var(--vvh,100dvh)] min-[820px]:max-h-none min-[820px]:w-[28rem] min-[820px]:rounded-none min-[820px]:rounded-l-[24px]"
     >
-      <div className="px-5 pt-2 min-[820px]:pt-4">
-        <div aria-hidden className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-field-border min-[820px]:hidden" />
+      <div data-drawer-head className="px-5 pt-2 min-[820px]:pt-4">
+        <div aria-hidden data-drawer-handle className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-field-border min-[820px]:hidden" />
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 py-2">
             <h2 id={id} ref={heading} tabIndex={-1} className="text-lg leading-7 font-semibold outline-none [overflow-wrap:anywhere]">
@@ -161,11 +196,13 @@ export function SetupDrawer({
       <div
         // The ref is read only when Enter is pressed (a time box's a moment later), never during render.
         // eslint-disable-next-line react-hooks/refs
-        {...enterMoves({ action: onEnter && (() => onEnterRef.current?.()), hint: enterHint })}
-        className="min-h-0 flex-1 scroll-pb-4 overflow-y-auto overscroll-contain px-5 pt-1 pb-5 [&:has([data-question])]:scroll-pt-14">
+        {...enterMoves({ action: onEnter && enter, hint: enterHint })}
+        ref={body}
+        data-drawer-body
+        className="min-h-0 flex-1 scroll-pb-8 overflow-y-auto overscroll-contain px-5 pt-1 pb-5 [&:has([data-question])]:scroll-pt-14">
         {children}
       </div>
-      {(foot || asking) && <div className="border-t border-border px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{asking ?? foot}</div>}
+      {(foot || asking) && <div data-drawer-foot className="border-t border-border px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{asking ?? foot}</div>}
     </dialog>
   );
 }
