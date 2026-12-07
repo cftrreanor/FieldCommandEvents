@@ -43,6 +43,10 @@ rows, never from the page, the web address, or memory.
 - **Seen in:** volunteer setup built, part 2 ("Emailed X" read from the web address; the date-move email waited inside
   `after()` with no `maxDuration`) and the needs-question mock-up panel and light check (the cancel emails had no table,
   then no "sending" state).
+- **Again in:** volunteer needs built (2026-12-07): a batch sent inside `after()` stopped after about 75 emails and
+  left the rest for the once-a-day cron; people with no email address were canceled with no email. **Sharper rule:**
+  a batch keeps claiming until none are left, from a route with a long enough `maxDuration`, and anyone who can't be
+  emailed is counted and named before the action, so a person tells them.
 - **Build with:** `room_schedule_emails` (migration 20270130) and `signup_change_emails`.
 
 ## E4. A rule on a shared table is scoped and tested against the rows already there
@@ -95,7 +99,7 @@ later change call the security-definer function. A plain `update` from a second 
 
 - [ ] **E1** Every new column: grants checked for anon and authenticated, and a test reads it as the right and wrong person
 - [ ] **E2** Every add takes a request id or unique key; every email fires only on a new row
-- [ ] **E3** Every email comes from a stored row with a status and a retry; "who was emailed" is read from those rows
+- [ ] **E3** Every email comes from a stored row with a status and a retry; "who was emailed" is read from those rows; a batch finishes in one go; people with no email are named first
 - [ ] **E4** Every new check or trigger names its event type; the migration ran locally against every event type; a backfill ran as a report first
 - [ ] **E5** Every Supabase call checks `error`; nothing raw reaches a screen or email
 - [ ] **E6** Every state shown on the page matches the database's rule, with a test that they agree

@@ -196,6 +196,9 @@ the one missing thing and gives one button to fix it.
   and the needs-question light check ("Close item sign-up instead" had no visible closed state and no way to reopen).
   **Sharper rule:** every state someone can enter, including after publishing and after choosing to close something,
   shows that state and a way out and back ("← <event name>", "Reopen item sign-up").
+- **Again in:** volunteer needs built (a closed items-only sign-up page offered "See the shifts"; the Coordinators page
+  of an items-only event had no step bar or way on). **Check:** a part that's unchecked never appears by name on any
+  page.
 
 ## L11. Show who gets emailed before anything is sent
 Before an email goes out, the sender can see and untick every recipient. Mark people already
@@ -233,6 +236,9 @@ says what happens to the people involved (and offers the way back, like "You can
 - **Again in:** the needs-question mock-ups (Publish blocked had a filled button in the card and an outlined one in the
   bar; an empty Items step had no filled button at all) and part 2 built. **Sharper rule:** the one filled button lives
   in the pinned bar; a card may explain, but never holds a second copy of the main action.
+- **Again in:** volunteer needs built (2026-12-07): the sign-up page's "Review and confirm" was gray like the button
+  beside it; the can't-publish bar's filled button opened another event; no filled button while a note was open.
+  **Check:** on each screen, name the one filled button and say what it fixes; if it leaves the page, it's wrong.
 
 ## L14. Line icons, not emoji
 Use `LineIcon` and `IconTile` (src/components/line-icon.tsx). **Checked automatically** (emoji).
@@ -245,6 +251,9 @@ style each.
 - **Again in:** Meetings as built (tabs and a Save button, while volunteer and band setup use steps
   that save themselves). **Sharper rule:** every event type sets up with the same stepped shell; a type
   that hasn't moved to it yet is listed as a known gap, not left to be found in review.
+- **Again in:** volunteer needs built (Event settings and the setup Details step edit the same event with different
+  words, "Lasts" against "Runs" and "Venue" against "Place", and different controls). **Sharper rule:** one field has
+  one label and one control wherever it's edited.
 
 ## L16. Say who can see personal details
 Wherever a phone number, email, or child's details are entered or shown, say in one line who
@@ -349,6 +358,7 @@ pointing to it. One problem shows one error, next to its field. A success banner
 - **Again in:** volunteer setup built, part 2 ("You can publish now" in the box and the bar) and the needs-question
   mock-ups (the same "Needs work" status under the step bar, in the bar, and in the card; publish bullets repeated
   behind an ⓘ that was already open). **Check:** each status sentence appears once per screen.
+- **Again in:** volunteer needs built ("Copied: check …" at the top, in a card, and as four lines in the bar).
 
 ## L30. Every marker or blocker leads to a box someone can edit
 Anything that blocks publishing, or asks someone to fill something in, links to a visible, editable box with the thing
@@ -420,6 +430,8 @@ after "/" or ".", keeps a closing ")" that belongs to the address, and tells scr
   consultant, Content) and the needs-question mock-ups (the same break and a stray period after the link; UI,
   consultant).
 - **Build with:** `src/lib/linkify.ts` and `src/components/linkified.tsx`. Never format links by hand.
+- **Again in:** volunteer needs built ("allrecipes.com (allrecipes.com)"). **Sharper rule:** leave out "(site)" when
+  the link text already is the site.
 
 ## Self-check before a review
 

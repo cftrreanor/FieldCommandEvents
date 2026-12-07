@@ -13,3 +13,4 @@ owner for dropping from that kind of check (owner, 2026-12-06: `docs/design-deci
 | 2026-12-07 | Volunteer setup built-page check, part 2 and fixes | 2 (6) | — | 3 (5) | 7 (7) | 4 (7) | — |
 | 2026-12-07 | Volunteer needs question mock-up panel | 3 (7) | 4 (7) | 1 (4) | 7 (9) | 4 (8) | — |
 | 2026-12-07 | Volunteer needs question light check (round 2) | — | — | 2 (2) | 7 (9) | 3 (4) | — |
+| 2026-12-07 | Volunteer needs built-page check (with part 2 fixes) | 1 (7) | — | 6 (11) | 4 (4) | 2 (7) | — |
