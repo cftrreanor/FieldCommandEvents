@@ -466,6 +466,20 @@ after "/" or ".", keeps a closing ")" that belongs to the address, and tells scr
 - **Again in:** volunteer needs built ("allrecipes.com (allrecipes.com)"). **Sharper rule:** leave out "(site)" when
   the link text already is the site.
 
+## L40. The keyboard covers the page; it doesn't shorten it
+On a phone, the keyboard is a layer over the bottom of the page. The page keeps its full height (Android Chrome), or
+keeps it and scrolls under the keyboard (iPhone Safari), so anything pinned to the page's bottom edge, a drawer's foot
+or a step's pinned bar, ends up under the keyboard. A drawer sits on the keyboard's top edge with its main button in
+view; a pinned bar sits on it at one line; a multi-screen drawer keeps its question in view; the keyboard's Next moves
+through the boxes in screen order and the last box does the main action. See docs/design-specs/2026-12-07-keyboard.md.
+- **Why:** with the main button under the keyboard there's no visible way forward, and people think they're stuck.
+- **Seen in:** the owner's report from an Android phone, 2026-12-07 (Add a job: "there isn't a way to see the next
+  button"; the question on 2 of 4 scrolled away). Earlier, the volunteer setup and mobile foundation specs
+  (2026-12-06) passed the same drawer with an imitated keyboard, and the panel's F8 had asked for a real-phone check.
+- **Check:** imitate the keyboard by covering the bottom 300 px of a 390 × 844 page, never by making the window
+  shorter (a shorter window shortens the page too, so it always passes). Then check on a real Android phone and a real
+  iPhone before sign-off.
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails
@@ -507,6 +521,7 @@ before the panel sees it.
 - [ ] **L25** Every screenshot matches its words, is seen as its people see it, and is cropped on white space
 - [ ] **L38** Every number on a card has the same noun after it; totals say "spots"
 - [ ] **L39** Links use the shared helper: short label, site once, no mid-word break, new-tab warning
+- [ ] **L40** Keyboard checked as a 300 px cover over a 390 × 844 page (not a shorter window): the focused box, its label, and the main button all show above it; a multi-screen drawer keeps its question; Next goes through the boxes in order
 - [ ] `npm run lint` passes (includes the automatic checks)
 
 ## L22. Nothing is red until someone has had a go
