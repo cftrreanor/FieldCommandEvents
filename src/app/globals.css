@@ -389,6 +389,33 @@ select:has(> option[value=""][disabled]:checked) option {
   animation: setup-draw 0.3s ease-out 0.5s both;
 }
 
+/* My events while loading (dashboard/my-events-client.tsx, LoadingRows): after 8 seconds "Loading your events…"
+   gives way to "Still loading. The signal may be weak." and Try again. CSS, because the placeholder isn't hydrated
+   while the page streams in. Both sit in one grid cell; only one is visible (and reachable) at a time. */
+.me-wait {
+  display: grid;
+}
+.me-wait > * {
+  grid-area: 1 / 1;
+}
+.me-wait-now {
+  animation: me-wait-hide 0s linear 8s forwards;
+}
+.me-wait-later {
+  visibility: hidden;
+  animation: me-wait-show 0s linear 8s forwards;
+}
+@keyframes me-wait-hide {
+  to {
+    visibility: hidden;
+  }
+}
+@keyframes me-wait-show {
+  to {
+    visibility: visible;
+  }
+}
+
 /* Any save bar pinned to the bottom of a form (they all sit at bottom-[var(--day-bar,0px)]): keyboard focus
    and jumps stop above it, at every width, so the box being typed in is never under it (WCAG 2.4.11,
    light check, 2026-11-08). */

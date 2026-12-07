@@ -1,0 +1,18 @@
+Free period reminder email (built-in wording; made-up account). Goes to the Account Host 14 days before the account's
+last free day. Admin can change the wording on Admin > System emails > "Free period ends in two weeks".
+
+From: Field Command Events (replies go to the support address)
+Subject: Your free pilot on Field Command Events lasts through Fri, Jan 1, 2027
+
+Your free pilot lasts through Fri, Jan 1, 2027
+
+Hi Jordan. The free pilot for Grace Church Youth Group on Field Command Events lasts through Fri, Jan 1, 2027.
+
+After that, events you've published stay live, and your team stays as it is. New events publish under the Free
+package until you choose a package. Nothing renews or charges on its own.
+
+Reply to this email, and a person on our team will help you choose the package that fits the events you run.
+
+[Go to your dashboard]
+
+(On a trial, "pilot" reads "trial". With no name on the account, the greeting is "Hi.")

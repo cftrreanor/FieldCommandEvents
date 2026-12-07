@@ -6,6 +6,7 @@ import { NumberInput } from "@/components/number-input";
 import { Field, Input } from "@/components/ui";
 import { EVENT_TYPES } from "@/lib/event-types";
 import type { Tier } from "@/lib/package-names";
+import type { PilotPhase } from "@/lib/pilot";
 import { confirmDialog } from "@/components/confirm-dialog";
 import { dollars, isFreePackage, PACKAGES } from "@/lib/plan";
 import { bestFor, kindLabel, passLabel, sortKinds, stacksOn } from "@/lib/pricing";
@@ -136,14 +137,14 @@ export function PackagesGrid({
   counts,
   live,
   botCheck,
-  afterPilot,
+  phase,
 }: {
   packages: Tier[];
   passes: Tier[];
   counts: Record<string, number>;
   live: boolean;
   botCheck: boolean;
-  afterPilot: boolean;
+  phase: PilotPhase;
 }) {
   const [editing, setEditingState] = useState<Editing | null>(null);
   const [creating, setCreating] = useState(false);
@@ -273,7 +274,7 @@ export function PackagesGrid({
   return (
     // Room under the page while the saved message shows, so it never covers a control (consultant 9).
     <div className={`space-y-4 ${saved ? "pb-28" : ""}`}>
-      <PricingPageSwitch packages={packages} passes={passes} live={live} botCheck={botCheck} afterPilot={afterPilot} />
+      <PricingPageSwitch packages={packages} passes={passes} live={live} botCheck={botCheck} phase={phase} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted lg:hidden">Scroll sideways to see every package →</p>
         <button

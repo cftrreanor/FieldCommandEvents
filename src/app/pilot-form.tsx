@@ -23,6 +23,8 @@ export function PilotForm({
   defaultEmail = "",
   defaultName = "",
   submitLabel = "Join the pilot",
+  orgPlaceholder = "Like Oak Elementary PTA or Grace Church",
+  note,
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   /** The button's words: "Join the pilot", or after the pilot ends, the page's own ("Get started", "Start free"). */
@@ -32,6 +34,10 @@ export function PilotForm({
   /** Filled in for someone already signed in (their sign-in email and name). */
   defaultEmail?: string;
   defaultName?: string;
+  /** The "Your school or group" example (from January 2, 2027, the home page shows school groups only). */
+  orgPlaceholder?: string;
+  /** A line under the button (from January 2, 2027, the home page tells other groups to send it anyway). */
+  note?: string;
 }) {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [email, setEmail] = useState(defaultEmail);
@@ -69,11 +75,12 @@ export function PilotForm({
             <input type="text" name="website" tabIndex={-1} autoComplete="off" />
           </label>
         </div>
-        <Fields onEmail={setEmail} defaultEventTypes={defaultEventTypes} defaultEmail={defaultEmail} defaultName={defaultName} />
+        <Fields onEmail={setEmail} defaultEventTypes={defaultEventTypes} defaultEmail={defaultEmail} defaultName={defaultName} orgPlaceholder={orgPlaceholder} />
         <BotCheck />
         <SubmitButton pendingText="Sending…" className="w-full rounded-full! bg-violet! px-6 text-header! hover:brightness-90 sm:w-auto">
           {submitLabel}
         </SubmitButton>
+        {note && <p className="-mt-2 text-sm leading-6 text-muted">{note}</p>}
       </div>
     </ActionForm>
   );
@@ -85,11 +92,13 @@ function Fields({
   defaultEventTypes,
   defaultEmail,
   defaultName,
+  orgPlaceholder,
 }: {
   onEmail: (email: string) => void;
   defaultEventTypes: readonly string[];
   defaultEmail: string;
   defaultName: string;
+  orgPlaceholder: string;
 }) {
   const errors = useFieldErrors();
   // Marks a field with a problem and links it to its message for screen readers.
@@ -127,7 +136,7 @@ function Fields({
             required
             maxLength={200}
             autoComplete="organization"
-            placeholder="Like Oak Elementary PTA or Grace Church"
+            placeholder={orgPlaceholder}
             {...describe("organization")}
           />
         </Field>

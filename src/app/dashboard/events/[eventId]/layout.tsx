@@ -1,20 +1,11 @@
-import { signupDayShort } from "@/lib/volunteer-signup";
 import { DayBar } from "@/components/event-day-nav";
 import { SetupStrip } from "@/components/setup-guide";
 import { loadDayActions } from "@/lib/event-day-actions";
 import { loadSetupFacts } from "@/lib/setup-facts";
-import {
-  bandRegistrationMissing,
-  emptyJobsNote,
-  festivalRegistrationMissing,
-  festivalRoomsMissing,
-  festivalRoomsToFix,
-  setupChecklist,
-  type SetupFacts,
-} from "@/lib/setup-checklist";
+import { setupChecklist } from "@/lib/setup-checklist";
+import { setupStepFacts, stepsKindFor } from "@/lib/setup-step-facts";
 import { SetupSteps } from "@/components/volunteer-steps";
-import { STEP_PATHS, type SetupStepFacts, type StepsKind } from "@/lib/setup-steps";
-import { hasConferences, hasRooms } from "@/lib/event-types";
+import { STEP_PATHS } from "@/lib/setup-steps";
 import { loadCopySteps, loadNewDatePlaces } from "@/lib/duplicate-event";
 import { NewDatePlaces, NewDateScroll } from "@/components/new-date-note";
 import { Suspense } from "react";
@@ -30,28 +21,8 @@ export default async function EventLayout({ children, params }: LayoutProps<"/da
   const facts = day ? null : await loadSetupFacts(eventId);
   // A volunteer event or band contest being set up: Details, its middle step (Jobs and shifts, or
   // Registration), and Publish as three steps along the top of those pages.
-  const kind: StepsKind | null =
-    facts && !facts.published
-      ? facts.eventType === "volunteer"
-        ? "volunteer"
-        : facts.eventType === "band_contest"
-          ? "band"
-          : hasRooms(facts.eventType)
-            ? "festival"
-            : hasConferences(facts.eventType)
-            ? "meeting"
-            : null
-      : null;
-  const steps =
-    facts && kind
-      ? kind === "volunteer"
-        ? volunteerSteps(facts)
-        : kind === "band"
-          ? bandSteps(facts)
-          : kind === "festival"
-            ? festivalSteps(facts)
-            : meetingSteps(facts)
-      : null;
+  const kind = stepsKindFor(facts);
+  const steps = facts && kind ? setupStepFacts(kind, facts) : null;
   // A duplicated draft: its copied steps say "Copied: check it" until opened, and "Add the new date" while one holds "[new date]".
   if (steps && kind && kind !== "meeting") Object.assign(steps, await loadCopySteps(eventId));
   // Its "[new date]" places, for every field's note and box (a box for each one is always in sight).
@@ -72,71 +43,4 @@ export default async function EventLayout({ children, params }: LayoutProps<"/da
       {day && <div aria-hidden className="h-16 lg:hidden print:hidden" />}
     </>
   );
-}
-
-function volunteerSteps(f: SetupFacts): SetupStepFacts {
-  const empty = f.emptyJobs ?? [];
-  const middleDone = (f.readyJobs ?? 0) > 0 && empty.length === 0;
-  return {
-    middleDone,
-    middleNote: middleDone ? null : f.stations === 0 ? "Add a job" : emptyJobsNote(empty),
-    count: f.stations ? `${f.stations} ${f.stations === 1 ? "job" : "jobs"}` : null,
-    // Sign-up set to open on a later day: the Publish step says when, as the Publish page does.
-    publishNote: f.volunteerSignupOpen && f.volunteerSignupOpensOn ? `Sign-up opens ${signupDayShort(f.volunteerSignupOpensOn)}` : null,
-  };
-}
-
-function bandSteps(f: SetupFacts): SetupStepFacts {
-  const missing = bandRegistrationMissing(f);
-  const empty = f.emptyJobs ?? [];
-  return {
-    middleDone: missing === null,
-    middleNote: missing,
-    count: null,
-    // Optional: done once there's a job volunteers can see, and every job has something to sign up for.
-    volunteersDone: (f.readyJobs ?? 0) > 0 && empty.length === 0,
-    volunteersNote: empty.length ? `Optional · ${emptyJobsNote(empty)}` : "Optional",
-    ...sponsorsStep(f),
-  };
-}
-
-/** The optional Sponsors step (accounts with the add-on only): done once there's a sponsor; never blocks. */
-function sponsorsStep(f: SetupFacts): Pick<SetupStepFacts, "sponsorsOn" | "done"> {
-  return { sponsorsOn: Boolean(f.sponsors?.on), done: { sponsors: (f.sponsors?.count ?? 0) > 0 } };
-}
-
-/**
- * A festival: Rooms and schedule needs a room in the rotation, Registration needs a deadline (the database checks
- * both before publishing); Volunteers never blocks.
- */
-function festivalSteps(f: SetupFacts): SetupStepFacts {
-  // A room that would hold two groups at once isn't "all set", though it doesn't stop publishing.
-  const rooms = festivalRoomsMissing(f) ?? festivalRoomsToFix(f);
-  const registration = festivalRegistrationMissing(f);
-  const empty = f.emptyJobs ?? [];
-  return {
-    middleDone: !rooms,
-    middleNote: rooms,
-    count: f.rooms ? `${f.rooms} ${f.rooms === 1 ? "room" : "rooms"}` : null,
-    done: { rooms: !rooms, registration: !registration, sponsors: (f.sponsors?.count ?? 0) > 0 },
-    notes: { rooms, registration },
-    volunteersDone: (f.readyJobs ?? 0) > 0 && empty.length === 0,
-    volunteersNote: empty.length ? `Optional · ${emptyJobsNote(empty)}` : "Optional",
-    sponsorsOn: Boolean(f.sponsors?.on),
-  };
-}
-
-/** Meetings and conferences: Meeting times and Where you'll meet each say what they still need; More options never blocks. */
-function meetingSteps(f: SetupFacts): SetupStepFacts {
-  const times = f.conferenceTimesMissing ?? null;
-  const place = f.conferencePlaceMissing ?? null;
-  return {
-    middleDone: !times,
-    middleNote: times,
-    count: null,
-    done: { times: !times, place: !place, options: false },
-    notes: { times, place: place?.replace(/\.$/, "") ?? null, options: "Optional" },
-    // One day: no More options step; its one setting (the contact email) is on Publish (owner, 2026-11-09).
-    skip: f.conferenceWeekly ? undefined : ["options"],
-  };
 }

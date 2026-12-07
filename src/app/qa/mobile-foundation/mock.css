@@ -1,0 +1,27 @@
+@reference "../../globals.css";
+@source "./";
+@tailwind utilities;
+
+/* The side drawer slides over the page and leaves it in view (the row being edited is highlighted beside it). */
+@media (min-width: 820px) {
+  .mock-drawer::backdrop {
+    background: rgb(7 26 49 / 0.18);
+  }
+}
+.mock-drawer[open] {
+  animation: mock-up 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+@media (min-width: 820px) {
+  .mock-drawer[open] {
+    animation-name: mock-in;
+  }
+}
+@keyframes mock-up {
+  from { transform: translateY(24px); opacity: 0.6; }
+}
+@keyframes mock-in {
+  from { transform: translateX(32px); opacity: 0.6; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mock-drawer[open] { animation: none; }
+}

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { brand } from "@/lib/brand";
 import { loadPricingPage } from "@/lib/pricing";
 import { missing } from "@/lib/schema-check";
-import { createAnonClient, pilotOver } from "@/lib/site-pricing";
+import { createAnonClient, pilotPhase } from "@/lib/site-pricing";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { PricingView } from "./pricing-view";
 
@@ -24,5 +24,5 @@ export default async function PricingPage() {
   // Not switched on: visitors get "not found" (a deliberate 404, not a missing database update).
   if (load.status === "hidden") notFound();
   if (load.status === "missing") missing();
-  return <PricingView page={load.status === "ok" ? load.page : null} afterPilot={pilotOver()} />;
+  return <PricingView page={load.status === "ok" ? load.page : null} phase={pilotPhase()} />;
 }

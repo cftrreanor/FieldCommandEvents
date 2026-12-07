@@ -11,9 +11,13 @@
 - All website and in-app copy follows docs/brand-voice.md (tagline, no exclamation points, Oxford
   comma, no periods on incomplete headlines/buttons/bullets/labels, "organizer" for the role, claims guardrails). In-app permission levels stay "Host"/"Co-host"/"Account Host".
 - Number-only fields use `NumberInput` (src/components/number-input.tsx): a type-in box that
-  accepts digits only. Never use `<input type="number">` (no up/down arrows).
+  accepts digits only. Never use `<input type="number">` (no browser up/down arrows). Small numbers
+  (volunteers per shift, how many needed, quantities) also get −/+ buttons (44 × 44 px or larger)
+  beside the NumberInput; that's allowed, and tapping the number still opens the number pad
+  (docs/design-decisions/2026-12-06-mobile-standards.md).
 - Date and time fields use `DateField` and `TimeField` (src/components/date-field.tsx, time-field.tsx), never
   `<input type="date">`, `"time"`, or `"datetime-local"`. End times pass their start as `after`.
+- Work people see moves Design → Build → Launch (see the design-review skill; owner approves each step).
 - Designs go through the design-review skill (.claude/skills/design-review): mock-ups before
   building, screenshots before a PR goes out. Severity 3–4 findings block until the owner decides,
   and decisions are logged in docs/design-decisions/.

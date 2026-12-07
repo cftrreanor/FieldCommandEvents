@@ -28,13 +28,15 @@ export function PlanAsk({
   );
   if (host.isMe) {
     return variant === "button" ? (
-      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      // The address gets its own line, so it never wraps mid-sentence beside the button on a phone.
+      <span className="flex flex-col items-start gap-1">
         {usLink}
         <span>
-          <a href={`mailto:${brand.supportEmail}`} className="font-medium text-brand underline underline-offset-4">
+          Or email{" "}
+          <a href={`mailto:${brand.supportEmail}`} className="font-medium text-brand underline underline-offset-4 dark:text-foreground">
             {brand.supportEmail}
-          </a>{" "}
-          · we reply within a day
+          </a>
+          . We reply within a day.
         </span>
       </span>
     ) : (

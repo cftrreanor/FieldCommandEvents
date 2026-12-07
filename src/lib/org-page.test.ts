@@ -68,6 +68,7 @@ test("more ways: when everything here is full, Help anytime gets the last slot",
 test("more ways: not open yet and same-time shifts drop out", () => {
   const ways = pickMoreWays([ev({ slug: "later", opens_on: "2027-01-04" }), ev({ slug: "clash" })], [], {
     booked: [{ startsAt: "2026-12-04T18:00:00Z", endsAt: "2026-12-04T20:00:00Z" }],
+    now: NOW,
   });
   assert.equal(ways.length, 0);
 });
