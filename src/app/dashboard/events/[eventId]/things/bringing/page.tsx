@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getEventAccess } from "@/lib/data";
-import { missing } from "@/lib/schema-check";
+import { isSchemaError, missing } from "@/lib/schema-check";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatTime, formatTimeRange, utcToZonedDate } from "@/lib/time";
 import { loadVolunteerSetup } from "@/lib/volunteer-setup-data";
@@ -23,11 +23,16 @@ export default async function BringingPage({ params }: PageProps<"/dashboard/eve
     .eq("id", eventId)
     .maybeSingle();
   if (error || !event) missing();
-  const [{ lists }, { data: signups }, { data: flags }] = await Promise.all([
+  const [{ lists }, { data: signups, error: signupsError }, { data: flags, error: flagsError }] = await Promise.all([
     loadVolunteerSetup(supabase, eventId),
     supabase.from("item_signups").select("item_id, created_at, volunteers(full_name)").eq("event_id", eventId).order("created_at"),
     supabase.from("events").select("items_signup_closed").eq("id", eventId).maybeSingle(),
   ]);
+  // A failed read would print an empty sheet that looks right; show the page's error instead.
+  if (signupsError || (flagsError && !isSchemaError(flagsError))) {
+    console.error("Reading who's bringing what failed", signupsError ?? flagsError);
+    throw new Error("Couldn't load who's bringing what");
+  }
   const names = new Map<string, string[]>();
   for (const r of (signups ?? []) as unknown as { item_id: string; volunteers: { full_name: string | null } | null }[]) {
     names.set(r.item_id, [...(names.get(r.item_id) ?? []), r.volunteers?.full_name || "A volunteer"]);

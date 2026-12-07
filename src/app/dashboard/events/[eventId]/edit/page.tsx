@@ -131,10 +131,11 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
     const [viewer, logo] = await Promise.all([requireUser(), loadBrand(event.organization_id)]);
     const { data: isAdmin } = await supabase.rpc("is_org_admin", { org: event.organization_id });
     // A copy says where its checks came from (spec 2026-12-07, screen 04).
-    const { data: copied } = await supabase.from("event_copies").select("source_event_id").eq("event_id", eventId).is("first_published_at", null).maybeSingle();
-    const from = copied?.source_event_id
-      ? ((await supabase.from("events").select("name").eq("id", copied.source_event_id).maybeSingle()).data?.name as string | undefined)
-      : undefined;
+    // Only a note: if this read fails, the note is left off and the failure logged.
+    const { data: copied, error: copiedError } = await supabase.from("event_copies").select("source_event_id").eq("event_id", eventId).is("first_published_at", null).maybeSingle();
+    const source = copied?.source_event_id ? await supabase.from("events").select("name").eq("id", copied.source_event_id).maybeSingle() : null;
+    if (copiedError || source?.error) console.error("Reading where this copy came from failed", copiedError ?? source?.error);
+    const from = (source?.data?.name as string | undefined) ?? undefined;
     return (
       <div className="mx-auto max-w-5xl" data-required-marks>
         <VolunteerStepOne

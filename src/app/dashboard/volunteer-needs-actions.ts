@@ -40,17 +40,24 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Vol = { id: string; full_name: string | null } | null;
 
+function readFailed(what: string, error: unknown): Fail {
+  console.error(what, error);
+  return { ok: false, error: "Couldn't load who signed up. Check your connection and try again." };
+}
+
 /** The confirm's facts, read as the signed-in host (Row Level Security decides what they can read). */
 export async function needsDropInfo(eventId: string, part: Part): Promise<{ ok: true; info: DropInfo } | Fail> {
   await requireUser();
   if (!UUID.test(eventId)) return { ok: false, error: "Event not found." };
   const supabase = await createClient();
-  const { data: host } = await supabase.rpc("is_event_admin", { ev: eventId });
+  const { data: host, error: hostError } = await supabase.rpc("is_event_admin", { ev: eventId });
+  if (hostError) return readFailed("Checking who may change the checks failed", hostError);
   if (host !== true) return { ok: false, error: "Only the event's hosts can change what you need help with." };
-  const { data: ev } = await supabase.from("events").select("timezone").eq("id", eventId).maybeSingle();
+  const { data: ev, error: evError } = await supabase.from("events").select("timezone").eq("id", eventId).maybeSingle();
+  if (evError) return readFailed("Reading the event failed", evError);
   if (!ev) return { ok: false, error: "Event not found." };
   const { jobs, lists } = await loadVolunteerSetup(supabase, eventId);
-  const [{ data: items }, { data: shifts }] = await Promise.all([
+  const [{ data: items, error: itemsError }, { data: shifts, error: shiftsError }] = await Promise.all([
     supabase.from("item_signups").select("id, volunteer_id, created_at, station_items(name, station_id, stations(signup_kind)), volunteers(id, full_name)").eq("event_id", eventId).order("created_at"),
     supabase
       .from("volunteer_assignments")
@@ -58,6 +65,8 @@ export async function needsDropInfo(eventId: string, part: Part): Promise<{ ok: 
       .eq("shifts.event_id", eventId)
       .order("created_at"),
   ]);
+  // A failed read must not look like "nobody signed up" (which would show the plain confirm).
+  if (itemsError || shiftsError) return readFailed("Reading who signed up failed", itemsError ?? shiftsError);
   type ItemRow = { id: string; volunteer_id: string; created_at: string; station_items: { name: string; stations: { signup_kind: string } | null } | null; volunteers: Vol };
   type ShiftRow = {
     id: string;
@@ -130,7 +139,7 @@ export async function setVolunteerNeeds(
     p_seen_ids: seenIds.filter((x) => UUID.test(x)),
   });
   if (error) {
-    if (error.code === "FC409") return { ok: false, error: error.message, stale: true };
+    if (error.code === "FC409") return { ok: false, error: "Someone just signed up. The list below is updated. Check it before you continue", stale: true };
     return { ok: false, error: friendlyDbError(error) };
   }
   const r = (data ?? {}) as { changed?: boolean; batch?: string | null; people?: number; signups?: number };

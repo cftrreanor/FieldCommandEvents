@@ -113,7 +113,7 @@ export const NeedBoxes = forwardRef<HTMLInputElement, {
           const fresh = new Set(again.info.people.filter((p) => !seen.has(p.key) || p.ids.some((id) => !info.people.find((q) => q.key === p.key)?.ids.includes(id))).map((p) => p.key));
           setListOpen(true);
           setAsking({ part, info: again.info, fresh, stale: true });
-        } else setError(r.error);
+        } else setError("Someone just signed up, and the new list didn't load. Nothing was canceled. Try again");
         return;
       }
       setWorking(false);

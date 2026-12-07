@@ -339,7 +339,7 @@ async function runDailyJob() {
 
   // Emails about sign-ups canceled when an organizer hid a part (20270220000000) that failed or stopped partway: the
   // sweep claims each once (rooms' rule: failed, claimed over 10 minutes ago, or waiting over 2 minutes).
-  const signupChangesSent = Date.now() - started < 260_000 ? await sendSignupChangeEmails(null, Math.max(0, 265_000 - (Date.now() - started))).catch(() => 0) : 0;
+  const signupChangesSent = Date.now() - started < 260_000 ? await sendSignupChangeEmails(null, Math.max(0, 265_000 - (Date.now() - started))).catch((e) => (console.error("Sending sign-up change emails failed", e), 0)) : 0;
 
   // Volunteer sign-up summaries for the people each event's hosts picked, then forget dropped sign-ups after a week.
   const volunteerSummaries = Date.now() - started < 270_000 ? await sendVolunteerDigests(admin, origin, started) : 0;

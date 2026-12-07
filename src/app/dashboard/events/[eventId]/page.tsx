@@ -11,7 +11,7 @@ import { getEventAccess, getOrigin } from "@/lib/data";
 import QRCode from "qrcode";
 import { CopyLink } from "@/components/copy-link";
 import { ScrollTo } from "@/components/scroll-to";
-import { missing } from "@/lib/schema-check";
+import { isSchemaError, missing } from "@/lib/schema-check";
 import { conferenceBookedCount } from "@/lib/conference-access";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -121,13 +121,16 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
     .maybeSingle();
   if (!event) missing();
   // A volunteer event's "What do you need help with?" (20270220000000; read apart so the page still opens before it).
+  // Before the migration runs this read fails, and the page shows every part as it did before it.
   const needsRow = event.event_type === "volunteer"
-    ? ((await supabase.from("events").select("uses_shifts, uses_items, shifts_signup_closed, items_signup_closed").eq("id", eventId).maybeSingle()).data as {
-        uses_shifts: boolean;
-        uses_items: boolean;
-        shifts_signup_closed: boolean;
-        items_signup_closed: boolean;
-      } | null)
+    ? await (async () => {
+        const { data, error } = await supabase.from("events").select("uses_shifts, uses_items, shifts_signup_closed, items_signup_closed").eq("id", eventId).maybeSingle();
+        if (error && !isSchemaError(error)) {
+          console.error("Reading what the event needs help with failed", error);
+          throw new Error("Couldn't load this event");
+        }
+        return data as { uses_shifts: boolean; uses_items: boolean; shifts_signup_closed: boolean; items_signup_closed: boolean } | null;
+      })()
     : null;
   const bandsHere = hasBands(event.event_type);
   // Band contests and group events both take registrations; groups move through rooms.
@@ -1039,12 +1042,19 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   const needsBlock = needsRow && access.canManage ? await (async () => {
     const shiftIds = new Set((totals.liveShifts as Shift[]).map((x) => x.id));
     const itemIds = new Set(totals.liveItems.map((x) => x.id));
-    const [{ data: onShifts }, { data: bringing }] = await Promise.all([
+    const [{ data: onShifts, error: onShiftsError }, { data: bringing, error: bringingError }] = await Promise.all([
       needsRow.uses_shifts
         ? supabase.from("volunteer_assignments").select("volunteer_id, shift_id, shifts!inner(event_id)").eq("shifts.event_id", eventId)
-        : Promise.resolve({ data: [] as { volunteer_id: string; shift_id: string }[] }),
-      needsRow.uses_items ? supabase.from("item_signups").select("volunteer_id, item_id").eq("event_id", eventId) : Promise.resolve({ data: [] as { volunteer_id: string; item_id: string }[] }),
+        : Promise.resolve({ data: [] as { volunteer_id: string; shift_id: string }[], error: null }),
+      needsRow.uses_items
+        ? supabase.from("item_signups").select("volunteer_id, item_id").eq("event_id", eventId)
+        : Promise.resolve({ data: [] as { volunteer_id: string; item_id: string }[], error: null }),
     ]);
+    // A wrong "0 volunteers" looks like a working page, so a failed read shows the page's error instead.
+    if (onShiftsError || bringingError) {
+      console.error("Reading who signed up failed", onShiftsError ?? bringingError);
+      throw new Error("Couldn't load this event");
+    }
     const shiftPeople = new Set(((onShifts ?? []) as { volunteer_id: string; shift_id: string }[]).filter((r) => shiftIds.has(r.shift_id)).map((r) => r.volunteer_id)).size;
     const itemPeople = new Set(((bringing ?? []) as { volunteer_id: string; item_id: string }[]).filter((r) => itemIds.has(r.item_id)).map((r) => r.volunteer_id)).size;
     const shiftJobs = stations.filter((st) => st.signup_kind !== "items");

@@ -16242,6 +16242,43 @@ do $$ declare ok boolean := false; begin
   assert ok, 'needs: anon can''t read the send list';
 end $$;
 reset role;
+-- E1: the four new event columns. The public sign-up page reads them signed out, so anon may read them (they say
+-- only which parts an event uses and whether they're closed) but never write them; the summary's canceled_reason is
+-- for the server only.
+do $$ begin
+  assert has_column_privilege('anon', 'public.events', 'uses_items', 'select')
+     and has_column_privilege('anon', 'public.events', 'items_signup_closed', 'select'),
+    'needs: signed out, the sign-up page can read the checks';
+  assert not has_column_privilege('anon', 'public.events', 'uses_items', 'insert')
+     and not has_column_privilege('anon', 'public.events', 'uses_items', 'update')
+     and not has_column_privilege('anon', 'public.events', 'items_signup_closed', 'update'),
+    'needs: signed out, nobody writes them';
+  assert not has_column_privilege('anon', 'public.volunteer_dropped_shifts', 'canceled_reason', 'select')
+     and not has_column_privilege('authenticated', 'public.volunteer_dropped_shifts', 'canceled_reason', 'select'),
+    'needs: only the server reads why a sign-up was dropped';
+end $$;
+set role anon;
+do $$ begin
+  assert (select uses_shifts is not null and uses_items is not null and shifts_signup_closed is not null and items_signup_closed is not null
+            from public.events where id = 'af000000-0000-0000-0000-00000000ae01'),
+    'needs: signed out, the published event''s checks read through';
+  assert not exists (select 1 from public.events where id = 'af000000-0000-0000-0000-00000000ae02'),
+    'needs: signed out, a draft''s checks don''t';
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ begin
+  assert (select uses_shifts is not null and items_signup_closed is not null from public.events where id = 'af000000-0000-0000-0000-00000000ae02'),
+    'needs: the host reads a draft''s checks';
+end $$;
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000004","email":"vsother@example.com"}';
+do $$ begin
+  assert not exists (select 1 from public.events where id = 'af000000-0000-0000-0000-00000000ae02'),
+    'needs: another account''s host doesn''t';
+end $$;
+reset role;
 -- The sender claims each email once; a crashed send is picked up once by the sweep, not twice.
 set role service_role;
 set request.jwt.claims = '{"role":"service_role"}';

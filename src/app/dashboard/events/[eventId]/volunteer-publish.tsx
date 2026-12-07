@@ -3,6 +3,7 @@ import { brand } from "@/lib/brand";
 import { loadCopyCoordinators, loadCopyPublishCheck, loadCopySteps } from "@/lib/duplicate-event";
 import { loadSetupFacts } from "@/lib/setup-facts";
 import type { createClient } from "@/lib/supabase/server";
+import { isSchemaError } from "@/lib/schema-check";
 import { listAnd, shortRange } from "@/lib/duplicate-words";
 import { SETUP_STEPS, volunteerSkips } from "@/lib/setup-steps";
 import { formatDate, formatTimeRange, utcToZonedDate, zoneName } from "@/lib/time";
@@ -368,14 +369,22 @@ export async function VolunteerPublished({ supabase, event }: { supabase: Supaba
         .slice(0, 20)
     : [];
   const t = setupTotals(setup.jobs, setup.lists);
-  const { data: at } = await supabase.from("events").select("volunteer_signup_opens_at, uses_shifts, uses_items").eq("id", event.id).maybeSingle();
+  const { data: at, error: atError } = await supabase.from("events").select("volunteer_signup_opens_at, uses_shifts, uses_items").eq("id", event.id).maybeSingle();
+  if (atError && !isSchemaError(atError)) {
+    console.error("Reading the event's sign-up settings failed", atError);
+    throw new Error("Couldn't load this event");
+  }
   const row = at as { volunteer_signup_opens_at?: string | null; uses_shifts?: boolean; uses_items?: boolean } | null;
   const timed = { ...event, volunteer_signup_opens_at: row?.volunteer_signup_opens_at ?? null };
   const usesShifts = row?.uses_shifts ?? true;
   const usesItems = row?.uses_items ?? false;
   // The same Items card as the event page (screen 13), from the items it shows.
   const things = usesItems ? setup.lists.flatMap((l) => l.things) : [];
-  const { data: bringing } = usesItems ? await supabase.from("item_signups").select("volunteer_id").eq("event_id", event.id) : { data: [] };
+  const { data: bringing, error: bringingError } = usesItems ? await supabase.from("item_signups").select("volunteer_id").eq("event_id", event.id) : { data: [], error: null };
+  if (bringingError) {
+    console.error("Reading who's bringing items failed", bringingError);
+    throw new Error("Couldn't load this event");
+  }
   const open = things.filter((x) => x.claimed < x.needed).sort((a, b) => a.claimed / a.needed - b.claimed / b.needed);
   // The full day and time sign-up opens, the same rule the database uses (volunteer_signup_is_open).
   const later = event.volunteer_signup_open ? signupOpensLaterOn(timed) : null;

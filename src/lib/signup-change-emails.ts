@@ -65,17 +65,29 @@ export async function sendSignupChangeEmails(batch: string | null, deadlineMs = 
   const started = Date.now();
   const admin = createAdminClient();
   const { data, error } = await admin.rpc("claim_signup_change_emails", { p_batch: batch, p_limit: 200 });
-  if (error || !data?.length) return 0;
+  if (error) {
+    console.error("Claiming sign-up change emails failed", error);
+    return 0;
+  }
+  if (!data?.length) return 0;
   const rows = data as Row[];
   const ids = [...new Set(rows.map((r) => r.event_id))];
-  const { data: events } = await admin.from("events").select("id, name").in("id", ids);
+  const { data: events, error: eventsError } = await admin.from("events").select("id, name").in("id", ids);
+  if (eventsError) {
+    // Without the event's name the email can't be written: back to waiting for the sweep, no try used up.
+    console.error("Reading event names for sign-up change emails failed", eventsError);
+    const { error: backError } = await admin.from("signup_change_emails").update({ status: "waiting" }).in("id", rows.map((r) => r.id)).eq("status", "sending");
+    if (backError) console.error("Putting sign-up change emails back failed", backError);
+    return 0;
+  }
   const names = new Map((events ?? []).map((e) => [e.id as string, e.name as string]));
   const replies = new Map<string, string | null>();
   let sent = 0;
   for (const row of rows) {
     if (Date.now() - started > deadlineMs) {
       // Not tried: back to waiting for the sweep (no try used up).
-      await admin.from("signup_change_emails").update({ status: "waiting" }).eq("id", row.id).eq("status", "sending");
+      const { error: backError } = await admin.from("signup_change_emails").update({ status: "waiting" }).eq("id", row.id).eq("status", "sending");
+      if (backError) console.error("Putting a sign-up change email back failed", backError);
       continue;
     }
     let ok = false;
@@ -88,10 +100,12 @@ export async function sendSignupChangeEmails(batch: string | null, deadlineMs = 
     } catch (e) {
       why = e instanceof Error ? e.message : String(e);
     }
-    await admin
+    const { error: markError } = await admin
       .from("signup_change_emails")
       .update(ok ? { status: "sent", sent_at: new Date().toISOString(), error: null } : { status: "failed", error: (why ?? "").slice(0, 500) })
       .eq("id", row.id);
+    // Left as "sending", the sweep tries it again after 10 minutes (claim_signup_change_emails).
+    if (markError) console.error("Recording a sign-up change email failed", markError);
     if (ok) sent++;
     await pause();
   }

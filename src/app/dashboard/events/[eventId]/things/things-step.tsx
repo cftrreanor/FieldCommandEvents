@@ -283,7 +283,7 @@ function ThingList({
 }) {
   const [justAdded, setJustAdded] = useState<string | null>(null);
   // "✓ Removed Rolls (dozen) · Undo", where the row was (R2, Sev 3 #6).
-  const [gone, setGone] = useState<{ id: string; name: string; needed: number; note: string | null; at: number } | null>(null);
+  const [gone, setGone] = useState<{ id: string; name: string; needed: number; note: string | null; at: number; req: string } | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [noteFor, setNoteFor] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -467,7 +467,7 @@ function ThingList({
                     track={track}
                     onRemoved={() => {
                       setJustAdded(null);
-                      setGone({ id: t.id, name: t.name, needed: t.needed, note: t.note, at: list.things.indexOf(t) });
+                      setGone({ id: t.id, name: t.name, needed: t.needed, note: t.note, at: list.things.indexOf(t), req: newRequestId() });
                     }}
                   />
                 ));
@@ -480,7 +480,8 @@ function ThingList({
                       undoing={undoing}
                       onUndo={async () => {
                         setUndoing(true);
-                        const back = await run(() => addThing(eventId, list.id || null, gone.name, gone.needed, newRequestId()));
+                        // One request id per removal, so a retried Undo adds the item back once (E2).
+                        const back = await run(() => addThing(eventId, list.id || null, gone.name, gone.needed, gone.req));
                         if (back?.ok && gone.note) await run(() => saveThingNote(eventId, back.id, gone.note ?? ""));
                         setUndoing(false);
                         if (back) setGone(null);
