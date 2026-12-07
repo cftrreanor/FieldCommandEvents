@@ -40,3 +40,12 @@
 | 14 | The package limit was worded two ways (step 1 and the copy drawer vs Publish) | One wording everywhere, Publish's: "Spring Book Fair Night is using your one published event. Your package publishes one volunteer event at a time." Step 1 and the copy drawer mock-ups still show the longer words; the build uses this one | Yes |
 | 15 | Who can write notes and links on things to bring (row 12 said hosts and co-hosts) | Everyone who can already edit the list: hosts, co-hosts, and Volunteer Leads (`can_manage_volunteers`); no narrower check | Yes |
 | 16 | Approve the volunteer setup design and move to Build | Yes, in two parts: steps 1–2 with the Add a job flow, then things to bring, Coordinators, and Publish; each gets the built-page check and screenshots before a PR | Yes |
+
+## Built-page check, part 1 (docs/design-reviews/2026-12-06-volunteer-setup-built-1.md; 2026-12-07)
+
+| # | Question | Recommendation | Owner decision |
+|---|----------|----------------|----------------|
+| 17 | Step 3 is today's Publish page for now, and it contradicts itself (severity 3) | Fix every finding from the check now, build part 2 (Things to bring, Coordinators, the new Publish), and send both parts out in one PR, so nobody sees the in-between Publish page | Yes |
+| 18 | Package-limit wording (replaces row 14): reviewers found the short line lost when the limit lifts and what to do | "Spring Book Fair Night is using your one published event until Mar 13. To publish both, change your package." with "change your package" as a link (for a co-host, the Account Host variant from the spec) | Yes |
+| 19 | The job page's back link reads "← Needs work", which looks like a warning | Owner: "← All jobs", always, back to the full list ("Next job that needs work" covers working through the filter) | "All jobs" |
+| 20 | Every other finding (severity 1–2) from the check | Fix all as the report recommends | Yes |
