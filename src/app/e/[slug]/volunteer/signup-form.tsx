@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { startTransition, useActionState, useState, type ReactNode } from "react";
 import { ActionPendingContext } from "@/components/action-form";
 import { BotCheck } from "@/components/bot-check";
+import { enterMoves, pressMain } from "@/components/enter-moves";
 import { NumberInput } from "@/components/number-input";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge, Button, Card, Field, FormMessage, Input } from "@/components/ui";
@@ -34,6 +35,11 @@ const HISTORY_YEARS = 2;
  * How long details are kept, on the full form (everyone in the group). `anyMinor`: someone under 18 is in the group,
  * so the permission record, which is kept, is named as the exception.
  */
+// On phones, the keyboard's Next moves through the boxes, and the last box's Go presses the step's main button
+// ("Review and confirm", or "Next: pick Sam's shifts"), marked data-enter-main: never "Save and add another person",
+// and never sending the form early from Full name (keyboard spec K9, lesson L22, quick check E6).
+const ENTER = enterMoves(pressMain);
+
 export function retentionLine(keepsHistory: boolean, anyMinor = false) {
   if (keepsHistory)
     return `Phone numbers are deleted ${PHONE_DAYS} days after the event. The organizer keeps adults' names, emails, and shift counts for ${HISTORY_YEARS} years, to thank and invite back volunteers.${
@@ -337,7 +343,7 @@ export function SignupForm({
                 {addLabel}
               </Button>
             )}
-            <Button type="submit" name="next" value="finish" variant={addFirst ? "secondary" : "primary"} disabled={disabled}>
+            <Button type="submit" name="next" value="finish" variant={addFirst ? "secondary" : "primary"} disabled={disabled} data-enter-main>
               Review and confirm
             </Button>
             {!addFirst && people.length < MAX_OTHERS && signing !== "me" && (
@@ -368,7 +374,7 @@ export function SignupForm({
           {addLabel}
         </Button>
       ) : (
-        <Button type="submit" name="next" value="finish" disabled={disabled} className="w-full text-base" data-solid>
+        <Button type="submit" name="next" value="finish" disabled={disabled} className="w-full text-base" data-solid data-enter-main>
           Review and confirm
         </Button>
       )}
@@ -380,6 +386,7 @@ export function SignupForm({
             name="next"
             value={addFirst ? "finish" : "add"}
             disabled={disabled}
+            data-enter-main={addFirst || undefined}
             className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-brand underline underline-offset-4 disabled:opacity-50 dark:text-foreground"
           >
             {addFirst ? "Review and confirm" : addLabel}
@@ -454,6 +461,7 @@ export function SignupForm({
       <>
       <form
         className="space-y-6"
+        {...ENTER}
         onSubmit={(e) => {
           e.preventDefault();
           if (me.minor && p.minor && needsAdult(p.age)) return setProblem(addedTooYoung(p.name));
@@ -512,7 +520,7 @@ export function SignupForm({
           </Field>
         </Card>
         <div className="flex flex-wrap gap-3">
-          <Button type="submit">Next: pick {p.name.trim() ? `${p.name.trim().split(/\s+/)[0]}'s` : "their"} shifts</Button>
+          <Button type="submit" data-enter-main>Next: pick {p.name.trim() ? `${p.name.trim().split(/\s+/)[0]}'s` : "their"} shifts</Button>
           <Button type="button" variant="ghost" onClick={back}>
             {reviewed ? "Back to review" : i === 0 ? "Back to your details" : `Back to ${firstName(i - 1)}'s shifts`}
           </Button>
@@ -1013,7 +1021,7 @@ function BookerStep({
   const firstFull = moreBelow && !waiting ? stations.flatMap((st) => st.shifts).find((sh) => spotsFor(sh.id) <= 0 && !mine.includes(sh.id))?.id : undefined;
 
   return (
-    <form onSubmit={onSubmit} className="space-y-8">
+    <form onSubmit={onSubmit} {...ENTER} className="space-y-8">
       {signing && onChangeSigning ? (
         <p className="flex flex-wrap items-center gap-x-3 text-sm">
           <span>
@@ -1287,7 +1295,7 @@ function BookerStep({
         <div className="space-y-3">
           <FormMessage error={problem} />
           {childOnly ? (
-            <Button type="submit" disabled={disabled}>
+            <Button type="submit" disabled={disabled} data-enter-main>
               {added ? "Review and confirm" : "Next: add your child"}
             </Button>
           ) : (

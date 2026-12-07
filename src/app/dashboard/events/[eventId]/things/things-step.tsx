@@ -180,6 +180,7 @@ export function ThingsStep({
             run={run}
             track={track}
             titled={titled}
+            keepWords={next ? `Next: ${next.label}` : "Back to event"}
           />
         ))}
       </div>
@@ -269,6 +270,7 @@ function ThingList({
   run,
   track,
   titled,
+  keepWords,
 }: {
   eventId: string;
   list: SetupList;
@@ -280,6 +282,8 @@ function ThingList({
   track: Track;
   /** False for the only list, still called Items to bring: its name isn't repeated under the page title. */
   titled: boolean;
+  /** The bar's button, in its own words ("Next: Publish"), for the "not added yet" line (quick check C8). */
+  keepWords: string;
 }) {
   const [justAdded, setJustAdded] = useState<string | null>(null);
   // "✓ Removed Rolls (dozen) · Undo", where the row was (R2, Sev 3 #6).
@@ -424,7 +428,7 @@ function ThingList({
         </div>
         {typed.trim() && (
           <p className="text-sm font-medium text-warning">
-            <span aria-hidden>◆ </span>Not added yet. Press Add or Next to keep it
+            <span aria-hidden>◆ </span>Not added yet. Press Add or {keepWords} to keep it
           </p>
         )}
         {chips.total > 0 && (

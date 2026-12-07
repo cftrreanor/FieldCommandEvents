@@ -869,7 +869,7 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                 <NewStationForm action={createStation.bind(null, eventId)} openTab job={jobsHere} vol={event.event_type === "volunteer"} />
                 {jobsHere && !published && stations.length === 0 && (
                   // The same pinned bar as the other setup steps: optional for a band contest; a volunteer event needs a job first.
-                  <div className="sticky bottom-[var(--day-bar,0px)] z-10 -mx-4 -mb-4 mt-6 flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 rounded-b-lg border-t-2 border-border bg-surface px-4 py-3 shadow-[0_-6px_16px_rgb(0_0_0/0.10)] sm:-mx-6 sm:-mb-6 sm:px-6">
+                  <div className="sticky bottom-[var(--pin-bottom,0px)] z-10 -mx-4 -mb-4 mt-6 flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 rounded-b-lg border-t-2 border-border bg-surface px-4 py-3 shadow-[0_-6px_16px_rgb(0_0_0/0.10)] sm:-mx-6 sm:-mb-6 sm:px-6">
                     <p className="hidden min-w-0 flex-1 text-sm text-muted sm:block">
                       {bandsHere
                         ? "Optional. Add jobs any time before contest day."

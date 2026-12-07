@@ -125,7 +125,7 @@ export function FestivalRoomView({
           ))}
         </ol>
       )}
-      <div className="sticky bottom-[var(--day-bar,0px)] z-20 pb-2">{bar}</div>
+      <div className="sticky bottom-[var(--pin-bottom,0px)] z-20 pb-2">{bar}</div>
       {footer}
     </div>
   );

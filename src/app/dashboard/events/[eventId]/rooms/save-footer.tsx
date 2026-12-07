@@ -12,7 +12,7 @@ export type SaveStatus =
   | { kind: "incomplete"; what: string }
   | { kind: "failed"; error: string; retry: boolean };
 
-const BAR = "sticky bottom-[var(--day-bar,0px)] z-10 flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 bg-surface px-4 py-3 shadow-[0_-6px_16px_rgb(0_0_0/0.10)]";
+const BAR = "sticky bottom-[var(--pin-bottom,0px)] z-10 flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 bg-surface px-4 py-3 shadow-[0_-6px_16px_rgb(0_0_0/0.10)]";
 
 /**
  * The pinned bar under the rooms and the group times (the event setup pattern: status on the left, one button on

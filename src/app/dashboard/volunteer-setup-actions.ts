@@ -47,6 +47,12 @@ export type DetailsInput = {
   usesItems?: boolean;
   /** What this page last saved (or read): a save made over someone else's newer change is refused. Null before the first save. */
   base: DetailsBase | null;
+  /**
+   * The form is still on the new-event page, though the address bar now names the draft's own page. Its saves don't
+   * refresh the page: a refresh loads the address bar's page (the draft's) in place of this one, remounting the form and
+   * losing what's typed in it. The step bar there follows the form itself.
+   */
+  onNewPage?: boolean;
 };
 
 /** The parts of step 1 two people are most likely to change at once, as saved. */
@@ -136,7 +142,7 @@ export async function saveVolunteerDetails(v: DetailsInput): Promise<{ ok: true;
   if (error) return fail(error);
   // Saving as they type: the Account Host hears once the last day stops changing, not at every step.
   if (endsOn > before.ends_on) await tellAccountHostDatesMoved(v.eventId, before.organization_id, before.ends_on, endsOn, { settleSeconds: 30 });
-  revalidatePath(`/dashboard/events/${v.eventId}`, "layout");
+  if (!v.onNewPage) revalidatePath(`/dashboard/events/${v.eventId}`, "layout");
   return { ok: true, id: v.eventId, base: { name, startsOn: v.startsOn, endsOn, venueAddress: place.venue_address } };
 }
 

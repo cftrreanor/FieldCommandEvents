@@ -97,7 +97,7 @@ function SaveCancel({
   return (
     <div
       ref={bar}
-      className="sticky bottom-[var(--day-bar,0px)] z-10 -mx-4 -mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-b-lg border-t-2 border-border bg-surface px-4 py-3 shadow-[0_-6px_16px_rgb(0_0_0/0.10)] sm:-mx-6 sm:-mb-6 sm:px-6"
+      className="sticky bottom-[var(--pin-bottom,0px)] z-10 -mx-4 -mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-b-lg border-t-2 border-border bg-surface px-4 py-3 shadow-[0_-6px_16px_rgb(0_0_0/0.10)] sm:-mx-6 sm:-mb-6 sm:px-6"
     >
       <p className={`flex min-w-0 items-center gap-2 text-sm ${problem ? "basis-full sm:basis-auto sm:flex-1" : "flex-1"}`} aria-live="polite">
         {editing || !saved ? (

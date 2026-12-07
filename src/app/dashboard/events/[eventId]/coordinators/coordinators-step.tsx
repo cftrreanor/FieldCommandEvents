@@ -232,6 +232,9 @@ function CoordinatorDrawer({
       open
       title={`Coordinator for ${job.name}`}
       onClose={onClose}
+      // Send on the keyboard (Their email) saves, as Save Coordinator does (keyboard spec, rule 4e).
+      onEnter={save}
+      enterHint="send"
       foot={
         <DrawerFoot
           note={
@@ -344,6 +347,7 @@ function CoordinatorDrawer({
           <Field label="Their name" error={nameProblem ?? undefined} errorId="coord-name-error">
             <Input
               id="coord-name"
+              aria-required
               value={name}
               maxLength={80}
               aria-invalid={nameProblem ? true : undefined}

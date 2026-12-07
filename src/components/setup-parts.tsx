@@ -310,7 +310,8 @@ export function SetupBar({
   const two = (a: ReactNode, b: ReactNode) => (
     <>
       <span className="block font-medium">{a}</span>
-      <span className="block text-muted">{b}</span>
+      {/* While typing, the bar is one line: the second line steps aside (keyboard spec, rule 4f). */}
+      <span className="kb-hide block text-muted">{b}</span>
     </>
   );
   const amber = (t: ReactNode) => (
@@ -370,7 +371,7 @@ export function SetupBar({
     </>
   );
   return (
-    <div data-step-bar className="sticky bottom-[var(--day-bar,0px)] z-10 -mx-4 mt-auto border-t border-field-border bg-surface px-4 py-2.5 sm:-mx-6 sm:px-6 lg:mx-0 lg:rounded-lg lg:border print:hidden">
+    <div data-step-bar className="sticky bottom-[var(--pin-bottom,0px)] z-10 -mx-4 mt-auto border-t border-field-border bg-surface px-4 py-2.5 sm:-mx-6 sm:px-6 lg:mx-0 lg:rounded-lg lg:border print:hidden">
       <div className={`flex min-h-11 gap-3 ${wide ? "flex-col sm:flex-row sm:items-center" : "items-center"}`}>
         <div role="status" className="min-w-0 flex-1 text-sm leading-5">
           {words}
