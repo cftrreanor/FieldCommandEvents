@@ -236,7 +236,7 @@ export function DuplicateForm({
         )}
 
         {/* Phones: the button stays in reach under the long lists (a sticky bar, like the step pages). */}
-        <div className="space-y-3 border-t border-border pt-5 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-4 max-sm:bg-surface max-sm:px-4 max-sm:pb-4 max-sm:shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
+        <div className="space-y-3 border-t border-border pt-5 max-sm:sticky max-sm:bottom-[var(--pin-bottom,0px)] max-sm:z-10 max-sm:-mx-4 max-sm:bg-surface max-sm:px-4 max-sm:pb-4 max-sm:shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
           {problem?.kind === "missing" && (
             <p role="alert" className="text-sm font-semibold text-danger">
               {fieldProblem} in the box above.

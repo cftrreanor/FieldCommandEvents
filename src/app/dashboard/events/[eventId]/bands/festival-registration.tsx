@@ -300,7 +300,7 @@ export function FestivalRegistration({
       </div>
 
       {/* Pinned to the bottom of the screen: whether everything is saved, and the way on (the same bar as the other steps). */}
-      <div className="sticky bottom-[var(--day-bar,0px)] z-10 flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 rounded-b-lg border-t-2 border-border bg-surface px-4 py-3 shadow-[0_-6px_16px_rgb(0_0_0/0.10)] sm:px-6">
+      <div className="sticky bottom-[var(--pin-bottom,0px)] z-10 flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 rounded-b-lg border-t-2 border-border bg-surface px-4 py-3 shadow-[0_-6px_16px_rgb(0_0_0/0.10)] sm:px-6">
         <div className="min-w-[min(100%,9.5rem)] flex-1 text-sm" role="status">
           {failed ? (
             <p className="flex flex-wrap items-center gap-x-2 font-semibold text-danger">

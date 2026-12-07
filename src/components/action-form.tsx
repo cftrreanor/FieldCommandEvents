@@ -6,6 +6,7 @@ import { confirmDialog, confirmFromText, shareDialog } from "@/components/confir
 import type { ActionState } from "@/lib/action-state";
 import { toast } from "./toaster";
 import { FormMessage } from "./ui";
+import { enterMoves } from "@/components/enter-moves";
 
 /** Lets <SubmitButton> know a manually-submitted ActionForm is saving. */
 export const ActionPendingContext = createContext(false);
@@ -40,6 +41,7 @@ export function ActionForm({
   noToast = false,
   onError,
   id,
+  enterNext = false,
 }: {
   /** Lets a button outside the form (form={id}) submit it. */
   id?: string;
@@ -65,6 +67,9 @@ export function ActionForm({
   noToast?: boolean;
   /** Called with each error the server sends back (for a form that shows them somewhere of its own). */
   onError?: (error: string) => void;
+  /** A full step page: the keyboard's Enter moves through the boxes and the last closes the keyboard, never saving or
+   * leaving the page (keyboard spec, rule 4e). */
+  enterNext?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   // A problem found in the browser, shown instead of the last server answer.
@@ -115,6 +120,7 @@ export function ActionForm({
       className={className}
       noValidate={noValidate}
       action={formAction}
+      {...(enterNext ? enterMoves() : {})}
       onInput={onEdit ? (e) => onEdit(e.currentTarget) : undefined}
       onChange={onEdit ? (e) => onEdit(e.currentTarget) : undefined}
       onSubmit={async (e) => {

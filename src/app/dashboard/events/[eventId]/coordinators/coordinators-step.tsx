@@ -232,6 +232,9 @@ function CoordinatorDrawer({
       open
       title={`Coordinator for ${job.name}`}
       onClose={onClose}
+      // Send on the keyboard (Their email) saves, as Save Coordinator does (keyboard spec, rule 4e).
+      onEnter={() => void save()}
+      enterHint="send"
       foot={
         <DrawerFoot
           note={

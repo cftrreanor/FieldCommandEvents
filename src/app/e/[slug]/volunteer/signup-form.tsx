@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { startTransition, useActionState, useState, type ReactNode } from "react";
 import { ActionPendingContext } from "@/components/action-form";
 import { BotCheck } from "@/components/bot-check";
+import { enterMoves, pressMainButton } from "@/components/enter-moves";
 import { NumberInput } from "@/components/number-input";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge, Button, Card, Field, FormMessage, Input } from "@/components/ui";
@@ -34,6 +35,10 @@ const HISTORY_YEARS = 2;
  * How long details are kept, on the full form (everyone in the group). `anyMinor`: someone under 18 is in the group,
  * so the permission record, which is kept, is named as the exception.
  */
+// The keyboard's Go moves through the boxes, and the last presses the page's main button ("Review and confirm"),
+// never sending the form early from Full name (keyboard spec K9, lesson L22).
+const ENTER = enterMoves({ action: pressMainButton, hint: "go" });
+
 export function retentionLine(keepsHistory: boolean, anyMinor = false) {
   if (keepsHistory)
     return `Phone numbers are deleted ${PHONE_DAYS} days after the event. The organizer keeps adults' names, emails, and shift counts for ${HISTORY_YEARS} years, to thank and invite back volunteers.${
@@ -454,6 +459,7 @@ export function SignupForm({
       <>
       <form
         className="space-y-6"
+        {...ENTER}
         onSubmit={(e) => {
           e.preventDefault();
           if (me.minor && p.minor && needsAdult(p.age)) return setProblem(addedTooYoung(p.name));
@@ -1013,7 +1019,7 @@ function BookerStep({
   const firstFull = moreBelow && !waiting ? stations.flatMap((st) => st.shifts).find((sh) => spotsFor(sh.id) <= 0 && !mine.includes(sh.id))?.id : undefined;
 
   return (
-    <form onSubmit={onSubmit} className="space-y-8">
+    <form onSubmit={onSubmit} {...ENTER} className="space-y-8">
       {signing && onChangeSigning ? (
         <p className="flex flex-wrap items-center gap-x-3 text-sm">
           <span>

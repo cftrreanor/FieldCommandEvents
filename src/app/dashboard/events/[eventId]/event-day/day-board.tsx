@@ -189,7 +189,7 @@ export function DayBoard({
         </>
       )}
       {/* Pinned above the event-day bar while the list scrolls, so Undo is in reach after a tap far down. */}
-      <div className="sticky bottom-[var(--day-bar,0px)] z-20 pb-2">{bar}</div>
+      <div className="sticky bottom-[var(--pin-bottom,0px)] z-20 pb-2">{bar}</div>
     </div>
   );
 }

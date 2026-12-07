@@ -65,6 +65,8 @@ export function CopyEventLink({ events, limit }: { events: PastEvent[]; limit?: 
         open={open}
         title="Copy one of your events"
         onClose={() => setOpen(false)}
+        // Enter goes from New first day to the name, then copies (never submits the Details form behind it).
+        onEnter={copy}
         foot={
           <DrawerFoot
             note={
@@ -86,15 +88,7 @@ export function CopyEventLink({ events, limit }: { events: PastEvent[]; limit?: 
           </DrawerFoot>
         }
       >
-        <div
-          className="grid gap-4"
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && e.target instanceof HTMLInputElement && e.target.type !== "radio") {
-              e.preventDefault();
-              copy();
-            }
-          }}
-        >
+        <div className="grid gap-4">
           <p className="text-sm text-muted">
             Jobs, shifts, items to bring, and Coordinators are copied. Sign-ups aren&apos;t. Every shift moves to the new first day
           </p>

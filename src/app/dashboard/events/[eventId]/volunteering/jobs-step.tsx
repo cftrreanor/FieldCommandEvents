@@ -879,24 +879,22 @@ function JobTextDrawer({ open, onClose, event, job, run }: { open: boolean; onCl
     setProblem(null);
     onClose();
   };
+  const saveText = async () => {
+    if (!name.trim()) return setProblem("Add the job's name");
+    if (await run(() => saveJobText(event.id, job.id, name, duties))) onClose();
+  };
   return (
     <SetupDrawer
       open={open}
       title={`Change ${job.name}`}
       onClose={close}
+      onEnter={() => void saveText()}
       foot={
         <DrawerFoot note={problem && <p className="text-sm font-semibold text-danger">{problem}</p>}>
           <button type="button" onClick={close} className={OUTLINE}>
             Cancel
           </button>
-          <button
-            type="button"
-            onClick={async () => {
-              if (!name.trim()) return setProblem("Add the job's name");
-              if (await run(() => saveJobText(event.id, job.id, name, duties))) onClose();
-            }}
-            className={FILLED}
-          >
+          <button type="button" onClick={() => void saveText()} className={FILLED}>
             Save
           </button>
         </DrawerFoot>
@@ -907,7 +905,7 @@ function JobTextDrawer({ open, onClose, event, job, run }: { open: boolean; onCl
           <Input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} autoComplete="off" enterKeyHint="next" />
         </Field>
         <Field label="What will they do? (optional)">
-          <Input value={duties} onChange={(e) => setDuties(e.target.value)} autoComplete="off" enterKeyHint="done" />
+          <Input value={duties} onChange={(e) => setDuties(e.target.value)} autoComplete="off" enterKeyHint="go" />
         </Field>
       </div>
     </SetupDrawer>
@@ -1015,6 +1013,7 @@ function AddShiftsDrawer({
       open={open}
       title={`Add shifts to ${job.name}`}
       onClose={close}
+      onEnter={() => void add()}
       foot={
         <DrawerFoot
           note={
@@ -1454,6 +1453,15 @@ function AddJobFlow({
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
   const nameBox = useRef<HTMLInputElement>(null);
+  // Each screen's question: pinned while its boxes scroll, and focused on a new screen, so the keyboard goes down
+  // when the next screen starts with choices (keyboard spec, rules 4d and 4e).
+  const question = useRef<HTMLElement>(null);
+  const shownStep = useRef(step);
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    if (open) question.current?.focus();
+  }, [step, open]);
   const multiDay = event.days.length > 1;
   const isoDays = event.days.map((d) => d.iso);
   const set = (x: Partial<FlowAnswers>) => {
@@ -1676,24 +1684,17 @@ function AddJobFlow({
       title="Add a job"
       sub={step < 5 ? `${step} of 4` : "Check and save"}
       onClose={asking ? () => setAsking(false) : close}
+      onEnter={step < 5 && !asking ? nextStep : undefined}
       foot={foot}
       asking={asking ? ask : undefined}
     >
       {step === 1 && (
         <div className="grid gap-3">
-          <label htmlFor="flow-name" className="text-xl font-semibold">
+          <label ref={(el) => void (question.current = el)} data-question tabIndex={-1} htmlFor="flow-name" className="text-xl font-semibold">
             What&apos;s the job?
           </label>
-          <Input
-            id="flow-name"
-            ref={nameBox}
-            value={a.name}
-            maxLength={120}
-            onChange={(x) => set({ name: x.target.value })}
-            onKeyDown={(x) => x.key === "Enter" && (x.preventDefault(), nextStep())}
-            enterKeyHint="next"
-            autoComplete="off"
-          />
+          {/* Next on the keyboard goes to "What will they do?", on both phones (owner, 2026-12-07); its key goes on. */}
+          <Input id="flow-name" ref={nameBox} value={a.name} maxLength={120} onChange={(x) => set({ name: x.target.value })} enterKeyHint="next" autoComplete="off" />
           {kept && !flowStarted(a) && (
             <div className="rounded-lg border border-brand/40 bg-brand-soft px-3 py-2 text-sm">
               <p className="font-semibold [overflow-wrap:anywhere]">{kept.a.name.trim() || "A job"} isn&apos;t saved yet</p>
@@ -1731,13 +1732,15 @@ function AddJobFlow({
           )}
           <Ideas storageKey={IDEAS_KEY.jobs} lead="Some groups use:" items={JOB_IDEAS} chip={chip} />
           <Field label="What will they do? (optional)">
-            <Input value={a.duties} onChange={(x) => set({ duties: x.target.value })} enterKeyHint="next" autoComplete="off" />
+            <Input value={a.duties} onChange={(x) => set({ duties: x.target.value })} enterKeyHint="go" autoComplete="off" />
           </Field>
         </div>
       )}
       {step === 2 && (
         <div className="grid gap-4">
-          <h3 className="text-xl font-semibold">When do you need help?</h3>
+          <h3 ref={(el) => void (question.current = el)} data-question tabIndex={-1} className="text-xl font-semibold">
+            When do you need help?
+          </h3>
           {multiDay && <Segments label="Day" items={dayChoices(event.days)} value={a.day} onChange={(day) => set({ day })} />}
           <ChoiceRows
             name="when"
@@ -1778,7 +1781,9 @@ function AddJobFlow({
       )}
       {step === 3 && (
         <div className="grid gap-4">
-          <h3 className="text-xl font-semibold">How should we split it into shifts?</h3>
+          <h3 ref={(el) => void (question.current = el)} data-question tabIndex={-1} className="text-xl font-semibold">
+            How should we split it into shifts?
+          </h3>
           <ChoiceRows
             name="split"
             legend={whenWords}
@@ -1806,7 +1811,9 @@ function AddJobFlow({
       )}
       {step === 4 && (
         <div className="grid gap-4">
-          <h3 className="text-xl font-semibold">How many volunteers per shift?</h3>
+          <h3 ref={(el) => void (question.current = el)} data-question tabIndex={-1} className="text-xl font-semibold">
+            How many volunteers per shift?
+          </h3>
           <Stepper
             label="Volunteers per shift"
             noun="volunteers per shift"
@@ -1831,7 +1838,7 @@ function AddJobFlow({
       )}
       {step === 5 && (
         <div className="grid gap-4">
-          <p className="text-xl font-semibold [overflow-wrap:anywhere]">
+          <p ref={(el) => void (question.current = el)} tabIndex={-1} className="text-xl font-semibold outline-none [overflow-wrap:anywhere]">
             {a.name.trim()} · {plural(totals.shifts, "shift")} · {totals.spots} spots
           </p>
           <dl className="divide-y divide-border rounded-lg border border-border text-sm">

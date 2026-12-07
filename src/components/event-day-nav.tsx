@@ -144,8 +144,10 @@ export function DayBar({ day }: { day: DayActions }) {
         </nav>
       )}
 
-      {/* Phone and tablet: a tab bar along the bottom, on every page of the event (the layout leaves room for it). */}
+      {/* Phone and tablet: a tab bar along the bottom, on every page of the event (the layout leaves room for it). It
+          steps aside while the keyboard is up (data-day-tabs, globals.css; keyboard spec K10). */}
       <nav
+        data-day-tabs
         aria-label={day.title}
         className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-brand bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
       >

@@ -102,7 +102,7 @@ export function SetupFooter({
 }) {
   return (
     <div
-      className={`sticky bottom-[var(--day-bar,0px)] z-10 flex items-center gap-2 border-border bg-surface px-3 py-3 shadow-[0_-6px_16px_rgb(0_0_0/0.10)] sm:px-4 ${
+      className={`sticky bottom-[var(--pin-bottom,0px)] z-10 flex items-center gap-2 border-border bg-surface px-3 py-3 shadow-[0_-6px_16px_rgb(0_0_0/0.10)] sm:px-4 ${
         inCard ? "-mx-4 -mb-4 rounded-b-lg border-t-2 sm:-mx-6 sm:-mb-6 sm:px-6" : "mt-6 rounded-lg border-2"
       }`}
     >

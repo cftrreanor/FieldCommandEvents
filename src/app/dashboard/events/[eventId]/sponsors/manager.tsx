@@ -478,7 +478,7 @@ export function SponsorsManager({
         </dl>
       </Card>
 
-      <div className="sticky bottom-[var(--day-bar,0px)] z-10 flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border-t-2 border-border bg-surface px-4 py-3 text-sm shadow-[0_-6px_16px_rgb(0_0_0/0.10)] sm:px-6">
+      <div className="sticky bottom-[var(--pin-bottom,0px)] z-10 flex min-h-16 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border-t-2 border-border bg-surface px-4 py-3 text-sm shadow-[0_-6px_16px_rgb(0_0_0/0.10)] sm:px-6">
         <div className="min-w-[min(100%,9.5rem)] flex-1" role="status">
           {busy ? (
             <p className="text-muted">Saving…</p>

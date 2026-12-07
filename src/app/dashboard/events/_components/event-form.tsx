@@ -107,6 +107,7 @@ export function EventForm({
       onSuccess={autosave ? auto.saved : stickySave ? () => setDirty(false) : undefined}
       onError={autosave ? auto.failed : undefined}
       quiet={autosave}
+      enterNext
     >
       <input type="hidden" name="organizationId" value={organizationId} />
       {autosave && <input type="hidden" name="autosave" value="1" />}
@@ -263,7 +264,7 @@ export function EventForm({
         <AutosaveBar status={auto.status} retry={auto.retry} next={next} />
       ) : stickySave ? (
         // The same footer as a sign-up in Volunteer Setup.
-        <div className="sticky bottom-[var(--day-bar,0px)] z-10 -mx-4 -mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-b-lg border-t-2 border-border bg-surface px-4 py-3 shadow-[0_-6px_16px_rgb(0_0_0/0.10)] sm:-mx-6 sm:-mb-6 sm:px-6">
+        <div className="kb-one-line sticky bottom-[var(--pin-bottom,0px)] z-10 -mx-4 -mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-b-lg border-t-2 border-border bg-surface px-4 py-3 shadow-[0_-6px_16px_rgb(0_0_0/0.10)] sm:-mx-6 sm:-mb-6 sm:px-6">
           <p className="flex min-w-0 flex-1 items-center gap-2 text-sm" aria-live="polite">
             {dirty ? (
               <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-[#f5b301] ring-1 ring-warning/50" />

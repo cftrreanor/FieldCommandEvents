@@ -134,7 +134,9 @@ export function PickerPopover({
  */
 export function makeRoom(box: HTMLElement, need: number) {
   const r = box.getBoundingClientRect();
-  const h = window.innerHeight;
+  // The bottom of what people can see: above the on-screen keyboard (where the bars pinned to it sit).
+  const vv = window.visualViewport;
+  const h = vv ? vv.offsetTop + vv.height : window.innerHeight;
   const bars = [...document.querySelectorAll<HTMLElement>('[class*="bottom-"]')].filter((b) => {
     const pos = getComputedStyle(b).position;
     const br = b.getBoundingClientRect();

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { enterMoves } from "@/components/enter-moves";
 
 /**
  * The setup drawer (volunteer setup, R2: shared by every kind of event set up in steps). From the bottom of the
@@ -8,6 +9,12 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
  * as a window on top of it. Escape, the phone's Back, a tap outside, and Close all ask the page to close it
  * (`onClose`), which decides whether to close or to ask first. Focus stays inside while it's open (B11) and goes
  * back to the button that opened it.
+ *
+ * With the phone keyboard up (spec docs/design-specs/2026-12-07-keyboard.md) it sits right on the keyboard, foot and
+ * main button in view, up to the visible height less 12 px (`--kb` and `--vvh`, src/components/keyboard-inset.tsx; on
+ * Android the page itself shrinks). A multi-screen drawer's question pins to the top of the scrolling part
+ * (`data-question`, globals.css). The keyboard's Enter key moves through the boxes in order and the last does
+ * `onEnter`, the drawer's main action (src/components/enter-moves.ts).
  */
 export function SetupDrawer({
   open,
@@ -18,6 +25,8 @@ export function SetupDrawer({
   foot,
   asking,
   closeLabel = "Close",
+  onEnter,
+  enterHint,
 }: {
   open: boolean;
   title: string;
@@ -28,16 +37,23 @@ export function SetupDrawer({
   /** Closing with something not saved: asked in the drawer's own foot, in place of the usual foot. */
   asking?: ReactNode;
   closeLabel?: string;
+  /** The main action, done by Enter in the last box (the same check the button does). */
+  onEnter?: () => void;
+  /** The last box's key word: "go" (default) or "send". */
+  enterHint?: "go" | "send";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   const openRef = useRef(open);
+  // The latest main action: a time box's Enter does it a moment later, once the time it took is in.
+  const onEnterRef = useRef(onEnter);
   const id = useId();
   useEffect(() => {
     onCloseRef.current = onClose;
     openRef.current = open;
+    onEnterRef.current = onEnter;
   });
 
   // Open and close the dialog with `open`; focus the title first, and give focus back afterwards.
@@ -55,13 +71,6 @@ export function SetupDrawer({
       opener.current = null;
       if (back?.isConnected) back.focus();
     }
-    if (!open) return;
-    // The drawer fits what the keyboard leaves (visualViewport), with its main button in view.
-    const vv = window.visualViewport;
-    const fit = () => d.style.setProperty("--vvh", `${vv?.height ?? innerHeight}px`);
-    fit();
-    vv?.addEventListener("resize", fit);
-    return () => vv?.removeEventListener("resize", fit);
   }, [open]);
 
   // The phone's Back closes it: an entry in the history while it's open, taken back off when it closes another way.
@@ -129,7 +138,7 @@ export function SetupDrawer({
       }}
       onKeyDown={trap}
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      className="setup-drawer team-window mx-0 mt-auto mb-0 max-h-[calc(var(--vvh,100dvh)-0.75rem)] w-full max-w-none flex-col rounded-t-[24px] border border-field-border p-0 text-left text-foreground shadow-elevated open:flex min-[820px]:my-0 min-[820px]:mr-0 min-[820px]:ml-auto min-[820px]:h-[var(--vvh,100dvh)] min-[820px]:max-h-none min-[820px]:w-[28rem] min-[820px]:rounded-none min-[820px]:rounded-l-[24px]"
+      className="setup-drawer team-window mx-0 mt-auto mb-[var(--kb,0px)] max-h-[calc(var(--vvh,100dvh)-0.75rem)] w-full max-w-none flex-col rounded-t-[24px] border border-field-border p-0 text-left text-foreground shadow-elevated open:flex min-[820px]:my-0 min-[820px]:mr-0 min-[820px]:ml-auto min-[820px]:h-[var(--vvh,100dvh)] min-[820px]:max-h-none min-[820px]:w-[28rem] min-[820px]:rounded-none min-[820px]:rounded-l-[24px]"
     >
       <div className="px-5 pt-2 min-[820px]:pt-4">
         <div aria-hidden className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-field-border min-[820px]:hidden" />
@@ -149,7 +158,13 @@ export function SetupDrawer({
           </button>
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1 pb-5">{children}</div>
+      <div
+        // The ref is read only when Enter is pressed (a time box's a moment later), never during render.
+        // eslint-disable-next-line react-hooks/refs
+        {...enterMoves({ action: onEnter && (() => onEnterRef.current?.()), hint: enterHint })}
+        className="min-h-0 flex-1 scroll-pb-4 overflow-y-auto overscroll-contain px-5 pt-1 pb-5 [&:has([data-question])]:scroll-pt-14">
+        {children}
+      </div>
       {(foot || asking) && <div className="border-t border-border px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{asking ?? foot}</div>}
     </dialog>
   );
