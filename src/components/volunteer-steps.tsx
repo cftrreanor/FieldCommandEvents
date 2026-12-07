@@ -74,7 +74,7 @@ export function SetupSteps({
   // The strip under each step: copied steps have their own look (outlined in the brand color, tinted).
   const strip = (s: (typeof steps)[number], i: number) =>
     i === here
-      ? "h-2 bg-brand"
+      ? "h-2 bg-brand dark:bg-foreground"
       : done[i]
         ? "h-1.5 bg-success"
         : needsWork.includes(s)
@@ -201,7 +201,8 @@ export function SetupSteps({
           {steps.map((s, i) => (
             <li key={s.key} className="flex-1">
               {preview || i === here ? (
-                <span aria-current={i === here ? "step" : undefined} aria-label={`${s.label}: ${words(s, i)}`} className="flex min-h-11 items-center">
+                <span aria-current={i === here ? "step" : undefined} className="flex min-h-11 items-center">
+                  <span className="sr-only">{`${s.label}: ${words(s, i)}`}</span>
                   <span aria-hidden className={`block w-full rounded-sm ${strip(s, i)}`} />
                 </span>
               ) : (

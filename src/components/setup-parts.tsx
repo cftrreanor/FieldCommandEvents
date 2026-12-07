@@ -30,6 +30,7 @@ export function Stepper({
   hint,
   autoFocus,
   error,
+  srLabel = false,
 }: {
   label: string;
   value: number | null;
@@ -41,6 +42,8 @@ export function Stepper({
   hint?: ReactNode;
   autoFocus?: boolean;
   error?: string | null;
+  /** The label is for screen readers only (a list row whose name is beside it). */
+  srLabel?: boolean;
 }) {
   const id = useId();
   const atLow = value === null || value <= min;
@@ -50,7 +53,7 @@ export function Stepper({
   const off = "cursor-not-allowed border-field-border bg-background text-disabled";
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-semibold">
+      <label htmlFor={id} className={srLabel ? "sr-only" : "text-sm font-semibold"}>
         {label}
       </label>
       <div className="flex items-center gap-2">
@@ -258,7 +261,11 @@ export type BarStatus =
   | { kind: "todo"; line: string }
   | { kind: "unadded"; line: string; next: string }
   | { kind: "offline" }
-  | { kind: "failed"; retry?: () => void; message?: string };
+  | { kind: "failed"; retry?: () => void; message?: string }
+  /** Publish: ready ("Ready to publish", "You can publish now"). */
+  | { kind: "ready"; line: string }
+  /** Publish can't go yet: "◆ Not ready to publish yet" (warn) or "Can't publish yet", with a second line. */
+  | { kind: "held"; head: string; sub: string; warn?: boolean };
 
 /**
  * The short pinned bar of every setup step: whether it's saved on the left, one "Next: … →" on the right. Next is
@@ -320,6 +327,10 @@ export function SetupBar({
       two(amber(status.line), status.next)
     ) : status.kind === "offline" ? (
       two(amber("Offline"), "Your changes are on this page only. Keep it open and they save when you're back online")
+    ) : status.kind === "ready" ? (
+      <span className="font-medium">{status.line}</span>
+    ) : status.kind === "held" ? (
+      two(status.warn ? amber(status.head) : status.head, status.sub)
     ) : status.kind === "failed" ? (
       <span className="flex flex-wrap items-center gap-x-2 font-semibold text-danger">
         <span>

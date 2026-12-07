@@ -17,7 +17,7 @@ import { formatDate, utcToZonedDate } from "@/lib/time";
 // and start over. These actions add the stored files, the emails, and what each screen shows next.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const STEPS = ["details", "jobs", "registration", "volunteers", "rooms"] as const;
+const STEPS = ["details", "jobs", "registration", "volunteers", "rooms", "things", "coords"] as const;
 
 export type DuplicateState = ActionState & {
   eventId?: string;

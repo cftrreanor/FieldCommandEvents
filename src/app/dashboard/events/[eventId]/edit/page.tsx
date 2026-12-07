@@ -1,3 +1,4 @@
+import { volunteerLive } from "@/lib/volunteer-setup-data";
 import { loadNewDatePlaces } from "@/lib/duplicate-event";
 import { newDateSpotHref } from "@/lib/duplicate-words";
 import type { Metadata } from "next";
@@ -122,7 +123,8 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
   const detailsPlaces = stepOnly ? await loadNewDatePlaces(eventId, "details") : [];
   // A volunteer draft's Details step (round 2, 2026-12-06): the form that saves itself from a name and a date. A copy's
   // "[new date]" places on Details keep today's form, which shows each one.
-  if (stepOnly && event.event_type === "volunteer" && detailsPlaces.length === 0) {
+  // Not once people have signed up (live, though unpublished): then its changes save with Save, as Event settings do.
+  if (stepOnly && event.event_type === "volunteer" && detailsPlaces.length === 0 && (await volunteerLive(supabase, eventId)).signedUp === 0) {
     const [viewer, logo] = await Promise.all([requireUser(), loadBrand(event.organization_id)]);
     const { data: isAdmin } = await supabase.rpc("is_org_admin", { org: event.organization_id });
     return (

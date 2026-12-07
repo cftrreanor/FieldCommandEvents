@@ -10,6 +10,7 @@ import { isSponsorKind } from "@/lib/sponsors";
 import { loadEventSponsors } from "@/lib/sponsors-data";
 import { utcToZonedDate } from "@/lib/time";
 import { signupOpensLaterOn } from "@/lib/volunteer-signup";
+import { loadAccountPlan } from "@/lib/plan";
 
 /**
  * Everything the setup checklist ticks from, read fresh for one event.
@@ -69,15 +70,18 @@ export async function loadSetupFacts(eventId: string): Promise<SetupFacts | null
   // Why the account's plan won't let this publish (packages: what's included, one at a time), or null.
   // For "one at a time", the event that's already published, to link to.
   const planBlock = event.status === "published" ? null : await publishBlock(supabase, eventId, type, event.organization_id);
+  const volunteerExtra = type === "volunteer" ? await loadVolunteerExtra(supabase, eventId, event.organization_id) : null;
   return {
     eventId,
     eventType: type,
     published: event.status === "published",
     // A volunteer draft saves from a name and a date (2026-12-06); its times and place come before publishing.
-    detailsMissing: !event.window_start || !event.window_end ? "Add the times" : type === "volunteer" && !event.venue_address ? "Add the place" : null,
+    detailsMissing: detailsMissing(event, type),
     stations: jobs.length,
     shifts,
     readyJobs: jobs.filter((j) => j.showing && j.ready).length,
+    shiftJobs: jobs.filter((j) => !j.items).length,
+    readyShiftJobs: jobs.filter((j) => !j.items && j.showing && j.ready).length,
     emptyJobs: jobs.filter((j) => j.showing && !j.ready).map(({ id, name, items }) => ({ id, name, items })),
     checkInStops,
     directorInvites,
@@ -129,6 +133,7 @@ export async function loadSetupFacts(eventId: string): Promise<SetupFacts | null
       : null,
     conferencePlaceMissing: conferenceHere ? placeMissing(conference, event.venue_address, event.event_type) : null,
     planBlock,
+    volunteer: volunteerExtra,
     sponsors: sponsorData
       ? {
           on: sponsorData.enabled,
@@ -138,6 +143,25 @@ export async function loadSetupFacts(eventId: string): Promise<SetupFacts | null
         }
       : null,
   };
+}
+
+/** What Details still needs before publishing: the times, and a volunteer event's place ("Add the place and times"). */
+function detailsMissing(event: { window_start: string | null; window_end: string | null; venue_address: string | null }, type: string) {
+  const times = !event.window_start || !event.window_end;
+  const place = type === "volunteer" && !event.venue_address;
+  return times && place ? "Add the place and times" : times ? "Add the times" : place ? "Add the place" : null;
+}
+
+/** A volunteer event's optional steps: things to bring listed, jobs with a Coordinator, and whether the package has them. */
+async function loadVolunteerExtra(supabase: Awaited<ReturnType<typeof createClient>>, eventId: string, orgId: string): Promise<SetupFacts["volunteer"]> {
+  const [{ count: things }, { data: leads }, { data: invites }, plan] = await Promise.all([
+    supabase.from("station_items").select("id", { count: "exact", head: true }).eq("event_id", eventId),
+    supabase.from("station_leads").select("station_id").eq("event_id", eventId),
+    supabase.from("invitations").select("station_id, extra_station_ids").eq("event_id", eventId).eq("role", "section_lead").is("accepted_at", null).not("station_id", "is", null),
+    loadAccountPlan(supabase, orgId),
+  ]);
+  const jobs = new Set([...(leads ?? []).map((l) => l.station_id as string), ...(invites ?? []).flatMap((i) => [i.station_id as string, ...((i.extra_station_ids as string[]) ?? [])])]);
+  return { things: things ?? 0, coordinated: jobs.size, coordsOff: plan ? !plan.event_staff : false };
 }
 
 /**

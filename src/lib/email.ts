@@ -1,4 +1,5 @@
 import "server-only";
+import { linkifyHtml } from "@/lib/linkify";
 import nodemailer from "nodemailer";
 import { brand } from "@/lib/brand";
 import { isDemoEmail } from "@/lib/demo-email";
@@ -396,7 +397,9 @@ export function emailLayout({
   /** The inbox preview line; the first paragraph if not given. */
   preheader?: string;
 }) {
-  const p = (t: string) => `<p style="font-size:16px;line-height:24px;margin:0 0 16px">${escape(t)}</p>`;
+  // Paragraphs and row details can hold an organizer's words (a job's instructions): their https:// addresses are
+  // links, by the same rule as the sign-up page (B14); everything else is escaped. The text version keeps full addresses.
+  const p = (t: string) => `<p style="font-size:16px;line-height:24px;margin:0 0 16px">${linkifyHtml(t)}</p>`;
   const a = (l: { label: string; url: string }) => `<a href="${escape(l.url)}" style="color:#0b3558;font-weight:bold">${escape(l.label)}</a>`;
   const list = rows?.length
     ? `<table role="presentation" style="width:100%;border-collapse:collapse;margin:0 0 24px">${rows
@@ -405,7 +408,7 @@ export function emailLayout({
             `<tr><td style="padding:12px 0;border-top:1px solid #dfe3e8">${
               r.strong
                 ? `<div style="color:#4b5f72;font-size:14px;line-height:20px">${escape(r.title)}</div><div style="font-weight:bold;font-size:17px;line-height:24px">${escape(r.detail)}</div>`
-                : `<div style="font-weight:bold;font-size:15px">${escape(r.title)}</div><div style="color:${r.plain ? "#1a1a1a" : "#4b5f72"};font-size:${r.plain ? 15 : 14}px;line-height:${r.plain ? 22 : 20}px">${escape(r.detail).replace(/\n/g, "<br>")}</div>`
+                : `<div style="font-weight:bold;font-size:15px">${escape(r.title)}</div><div style="color:${r.plain ? "#1a1a1a" : "#4b5f72"};font-size:${r.plain ? 15 : 14}px;line-height:${r.plain ? 22 : 20}px">${linkifyHtml(r.detail).replace(/\n/g, "<br>")}</div>`
             }${
               r.links?.length
                 ? `<div style="font-size:14px;line-height:22px;margin-top:4px;color:#4b5f72">${r.linksLabel ? `${escape(r.linksLabel)} ` : ""}${r.links.map(a).join(" &nbsp;·&nbsp; ")}</div>`

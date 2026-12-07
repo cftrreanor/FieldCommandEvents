@@ -35,6 +35,9 @@ export type SetupFacts = {
   shifts: number;
   /** Volunteer jobs with a shift or a thing to bring (what publishing a volunteer event needs). */
   readyJobs?: number;
+  /** Volunteer events: jobs with shifts (not things-to-bring lists), and those volunteers can see with a shift. */
+  shiftJobs?: number;
+  readyShiftJobs?: number;
   /** Volunteer jobs with neither yet: volunteers won't see them on the sign-up page. */
   emptyJobs?: { id: string; name: string; items: boolean }[];
   /** Stations marked as check-in stops (band contests). */
@@ -94,6 +97,8 @@ export type SetupFacts = {
    * "one at a time", the event already published. Null when the plan allows it.
    */
   planBlock?: { reason: string; other: { id: string; name: string } | null } | null;
+  /** A volunteer event's optional steps (Things to bring, Coordinators). */
+  volunteer?: { things: number; coordinated: number; coordsOff: boolean } | null;
   /**
    * Band contests, festivals, and fairs on accounts with the Sponsors add-on (on: false with it off): how many
    * sponsors are kept, how many show, and the Presented by sponsor if it shows. For the optional Sponsors step and

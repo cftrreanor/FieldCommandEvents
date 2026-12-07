@@ -9,7 +9,8 @@ import { tellAccountHostDatesMoved } from "@/lib/dates-moved";
 import { createClient } from "@/lib/supabase/server";
 import { isValidTimezone, zonedToUtc } from "@/lib/time";
 import { loadCalendarEntries, sendShiftUpdates } from "@/lib/volunteer-emails";
-import { MAX_PASTED_JOBS } from "@/lib/volunteer-setup";
+import { MAX_PASTED_JOBS, toClock } from "@/lib/volunteer-setup";
+import { volunteerLive } from "@/lib/volunteer-setup-data";
 
 // Volunteer event setup, steps 1 and 2 (docs/design-specs/2026-12-06-volunteer-setup.md). Every action re-checks
 // who is signed in; the database (20270217000000_volunteer_setup_part1.sql and Row Level Security) decides the rest.
@@ -18,6 +19,7 @@ type Fail = { ok: false; error: string };
 const fail = (error: { code?: string; message: string } | string): Fail => ({ ok: false, error: typeof error === "string" ? error : friendlyDbError(error) });
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export type DetailsInput = {
@@ -40,13 +42,18 @@ export type DetailsInput = {
   venueLat: number | null;
   venueLng: number | null;
   description: string;
+  /** What this page last saved (or read): a save made over someone else's newer change is refused. Null before the first save. */
+  base: DetailsBase | null;
 };
+
+/** The parts of step 1 two people are most likely to change at once, as saved. */
+export type DetailsBase = { name: string; startsOn: string; endsOn: string; venueAddress: string | null };
 
 /**
  * Step 1 saves by itself once there's a name and a date (owner decision 13): the first save makes the draft (once
  * per request id), later ones update it. Times and the place can wait until publishing.
  */
-export async function saveVolunteerDetails(v: DetailsInput): Promise<{ ok: true; id: string } | Fail> {
+export async function saveVolunteerDetails(v: DetailsInput): Promise<{ ok: true; id: string; base: DetailsBase } | (Fail & { conflict?: true })> {
   await requireUser();
   const name = v.name.trim();
   if (!name || !DATE.test(v.startsOn)) return fail("Add a name and date to save.");
@@ -89,20 +96,30 @@ export async function saveVolunteerDetails(v: DetailsInput): Promise<{ ok: true;
     });
     if (error || !data) return fail(error ?? "Couldn't save. Your changes are still here.");
     revalidatePath("/dashboard");
-    return { ok: true, id: data as string };
+    return { ok: true, id: data as string, base: { name, startsOn: v.startsOn, endsOn, venueAddress: place.venue_address } };
   }
 
-  const { data: before } = await supabase.from("events").select("status, organization_id, ends_on").eq("id", v.eventId).maybeSingle();
+  const { data: before } = await supabase.from("events").select("status, organization_id, name, starts_on, ends_on, venue_address").eq("id", v.eventId).maybeSingle();
   if (!before) return fail("Only the event's host can change its details.");
-  // Saving by itself is for drafts: a live event's changes can email volunteers, so they wait for Save in Event settings.
-  if (before.status === "published") return fail("This event is live now. Reload the page to edit it.");
+  // Saving by itself is for drafts nobody has signed up for: a live event's changes can email volunteers, so they
+  // wait for Save in Event settings.
+  const live = await volunteerLive(supabase, v.eventId);
+  if (live.published || live.signedUp > 0) return fail("People can sign up for this event now. Reload the page to edit it.");
+  // Someone else saved these details since this page did: theirs stay, and this page says so.
+  if (
+    v.base &&
+    (before.name !== v.base.name || before.starts_on !== v.base.startsOn || before.ends_on !== v.base.endsOn || (before.venue_address ?? null) !== v.base.venueAddress)
+  )
+    return { ...fail("Someone else changed these details. Reload the page to see their changes, then try again."), conflict: true };
+  // Only while it's still a draft (publishing at the same moment wins).
   const details = await supabase
     .from("events")
     .update({ name, public_notes: description || null, ...place })
     .eq("id", v.eventId)
+    .eq("status", "draft")
     .select("id");
   if (details.error) return fail(details.error);
-  if (!details.data?.length) return fail("Only the event's host can change its details.");
+  if (!details.data?.length) return fail("This event is live now, or you can't change it. Reload the page to see it.");
   const { error } = await supabase.rpc("reschedule_event", {
     p_event_id: v.eventId,
     p_starts_on: v.startsOn,
@@ -112,51 +129,66 @@ export async function saveVolunteerDetails(v: DetailsInput): Promise<{ ok: true;
     p_timezone: v.timezone,
   });
   if (error) return fail(error);
-  if (endsOn > before.ends_on) await tellAccountHostDatesMoved(v.eventId, before.organization_id, before.ends_on, endsOn);
+  // Saving as they type: the Account Host hears once the last day stops changing, not at every step.
+  if (endsOn > before.ends_on) await tellAccountHostDatesMoved(v.eventId, before.organization_id, before.ends_on, endsOn, { settleSeconds: 30 });
   revalidatePath(`/dashboard/events/${v.eventId}`, "layout");
-  return { ok: true, id: v.eventId };
+  return { ok: true, id: v.eventId, base: { name, startsOn: v.startsOn, endsOn, venueAddress: place.venue_address } };
 }
 
 /** One shift to make: its day, and its start and end in minutes from that day's midnight (an end past 24:00 runs past midnight). */
 export type ShiftSpec = { day: string; start: number; end: number; people: number; description?: string | null };
 
+const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** One clock time on a day ("minutes" may run past midnight into the next day), as a real instant in the zone. */
+function at(day: string, minutes: number, timezone: string) {
+  return zonedToUtc(addDays(day, Math.floor(minutes / 1440)), toClock(((minutes % 1440) + 1440) % 1440), timezone);
+}
+
+/**
+ * Each shift's start and end from its day and clock times, in the event's time zone. Built from the clock time, not
+ * from midnight plus minutes, so a shift on a daylight-saving day still starts at the time on the clock.
+ */
 async function shiftRows(eventId: string, specs: ShiftSpec[]) {
   const supabase = await createClient();
   const { data: ev } = await supabase.from("events").select("timezone").eq("id", eventId).maybeSingle();
   if (!ev) return null;
-  return specs.map((s) => {
-    const midnight = zonedToUtc(s.day, "00:00", ev.timezone).getTime();
-    return {
-      starts_at: new Date(midnight + s.start * 60_000).toISOString(),
-      ends_at: new Date(midnight + s.end * 60_000).toISOString(),
-      max_capacity: s.people,
-      description: s.description ?? null,
-    };
-  });
+  return specs.map((s) => ({
+    starts_at: at(s.day, s.start, ev.timezone).toISOString(),
+    ends_at: at(s.day, s.end, ev.timezone).toISOString(),
+    max_capacity: s.people,
+    description: s.description ?? null,
+  }));
 }
 
 /** The guided Add a job flow's Save job: the job and its shifts together, or nothing (B4). */
-export async function addJobWithShifts(eventId: string, name: string, duties: string, shifts: ShiftSpec[]): Promise<{ ok: true; id: string } | Fail> {
+export async function addJobWithShifts(eventId: string, name: string, duties: string, shifts: ShiftSpec[], requestId: string): Promise<{ ok: true; id: string } | Fail> {
   await requireUser();
   if (!name.trim()) return fail("Add the job's name.");
   if (!shifts.length) return fail("Add a shift.");
   const rows = await shiftRows(eventId, shifts);
   if (!rows) return fail("Event not found.");
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("add_job_with_shifts", { p_event: eventId, p_name: name.trim(), p_instructions: duties.trim() || null, p_shifts: rows });
+  const { data, error } = await supabase.rpc("add_job_with_shifts", {
+    p_event: eventId,
+    p_name: name.trim(),
+    p_instructions: duties.trim() || null,
+    p_shifts: rows,
+    p_request_id: UUID.test(requestId) ? requestId : null,
+  });
   if (error || !data) return fail(error ?? "Couldn't save. Your changes are still here.");
   revalidatePath(`/dashboard/events/${eventId}`, "layout");
   return { ok: true, id: data as string };
 }
 
 /** Pasted names, or names typed and not added yet: each a job with no shifts, in order (B4). */
-export async function addJobs(eventId: string, names: string[]): Promise<{ ok: true; jobs: { id: string; name: string }[] } | Fail> {
+export async function addJobs(eventId: string, names: string[], requestId: string): Promise<{ ok: true; jobs: { id: string; name: string }[] } | Fail> {
   await requireUser();
   const clean = names.map((n) => n.trim()).filter(Boolean);
   if (!clean.length) return fail("Add a job name.");
   if (clean.length > MAX_PASTED_JOBS) return fail(`Add up to ${MAX_PASTED_JOBS} jobs at a time. This list has ${clean.length}.`);
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("add_jobs", { p_event: eventId, p_names: clean });
+  const { data, error } = await supabase.rpc("add_jobs", { p_event: eventId, p_names: clean, p_request_id: UUID.test(requestId) ? requestId : null });
   if (error) return fail(error);
   revalidatePath(`/dashboard/events/${eventId}`, "layout");
   return { ok: true, jobs: ((data ?? []) as { job_id: string; job_name: string }[]).map((r) => ({ id: r.job_id, name: r.job_name })) };
@@ -182,19 +214,19 @@ export async function undoAddedJobs(eventId: string, ids: string[]): Promise<{ o
 }
 
 /** Add shifts to one job or several (never replacing the ones there). */
-export async function addShifts(eventId: string, jobIds: string[], shifts: ShiftSpec[]): Promise<{ ok: true; added: number } | Fail> {
+export async function addShifts(eventId: string, jobIds: string[], shifts: ShiftSpec[], requestId: string): Promise<{ ok: true; added: number } | Fail> {
   await requireUser();
   if (!jobIds.length || !shifts.length) return fail("Add a shift.");
   const rows = await shiftRows(eventId, shifts);
   if (!rows) return fail("Event not found.");
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("add_shifts", { p_stations: jobIds, p_shifts: rows });
+  const { data, error } = await supabase.rpc("add_shifts", { p_stations: jobIds, p_shifts: rows, p_request_id: UUID.test(requestId) ? requestId : null });
   if (error) return fail(error);
   revalidatePath(`/dashboard/events/${eventId}`, "layout");
   return { ok: true, added: (data as number) ?? rows.length };
 }
 
-export type ShiftNow = { version: number; by: string; startsAt: string; endsAt: string; people: number; description: string | null; signedUp: number };
+export type ShiftNow = { version: number; by: string; mine: boolean; startsAt: string; endsAt: string; people: number; description: string | null; signedUp: number };
 
 /**
  * Edit shift's save, from the version the page read. Someone else saved first: nothing is saved, and the page gets
@@ -221,6 +253,9 @@ export async function saveShift(
   });
   if (error?.code === "40001") {
     const now = await shiftNow(input.id);
+    // The newer version is this person's own (a second tap, or a save that went through before a retry): saved.
+    if (now?.mine && now.people === input.people && Date.parse(now.startsAt) === Date.parse(row.starts_at) && Date.parse(now.endsAt) === Date.parse(row.ends_at))
+      return { ok: true, version: now.version };
     return now ? { ok: false, conflict: now } : fail("Someone else changed this shift first. Reload the page to see it.");
   }
   if (error) return fail(error);
@@ -235,10 +270,19 @@ async function shiftNow(id: string): Promise<ShiftNow | null> {
   const supabase = await createClient();
   const { data } = await supabase.rpc("shift_last_change", { p_shift: id });
   const r = (data as
-    | { version: number; changed_by_name: string; starts_at: string; ends_at: string; max_capacity: number; description: string | null; registered_count: number }[]
+    | {
+        version: number;
+        changed_by_name: string;
+        mine: boolean;
+        starts_at: string;
+        ends_at: string;
+        max_capacity: number;
+        description: string | null;
+        registered_count: number;
+      }[]
     | null)?.[0];
   return r
-    ? { version: r.version, by: r.changed_by_name, startsAt: r.starts_at, endsAt: r.ends_at, people: r.max_capacity, description: r.description, signedUp: r.registered_count }
+    ? { version: r.version, by: r.changed_by_name, mine: r.mine, startsAt: r.starts_at, endsAt: r.ends_at, people: r.max_capacity, description: r.description, signedUp: r.registered_count }
     : null;
 }
 

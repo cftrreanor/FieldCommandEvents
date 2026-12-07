@@ -256,6 +256,7 @@ export const notAddedLine = (n: number) => `${plural(n, "job")} not added`;
 
 export const IDEAS_KEY = { jobs: "fce.ideas.jobs", things: "fce.ideas.things" } as const;
 export const JOB_IDEAS = ["Setup crew", "Check-in table", "Greeters", "Parking", "Concessions", "Cleanup crew"];
+export const THING_IDEAS = ["Paper plates", "Napkins", "Ice (bag)", "Hand sanitizer", "Trash bags"];
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -276,4 +277,24 @@ export function rememberIdeas(store: Store | null | undefined, key: string, hidd
   } catch {
     // Private windows and blocked storage: ideas show closed next time.
   }
+}
+
+/** How many past names show before "Show all N" (consultant, built check 1). */
+export const PAST_SHOWN = 6;
+
+/**
+ * The organizer's past job or thing names to offer as chips: most recent first, without any already in this event,
+ * narrowed to those containing what's typed (once something is typed), and the first six unless all are asked for.
+ */
+export function pastChoices(past: string[], have: string[], typed: string, all: boolean): { shown: string[]; total: number } {
+  const taken = new Set(have.map((n) => n.trim().toLowerCase()));
+  const q = typed.trim().toLowerCase();
+  const left = [...new Map(past.map((n) => [n.trim().toLowerCase(), n.trim()])).values()].filter((n) => n && !taken.has(n.toLowerCase()));
+  const matching = q ? left.filter((n) => n.toLowerCase().includes(q)) : left;
+  return { shown: all ? matching : matching.slice(0, PAST_SHOWN), total: matching.length };
+}
+
+/** A half-made job kept in the browser: worth offering back only once something is typed or picked. */
+export function draftWorthKeeping(a: FlowAnswers) {
+  return flowStarted(a);
 }

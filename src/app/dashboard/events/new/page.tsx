@@ -121,7 +121,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
           day={day}
           limit={await volunteerLimit(supabase, org.id, viewer.id, null)}
           more={brand && <SetupLogo eventId={null} logo={brand.logo} color={brand.color} />}
-          copy={past.length > 0 ? <CopyEventLink events={past} /> : undefined}
+          copy={past.length > 0 ? <CopyEventLink events={past} limit={await volunteerLimit(supabase, org.id, viewer.id, null)} /> : undefined}
         >
           {changeKind}
         </VolunteerStepOne>
@@ -256,6 +256,7 @@ async function pastEvents(supabase: Awaited<ReturnType<typeof createClient>>, or
       date: formatDate(e.starts_on),
       dates: longRange(e.starts_on, e.ends_on),
       venue: e.venue_name,
-      summary: parts.length ? `Brings ${listAnd(parts)}` : "Brings its details",
+      // What the copy gets, in plain words (consultant, built check 1: "Brings its details" was vague).
+      summary: parts.length ? `Copies ${listAnd(parts)}` : "Copies its name, times, and place",
     }));
 }

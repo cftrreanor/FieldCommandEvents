@@ -1,14 +1,15 @@
 "use client";
 
+import { newRequestId } from "@/lib/request-id";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { DateField } from "@/components/date-field";
 import { TimeField } from "@/components/time-field";
 import { VenuePicker } from "@/components/venue-picker";
 import { Field, Input, Select, Textarea } from "@/components/ui";
 import { setPending, useLeaveGuard } from "@/components/pending-edits";
-import { OFF, SetupBar, useOnline, type BarStatus } from "@/components/setup-parts";
+import { FILLED, SetupBar, useOnline, type BarStatus } from "@/components/setup-parts";
 import { US_TIMEZONES } from "@/lib/time";
-import { saveVolunteerDetails, type DetailsInput } from "@/app/dashboard/volunteer-setup-actions";
+import { saveVolunteerDetails, type DetailsBase, type DetailsInput } from "@/app/dashboard/volunteer-setup-actions";
 
 export type DetailsValue = {
   name: string;
@@ -61,6 +62,8 @@ export function VolunteerDetails({
   const [moreOpen, setMoreOpen] = useState(Boolean(initial.description));
   const [nudge, setNudge] = useState(false);
   const [hasPlace, setHasPlace] = useState(Boolean(initial.venueAddress.trim()));
+  // "Needed before you publish" waits until the place box has been left empty (or a saved draft is reopened): L22.
+  const [placeLeft, setPlaceLeft] = useState(Boolean(savedId));
   const online = useOnline();
   const form = useRef<HTMLFormElement>(null);
   const requestId = useRef<string | null>(null);
@@ -68,6 +71,10 @@ export function VolunteerDetails({
   const busy = useRef(false);
   const again = useRef(false);
   const latest = useRef({ v, multi, id });
+  // What this page last saved: a save over someone else's newer change is refused (version check).
+  const base = useRef<DetailsBase | null>(
+    savedId ? { name: initial.name.trim(), startsOn: initial.startsOn, endsOn: initial.endsOn || initial.startsOn, venueAddress: initial.venueAddress.trim() || null } : null,
+  );
   useEffect(() => {
     latest.current = { v, multi, id };
   });
@@ -94,7 +101,7 @@ export function VolunteerDetails({
     busy.current = true;
     setStatus("saving");
     setPending(key, { kind: "saving" });
-    requestId.current ??= crypto.randomUUID();
+    requestId.current ??= newRequestId();
     // The place, as the place box has it now (search or typed).
     const fd = form.current ? new FormData(form.current) : null;
     const str = (k: string) => String(fd?.get(k) ?? "");
@@ -103,6 +110,7 @@ export function VolunteerDetails({
       eventId: current,
       organizationId,
       requestId: requestId.current,
+      base: base.current,
       ...now,
       endsOn: many && now.endsOn ? now.endsOn : now.startsOn,
       venueName: str("venueName"),
@@ -119,6 +127,7 @@ export function VolunteerDetails({
     }
     busy.current = false;
     if (r.ok) {
+      base.current = r.base;
       if (!current) {
         setId(r.id);
         latest.current.id = r.id;
@@ -198,7 +207,7 @@ export function VolunteerDetails({
   const barStatus: BarStatus = !online
     ? { kind: "offline" }
     : status === "failed"
-      ? { kind: "failed", retry: () => void save(), message: error && !error.startsWith("Couldn't save") ? `Not saved. ${error}` : undefined }
+      ? { kind: "failed", retry: () => void save(), message: error && !error.startsWith("Couldn't save") ? `Couldn't save. ${error}` : undefined }
       : status === "saving" || status === "waiting"
         ? ready(v)
           ? { kind: "saving" }
@@ -260,8 +269,8 @@ export function VolunteerDetails({
           />
           Runs more than one day
         </label>
-        {copy && !id && !v.name && copy}
         {limit && <div className="rounded-lg border border-brand/40 bg-brand-soft px-4 py-3 text-sm leading-6 sm:col-span-2">{limit}</div>}
+        {copy && !id && !v.name && copy}
         <div className="grid grid-cols-2 gap-3 sm:col-span-2 sm:max-w-[calc(50%-0.5rem)]">
           <Field label="Start time">
             <TimeField name="startTime" value={v.startTime} onChange={(e) => set("startTime", e.target.value)} />
@@ -271,7 +280,13 @@ export function VolunteerDetails({
           </Field>
         </div>
         {multi && <p className="-mt-2 text-sm text-muted sm:col-span-2">The same hours each day. Shifts can differ</p>}
-        <div ref={placeBox} className="sm:col-span-2">
+        <div
+          ref={placeBox}
+          className="sm:col-span-2"
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPlaceLeft(true);
+          }}
+        >
           {placesOn ? (
             <VenuePicker
               searchEnabled
@@ -283,10 +298,10 @@ export function VolunteerDetails({
             />
           ) : (
             <Field label="Place">
-              <Input name="venueAddress" defaultValue={initial.venueAddress} placeholder="School name or address" maxLength={300} enterKeyHint="done" autoComplete="off" className={id && !hasPlace ? "border-warning!" : ""} />
+              <Input name="venueAddress" defaultValue={initial.venueAddress} placeholder="School name or address" maxLength={300} enterKeyHint="done" autoComplete="off" className={id && !hasPlace && placeLeft ? "border-warning!" : ""} />
             </Field>
           )}
-          {id && !hasPlace && (
+          {id && !hasPlace && placeLeft && (
             <p className="mt-1.5 text-sm font-medium text-warning">
               <span aria-hidden>◆ </span>Needed before you publish
             </p>
@@ -349,7 +364,15 @@ export function VolunteerDetails({
         next={id ? { href: `/dashboard/events/${id}/volunteering`, label: "Jobs and shifts" } : undefined}
         action={
           id ? undefined : (
-            <button type="button" aria-disabled onClick={() => setNudge(true)} className={`${OFF} shrink-0`}>
+            // Filled, like every step's Next: before the name and date are in, it says which is missing.
+            <button
+              type="button"
+              onClick={() => {
+                setNudge(true);
+                form.current?.querySelector<HTMLInputElement>(!v.name.trim() ? "input[name=name]" : "input[name=startsOn], [data-date-field] input")?.focus();
+              }}
+              className={`${FILLED} shrink-0`}
+            >
               Next: Jobs and shifts&nbsp;<span aria-hidden>→</span>
             </button>
           )

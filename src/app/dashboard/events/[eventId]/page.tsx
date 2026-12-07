@@ -1,3 +1,4 @@
+import { VolunteerPublishStep, VolunteerPublished } from "./volunteer-publish";
 import { AddedJobsNote } from "./added-jobs-note";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -131,6 +132,15 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   const access = await getEventAccess(eventId);
   // Only the event's hosts and team: anyone else (even signed in) goes back to their own dashboard.
   if (!access.isHost && !(await supabase.rpc("is_event_staff", { ev: eventId })).data) redirect("/dashboard");
+  // A volunteer event (round 2, 2026-12-06): its draft's Publish step, and the moment right after publishing.
+  if (event.event_type === "volunteer" && access.isHost) {
+    const ev = event;
+    if (event.status !== "published") return <VolunteerPublishStep supabase={supabase} event={ev} viewerId={user.id} />;
+    if (justPublished && query.copy !== "1") {
+      const emailed = typeof query.emailed === "string" ? query.emailed.split("|").map((n) => n.trim()).filter(Boolean).slice(0, 20) : [];
+      return <VolunteerPublished supabase={supabase} event={ev} emailed={emailed} />;
+    }
+  }
   const [
     { data: stationData },
     { data: shifts },

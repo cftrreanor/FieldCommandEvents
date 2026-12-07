@@ -1,5 +1,6 @@
 "use client";
 
+import { Linkified } from "@/components/linkified";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { startTransition, useActionState, useState, type ReactNode } from "react";
@@ -77,6 +78,8 @@ export type PublicItem = {
   name: string;
   left: number;
   needed: number;
+  /** The organizer's note for volunteers ("Drop off at the front office by 4 PM"), links tappable. */
+  note?: string | null;
   /** "Sam (Brownies)", first names only. */
   coming: string[];
 };
@@ -1047,7 +1050,11 @@ function BookerStep({
               )}
             </h3>
             {st.location && <p className="text-sm text-muted">{st.location}</p>}
-            {st.instructions && <p className="mt-2 text-sm leading-6 text-muted">{st.instructions}</p>}
+            {st.instructions && (
+              <p className="mt-2 text-sm leading-6 text-muted">
+                <Linkified text={st.instructions} />
+              </p>
+            )}
             {st.items.length > 0 && (
               <ul className="mt-3 space-y-2">
                 {st.items.map((it) => {
@@ -1073,6 +1080,11 @@ function BookerStep({
                         <span className="min-w-0 flex-1 font-medium">{it.name}</span>
                         <span className="shrink-0 text-sm font-medium">{it.left <= 0 ? "Covered" : `${it.left} of ${it.needed} still needed`}</span>
                       </label>
+                      )}
+                      {it.note && (
+                        <p className="pl-8 text-sm leading-6 text-muted">
+                          <Linkified text={it.note} />
+                        </p>
                       )}
                       {isPicked && (
                         <Input

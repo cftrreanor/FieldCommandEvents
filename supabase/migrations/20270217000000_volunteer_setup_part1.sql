@@ -6,10 +6,12 @@
 --       venue_address may be empty while it's a draft), and publishing says which is missing. Step 1 makes the
 --       draft once, from one call with a request id (a double tap makes one event), with a stand-in link
 --       ("draft-…"); the public link is made from the name when it's published.
---   B2  Shift versions: shifts.version, changed_at, and changed_by, kept by a trigger (sign-ups don't count).
+--   B2  Shift versions: shifts.version, kept by a trigger (sign-ups don't count), and who changed it and when in
+--       shift_changes, which only the event's volunteer managers read.
 --       save_shift() refuses a save made from an older version; shift_last_change() says who changed it and how.
 --   B3  add_shifts(): adds shifts to one or more jobs without replacing any. 1–500 spots on a shift, everywhere.
 --   B4  add_jobs(): up to 50 jobs from a pasted list. add_job_with_shifts(): a job and its shifts, all or nothing.
+--       Each add takes a request id (setup_requests), so a retry or a second tap adds nothing twice.
 --   B5  reorder_stations(): the whole job order in one call, for the event's volunteer managers only.
 
 -- ---------------------------------------------------------------------------------------------------------------
@@ -19,23 +21,56 @@ alter table public.events alter column window_start drop not null;
 alter table public.events alter column window_end drop not null;
 alter table public.events alter column venue_address drop not null;
 
--- The id step 1 sends with its first save, so a second tap (or a retried save) finds the same draft.
--- Which draft each first save made, so a double tap makes one event. Its own table: anon reads every events
--- column of a published event, so nothing about who made it or how goes on events.
-create table if not exists public.event_create_requests (
+-- Which save made what, by request id, so a double tap or a retried save never makes a second draft, job, or set
+-- of shifts: step 1's first save (event_id), and Jobs and shifts' adds (result). Its own table: anon reads every
+-- events column of a published event, so nothing about who made it or how goes on events.
+create table if not exists public.setup_requests (
   created_by uuid not null default auth.uid() references public.profiles (id) on delete cascade,
   request_id uuid not null,
   event_id   uuid references public.events (id) on delete cascade,
+  result     jsonb,
   created_at timestamptz not null default now(),
   primary key (created_by, request_id)
 );
-alter table public.event_create_requests enable row level security;
-drop policy if exists event_create_requests_own on public.event_create_requests;
-create policy event_create_requests_own on public.event_create_requests
+alter table public.setup_requests enable row level security;
+drop policy if exists setup_requests_own on public.setup_requests;
+create policy setup_requests_own on public.setup_requests
   for all to authenticated using (created_by = auth.uid()) with check (created_by = auth.uid());
-revoke all on public.event_create_requests from public, anon, authenticated;
-grant select, insert, update on public.event_create_requests to authenticated;
-grant all on public.event_create_requests to service_role;
+revoke all on public.setup_requests from public, anon, authenticated;
+grant select, insert, update on public.setup_requests to authenticated;
+grant all on public.setup_requests to service_role;
+
+-- Claims a request id for this person. Null: it's new, go ahead (and record the result with setup_request_done).
+-- Otherwise the result the first call recorded. A second call while the first is still running waits for it here.
+create or replace function public.setup_request_claim(p_request_id uuid)
+returns jsonb
+language plpgsql security invoker set search_path = public
+as $$
+declare
+  v jsonb;
+begin
+  if p_request_id is null then
+    return null;
+  end if;
+  insert into setup_requests (created_by, request_id) values (auth.uid(), p_request_id) on conflict do nothing;
+  if found then
+    return null;
+  end if;
+  select coalesce(result, to_jsonb(event_id), 'null'::jsonb) into v from setup_requests where created_by = auth.uid() and request_id = p_request_id;
+  return coalesce(v, 'null'::jsonb);
+end;
+$$;
+revoke execute on function public.setup_request_claim(uuid) from public, anon;
+grant execute on function public.setup_request_claim(uuid) to authenticated;
+
+create or replace function public.setup_request_done(p_request_id uuid, p_result jsonb)
+returns void
+language sql security invoker set search_path = public
+as $$
+  update setup_requests set result = p_result where created_by = auth.uid() and request_id = p_request_id;
+$$;
+revoke execute on function public.setup_request_done(uuid, jsonb) from public, anon;
+grant execute on function public.setup_request_done(uuid, jsonb) to authenticated;
 
 -- Only a draft may be without its times or place.
 do $$ begin
@@ -156,10 +191,10 @@ begin
     raise exception 'Add a name and date to save.' using errcode = 'P0001';
   end if;
   -- The second tap waits here for the first one's row, then finds its event.
-  insert into event_create_requests (created_by, request_id) values (auth.uid(), p_request_id)
+  insert into setup_requests (created_by, request_id) values (auth.uid(), p_request_id)
   on conflict do nothing;
   if not found then
-    select event_id into v_id from event_create_requests where created_by = auth.uid() and request_id = p_request_id;
+    select event_id into v_id from setup_requests where created_by = auth.uid() and request_id = p_request_id;
     if v_id is not null then
       return v_id;
     end if;
@@ -171,7 +206,7 @@ begin
           nullif(btrim(p_venue_name), ''), nullif(btrim(p_venue_address), ''), p_venue_place_id, p_venue_lat, p_venue_lng,
           nullif(btrim(p_public_notes), ''), auth.uid())
   returning id into v_id;
-  update event_create_requests set event_id = v_id where created_by = auth.uid() and request_id = p_request_id;
+  update setup_requests set event_id = v_id where created_by = auth.uid() and request_id = p_request_id;
   return v_id;
 end;
 $$;
@@ -181,13 +216,27 @@ grant execute on function public.create_volunteer_draft(uuid, uuid, text, date, 
 -- ---------------------------------------------------------------------------------------------------------------
 -- B2. Shift versions
 -- ---------------------------------------------------------------------------------------------------------------
--- No column grants: only the trigger below writes these, never the app.
+-- The version is on the shift (no column grant: only the trigger below writes it). Who changed it and when are in
+-- their own table that only the event's volunteer managers read: anon reads every shifts column of a published
+-- event, and a name is nobody else's business.
 alter table public.shifts add column if not exists version int not null default 1;
-alter table public.shifts add column if not exists changed_at timestamptz not null default now();
-alter table public.shifts add column if not exists changed_by uuid references public.profiles (id) on delete set null;
+create table if not exists public.shift_changes (
+  shift_id   uuid primary key references public.shifts (id) on delete cascade,
+  event_id   uuid not null references public.events (id) on delete cascade,
+  changed_at timestamptz not null default now(),
+  changed_by uuid references public.profiles (id) on delete set null
+);
+create index if not exists shift_changes_event_id_idx on public.shift_changes (event_id);
+alter table public.shift_changes enable row level security;
+drop policy if exists shift_changes_managers_read on public.shift_changes;
+create policy shift_changes_managers_read on public.shift_changes
+  for select to authenticated using (public.can_manage_volunteers(event_id));
+revoke all on public.shift_changes from public, anon, authenticated;
+grant select on public.shift_changes to authenticated;
+grant all on public.shift_changes to service_role;
 
--- A change to a shift's time, spots, name, or duties is a new version, by whoever made it. Sign-ups
--- (registered_count) and anything else leave the version as it was, and nobody can set these by hand.
+-- A change to a shift's time, spots, name, or duties is a new version. Sign-ups (registered_count) and anything
+-- else leave the version as it was, and nobody can set it by hand.
 create or replace function public.shifts_track_changes()
 returns trigger
 language plpgsql
@@ -195,17 +244,11 @@ as $$
 begin
   if tg_op = 'INSERT' then
     new.version := 1;
-    new.changed_at := now();
-    new.changed_by := auth.uid();
   elsif (new.starts_at, new.ends_at, new.max_capacity, new.title, coalesce(new.description, ''))
         is distinct from (old.starts_at, old.ends_at, old.max_capacity, old.title, coalesce(old.description, '')) then
     new.version := old.version + 1;
-    new.changed_at := now();
-    new.changed_by := auth.uid();
   else
     new.version := old.version;
-    new.changed_at := old.changed_at;
-    new.changed_by := old.changed_by;
   end if;
   return new;
 end;
@@ -216,10 +259,37 @@ create trigger shifts_track_changes
   before insert or update on public.shifts
   for each row execute function public.shifts_track_changes();
 
+-- Who made each new version, and when (runs as the owner: nobody writes shift_changes directly).
+create or replace function public.shifts_record_change()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' or new.version is distinct from old.version then
+    insert into shift_changes (shift_id, event_id, changed_at, changed_by)
+    values (new.id, new.event_id, now(), auth.uid())
+    on conflict (shift_id) do update set event_id = excluded.event_id, changed_at = excluded.changed_at, changed_by = excluded.changed_by;
+  end if;
+  return null;
+end;
+$$;
+revoke execute on function public.shifts_record_change() from public, anon, authenticated;
+drop trigger if exists shifts_record_change on public.shifts;
+create trigger shifts_record_change
+  after insert or update on public.shifts
+  for each row execute function public.shifts_record_change();
+
 -- One limit for spots on a shift, everywhere: 1 to 500.
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'shifts_spots_at_most_500' and conrelid = 'public.shifts'::regclass) then
     alter table public.shifts add constraint shifts_spots_at_most_500 check (max_capacity <= 500) not valid;
+  end if;
+  -- Checked against every shift already there too. A shift over 500 (none are expected) keeps the check for new
+  -- saves only, and says so, rather than changing anyone's shift.
+  if exists (select 1 from public.shifts where max_capacity > 500) then
+    raise notice 'Some shifts have more than 500 spots: the 500 limit applies to new saves only.';
+  else
+    alter table public.shifts validate constraint shifts_spots_at_most_500;
   end if;
 end $$;
 
@@ -250,6 +320,9 @@ begin
    where id = p_shift and version = p_version
   returning version into v_new;
   if v_new is null then
+    if not exists (select 1 from shifts sh where sh.id = p_shift and public.can_manage_volunteers(sh.event_id)) then
+      raise exception 'You don''t have permission to do that.' using errcode = '42501';
+    end if;
     if exists (select 1 from shifts where id = p_shift) then
       raise exception 'Someone else changed this shift first.' using errcode = '40001';
     end if;
@@ -261,16 +334,19 @@ $$;
 revoke execute on function public.save_shift(uuid, int, timestamptz, timestamptz, int, text) from public, anon;
 grant execute on function public.save_shift(uuid, int, timestamptz, timestamptz, int, text) to authenticated;
 
--- A shift as it is now, with who last changed it (by name), for the event's volunteer managers only.
+-- A shift as it is now, with who last changed it (by name, and whether it was you: a second tap of Save shift
+-- counts as saved), for the event's volunteer managers only.
+drop function if exists public.shift_last_change(uuid);
 create or replace function public.shift_last_change(p_shift uuid)
-returns table (version int, changed_at timestamptz, changed_by_name text, starts_at timestamptz, ends_at timestamptz,
+returns table (version int, changed_at timestamptz, changed_by_name text, mine boolean, starts_at timestamptz, ends_at timestamptz,
                max_capacity int, description text, registered_count int)
 language sql stable security definer set search_path = public
 as $$
-  select sh.version, sh.changed_at, coalesce(nullif(btrim(p.full_name), ''), 'Someone on your team'),
+  select sh.version, c.changed_at, coalesce(nullif(btrim(p.full_name), ''), 'Someone on your team'), coalesce(c.changed_by = auth.uid(), false),
          sh.starts_at, sh.ends_at, sh.max_capacity, sh.description, sh.registered_count
     from shifts sh
-    left join profiles p on p.id = sh.changed_by
+    left join shift_changes c on c.shift_id = sh.id
+    left join profiles p on p.id = c.changed_by
    where sh.id = p_shift and auth.uid() is not null and public.can_manage_volunteers(sh.event_id);
 $$;
 revoke execute on function public.shift_last_change(uuid) from public, anon;
@@ -281,8 +357,11 @@ grant execute on function public.shift_last_change(uuid) to authenticated;
 -- ---------------------------------------------------------------------------------------------------------------
 -- p_shifts: [{"starts_at": "...", "ends_at": "...", "max_capacity": 2, "title": null, "description": null}, …].
 -- Each shift goes onto every job in p_stations ("Use these shifts for other jobs too"); all the jobs must be one
--- event's. A shift may run past midnight (it has its own start and end). Runs as the caller; returns how many.
-create or replace function public.add_shifts(p_stations uuid[], p_shifts jsonb)
+-- event's. A shift may run past midnight (it has its own start and end). Up to 200 shifts in all (shifts × jobs).
+-- With a request id, a retry (or a second tap) adds nothing more and returns the first call's count. Runs as the
+-- caller; returns how many.
+drop function if exists public.add_shifts(uuid[], jsonb);
+create or replace function public.add_shifts(p_stations uuid[], p_shifts jsonb, p_request_id uuid default null)
 returns int
 language plpgsql security invoker set search_path = public
 as $$
@@ -297,14 +376,19 @@ declare
   v_end timestamptz;
   v_cap int;
   v_hour int;
+  v_done jsonb;
   n int := 0;
 begin
   v_jobs := (select count(distinct x) from unnest(coalesce(p_stations, '{}'::uuid[])) x);
   if v_jobs = 0 or jsonb_typeof(p_shifts) is distinct from 'array' or jsonb_array_length(p_shifts) = 0 then
     raise exception 'Add at least one shift.' using errcode = 'P0001';
   end if;
-  if jsonb_array_length(p_shifts) > 200 then
-    raise exception 'Add up to 200 shifts at a time.' using errcode = 'P0001';
+  if jsonb_array_length(p_shifts) * v_jobs > 200 then
+    raise exception 'Add up to 200 shifts at a time. That''s %.', jsonb_array_length(p_shifts) * v_jobs using errcode = 'P0001';
+  end if;
+  v_done := public.setup_request_claim(p_request_id);
+  if v_done is not null then
+    return coalesce((v_done ->> 'added')::int, 0);
   end if;
   select count(*), min(event_id::text)::uuid into v_seen, v_event from stations where id = any(p_stations);
   if v_seen <> v_jobs then
@@ -336,23 +420,27 @@ begin
       n := n + 1;
     end loop;
   end loop;
+  perform public.setup_request_done(p_request_id, jsonb_build_object('added', n));
   return n;
 end;
 $$;
-revoke execute on function public.add_shifts(uuid[], jsonb) from public, anon;
-grant execute on function public.add_shifts(uuid[], jsonb) to authenticated;
+revoke execute on function public.add_shifts(uuid[], jsonb, uuid) from public, anon;
+grant execute on function public.add_shifts(uuid[], jsonb, uuid) to authenticated;
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- B4. Several jobs at once, and one job with its shifts
 -- ---------------------------------------------------------------------------------------------------------------
 -- A pasted list: each line trimmed, blank lines dropped, up to 50 jobs, added at the end of the list in order.
-create or replace function public.add_jobs(p_event uuid, p_names text[])
+-- With a request id, a retry returns the jobs the first call added (and adds none).
+drop function if exists public.add_jobs(uuid, text[]);
+create or replace function public.add_jobs(p_event uuid, p_names text[], p_request_id uuid default null)
 returns table (job_id uuid, job_name text)
 language plpgsql security invoker set search_path = public
 as $$
 declare
   clean text[];
   base int;
+  v_done jsonb;
 begin
   select coalesce(array_agg(t order by ord), '{}') into clean
     from (select btrim(x) as t, ord from unnest(coalesce(p_names, '{}'::text[])) with ordinality u(x, ord)) z
@@ -369,28 +457,36 @@ begin
   if not public.can_manage_volunteers(p_event) then
     raise exception 'You don''t have permission to do that.' using errcode = '42501';
   end if;
+  v_done := public.setup_request_claim(p_request_id);
+  if v_done is not null then
+    return query select (x ->> 'id')::uuid, x ->> 'name' from jsonb_array_elements(coalesce(v_done -> 'jobs', '[]'::jsonb)) x;
+    return;
+  end if;
   select coalesce(max(sort_order), -1) into base from stations where event_id = p_event;
-  return query
-    with ins as (
-      insert into stations (event_id, name, sort_order)
-      select p_event, n, base + ord::int from unnest(clean) with ordinality u(n, ord)
-      returning id, name, sort_order
-    )
-    select ins.id, ins.name from ins order by ins.sort_order;
+  with ins as (
+    insert into stations (event_id, name, sort_order)
+    select p_event, n, base + ord::int from unnest(clean) with ordinality u(n, ord)
+    returning id, name, sort_order
+  )
+  select jsonb_agg(jsonb_build_object('id', ins.id, 'name', ins.name) order by ins.sort_order) into v_done from ins;
+  perform public.setup_request_done(p_request_id, jsonb_build_object('jobs', v_done));
+  return query select (x ->> 'id')::uuid, x ->> 'name' from jsonb_array_elements(coalesce(v_done, '[]'::jsonb)) x;
 end;
 $$;
-revoke execute on function public.add_jobs(uuid, text[]) from public, anon;
-grant execute on function public.add_jobs(uuid, text[]) to authenticated;
+revoke execute on function public.add_jobs(uuid, text[], uuid) from public, anon;
+grant execute on function public.add_jobs(uuid, text[], uuid) to authenticated;
 
 -- The Add a job flow's Save job: the job (with what volunteers will do, as its instructions) and its shifts, in one
--- call. If anything is refused, neither is saved.
-create or replace function public.add_job_with_shifts(p_event uuid, p_name text, p_instructions text, p_shifts jsonb)
+-- call. If anything is refused, neither is saved. With a request id, a retry returns the job the first call made.
+drop function if exists public.add_job_with_shifts(uuid, text, text, jsonb);
+create or replace function public.add_job_with_shifts(p_event uuid, p_name text, p_instructions text, p_shifts jsonb, p_request_id uuid default null)
 returns uuid
 language plpgsql security invoker set search_path = public
 as $$
 declare
   v_id uuid;
   base int;
+  v_done jsonb;
 begin
   if coalesce(btrim(p_name), '') = '' then
     raise exception 'Add the job''s name.' using errcode = 'P0001';
@@ -401,16 +497,21 @@ begin
   if not public.can_manage_volunteers(p_event) then
     raise exception 'You don''t have permission to do that.' using errcode = '42501';
   end if;
+  v_done := public.setup_request_claim(p_request_id);
+  if v_done is not null then
+    return (v_done ->> 'job')::uuid;
+  end if;
   select coalesce(max(sort_order), -1) + 1 into base from stations where event_id = p_event;
   insert into stations (event_id, name, instructions, sort_order)
   values (p_event, btrim(p_name), nullif(btrim(left(coalesce(p_instructions, ''), 2000)), ''), base)
   returning id into v_id;
   perform public.add_shifts(array[v_id], p_shifts);
+  perform public.setup_request_done(p_request_id, jsonb_build_object('job', v_id));
   return v_id;
 end;
 $$;
-revoke execute on function public.add_job_with_shifts(uuid, text, text, jsonb) from public, anon;
-grant execute on function public.add_job_with_shifts(uuid, text, text, jsonb) to authenticated;
+revoke execute on function public.add_job_with_shifts(uuid, text, text, jsonb, uuid) from public, anon;
+grant execute on function public.add_job_with_shifts(uuid, text, text, jsonb, uuid) to authenticated;
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- B5. The job order, in one call

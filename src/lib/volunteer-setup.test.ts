@@ -8,6 +8,7 @@ import {
   dayChoices,
   daysFor,
   emptyAnswers,
+  pastChoices,
   flowPieces,
   flowProblem,
   flowStarted,
@@ -177,4 +178,15 @@ test("hidden ideas: remembered per device, and a store that throws still shows N
   assert.equal(ideasHidden(throwing, "k"), false);
   assert.doesNotThrow(() => rememberIdeas(throwing, "k", true));
   assert.equal(ideasHidden(null, "k"), false);
+});
+
+test("past chips: six most recent, none already in the event, narrowed as you type", () => {
+  const past = ["Parking", "Setup crew", "Greeters", "Concessions", "Cleanup crew", "Ticket table", "Face painting", "Bake sale"];
+  const r = pastChoices(past, ["parking"], "", false);
+  assert.deepEqual(r.shown, ["Setup crew", "Greeters", "Concessions", "Cleanup crew", "Ticket table", "Face painting"]);
+  assert.equal(r.total, 7);
+  assert.equal(pastChoices(past, ["parking"], "", true).shown.length, 7);
+  assert.deepEqual(pastChoices(past, [], "crew", false).shown, ["Setup crew", "Cleanup crew"]);
+  // A picked chip stays, ticked.
+  assert.deepEqual(pastChoices(past, [], "Greeters", false).shown, ["Greeters"]);
 });

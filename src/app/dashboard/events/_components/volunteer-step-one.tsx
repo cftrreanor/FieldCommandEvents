@@ -52,7 +52,13 @@ export function VolunteerStepOne({
     <div className="flex min-h-[calc(100dvh-9rem)] flex-col">
       <h1 className="text-3xl font-medium tracking-tight [overflow-wrap:anywhere] sm:text-4xl">Volunteer event details</h1>
       <p className="mt-1 text-sm text-muted">
-        Boxes marked * are required{children && <> · {children}</>}
+        Boxes marked * are required
+        {children && (
+          <>
+            {" "}
+            · <span className="whitespace-nowrap">{children}</span>
+          </>
+        )}
       </p>
       <div className="mt-4 flex flex-1 flex-col">
         <VolunteerDetails

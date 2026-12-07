@@ -110,9 +110,9 @@ function shiftRow(e: CalendarEntry, tz: string, origin: string, multiDay: boolea
 }
 
 /** Something they signed up to bring (no time, so no calendar invite). */
-export type ItemLine = { name: string; station: string; note: string | null };
+export type ItemLine = { name: string; station: string; note: string | null; /** The organizer's note on the thing (links tappable in the HTML mail). */ hostNote?: string | null };
 
-const itemRow = (it: ItemLine) => ({ title: `Bringing: ${it.name}`, detail: [it.station, it.note].filter(Boolean).join(" · ") });
+const itemRow = (it: ItemLine) => ({ title: `Bringing: ${it.name}`, detail: [[it.station, it.note].filter(Boolean).join(" · "), it.hostNote].filter(Boolean).join("\n") });
 
 /**
  * Someone the booker signed up, with their shifts ("Concessions: 6:00 PM – 8:00 PM CDT"). `emailed`: they gave an email

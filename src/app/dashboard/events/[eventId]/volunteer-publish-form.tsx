@@ -1,0 +1,235 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { DateField } from "@/components/date-field";
+import { FILLED, SetupBar, useOnline } from "@/components/setup-parts";
+import { TimeField } from "@/components/time-field";
+import { Field } from "@/components/ui";
+import { publishVolunteer } from "@/app/dashboard/volunteer-steps-actions";
+
+export type CopyPerson = { id: string; name: string; jobs: string[] };
+
+const andList = (xs: string[]) =>
+  xs.length <= 1
+    ? (xs[0] ?? "")
+    : xs.length === 2
+      ? `${xs[0]} and ${xs[1]}`
+      : `${xs.slice(0, -1).join(", ")}, and ${xs.at(-1)}`;
+
+/**
+ * The Publish step's choices and its pinned button (finding 10): "Sign-up opens" when you publish or on a day (and
+ * time) you pick, a copy's "Is Colin Reyes still coordinating?" ticks, and the button named for what it does. Publishing
+ * goes to the moment right after (?published=1), which says who was emailed.
+ */
+export function VolunteerPublishForm({
+  eventId,
+  ready,
+  readyWords,
+  blockedWords,
+  people,
+  firstDay,
+  lastDay,
+  today,
+  zone,
+  children,
+  preview,
+  after,
+}: {
+  eventId: string;
+  /** False when something blocks publishing (the bar says so, and the button is off). */
+  ready: boolean;
+  readyWords?: string;
+  blockedWords?: { head: string; sub: string; warn: boolean };
+  /** A copy's Coordinators not emailed yet, ticked to start. */
+  people: CopyPerson[];
+  firstDay: string;
+  lastDay: string;
+  today: string;
+  /** "Central Time": said beside the time. */
+  zone: string;
+  /** The page's content above the choice (counts, the amber box, When you publish). */
+  children?: ReactNode;
+  /** The card's last row (Preview the sign-up page). */
+  preview?: ReactNode;
+  /** Below the card (Event settings), so the bar stays pinned over the whole page. */
+  after?: ReactNode;
+}) {
+  const router = useRouter();
+  const online = useOnline();
+  const [when, setWhen] = useState<"now" | "day">("now");
+  const [day, setDay] = useState("");
+  const [time, setTime] = useState("");
+  const [ticked, setTicked] = useState(people.map((p) => p.id));
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const going = people.filter((p) => ticked.includes(p.id));
+  const label = going.length
+    ? `Publish and email ${going.length === 1 ? going[0].name.split(" ")[0] : `${going.length} people`}`
+    : when === "now"
+      ? "Publish and open sign-up"
+      : "Publish event";
+  const publish = async () => {
+    if (busy || !ready) return;
+    if (when === "day" && !day) return setProblem("Pick the day sign-up opens");
+    setBusy(true);
+    setProblem(null);
+    let r: Awaited<ReturnType<typeof publishVolunteer>>;
+    try {
+      r = await publishVolunteer(eventId, { when, day, time, send: ticked });
+    } catch {
+      r = {
+        ok: false,
+        error: "Couldn't publish. Check your connection and try again.",
+      };
+    }
+    if (!r.ok) {
+      setBusy(false);
+      return setProblem(r.error);
+    }
+    const q = new URLSearchParams({ published: "1" });
+    if (r.emailed.length) q.set("emailed", r.emailed.join("|"));
+    router.push(`/dashboard/events/${eventId}?${q}`);
+  };
+  return (
+    <>
+      <div className="mt-4 rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6">
+        {children}
+        {ready && people.length > 0 && (
+          <fieldset className="mt-4">
+            <legend className="text-sm font-semibold">
+              {people.length === 1
+                ? `Is ${people[0].name} still coordinating?`
+                : "Are these Coordinators still coordinating?"}
+            </legend>
+            <p className="text-sm text-muted">
+              Ticked people get an invitation email when you publish
+            </p>
+            <div className="mt-2 space-y-2">
+              {people.map((p) => (
+                <label
+                  key={p.id}
+                  className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-field-border px-3 py-2 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    checked={ticked.includes(p.id)}
+                    onChange={(e) =>
+                      setTicked(
+                        e.target.checked
+                          ? [...ticked, p.id]
+                          : ticked.filter((id) => id !== p.id),
+                      )
+                    }
+                    className="size-5 shrink-0 accent-[var(--color-brand)]"
+                  />
+                  <span>
+                    <span className="block font-semibold">{p.name}</span>
+                    <span className="block text-muted">
+                      Coordinator · {andList(p.jobs)}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {ready && (
+          <div className="mt-4">
+            <fieldset>
+              <legend className="text-sm font-semibold">Sign-up opens</legend>
+              <div className="mt-2 space-y-2">
+                {[
+                  {
+                    v: "now" as const,
+                    t: "When you publish",
+                    s: "Volunteers can sign up right away",
+                  },
+                  {
+                    v: "day" as const,
+                    t: "On a day you pick",
+                    s: "Until then, people can see the shifts but can't sign up",
+                  },
+                ].map((o) => (
+                  <label
+                    key={o.v}
+                    className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 ${when === o.v ? "border-brand bg-brand-soft ring-1 ring-brand" : "border-field-border"}`}
+                  >
+                    <input
+                      type="radio"
+                      name="when"
+                      checked={when === o.v}
+                      onChange={() => setWhen(o.v)}
+                      className="size-5 shrink-0 accent-[var(--color-brand)]"
+                    />
+                    <span className="text-sm">
+                      <span className="block font-semibold">{o.t}</span>
+                      <span className="block text-muted">{o.s}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {when === "day" && (
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:max-w-md">
+                <Field label="Day">
+                  <DateField
+                    name="opensOn"
+                    value={day}
+                    min={today}
+                    max={lastDay < firstDay ? firstDay : lastDay}
+                    onChange={(e) => setDay(e.target.value)}
+                  />
+                </Field>
+                <Field label="Time" hint={zone}>
+                  <TimeField
+                    name="opensAt"
+                    value={time}
+                    onChange={(e) => setTime(e.target.value)}
+                  />
+                </Field>
+              </div>
+            )}
+          </div>
+        )}
+        {problem && (
+          <p role="alert" className="mt-3 text-sm font-semibold text-danger">
+            <span aria-hidden>▲ </span>
+            {problem}
+          </p>
+        )}
+        {preview}
+      </div>
+      {after}
+      <SetupBar
+        status={
+          !online
+            ? { kind: "offline" }
+            : ready
+              ? { kind: "ready", line: readyWords ?? "Ready to publish" }
+              : {
+                  kind: "held",
+                  head: blockedWords?.head ?? "Can't publish yet",
+                  sub: blockedWords?.sub ?? "Your draft is saved",
+                  warn: blockedWords?.warn,
+                }
+        }
+        // Pinned in the bar on every state that can publish, so it's always on the first screen.
+        action={
+          ready ? (
+            <button
+              type="button"
+              onClick={() => void publish()}
+              aria-disabled={busy || undefined}
+              className={`${FILLED} shrink-0`}
+            >
+              {busy ? "Publishing…" : label}
+            </button>
+          ) : (
+            <span />
+          )
+        }
+      />
+    </>
+  );
+}

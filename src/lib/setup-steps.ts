@@ -8,6 +8,9 @@ export const SETUP_STEPS = {
   volunteer: [
     { key: "details", label: "Details", path: "/edit", optional: false },
     { key: "jobs", label: "Jobs and shifts", path: "/volunteering", optional: false },
+    // Optional steps of their own (owner, 2026-12-06 rows 1 and 17): neither ever blocks publishing.
+    { key: "things", label: "Things to bring", path: "/things", optional: true },
+    { key: "coords", label: "Coordinators", path: "/coordinators", optional: true },
     { key: "publish", label: "Publish", path: "", optional: false },
   ],
   // A band contest: what directors need to register, volunteers if it has them (never blocks), then publishing opens registration.

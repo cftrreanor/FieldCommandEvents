@@ -102,7 +102,7 @@ export default async function VolunteerSignupPage({
       .eq("event_id", event.id)
       .gt("ends_at", new Date().toISOString())
       .order("starts_at"),
-    supabase.from("station_items").select("id, station_id, name, needed, claimed_count").eq("event_id", event.id).order("sort_order").order("created_at"),
+    supabase.from("station_items").select("id, station_id, name, needed, claimed_count, host_note").eq("event_id", event.id).order("sort_order").order("created_at"),
     // Who's bringing what: first names and notes only.
     supabase.rpc("public_item_board", { p_event_id: event.id }),
   ]);
@@ -151,6 +151,7 @@ export default async function VolunteerSignupPage({
           name: i.name,
           left: i.needed - i.claimed_count,
           needed: i.needed,
+          note: (i as { host_note?: string | null }).host_note ?? null,
           coming: coming.filter((c) => c.item_id === i.id).map((c) => (c.note ? `${c.first_name} (${c.note})` : c.first_name)),
         })),
     }))

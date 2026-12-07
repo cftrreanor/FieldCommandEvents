@@ -1,5 +1,6 @@
 "use client";
 
+import { newRequestId } from "@/lib/request-id";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -108,7 +109,7 @@ export function DuplicateForm({
       return;
     }
     // Made once and kept: a retry with the same id returns the copy the first try made.
-    requestId.current ??= crypto.randomUUID();
+    requestId.current ??= newRequestId();
     setBusy(true);
     setProblem(null);
     const data = new FormData();

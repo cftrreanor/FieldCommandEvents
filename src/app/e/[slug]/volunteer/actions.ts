@@ -264,7 +264,7 @@ async function saveSignup(
     items.length
       ? admin
           .from("item_signups")
-          .select("id, item_id, note, manage_token, station_items(name, stations(name))")
+          .select("id, item_id, note, manage_token, station_items(name, host_note, stations(name))")
           .eq("volunteer_id", volunteerId)
           .in("item_id", items.map((p) => p.item))
       : Promise.resolve({ data: [] }),
@@ -279,13 +279,14 @@ async function saveSignup(
     item_id: string;
     note: string | null;
     manage_token: string;
-    station_items: { name: string; stations: { name: string } | null } | null;
+    station_items: { name: string; host_note?: string | null; stations: { name: string } | null } | null;
   }[];
   const freshItems = brought.filter((b) => !itemsHad.has(b.id));
   const itemLines: ItemLine[] = freshItems.map((b) => ({
     name: b.station_items?.name ?? "An item",
     station: b.station_items?.stations?.name ?? "",
     note: b.note,
+    hostNote: b.station_items?.host_note ?? null,
   }));
   const booked = (assignments ?? []) as { id: string; shift_id: string; manage_token: string }[];
   const fresh = booked.filter((a) => isNew(a.id));

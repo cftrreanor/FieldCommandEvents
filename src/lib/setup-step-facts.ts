@@ -45,17 +45,36 @@ export function draftStep(kind: StepsKind, facts: SetupStepFacts): { n: number; 
 }
 
 function volunteerSteps(f: SetupFacts): SetupStepFacts {
-  const empty = f.emptyJobs ?? [];
-  const middleDone = (f.readyJobs ?? 0) > 0 && empty.length === 0;
+  // Things to bring are their own step now: Jobs and shifts counts and flags shift jobs only.
+  const empty = (f.emptyJobs ?? []).filter((j) => !j.items);
+  const shiftJobs = f.shiftJobs ?? f.stations;
+  const middleDone = readyShiftJobs(f) > 0 && empty.length === 0;
+  const extra = f.volunteer;
+  // Step 1 saves from a name and a date. Its times and place are flagged once Jobs and shifts has been started (a job
+  // added), not while the organizer is still on step 1 for the first time.
+  const details = f.detailsMissing ? (shiftJobs > 0 ? f.detailsMissing : null) : undefined;
   return {
     middleDone,
-    middleNote: middleDone ? null : f.stations === 0 ? "Add a job" : emptyJobsNote(empty),
-    count: f.stations ? `${f.stations} ${f.stations === 1 ? "job" : "jobs"}` : null,
-    // Step 1 saves from a name and a date: until the times and place are in, it says what it needs.
-    ...(f.detailsMissing ? { done: { details: false }, notes: { details: f.detailsMissing } } : {}),
+    middleNote: middleDone ? null : shiftJobs <= 0 ? "Add a job" : empty.length === 1 ? `${empty[0].name} needs a shift` : `${empty.length} jobs need a shift`,
+    count: shiftJobs > 0 ? `${shiftJobs} ${shiftJobs === 1 ? "job" : "jobs"}` : null,
+    done: {
+      ...(details !== undefined ? { details: false } : {}),
+      things: (extra?.things ?? 0) > 0,
+      coords: (extra?.coordinated ?? 0) > 0,
+    },
+    notes: {
+      ...(details !== undefined ? { details } : {}),
+      things: "Optional",
+      coords: extra?.coordsOff ? "Not in your package" : "Optional",
+    },
     // Sign-up set to open on a later day: the Publish step says when, as the Publish page does.
     publishNote: f.volunteerSignupOpen && f.volunteerSignupOpensOn ? `Sign-up opens ${signupDayShort(f.volunteerSignupOpensOn)}` : null,
   };
+}
+
+/** Shift jobs volunteers can see that have a shift (readyJobs counts item lists with a thing too). */
+function readyShiftJobs(f: SetupFacts) {
+  return f.readyShiftJobs ?? f.readyJobs ?? 0;
 }
 
 function bandSteps(f: SetupFacts): SetupStepFacts {

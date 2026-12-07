@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { DoneNote } from "@/components/setup-parts";
 import { plural } from "@/lib/volunteer-setup";
 import { undoAddedJobs } from "@/app/dashboard/volunteer-setup-actions";
@@ -14,16 +14,23 @@ export function AddedJobsNote({ eventId, ids }: { eventId: string; ids: string[]
   const router = useRouter();
   const [state, setState] = useState<"added" | "undoing" | "undone">("added");
   const [kept, setKept] = useState(0);
+  // Said once: the address loses ?added= straight away, so a refresh or a shared link doesn't offer Undo again.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("added")) return;
+    url.searchParams.delete("added");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, []);
   if (state === "undone")
     return (
-      <p role="status" className="mb-4 rounded-lg border border-border bg-surface px-4 py-3 text-sm lg:col-span-2">
+      <p role="status" className="mt-3 rounded-lg border border-border bg-surface px-4 py-3 text-sm lg:col-span-2">
         Took back {plural(ids.length - kept, "job")}
         {kept ? `. ${plural(kept, "job")} already had shifts, so ${kept === 1 ? "it stays" : "they stay"}` : ""}
       </p>
     );
   return (
     <DoneNote
-      className="mb-4 lg:col-span-2"
+      className="mt-3"
       undoing={state === "undoing"}
       onUndo={async () => {
         setState("undoing");
@@ -31,7 +38,7 @@ export function AddedJobsNote({ eventId, ids }: { eventId: string; ids: string[]
         if (r?.ok) {
           setKept(r.kept);
           setState("undone");
-          router.replace(`/dashboard/events/${eventId}`, { scroll: false });
+          router.refresh();
         } else setState("added");
       }}
     >
