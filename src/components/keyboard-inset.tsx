@@ -101,10 +101,25 @@ export function KeyboardInset() {
     };
 
     // ---- Pinned bars with content under them fade at their top edge (C7).
+    // Not until the page has loaded and gone idle: a bar inside a part of the page React hasn't hydrated yet is still
+    // the server's HTML, and an attribute added to it then doesn't match what React renders (a hydration mismatch).
     let stuckFrame = 0;
+    let hydrated = false;
+    let settle = 0;
     function markStuck() {
-      if (!stuckFrame) stuckFrame = requestAnimationFrame(stuck);
+      if (hydrated && !stuckFrame) stuckFrame = requestAnimationFrame(stuck);
     }
+    const settled = () => {
+      settle = 0;
+      hydrated = true;
+      markStuck();
+    };
+    const whenIdle = () => {
+      // Safari before 26 has no requestIdleCallback.
+      settle = typeof window.requestIdleCallback === "function" ? requestIdleCallback(settled, { timeout: 1000 }) : window.setTimeout(settled, 300);
+    };
+    if (document.readyState === "complete") whenIdle();
+    else window.addEventListener("load", whenIdle, { once: true });
     const stuck = () => {
       stuckFrame = 0;
       for (const bar of document.querySelectorAll<HTMLElement>(PINNED)) {
@@ -129,6 +144,11 @@ export function KeyboardInset() {
       if (frame) cancelAnimationFrame(frame);
       if (keepFrame) cancelAnimationFrame(keepFrame);
       if (stuckFrame) cancelAnimationFrame(stuckFrame);
+      window.removeEventListener("load", whenIdle);
+      if (settle) {
+        if (typeof window.cancelIdleCallback === "function") cancelIdleCallback(settle);
+        clearTimeout(settle);
+      }
       if (recheck) clearTimeout(recheck);
       vv?.removeEventListener("resize", soon);
       vv?.removeEventListener("scroll", soon);
