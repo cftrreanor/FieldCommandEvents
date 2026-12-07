@@ -24,10 +24,13 @@ export function EmailComposer({
   myName,
   send,
   saveTemplate,
+  readyMade = [],
 }: {
   recipients: Recipient[];
   templates: Template[];
   myName: string;
+  /** Ready-made notes for this record (template ids), offered as one-tap buttons above the list. */
+  readyMade?: string[];
   send: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   saveTemplate: (prev: ActionState, formData: FormData) => Promise<ActionState>;
 }) {
@@ -94,6 +97,25 @@ export function EmailComposer({
           </div>
         </fieldset>
 
+        {readyMade.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 text-sm">
+            <span className="text-xs font-semibold text-muted">Ready-made notes:</span>
+            {readyMade
+              .map((id) => templates.find((t) => t.id === id))
+              .filter((t): t is Template => Boolean(t))
+              .map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => applyTemplate(t.id)}
+                  aria-pressed={templateId === t.id}
+                  className="rounded-sm border border-border bg-surface px-2 py-0.5 text-xs font-semibold hover:bg-background aria-pressed:border-brand aria-pressed:bg-brand-soft"
+                >
+                  {t.name}
+                </button>
+              ))}
+          </div>
+        )}
         {templates.length > 0 && (
           <select aria-label="Start from a template" value={templateId} onChange={(e) => applyTemplate(e.target.value)} className={`${field} h-8`}>
             <option value="">Start from a template…</option>

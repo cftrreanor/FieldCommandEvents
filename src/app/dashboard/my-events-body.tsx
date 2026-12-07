@@ -42,6 +42,9 @@ import { signupDay, signupOpensLaterOn, signupState } from "@/lib/volunteer-sign
 import { pilotOver, pricingPageLive } from "@/lib/site-pricing";
 import { startHref } from "@/components/site-prices";
 import { pilotCta } from "@/lib/pilot";
+import { freeContents } from "@/lib/campaign-server";
+import { dayWords } from "@/lib/campaign";
+import { freeKindsWords, kindFullNoun } from "@/lib/pricing";
 import { ConnectionStatus, FoldSection, OnlineLink, RunYourOwn, UpdatedLine } from "./my-events-client";
 import { Bar, Diamond, DirectorCard, EventRow, FirstEvent, LeftOff, PilotLine, TopGroup, linkRow, outlineButton, underline, type RowView } from "./my-events-ui";
 
@@ -173,6 +176,7 @@ export async function MyEventsBody({
   bands,
   pastOpen,
   mayHost,
+  campaign = null,
 }: {
   supabase: Supabase;
   userId: string;
@@ -185,6 +189,8 @@ export async function MyEventsBody({
   /** ?past=1: Past was opened, so load it and its numbers. */
   pastOpen: boolean;
   mayHost: boolean;
+  /** The sign-up offer the account came from ("TMEA 2027"): its own calm words, never "free pilot" (2026-12-04 review). */
+  campaign?: string | null;
 }) {
   const now = new Date();
   const loadedAt = now.toISOString();
@@ -292,7 +298,12 @@ export async function MyEventsBody({
   const accountHostOrg = org && adminOrgs.has(org.id) ? org : null;
   const held = [...draftStatus.values()].some((d) => d.planBlock);
   const free = accountHostOrg ? freeStatus(accountHostOrg) : null;
-  const ended = accountHostOrg ? endedLine(plan, free, accountHostOrg.subscription_status) : null;
+  // A sign-up offer's account: its free period, in its own words (TMEA 2027 built check).
+  const offer = accountHostOrg && campaign && accountHostOrg.subscription_status === "comped" ? campaign : null;
+  const ended = accountHostOrg ? endedLine(plan, free, accountHostOrg.subscription_status, offer, accountHostOrg.free_until) : null;
+  // After an offer's free period: Free's name and what it includes, from Free's data (TMEA UX F10).
+  const freeRow = offer && free?.ended ? await freeContents() : null;
+  const freeOffer = freeRow ? { name: freeRow.name, kinds: freeKindsWords(freeRow, kindFullNoun) } : null;
   const accountHost = accountHostOrg && (ended || free?.soon || held) ? await loadAccountHost(supabase, accountHostOrg.id, userId) : null;
   const spotHolder = plan && planEnded(plan) && plan.one_at_a_time.includes("conference") ? holdingEvent("conference", ownEvents) : undefined;
   // "Updated 1:35 PM" under Today's numbers, in each event's own time zone (the server and the phone agree on it).
@@ -612,7 +623,7 @@ export async function MyEventsBody({
   const firstPublished = sections.published[0] as Item | undefined;
   const firstHelping = helping[0];
   const notice = accountHostOrg ? (
-    <PlanNotice org={accountHostOrg} free={free} ended={ended} accountHost={accountHost} urgent={held} />
+    <PlanNotice org={accountHostOrg} free={free} ended={ended} accountHost={accountHost} urgent={held} campaign={offer} freeOffer={freeOffer} />
   ) : null;
   const firstAccount = hostedItems.length === 0 && helping.length === 0 && bands.length === 0 && today.length === 0;
   const helperOnly = !org && hostedItems.length === 0;
@@ -712,7 +723,11 @@ export async function MyEventsBody({
       )}
       {/* The quiet pilot line: only while nothing about the pilot is due (the notice takes its place). */}
       {accountHostOrg && free && !free.soon && !free.ended && !ended && (
-        <PilotLine word={accountHostOrg.subscription_status === "trialing" ? "Free trial" : "Free pilot"} day={free.day} />
+        offer ? (
+          <PilotLine word="Free" day={dayWords(accountHostOrg.free_until!)} from={`from the ${offer} offer`} />
+        ) : (
+          <PilotLine word={accountHostOrg.subscription_status === "trialing" ? "Free trial" : "Free pilot"} day={free.day} />
+        )
       )}
       {helperOnly && <RunYourOwnBox invited={mayHost} folded={jar.get(NOT_NOW_COOKIE)?.value === "1"} />}
     </div>
@@ -929,8 +944,10 @@ async function copiedFromLines(supabase: Supabase, draftIds: string[]): Promise<
 }
 
 /** What ended, in one sentence ("Your free pilot ended Jan 1, 2027"), or null. */
-function endedLine(plan: AccountPlan | null, free: ReturnType<typeof freeStatus>, status: string) {
+function endedLine(plan: AccountPlan | null, free: ReturnType<typeof freeStatus>, status: string, campaign: string | null = null, freeUntil: string | null = null) {
   if (!free?.ended && !(plan && planEnded(plan))) return null;
+  // A sign-up offer's account: "Your TMEA 2027 free period ended December 24, 2026" (full month, UI U14).
+  if (free?.ended && campaign && freeUntil) return `Your ${campaign} free period ended ${dayWords(freeUntil)}`;
   if (free?.ended) return `Your free ${status === "trialing" ? "trial" : "pilot"} ended ${free.day}`;
   return plan ? `Your ${plan.package_name} plan has ended` : null;
 }
@@ -945,12 +962,18 @@ function PlanNotice({
   ended,
   accountHost,
   urgent,
+  campaign = null,
+  freeOffer = null,
 }: {
   org: Organization;
   free: ReturnType<typeof freeStatus>;
   ended: string | null;
   accountHost: AccountHost | null;
   urgent: boolean;
+  /** The sign-up offer the account came from, while on its free period: calm words, never amber or red (2026-12-04 review). */
+  campaign?: string | null;
+  /** Free's name and kinds ("parent-teacher conferences, one at a time"), for an account whose offer ended. */
+  freeOffer?: { name: string; kinds: string | null } | null;
 }) {
   if (org.suspended_at) {
     return (
@@ -969,6 +992,28 @@ function PlanNotice({
       <PlanAsk host={accountHost} orgName={org.name} variant="button" />
     </span>
   ) : null;
+  // A sign-up offer's free period ending or ended: its own calm words, never amber or red (TMEA 2027, 2026-12-04
+  // review). Full month dates (UI U14), and what Free includes from Free's data (UX F10). Before then, the quiet line.
+  if (campaign && free && (free.soon || free.ended)) {
+    return (
+      <div role="note" className="space-y-2 rounded-lg bg-brand-soft px-4 py-3 text-sm leading-6">
+        {free.ended ? (
+          <p>
+            <strong>
+              Your {campaign} free period ended {dayWords(org.free_until!)}.
+            </strong>{" "}
+            You&apos;re on the {freeOffer?.name ?? "Free"} package now{freeOffer?.kinds ? `: ${freeOffer.kinds}` : ""}. Your published events stay live.
+          </p>
+        ) : (
+          <p>
+            Free through <strong>{dayWords(org.free_until!)}</strong>, from the {campaign} offer. After that, you move to the Free package unless you
+            choose a package. Your published events stay live.
+          </p>
+        )}
+        {ask}
+      </div>
+    );
+  }
   if (ended) {
     const body = (
       <>

@@ -119,7 +119,7 @@ export function coordinatorStatus(c: {
     default:
       if (!planIncludes) return { text: "Not emailed · your plan doesn't include Coordinators", dot: false, tone: "plain" };
       // A full team: a freed spot doesn't send it on its own (round-2 decision): send it once there's room.
-      if (!c.can_send) return { text: "Not emailed yet · needs a free team spot", dot: true, tone: "warn" };
+      if (!c.can_send) return { text: "Not emailed yet · needs a free license", dot: true, tone: "warn" };
       // Before publishing it's waiting, not a problem: a neutral clock (the ◆ is for what blocks or needs doing).
       return published ? { text: "Not emailed yet", dot: true, tone: "warn" } : { text: "Not emailed yet · sent when you publish", dot: false, tone: "plain", wait: true };
   }

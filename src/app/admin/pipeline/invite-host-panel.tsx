@@ -5,7 +5,7 @@ import { ActionForm, useFieldErrors } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Field, Input, Select } from "@/components/ui";
 import type { ActionState } from "@/lib/action-state";
-import { INVITE_PACKAGES, INVITE_STATUSES } from "@/lib/invitation-plan";
+import { hasFreeDay, INVITE_PACKAGES, INVITE_STATUSES } from "@/lib/invitation-plan";
 import { DateField } from "@/components/date-field";
 import { freeUntilHint, suggestedFreeUntil } from "@/lib/pilot";
 
@@ -22,6 +22,9 @@ export type InviteDefaults = {
   template: string;
 };
 
+/** A request from a sign-up offer: the blue note at the top of the panel and its warnings (UI 7). */
+export type InviteOffer = { label: string; note: string; warnings: string[] };
+
 /**
  * "Invite a host": a panel from the right with who they are, the package and
  * free period they'll start on, and the welcome email. Sending saves it all
@@ -36,9 +39,12 @@ export function InviteHostPanel({
   buttonClassName,
   names,
   packages,
+  offer,
   today,
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
+  /** From a sign-up offer: what was filled in from the request and the campaign. */
+  offer?: InviteOffer | null;
   templates: { id: string; name: string }[];
   defaults: InviteDefaults;
   /** An invitation is already waiting: offer "Save without sending" too. */
@@ -86,7 +92,7 @@ export function InviteHostPanel({
             </button>
           </div>
           <ActionForm action={action} resetOnSuccess={false} onSuccess={close} className="flex min-h-0 flex-1 flex-col">
-            <InviteFields templates={templates} defaults={defaults} names={names} packages={packages} today={today} />
+            <InviteFields templates={templates} defaults={defaults} names={names} packages={packages} offer={offer} today={today} />
             <div className="space-y-2 border-t border-border px-5 py-4">
               <SubmitButton name="intent" value="send" className="w-full" pendingText="Sending…">
                 {waiting ? "Send the invitation again" : "Send invitation"}
@@ -113,35 +119,40 @@ function InviteFields({
   defaults,
   names,
   packages,
+  offer,
   today,
 }: {
   templates: { id: string; name: string }[];
   defaults: InviteDefaults;
   names?: Record<string, string>;
   packages?: { value: string; label: string }[];
+  offer?: InviteOffer | null;
   today: string;
 }) {
   const errors = useFieldErrors();
   // The last free day follows the package (Schedule Command, Free Teacher, or the school date) until the admin
   // changes it themselves; a saved date that isn't the package's suggestion counts as theirs.
   const [pkg, setPkg] = useState(defaults.package);
+  const [status, setStatus] = useState(defaults.status);
   const [until, setUntil] = useState(defaults.freeUntil);
   const [ownDate, setOwnDate] = useState(defaults.freeUntil !== suggestedFreeUntil(defaults.package, today));
+  // Free Teacher has no end date: the date is optional, and left blank they start with no free period.
   const noEnd = pkg === "free_teacher";
   return (
     <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
-      <Field label="Host name" error={errors.name}>
-        <Input name="name" required maxLength={200} defaultValue={defaults.name} autoComplete="off" />
-      </Field>
-      <Field label="Email" error={errors.email}>
-        <Input name="email" type="email" required maxLength={254} defaultValue={defaults.email} autoComplete="off" />
-      </Field>
-      <Field label="Organization name (optional)" hint="Their school, PTO, booster club, or group. They can set it when they sign up." error={errors.organization}>
-        <Input name="organization" maxLength={200} defaultValue={defaults.organization} autoComplete="off" />
-      </Field>
-      <Field label="Phone number (optional)" error={errors.phone}>
-        <Input name="phone" type="tel" maxLength={30} defaultValue={defaults.phone} autoComplete="off" />
-      </Field>
+      {offer && (
+        <div className="rounded-sm border-l-4 border-brand bg-brand-soft px-3 py-2 text-sm dark:border-foreground">
+          <p className="font-semibold">{offer.label}</p>
+          <p className="mt-0.5">{offer.note}</p>
+          {offer.warnings.length > 0 && (
+            <p className="mt-1">
+              <span className="font-semibold">Check before sending: </span>
+              {offer.warnings.join(" · ")}
+            </p>
+          )}
+        </div>
+      )}
+      {/* What they start on, and until when, first: it's what the offer decides (UI U15). */}
       <Field label="Package" error={errors.package}>
         <Select
           name="package"
@@ -160,11 +171,11 @@ function InviteFields({
       </Field>
       {/* Each on its own row: the panel is narrow, and a date box beside the status cut the year off. */}
       {noEnd ? (
-        // Free Teacher has no pilot: the status only matters if a free period is set anyway.
-        <input type="hidden" name="status" value={defaults.status || "comped"} />
+        // Free Teacher has no pilot: a date set anyway is a free period; left blank, no free period.
+        <input type="hidden" name="status" value={hasFreeDay(defaults.status) ? defaults.status : "comped"} />
       ) : (
-        <Field label="Pilot status" error={errors.status}>
-          <Select name="status" defaultValue={defaults.status}>
+        <Field label="Free period" error={errors.status}>
+          <Select name="status" defaultValue={defaults.status} onChange={(e) => setStatus(e.target.value)}>
             {INVITE_STATUSES.map((s) => (
               <option key={s.value} value={s.value}>
                 {s.label}
@@ -173,21 +184,39 @@ function InviteFields({
           </Select>
         </Field>
       )}
-      <Field label={noEnd ? "Free through (optional)" : "Pilot through"} error={errors.freeUntil}>
-        <DateField
-          name="freeUntil"
-          required={!noEnd}
-          aria-describedby="free-until-hint"
-          value={until}
-          onChange={(e) => {
-            setUntil(e.target.value);
-            setOwnDate(true);
-          }}
-        />
+      {noEnd || hasFreeDay(status) ? (
+        <>
+          <Field label={noEnd ? "Free through (optional)" : "Free through"} error={errors.freeUntil}>
+            <DateField
+              name="freeUntil"
+              required={!noEnd}
+              aria-describedby="free-until-hint"
+              value={until}
+              onChange={(e) => {
+                setUntil(e.target.value);
+                setOwnDate(true);
+              }}
+            />
+          </Field>
+          <p id="free-until-hint" className="-mt-2 text-sm text-muted">
+            {freeUntilHint(pkg, today, names)}
+          </p>
+        </>
+      ) : (
+        <p className="text-sm text-muted">They start on the package with nothing to end. Pick Free for someone who doesn&apos;t get an offer.</p>
+      )}
+      <Field label="Host name" error={errors.name}>
+        <Input name="name" required maxLength={200} defaultValue={defaults.name} autoComplete="off" />
       </Field>
-      <p id="free-until-hint" className="-mt-2 text-sm text-muted">
-        {freeUntilHint(pkg, today, names)}
-      </p>
+      <Field label="Email" error={errors.email}>
+        <Input name="email" type="email" required maxLength={254} defaultValue={defaults.email} autoComplete="off" />
+      </Field>
+      <Field label="Organization name (optional)" hint="Their school, PTO, booster club, or group. They can set it when they sign up." error={errors.organization}>
+        <Input name="organization" maxLength={200} defaultValue={defaults.organization} autoComplete="off" />
+      </Field>
+      <Field label="Phone number (optional)" error={errors.phone}>
+        <Input name="phone" type="tel" maxLength={30} defaultValue={defaults.phone} autoComplete="off" />
+      </Field>
       <Field label="Welcome email" hint="Make more on the Email templates page. Use {{login_url}} for their sign-in link.">
         <Select name="template" defaultValue={templates.some((t) => t.id === defaults.template) ? defaults.template : ""}>
           <option value="">Standard host invitation</option>

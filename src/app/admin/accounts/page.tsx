@@ -6,6 +6,7 @@ import { ADMIN_TZ, ago, HEALTH_LABEL, HEALTH_ORDER, sortBy, type HealthLevel } f
 import { formatDate, utcToZonedDate } from "@/lib/time";
 import Link from "next/link";
 import { bookingsByAccount, loadAccounts } from "../data";
+import { campaignNames } from "@/lib/campaign-server";
 import { EmptyRow, FilterBar, HealthPill, PageHeader, RecordLink, smallInput, SortTh, Table, Tag, Td, Tr } from "../kit";
 
 export const metadata: Metadata = { title: "Accounts" };
@@ -26,6 +27,8 @@ export default async function AccountsPage({ searchParams }: PageProps<"/admin/a
   const packages = list(sp.package).filter((p) => codes.includes(p));
   const health = str(sp.health);
   const kind = str(sp.kind);
+  const offer = str(sp.offer);
+  const offers = await campaignNames();
   const teachers = kind === "teacher";
   const sort = str(sp.sort) || "health";
   const dir = str(sp.dir) || "asc";
@@ -37,6 +40,7 @@ export default async function AccountsPage({ searchParams }: PageProps<"/admin/a
   const rows = all
     .filter((a) => !kind || (kind === "teacher") === isTeacher(a))
     .filter((a) => !plan || a.subscription_status === plan)
+    .filter((a) => !offer || a.campaign === offer)
     .filter((a) => !packages.length || packages.includes(a.package ?? ""))
     .filter((a) => !health || a.health.level === health)
     .filter(
@@ -68,7 +72,7 @@ export default async function AccountsPage({ searchParams }: PageProps<"/admin/a
     conferences: (a) => a.conferences,
     bookings: (a) => bookings[a.id] ?? 0,
   });
-  const params = Object.fromEntries(Object.entries({ q, plan, health, kind, package: packages.join(",") }).filter(([, v]) => v));
+  const params = Object.fromEntries(Object.entries({ q, plan, health, kind, offer, package: packages.join(",") }).filter(([, v]) => v));
   const th = { sort, dir, params };
 
   return (
@@ -98,6 +102,16 @@ export default async function AccountsPage({ searchParams }: PageProps<"/admin/a
           ))}
         </select>
         <PackagePicker selected={packages} names={names} codes={codes} />
+        {Object.keys(offers).length > 0 && (
+          <select name="offer" defaultValue={offer} aria-label="Sign-up offer" className={smallInput}>
+            <option value="">Any sign-up offer</option>
+            {Object.entries(offers).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+        )}
         <select name="health" defaultValue={health} aria-label="Health" className={smallInput}>
           <option value="">Any health</option>
           {(Object.keys(HEALTH_LABEL) as HealthLevel[]).map((h) => (
@@ -124,7 +138,7 @@ export default async function AccountsPage({ searchParams }: PageProps<"/admin/a
               <Tr key={a.id}>
                 <Td>
                   <RecordLink href={`/admin/accounts/${a.id}`}>{a.owner?.full_name || a.name}</RecordLink>
-                  <KindTags account={a} hideTeacher />
+                  <KindTags account={a} hideTeacher offers={offers} />
                   <p className="text-xs text-muted">{a.owner ? a.owner.email : "No owner"}</p>
                 </Td>
                 <Td>{a.school || <span className="text-muted">—</span>}</Td>
@@ -141,7 +155,7 @@ export default async function AccountsPage({ searchParams }: PageProps<"/admin/a
           </tbody>
         </Table>
       ) : (
-        <Table>
+        <Table stack>
           <thead>
             <tr>
               <SortTh label="Host and account" name="name" {...th} />
@@ -159,7 +173,7 @@ export default async function AccountsPage({ searchParams }: PageProps<"/admin/a
                 <Tr key={a.id}>
                   <Td>
                     <RecordLink href={`/admin/accounts/${a.id}`}>{a.owner?.full_name || a.name}</RecordLink>
-                    <KindTags account={a} />
+                    <KindTags account={a} offers={offers} hideCampaign={a.subscription_status === "comped"} />
                     {a.owner?.full_name && a.name !== a.owner.full_name && <p className="text-sm">{a.name}</p>}
                     <p className="text-xs text-muted">
                       {a.owner ? a.owner.email : "No owner"}
@@ -167,22 +181,22 @@ export default async function AccountsPage({ searchParams }: PageProps<"/admin/a
                     </p>
                   </Td>
                   {/* "New" (joined in the last two weeks) explains itself; other reasons say why it needs a look. */}
-                  <Td className="min-w-40">
+                  <Td className="min-w-40" label="Health">
                     <HealthPill level={a.health.level} />
                     {a.health.level !== "new" && <p className="max-w-48 text-xs text-muted">{a.health.reasons[0]}</p>}
                   </Td>
-                  <Td className="whitespace-nowrap">
+                  <Td className="whitespace-nowrap" label="Package">
                     {a.package ? <Tag tone="neutral">{packageLabel(a.package, names)}</Tag> : <span className="text-muted">—</span>}
                   </Td>
-                  <Td>
+                  <Td label="Plan">
                     <Tag tone={a.subscription_status === "active" ? "success" : isFreePlan(a.subscription_status) ? "brand" : a.subscription_status === "past_due" ? "danger" : "neutral"}>
-                      {planLabel(a.subscription_status)}
+                      {planLabel(a.subscription_status, a.campaign ? (offers[a.campaign] ?? a.campaign) : null)}
                     </Tag>
                     {free && free.text !== a.health.reasons[0] && (
                       <p className={`text-xs ${free.ended || free.soon ? "text-warning" : "text-muted"}`}>{free.text}</p>
                     )}
                   </Td>
-                  <Td>
+                  <Td label="Next event">
                     {a.next ? (
                       <>
                         <span className="whitespace-nowrap">{formatDate(a.next.starts_on, { year: undefined })}</span>
@@ -195,7 +209,9 @@ export default async function AccountsPage({ searchParams }: PageProps<"/admin/a
                       <span className="text-muted">—</span>
                     )}
                   </Td>
-                  <Td className="whitespace-nowrap">{ago(a.lastHostSignIn)}</Td>
+                  <Td className="whitespace-nowrap" label="Last host sign-in">
+                    {ago(a.lastHostSignIn)}
+                  </Td>
                 </Tr>
               );
             })}
@@ -207,13 +223,26 @@ export default async function AccountsPage({ searchParams }: PageProps<"/admin/a
   );
 }
 
-/** "Teacher (free)" and "Suspended", after an account's name. */
-function KindTags({ account, hideTeacher = false }: { account: { account_kind?: string; suspended_at?: string | null }; hideTeacher?: boolean }) {
+/** "Teacher (free)", the sign-up offer it came from ("TMEA 2027"), and "Suspended", after an account's name. */
+function KindTags({
+  account,
+  hideTeacher = false,
+  offers = {},
+  hideCampaign = false,
+}: {
+  account: { account_kind?: string; suspended_at?: string | null; campaign?: string | null };
+  hideTeacher?: boolean;
+  offers?: Record<string, string>;
+  /** The Plan column already says it ("TMEA 2027 (free)"). */
+  hideCampaign?: boolean;
+}) {
   const teacher = account.account_kind === "teacher" && !hideTeacher;
-  if (!teacher && !account.suspended_at) return null;
+  const campaign = hideCampaign ? null : account.campaign;
+  if (!teacher && !account.suspended_at && !campaign) return null;
   return (
-    <span className="ml-1.5 inline-flex gap-1 align-middle">
+    <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">
       {teacher && <Tag tone="brand">Teacher (free)</Tag>}
+      {campaign && <Tag tone="brand">{offers[campaign] ?? campaign}</Tag>}
       {account.suspended_at && <Tag tone="danger">Suspended</Tag>}
     </span>
   );

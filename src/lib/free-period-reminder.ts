@@ -10,7 +10,8 @@ import { formatDate } from "@/lib/time";
 // docs/design-decisions/2026-12-02-pilot-dates.md). This keeps it: the daily job emails each account's Account Host
 // 14 days before its free pilot or trial ends. The database says who's due
 // (free_period_reminders_due, 20270213000000_pilot_dates.sql: within 14 days, so a missed day still sends; not Free
-// Teacher, closed, or suspended accounts), and free_period_reminders records each one, once per account per date.
+// Teacher, closed, or suspended accounts, nor sign-up offer accounts, which get the offer's own reminder:
+// 20270222000000_campaign_reminder_skip.sql), and free_period_reminders records each one, once per account per date.
 
 const KEY = "free_period_ending";
 

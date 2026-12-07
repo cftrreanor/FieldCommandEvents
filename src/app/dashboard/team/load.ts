@@ -65,7 +65,7 @@ export type Spots = {
   max: number | null;
   plan: string | null;
   eventStaff: boolean;
-  /** The smallest package with more team spots, and the smallest with Volunteer Leads and Coordinators. */
+  /** The smallest package with more licenses, and the smallest with Volunteer Leads and Coordinators. */
   bigger: string | null;
   withStaff: string | null;
 };
@@ -102,7 +102,7 @@ export type HostView = {
   people: Person[];
   /** Invitations to events that aren't over. */
   eventInvites: Invite[];
-  /** Helpers whose events are all over: they don't hold a spot. */
+  /** Helpers whose events are all over: they don't hold a license. */
   past: Person[];
   removed: Removal[];
   /** Events that aren't over, for adding people. */
@@ -114,7 +114,7 @@ export type LeadView = {
   /** Events where you're a Volunteer Lead, with their Coordinators. */
   events: { event: TeamEvent; coordinators: Person[]; invites: Invite[] }[];
   removed: Removal[];
-  /** The account's team is full: inviting needs a spot freed first. */
+  /** The account's team is full: inviting needs a license freed first. */
   full: boolean;
   /** Who frees one: the Account Host. */
   accountHost: string | null;

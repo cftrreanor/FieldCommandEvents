@@ -7,7 +7,7 @@ import { brand } from "@/lib/brand";
 import { askDialog } from "@/components/confirm-dialog";
 
 export const editorField =
-  "w-full rounded-sm border border-border bg-surface px-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/25";
+  "w-full rounded-sm border border-border bg-surface px-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand focus:ring-offset-1 focus:ring-offset-background";
 
 /** Sample details for previewing a template before it's sent to anyone. */
 export const SAMPLE_VARS: MergeVars = {

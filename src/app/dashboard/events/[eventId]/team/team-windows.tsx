@@ -111,7 +111,7 @@ export type TeamOption = {
   name: string;
   /** What they do now ("Volunteer Lead of Spring Concert"). */
   now: string;
-  /** Adding them takes a team spot (their event is over, so they no longer hold one). */
+  /** Adding them uses a license (their event is over, so they no longer hold one). */
   takesSpot: boolean;
   /** Already this role here through an invitation (a duplicated event's copied Coordinator): no Add button. */
   invited?: string;
@@ -145,7 +145,7 @@ export function AddToTeam({
   addAction: Action;
   inviteAction: Action;
   spotsLine?: string;
-  /** All team spots in use: someone new can't be invited. */
+  /** All licenses in use: someone new can't be invited. */
   full?: boolean;
   fullMessage?: ReactNode;
   stations?: { id: string; name: string }[];
@@ -202,7 +202,7 @@ export function AddToTeam({
                       <p className="text-sm font-medium [overflow-wrap:anywhere]">{o.name}</p>
                       <p className="text-sm text-muted">
                         {o.now}
-                        {o.invited ? ` · ${o.invited}` : o.takesSpot && " · Takes a team spot"}
+                        {o.invited ? ` · ${o.invited}` : o.takesSpot && " · Uses a license"}
                       </p>
                     </div>
                     {o.invited ? (

@@ -129,12 +129,12 @@ function faqsFor(live: boolean, afterPilot: boolean, page: PricingPage | null, p
   const cost: Faq = live
     ? {
         q: "How much does it cost?",
-        a: `${pilotWords}${summary ? `${summary[0].toUpperCase()}${summary.slice(1)}, per account. Our packages and prices page lists each one.` : "Prices are per account, and our packages and prices page lists each package."} Volunteers, families, and visiting directors never pay. Nothing renews or charges on its own.`,
+        a: `${pilotWords}${summary ? `${summary[0].toUpperCase()}${summary.slice(1)}, per account. Our packages and prices page lists each one.` : "Prices are per account, and our packages and prices page lists each package."} Volunteers, families, and visiting directors never pay. Pay monthly or yearly: yearly is one payment and never renews on its own, and monthly renews until you cancel.`,
         link: { href: PRICES.href, label: "See packages and prices" },
       }
     : {
         q: "How much does it cost?",
-        a: "Prices are per account, and a person on our team sends them for the events you run. Volunteers, families, and visiting directors never pay. Nothing renews or charges on its own.",
+        a: "Prices are per account, and a person on our team sends them for the events you run. Volunteers, families, and visiting directors never pay. Pay monthly or yearly: yearly is one payment and never renews on its own, and monthly renews until you cancel.",
       };
   return [
     ...baseFaqs.map((f) =>
@@ -268,7 +268,7 @@ const afterPilotColumns = (live: boolean, freeWords: string | null): Column[] =>
           "Organizers choose the package that fits the events they run, and we send prices for yours"
         ),
       },
-      { key: "renew", body: "Nothing renews or charges on its own" },
+      { key: "renew", body: "Yearly packages are one payment and never renew on their own" },
       { key: "fee", body: "No platform fee for anyone you invite: volunteers, families, and visiting directors use it free" },
     ],
   },
@@ -319,7 +319,7 @@ const pilot = [
   {
     title: "After the pilot",
     items: [
-      "Nothing renews or charges automatically",
+      "Yearly packages are one payment and never renew on their own",
       TALK_PRICING,
       "No platform fee for anyone you invite: volunteers, families, and visiting directors use it free",
     ],
@@ -360,12 +360,12 @@ const jsonLdFor = (live: boolean, afterPilot: boolean, faqs: Faq[], pilotWords: 
         ? {
             "@type": "Offer",
             url: `${SITE_URL}/pricing`,
-            description: `${pilotWords}Packages for organizers, priced per account. No fee for volunteers, families, or visiting directors. Nothing renews or charges on its own.`,
+            description: `${pilotWords}Packages for organizers, priced per account. No fee for volunteers, families, or visiting directors. Yearly packages never renew on their own.`,
           }
         : afterPilot
           ? {
               "@type": "Offer",
-              description: `Packages for organizers, priced per account. No fee for volunteers, families, or visiting directors. Nothing renews or charges on its own.`,
+              description: `Packages for organizers, priced per account. No fee for volunteers, families, or visiting directors. Yearly packages never renew on their own.`,
             }
           : {
               "@type": "Offer",

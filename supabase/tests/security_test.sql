@@ -7430,7 +7430,7 @@ begin
     values ('70000000-0000-0000-0000-0000000000e1', 'pkthird@example.com', 'volunteer_director', '0000000b-0000-0000-0000-000000000001');
   exception when insufficient_privilege then ok := true; msg := sqlerrm;
   end;
-  assert ok and msg like '%doesn''t include Volunteer Leads or Coordinators%', 'Schedule Command has no Volunteer Leads';
+  assert ok and msg like '%package doesn''t include Volunteer Leads and Coordinators%', 'Schedule Command has no Volunteer Leads';
 end $$;
 reset role;
 insert into public.organization_members (organization_id, user_id, role)
@@ -7456,7 +7456,7 @@ begin
     values ('70000000-0000-0000-0000-0000000000e1', 'pkthird@example.com', true, '0000000b-0000-0000-0000-000000000001');
   exception when insufficient_privilege then ok := true; msg := sqlerrm;
   end;
-  assert ok and msg like '%Your team is full: your Schedule Command plan includes 2 team spots%', 'a full team can''t invite more';
+  assert ok and msg like '%Your team is full: your Schedule Command package includes 2 licenses%', 'a full team can''t invite more';
 end $$;
 reset role;
 do $$
@@ -7670,10 +7670,11 @@ set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000006","email":
 do $$ begin
   perform public.admin_invite_host('schedonly@example.com', null, 'schedule', null, null);
   perform public.admin_invite_host('fairpilot@example.com', null, 'volunteer', null, null);
-  -- Free Teacher can go out with no end date, and that clears a plan chosen before.
+  -- Free Teacher can go out with no end date, and that clears a plan chosen before. Since the TMEA update
+  -- (20270214000000_tmea_campaign.sql) "no end date" is sent as status 'none' (no free period), as the invite panel does.
   perform public.admin_send_host_invitation('teachnoend@example.com', 'Tea Noend', null, null, 'free_teacher', 'comped', date '2027-06-30');
-  perform public.admin_send_host_invitation('teachnoend@example.com', 'Tea Noend', null, null, 'free_teacher', null, null);
-  assert (select package = 'free_teacher' and plan_status is null and free_until is null
+  perform public.admin_send_host_invitation('teachnoend@example.com', 'Tea Noend', null, null, 'free_teacher', 'none', null);
+  assert (select package = 'free_teacher' and plan_status = 'none' and free_until is null
             from public.host_invitations where email = 'teachnoend@example.com'), 'a Free Teacher invitation can have no end date';
   begin
     perform public.admin_send_host_invitation('noend@example.com', 'No End', null, null, 'event', null, null);
@@ -10265,7 +10266,7 @@ begin
       where user_id = '0000007e-0000-0000-0000-000000000004' and event_id = '7d000000-0000-0000-0000-0000000000e1'));
   exception when sqlstate 'P0001' then ok := sqlerrm like '%filled up%';
   end;
-  assert ok, 'Undo can''t go over the plan''s team spots';
+  assert ok, 'Undo can''t go over the plan''s licenses';
 end $$;
 reset role;
 set session_replication_role = replica;
@@ -12000,7 +12001,7 @@ set role authenticated;
 do $$
 declare ok boolean := false;
 begin
-  assert (select bool_and(not can_send and why_not like '%doesn''t include Volunteer Leads or Coordinators%')
+  assert (select bool_and(not can_send and why_not like '%doesn''t include Volunteer Leads and Coordinators%')
             from public.copy_coordinators(current_setting('dup.c1')::uuid)), 'dup: the list says the plan doesn''t include Coordinators';
   begin
     perform public.prepare_invitation_email((select id from public.invitations where event_id = current_setting('dup.c1')::uuid and email = 'dccoord@example.com'));
@@ -14175,8 +14176,8 @@ begin
          'pricing: the teacher yearly rate shows where the package has one';
   assert (select p -> 'teacher_year_cents' from jsonb_array_elements(page -> 'packages') p where p ->> 'code' = 'event') = 'null'::jsonb,
          'pricing: never a teacher price for a package without the teacher rate';
-  assert page::text not like '%month%' and page::text not like '%retired%' and page::text not like '%organization%'
-         and page::text not like '%show_on_website%', 'pricing: no monthly prices, retirement, accounts, or switches in the public read';
+  assert page::text not like '%teacher_month%' and page::text not like '%retired%' and page::text not like '%organization%'
+         and page::text not like '%show_on_website%', 'pricing: no teacher monthly prices, retirement, accounts, or switches in the public read';
   assert (select array_agg(p ->> 'code' order by (p ->> 'sort')::int) from jsonb_array_elements(page -> 'free') p) = '{free_teacher,free}',
          'pricing: Free and Free Teacher come as their own lines';
   assert (select count(*) from jsonb_array_elements(page -> 'free') p where p ? 'price_year_cents') = 0, 'pricing: the free lines have no price';
@@ -14194,7 +14195,10 @@ declare page jsonb := public.pricing_page();
 begin
   assert page ->> 'live' = 'true', 'pricing: a visitor reads the live page';
   assert (select count(*) from jsonb_array_elements(page -> 'packages')) = 3, 'pricing: a visitor sees the shown packages only';
-  assert page::text not like '%month%', 'pricing: a visitor never sees monthly prices';
+  -- Monthly prices are public now (2026-12-04 decision 3); the teacher monthly price never is.
+  assert (select (p ->> 'price_month_cents')::int from jsonb_array_elements(page -> 'packages') p where p ->> 'code' = 'volunteer') = 3000,
+         'pricing: a visitor sees a package''s monthly price';
+  assert page::text not like '%teacher_month%', 'pricing: a visitor never sees teacher monthly prices';
 end $$;
 -- A price of 0 isn't a price: it comes back empty, so the page says "Ask us".
 reset role;
@@ -14353,12 +14357,12 @@ begin
   update public.plan_tiers set show_on_website = true where code = 'pass_band_contest';
   msg := public.org_publish_reason('ac000000-0000-0000-0000-0000000000a1', 'band_contest', null);
   assert msg like '%Add a band contest pass or write to us about a plan that includes them.', 'pricing: a pass with no package to offer: ' || msg;
-  -- A full team on Schedule Command (2 spots), with no bigger package shown.
+  -- A full team on Schedule Command (2 licenses), with no bigger package shown.
   msg := public.team_add_reason('ac000000-0000-0000-0000-0000000000a1', null, 'third@example.com', false);
-  assert msg like 'Your team is full%, or write to us about a bigger team.', 'pricing: the full-team message without a bigger package: ' || msg;
+  assert msg like 'Your team is full%, or write to us about a package with more licenses.', 'pricing: the full-team message without a bigger package: ' || msg;
   update public.plan_tiers set show_on_website = true where code = 'event';
   msg := public.team_add_reason('ac000000-0000-0000-0000-0000000000a1', null, 'third@example.com', false);
-  assert msg like '%, or move to Event Command for more spots.', 'pricing: the full-team message names a shown package: ' || msg;
+  assert msg like '%, or move to Event Command for more licenses.', 'pricing: the full-team message names a shown package: ' || msg;
   update public.plan_tiers set retired_at = null where code = 'district';
 end $$;
 -- Weekly hours, one at a time, and volunteer tracking: a package to move to when one is shown, "write to us" when not.
@@ -15209,5 +15213,437 @@ delete from auth.users where id::text like 'ad000000-0000-0000-0000-00000000000_
 do $$ begin
   assert not exists (select 1 from auth.users where email like 'me%@example.com' and id::text like 'ad000000-%'), 'my events: test people cleaned up';
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- Sign-up offers (20270214000000_tmea_campaign.sql): the campaign record is admins' only, the page's one public read
+-- returns only shown packages in the offer (with monthly prices) while /pricing is hidden, requests go in only
+-- through submit_campaign_request() with the server's key (in time by the server's clock, one per email an hour),
+-- the admin's decisions are admins' only and logged, invitations may start someone on Free, the campaign goes along
+-- to the invitation and the account only with the offer, and each account gets one reminder.
+-- ---------------------------------------------------------------------------
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('cc000000-0000-0000-0000-000000000001', 'offerhost@example.com', '{"full_name":"Olive Host"}'),
+  ('cc000000-0000-0000-0000-000000000002', 'offeradmin@example.com', '{"full_name":"Odin Admin"}');
+insert into public.platform_admins (user_id) values ('cc000000-0000-0000-0000-000000000002');
+insert into public.organizations (id, name, slug, subscription_status, free_until, package)
+values ('cc000000-0000-0000-0000-0000000000a1', 'Cedar Ridge Band Boosters', 'cedar-ridge-offer', 'comped', current_date + 10, 'event');
+insert into public.organization_members (organization_id, user_id, role)
+values ('cc000000-0000-0000-0000-0000000000a1', 'cc000000-0000-0000-0000-000000000001', 'owner');
+create temp table offer_tiers_before as select code, show_on_website, retired_at, price_month_cents, price_year_cents from public.plan_tiers;
+update public.plan_tiers set retired_at = null, show_on_website = true where code in ('volunteer', 'event');
+update public.plan_tiers set price_month_cents = 5900, price_year_cents = 49500 where code = 'event';
+update public.plan_tiers set price_month_cents = 2500, price_year_cents = 21000 where code = 'volunteer';
+update public.plan_tiers set show_on_website = false, recommended = false where code = 'district';
+update public.site_settings set pricing_page_live = false;
+update public.campaigns
+   set packages = '{volunteer,event,district}', offer_ends_on = current_date + 5, free_through = current_date + 60,
+       convention_starts_on = current_date + 1, convention_ends_on = current_date + 3, booth = null, call_link = null,
+       pdf_path = null, pdf_file_name = null, pdf_bytes = null, pdf_pages = null, digest_sent_through = null
+ where key = 'tmea-2027';
+
+-- Visitors: the page's read, and nothing else.
+set role anon;
+set request.jwt.claims = '{}';
+do $$
+declare
+  page jsonb := public.campaign_page('tmea');
+  ok boolean := false;
+begin
+  assert page is not null, 'offer: the page reads its campaign while /pricing is hidden';
+  assert (page ->> 'pricing_live')::boolean = false, 'offer: the page knows /pricing is hidden (its links follow the switch)';
+  assert (select count(*) from jsonb_array_elements(page -> 'packages')) = 2, 'offer: only packages in the offer that the website shows';
+  assert not exists (select 1 from jsonb_array_elements(page -> 'packages') p where p ->> 'code' = 'district'),
+         'offer: a hidden package in the offer stays off the page';
+  assert (select (p ->> 'price_month_cents')::int from jsonb_array_elements(page -> 'packages') p where p ->> 'code' = 'event') = 5900,
+         'offer: the page has monthly prices';
+  assert page -> 'free' ->> 'code' = 'free', 'offer: the page can say what Free includes';
+  assert page::text not like '%pdf_path%' and page::text not like '%digest%' and page::text not like '%updated_by%',
+         'offer: no storage path, digest, or who changed it';
+  assert public.campaign_page('nothing-here') is null, 'offer: no campaign at that address';
+  begin
+    perform 1 from public.campaigns;
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'offer: a visitor can''t read the campaign record';
+  ok := false;
+  begin
+    perform public.submit_campaign_request('tmea-2027', 'Ana Reyes', 'ana@example.org', 'Cedar Ridge High School', null,
+                                           array['band'], 'director', null, false, null, null);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'offer: a visitor can''t write requests straight to the database';
+end $$;
+
+-- A host: no campaign record, no admin actions, no direct requests.
+set role authenticated;
+set request.jwt.claims = '{"sub":"cc000000-0000-0000-0000-000000000001","email":"offerhost@example.com"}';
+do $$
+declare ok boolean := false;
+begin
+  assert not exists (select 1 from public.campaigns), 'offer: a host can''t read the campaign record';
+  begin
+    perform public.admin_save_campaign('tmea-2027', 'TMEA 2027', current_date, current_date + 90, current_date, current_date, 'Austin', null, null, array['event'], null);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'offer: a host can''t change the campaign';
+  ok := false;
+  begin
+    update public.campaigns set booth = '99';
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'offer: a host can''t write the campaign directly';
+  ok := false;
+  begin
+    perform public.admin_set_campaign_pdf('tmea-2027', null, null, null, null);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'offer: a host can''t change the PDF';
+  ok := false;
+  begin
+    perform public.submit_campaign_request('tmea-2027', 'Ana Reyes', 'ana@example.org', 'Cedar Ridge High School', null,
+                                           array['band'], 'director', null, false, null, null);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'offer: a signed-in person can''t write requests straight to the database';
+  ok := false;
+  begin
+    perform public.claim_campaign_digest('tmea-2027', true);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'offer: a host can''t read the digest';
+  ok := false;
+  begin
+    perform 1 from public.campaign_reminders_due();
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'offer: a host can''t list reminders';
+  ok := false;
+  begin
+    perform public.admin_give_campaign_offer(gen_random_uuid(), 'cc000000-0000-0000-0000-0000000000a1', 'event');
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'offer: a host can''t give an account the offer';
+  ok := false;
+  begin
+    perform public.finish_campaign_digest('tmea-2027', '{}', true);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'offer: a host can''t mark the digest sent';
+end $$;
+
+-- The server: requests, in time by its clock, one card per email an hour, checked answers.
+reset role;
+set role service_role;
+do $$
+declare
+  r jsonb;
+  r2 jsonb;
+  ok boolean := false;
+begin
+  r := public.submit_campaign_request('tmea-2027', ' Ana  Reyes ', 'AReyes@Cedar.example.org', 'Cedar Ridge High School', '(512) 555-0147',
+                                      array['band'], 'director', 'event', false, current_date + 60, 'Booth QR code');
+  assert r ->> 'status' = 'saved' and (r ->> 'in_time')::boolean, 'offer: a request before the last day is in time';
+  assert (r ->> 'free_through')::date = current_date + 60, 'offer: the shown free-through date is saved';
+  r2 := public.submit_campaign_request('tmea-2027', 'Ana Reyes', 'areyes@cedar.example.org', 'Cedar Ridge High School', null,
+                                       array['band', 'choir'], 'staff', 'volunteer', true, null, null);
+  assert r2 ->> 'status' = 'duplicate' and r2 ->> 'id' = r ->> 'id', 'offer: the same email within the hour is the same request';
+  -- A second send within the hour updates the answers, never "in time" (Engineer 7, built check).
+  assert (select plan_code = 'volunteer' and programs = '{band,choir}' and program_role = 'staff' and says_has_account
+                 and phone = '(512) 555-0147' and in_time
+            from public.pilot_requests where id = (r ->> 'id')::uuid),
+         'offer: a second send keeps the newest package, programs, role, and account answer, and the first phone';
+  r2 := public.submit_campaign_request('tmea-2027', 'Ana Reyes', 'areyes@cedar.example.org', 'Cedar Ridge High School', null,
+                                       array['band'], 'director', 'event', false, null, null);
+  assert (select plan_code = 'event' and program_role = 'director' and not says_has_account from public.pilot_requests where id = (r ->> 'id')::uuid),
+         'offer: and a third puts back what was sent last';
+  -- "Other school staff" is a role (owner, built check).
+  r2 := public.submit_campaign_request('tmea-2027', 'Sam Ortiz', 'sortiz@example.org', 'Lakeside Middle School', null,
+                                       array['other'], 'staff', 'event', false, null, null);
+  assert r2 ->> 'status' = 'saved', 'offer: other school staff can ask';
+  -- In time, for the trial and "doesn't get the offer" invitations below.
+  perform public.submit_campaign_request('tmea-2027', 'Tina Park', 'tpark@example.org', 'Westlake High School', null,
+                                         array['choir'], 'director', 'event', false, null, null);
+  perform public.submit_campaign_request('tmea-2027', 'Nora Diaz', 'ndiaz@example.org', 'Oak Hill High School', null,
+                                         array['band'], 'director', 'event', false, null, null);
+  r := public.submit_campaign_request('tmea-2027', 'Marcus Bell', 'mbell@example.org', 'Cedar Ridge HS', null,
+                                      array['band', 'choir'], 'booster', null, true, current_date + 400, null);
+  assert r ->> 'status' = 'saved' and (r ->> 'free_through')::date = current_date + 60,
+         'offer: "Not sure yet" is fine, and a shown date past the campaign''s isn''t kept';
+  begin
+    perform public.submit_campaign_request('tmea-2027', 'Bo', 'bo@example.org', 'Lakeside', null, '{}', 'director', null, false, null, null);
+  exception when sqlstate 'P0001' then ok := sqlerrm = 'Choose a program';
+  end;
+  assert ok, 'offer: a program is needed';
+  ok := false;
+  begin
+    perform public.submit_campaign_request('tmea-2027', 'Bo Lane', 'bo@example.org', 'Lakeside', null, array['band'], 'teacher', null, false, null, null);
+  exception when sqlstate 'P0001' then ok := sqlerrm = 'Choose your role';
+  end;
+  assert ok, 'offer: a role from the list is needed';
+  ok := false;
+  begin
+    perform public.submit_campaign_request('tmea-2027', 'Bo Lane', 'bo@example.org', 'Lakeside', null, array['band'], 'director', 'district', false, null, null);
+  exception when sqlstate 'P0001' then ok := sqlerrm like 'That package isn''t in the offer%';
+  end;
+  assert ok, 'offer: a package hidden from the website can''t be chosen';
+  ok := false;
+  begin
+    perform public.submit_campaign_request('tmea-2027', 'Bo Lane', 'not-an-email', 'Lakeside', null, array['band'], 'director', null, false, null, null);
+  exception when sqlstate 'P0001' then ok := sqlerrm like 'Enter an email%';
+  end;
+  assert ok, 'offer: a real email is needed';
+  -- The digest (decision 14): the new requests, at most once an hour while the offer is open; marked only once sent.
+  r := public.claim_campaign_digest('tmea-2027', false);
+  assert jsonb_array_length(r) = 5, 'offer: the digest has the new requests';
+  assert jsonb_array_length(public.claim_campaign_digest('tmea-2027', false)) = 0, 'offer: one digest an hour while the offer is open';
+  perform public.finish_campaign_digest('tmea-2027', '{}', false);
+  assert jsonb_array_length(public.claim_campaign_digest('tmea-2027', false)) = 5,
+         'offer: a digest that couldn''t send leaves its requests for the next one';
+  perform public.finish_campaign_digest('tmea-2027', (select array_agg((x ->> 'id')::uuid) from jsonb_array_elements(r) x), true);
+  assert jsonb_array_length(public.claim_campaign_digest('tmea-2027', true)) = 0, 'offer: the digest never sends a request twice';
+  r2 := public.submit_campaign_request('tmea-2027', 'Quinn Lee', 'qlee@example.org', 'Lakeside Middle School', null,
+                                       array['band'], 'booster', null, false, null, null);
+  assert jsonb_array_length(public.claim_campaign_digest('tmea-2027', false)) = 0, 'offer: a request within the hour waits for the next digest';
+  assert jsonb_array_length(public.claim_campaign_digest('tmea-2027', true)) = 1, 'offer: and is in it';
+end $$;
+reset role;
+do $$ begin
+  assert (select times_sent from public.pilot_requests where email = 'areyes@cedar.example.org') = 3, 'offer: each send within the hour is counted on the card';
+  assert (select name from public.pilot_requests where email = 'areyes@cedar.example.org') = 'Ana Reyes', 'offer: names are tidied';
+end $$;
+-- After the last day (Central): still saved, not in time.
+update public.campaigns set offer_ends_on = current_date - 1 where key = 'tmea-2027';
+set role service_role;
+do $$
+declare r jsonb;
+begin
+  r := public.submit_campaign_request('tmea-2027', 'Late Larry', 'late@example.org', 'Hendrickson High School', null,
+                                      array['orchestra'], 'director', null, false, null, null);
+  assert r ->> 'status' = 'saved' and not (r ->> 'in_time')::boolean, 'offer: a request after the last day is saved but not in time';
+  perform public.submit_campaign_request('tmea-2027', 'Late Lucy', 'lucy@example.org', 'Hendrickson High School', null,
+                                         array['band'], 'director', 'event', false, null, null);
+end $$;
+reset role;
+update public.campaigns set offer_ends_on = current_date + 5 where key = 'tmea-2027';
+
+-- An admin: the settings' rules, the PDF's folder, the offer decision, Free invitations, and the campaign carried.
+set role authenticated;
+set request.jwt.claims = '{"sub":"cc000000-0000-0000-0000-000000000002","email":"offeradmin@example.com"}';
+do $$
+declare
+  ok boolean := false;
+  ana uuid := (select id from public.pilot_requests where email = 'areyes@cedar.example.org');
+  marcus uuid := (select id from public.pilot_requests where email = 'mbell@example.org');
+  late uuid := (select id from public.pilot_requests where email = 'late@example.org');
+  lucy uuid := (select id from public.pilot_requests where email = 'lucy@example.org');
+  tina uuid := (select id from public.pilot_requests where email = 'tpark@example.org');
+  nora uuid := (select id from public.pilot_requests where email = 'ndiaz@example.org');
+  old text;
+  inv uuid;
+begin
+  assert (select count(*) from public.campaigns) >= 1, 'offer: an admin reads the campaign record';
+  begin
+    perform public.admin_save_campaign('tmea-2027', 'TMEA 2027', current_date + 5, current_date + 30, current_date + 1, current_date + 3,
+                                       'San Antonio', null, null, array['event'], null);
+  exception when sqlstate 'P0001' then ok := sqlerrm like 'Free through can only move later%';
+  end;
+  assert ok, 'offer: free-through can''t move earlier';
+  ok := false;
+  begin
+    perform public.admin_save_campaign('tmea-2027', 'TMEA 2027', current_date + 5, current_date + 60, current_date + 1, current_date + 3,
+                                       'San Antonio', null, 'http://example.com/call', array['event'], null);
+  exception when sqlstate 'P0001' then ok := sqlerrm like '%https://%';
+  end;
+  assert ok, 'offer: the call link must be https';
+  ok := false;
+  begin
+    perform public.admin_save_campaign('tmea-2027', 'TMEA 2027', current_date + 5, current_date + 60, current_date + 1, current_date + 3,
+                                       'San Antonio', null, null, array['event', 'district'], null);
+  exception when sqlstate 'P0001' then ok := sqlerrm like 'Only packages shown on the website%';
+  end;
+  assert ok, 'offer: only packages shown on the website can be in the offer';
+  ok := false;
+  begin
+    perform public.admin_save_campaign('tmea-2027', 'TMEA 2027', current_date + 5, current_date + 60, current_date + 1, current_date + 3,
+                                       'San Antonio', '12345678901', null, array['event'], null);
+  exception when sqlstate 'P0001' then ok := sqlerrm like '%10 characters%';
+  end;
+  assert ok, 'offer: booth numbers are short';
+  perform public.admin_save_campaign('tmea-2027', 'TMEA 2027', current_date + 5, current_date + 90, current_date + 1, current_date + 3,
+                                     'San Antonio', '1234', 'https://example.com/call', array['event', 'volunteer'], 'Booth assigned');
+  assert (select packages from public.campaigns where key = 'tmea-2027') = '{volunteer,event}', 'offer: packages are kept in the website''s order';
+  assert exists (select 1 from public.admin_log where action = 'campaign_changed' and details -> 'changes' ? 'booth'
+                   and details ->> 'note' = 'Booth assigned'), 'offer: changes are logged';
+  ok := false;
+  begin
+    perform public.admin_set_campaign_pdf('tmea-2027', 'other/00000000-0000-0000-0000-000000000000.pdf', 'x.pdf', 1, 100);
+  exception when sqlstate 'P0001' then ok := true;
+  end;
+  assert ok, 'offer: the PDF must be in the campaign''s folder';
+  old := public.admin_set_campaign_pdf('tmea-2027', 'tmea-2027/00000000-0000-0000-0000-000000000001.pdf', 'overview.pdf', 1, 280000);
+  assert old is null, 'offer: the first PDF replaces nothing';
+  old := public.admin_set_campaign_pdf('tmea-2027', 'tmea-2027/00000000-0000-0000-0000-000000000002.pdf', 'overview-v2.pdf', 2, 300000);
+  assert old = 'tmea-2027/00000000-0000-0000-0000-000000000001.pdf', 'offer: replacing the PDF hands back the old file to delete';
+
+  -- The offer decision.
+  perform public.admin_set_campaign_offer(late, false, 'After the last day');
+  assert (select offer_decision from public.pilot_requests where id = late) = 'not', 'offer: an admin decides a request doesn''t get the offer';
+  assert exists (select 1 from public.admin_log where action = 'campaign_offer_not_given' and details ->> 'request' = late::text), 'offer: the decision is logged';
+
+  -- Invitations: Free with no free period, and the campaign carried only with the offer.
+  perform public.admin_send_host_invitation('late@example.org', 'Late Larry', null, null, 'free', 'none', null, late);
+  perform public.admin_send_host_invitation('areyes@cedar.example.org', 'Ana Reyes', 'Cedar Ridge High School Band', null, 'event', 'comped', current_date + 60, ana);
+  ok := false;
+  begin
+    perform public.admin_send_host_invitation('x@example.org', 'Xavier', null, null, 'event', 'comped', null, null);
+  exception when sqlstate 'P0001' then ok := true;
+  end;
+  assert ok, 'offer: a free period still needs its last day';
+  -- Free with no free period is only for the Free packages (Engineer 9, built check).
+  ok := false;
+  begin
+    perform public.admin_send_host_invitation('x@example.org', 'Xavier', null, null, 'event', 'none', null, null);
+  exception when sqlstate 'P0001' then ok := sqlerrm like 'With no free period, pick Free%';
+  end;
+  assert ok, 'offer: a paid package can''t start with no free period';
+  ok := false;
+  begin
+    perform public.admin_invite_host('x@example.org', null, 'event', 'none', null);
+  exception when sqlstate 'P0001' then ok := sqlerrm like 'With no free period, pick Free%';
+  end;
+  assert ok, 'offer: nor through the plain invitation';
+  ok := false;
+  begin
+    perform public.admin_save_host_lead('x@example.org', 'Xavier', null, null, 'event', 'none', null, null, null);
+  exception when sqlstate 'P0001' then ok := sqlerrm like 'With no free period, pick Free%';
+  end;
+  assert ok, 'offer: nor saved for later';
+  -- A late request nobody decided doesn't carry the offer (Engineer 1); a trial never does (Engineer 9).
+  perform public.admin_send_host_invitation('lucy@example.org', 'Late Lucy', null, null, 'event', 'comped', current_date + 60, lucy);
+  perform public.admin_send_host_invitation('tpark@example.org', 'Tina Park', null, null, 'event', 'trialing', current_date + 30, tina);
+  -- Deciding "doesn't get the offer" takes the campaign off an invitation that's waiting.
+  perform public.admin_send_host_invitation('ndiaz@example.org', 'Nora Diaz', null, null, 'event', 'comped', current_date + 60, nora);
+  reset role; -- admins don't read host_invitations directly: look as the test runner, then carry on as the admin
+  assert (select campaign from public.host_invitations where email = 'ndiaz@example.org') = 'tmea-2027', 'offer: in time and undecided carries the offer';
+  set role authenticated;
+  perform public.admin_set_campaign_offer(nora, false, null);
+
+  -- An existing account gets the offer's date (decision 9), and a co-host invitation for another person. "Not sure
+  -- yet" needs a package chosen; a bigger package the account already has stays (Engineer 2, built check).
+  ok := false;
+  begin
+    perform public.admin_give_campaign_offer(marcus, 'cc000000-0000-0000-0000-0000000000a1');
+  exception when sqlstate 'P0001' then ok := sqlerrm = 'Choose a package to give';
+  end;
+  assert ok, 'offer: "Not sure yet" needs the admin to choose a package';
+  perform public.admin_give_campaign_offer(marcus, 'cc000000-0000-0000-0000-0000000000a1', 'volunteer');
+  inv := public.admin_invite_campaign_cohost(late, 'cc000000-0000-0000-0000-0000000000a1');
+  assert (select offer_decision = 'cohost' and cohost_organization_id = 'cc000000-0000-0000-0000-0000000000a1' from public.pilot_requests where id = late),
+         'offer: the request says they were added as a co-host';
+  ok := false;
+  begin
+    perform public.admin_invite_campaign_cohost(late, 'cc000000-0000-0000-0000-0000000000a1');
+  exception when sqlstate 'P0001' then ok := sqlerrm like '%already has an invitation%';
+  end;
+  assert ok, 'offer: one co-host invitation at a time';
+end $$;
+reset role;
+
+do $$ begin
+  assert (select package from public.organizations where id = 'cc000000-0000-0000-0000-0000000000a1') = 'event',
+         'offer: an account on a bigger package keeps it';
+  assert (select subscription_status = 'comped' and free_until = current_date + 60 and campaign = 'tmea-2027'
+            from public.organizations where id = 'cc000000-0000-0000-0000-0000000000a1'), 'offer: an existing account gets the date and the label';
+  assert (select plan_status = 'none' and free_until is null and campaign is null from public.host_invitations where email = 'late@example.org'),
+         'offer: an invitation can start someone on Free, and a request without the offer carries no campaign';
+  assert (select campaign from public.host_invitations where email = 'areyes@cedar.example.org') = 'tmea-2027',
+         'offer: the campaign goes on the invitation';
+  assert exists (select 1 from public.invitations where email = 'late@example.org' and as_host and organization_id = 'cc000000-0000-0000-0000-0000000000a1'),
+         'offer: an admin invites the person as a co-host on the account';
+  assert (select campaign is null from public.host_invitations where email = 'lucy@example.org'),
+         'offer: a late request nobody decided doesn''t carry the offer';
+  assert (select campaign is null from public.host_invitations where email = 'tpark@example.org'), 'offer: a trial doesn''t carry the offer';
+  assert (select campaign is null from public.host_invitations where email = 'ndiaz@example.org'),
+         'offer: "doesn''t get the offer" takes the campaign off a waiting invitation';
+end $$;
+-- An account on Free gets the package they picked (Engineer 2, built check).
+do $$ begin
+  perform set_config('app.package_change', 'on', true);
+  update public.organizations set package = 'free' where id = 'cc000000-0000-0000-0000-0000000000a1';
+end $$;
+set role authenticated;
+set request.jwt.claims = '{"sub":"cc000000-0000-0000-0000-000000000002","email":"offeradmin@example.com"}';
+select public.admin_give_campaign_offer((select id from public.pilot_requests where email = 'mbell@example.org'),
+                                        'cc000000-0000-0000-0000-0000000000a1', 'event');
+reset role;
+do $$ begin
+  assert (select package from public.organizations where id = 'cc000000-0000-0000-0000-0000000000a1') = 'event',
+         'offer: an account on Free moves to the package given';
+end $$;
+-- One reminder per account, through the daily job.
+update public.organizations set free_until = current_date + 10 where id = 'cc000000-0000-0000-0000-0000000000a1';
+set role service_role;
+do $$ begin
+  assert exists (select 1 from public.campaign_reminders_due() where organization_id = 'cc000000-0000-0000-0000-0000000000a1'),
+         'offer: a campaign account still free is due its reminder in the month before';
+  perform public.mark_campaign_reminder_sent('cc000000-0000-0000-0000-0000000000a1');
+  assert not exists (select 1 from public.campaign_reminders_due() where organization_id = 'cc000000-0000-0000-0000-0000000000a1'),
+         'offer: and gets it once';
+end $$;
+reset role;
+-- An account on Free has nothing to lose when its free period ends: no reminder (Engineer 2, built check).
+do $$ begin
+  perform set_config('app.package_change', 'on', true);
+  update public.organizations set package = 'free', campaign_reminder_sent_at = null where id = 'cc000000-0000-0000-0000-0000000000a1';
+end $$;
+set role service_role;
+do $$ begin
+  assert not exists (select 1 from public.campaign_reminders_due() where organization_id = 'cc000000-0000-0000-0000-0000000000a1'),
+         'offer: an account on Free isn''t reminded';
+end $$;
+reset role;
+-- The account gets its date only from the account's invitation; a new account set up from Ana's invitation is labeled.
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('cc000000-0000-0000-0000-000000000003', 'areyes@cedar.example.org', '{"full_name":"Ana Reyes"}');
+set role authenticated;
+set request.jwt.claims = '{"sub":"cc000000-0000-0000-0000-000000000003","email":"areyes@cedar.example.org"}';
+select 1 from public.create_organization('Cedar Ridge High School Band', 'cedar-ridge-band-offer');
+reset role;
+do $$ begin
+  assert (select campaign = 'tmea-2027' and package = 'event' and subscription_status = 'comped' and free_until = current_date + 60
+            from public.organizations where slug = 'cedar-ridge-band-offer'), 'offer: the campaign, package, and date reach the new account';
+end $$;
+update public.plan_tiers t set show_on_website = b.show_on_website, retired_at = b.retired_at,
+       price_month_cents = b.price_month_cents, price_year_cents = b.price_year_cents
+  from offer_tiers_before b where b.code = t.code;
+
+-- The two-week free period reminder (free_period_reminders_due, 20270213000000_pilot_dates.sql) skips accounts from a
+-- sign-up offer: they get the offer's own reminder (campaign_reminders_due), so nobody gets two
+-- (20270222000000_campaign_reminder_skip.sql).
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('cc000000-0000-0000-0000-000000000004', 'offerremind@example.com', '{"full_name":"Opal Remind"}');
+insert into public.organizations (id, name, slug, subscription_status, free_until, package, campaign)
+values ('cc000000-0000-0000-0000-0000000000d1', 'Pecan Grove Band Boosters', 'pecan-grove-offer', 'comped', current_date + 10, 'event', 'tmea-2027');
+insert into public.organization_members (organization_id, user_id, role)
+values ('cc000000-0000-0000-0000-0000000000d1', 'cc000000-0000-0000-0000-000000000004', 'owner');
+set role service_role;
+do $$ begin
+  assert not exists (select 1 from public.free_period_reminders_due() where organization_id = 'cc000000-0000-0000-0000-0000000000d1'),
+         'offer: a campaign account isn''t sent the two-week free period reminder';
+  assert exists (select 1 from public.campaign_reminders_due() where organization_id = 'cc000000-0000-0000-0000-0000000000d1'),
+         'offer: it gets the offer''s own reminder instead';
+end $$;
+reset role;
+update public.organizations set campaign = null where id = 'cc000000-0000-0000-0000-0000000000d1';
+set role service_role;
+do $$ begin
+  assert exists (select 1 from public.free_period_reminders_due() where organization_id = 'cc000000-0000-0000-0000-0000000000d1'
+                   and email = 'offerremind@example.com'),
+         'offer: the same account with no campaign is sent the two-week reminder';
+end $$;
+reset role;
+delete from public.organizations where id = 'cc000000-0000-0000-0000-0000000000d1';
+delete from auth.users where id = 'cc000000-0000-0000-0000-000000000004';
 
 \echo 'All database security tests passed.'

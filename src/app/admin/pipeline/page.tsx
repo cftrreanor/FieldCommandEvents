@@ -13,12 +13,18 @@ import { sendHostInvitation } from "./actions";
 import { invitePackageChoices, loadTiers, tierNames } from "@/lib/package-names";
 import { InviteHostPanel } from "./invite-host-panel";
 import { PipelineBoard, type BoardCard } from "./board";
+import Link from "next/link";
+import { programWords, roleLabel, ROLES, sentWords, utcToCentralDate } from "@/lib/campaign";
+import { campaignNames } from "@/lib/campaign-server";
+import { campaignWarnings, loadAccountsForWarnings, warningLabels } from "@/lib/campaign-admin";
+import { isSchemaError } from "@/lib/schema-check";
 
 export const metadata: Metadata = { title: "Pipeline" };
 
 type Request = {
   id: string;
   name: string;
+  email: string;
   organization: string;
   status: string;
   contest_when: string | null;
@@ -26,7 +32,20 @@ type Request = {
   volunteers: number | null;
   stage_changed_at: string;
   organization_id: string | null;
+  created_at: string;
+  // From a sign-up offer (20270214000000_tmea_campaign.sql; missing before it runs).
+  campaign?: string | null;
+  plan_code?: string | null;
+  programs?: string[];
+  program_role?: string | null;
+  in_time?: boolean | null;
+  says_has_account?: boolean;
+  offer_decision?: string | null;
+  times_sent?: number;
 };
+
+const BASE_COLUMNS = "id, name, email, organization, status, contest_when, bands, volunteers, stage_changed_at, organization_id, created_at";
+const OFFER_COLUMNS = `${BASE_COLUMNS}, campaign, plan_code, programs, program_role, in_time, says_has_account, offer_decision, times_sent`;
 
 /** "Moved just now", "3 h in stage", "12 days in stage". */
 function inStage(iso: string) {
@@ -37,20 +56,35 @@ function inStage(iso: string) {
 }
 
 /** Pilot requests from the home page, as a board: new → contacted → invited → set up → active. */
-export default async function PipelinePage() {
+export default async function PipelinePage({ searchParams }: { searchParams: Promise<{ campaign?: string; role?: string }> }) {
   const names = await tierNames();
   const invitePackages = invitePackageChoices(await loadTiers());
   await requirePlatformAdmin();
   const admin = createAdminClient();
-  const [{ data }, { data: noteData }, templates] = await Promise.all([
-    admin
-      .from("pilot_requests")
-      .select("id, name, organization, status, contest_when, bands, volunteers, stage_changed_at, organization_id")
-      .order("created_at", { ascending: false }),
+  const { campaign: filter, role: roleParam } = await searchParams;
+  // With an offer picked, by role too: Program director, Booster lead, or Other school staff (decision 13).
+  const roleFilter = filter && ROLES.some((x) => x.value === roleParam) ? roleParam! : null;
+  const loadRequests = async () => {
+    const res = await admin.from("pilot_requests").select(OFFER_COLUMNS).order("created_at", { ascending: false });
+    // Before the sign-up offers update: the board as it was.
+    return isSchemaError(res.error) ? admin.from("pilot_requests").select(BASE_COLUMNS).order("created_at", { ascending: false }) : res;
+  };
+  const [{ data }, { data: noteData }, templates, offers] = await Promise.all([
+    loadRequests(),
     admin.from("admin_notes").select("pilot_request_id, follow_up_on").not("pilot_request_id", "is", null).not("follow_up_on", "is", null).is("done_at", null),
     loadTemplates(),
+    campaignNames(),
   ]);
-  const requests = (data ?? []) as Request[];
+  const everyone = (data ?? []) as unknown as Request[];
+  const offerRequests = everyone.filter((r) => r.campaign);
+  const warnings = offerRequests.length
+    ? campaignWarnings(
+        offerRequests.map((r) => ({ ...r, programs: r.programs ?? [], program_role: r.program_role ?? null, campaign: r.campaign ?? null })),
+        await loadAccountsForWarnings(),
+      )
+    : new Map();
+  const inOffer = filter ? everyone.filter((r) => r.campaign === filter) : everyone;
+  const requests = roleFilter ? inOffer.filter((r) => r.program_role === roleFilter) : inOffer;
   const today = utcToZonedDate(new Date().toISOString(), ADMIN_TZ);
   const nextFollowUp = new Map<string, string>();
   for (const n of (noteData ?? []) as { pilot_request_id: string; follow_up_on: string }[]) {
@@ -70,6 +104,21 @@ export default async function PipelinePage() {
       inStage: inStage(r.stage_changed_at),
       followUp: f ? { date: formatDate(f, { weekday: undefined, year: undefined }), due: f <= today } : null,
       accountId: r.organization_id,
+      // A request from a sign-up offer: the offer, program, package, and decision as one quiet line; only warnings are
+      // badges (UI U11). Wrapping, never clipped.
+      offerLine: r.campaign
+        ? [
+            offers[r.campaign] ?? r.campaign,
+            programWords(r.programs ?? []),
+            r.plan_code ? (names[r.plan_code] ?? r.plan_code) : "Not sure yet",
+            r.offer_decision === "gives" ? "Gives the offer" : r.offer_decision === "not" ? "Doesn't get the offer" : r.offer_decision === "cohost" ? "Added as a co-host" : null,
+          ]
+            .filter(Boolean)
+            .map((x) => String(x).replace(/^./, (c) => c.toUpperCase()))
+            .join(" · ")
+        : null,
+      tags: r.campaign ? warningLabels(warnings.get(r.id), r.says_has_account).map((label) => ({ label, tone: "warning" as const })) : [],
+      sent: r.campaign ? `${sentWords(utcToCentralDate(r.created_at), r.in_time ?? null)}${(r.times_sent ?? 1) > 1 ? ` · sent ${r.times_sent} times` : ""}` : null,
     };
   });
   const open = requests.filter((r) => r.status !== "declined" && r.status !== "active" && r.status !== "teacher").length;
@@ -78,7 +127,8 @@ export default async function PipelinePage() {
     <div>
       <PageHeader
         title="Pipeline"
-        sub={`${requests.length} ${requestWord(pilotOver()).toLowerCase()}${requests.length === 1 ? "" : "s"} · ${open} in progress. Inviting a host, their setting up, and their first published event move cards along on their own.`}
+        // The count says what's shown: "5 TMEA 2027 requests" with an offer picked (Content F11, UX F11, consultant C5).
+        sub={`${requests.length} ${filter ? `${offers[filter] ?? filter} request` : requestWord(pilotOver()).toLowerCase()}${requests.length === 1 ? "" : "s"}${roleFilter ? ` (${roleLabel(roleFilter)})` : ""} · ${open} in progress. Cards move on their own when you invite a host, when they set up their account, and when they publish their first event.`}
         actions={
           <InviteHostPanel
             names={names}
@@ -92,6 +142,45 @@ export default async function PipelinePage() {
           />
         }
       />
+      {Object.keys(offers).length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Show">
+          <Link
+            href="/admin/pipeline"
+            aria-current={!filter ? "true" : undefined}
+            className={`rounded-md border px-2.5 py-1 text-sm ${!filter ? "border-brand bg-brand text-brand-foreground" : "border-border bg-surface hover:bg-background"}`}
+          >
+            All requests ({everyone.length})
+          </Link>
+          {Object.entries(offers).map(([key, label]) => (
+            <Link
+              key={key}
+              href={`/admin/pipeline?campaign=${encodeURIComponent(key)}`}
+              aria-current={filter === key ? "true" : undefined}
+              className={`rounded-md border px-2.5 py-1 text-sm ${filter === key ? "border-brand bg-brand text-brand-foreground" : "border-border bg-surface hover:bg-background"}`}
+            >
+              {label} ({everyone.filter((r) => r.campaign === key).length})
+            </Link>
+          ))}
+        </div>
+      )}
+      {filter && (
+        <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Role">
+          {[{ value: null as string | null, label: "All roles" }, ...ROLES].map((x) => {
+            const on = roleFilter === x.value;
+            const n = x.value ? inOffer.filter((r) => r.program_role === x.value).length : inOffer.length;
+            return (
+              <Link
+                key={x.value ?? "all"}
+                href={`/admin/pipeline?campaign=${encodeURIComponent(filter)}${x.value ? `&role=${x.value}` : ""}`}
+                aria-current={on ? "true" : undefined}
+                className={`rounded-md border px-2.5 py-1 text-sm ${on ? "border-brand bg-brand text-brand-foreground" : "border-border bg-surface hover:bg-background"}`}
+              >
+                {x.label} ({n})
+              </Link>
+            );
+          })}
+        </div>
+      )}
       <PipelineBoard stages={STAGES} cards={cards} move={moveStage} />
     </div>
   );

@@ -11,6 +11,7 @@ import { brand } from "@/lib/brand";
 import { dollars, listWords, packageLabel } from "@/lib/plan";
 import { pilotDatesSentences, type PilotPhase } from "@/lib/pilot";
 import { FEATURE_HINTS, kindWords, oneEvent, passLabel, passTeamLine, WEBSITE_KINDS, type PricingPage } from "@/lib/pricing";
+import { LICENSE_LINE, NO_LICENSE, yearlySavingLine } from "@/lib/campaign";
 import { SPONSOR_KINDS, SPONSOR_PROMISE } from "@/lib/sponsors";
 import { HeaderCta, PRICES } from "@/components/site-prices";
 import {
@@ -25,6 +26,7 @@ import {
   LINK,
   NO_RENEW,
   OneBadge,
+  PASS_NO_RENEW,
   schoolsStillJoin,
   pilotLine,
   sectionTitle,
@@ -75,13 +77,15 @@ function PricingHeader({ afterPilot }: { afterPilot: boolean }) {
   );
 }
 
-function Hero({ phase, scheduleName, button }: { phase: PilotPhase; scheduleName: string; button: boolean }) {
+function Hero({ phase, scheduleName, button, saving = null }: { phase: PilotPhase; scheduleName: string; button: boolean; saving?: string | null }) {
   return (
     <section id="top" className="hero-sky text-white">
       <div className={`mx-auto ${WIDTH} px-4 pt-14 pb-16 sm:px-6 sm:pt-16`}>
         <h1 className="max-w-3xl text-4xl font-medium leading-[0.96] sm:text-6xl">Packages and prices</h1>
         <p className="mt-6 max-w-2xl text-lg leading-8 text-pretty text-on-dark-mute">{pilotLine(phase, scheduleName)}</p>
         <p className="mt-3 max-w-2xl text-on-dark-mute">{NO_RENEW}</p>
+        {/* Only when it's true for every card (decision 3). */}
+        {saving && <p className="mt-3 max-w-2xl font-semibold text-white">{saving}</p>}
         {/* One filled pill on the page (the header's); this one is outlined (UI F3). */}
         {button && (
           <a href="#running" className="mt-8 inline-flex min-h-11 items-center rounded-full px-6 font-semibold text-white ring-1 ring-white/60 hover:bg-white/10">
@@ -154,8 +158,16 @@ function faqs(page: PricingPage, phase: PilotPhase, scheduleName: string) {
         ]
       : []),
     {
+      q: "What's the difference between paying monthly and yearly?",
+      a: "Yearly is one payment for 12 months and never renews on its own. Monthly renews each month until you cancel, and costs more over a year: each package shows what yearly saves. To cancel monthly, write to us, and a real person replies within a day to cancel it.",
+    },
+    {
+      q: "What's a license?",
+      a: `${LICENSE_LINE} ${NO_LICENSE}`,
+    },
+    {
       q: "Can our school pay with a purchase order?",
-      a: "Yes. Tell us when you ask about a package. We'll send a quote and our W-9 first if you need them, then an invoice due within 30 days. Your package starts when we send it. Packages are yearly and never renew on their own.",
+      a: "Yes, for yearly packages. Tell us when you ask about a package. We'll send a quote and our W-9 first if you need them, then an invoice due within 30 days. Your package starts when we send it, and a yearly package never renews on its own.",
     },
     {
       q: "What happens when we change packages?",
@@ -215,7 +227,7 @@ export function PricingView({ page, phase, banner }: { page: PricingPage | null;
       <PricingHeader afterPilot={afterPilot} />
       {banner}
       <main className="flex-1">
-        <Hero phase={phase} scheduleName={scheduleName} button />
+        <Hero phase={phase} scheduleName={scheduleName} button saving={yearlySavingLine(page.packages.map((p) => ({ price_year_cents: p.price_year_cents, price_month_cents: p.price_month_cents ?? null })))} />
         <PickedProvider>
           {/* What are you running? and the cards */}
           <section id="running" aria-labelledby="running-title" className="scroll-mt-4 border-b border-border bg-surface">
@@ -224,6 +236,9 @@ export function PricingView({ page, phase, banner }: { page: PricingPage | null;
                 What are you running?
               </h2>
               <Chooser page={page} headingId="running-title" />
+              <p className="mt-6 max-w-3xl leading-7">
+                {LICENSE_LINE} <span className="font-semibold">{NO_LICENSE}</span>
+              </p>
             </div>
           </section>
 
@@ -308,7 +323,7 @@ export function PricingView({ page, phase, banner }: { page: PricingPage | null;
                     );
                   })}
                 </ul>
-                <p className="mt-4 text-muted">{NO_RENEW}</p>
+                <p className="mt-4 text-muted">{PASS_NO_RENEW}</p>
               </div>
             </section>
           )}

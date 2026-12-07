@@ -28,8 +28,10 @@ export type PackageContents = {
 /** A package card: shown on the website, not retired, not Free or Free Teacher, with at least one kind of event. */
 export type PricingPackage = PackageContents & {
   kind: "package";
-  /** Null: no yearly price set, so the card says "Ask us". Monthly prices are never public. */
+  /** Null: no yearly price set, so the card says "Ask us". */
   price_year_cents: number | null;
+  /** Monthly prices are public too (2026-12-04 decision 3); null when not set. Optional before that update. */
+  price_month_cents?: number | null;
   teacher_rate: boolean;
   /** Only where teacher_rate; null otherwise or when not set. */
   teacher_year_cents: number | null;
@@ -116,6 +118,11 @@ const KIND_NOUNS: Record<string, string> = {
 };
 /** "band contests": a kind's short noun, for lists inside a sentence. */
 export const kindNoun = (t: string) => KIND_NOUNS[t] ?? kindWords(t);
+// Where a kind stands alone or the short noun could be misread ("conferences"), its full noun (Content F6, TMEA built
+// check): "parent-teacher conferences, one at a time".
+const KIND_FULL_NOUNS: Record<string, string> = { conference: "parent-teacher conferences" };
+/** "parent-teacher conferences": a kind's full noun, for what Free includes. */
+export const kindFullNoun = (t: string) => KIND_FULL_NOUNS[t] ?? kindNoun(t);
 
 // One event of a kind, for what a pass buys: "$150 for one band contest".
 const ONE_EVENT: Record<string, string> = {
@@ -152,7 +159,7 @@ const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 /** The meaning of each feature, said once on the page (the hints and the compare table's row hints). */
 export const FEATURE_HINTS = {
   oneAtATime: "One published event of that kind at a time, with as many drafts as you like",
-  team: "The people who can sign in and help run your events",
+  team: "Each person who signs in to help run your events uses one: you, co-hosts, Volunteer Leads, and Coordinators",
   staff: "Volunteer Leads run the check-in desk, and Coordinators each run one sign-up",
   tracking: "Kept 2 years after their last event",
   /** On a card, under "Weekly hours for …", which already names its kinds (Content F4). */
@@ -174,7 +181,7 @@ export type PackageFeatures = {
   /** The kinds published one at a time. */
   oneAtATime: string[];
   allKinds: boolean;
-  /** "A team of up to 5 people"; "A team of 2: you and one helper"; "A team of any size". */
+  /** Licenses (decision 3, 2026-12-04): "5 licenses", "1 license", "Unlimited licenses". */
   team: string;
   /** "Volunteer Leads and Coordinators", only when included. */
   staff: string | null;
@@ -184,11 +191,11 @@ export type PackageFeatures = {
   weeklyHours: string | null;
 };
 
+/** A package's licenses: each person who signs in to help run events uses one ("licenses" replaces "licenses"). */
 export function teamWords(maxTeam: number | null): string {
-  if (maxTeam === null) return "A team of any size";
-  if (maxTeam === 1) return "Just you on the team";
-  if (maxTeam === 2) return "A team of 2: you and one helper";
-  return `A team of up to ${maxTeam} people`;
+  if (maxTeam === null) return "Unlimited licenses";
+  if (maxTeam === 1) return "1 license";
+  return `${maxTeam} licenses`;
 }
 
 /** Weekly hours apply to the kinds booked by the hour: conferences and meetings. */
@@ -351,18 +358,15 @@ export const packagesThatFit = (picked: readonly string[], packages: PricingPack
 /**
  * What a pass doesn't change, said under pass options and in the passes section (owner decision, follow-up check 1):
  * an event on a pass keeps the package's team, and Volunteer Leads still need a package that has them. From the
- * package data: "Your team stays at 2: you and one helper. Volunteer Leads need Volunteer Command or above." Null when
- * the base package's team is any size and it has Volunteer Leads (nothing to say). Changes when passes add team spots.
+ * package data: "A pass keeps your package's licenses: 2 on Free, so you and one helper. Volunteer Leads need Volunteer
+ * Command or above." Null when
+ * the base package's licenses are unlimited and it has Volunteer Leads (nothing to say). Changes when passes add licenses.
  */
-export function passTeamLine(base: Pick<PackageContents, "max_team" | "event_staff">, packages: readonly PricingPackage[]): string | null {
+export function passTeamLine(base: Pick<PackageContents, "max_team" | "event_staff"> & { name?: string }, packages: readonly PricingPackage[]): string | null {
+  // "A pass keeps your package's licenses: 2 on Free, so you and one helper." (Content F5, TMEA built check)
+  const who = base.max_team === 1 ? ", so just you" : base.max_team === 2 ? ", so you and one helper" : "";
   const team =
-    base.max_team === null
-      ? null
-      : base.max_team === 1
-        ? "Your team stays at 1: just you."
-        : base.max_team === 2
-          ? "Your team stays at 2: you and one helper."
-          : `Your team stays at ${base.max_team} people.`;
+    base.max_team === null ? null : `A pass keeps your package's licenses: ${base.max_team}${base.name ? ` on ${base.name}` : ""}${who}.`;
   let leads: string | null = null;
   if (!base.event_staff) {
     const priced = packages.filter((p) => p.price_year_cents != null).sort((a, b) => a.price_year_cents! - b.price_year_cents!);
@@ -380,11 +384,11 @@ export function passTeamLine(base: Pick<PackageContents, "max_team" | "event_sta
  * What a free package publishes, in a sentence: "volunteer sign-ups and meetings, one at a time", or "volunteer
  * sign-ups (one at a time) and meetings" when only some are one at a time. Null when it has no kinds.
  */
-export function freeKindsWords(free: Pick<PackageContents, "event_types" | "one_at_a_time">): string | null {
+export function freeKindsWords(free: Pick<PackageContents, "event_types" | "one_at_a_time">, noun: (t: string) => string = kindNoun): string | null {
   if (!free.event_types.length) return null;
   const kinds = sortKinds(free.event_types);
-  if (kinds.every((k) => free.one_at_a_time.includes(k))) return `${listWords(kinds.map(kindNoun))}, one at a time`;
-  return listWords(kinds.map((k) => `${kindNoun(k)}${free.one_at_a_time.includes(k) ? " (one at a time)" : ""}`));
+  if (kinds.every((k) => free.one_at_a_time.includes(k))) return `${listWords(kinds.map(noun))}, one at a time`;
+  return listWords(kinds.map((k) => `${noun(k)}${free.one_at_a_time.includes(k) ? " (one at a time)" : ""}`));
 }
 
 /**
