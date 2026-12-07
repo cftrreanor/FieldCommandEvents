@@ -27,6 +27,21 @@ For built pages, run axe in Playwright where possible (the scratchpad has an `ax
 earlier runs) and include its results. A clean axe run is not proof of accessibility, so still
 check by eye.
 
+## Phones
+
+Owner decisions: `docs/design-decisions/2026-12-06-mobile-standards.md`.
+
+- **Nothing hidden sideways:** no items, or their status, hidden in a row of tabs or anything that scrolls sideways.
+- **Many items get an overview:** on phones, a screen with many items (jobs, stations, shifts, volunteers) has an
+  overview list showing every item's status, with a "Needs work" filter.
+- **Keyboard open:** the field being typed in, its error, and its suggestions stay visible above the keyboard; pinned
+  bars never cover them.
+- **Drawers follow the approved patterns:** bottom drawers on phones, side drawers that slide over the page on larger
+  screens; a close button, and Escape, tap outside, and the back button close it; no drawer on a drawer; nothing typed
+  lost; no long multi-step flows; day-of essentials never in a drawer.
+- **Small numbers:** −/+ steppers (44 × 44 px) beside the number, which still opens the number pad when tapped.
+- **First screen:** on a 390 × 844 screen, the first field and the main button sit in the top half.
+
 ## Content clarity
 
 Source: `docs/brand-voice.md` (house rules) plus plain-language practice.

@@ -16,10 +16,12 @@ import { registrationIsOpen } from "@/lib/bands";
 import { deliverBandInvites, type InviteEvent } from "@/lib/band-invite-send";
 import { sendVisitorReportEmails } from "@/lib/visitor-report-emails";
 import { flushCampaignDigests, sendCampaignReminders } from "@/lib/campaign-server";
+import { sendFreePeriodReminders } from "@/lib/free-period-reminder";
 
 // Once a day (vercel.json): email Hosts and Co-hosts to save a school visitor
 // event's check-in report (lib/visitor-report-emails), remind parents to bring their photo ID the day
-// before a school visitor event, remind volunteers of their shifts (and what they're
+// before a school visitor event, email each Account Host two weeks before their free period ends
+// (lib/free-period-reminder), remind volunteers of their shifts (and what they're
 // bringing) the day before, erase parent registrations 30 days after
 // their event, volunteers 10 days after theirs, and old admin email records,
 // and run the rest of the privacy policy's deletion schedule (lib/retention).
@@ -78,6 +80,10 @@ async function runDailyJob() {
   // after the clean-up so a deleted report is never offered. No family names in them.
   const report = await sendVisitorReportEmails(admin, origin, started + 120_000);
   if (report.unsent) console.error(`Daily job: ${report.unsent} visitor report email(s) not sent`);
+
+  // Two weeks before an account's free pilot or trial ends, its Account Host hears (the website promises it).
+  const freePeriod = await sendFreePeriodReminders(admin, origin, started + 150_000);
+  if (freePeriod.unsent) console.error(`Daily job: ${freePeriod.unsent} free period reminder(s) not sent`);
 
   // Events starting tomorrow in their own time zone (look a day either side, then check).
   const shift = (days: number) => new Date(started + days * 86_400_000).toISOString().slice(0, 10);
@@ -367,6 +373,8 @@ async function runDailyJob() {
     reportEmailsUnsent: report.unsent,
     offerDigests,
     offerReminders,
+    freePeriodRemindersSent: freePeriod.sent,
+    freePeriodRemindersUnsent: freePeriod.unsent,
   });
 }
 

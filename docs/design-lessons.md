@@ -110,6 +110,9 @@ a word for two things on one screen.
 
 - **Again in:** co-hosts of one event as built ("Fall Cleanup Day only" meant "off this event" in Remove and "only
   this event" in Change…, on the same row). Choices that remove say "Just from"; choices that keep say "only".
+- **Again in:** My events mock-ups, 2026-12-06 (no connection was "No signal" on the new page and "No connection"
+  in the app's auto-refresh line; 4 of 8 on the offline card). The owner chose "Offline" everywhere (decision 20).
+  **Sharper rule:** a state the app already names (offline, loading, closed) uses that name; grep before writing a new one.
 ## L6. Dark mode: muted text is white
 In dark mode `--muted` is pure white, so anything that relies on grey looks live or filled in.
 - Greyed-out controls use `text-disabled` and a dashed border, plus a reason in words.
@@ -196,6 +199,10 @@ Buttons and links people tap are 44 px tall with 14 px words. **Checked automati
 (small-control). Status is said in words, never by color alone (keep "✓ Done" on phones). No
 sideways scrolling; long words and links wrap cleanly; tab rows don't wrap into two rows.
 - **Seen in:** every review.
+- **Sharper rule (owner, 2026-12-06):** a row of tabs or anything that scrolls sideways never hides
+  items or their status. A screen with many items (jobs, stations, shifts, volunteers) gets, on
+  phones, an overview list that shows every item's status, with a "Needs work" filter (and a total
+  where it helps, like "31 of 52 spots filled"). See docs/design-decisions/2026-12-06-mobile-standards.md.
 
 ## L13. One main action; keep destructive actions apart
 One filled button per view. Delete and close sit away from it, in red, with a confirmation that
@@ -335,7 +342,8 @@ public page, the header, FAQs and their search data, in-app lines, and admin lab
 claims to change words that change on their own.
 - **Why:** a page that goes live after the date otherwise opens by promising something that has ended.
 - **Seen in:** Pricing page mock-ups 2026-11-22 (7 of 8), built check (home and conferences pages), and the follow-up
-  (two "Get started" forms, the date said three ways).
+  (two "Get started" forms, the date said three ways); pilot dates wording check 2026-12-04 (", when the pilot ends"
+  beside a date that was only one group's end, and an admin form suggesting a day already past).
 - **Check:** move the date back locally and read every public page, both with the switch on and off; grep for the date.
 
 ## L32. A cheaper option says what it covers
@@ -354,7 +362,15 @@ transitions to finish, or a filled form's main button is captured mid-fade and r
 - **Seen in:** volunteer sign-up round 3, 2026-12-01 ("Only my child or children" grayed out with its reason
   inside, 2 of 5; "Back to review" before any review, 2 of 5; primary buttons captured mid-transition, 3 of 5).
 
-## L34. Focus you can see, and a problem list people land on
+## L34. Live numbers say how old they are, and are counted where the data lives
+A number that changes on the day ("67 of 155 checked in") always says when it was read ("Updated 1:35 PM"), reloads
+when the page comes back to the front, and switches to "Offline · numbers are from 1:35 PM" with no live links
+around it. Every total is counted in the database, never by fetching rows and counting them on the page: the API
+quietly stops at 1,000 rows. Past or folded sections load their numbers only when they're opened.
+- **Seen in:** My events built check, 2026-12-06 (totals wrong past 1,000 rows, Engineer, severity 3; Today's
+  numbers with no time, 2 of 5; a live "shifts short" link while offline, 2 of 5).
+
+## L35. Focus you can see, and a problem list people land on
 Keyboard focus is a solid 2px brand ring with an offset (at least 3:1 against what's around it), on every input,
 admin ones included; a field with a problem turns its border and ring to the danger color. When a form refuses a
 send, the list of problems sits at the top of the form, takes focus, and says "Fix the N answers marked below",
@@ -365,7 +381,7 @@ while each field keeps its own message.
   answers marked above" under the button (4 of 5 reviewers).
 - **Check:** Tab through each form in light and dark; send it empty and see where focus lands.
 
-## L35. An account sees what it's on now
+## L36. An account sees what it's on now
 When a free period, trial, or plan ends, every screen names the package the account is on now ("Your package: Free")
 and lists that package's contents and limits from its own data; what ended is one quiet line, said once, with no red
 or amber. Offer accounts get the offer's words, never the pilot's, on banners and admin badges too.
@@ -390,10 +406,11 @@ before the panel sees it.
 - [ ] **L9** Amber only for what's due or blocking
 - [ ] **L10** No link to an empty page; every blocker names its fix
 - [ ] **L31** Every dated promise switches on its date on every page
+- [ ] **L34** Live numbers say when they were read; every total is counted in the database
 - [ ] **L33** Unavailable choices stay focusable with the reason outside; Back names where it goes
 - [ ] **L32** Every cheaper option says what it covers and keeps yearly and one-time apart
 - [ ] **L11** Recipients visible before sending; re-sends keep old links working
-- [ ] **L12** 44 px targets, status in words on phones, no sideways scroll
+- [ ] **L12** 44 px targets, status in words on phones, no sideways scroll; nothing (items or status) hidden in a sideways row; many items get a phone overview list with a "Needs work" filter
 - [ ] **L13** One filled button; destructive actions apart and confirmed
 - [ ] **L14** No emoji
 - [ ] **L15** Same layout as its sibling pages
@@ -408,8 +425,8 @@ before the panel sees it.
 - [ ] **L29** Each list once, where it's acted on; one error per problem; no green above a blocker
 - [ ] **L30** Every blocker links to a visible, editable box, counted under its own page
 - [ ] **L28** A printable record says when it's still changing, and is final only when the app says so
-- [ ] **L34** Focus ring solid and offset everywhere; a refused form's problem list is at the top and takes focus
-- [ ] **L35** After anything ends, the account sees the package it's on now, once, calmly, in the offer's own words
+- [ ] **L35** Focus ring solid and offset everywhere; a refused form's problem list is at the top and takes focus
+- [ ] **L36** After anything ends, the account sees the package it's on now, once, calmly, in the offer's own words
 - [ ] **L25** Every screenshot matches its words, is seen as its people see it, and is cropped on white space
 - [ ] `npm run lint` passes (includes the automatic checks)
 

@@ -121,7 +121,7 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
       { key: "email", label: "Their email address", sample: "jordan@example.com" },
       { key: "organization", label: "Organization", sample: "Lakeside HS Band Boosters" },
       { key: "plan", label: "Package and free period", sample: "Schedule Command (free pilot)" },
-      { key: "free_until", label: "Last free day", sample: "Jan 1, 2027" },
+      { key: "free_until", label: "Last free day", sample: "Jun 30, 2027" },
     ],
     required: ["email"],
     starting: {
@@ -129,6 +129,27 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
       heading: "You're invited to host on {{brand}}",
       body: "Hi {{first_name}}. Your pilot spot is ready. Tap the button below to set up your account and create your first event.\n\nThere's no password to remember: the button signs you in as {{email}}. It works for 7 days. After that, sign in with this email address and we'll email you a sign-in link.",
       button_label: "Set up my account",
+    },
+    locked: [],
+  },
+  {
+    key: "free_period_ending",
+    group: "Hosts",
+    name: "Free period ends in two weeks",
+    description:
+      "Goes to an account's Account Host 14 days before its free pilot or trial ends (the daily job), once for each last free day. Not for Free Teacher, which has no end date. The website promises it: \"we'll email you before your free period ends.\" Replies come to the support address.",
+    fields: [
+      { key: "first_name", label: "Their first name", sample: "Jordan" },
+      { key: "organization", label: "Account name", sample: "Grace Church Youth Group" },
+      { key: "plan", label: "pilot or trial", sample: "pilot" },
+      { key: "free_until", label: "Last free day", sample: "Fri, Jan 1, 2027" },
+    ],
+    required: ["free_until"],
+    starting: {
+      subject: "Your free {{plan}} on {{brand}} lasts through {{free_until}}",
+      heading: "Your free {{plan}} lasts through {{free_until}}",
+      body: "Hi {{first_name}}. The free {{plan}} for {{organization}} on {{brand}} lasts through {{free_until}}.\n\nAfter that, events you've published stay live, and your team stays as it is. New events publish under the Free package until you choose a package. Nothing renews or charges on its own.\n\nReply to this email, and a person on our team will help you choose the package that fits the events you run.",
+      button_label: "Go to your dashboard",
     },
     locked: [],
   },

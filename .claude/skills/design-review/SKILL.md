@@ -5,6 +5,30 @@ description: Run the design review panel on a mock-up, a flow, or screenshots of
 
 # Design review panel
 
+## The three phases: Design → Build → Launch
+
+The owner decided (2026-12-06) that every piece of work people see moves through three named phases. Tell the owner
+which phase the work is in whenever you report on it, and don't start the next phase until the owner approves.
+
+1. **Design:**
+   - A kickoff for new features.
+   - Mock-ups. When the owner wants to steer, they see the mock-ups first and respond in rounds before any panel.
+   - The panel review on the mock-ups.
+   - The owner's decisions, logged in `docs/design-decisions/`.
+   - Ends when the owner approves the design.
+2. **Build:**
+   - The engineer writes the real code to the approved spec, including migrations, security tests, and automatic tests.
+   - All checks pass: `npm run lint && npm run typecheck && npm test && npm run test:db && npm run build`.
+   - The code is committed and pushed to the work branch.
+   - Screenshots of the built pages cover every state in the mock-ups.
+   - The built-page check runs, and anything rated 3 or 4 goes to the owner.
+   - Ends when the owner has seen the built screenshots.
+3. **Launch:**
+   - Open the pull request. It ends with the owner's steps: any database update to paste into the Supabase SQL Editor (exact file names, in order), done just before merging.
+   - Vercel's preview link lets the owner try it on a phone.
+   - The owner merges on GitHub, and Vercel puts it live.
+   - Update `docs/PROJECT-CONTEXT.md` in the same pull request.
+
 Every design goes through this panel twice:
 1. **Mock-ups, before building.** Problems are cheap to fix here.
 2. **Screenshots of the built pages, before the PR goes out.** This catches drift from the
@@ -42,10 +66,14 @@ findings were things the panel could have warned about up front.
 Read `routing.md` and match the change to a row. State the size and the reviewers in one line
 before starting, for example: "Light check: wording only. Content Manager + Marketing Manager."
 
-- **Full panel** is the default for new features, new flows, new pages, and anything that changes
-  what people do.
+- **Quick fix** (no panel) for wording changes, moving one element, or a fix the owner already
+  decided: check one or two screenshots against the self-check in `docs/design-lessons.md`, and say
+  in the PR that it was a quick fix and what you checked.
 - **Light check** is for small tweaks. It uses only the roles that row names.
-- If you aren't sure, use the full panel.
+- **Built-page check** is for built pages: UX, UI, Content, and Engineer (plus the consultant for a
+  new feature), or a light check of what changed after a passing designer sign-off and tests.
+- **Full panel** is for mock-ups of new features, new flows, and new pages.
+- If you aren't sure, go one size up, not straight to the full panel.
 - A light check moves up to a full panel if any reviewer rates a finding 3 or higher, or if the
   change turns out to touch more than one page's flow.
 
@@ -59,16 +87,27 @@ Reviewers see the work, not our reasons for it.
 - **Light and dark, every time.** Every review covers both modes, for mock-ups and built pages
   alike, at full panel and light check. If a mock-up only exists in one mode, make the other
   before reviewing, or list it as a finding.
-- **Three widths, every time.** Mock-ups and built pages are reviewed at **phone (390 px)**,
-  **tablet (820 px, portrait iPad)**, and **desktop (1440 px)**. Front desks and teachers often
-  use tablets, and tablet is where layouts most often break.
-- **Built pages:** take screenshots of every screen at all three widths, each in **light and
-  dark** (six shots per screen). Use the scratchpad mock server or demo data, never real people's data. Save
+- **Phone states and realistic data.** Mock-ups and screenshots include a **keyboard-open** shot for each form (at
+  phone width), every drawer **closed and open**, realistic data (8–15 jobs or stations, 30+ shifts, 50+ volunteers,
+  some full, some partly filled, some empty), and both the **draft and published** states where they differ.
+- **Widths.** Mock-ups and built pages are reviewed at **phone (390 px)** and **desktop (1440 px)**,
+  plus **tablet (820 px, portrait iPad)** for new screens and whenever the layout changes at that
+  width. Front desks and teachers often use tablets, and tablet is where layouts most often break.
+- **Built pages:** take screenshots of every screen at each width above, in **light and dark**. Use the scratchpad mock server or demo data, never real people's data. Save
   them in `docs/design-reviews/YYYY-MM-DD-<slug>/`.
 - **The brief:** what it's for and who uses it, in two or three plain sentences: the job, not the
   design choices. If the PM and PO brief exists (step 0 of a full panel), use that.
 
 Write down what is **not** being reviewed (out of scope), so reviewers don't wander.
+
+## 2a. Automatic checks and the designer's sign-off (built pages)
+
+- Measurable things (nothing scrolls sideways, 44 px targets, contrast, drawers closing, the first
+  field and main button in the top half of a 390 × 844 screen) are checked by `scripts/design-lint.mjs`
+  and the tests written from the build spec, not by reviewers' eyes. Give reviewers the results.
+- When a build has a spec in `docs/design-specs/`, the designer's sign-off (each spec item pass or
+  fail, mock-up-next-to-built pairs, differences) comes before the panel sees the built pages. If
+  the sign-off and the tests pass, the built-page round is a light check of what changed.
 
 ## 2b. Self-check against the lessons
 
@@ -90,16 +129,20 @@ the other reviewers' output. A reviewer that knows why we chose something tends 
 That is the whole point of this panel. Each brief's "Do not read" list names `docs/design-lessons.md`,
 `docs/design-reviews/*.md`, `docs/design-decisions/`, and earlier screenshot folders.
 
-**What to photograph.** Every screen gets six shots: phone, tablet, and desktop, each in light and
-dark.
+**Keep it lean.** Each reviewer's prompt names only the files it needs. Routine checks (wording,
+screenshot taking, re-checks) can run on a lighter model; design, engineering, privacy, and the
+consultant stay on the strongest.
+
+**What to photograph.** Every screen gets phone and desktop shots (plus tablet per step 2), each in
+light and dark.
 - **Full coverage** (every screen) for the first full-panel review of a design and for the final
   screenshots before a PR.
 - **Follow-up light checks** photograph only the screens that changed, plus one unchanged
   neighbor for each so reviewers can compare. List the changed screens in the brief. Keep the
   earlier screenshot folder for reference, but don't ask reviewers to reopen it.
 
-**Coverage.** The UI Designer and the consultant open every screenshot in the set (every screen,
-width, and mode). Every other reviewer opens at least each screen at phone and desktop in light,
+**Coverage.** The UI Designer opens every screenshot in the set (every screen, width, and mode).
+Every other reviewer, the consultant included, opens each screen at phone and desktop in light,
 plus one dark shot per screen. Each reviewer ends with the list of screenshots it opened. If a
 required screenshot is missing from a reviewer's list, say so in the report.
 

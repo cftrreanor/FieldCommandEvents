@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { PILOT_END, pilotEventTypeLabels, requestWord } from "@/lib/pilot";
-import { pilotOver } from "@/lib/site-pricing";
+import { notPast, pilotEventTypeLabels, requestWord, SCHOOL_PILOT_END, suggestedFreeUntil } from "@/lib/pilot";
+import { pilotOver, pilotToday } from "@/lib/site-pricing";
 import Link from "next/link";
-import { DEFAULT_PILOT_END, requirePlatformAdmin } from "@/lib/admin";
+import { requirePlatformAdmin } from "@/lib/admin";
 import { invitePackageLabel, inviteStatusLabel } from "@/lib/invitation-plan";
 import { ADMIN_TZ, byNewest, STAGES, stageLabel, type TimelineItem } from "@/lib/admin-crm";
 import { formatPhone } from "@/lib/phone";
@@ -104,6 +104,8 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
   ]);
   const today = utcToZonedDate(new Date().toISOString(), ADMIN_TZ);
   const inv = invite;
+  // The package the invitation starts on: saved, or from the offer (Free without it), or Event Command.
+  const invitePkg = inv?.package ?? r.planned_package ?? (campaign ? (gives ? (r.plan_code ?? "event") : "free") : "event");
   const inviteText = !inv
     ? "Not invited yet"
     : inv.used_at
@@ -118,7 +120,7 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
       kind: "pipeline",
       title: campaign
         ? `${r.name} asked for ${r.in_time ? "a free account" : "an account"} from /${campaign.page_path} (${campaign.short_name})`
-        : `${r.name} ${r.created_at.slice(0, 10) > PILOT_END ? "asked to get started" : "asked to join the pilot"}`,
+        : `${r.name} ${r.created_at.slice(0, 10) > SCHOOL_PILOT_END ? "asked to get started" : "asked to join the pilot"}`,
     },
     ...(inv ? [{ at: inv.invited_at, kind: "pipeline" as const, title: "Host invitation sent" }] : []),
     ...(inv?.used_at ? [{ at: inv.used_at, kind: "account" as const, title: "Set up their organization", href: account ? `/admin/accounts/${account.id}` : undefined }] : []),
@@ -272,9 +274,13 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
                     phone: formatPhone(r.phone) ?? "",
                     // The invitation's choices, or what was saved with "Save and invite later".
                     // From a sign-up offer: the package and the date the request was shown, or Free without the offer.
-                    package: inv?.package ?? r.planned_package ?? (campaign ? (gives ? (r.plan_code ?? "event") : "free") : "event"),
+                    package: invitePkg,
                     status: inv?.plan_status ?? r.planned_status ?? (campaign && !gives ? "none" : "comped"),
-                    freeUntil: inv?.free_until ?? r.planned_free_until ?? (campaign ? (r.offer_free_through ?? campaign.free_through) : DEFAULT_PILOT_END),
+                    // Saved choices first, unless that day has passed; else the offer's date, or the date suggested
+                    // for the package (src/lib/pilot.ts): blank for Free Teacher, and blank once its pilot date is past.
+                    freeUntil:
+                      notPast(inv?.free_until ?? r.planned_free_until, pilotToday()) ||
+                      (campaign ? (r.offer_free_through ?? campaign.free_through) : suggestedFreeUntil(invitePkg, pilotToday())),
                     template: r.planned_template ?? (campaign && gives ? offerTemplate : ""),
                   }}
                   offer={
@@ -293,6 +299,7 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
                       : null
                   }
                   waiting={Boolean(inv)}
+                  today={pilotToday()}
                   label={inv ? "Change or send again" : onAccount ? "Invite to a new account anyway" : "Invite as host"}
                   buttonClassName={`${inv || onAccount ? secondarySmall : primarySmall} w-full`}
                 />

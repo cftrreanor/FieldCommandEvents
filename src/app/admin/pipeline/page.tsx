@@ -1,7 +1,8 @@
 import { requestWord } from "@/lib/pilot";
-import { pilotOver } from "@/lib/site-pricing";
+import { pilotOver, pilotToday } from "@/lib/site-pricing";
 import type { Metadata } from "next";
-import { DEFAULT_PILOT_END, requirePlatformAdmin } from "@/lib/admin";
+import { requirePlatformAdmin } from "@/lib/admin";
+import { suggestedFreeUntil } from "@/lib/pilot";
 import { ADMIN_TZ, ago, STAGES } from "@/lib/admin-crm";
 import { createAdminClient } from "@/lib/supabase/server";
 import { formatDate, utcToZonedDate } from "@/lib/time";
@@ -134,7 +135,8 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
                   packages={invitePackages}
             action={sendHostInvitation.bind(null, null)}
             templates={templates.map((t) => ({ id: t.id, name: t.name }))}
-            defaults={{ email: "", name: "", organization: "", phone: "", package: "event", status: "comped", freeUntil: DEFAULT_PILOT_END, template: "" }}
+            defaults={{ email: "", name: "", organization: "", phone: "", package: "event", status: "comped", freeUntil: suggestedFreeUntil("event", pilotToday()), template: "" }}
+            today={pilotToday()}
             label="Invite a host"
             buttonClassName={primarySmall}
           />

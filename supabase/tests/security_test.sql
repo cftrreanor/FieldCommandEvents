@@ -4006,9 +4006,9 @@ do $$ begin
   assert (select status = 'set_up' and organization_id = (select id from public.organizations where slug = 'pipeline-boosters')
             from public.pilot_requests where id = '60000000-0000-0000-0000-0000000000c1'),
          'setting up the organization moves the request to "set up" and links it';
-  assert (select subscription_status = 'comped' and free_until = date '2027-01-01'
+  assert (select subscription_status = 'comped' and free_until = date '2027-06-30'
             from public.organizations where slug = 'pipeline-boosters'),
-         'an invited host''s new account starts on the free pilot, through the pilot''s end';
+         'an invited host''s new account starts on the free pilot, through the school pilot''s end (20270213000000_pilot_dates.sql)';
 end $$;
 insert into public.events (id, organization_id, name, slug, starts_on, ends_on, window_start, window_end, venue_address)
 values ('10000000-0000-0000-0000-0000000000c1', (select id from public.organizations where slug = 'pipeline-boosters'),
@@ -7648,16 +7648,169 @@ begin
   assert ok, 'a host can''t call the shared package steps directly';
 end $$;
 
--- No choices: exactly as before (Event Command, free pilot through Jan 1, 2027).
+-- No choices: Event Command, free pilot through June 30, 2027 (the school pilot, 20270213000000_pilot_dates.sql).
 set request.jwt.claims = '{"sub":"0000000c-0000-0000-0000-000000000002","email":"plain@example.com"}';
 do $$
 declare
   org public.organizations;
 begin
   org := public.create_organization('Plain Boosters', 'plain-boosters');
-  assert org.package = 'event' and org.subscription_status = 'comped' and org.free_until = date '2027-01-01',
-         'an invitation with no package behaves as before';
+  assert org.package = 'event' and org.subscription_status = 'comped' and org.free_until = date '2027-06-30',
+         'an invitation with no package starts on Event Command, free through the school pilot''s end';
 end $$;
+
+-- Two pilot dates (20270213000000_pilot_dates.sql): with a package but no plan chosen, the free period follows it.
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('0000000c-0000-0000-0000-000000000004', 'schedonly@example.com', '{"full_name":"Sch Only"}'),
+  ('0000000c-0000-0000-0000-000000000005', 'teachnoend@example.com', '{"full_name":"Tea Noend"}'),
+  ('0000000c-0000-0000-0000-000000000006', 'fairpilot@example.com', '{"full_name":"Fai Pilot"}');
+set role authenticated;
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000006","email":"stranger@example.com"}';
+do $$ begin
+  perform public.admin_invite_host('schedonly@example.com', null, 'schedule', null, null);
+  perform public.admin_invite_host('fairpilot@example.com', null, 'volunteer', null, null);
+  -- Free Teacher can go out with no end date, and that clears a plan chosen before. Since the TMEA update
+  -- (20270214000000_tmea_campaign.sql) "no end date" is sent as status 'none' (no free period), as the invite panel does.
+  perform public.admin_send_host_invitation('teachnoend@example.com', 'Tea Noend', null, null, 'free_teacher', 'comped', date '2027-06-30');
+  perform public.admin_send_host_invitation('teachnoend@example.com', 'Tea Noend', null, null, 'free_teacher', 'none', null);
+  assert (select package = 'free_teacher' and plan_status = 'none' and free_until is null
+            from public.host_invitations where email = 'teachnoend@example.com'), 'a Free Teacher invitation can have no end date';
+  begin
+    perform public.admin_send_host_invitation('noend@example.com', 'No End', null, null, 'event', null, null);
+    raise exception 'FAIL: an Event Command invitation went out with no free period';
+  exception when sqlstate 'P0001' then null;
+  end;
+  begin
+    perform public.admin_send_host_invitation('noend@example.com', 'No End', null, null, 'free_teacher', 'comped', null);
+    raise exception 'FAIL: a free pilot went out with no last free day';
+  exception when sqlstate 'P0001' then null;
+  end;
+end $$;
+-- Only an admin sends one with no end date.
+set request.jwt.claims = '{"sub":"0000000c-0000-0000-0000-000000000005","email":"teachnoend@example.com"}';
+do $$ begin
+  begin
+    perform public.admin_send_host_invitation('teachnoend@example.com', 'Tea Noend', null, null, 'free_teacher', null, null);
+    raise exception 'FAIL: someone who isn''t an admin sent an invitation';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+set request.jwt.claims = '{"sub":"0000000c-0000-0000-0000-000000000004","email":"schedonly@example.com"}';
+do $$
+declare
+  org public.organizations;
+begin
+  org := public.create_organization('Schedule Only Club', 'schedule-only-club');
+  assert org.package = 'schedule' and org.subscription_status = 'comped' and org.free_until = date '2027-01-01',
+         'Schedule Command with no plan chosen is free through January 1, 2027';
+end $$;
+set request.jwt.claims = '{"sub":"0000000c-0000-0000-0000-000000000006","email":"fairpilot@example.com"}';
+do $$
+declare
+  org public.organizations;
+begin
+  org := public.create_organization('Fair Pilot PTO', 'fair-pilot-pto');
+  assert org.package = 'volunteer' and org.subscription_status = 'comped' and org.free_until = date '2027-06-30',
+         'another package with no plan chosen is free through June 30, 2027';
+end $$;
+set request.jwt.claims = '{"sub":"0000000c-0000-0000-0000-000000000005","email":"teachnoend@example.com"}';
+do $$
+declare
+  org public.organizations;
+begin
+  org := public.create_organization('Noend Conferences', 'noend-conferences');
+  assert org.package = 'free_teacher' and org.subscription_status = 'none' and org.free_until is null,
+         'Free Teacher with no plan chosen starts with no plan and no end date';
+end $$;
+reset role;
+do $$ begin
+  assert not exists (select 1 from public.organizations where slug in ('schedule-only-club', 'fair-pilot-pto', 'noend-conferences')
+                       and free_until is not null and free_until not in (date '2027-01-01', date '2027-06-30')),
+         'no other date is used';
+end $$;
+-- The reminder two weeks before a free period ends (20270213000000_pilot_dates.sql, owner decision 6): the daily job
+-- asks free_period_reminders_due() with the server key, and free_period_reminders stops repeats.
+update public.organizations set free_until = (now() at time zone default_timezone)::date + 10 where slug = 'schedule-only-club';
+update public.organizations set free_until = (now() at time zone default_timezone)::date + 20 where slug = 'fair-pilot-pto';
+update public.organizations set subscription_status = 'comped', free_until = (now() at time zone default_timezone)::date + 5
+ where slug = 'noend-conferences';
+set role service_role;
+do $$
+declare
+  sched uuid := (select id from public.organizations where slug = 'schedule-only-club');
+  d date := (select free_until from public.organizations where slug = 'schedule-only-club');
+begin
+  assert (select count(*) from public.free_period_reminders_due() r where r.organization_id = sched
+            and r.email = 'schedonly@example.com' and r.status = 'comped' and r.free_until = d) = 1,
+         'a free period ending within two weeks is due, to its Account Host';
+  assert not exists (select 1 from public.free_period_reminders_due() r join public.organizations o on o.id = r.organization_id
+                       where o.slug = 'fair-pilot-pto'), 'one ending in three weeks isn''t due yet';
+  assert not exists (select 1 from public.free_period_reminders_due() r join public.organizations o on o.id = r.organization_id
+                       where o.slug = 'noend-conferences'), 'Free Teacher never gets it';
+  insert into public.free_period_reminders (organization_id, free_until) values (sched, d);
+  assert not exists (select 1 from public.free_period_reminders_due() where organization_id = sched), 'it goes once per date';
+  begin
+    insert into public.free_period_reminders (organization_id, free_until) values (sched, d);
+    raise exception 'FAIL: a second reminder was claimed for the same date';
+  exception when unique_violation then null;
+  end;
+end $$;
+reset role;
+-- A new last free day set in Admin gets its own reminder; a closed account gets none.
+update public.organizations set free_until = free_until + 1 where slug = 'schedule-only-club';
+set role service_role;
+do $$ begin
+  assert exists (select 1 from public.free_period_reminders_due() r join public.organizations o on o.id = r.organization_id
+                   where o.slug = 'schedule-only-club'), 'a changed last free day is due again';
+end $$;
+reset role;
+update public.organizations set closed_at = now() where slug = 'schedule-only-club';
+set role service_role;
+do $$ begin
+  assert not exists (select 1 from public.free_period_reminders_due() r join public.organizations o on o.id = r.organization_id
+                       where o.slug = 'schedule-only-club'), 'a closed account isn''t reminded';
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claims = '{"sub":"0000000c-0000-0000-0000-000000000004","email":"schedonly@example.com"}';
+do $$ begin
+  begin
+    perform 1 from public.free_period_reminders_due();
+    raise exception 'FAIL: a signed-in person listed the free period reminders';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.free_period_reminders;
+    raise exception 'FAIL: a signed-in person read the reminder log';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.free_period_reminders (organization_id, free_until)
+    values ((select id from public.organizations where slug = 'fair-pilot-pto'), current_date);
+    raise exception 'FAIL: a signed-in person marked a reminder sent';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  begin
+    perform 1 from public.free_period_reminders_due();
+    raise exception 'FAIL: the public listed the free period reminders';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.free_period_reminders;
+    raise exception 'FAIL: the public read the reminder log';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+delete from public.organizations where slug in ('schedule-only-club', 'fair-pilot-pto', 'noend-conferences');
+delete from public.host_invitations where email in ('schedonly@example.com', 'teachnoend@example.com', 'fairpilot@example.com');
+delete from public.pilot_requests where email = 'teachnoend@example.com';
+set role authenticated;
 
 -- A free teacher account picks up its invitation's plan too.
 set request.jwt.claims = '{"sub":"0000000c-0000-0000-0000-000000000003","email":"teachchoice@example.com"}';
@@ -14661,6 +14814,405 @@ do $$ begin
 end $$;
 reset role;
 delete from public.feedback where sender_hash like 'retention-test-%';
+
+-- ---------------------------------------------------------------------------
+-- My events (2026-12-06, built check fixes): a Coordinator's live counts, "Where you left off", hosts' card numbers,
+-- Today's check-in numbers, and the plan check for drafts. Counts are made in the database (never past a 1,000-row
+-- limit).
+-- Fixtures are anchored to midday: the events use a fixed-offset time zone in which it's now about 12:00, so a shift
+-- an hour either side of now is always today, whenever the tests run. `me_far_tz` is a time zone whose date differs
+-- from UTC's right now (UTC+14 or UTC-12), for the "today in the event's own time zone" cases.
+-- ---------------------------------------------------------------------------
+select case when h = 12 then 'Etc/GMT' when h > 12 then 'Etc/GMT+' || (h - 12) else 'Etc/GMT-' || (12 - h) end as me_tz,
+       case when h >= 10 then 'Etc/GMT-14' else 'Etc/GMT+12' end as me_far_tz,
+       (now() at time zone 'UTC')::date as me_utc_day
+  from (select extract(hour from now() at time zone 'UTC')::int as h) x \gset
+select (now() at time zone :'me_tz')::date as me_day, (now() at time zone :'me_far_tz')::date as me_far_day \gset
+-- The two time zones do what the fixtures need.
+set me.tz = :'me_tz';
+set me.far_tz = :'me_far_tz';
+do $$ begin
+  assert extract(hour from now() at time zone current_setting('me.tz')) = 12, 'my events fixtures: it''s midday in me_tz';
+  assert (now() at time zone current_setting('me.far_tz'))::date <> (now() at time zone 'UTC')::date, 'my events fixtures: me_far_tz is on another day than UTC';
+end $$;
+
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('ad000000-0000-0000-0000-000000000001', 'mehost@example.com',   '{"full_name":"Mae Host"}'),
+  ('ad000000-0000-0000-0000-000000000002', 'mecoord@example.com',  '{"full_name":"Cy Coord"}'),
+  ('ad000000-0000-0000-0000-000000000003', 'mecoord2@example.com', '{"full_name":"Cleo Coord"}'),
+  ('ad000000-0000-0000-0000-000000000004', 'mecohost@example.com', '{"full_name":"Cam Cohost"}'),
+  ('ad000000-0000-0000-0000-000000000005', 'melead@example.com',   '{"full_name":"Lee Lead"}');
+set session_replication_role = replica;
+insert into public.organizations (id, name, slug, subscription_status, free_until) values
+  ('ad000000-0000-0000-0000-0000000000a1', 'My Events Boosters', 'me-boosters', 'comped', current_date + 200),
+  ('ad000000-0000-0000-0000-0000000000a2', 'Other Boosters', 'me-other', 'comped', current_date + 200);
+insert into public.organization_members (organization_id, user_id, role) values
+  ('ad000000-0000-0000-0000-0000000000a1', 'ad000000-0000-0000-0000-000000000001', 'owner'),
+  ('ad000000-0000-0000-0000-0000000000a1', 'ad000000-0000-0000-0000-000000000004', 'admin');
+-- e1: today, Cy leads Parking; Cleo leads Concessions; Lee is the Volunteer Lead. e2: today, Cy isn't on its team.
+-- e3: over 11 days ago, Cy led a job there (a shift dated today, so only the access window can keep it out). e4: today
+-- in me_far_tz, whose date isn't UTC's. e5, e6: big events, for counts past 1,000 rows. e7: another account's event.
+-- d1, d2, d3: drafts to come. d4: a draft whose date has gone by.
+insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on, window_start, window_end, venue_address) values
+  ('ad000000-0000-0000-0000-0000000000e1', 'ad000000-0000-0000-0000-0000000000a1', 'Carnival', 'me-carnival', 'published', 'volunteer', :'me_tz',
+   :'me_day', :'me_day', now() - interval '3 hours', now() + interval '3 hours', '1 School Rd'),
+  ('ad000000-0000-0000-0000-0000000000e2', 'ad000000-0000-0000-0000-0000000000a1', 'Concert', 'me-concert', 'published', 'volunteer', :'me_tz',
+   :'me_day', :'me_day', now() - interval '3 hours', now() + interval '3 hours', '1 School Rd'),
+  ('ad000000-0000-0000-0000-0000000000e3', 'ad000000-0000-0000-0000-0000000000a1', 'Old Fair', 'me-oldfair', 'published', 'volunteer', :'me_tz',
+   :'me_day'::date - 11, :'me_day'::date - 11, now() - interval '11 days', now() - interval '11 days' + interval '6 hours', '1 School Rd'),
+  ('ad000000-0000-0000-0000-0000000000e4', 'ad000000-0000-0000-0000-0000000000a1', 'Far Fest', 'me-farfest', 'published', 'volunteer', :'me_far_tz',
+   :'me_far_day', :'me_far_day', now() - interval '1 day', now() + interval '1 day', '1 School Rd'),
+  ('ad000000-0000-0000-0000-0000000000e5', 'ad000000-0000-0000-0000-0000000000a1', 'Big Festival', 'me-bigfest', 'published', 'volunteer', :'me_tz',
+   :'me_day', :'me_day'::date + 1, now() - interval '3 hours', now() + interval '1 day', '1 School Rd'),
+  ('ad000000-0000-0000-0000-0000000000e6', 'ad000000-0000-0000-0000-0000000000a1', 'Big Fair', 'me-bigfair', 'published', 'fair', :'me_tz',
+   :'me_day'::date + 20, :'me_day'::date + 20, now() + interval '20 days', now() + interval '20 days 6 hours', '1 School Rd'),
+  ('ad000000-0000-0000-0000-0000000000e7', 'ad000000-0000-0000-0000-0000000000a2', 'Other Day', 'me-otherday', 'published', 'volunteer', :'me_tz',
+   :'me_day', :'me_day', now() - interval '3 hours', now() + interval '3 hours', '1 School Rd'),
+  ('ad000000-0000-0000-0000-0000000000d1', 'ad000000-0000-0000-0000-0000000000a1', 'Field Day', 'me-fieldday', 'draft', 'volunteer', :'me_tz',
+   :'me_day'::date + 60, :'me_day'::date + 60, now() + interval '60 days', now() + interval '60 days 6 hours', '1 School Rd'),
+  ('ad000000-0000-0000-0000-0000000000d2', 'ad000000-0000-0000-0000-0000000000a1', 'Gala', 'me-gala', 'draft', 'volunteer', :'me_tz',
+   :'me_day'::date + 90, :'me_day'::date + 90, now() + interval '90 days', now() + interval '90 days 6 hours', '1 School Rd'),
+  ('ad000000-0000-0000-0000-0000000000d3', 'ad000000-0000-0000-0000-0000000000a1', 'Bake Sale', 'me-bakesale', 'draft', 'volunteer', :'me_tz',
+   :'me_day'::date + 30, :'me_day'::date + 30, now() + interval '30 days', now() + interval '30 days 6 hours', '1 School Rd'),
+  ('ad000000-0000-0000-0000-0000000000d4', 'ad000000-0000-0000-0000-0000000000a1', 'Spring Swap', 'me-springswap', 'draft', 'volunteer', :'me_tz',
+   :'me_day'::date - 2, :'me_day'::date - 2, now() - interval '2 days', now() - interval '2 days' + interval '6 hours', '1 School Rd');
+insert into public.event_staff (event_id, user_id, role) values
+  ('ad000000-0000-0000-0000-0000000000e1', 'ad000000-0000-0000-0000-000000000002', 'section_lead'),
+  ('ad000000-0000-0000-0000-0000000000e1', 'ad000000-0000-0000-0000-000000000003', 'section_lead'),
+  ('ad000000-0000-0000-0000-0000000000e1', 'ad000000-0000-0000-0000-000000000005', 'volunteer_director'),
+  ('ad000000-0000-0000-0000-0000000000e3', 'ad000000-0000-0000-0000-000000000002', 'section_lead'),
+  ('ad000000-0000-0000-0000-0000000000e4', 'ad000000-0000-0000-0000-000000000002', 'section_lead'),
+  ('ad000000-0000-0000-0000-0000000000d2', 'ad000000-0000-0000-0000-000000000002', 'section_lead'),
+  ('ad000000-0000-0000-0000-0000000000d3', 'ad000000-0000-0000-0000-000000000005', 'volunteer_director');
+insert into public.stations (id, event_id, name, showing) values
+  ('ad000000-0000-0000-0000-0000000000b1', 'ad000000-0000-0000-0000-0000000000e1', 'Parking', true),
+  ('ad000000-0000-0000-0000-0000000000b2', 'ad000000-0000-0000-0000-0000000000e1', 'Concessions', true),
+  ('ad000000-0000-0000-0000-0000000000b5', 'ad000000-0000-0000-0000-0000000000e1', 'Hidden job', false),
+  ('ad000000-0000-0000-0000-0000000000b3', 'ad000000-0000-0000-0000-0000000000e2', 'Ushers', true),
+  ('ad000000-0000-0000-0000-0000000000b4', 'ad000000-0000-0000-0000-0000000000e3', 'Old gate', true),
+  ('ad000000-0000-0000-0000-0000000000b6', 'ad000000-0000-0000-0000-0000000000e4', 'Far gate', true),
+  ('ad000000-0000-0000-0000-0000000000b7', 'ad000000-0000-0000-0000-0000000000e5', 'Everything', true),
+  ('ad000000-0000-0000-0000-0000000000b8', 'ad000000-0000-0000-0000-0000000000e7', 'Theirs', true);
+insert into public.station_leads (station_id, user_id, event_id) values
+  ('ad000000-0000-0000-0000-0000000000b1', 'ad000000-0000-0000-0000-000000000002', 'ad000000-0000-0000-0000-0000000000e1'),
+  ('ad000000-0000-0000-0000-0000000000b2', 'ad000000-0000-0000-0000-000000000003', 'ad000000-0000-0000-0000-0000000000e1'),
+  ('ad000000-0000-0000-0000-0000000000b3', 'ad000000-0000-0000-0000-000000000003', 'ad000000-0000-0000-0000-0000000000e2'),
+  ('ad000000-0000-0000-0000-0000000000b4', 'ad000000-0000-0000-0000-000000000002', 'ad000000-0000-0000-0000-0000000000e3'),
+  ('ad000000-0000-0000-0000-0000000000b6', 'ad000000-0000-0000-0000-000000000002', 'ad000000-0000-0000-0000-0000000000e4');
+-- Parking: an early shift (over), the one under way now, a shorter one overlapping it, and one tomorrow (another day).
+insert into public.shifts (id, station_id, event_id, title, starts_at, ends_at, max_capacity, registered_count) values
+  ('ad000000-0000-0000-0000-0000000005f0', 'ad000000-0000-0000-0000-0000000000b1', 'ad000000-0000-0000-0000-0000000000e1', 'Early',
+   (:'me_day'::date + time '08:00') at time zone :'me_tz', (:'me_day'::date + time '09:00') at time zone :'me_tz', 4, 1),
+  ('ad000000-0000-0000-0000-0000000005f1', 'ad000000-0000-0000-0000-0000000000b1', 'ad000000-0000-0000-0000-0000000000e1', 'Now',
+   now() - interval '1 hour', now() + interval '1 hour', 4, 3),
+  ('ad000000-0000-0000-0000-0000000005f5', 'ad000000-0000-0000-0000-0000000000b1', 'ad000000-0000-0000-0000-0000000000e1', 'Overlap',
+   now() - interval '30 minutes', now() + interval '30 minutes', 2, 2),
+  ('ad000000-0000-0000-0000-0000000005f6', 'ad000000-0000-0000-0000-0000000000b1', 'ad000000-0000-0000-0000-0000000000e1', 'Tomorrow',
+   (:'me_day'::date + 1 + time '12:00') at time zone :'me_tz', (:'me_day'::date + 1 + time '13:00') at time zone :'me_tz', 4, 1),
+  ('ad000000-0000-0000-0000-0000000005f2', 'ad000000-0000-0000-0000-0000000000b2', 'ad000000-0000-0000-0000-0000000000e1', 'Now',
+   now() - interval '1 hour', now() + interval '1 hour', 4, 1),
+  ('ad000000-0000-0000-0000-0000000005f7', 'ad000000-0000-0000-0000-0000000000b5', 'ad000000-0000-0000-0000-0000000000e1', 'Hidden',
+   now() - interval '1 hour', now() + interval '1 hour', 3, 0),
+  ('ad000000-0000-0000-0000-0000000005f3', 'ad000000-0000-0000-0000-0000000000b3', 'ad000000-0000-0000-0000-0000000000e2', 'Now',
+   now() - interval '1 hour', now() + interval '1 hour', 4, 1),
+  ('ad000000-0000-0000-0000-0000000005f4', 'ad000000-0000-0000-0000-0000000000b4', 'ad000000-0000-0000-0000-0000000000e3', 'Now',
+   now() - interval '1 hour', now() + interval '1 hour', 4, 1),
+  -- Far Fest: this evening in its own time zone (today there), and the same time on the day it is in UTC.
+  ('ad000000-0000-0000-0000-0000000005f8', 'ad000000-0000-0000-0000-0000000000b6', 'ad000000-0000-0000-0000-0000000000e4', 'Evening',
+   (:'me_far_day'::date + time '23:00') at time zone :'me_far_tz', (:'me_far_day'::date + time '23:30') at time zone :'me_far_tz', 3, 2),
+  ('ad000000-0000-0000-0000-0000000005f9', 'ad000000-0000-0000-0000-0000000000b6', 'ad000000-0000-0000-0000-0000000000e4', 'UTC day',
+   (:'me_utc_day'::date + time '23:00') at time zone :'me_far_tz', (:'me_utc_day'::date + time '23:30') at time zone :'me_far_tz', 3, 3),
+  ('ad000000-0000-0000-0000-0000000005fa', 'ad000000-0000-0000-0000-0000000000b8', 'ad000000-0000-0000-0000-0000000000e7', 'Theirs',
+   now() - interval '1 hour', now() + interval '1 hour', 4, 2);
+insert into public.volunteers (id, event_id, full_name, email, phone) values
+  ('ad000000-0000-0000-0000-0000000000c1', 'ad000000-0000-0000-0000-0000000000e1', 'Vi One', 'me.v1@example.com', '+15125550901'),
+  ('ad000000-0000-0000-0000-0000000000c2', 'ad000000-0000-0000-0000-0000000000e1', 'Vi Two', 'me.v2@example.com', '+15125550902'),
+  ('ad000000-0000-0000-0000-0000000000c3', 'ad000000-0000-0000-0000-0000000000e1', 'Vi Three', 'me.v3@example.com', '+15125550903'),
+  ('ad000000-0000-0000-0000-0000000000c4', 'ad000000-0000-0000-0000-0000000000e1', 'Vi Four', 'me.v4@example.com', '+15125550904'),
+  ('ad000000-0000-0000-0000-0000000000c5', 'ad000000-0000-0000-0000-0000000000e2', 'Vi Five', 'me.v5@example.com', '+15125550905'),
+  ('ad000000-0000-0000-0000-0000000000c6', 'ad000000-0000-0000-0000-0000000000e3', 'Vi Six', 'me.v6@example.com', '+15125550906'),
+  ('ad000000-0000-0000-0000-0000000000c7', 'ad000000-0000-0000-0000-0000000000e1', 'Vi Seven', 'me.v7@example.com', '+15125550907'),
+  ('ad000000-0000-0000-0000-0000000000c8', 'ad000000-0000-0000-0000-0000000000e1', 'Vi Eight', 'me.v8@example.com', '+15125550908'),
+  ('ad000000-0000-0000-0000-0000000000c9', 'ad000000-0000-0000-0000-0000000000e4', 'Vi Nine', 'me.v9@example.com', '+15125550909'),
+  ('ad000000-0000-0000-0000-0000000000ca', 'ad000000-0000-0000-0000-0000000000e4', 'Vi Ten', 'me.v10@example.com', '+15125550910'),
+  ('ad000000-0000-0000-0000-0000000000cb', 'ad000000-0000-0000-0000-0000000000e4', 'Vi Eleven', 'me.v11@example.com', '+15125550911');
+insert into public.volunteer_assignments (shift_id, volunteer_id, checked_in_at) values
+  ('ad000000-0000-0000-0000-0000000005f0', 'ad000000-0000-0000-0000-0000000000c4', now() - interval '3 hours'),
+  ('ad000000-0000-0000-0000-0000000005f1', 'ad000000-0000-0000-0000-0000000000c1', now()),
+  ('ad000000-0000-0000-0000-0000000005f1', 'ad000000-0000-0000-0000-0000000000c2', now()),
+  ('ad000000-0000-0000-0000-0000000005f1', 'ad000000-0000-0000-0000-0000000000c3', null),
+  ('ad000000-0000-0000-0000-0000000005f5', 'ad000000-0000-0000-0000-0000000000c7', now()),
+  ('ad000000-0000-0000-0000-0000000005f5', 'ad000000-0000-0000-0000-0000000000c8', null),
+  ('ad000000-0000-0000-0000-0000000005f6', 'ad000000-0000-0000-0000-0000000000c1', null),
+  ('ad000000-0000-0000-0000-0000000005f2', 'ad000000-0000-0000-0000-0000000000c4', null),
+  ('ad000000-0000-0000-0000-0000000005f3', 'ad000000-0000-0000-0000-0000000000c5', now()),
+  ('ad000000-0000-0000-0000-0000000005f4', 'ad000000-0000-0000-0000-0000000000c6', now()),
+  ('ad000000-0000-0000-0000-0000000005f8', 'ad000000-0000-0000-0000-0000000000c9', null),
+  ('ad000000-0000-0000-0000-0000000005f8', 'ad000000-0000-0000-0000-0000000000ca', null),
+  ('ad000000-0000-0000-0000-0000000005f9', 'ad000000-0000-0000-0000-0000000000c9', null),
+  ('ad000000-0000-0000-0000-0000000005f9', 'ad000000-0000-0000-0000-0000000000ca', null),
+  ('ad000000-0000-0000-0000-0000000005f9', 'ad000000-0000-0000-0000-0000000000cb', null);
+-- Big Festival: 1,500 shifts (600 under way today, two people each, one of them checked in; 900 tomorrow, one person
+-- each) and 1,100 things to bring, one of two claimed. Big Fair: 1,100 booths. All well past the API's 1,000 rows.
+insert into public.shifts (id, station_id, event_id, title, starts_at, ends_at, max_capacity, registered_count)
+select ('ad000000-0000-0000-0001-' || lpad(n::text, 12, '0'))::uuid, 'ad000000-0000-0000-0000-0000000000b7', 'ad000000-0000-0000-0000-0000000000e5',
+       'Shift ' || n,
+       case when n <= 600 then now() - interval '1 hour' else (:'me_day'::date + 1 + time '12:00') at time zone :'me_tz' end,
+       case when n <= 600 then now() + interval '1 hour' else (:'me_day'::date + 1 + time '13:00') at time zone :'me_tz' end,
+       2, case when n <= 600 then 2 else 1 end
+  from generate_series(1, 1500) n;
+insert into public.volunteers (id, event_id, full_name, email, phone)
+select ('ad000000-0000-0000-0002-' || lpad(n::text, 12, '0'))::uuid, 'ad000000-0000-0000-0000-0000000000e5', 'Big ' || n, 'me.big' || n || '@example.com', null
+  from generate_series(1, 1200) n;
+insert into public.volunteer_assignments (shift_id, volunteer_id, checked_in_at)
+select ('ad000000-0000-0000-0001-' || lpad(((n + 1) / 2)::text, 12, '0'))::uuid, ('ad000000-0000-0000-0002-' || lpad(n::text, 12, '0'))::uuid,
+       case when n % 2 = 1 then now() end
+  from generate_series(1, 1200) n;
+insert into public.station_items (station_id, event_id, name, needed, claimed_count)
+select 'ad000000-0000-0000-0000-0000000000b7', 'ad000000-0000-0000-0000-0000000000e5', 'Thing ' || n, 2, 1 from generate_series(1, 1100) n;
+insert into public.fair_booths (event_id, title) select 'ad000000-0000-0000-0000-0000000000e6', 'Booth ' || n from generate_series(1, 1100) n;
+-- Saves: Mae saved Field Day yesterday, Bake Sale 20 days ago, and the past Spring Swap an hour ago; Cam (a Co-host of
+-- every event) saved Gala an hour ago; Mae saved the published Carnival a minute ago. Lee (Bake Sale's Volunteer Lead)
+-- saved its volunteers two hours ago; Cy (a Coordinator on Gala) saved its jobs ten minutes ago.
+insert into public.event_saves (event_id, area, saved_by, saved_at) values
+  ('ad000000-0000-0000-0000-0000000000d1', 'volunteers', 'ad000000-0000-0000-0000-000000000001', now() - interval '1 day'),
+  ('ad000000-0000-0000-0000-0000000000d3', 'details', 'ad000000-0000-0000-0000-000000000001', now() - interval '20 days'),
+  ('ad000000-0000-0000-0000-0000000000d4', 'details', 'ad000000-0000-0000-0000-000000000001', now() - interval '1 hour'),
+  ('ad000000-0000-0000-0000-0000000000d2', 'details', 'ad000000-0000-0000-0000-000000000004', now() - interval '1 hour'),
+  ('ad000000-0000-0000-0000-0000000000e1', 'details', 'ad000000-0000-0000-0000-000000000001', now() - interval '1 minute'),
+  ('ad000000-0000-0000-0000-0000000000d3', 'volunteers', 'ad000000-0000-0000-0000-000000000005', now() - interval '2 hours'),
+  ('ad000000-0000-0000-0000-0000000000d2', 'volunteers', 'ad000000-0000-0000-0000-000000000002', now() - interval '10 minutes');
+set session_replication_role = origin;
+
+-- my_job_checkins ----------------------------------------------------------
+set role authenticated;
+-- A Coordinator gets counts for their own jobs only: today's shifts under way, numbers only.
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000002","email":"mecoord@example.com"}';
+do $$
+declare r record;
+begin
+  assert (select count(*) from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e1')) = 1,
+         'my events: a Coordinator gets one row per job they lead (not Concessions, which Cleo leads)';
+  select * into r from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e1');
+  assert r.station_id = 'ad000000-0000-0000-0000-0000000000b1' and r.checked_in = 3 and r.signed_up = 5,
+         format('my events: every shift under way is counted, overlapping ones added together (3 of 5), not the early one or tomorrow''s; got %s of %s', r.checked_in, r.signed_up);
+  -- Today in the event's own time zone, not UTC's: this evening's shift there, not the one on UTC's date.
+  select * into r from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e4');
+  assert r.signed_up = 2 and r.checked_in = 0,
+         format('my events: "today" is the event''s own day in a non-UTC time zone (2 signed up); got %s', r.signed_up);
+  -- Nothing for other events, even one at the same account on the same day.
+  assert not exists (select 1 from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e2')),
+         'my events: nothing for an event the Coordinator isn''t on';
+  -- Nothing after the 10-day access window, even for a job they led.
+  assert not exists (select 1 from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e3')),
+         'my events: nothing after the 10-day access window';
+end $$;
+reset role;
+-- The overlap is over: the shift still under way is the only one counted.
+update public.shifts set starts_at = now() - interval '2 hours', ends_at = now() - interval '90 minutes' where id = 'ad000000-0000-0000-0000-0000000005f5';
+-- An overnight shift that started yesterday and is still under way counts today too.
+update public.shifts set starts_at = (:'me_day'::date - 1 + time '22:00') at time zone :'me_tz' where id = 'ad000000-0000-0000-0000-0000000005f1';
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000002","email":"mecoord@example.com"}';
+do $$
+declare r record;
+begin
+  select * into r from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e1');
+  assert r.checked_in = 2 and r.signed_up = 3,
+         format('my events: an overnight shift still under way is today''s (2 of 3); got %s of %s', r.checked_in, r.signed_up);
+end $$;
+reset role;
+-- Nothing under way at all: the next one today, else today's last one, never another day's.
+update public.shifts set starts_at = now() - interval '3 hours', ends_at = now() - interval '2 hours' where id = 'ad000000-0000-0000-0000-0000000005f1';
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000002","email":"mecoord@example.com"}';
+do $$
+declare r record;
+begin
+  select * into r from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e1');
+  assert r.signed_up = 2,
+         format('my events: with nothing under way, today''s last shift (the overlap, 2), not tomorrow''s; got %s', r.signed_up);
+end $$;
+reset role;
+update public.shifts set starts_at = now() - interval '1 hour', ends_at = now() + interval '1 hour' where id = 'ad000000-0000-0000-0000-0000000005f1';
+update public.shifts set starts_at = now() - interval '30 minutes', ends_at = now() + interval '30 minutes' where id = 'ad000000-0000-0000-0000-0000000005f5';
+-- The same job 9 days after the event: still within the window, so the rule above is the access window's doing.
+update public.events set starts_on = :'me_day'::date - 9, ends_on = :'me_day'::date - 9 where id = 'ad000000-0000-0000-0000-0000000000e3';
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000002","email":"mecoord@example.com"}';
+do $$ begin
+  assert (select count(*) from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e3')) = 1,
+         'my events: within the 10 days the Coordinator still sees their job''s count';
+end $$;
+-- Cleo sees Concessions only, at each event she leads.
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000003","email":"mecoord2@example.com"}';
+do $$ begin
+  assert (select station_id from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e1')) = 'ad000000-0000-0000-0000-0000000000b2'
+     and (select signed_up from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e1')) = 1,
+         'my events: a second Coordinator gets only her own job';
+  -- She leads Ushers at the concert, but isn't on its team: no access, no count.
+  assert not exists (select 1 from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e2')),
+         'my events: leading a job without being on the event''s team gives nothing';
+end $$;
+-- A host who leads no job gets nothing (their numbers come from my_events_today).
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000001","email":"mehost@example.com"}';
+do $$ begin
+  assert not exists (select 1 from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e1')),
+         'my events: no job led, no Coordinator counts';
+end $$;
+
+-- my_events_today: a Today card's numbers -----------------------------------
+do $$
+declare r record;
+begin
+  select * into r from public.my_events_today(array['ad000000-0000-0000-0000-0000000000e1']::uuid[]);
+  -- Today's shifts on jobs volunteers can see: Early, Now, Overlap, and Concessions; not tomorrow's, not the hidden job's.
+  assert r.signed_up = 7 and r.checked_in = 4,
+         format('my events: Today''s numbers are today''s shifts on showing jobs (4 of 7); got %s of %s', r.checked_in, r.signed_up);
+  assert r.short = 2, format('my events: shifts under way with open spots (Now and Concessions, not the full overlap or the hidden job); got %s', r.short);
+  assert r.has_shifts and r.ends_at = (select max(ends_at) from public.shifts where id in (
+           'ad000000-0000-0000-0000-0000000005f0', 'ad000000-0000-0000-0000-0000000005f1', 'ad000000-0000-0000-0000-0000000005f5', 'ad000000-0000-0000-0000-0000000005f2')),
+         'my events: the day ends when today''s last shift does';
+  -- Past 1,000 rows: 600 shifts and 1,200 sign-ups today, every one counted.
+  select * into r from public.my_events_today(array['ad000000-0000-0000-0000-0000000000e5']::uuid[]);
+  assert r.signed_up = 1200 and r.checked_in = 600 and r.short = 0,
+         format('my events: Today''s numbers past 1,000 rows (600 of 1,200); got %s of %s, %s short', r.checked_in, r.signed_up, r.short);
+  -- Today in the event's own time zone: this evening's shift there, not the one on UTC's date.
+  select * into r from public.my_events_today(array['ad000000-0000-0000-0000-0000000000e4']::uuid[]);
+  assert r.signed_up = 2, format('my events: Today''s numbers use the event''s own day in a non-UTC time zone (2); got %s', r.signed_up);
+  -- Another account's event, asked about by id: left out.
+  assert (select count(*) from public.my_events_today(array['ad000000-0000-0000-0000-0000000000e1', 'ad000000-0000-0000-0000-0000000000e7']::uuid[])) = 1,
+         'my events: Today''s numbers only for events the caller runs check-in for';
+end $$;
+-- The Volunteer Lead runs check-in, so gets the numbers; Coordinators don't (they get their own jobs' counts).
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000005","email":"melead@example.com"}';
+do $$ begin
+  assert (select signed_up from public.my_events_today(array['ad000000-0000-0000-0000-0000000000e1']::uuid[])) = 7,
+         'my events: a Volunteer Lead gets Today''s numbers for their event';
+end $$;
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000002","email":"mecoord@example.com"}';
+do $$ begin
+  assert not exists (select 1 from public.my_events_today(array['ad000000-0000-0000-0000-0000000000e1']::uuid[])),
+         'my events: a Coordinator doesn''t get the whole event''s numbers';
+  assert not exists (select 1 from public.my_event_counts(array['ad000000-0000-0000-0000-0000000000e1']::uuid[])),
+         'my events: a Coordinator doesn''t get the hosts'' card numbers';
+end $$;
+
+-- my_event_counts: hosts' card numbers --------------------------------------
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000001","email":"mehost@example.com"}';
+do $$
+declare r record;
+begin
+  -- Past 1,000 rows: 1,500 shifts, 1,100 things to bring, and 1,100 booths, every one counted.
+  select * into r from public.my_event_counts(array['ad000000-0000-0000-0000-0000000000e5']::uuid[]);
+  assert r.shifts = 1500 and r.shift_filled = 2100 and r.shift_cap = 3000,
+         format('my events: shift spots past 1,000 rows (2,100 of 3,000 in 1,500 shifts); got %s of %s in %s', r.shift_filled, r.shift_cap, r.shifts);
+  assert r.items = 1100 and r.items_left = 1100 and r.signups is null,
+         format('my events: things to bring past 1,000 rows (1,100 still needed); got %s in %s', r.items_left, r.items);
+  select * into r from public.my_event_counts(array['ad000000-0000-0000-0000-0000000000e6']::uuid[]);
+  assert r.signups = 1100, format('my events: a fair''s booths past 1,000 rows (1,100); got %s', r.signups);
+  -- Only jobs volunteers can see: the hidden job's shift adds no spots.
+  select * into r from public.my_event_counts(array['ad000000-0000-0000-0000-0000000000e1']::uuid[]);
+  assert r.shifts = 5 and r.shift_cap = 18, format('my events: hidden jobs aren''t counted (5 shifts, 18 spots); got %s, %s', r.shifts, r.shift_cap);
+  -- Another account's event, asked about by id: left out.
+  assert (select count(*) from public.my_event_counts(array['ad000000-0000-0000-0000-0000000000e1', 'ad000000-0000-0000-0000-0000000000e7']::uuid[])) = 1,
+         'my events: card numbers only for the caller''s own events';
+  assert not exists (select 1 from public.my_events_today(array['ad000000-0000-0000-0000-0000000000e7']::uuid[])),
+         'my events: no Today numbers for another account''s event';
+end $$;
+-- Someone with no part in the account gets nothing.
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000006","email":"stranger@example.com"}';
+do $$ begin
+  assert not exists (select 1 from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e1')), 'my events: a stranger gets no counts';
+  assert not exists (select 1 from public.my_last_draft_save()), 'my events: a stranger has no draft to pick up';
+  assert not exists (select 1 from public.my_event_counts(array['ad000000-0000-0000-0000-0000000000e1', 'ad000000-0000-0000-0000-0000000000e6']::uuid[])),
+         'my events: a stranger gets no card numbers';
+  assert not exists (select 1 from public.my_events_today(array['ad000000-0000-0000-0000-0000000000e1']::uuid[])),
+         'my events: a stranger gets no Today numbers';
+  -- The plan check answers a stranger only with "not found", never a real reason.
+  assert not exists (select 1 from public.my_drafts_publish_blocks(array['ad000000-0000-0000-0000-0000000000d1']::uuid[])
+                      where reason <> 'That event wasn''t found.'),
+         'my events: a stranger learns nothing from the plan check';
+end $$;
+reset role;
+set role anon;
+do $$
+declare ok boolean;
+begin
+  ok := false;
+  begin perform 1 from public.my_job_checkins('ad000000-0000-0000-0000-0000000000e1');
+  exception when insufficient_privilege then ok := true; end;
+  assert ok, 'my events: the public can''t call my_job_checkins';
+  ok := false;
+  begin perform 1 from public.my_last_draft_save();
+  exception when insufficient_privilege then ok := true; end;
+  assert ok, 'my events: the public can''t call my_last_draft_save';
+  ok := false;
+  begin perform 1 from public.my_event_counts(array['ad000000-0000-0000-0000-0000000000e1']::uuid[]);
+  exception when insufficient_privilege then ok := true; end;
+  assert ok, 'my events: the public can''t call my_event_counts';
+  ok := false;
+  begin perform 1 from public.my_events_today(array['ad000000-0000-0000-0000-0000000000e1']::uuid[]);
+  exception when insufficient_privilege then ok := true; end;
+  assert ok, 'my events: the public can''t call my_events_today';
+  ok := false;
+  begin perform 1 from public.my_drafts_publish_blocks(array['ad000000-0000-0000-0000-0000000000d1']::uuid[]);
+  exception when insufficient_privilege then ok := true; end;
+  assert ok, 'my events: the public can''t call my_drafts_publish_blocks';
+end $$;
+reset role;
+
+-- Where you left off: the draft *you* saved last, never a teammate's save, within 14 days, not a past draft.
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000001","email":"mehost@example.com"}';
+do $$ begin
+  assert (select event_id from public.my_last_draft_save()) = 'ad000000-0000-0000-0000-0000000000d1'
+     and (select area from public.my_last_draft_save()) = 'volunteers',
+         'my events: Where you left off is the draft you saved last (not a Co-host''s newer save, a published event, or a draft whose date went by)';
+end $$;
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000004","email":"mecohost@example.com"}';
+do $$ begin
+  assert (select event_id from public.my_last_draft_save()) = 'ad000000-0000-0000-0000-0000000000d2',
+         'my events: the Co-host''s Where you left off is their own save';
+end $$;
+-- A Volunteer Lead's own save on a draft they manage is theirs to pick up.
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000005","email":"melead@example.com"}';
+do $$ begin
+  assert (select event_id from public.my_last_draft_save()) = 'ad000000-0000-0000-0000-0000000000d3'
+     and (select area from public.my_last_draft_save()) = 'volunteers',
+         'my events: a Volunteer Lead''s own save on their draft is Where they left off';
+end $$;
+-- A Coordinator doesn't manage the draft, so their save isn't offered.
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000002","email":"mecoord@example.com"}';
+do $$ begin
+  assert not exists (select 1 from public.my_last_draft_save()), 'my events: a Coordinator''s save on a draft they don''t manage isn''t offered';
+end $$;
+reset role;
+-- Older than 14 days: nothing.
+update public.event_saves set saved_at = now() - interval '15 days' where event_id = 'ad000000-0000-0000-0000-0000000000d1';
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000001","email":"mehost@example.com"}';
+do $$ begin
+  assert not exists (select 1 from public.my_last_draft_save()), 'my events: a save older than 14 days isn''t picked up';
+end $$;
+reset role;
+-- Someone who left the account no longer gets their old draft back.
+update public.event_saves set saved_at = now() - interval '1 day' where event_id = 'ad000000-0000-0000-0000-0000000000d1';
+delete from public.organization_members where user_id = 'ad000000-0000-0000-0000-000000000004';
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad000000-0000-0000-0000-000000000004","email":"mecohost@example.com"}';
+do $$ begin
+  assert not exists (select 1 from public.my_last_draft_save()), 'my events: a draft you no longer manage isn''t offered';
+end $$;
+reset role;
+-- Everything this section made, its people too.
+delete from public.events where organization_id in ('ad000000-0000-0000-0000-0000000000a1', 'ad000000-0000-0000-0000-0000000000a2');
+delete from public.organization_members where organization_id in ('ad000000-0000-0000-0000-0000000000a1', 'ad000000-0000-0000-0000-0000000000a2');
+delete from public.organizations where id in ('ad000000-0000-0000-0000-0000000000a1', 'ad000000-0000-0000-0000-0000000000a2');
+delete from auth.users where id::text like 'ad000000-0000-0000-0000-00000000000_';
+do $$ begin
+  assert not exists (select 1 from auth.users where email like 'me%@example.com' and id::text like 'ad000000-%'), 'my events: test people cleaned up';
+end $$;
 
 -- ---------------------------------------------------------------------------
 -- Sign-up offers (20270214000000_tmea_campaign.sql): the campaign record is admins' only, the page's one public read

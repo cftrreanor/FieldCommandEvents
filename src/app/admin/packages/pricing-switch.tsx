@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Field, Input } from "@/components/ui";
 import type { Tier } from "@/lib/package-names";
-import { PILOT_END_LABEL } from "@/lib/pilot";
+import { SCHEDULE_PILOT_END_LABEL, SCHOOL_PILOT_END_LABEL, type PilotPhase } from "@/lib/pilot";
 import { isFreePackage, listWords } from "@/lib/plan";
 import { setPricingPage } from "./actions";
 
@@ -29,14 +29,15 @@ export function PricingPageSwitch({
   passes,
   live,
   botCheck,
-  afterPilot,
+  phase,
 }: {
   packages: Tier[];
   passes: Tier[];
   live: boolean;
   /** The request form's robot check (Turnstile) has its keys. */
   botCheck: boolean;
-  afterPilot: boolean;
+  /** Where the pilot stands (src/lib/pilot.ts): the pilot words switch on their own dates. */
+  phase: PilotPhase;
 }) {
   // What pricing_page() shows: the same filters as pricing_card_count() and the free lines.
   const cards = packages.filter((p) => p.show_on_website && !p.retired_at && !isFreePackage(p.code) && p.event_types.length > 0);
@@ -100,7 +101,7 @@ export function PricingPageSwitch({
             The page can&apos;t go live without a package card. Switch on &ldquo;Show on website&rdquo; for at least one package below, then try again.
           </p>
         )}
-        {asking && <Confirm toLive={asking === "live"} contents={contents} noPrice={noPrice} botCheck={botCheck} afterPilot={afterPilot} onClose={() => setAsking(null)} />}
+        {asking && <Confirm toLive={asking === "live"} contents={contents} noPrice={noPrice} botCheck={botCheck} phase={phase} onClose={() => setAsking(null)} />}
       </div>
     </section>
   );
@@ -111,14 +112,15 @@ function Confirm({
   contents,
   noPrice,
   botCheck,
-  afterPilot,
+  phase,
   onClose,
 }: {
   toLive: boolean;
   contents: string;
   noPrice: string[];
   botCheck: boolean;
-  afterPilot: boolean;
+  /** Where the pilot stands (src/lib/pilot.ts): the pilot words switch on their own dates. */
+  phase: PilotPhase;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -162,8 +164,13 @@ function Confirm({
             a pass say what the pass costs
           </li>
           <li>
-            {afterPilot ? "Every" : `After ${PILOT_END_LABEL}, every`} &ldquo;Get started&rdquo; button (in the header, the hero, the sections, and the closing band,
-            and &ldquo;Start free&rdquo; on the conferences page) opens the request form in place of the form on each page
+            {phase === "over"
+              ? "Every"
+              : phase === "schools"
+                ? `On the meetings page now, and on the other pages after ${SCHOOL_PILOT_END_LABEL}, every`
+                : `After ${SCHOOL_PILOT_END_LABEL} (${SCHEDULE_PILOT_END_LABEL} on the meetings page), every`}{" "}
+            &ldquo;Get started&rdquo; button (in the header, the hero, the sections, and the closing band, and &ldquo;Start free&rdquo; on the
+            conferences page) opens the request form in place of the form on each page
           </li>
           <li>You can hide it again at any time</li>
         </ul>
@@ -171,7 +178,8 @@ function Confirm({
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">
           <li>Visitors to /pricing get &ldquo;We can&apos;t find that page,&rdquo; and you can still preview it</li>
           <li>The links to it come off the menus, footer, sitemap, and the home, conferences, and event pages</li>
-          {afterPilot && <li>Every &ldquo;Get started&rdquo; and &ldquo;Start free&rdquo; button goes back to the form on its own page</li>}
+          {phase === "over" && <li>Every &ldquo;Get started&rdquo; and &ldquo;Start free&rdquo; button goes back to the form on its own page</li>}
+          {phase === "schools" && <li>The meetings page&apos;s &ldquo;Get started&rdquo; buttons go back to the form on that page</li>}
         </ul>
       )}
       {toLive && !botCheck && (
