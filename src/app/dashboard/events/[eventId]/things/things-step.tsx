@@ -1,34 +1,46 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { setPending, useLeaveGuard } from "@/components/pending-edits";
 import { Ideas, FILLED, LINK, OUTLINE, SetupBar, Stepper, useOnline, type BarStatus } from "@/components/setup-parts";
+import { newRequestId } from "@/lib/request-id";
 import { Linkified } from "@/components/linkified";
 import { Input, Textarea } from "@/components/ui";
 import { IDEAS_KEY, THING_IDEAS, pastChoices, plural } from "@/lib/volunteer-setup";
 import { addThing, addThingList, removeThing, renameThingList, saveThingNote, setThingNeeded } from "@/app/dashboard/volunteer-steps-actions";
 import type { SetupList } from "@/lib/volunteer-setup-data";
 
-// A volunteer event's Things to bring (step 3, optional; spec R2.2b screens 15, 37, 56–58). The Add box comes first,
-// then the organizer's own past things as chips and the folded "Need ideas?"; each thing has a −/+ count, a note for
+// A volunteer event's Items to bring (step 3, optional; spec R2.2b screens 15, 37, 56–58). The Add box comes first,
+// then the organizer's own past items as chips and the folded "Need ideas?"; each item has a −/+ count, a note for
 // volunteers (https:// links can be tapped), and Remove. "How many needed" is said once, as the column heading.
+// A note, a list name, or a new list that's open and not saved yet is an open edit: the bar says so (never "Saved"),
+// and Next saves it, the same as items typed and not added.
 
 type Problem = { message: string; retry?: () => void } | null;
+/** An open note, list name, or new list: what it is, and how to save it (true when saved, or nothing changed). */
+type OpenEdit = { what: "note" | "list name" | "list"; save: () => Promise<boolean> };
+type Track = (key: string, edit: OpenEdit | null) => void;
+/** The first list's name before it's renamed; a list with this name isn't shown as a second heading. */
+const DEFAULT_LIST = /^(items|things) to bring$/i;
 
 export function ThingsStep({
   eventId,
   lists,
   past,
   next,
+  event,
   added,
 }: {
   eventId: string;
   lists: SetupList[];
-  /** The account's past things, most recent first. */
+  /** The account's past items, most recent first. */
   past: string[];
   next: { href: string; label: string } | null;
-  /** "Added 8 jobs to Jobs and shifts · Undo", when Next on Jobs and shifts added typed names. */
+  /** A published event: "← <event name>" at the top and "Back to event" in the bar, in place of the steps. */
+  event?: { name: string; href: string };
+  /** "Added 8 jobs · Undo", when Next on Jobs and shifts added typed names. */
   added?: React.ReactNode;
 }) {
   const router = useRouter();
@@ -39,11 +51,31 @@ export function ThingsStep({
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [newList, setNewList] = useState<string | null>(null);
   const waiting = Object.values(typed).filter((t) => t.trim()).length;
-  useLeaveGuard("Your things to bring");
+  // Open notes, list names, and the new-list form, by key.
+  const edits = useRef(new Map<string, OpenEdit>());
+  const [openEdits, setOpenEdits] = useState<OpenEdit["what"][]>([]);
+  const track = useCallback<Track>((key, edit) => {
+    const had = edits.current.has(key);
+    if (edit) edits.current.set(key, edit);
+    else edits.current.delete(key);
+    if (had !== Boolean(edit)) setOpenEdits([...edits.current.values()].map((e) => e.what));
+  }, []);
+  const itemsLine = waiting ? `${plural(waiting, "item")} not added` : null;
+  const editsLine = openEdits.length
+    ? openEdits.length > 1
+      ? `${openEdits.length} changes not saved`
+      : openEdits[0] === "note"
+        ? "Note not saved"
+        : openEdits[0] === "list"
+          ? "New list not added"
+          : "List name not saved"
+    : null;
+  const pendingLine = [itemsLine, editsLine].filter(Boolean).join(" · ");
+  useLeaveGuard("Your items to bring");
   useEffect(() => {
-    setPending("things-step", waiting ? { kind: "unadded" } : busy ? { kind: "saving" } : null);
+    setPending("things-step", pendingLine ? { kind: "unadded", line: pendingLine } : busy ? { kind: "saving" } : null);
     return () => setPending("things-step", null);
-  }, [waiting, busy]);
+  }, [pendingLine, busy]);
 
   /** Runs a save; a failure keeps what was typed and says why. */
   const run = async <T extends { ok: boolean; error?: string }>(save: () => Promise<T>, retry?: () => void): Promise<T | null> => {
@@ -64,19 +96,25 @@ export function ThingsStep({
     return r;
   };
 
-  const shown = lists.length ? lists : [{ id: "", name: "Things to bring", instructions: null, things: [] }];
+  const shown = lists.length ? lists : [{ id: "", name: "Items to bring", instructions: null, things: [] }];
   const everything = lists.flatMap((l) => l.things.map((t) => t.name));
 
-  /** Next adds whatever is typed, then goes on. */
-  const addTypedThenGo = async () => {
+  // One request id per typed item, kept until it's added, so a retry never adds it twice.
+  const typedIds = useRef<Record<string, string>>({});
+  /** Next saves open notes and list names, adds whatever is typed, then goes on. */
+  const saveAllThenGo = async () => {
+    for (const edit of [...edits.current.values()]) if (!(await edit.save())) return;
     for (const [listId, text] of Object.entries(typed)) {
       if (!text.trim()) continue;
-      const r = await run(() => addThing(eventId, listId || null, text));
+      const req = (typedIds.current[listId] ??= newRequestId());
+      const r = await run(() => addThing(eventId, listId || null, text, 1, req));
       if (!r) return;
+      delete typedIds.current[listId];
     }
     setTyped({});
     setPending("things-step", null);
-    if (next) router.push(next.href);
+    const to = next?.href ?? event?.href;
+    if (to) router.push(to);
   };
 
   const status: BarStatus = !online
@@ -85,14 +123,48 @@ export function ThingsStep({
       ? { kind: "failed", retry: problem.retry, message: problem.message.startsWith("Couldn't save") ? undefined : `Couldn't save. ${problem.message}` }
       : busy
         ? { kind: "saving" }
-        : waiting
-          ? { kind: "unadded", line: `${plural(waiting, "thing")} not added`, next: "Next adds it" }
+        : pendingLine
+          ? {
+              kind: "unadded",
+              line: pendingLine,
+              next: `${next ? "Next" : "Back to event"} ${waiting && openEdits.length ? "saves and adds them" : openEdits.length ? (openEdits.length > 1 ? "saves them" : "saves it") : waiting > 1 ? "adds them" : "adds it"}`,
+            }
           : { kind: "saved" };
+  const quiet = Boolean(pendingLine);
+  const barButton = `${quiet ? OUTLINE : FILLED} shrink-0`;
+  const action = next ? (
+    pendingLine ? (
+      <button type="button" onClick={() => void saveAllThenGo()} disabled={busy > 0} className={`${barButton} disabled:opacity-70`}>
+        {busy > 0 ? "Saving…" : <>Next: {next.label}&nbsp;<span aria-hidden>→</span></>}
+      </button>
+    ) : (
+      <Link href={next.href} className={barButton}>
+        Next: {next.label}&nbsp;<span aria-hidden>→</span>
+      </Link>
+    )
+  ) : event ? (
+    pendingLine ? (
+      <button type="button" onClick={() => void saveAllThenGo()} disabled={busy > 0} className={`${barButton} disabled:opacity-70`}>
+        {busy > 0 ? "Saving…" : "Back to event"}
+      </button>
+    ) : (
+      <Link href={event.href} className={barButton}>
+        Back to event
+      </Link>
+    )
+  ) : undefined;
+  // Only one list, still called Items to bring: the page title says it, so the list doesn't repeat it.
+  const titled = shown.length > 1 || !DEFAULT_LIST.test(shown[0].name.trim());
 
   return (
     <div className="flex min-h-[calc(100dvh-12rem)] flex-col">
-      <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">Things to bring</h1>
-      <p className="mt-1 text-sm text-muted">Things people bring, like popsicles or paper towels</p>
+      {event && (
+        <Link href={event.href} className="mb-3 inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand underline underline-offset-4 [overflow-wrap:anywhere] dark:text-foreground">
+          ← {event.name}
+        </Link>
+      )}
+      <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">Items to bring</h1>
+      <p className="mt-1 text-sm text-muted">Items people bring, like popsicles or paper towels</p>
       {added}
       <div className="mt-4 grid gap-4">
         {shown.map((list, i) => (
@@ -105,6 +177,8 @@ export function ThingsStep({
             past={i === 0 ? past : []}
             everything={everything}
             run={run}
+            track={track}
+            titled={titled}
           />
         ))}
       </div>
@@ -114,33 +188,73 @@ export function ThingsStep({
             + Add another list
           </button>
         ) : (
-          <form
-            className="grid max-w-md gap-2 rounded-lg border border-border bg-surface p-4"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!newList.trim()) return setProblem({ message: "Add the list's name" });
-              if (await run(() => addThingList(eventId, newList))) setNewList(null);
-            }}
-          >
-            <label htmlFor="new-list" className="text-sm font-semibold">
-              List name
-            </label>
-            <Input id="new-list" value={newList} maxLength={80} placeholder="Like Teacher lunch" onChange={(e) => setNewList(e.target.value)} autoFocus autoComplete="off" enterKeyHint="done" />
-            <div className="flex gap-2">
-              <button type="submit" className={OUTLINE}>
-                Add list
-              </button>
-              <button type="button" onClick={() => setNewList(null)} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-muted underline underline-offset-4">
-                Cancel
-              </button>
-            </div>
-          </form>
+          <NewList eventId={eventId} value={newList} onChange={setNewList} run={run} track={track} setProblem={setProblem} />
         )}
       </div>
-      <SetupBar status={status} next={next ?? undefined} quiet={waiting > 0} onNext={waiting ? () => void addTypedThenGo() : undefined} nextBusy={busy > 0 && waiting > 0} />
+      <SetupBar status={status} action={action ?? <span />} />
     </div>
   );
 }
+
+/** "+ Add another list", opened: an open edit until it's added or cancelled. */
+function NewList({
+  eventId,
+  value,
+  onChange,
+  run,
+  track,
+  setProblem,
+}: {
+  eventId: string;
+  value: string | null;
+  onChange: (v: string | null) => void;
+  run: Run;
+  track: Track;
+  setProblem: (p: Problem) => void;
+}) {
+  const req = useRef(newRequestId());
+  const save = useCallback(async () => {
+    const name = (value ?? "").trim();
+    if (!name) {
+      onChange(null);
+      return true;
+    }
+    const r = await run(() => addThingList(eventId, name, req.current));
+    if (!r) return false;
+    req.current = newRequestId();
+    onChange(null);
+    return true;
+  }, [eventId, value, onChange, run]);
+  useEffect(() => {
+    track("new-list", value?.trim() ? { what: "list", save } : null);
+  }, [track, value, save]);
+  useEffect(() => () => track("new-list", null), [track]);
+  return (
+    <form
+      className="grid max-w-md gap-2 rounded-lg border border-border bg-surface p-4"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!(value ?? "").trim()) return setProblem({ message: "Add the list's name" });
+        await save();
+      }}
+    >
+      <label htmlFor="new-list" className="text-sm font-semibold">
+        List name
+      </label>
+      <Input id="new-list" value={value ?? ""} maxLength={80} placeholder="Like Teacher lunch" onChange={(e) => onChange(e.target.value)} autoFocus autoComplete="off" enterKeyHint="done" />
+      <div className="flex gap-2">
+        <button type="submit" className={OUTLINE}>
+          Add list
+        </button>
+        <button type="button" onClick={() => onChange(null)} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-muted underline underline-offset-4">
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+const PHONE_CHIPS = 3;
 
 type Run = <T extends { ok: boolean; error?: string }>(save: () => Promise<T>, retry?: () => void) => Promise<T | null>;
 
@@ -152,6 +266,8 @@ function ThingList({
   past,
   everything,
   run,
+  track,
+  titled,
 }: {
   eventId: string;
   list: SetupList;
@@ -160,6 +276,9 @@ function ThingList({
   past: string[];
   everything: string[];
   run: Run;
+  track: Track;
+  /** False for the only list, still called Items to bring: its name isn't repeated under the page title. */
+  titled: boolean;
 }) {
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const [noteFor, setNoteFor] = useState<string | null>(null);
@@ -169,18 +288,69 @@ function ThingList({
   const needed = list.things.reduce((n, t) => n + t.needed, 0);
   const listed = new Set(list.things.map((t) => t.name.toLowerCase()));
   const chips = pastChoices(past, everything, "", allPast);
+  // Phones: one row of past items, as many of the first 3 as fit whole, then "Show all N". 820 px and up: 6.
+  const row = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(PHONE_CHIPS);
+  const chipKey = chips.shown.join("|");
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el || allPast) return;
+    const measure = () => {
+      const kids = [...el.children] as HTMLElement[];
+      if (!kids.length) return;
+      const top = kids[0].offsetTop;
+      setFit(Math.max(1, Math.min(PHONE_CHIPS, kids.filter((k) => k.offsetTop === top).length)));
+    };
+    // Measured with every chip showing, in one wrapping row.
+    el.dataset.measuring = "";
+    measure();
+    delete el.dataset.measuring;
+    const ro = new ResizeObserver(() => {
+      el.dataset.measuring = "";
+      measure();
+      delete el.dataset.measuring;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [allPast, chipKey]);
+
+  const renameSave = useCallback(async () => {
+    if (renaming === null) return true;
+    if (renaming.trim() === list.name) {
+      setRenaming(null);
+      return true;
+    }
+    const r = await run(() => renameThingList(eventId, list.id, renaming));
+    if (!r) return false;
+    setRenaming(null);
+    return true;
+  }, [eventId, list.id, list.name, renaming, run]);
+  useEffect(() => {
+    track(`rename-${list.id}`, renaming !== null ? { what: "list name", save: renameSave } : null);
+  }, [track, list.id, renaming, renameSave]);
+  useEffect(() => () => track(`rename-${list.id}`, null), [track, list.id]);
 
   const add = async (name: string, fromChip = false) => {
     if (adding.current || !name.trim()) return;
     adding.current = true;
-    const r = await run(() => addThing(eventId, list.id || null, name));
+    const req = newRequestId();
+    const r = await run(
+      () => addThing(eventId, list.id || null, name, 1, req),
+      () => void run(() => addThing(eventId, list.id || null, name, 1, req)),
+    );
     adding.current = false;
     if (!r) return;
     if (!fromChip) onType("");
     setJustAdded(name.trim());
   };
-  const chip = (n: string) => (
-    <button key={n} type="button" onClick={() => void add(n, true)} className="inline-flex min-h-11 max-w-full items-center rounded-md border-[1.5px] border-field-border bg-surface px-3 text-sm font-semibold hover:border-brand">
+  // Phones show one row of past items (about 3) before "Show all N"; 820 px and up show 6.
+  const chip = (n: string, i = 0, phoneHidden = false) => (
+    <button
+      key={n}
+      type="button"
+      onClick={() => void add(n, true)}
+      className={`inline-flex min-h-11 max-w-full items-center rounded-md border-[1.5px] border-field-border bg-surface px-3 text-sm font-semibold hover:border-brand ${phoneHidden && i >= fit ? "max-[819px]:hidden max-[819px]:[[data-measuring]>&]:inline-flex" : ""}`}
+    >
       <span aria-hidden className="text-muted">
         +&nbsp;
       </span>
@@ -193,10 +363,10 @@ function ThingList({
       <div className="flex items-baseline justify-between gap-3">
         {renaming === null ? (
           <h2 id={`${boxId}-title`} className="min-w-0 text-xl font-semibold [overflow-wrap:anywhere]">
-            {list.name}
+            <span className={titled ? undefined : "sr-only"}>{list.name}</span>
             {list.things.length > 0 && (
-              <span className="block text-sm font-normal text-muted tabular-nums">
-                {plural(list.things.length, "thing")} · {needed} needed
+              <span className={`block text-sm text-muted tabular-nums ${titled ? "font-normal" : "font-semibold"}`}>
+                {plural(list.things.length, "item")} · {needed} needed
               </span>
             )}
           </h2>
@@ -205,7 +375,7 @@ function ThingList({
             className="flex min-w-0 flex-1 flex-wrap items-end gap-2"
             onSubmit={async (e) => {
               e.preventDefault();
-              if (await run(() => renameThingList(eventId, list.id, renaming))) setRenaming(null);
+              await renameSave();
             }}
           >
             <label className="grid min-w-0 flex-1 gap-1 text-sm font-semibold" id={`${boxId}-title`}>
@@ -234,7 +404,7 @@ function ThingList({
         }}
       >
         <label htmlFor={boxId} className="text-sm font-semibold">
-          Add a thing to bring
+          Add an item
         </label>
         <div className="flex gap-2">
           <Input id={boxId} value={typed} maxLength={100} onChange={(e) => onType(e.target.value)} placeholder="Like Juice boxes (pack of 10)" enterKeyHint="done" autoComplete="off" className="min-w-0 flex-1" />
@@ -248,17 +418,23 @@ function ThingList({
           </p>
         )}
         {chips.total > 0 && (
-          <div>
+          <div className="min-w-0">
             <p className="text-sm font-semibold">From your past events</p>
-            <div className="mt-1.5 flex flex-wrap gap-2">{chips.shown.map(chip)}</div>
-            {!allPast && chips.total > chips.shown.length && (
-              <button type="button" onClick={() => setAllPast(true)} className={`${LINK} mt-1 inline-flex min-h-11 items-center text-sm`}>
+            <div ref={row} className="mt-1.5 flex flex-wrap gap-2">
+              {chips.shown.map((n, i) => chip(n, i, !allPast))}
+            </div>
+            {!allPast && chips.total > fit && (
+              <button
+                type="button"
+                onClick={() => setAllPast(true)}
+                className={`${LINK} mt-1 inline-flex min-h-11 items-center text-sm ${chips.total > chips.shown.length ? "" : "min-[820px]:hidden"}`}
+              >
                 Show all {chips.total}
               </button>
             )}
           </div>
         )}
-        <Ideas storageKey={IDEAS_KEY.things} lead="Some groups ask for:" items={THING_IDEAS.filter((n) => !listed.has(n.toLowerCase()))} chip={chip} />
+        <Ideas storageKey={IDEAS_KEY.things} lead="Some groups ask for:" items={THING_IDEAS.filter((n) => !listed.has(n.toLowerCase()))} chip={(n) => chip(n)} />
       </form>
       {justAdded && (
         <p role="status" className="mt-3 text-sm font-medium text-success">
@@ -268,7 +444,7 @@ function ThingList({
       {list.things.length > 0 ? (
         <>
           <p className="mt-4 flex justify-between border-b border-border pb-1 text-sm font-semibold">
-            <span>Thing</span>
+            <span>Item</span>
             <span>How many needed</span>
           </p>
           <ul className="divide-y divide-border">
@@ -281,6 +457,7 @@ function ThingList({
                 noteOpen={noteFor === t.id}
                 onNote={(open) => setNoteFor(open ? t.id : null)}
                 run={run}
+                track={track}
               />
             ))}
           </ul>
@@ -299,6 +476,7 @@ function ThingRow({
   noteOpen,
   onNote,
   run,
+  track,
 }: {
   eventId: string;
   thing: SetupList["things"][number];
@@ -306,6 +484,7 @@ function ThingRow({
   noteOpen: boolean;
   onNote: (open: boolean) => void;
   run: Run;
+  track: Track;
 }) {
   const [count, setCount] = useState<number | null>(thing.needed);
   const [note, setNote] = useState(thing.note ?? "");
@@ -319,6 +498,20 @@ function ThingRow({
     timer.current = setTimeout(() => void run(() => setThingNeeded(eventId, thing.id, n)), 700);
   };
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  const saveNote = useCallback(async () => {
+    if (note.trim() === (thing.note ?? "").trim()) {
+      onNote(false);
+      return true;
+    }
+    const r = await run(() => saveThingNote(eventId, thing.id, note));
+    if (!r) return false;
+    onNote(false);
+    return true;
+  }, [eventId, thing.id, thing.note, note, onNote, run]);
+  useEffect(() => {
+    track(`note-${thing.id}`, noteOpen ? { what: "note", save: saveNote } : null);
+  }, [track, thing.id, noteOpen, saveNote]);
+  useEffect(() => () => track(`note-${thing.id}`, null), [track, thing.id]);
   const noteId = `note-${thing.id}`;
   return (
     <li className={`py-2 ${fresh ? "-mx-2 rounded-md bg-brand-soft px-2" : ""}`}>
@@ -337,7 +530,7 @@ function ThingRow({
       <div className="-ml-1 flex flex-wrap gap-x-4">
         {!noteOpen && (
           <button type="button" onClick={() => onNote(true)} className="inline-flex min-h-11 items-center px-1 text-sm font-semibold text-muted underline underline-offset-4 hover:text-foreground">
-            {thing.note ? "Edit note" : "Add a note"}
+            {thing.note ? "Edit the note" : "Add a note"}
             <span className="sr-only"> for {thing.name}</span>
           </button>
         )}
@@ -362,7 +555,7 @@ function ThingRow({
           className="mt-1 grid gap-1.5 pb-1"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (await run(() => saveThingNote(eventId, thing.id, note))) onNote(false);
+            await saveNote();
           }}
         >
           <label htmlFor={noteId} className="text-sm font-semibold">

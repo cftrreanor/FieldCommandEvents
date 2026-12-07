@@ -12,7 +12,7 @@ export type JobLinks = {
 
 /** What a volunteer event's job panel needs beyond the station itself. */
 export type JobFacts = {
-  /** It has a shift or a thing to bring (what volunteers sign up for). */
+  /** It has a shift or an item to bring (what volunteers sign up for). */
   ready: boolean;
   /** Every job of the event has one, so the next step is publishing. */
   allReady: boolean;
@@ -25,7 +25,7 @@ export type JobFacts = {
 };
 
 /**
- * The top of a volunteer event's job: does it take shifts or things to bring? Switches straight
+ * The top of a volunteer event's job: does it take shifts or items to bring? Switches straight
  * away while the job has neither; after that it says what it is and why it can't change.
  */
 export function JobKindSwitch({
@@ -41,7 +41,7 @@ export function JobKindSwitch({
 }) {
   const choices = [
     { value: "shifts", label: "Shifts", hint: "People sign up for a time" },
-    { value: "items", label: "Things to bring", hint: "People sign up to bring something" },
+    { value: "items", label: "Items to bring", hint: "People sign up to bring something" },
   ] as const;
   return (
     <div>

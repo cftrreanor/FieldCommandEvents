@@ -16,8 +16,16 @@ export function linkParts(text: string): LinkPart[] {
   for (const m of text.matchAll(ADDRESS)) {
     const start = m.index ?? 0;
     let raw = m[0];
-    const tail = raw.match(TRAILING)?.[0] ?? "";
-    raw = raw.slice(0, raw.length - tail.length);
+    // Trailing punctuation isn't part of the address, but a closing bracket that closes one inside it is
+    // (https://en.wikipedia.org/wiki/Fry_(cooking)): only an unmatched one stays text.
+    for (;;) {
+      const tail = raw.match(TRAILING)?.[0];
+      if (!tail) break;
+      const last = raw.at(-1)!;
+      const open = { ")": "(", "]": "[", "}": "{" }[last];
+      if (open && raw.split(open).length - 1 >= raw.split(last).length - 1) break;
+      raw = raw.slice(0, -1);
+    }
     let url: URL | null = null;
     try {
       url = new URL(raw);

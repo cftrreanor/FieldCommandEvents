@@ -39,14 +39,17 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
 10. **Steps save themselves, the same way:** a pinned bottom bar says "Saves as you go" on the left and has
     "Next up: [step]" on the right. One save model across sibling steps. [L18]
 11. **A step with nothing saved says so** ("Not saved yet. Add your day and hours") instead of "Saves as
-    you go", and its Next button is lighter until then.
+    you go", and its Next button is lighter until then. Anything typed and not added yet, or open and not
+    saved (a note, a list name), is named in the bar and in the step bar ("Now · 1 item not added"), the bar
+    never says "Saved" while it's open, and Next saves or adds it before going on.
 12. **Nothing turns red until someone has had a go.** A box turns red only after it's left empty or Next is
     pressed, and it says why underneath ("Fill this in"). [L22]
 13. **The pinned bar never covers the box being typed in,** and stays one line on phones. [L21]
 
 ## 4. Publishing
 14. **The Publish step is the event page.** While it can't publish, it says "Not ready to publish yet",
-    names the first missing thing, and gives one button to it. There's no Publish button until it's ready.
+    names the first missing thing, and gives one button to it, in the card and in the pinned bar. There's no
+    Publish button until it's ready.
     [L17]
 15. **"When you publish" says exactly what happens:** the page goes online, what opens (sign-up,
     registration, booking), that nobody is emailed, and that you can unpublish. [L11]
@@ -69,6 +72,8 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
 
 ## 6. Words
 22. **One word per thing, one thing per word,** across every kind of event and every screen. [L5]
+    Volunteer events say "Jobs and shifts" and "Items to bring" (owner, 2026-12-06 row 21): "item" for one
+    thing people bring ("1 item not added", "Add an item"), never "thing".
 23. **Each kind uses its own audience's words:** bookings for meetings, sign-ups for volunteers,
     registration for bands. Never one kind's words on another's page.
 24. **House style:**

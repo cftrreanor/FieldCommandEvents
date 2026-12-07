@@ -44,7 +44,7 @@ import { closesAtLabel, parentRegistrationClosed } from "@/lib/parents";
 import { parentStats, type ParentStats } from "@/lib/parent-stats";
 import { filesFor, uploadedLines, type EventFile } from "@/lib/event-files";
 import { bandRegistrationMissing, publishEffects, setupChecklist, signupOpensOnEffect, twoWeeksBefore, type SetupFacts } from "@/lib/setup-checklist";
-import { signupDay, signupDayHint, signupDayShort, signupDayToast, signupLastDay, signupOpensAt, signupOpensLaterOn, signupRangeMessage } from "@/lib/volunteer-signup";
+import { signupDayHint, signupDayToast, signupLastDay, signupOpensAt, signupOpensLaterOn, signupRangeMessage, signupWhen } from "@/lib/volunteer-signup";
 import { SignupOpensField } from "./signup-opens-field";
 import { RefreshAt } from "@/components/auto-refresh";
 import { volunteerTotals } from "@/lib/volunteer-totals";
@@ -114,7 +114,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   const { data: event } = await supabase
     .from("events")
     .select(
-      "id, organization_id, slug, name, status, event_type, ready_minutes_before, volunteer_signup_open, volunteer_signup_opens_on, parent_registration_open, parent_registration_closes_at, timezone, starts_on, ends_on, window_start, window_end, venue_name, venue_address, venue_place_id, band_registration_open, band_registration_deadline, band_registration_opens_on, classifications, performance_order_published, director_info, finals_published, finalists_revealed",
+      "id, organization_id, slug, name, status, event_type, ready_minutes_before, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at, parent_registration_open, parent_registration_closes_at, timezone, starts_on, ends_on, window_start, window_end, venue_name, venue_address, venue_place_id, band_registration_open, band_registration_deadline, band_registration_opens_on, classifications, performance_order_published, director_info, finals_published, finalists_revealed",
     )
     .eq("id", eventId)
     .maybeSingle();
@@ -137,8 +137,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
     const ev = event;
     if (event.status !== "published") return <VolunteerPublishStep supabase={supabase} event={ev} viewerId={user.id} />;
     if (justPublished && query.copy !== "1") {
-      const emailed = typeof query.emailed === "string" ? query.emailed.split("|").map((n) => n.trim()).filter(Boolean).slice(0, 20) : [];
-      return <VolunteerPublished supabase={supabase} event={ev} emailed={emailed} />;
+      return <VolunteerPublished supabase={supabase} event={ev} />;
     }
   }
   const [
@@ -189,7 +188,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
     supabase.from("band_stops").select("band_id, station_id, round, performed, reached_at").eq("event_id", eventId),
     supabase.from("performance_slots").select("band_id, performance_order, warm_up_at, perform_at").eq("event_id", eventId).order("performance_order"),
   ]);
-  // Things to bring count toward the volunteer totals, like shifts.
+  // Items to bring count toward the volunteer totals, like shifts.
   const { data: itemRows } = await supabase.from("station_items").select("id, station_id, name, needed, claimed_count").eq("event_id", eventId).order("sort_order");
   // Each station with everyone leading it (first-added first).
   const stations = sortStations(stationData ?? []).map((st) => ({
@@ -351,7 +350,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
       })),
     ...totals.liveItems
       .filter((i) => i.claimed_count < i.needed)
-      .map((i) => ({ id: i.id, label: `${stationName(i.station_id) ?? "Station"} · ${i.name}`, when: "Things to bring", sort: "~", filled: i.claimed_count, capacity: i.needed })),
+      .map((i) => ({ id: i.id, label: `${stationName(i.station_id) ?? "Station"} · ${i.name}`, when: "Items to bring", sort: "~", filled: i.claimed_count, capacity: i.needed })),
   ]
     .sort((a, b) => a.filled / a.capacity - b.filled / b.capacity || a.sort.localeCompare(b.sort))
     .slice(0, 3);
@@ -446,7 +445,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
           {
             who: "Volunteers",
             // Opening on a set day: the link already works (it says when sign-up opens), so it's there to share.
-            what: signupLater ? `Sign-up opens ${signupDay(signupLater)}` : event.event_type === "volunteer" ? "Sign-up: shifts and things to bring" : "Sign-up",
+            what: signupLater ? `Sign-up opens ${signupWhen(event)}` : event.event_type === "volunteer" ? "Sign-up: shifts and items to bring" : "Sign-up",
             url: `${publicUrl}/volunteer`,
             on: event.volunteer_signup_open,
             off: "Sign-up is closed",
@@ -964,7 +963,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
       </PageSection>
     ) : null;
 
-  // A published volunteer event's jobs with no shift or thing to bring (hosts only, from the setup facts).
+  // A published volunteer event's jobs with no shift or item to bring (hosts only, from the setup facts).
   const liveEmpty = published && usesJobs(event.event_type) ? (setup?.emptyJobs ?? []) : [];
   // No volunteer jobs at all (a draft or live): one line and "Add a job", not a row of zeros (light check, 2026-11-08).
   const noJobsYet = stations.length === 0;
@@ -979,7 +978,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
               {/* A draft says so once, at the top of the page: no second "not published" here. */}
               {published && !(access.isHost && !past) && (
                 <Badge tone={published && event.volunteer_signup_open && !signupLater ? "live" : "neutral"}>
-                  {!published ? "Event not published" : signupLater ? `Sign-up opens ${signupDayShort(signupLater)}` : event.volunteer_signup_open ? "Sign-up open" : "Sign-up closed"}
+                  {!published ? "Event not published" : signupLater ? `Sign-up opens ${signupWhen(event, { short: true })}` : event.volunteer_signup_open ? "Sign-up open" : "Sign-up closed"}
                 </Badge>
               )}
               {!noJobsYet && (
@@ -1018,7 +1017,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
               <ul className="mt-1">
                 {liveEmpty.map((j) => (
                   <li key={j.id}>
-                    {j.name} needs {j.items ? "a thing to bring" : "a shift"}.{" "}
+                    {j.name} needs {j.items ? "an item to bring" : "a shift"}.{" "}
                     <Link
                       href={`/dashboard/events/${eventId}/volunteering?station=${j.id}`}
                       className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4"
@@ -1044,18 +1043,18 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
             // Waiting for its day: say so, with Open now and where to change the day (no "Close" before it opens).
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
               <p className="flex flex-wrap items-center gap-2 text-sm">
-                <Badge tone="neutral">Sign-up opens {signupDayShort(signupLater)}</Badge>
+                <Badge tone="neutral">Sign-up opens {signupWhen(event, { short: true })}</Badge>
                 <a href="#share" className="text-muted underline underline-offset-4 hover:text-foreground">
                   Share the link from the top of this page
                 </a>
-                <RefreshAt at={signupOpensAt(signupLater, tz).toISOString()} />
+                <RefreshAt at={signupOpensAt(signupLater, tz, event.volunteer_signup_opens_at).toISOString()} />
               </p>
               <div className="flex flex-wrap items-center gap-x-3">
                 <ActionButton
                   action={setVolunteerSignupOpen.bind(null, eventId, true)}
                   variant="secondary"
                   pendingText="Opening…"
-                  confirmMessage={`Open volunteer sign-up now? Volunteers can sign up from today instead of ${signupDay(signupLater)}. Nobody is emailed.`}
+                  confirmMessage={`Open volunteer sign-up now? Volunteers can sign up from today instead of ${signupWhen(event)}. Nobody is emailed.`}
                   confirmLabel="Open sign-up now"
                 >
                   Open sign-up now
@@ -1108,6 +1107,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
           access.isHost && (event.event_type === "volunteer" || event.event_type === "fair")
             ? {
                 initial: event.volunteer_signup_opens_on ?? "",
+                initialTime: event.volunteer_signup_opens_at ?? null,
+                timezone: event.timezone,
                 today,
                 lastDay: signupLastDay(event),
                 rangeMessage: signupRangeMessage(event, signupLastDay(event)),
@@ -1257,7 +1258,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
             fest
               ? "Published. Group registration is open: share the registration link at the top."
               : signupLater
-                ? `Published. Your event page is live, and volunteer sign-up opens ${signupDay(signupLater)}; the links to share are at the top.`
+                ? `Published. Your event page is live, and volunteer sign-up opens ${signupWhen(event)}; the links to share are at the top.`
                 : `Published. Your ${conferenceHere ? "booking" : "event"} page is live; the links to share are at the top.`
           }
         />
@@ -1281,7 +1282,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <Badge tone={published ? "live" : "neutral"}>{published ? "Published" : "Draft: only your team can see this"}</Badge>
               {/* Volunteer sign-up waiting for its day: the same short badge as every organizer screen. */}
-              {signupLater && <Badge tone="neutral">Sign-up opens {signupDayShort(signupLater)}</Badge>}
+              {signupLater && <Badge tone="neutral">Sign-up opens {signupWhen(event, { short: true })}</Badge>}
               <Badge tone="info">{eventTypeLabel(event.event_type)}</Badge>
             </div>
             <p className="mt-3 text-muted">
@@ -1427,7 +1428,7 @@ function PublishPanel({
   /** Volunteer events and fairs: whether it goes on the organization page, with its switch (just before "Nobody is emailed"). */
   orgLine?: { node: ReactNode; shown: boolean };
   /** Volunteer events and fairs: the "Sign-up opens" box, beside the publish buttons. */
-  signupDay?: { initial: string; today: string; lastDay: string; rangeMessage: string; firstDay: string | null };
+  signupDay?: { initial: string; initialTime?: string | null; timezone?: string; today: string; lastDay: string; rangeMessage: string; firstDay: string | null };
   /** A duplicated draft: its publish window in place of the buttons, what's left to look over, and any "[new date]" left. */
   copy?: { buttons: ReactNode; readyLine: ReactNode; effect: string | null; newDates: { title: string; list: ReactNode } | null };
   /** A festival: its page, to preview before publishing. */
@@ -1443,7 +1444,7 @@ function PublishPanel({
   const others = (facts.emptyJobs ?? []).length ? remaining.filter((r) => r.id !== "shifts") : remaining;
   // A volunteer event chooses when sign-up opens with its publish button.
   const jobsHere = facts.eventType === "volunteer";
-  // Publishing needs a job with a shift or a thing to bring (the database checks too): until then, the way there instead of the buttons.
+  // Publishing needs a job with a shift or an item to bring (the database checks too): until then, the way there instead of the buttons.
   const needsJob = jobsHere && (facts.readyJobs ?? 1) === 0;
   // Jobs with nothing to sign up for yet never reach the sign-up page: name them, with the way to fix each.
   const empty = jobsHere ? (facts.emptyJobs ?? []) : [];
@@ -1472,7 +1473,7 @@ function PublishPanel({
     ...publishEffects(facts).map((line) =>
       jobsHere && line.startsWith("Volunteer sign-up")
         ? opensOn
-          ? signupOpensOnEffect(opensOn, facts.timezone)
+          ? signupOpensOnEffect(opensOn, facts.timezone, facts.volunteerSignupOpensAt)
           : "With Publish and open sign-up, volunteers can pick a shift or an item right away."
         : copy?.effect && line.startsWith("Nobody is emailed")
           ? facts.orgPageShown
@@ -1490,11 +1491,11 @@ function PublishPanel({
         <div className="mt-3 rounded-md border border-warning/40 bg-warning-soft p-4 text-sm leading-6">
           <p className="font-semibold">
             <span aria-hidden className="text-warning">◆ </span>
-            {facts.stations > 0 ? "Add a shift or a thing to bring to a job first" : "Add a job before you publish"}
+            {facts.stations > 0 ? "Add a shift or an item to bring to a job first" : "Add a job before you publish"}
           </p>
-          <p className="mt-1">Publishing needs at least one job with a shift or a thing to bring.</p>
+          <p className="mt-1">Publishing needs at least one job with a shift or an item to bring.</p>
           <Link href={jobsHref(empty[0]?.id)} className={`${BTN} mt-3`}>
-            {empty[0] ? `Add ${empty[0].items ? "things to bring" : "shifts"} to ${empty[0].name}` : "Go to jobs and shifts"}
+            {empty[0] ? `Add ${empty[0].items ? "items to bring" : "shifts"} to ${empty[0].name}` : "Go to jobs and shifts"}
           </Link>
         </div>
       )}
@@ -1579,7 +1580,7 @@ function PublishPanel({
           <ul className="mt-1">
             {empty.map((j) => (
               <li key={j.id}>
-                {j.name} needs {j.items ? "a thing to bring" : "a shift"}.{" "}
+                {j.name} needs {j.items ? "an item to bring" : "a shift"}.{" "}
                 <Link href={jobsHref(j.id)} className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4">
                   Add {j.items ? "one" : "a shift"}
                 </Link>
@@ -1644,6 +1645,8 @@ function PublishPanel({
         <SignupOpensField
           eventId={facts.eventId}
           initial={day.initial}
+          initialTime={day.initialTime}
+          timezone={day.timezone}
           today={day.today}
           lastDay={day.lastDay}
           rangeMessage={day.rangeMessage}
@@ -1685,7 +1688,7 @@ function PublishPanel({
           // A day is set: one button, and the day is the "later" (owner decision 2, 2026-11-20).
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <ActionButton action={publishAndOpenSignups.bind(null, facts.eventId)} variant="go" pendingText="Publishing…">
-              Publish, sign-up opens {signupDayShort(opensOn)}
+              Publish, sign-up opens {signupWhen({ timezone: facts.timezone ?? "America/Chicago", volunteer_signup_opens_on: opensOn, volunteer_signup_opens_at: facts.volunteerSignupOpensAt }, { short: true })}
             </ActionButton>
             <a href={previewHref} target="_blank" className="inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline">
               Preview the sign-up page
@@ -2305,7 +2308,7 @@ async function copyPublishParts(f: CopyFacts, previewHref: string, userId: strin
   const labels = Object.fromEntries(check.steps.map((s) => [s.step, label(s.step)]));
   const { data: reg } = await supabase
     .from("events")
-    .select("band_registration_opens_on, band_registration_deadline, volunteer_signup_open, volunteer_signup_opens_on")
+    .select("band_registration_opens_on, band_registration_deadline, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at")
     .eq("id", event.id)
     .maybeSingle();
   const today = utcToZonedDate(new Date().toISOString(), event.timezone || "America/Chicago");
@@ -2340,7 +2343,8 @@ async function copyPublishParts(f: CopyFacts, previewHref: string, userId: strin
         previewHref={previewHref}
         opensOn={reg?.band_registration_opens_on && reg.band_registration_opens_on > today ? reg.band_registration_opens_on : null}
         deadline={reg?.band_registration_deadline ?? null}
-        signupOpensOn={reg?.volunteer_signup_open && reg.volunteer_signup_opens_on && reg.volunteer_signup_opens_on > today ? reg.volunteer_signup_opens_on : null}
+        signupOpensOn={reg?.volunteer_signup_open && reg.volunteer_signup_opens_on && reg.volunteer_signup_opens_on >= today ? reg.volunteer_signup_opens_on : null}
+        signupOpensTime={reg?.volunteer_signup_opens_at ?? null}
         timezone={event.timezone || "America/Chicago"}
         people={check.toOffer.map((p) => ({ id: p.invitation_id, name: p.name, email: p.email, jobs: p.jobs, expired: p.status === "expired" }))}
         blocked={check.cantSend.map((p) => ({
@@ -2358,7 +2362,7 @@ async function copyPublishParts(f: CopyFacts, previewHref: string, userId: strin
 
 /**
  * "Duplicated. Fill in the new date in 6 places, then publish." while any "[new date]" is left (the list is under
- * "Not ready to publish yet"); otherwise "Duplicated: 3 jobs, 4 shifts, and 19 things to bring are ready on the new
+ * "Not ready to publish yet"); otherwise "Duplicated: 3 jobs, 4 shifts, and 19 items to bring are ready on the new
  * dates. Check what came over, then publish".
  */
 function copiedToast(f: CopyFacts) {
@@ -2369,7 +2373,7 @@ function copiedToast(f: CopyFacts) {
     summary.rooms ? pluralWords(summary.rooms, "room", "rooms") : "",
     summary.jobs ? pluralWords(summary.jobs, "job", "jobs") : "",
     summary.shifts ? pluralWords(summary.shifts, "shift", "shifts") : "",
-    summary.items ? pluralWords(summary.items, "thing to bring", "things to bring") : "",
+    summary.items ? pluralWords(summary.items, "item to bring", "items to bring") : "",
     f.files ? mapsAndDocuments(f.files) : "",
   ].filter(Boolean);
   const total = (summary.rooms ?? 0) + summary.jobs + summary.shifts + summary.items + f.files;

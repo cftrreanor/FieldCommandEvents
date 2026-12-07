@@ -92,7 +92,7 @@ function EventWay({ e, spots }: { e: OrgListingEvent; spots: Record<string, numb
       <div className="min-w-0 flex-1">
         <p className="font-semibold [overflow-wrap:anywhere]">
           {e.name}
-          <span className="font-normal">: {s ? s.job : "Things to bring"}</span>
+          <span className="font-normal">: {s ? s.job : "Items to bring"}</span>
         </p>
         <p className="text-sm text-muted">{s ? shiftWhen(s, e.timezone) : dayWords(e.starts_on)}</p>
         <p className="text-sm font-medium">{s ? spotWords(left ?? e.open_spots) : needWords(e)}</p>

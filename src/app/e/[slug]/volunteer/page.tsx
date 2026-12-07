@@ -6,7 +6,7 @@ import { Card } from "@/components/ui";
 import { missing } from "@/lib/schema-check";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { formatDate, formatDateRange, formatTimeRange, utcToZonedDate, zoneName } from "@/lib/time";
-import { signupDay, signupIsOpen, signupOpensAt, signupOpensClock, signupState } from "@/lib/volunteer-signup";
+import { signupIsOpen, signupOpensAt, signupState, signupWhen } from "@/lib/volunteer-signup";
 import { RefreshAt } from "@/components/auto-refresh";
 import { LineIcon } from "@/components/line-icon";
 import { currentSpots, signUpVolunteer } from "./actions";
@@ -28,7 +28,7 @@ const loadEvent = cache(async (slug: string) => {
   const supabase = await createClient();
   const { data } = await supabase
     .from("events")
-    .select("id, name, status, event_type, timezone, starts_on, ends_on, venue_name, venue_address, venue_place_id, volunteer_signup_open, volunteer_signup_opens_on, public_notes")
+    .select("id, name, status, event_type, timezone, starts_on, ends_on, venue_name, venue_address, venue_place_id, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at, public_notes")
     .eq("slug", slug)
     .maybeSingle();
   return data;
@@ -129,7 +129,7 @@ export default async function VolunteerSignupPage({
       location: event.event_type === "volunteer" ? null : st.location,
       instructions: st.instructions,
       adults_only: st.adults_only,
-      // An items station takes things to bring, never time slots.
+      // An items station takes items to bring, never time slots.
       shifts: (st.signup_kind === "items" ? [] : (shifts ?? []))
         .filter((s) => s.station_id === st.id)
         .map((s) => ({
@@ -168,7 +168,7 @@ export default async function VolunteerSignupPage({
     ...(event.venue_place_id ? { query_place_id: event.venue_place_id } : {}),
   })}`;
 
-  // Every shift (and thing to bring) taken: the page leads with "More ways to help" instead of a form.
+  // Every shift (and item to bring) taken: the page leads with "More ways to help" instead of a form.
   const allTaken =
     publicStations.length > 0 &&
     publicStations.every((st) => st.shifts.every((sh) => sh.spotsLeft <= 0) && st.items.every((it) => it.left <= 0));
@@ -300,10 +300,10 @@ export default async function VolunteerSignupPage({
         <Card className="mt-8 border-2 border-brand">
           <p className="text-lg font-semibold">
             <LineIcon name="calendar" inline />
-            Volunteer sign-up opens {signupDay(opensOn)}
+            Volunteer sign-up opens {signupWhen(event)}
           </p>
           <p className="mt-1 text-sm text-muted">
-            Opens at {signupOpensClock(tz)}, the start of {signupDay(opensOn)}. You can look over the shifts now.
+            Opens {signupWhen(event, { zone: true })}. You can look over the shifts now.
           </p>
           {/* A calendar file for the opening day, linking back here (nothing is emailed). */}
           <a
@@ -312,7 +312,7 @@ export default async function VolunteerSignupPage({
           >
             Add a reminder to my calendar
           </a>
-          <RefreshAt at={signupOpensAt(opensOn, tz).toISOString()} />
+          <RefreshAt at={signupOpensAt(opensOn, tz, event.volunteer_signup_opens_at).toISOString()} />
         </Card>
       )}
       {!published &&
@@ -357,7 +357,7 @@ export default async function VolunteerSignupPage({
               spots={currentSpots.bind(null, event.id)}
               stations={publicStations}
               disabled={!isOpen}
-              opensOn={opensOn ? signupDay(opensOn) : undefined}
+              opensOn={opensOn ? signupWhen(event) : undefined}
               keepsHistory={keepsHistory}
               via={via === "direct" ? undefined : via}
               more={more}
@@ -388,7 +388,7 @@ export default async function VolunteerSignupPage({
   );
 }
 
-/** Full or closed: this event's shifts and things to bring, read-only, behind "See the shifts". */
+/** Full or closed: this event's shifts and items to bring, read-only, behind "See the shifts". */
 function ClosedShifts({ stations }: { stations: PublicStation[] }) {
   return (
     <details className="group mt-10 rounded-lg border border-border bg-surface">

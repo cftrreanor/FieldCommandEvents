@@ -38,7 +38,7 @@ import { loadSetupFacts } from "@/lib/setup-facts";
 import { draftStep, setupStepFacts, stepsKindFor } from "@/lib/setup-step-facts";
 import { createAdminClient, type createClient } from "@/lib/supabase/server";
 import { formatDate, formatTime, utcToZonedDate } from "@/lib/time";
-import { signupDay, signupOpensLaterOn, signupState } from "@/lib/volunteer-signup";
+import { signupOpensLaterOn, signupState, signupWhen } from "@/lib/volunteer-signup";
 import { pilotOver, pricingPageLive } from "@/lib/site-pricing";
 import { startHref } from "@/components/site-prices";
 import { pilotCta } from "@/lib/pilot";
@@ -69,7 +69,7 @@ export type EventSummary = {
 };
 
 export const EVENT_COLUMNS =
-  "id, organization_id, name, status, timezone, starts_on, ends_on, window_end, band_registration_open, band_registration_deadline, band_registration_opens_on, venue_name, venue_address, event_type, volunteer_signup_open, volunteer_signup_opens_on";
+  "id, organization_id, name, status, timezone, starts_on, ends_on, window_end, band_registration_open, band_registration_deadline, band_registration_opens_on, venue_name, venue_address, event_type, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at";
 
 export type StaffRole = "volunteer_director" | "section_lead" | "co_host";
 export type StaffEvent = { role: StaffRole; events: EventSummary | null };
@@ -465,7 +465,7 @@ export async function MyEventsBody({
           </>
         )}
         {!usesJobs(e.event_type) || hasEnsembles(e.event_type) ? <p className={t?.shifts ? "text-muted" : "font-medium"}>{signupLine(e.event_type, n)}</p> : null}
-        {t && t.itemsLeft > 0 && <p className="text-muted">{t.itemsLeft} things to bring still needed</p>}
+        {t && t.itemsLeft > 0 && <p className="text-muted">{t.itemsLeft} items to bring still needed</p>}
         {spotHolder?.id === e.id && <p className="text-muted">Uses your one free conference spot through {formatDate(spotHolder.ends_on, { weekday: undefined, year: undefined })}</p>}
       </div>
     );
@@ -509,7 +509,7 @@ export async function MyEventsBody({
             <span>{lines.problem}</span>
           </p>
         )}
-        {e.volunteer_signup_open && signupOpensLaterOn(e) && <p className="text-muted">Volunteer sign-up opens {signupDay(signupOpensLaterOn(e)!)}, once you publish</p>}
+        {e.volunteer_signup_open && signupOpensLaterOn(e) && <p className="text-muted">Volunteer sign-up opens {signupWhen(e)}, once you publish</p>}
       </div>
     );
     const plan = d?.planBlock ? (
@@ -765,7 +765,7 @@ function stateBadge(e: EventSummary): { text: string; line?: string } | null {
   if (e.event_type === "volunteer" || e.event_type === "fair") {
     const s = signupState(e);
     if (s === "open") return { text: "Sign-up open" };
-    if (s === "later") return { text: `Sign-up opens ${signupDay(e.volunteer_signup_opens_on!)}`, line: "Volunteers can see the shifts but can't sign up yet" };
+    if (s === "later") return { text: `Sign-up opens ${signupWhen(e)}`, line: "Volunteers can see the shifts but can't sign up yet" };
     return { text: "Sign-up closed", line: "Everyone signed up keeps their spot" };
   }
   if (hasConferences(e.event_type)) return { text: "Booking open" };
@@ -787,7 +787,7 @@ function accessEnds(ends: string) {
 
 /**
  * The numbers on hosts' cards, counted in the database (my_event_counts) for every event at once: shift spots and
- * things to bring the way every page counts them, and the kind's own sign-ups. Never rows fetched and counted here
+ * items to bring the way every page counts them, and the kind's own sign-ups. Never rows fetched and counted here
  * (the API stops at 1,000 rows without saying so).
  */
 async function eventCounts(supabase: Supabase, ids: string[]): Promise<Map<string, Totals>> {

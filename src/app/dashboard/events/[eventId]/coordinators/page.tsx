@@ -38,6 +38,11 @@ export default async function CoordinatorsPage({ params, searchParams }: PagePro
     if (team.has(m.user_id)) continue;
     team.set(m.user_id, { id: m.user_id, name: m.profiles?.full_name || m.profiles?.email || "A team member", line: ROLE[m.role] ?? "On the team" });
   }
+  // Someone already coordinating here says which jobs: "Coordinator · Relay races".
+  for (const p of team.values()) {
+    const theirs = jobs.filter((j) => j.leads.some((l) => l.userId === p.id)).map((j) => j.name);
+    if (theirs.length) p.line = `${p.line} · ${theirs.length > 2 ? `${theirs.slice(0, 2).join(", ")}, and ${theirs.length - 2} more` : theirs.join(" and ")}`;
+  }
   // The viewer first, then everyone else by name.
   const list = [...team.values()].sort((a, b) => (a.id === user.id ? -1 : b.id === user.id ? 1 : a.name.localeCompare(b.name)));
   const full = plan ? plan.max_team !== null && plan.team >= plan.max_team : false;

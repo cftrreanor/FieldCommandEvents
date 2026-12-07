@@ -1,4 +1,4 @@
-import { signupDayShort } from "@/lib/volunteer-signup";
+import { signupWhen } from "@/lib/volunteer-signup";
 import {
   bandRegistrationMissing,
   emptyJobsNote,
@@ -45,7 +45,7 @@ export function draftStep(kind: StepsKind, facts: SetupStepFacts): { n: number; 
 }
 
 function volunteerSteps(f: SetupFacts): SetupStepFacts {
-  // Things to bring are their own step now: Jobs and shifts counts and flags shift jobs only.
+  // Items to bring are their own step now: Jobs and shifts counts and flags shift jobs only.
   const empty = (f.emptyJobs ?? []).filter((j) => !j.items);
   const shiftJobs = f.shiftJobs ?? f.stations;
   const middleDone = readyShiftJobs(f) > 0 && empty.length === 0;
@@ -68,7 +68,7 @@ function volunteerSteps(f: SetupFacts): SetupStepFacts {
       coords: extra?.coordsOff ? "Not in your package" : "Optional",
     },
     // Sign-up set to open on a later day: the Publish step says when, as the Publish page does.
-    publishNote: f.volunteerSignupOpen && f.volunteerSignupOpensOn ? `Sign-up opens ${signupDayShort(f.volunteerSignupOpensOn)}` : null,
+    publishNote: f.volunteerSignupOpen && f.volunteerSignupOpensOn ? `Sign-up opens ${signupWhen({ timezone: f.timezone ?? "America/Chicago", volunteer_signup_opens_on: f.volunteerSignupOpensOn, volunteer_signup_opens_at: f.volunteerSignupOpensAt }, { short: true })}` : null,
   };
 }
 

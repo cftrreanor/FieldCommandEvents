@@ -1,23 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import {
-  startTransition,
-  useActionState,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { DateField } from "@/components/date-field";
 import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { ChoiceRows, FILLED, OFF, OUTLINE } from "@/components/setup-parts";
 import { Field, Input } from "@/components/ui";
 import { newRequestId } from "@/lib/request-id";
-import {
-  duplicateEvent,
-  type DuplicateState,
-} from "@/app/dashboard/duplicate-actions";
+import { duplicateEvent, type DuplicateState } from "@/app/dashboard/duplicate-actions";
 import type { PastEvent } from "./start-from-event";
 
 /**
@@ -26,13 +16,7 @@ import type { PastEvent } from "./start-from-event";
  * makes one copy). The package line says the same as step 1. Only shown to people who can make events (never a
  * co-host of one event).
  */
-export function CopyEventLink({
-  events,
-  limit,
-}: {
-  events: PastEvent[];
-  limit?: ReactNode;
-}) {
+export function CopyEventLink({ events, limit }: { events: PastEvent[]; limit?: ReactNode }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
@@ -42,15 +26,11 @@ export function CopyEventLink({
   const [requestId, setRequestId] = useState("");
   const from = events.find((e) => e.id === picked) ?? null;
   const [state, action, pending] = useActionState<DuplicateState, FormData>(
-    (prev, fd) =>
-      from
-        ? duplicateEvent(from.id, requestId, prev, fd)
-        : Promise.resolve({ error: "Pick an event to copy" }),
+    (prev, fd) => (from ? duplicateEvent(from.id, requestId, prev, fd) : Promise.resolve({ error: "Pick an event to copy" })),
     {},
   );
   useEffect(() => {
-    if (state.ok && state.eventId)
-      router.push(`/dashboard/events/${state.eventId}/volunteering?copied=1`);
+    if (state.ok && state.eventId) router.push(`/dashboard/events/${state.eventId}/volunteering?copied=1`);
   }, [state, router]);
   const begin = () => {
     request.current = newRequestId();
@@ -61,12 +41,7 @@ export function CopyEventLink({
     setPicked(id);
     const e = events.find((x) => x.id === id);
     // Last year's name with the next year, when it ends in one ("Field Day 2026" becomes "Field Day 2027").
-    if (e)
-      setName(
-        e.name.replace(/\b(20\d\d)\b(?!.*\b20\d\d\b)/, (y) =>
-          String(Number(y) + 1),
-        ),
-      );
+    if (e) setName(e.name.replace(/\b(20\d\d)\b(?!.*\b20\d\d\b)/, (y) => String(Number(y) + 1)));
   };
   const ready = Boolean(picked && name.trim() && day);
   // No <form> of its own: step 1 is a form, and the drawer sits inside it (a form can't hold another).
@@ -98,29 +73,14 @@ export function CopyEventLink({
                   {state.error}
                 </p>
               ) : !ready ? (
-                <p className="text-sm text-muted">
-                  {!picked
-                    ? "Pick an event to copy"
-                    : !day
-                      ? "Pick the new first day"
-                      : "Add the new event's name"}
-                </p>
+                <p className="text-sm text-muted">{!picked ? "Pick an event to copy" : !day ? "Pick the new first day" : "Add the new event's name"}</p>
               ) : undefined
             }
           >
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className={OUTLINE}
-            >
+            <button type="button" onClick={() => setOpen(false)} className={OUTLINE}>
               Cancel
             </button>
-            <button
-              type="button"
-              onClick={copy}
-              aria-disabled={!ready || pending || undefined}
-              className={ready ? FILLED : OFF}
-            >
+            <button type="button" onClick={copy} aria-disabled={!ready || pending || undefined} className={ready ? FILLED : OFF}>
               {pending ? "Copying…" : "Copy event"}
             </button>
           </DrawerFoot>
@@ -129,25 +89,16 @@ export function CopyEventLink({
         <div
           className="grid gap-4"
           onKeyDown={(e) => {
-            if (
-              e.key === "Enter" &&
-              e.target instanceof HTMLInputElement &&
-              e.target.type !== "radio"
-            ) {
+            if (e.key === "Enter" && e.target instanceof HTMLInputElement && e.target.type !== "radio") {
               e.preventDefault();
               copy();
             }
           }}
         >
           <p className="text-sm text-muted">
-            Jobs, shifts, things to bring, and Coordinators are copied. Sign-ups
-            aren&apos;t. Every shift moves to the new first day
+            Jobs, shifts, items to bring, and Coordinators are copied. Sign-ups aren&apos;t. Every shift moves to the new first day
           </p>
-          {limit && (
-            <div className="rounded-lg border border-brand/40 bg-brand-soft px-4 py-3 text-sm leading-6">
-              {limit}
-            </div>
-          )}
+          {limit && <div className="rounded-lg border border-brand/40 bg-brand-soft px-4 py-3 text-sm leading-6">{limit}</div>}
           <ChoiceRows
             name="copy-from"
             legend="Event to copy"
@@ -162,22 +113,10 @@ export function CopyEventLink({
           {picked && (
             <>
               <Field label="New first day" error={state.fieldErrors?.startsOn}>
-                <DateField
-                  name="startsOn"
-                  required
-                  value={day}
-                  onChange={(e) => setDay(e.target.value)}
-                />
+                <DateField name="startsOn" required value={day} onChange={(e) => setDay(e.target.value)} />
               </Field>
               <Field label="New event's name" error={state.fieldErrors?.name}>
-                <Input
-                  name="name"
-                  required
-                  value={name}
-                  maxLength={120}
-                  onChange={(e) => setName(e.target.value)}
-                  autoComplete="off"
-                />
+                <Input name="name" required value={name} maxLength={120} onChange={(e) => setName(e.target.value)} autoComplete="off" />
               </Field>
             </>
           )}

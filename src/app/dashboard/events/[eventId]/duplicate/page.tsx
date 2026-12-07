@@ -28,7 +28,7 @@ export default async function DuplicatePage({ params, searchParams }: PageProps<
   const supabase = await createClient();
   const { data: ev } = await supabase
     .from("events")
-    .select("id, name, event_type, status, organization_id, timezone, starts_on, ends_on, venue_name, band_registration_deadline, band_registration_opens_on, volunteer_signup_opens_on, classifications")
+    .select("id, name, event_type, status, organization_id, timezone, starts_on, ends_on, venue_name, band_registration_deadline, band_registration_opens_on, volunteer_signup_opens_on, volunteer_signup_opens_at, classifications")
     .eq("id", eventId)
     .maybeSingle();
   if (!ev) missing();
@@ -170,7 +170,7 @@ export default async function DuplicatePage({ params, searchParams }: PageProps<
           <li>
             {plural(stations.length, "volunteer job", "volunteer jobs")}
             {stops ? `, ${plural(stops, "check-in stop", "check-in stops")}` : ""}, {plural(source.counts.shifts, "shift", "shifts")}
-            {source.counts.items ? `, and ${plural(source.counts.items, "thing to bring", "things to bring")}` : ""}
+            {source.counts.items ? `, and ${plural(source.counts.items, "item to bring", "items to bring")}` : ""}
           </li>
         )}
         {mapsLine}
@@ -188,7 +188,7 @@ export default async function DuplicatePage({ params, searchParams }: PageProps<
         {stations.length > 0 && (
           <li>
             {plural(stations.length, "volunteer job", "volunteer jobs")} and {plural(source.counts.shifts, "shift", "shifts")}
-            {source.counts.items ? `, and ${plural(source.counts.items, "thing to bring", "things to bring")}` : ""}
+            {source.counts.items ? `, and ${plural(source.counts.items, "item to bring", "items to bring")}` : ""}
           </li>
         )}
         {mapsLine}
@@ -202,7 +202,7 @@ export default async function DuplicatePage({ params, searchParams }: PageProps<
           </li>
         )}
         {source.counts.shifts > 0 && <li>{shiftsLine}</li>}
-        {source.counts.items > 0 && <li>{plural(source.counts.items, "thing to bring", "things to bring")}, with how many of each are needed</li>}
+        {source.counts.items > 0 && <li>{plural(source.counts.items, "item to bring", "items to bring")}, with how many of each are needed</li>}
         {ev.event_type === "fair" && <li>Zones</li>}
         {mapsLine}
         {newDateLine}

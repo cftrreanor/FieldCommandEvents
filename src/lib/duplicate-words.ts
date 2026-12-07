@@ -189,7 +189,7 @@ export function newDateSpotLabel(s: NewDateSpot) {
       case "shift":
         return `A ${job} shift${s.detail ? ` (${s.detail})` : ""}`;
       case "item":
-        return "An item in Things to bring";
+        return "An item in Items to bring";
       default:
         return `${job}'s instructions`;
     }
@@ -249,7 +249,7 @@ export function comesOverParts(kind: string | null | undefined, c: DuplicateCoun
     c.rooms ? plural(c.rooms, "room", "rooms") : "",
     c.jobs ? plural(c.jobs, "job", "jobs") : "",
     c.shifts ? plural(c.shifts, "shift", "shifts") : "",
-    c.items ? plural(c.items, "thing to bring", "things to bring") : "",
+    c.items ? plural(c.items, "item to bring", "items to bring") : "",
     c.files ? mapsAndDocuments(c.files) : "",
     c.coordinators ? coordinatorWords(c.coordinators, c.invited) : "",
   ].filter(Boolean);

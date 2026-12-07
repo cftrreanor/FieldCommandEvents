@@ -13,7 +13,7 @@ export type PastEvent = {
   /** "Sat–Sun, Nov 21–22, 2026" */
   dates: string;
   venue: string | null;
-  /** "4 jobs, 9 shifts, 3 things to bring, 2 files, and 2 Coordinators" */
+  /** "4 jobs, 9 shifts, 3 items to bring, 2 files, and 2 Coordinators" */
   summary: string;
 };
 

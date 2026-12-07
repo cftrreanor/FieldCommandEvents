@@ -24,7 +24,7 @@ export async function cancelMyShift(assignmentId: string): Promise<ActionState> 
   const booker = await whoBookedThem(assignmentId);
   const { data: link } = await createAdminClient()
     .from("volunteer_assignments")
-    .select("volunteers(events(slug, status, timezone, volunteer_signup_open, volunteer_signup_opens_on))")
+    .select("volunteers(events(slug, status, timezone, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at))")
     .eq("id", assignmentId)
     .maybeSingle();
   const ev = (link?.volunteers as unknown as { events: SignupWindow & { slug: string } } | null)?.events;

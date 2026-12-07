@@ -38,6 +38,8 @@ Use these rules for all website and in-app copy.
 - **Sign-up:** "sign-up" is the noun ("Sign-up open", "your sign-up"), "sign up" is the verb ("Sign up to volunteer"). Never "signup".
 - **Package:** what an account pays for (Free, Schedule Command, Volunteer Command, Event Command) is a "package", never a "plan", in the app, emails, and database messages ("your Free package", "Event Command package"). Owner, 2026-12-06 (docs/design-decisions/2026-12-06-volunteer-event.md row 8).
 - **Spots and volunteers:** "spots" for totals ("12 spots", "0 of 74 spots filled"); "volunteers" for people ("Volunteers per shift").
+- **Items to bring:** what people sign up to bring to a volunteer event (food, supplies, donated goods, and things lent) is an "item", in "Items to bring" ("1 item not added", "Add an item", "Pick an item to bring"), never a "thing" or a "donation". Owner, 2026-12-06 (docs/design-decisions/2026-12-06-volunteer-event.md row 21).
+- **Volunteers, not parents:** in volunteer events, the people signing up are "volunteers", never "parents", on the setup pages, the sign-up page, Publish, the published screen, and emails ("Volunteers sign up…", "Volunteers can't pick an item"). "Parent or guardian" stays where it means the adult responsible for a volunteer under 18. Owner decision 32 (docs/design-decisions/2026-12-06-volunteer-event.md).
 - **Copy:** making a new event from an old one is "copy" ("Copy one of your events", "Copy event", "Copied from"), never "duplicate".
 
 ## Audiences

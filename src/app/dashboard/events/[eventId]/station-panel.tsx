@@ -54,7 +54,7 @@ export type Station = {
   showing?: boolean;
   /** When "1. Sign-up details" was last saved (null: not done yet). */
   details_saved_at?: string | null;
-  /** Time slots (shifts) or things to bring (items). */
+  /** Time slots (shifts) or items to bring (items). */
   signup_kind?: "shifts" | "items";
 };
 
@@ -205,7 +205,7 @@ export function StationPanel({
         // Everything about the sign-up in one place: its name, type, details, and Coordinators (one Save),
         // then its items or time slots, edited right in their rows.
         <div className={job ? "mt-4 space-y-5" : "mt-5 space-y-8"}>
-          {/* A volunteer event's job starts with what volunteers sign up for: shifts or things to bring. */}
+          {/* A volunteer event's job starts with what volunteers sign up for: shifts or items to bring. */}
           {job && <JobKindSwitch eventId={eventId} stationId={station.id} kind={itemsStation ? "items" : "shifts"} locked={kindLocked} />}
           <div id="station-details" className="scroll-mt-6">
             {job ? (
@@ -239,7 +239,7 @@ export function StationPanel({
               remaining={[
                 ...(station.details_saved_at ? [] : ["finish the details"]),
                 ...(itemsStation
-                  ? items.length ? [] : [job ? "add things to bring" : "add items to bring"]
+                  ? items.length ? [] : ["add items to bring"]
                   : stationShifts.length ? [] : [job ? "add shifts" : "add time slots"]),
               ]}
             />
@@ -249,7 +249,7 @@ export function StationPanel({
             <section id="items" aria-labelledby="items-heading" className={`scroll-mt-6 border-t border-border ${job ? "pt-4" : "pt-6"}`}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h4 id="items-heading" className="text-base font-semibold">
-                  {job ? "Things to bring" : "Items to bring"}
+                  Items to bring
                 </h4>
                 <p className="text-sm text-muted">Sign-ups stop when an item is covered</p>
               </div>
@@ -291,7 +291,7 @@ export function StationPanel({
               )}
             </section>
           )}
-          {/* A job's "More options" (Coordinators, instructions, adults only) is drawn here, after its shifts or things to bring. */}
+          {/* A job's "More options" (Coordinators, instructions, adults only) is drawn here, after its shifts or items to bring. */}
           {job && <div id="job-more" />}
         </div>
       )}

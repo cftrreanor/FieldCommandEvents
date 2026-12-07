@@ -12533,6 +12533,9 @@ values (current_setting('dup.cp')::uuid, '000000dc-0000-0000-0000-000000000001',
 \ir ../migrations/20270209000000_volunteer_signup_opens_on.sql
 -- (Volunteer setup, part 2 redefines its sign-up-open checks: opening at a time on the day.)
 \ir ../migrations/20270218000000_volunteer_setup_part2.sql
+-- (And its fixes redefine part 2's again: the time is checked on the first day only.)
+\ir ../migrations/20270219000000_volunteer_setup_fixes.sql
+\ir ../migrations/20270219000000_volunteer_setup_fixes.sql
 do $$
 declare sm jsonb := (select summary from public.event_copies where event_id = current_setting('dup.cp')::uuid);
 begin
@@ -13127,8 +13130,9 @@ begin
   assert (ev ->> 'open_spots')::int = 6 and (ev ->> 'items_needed')::int = 0 and ev ->> 'opens_on' is null
          and ev -> 'soonest_shift' ->> 'id' = 'ab000000-0000-0000-0000-0000000006a1' and ev -> 'soonest_shift' ->> 'job' = 'Ticket booth',
          'org page: an event''s open spots and soonest shift: ' || ev::text;
-  assert array(select jsonb_object_keys(ev) order by 1)
-         = array['ends_on', 'happening_now', 'items_needed', 'kind', 'name', 'open_spots', 'opens_on', 'slug', 'soonest_shift', 'starts_on', 'timezone', 'venue_name'],
+  -- (opens_at: the opening time beside its day, 20270219000000.)
+  assert array(select k from jsonb_object_keys(ev) k order by k collate "C")
+         = array['ends_on', 'happening_now', 'items_needed', 'kind', 'name', 'open_spots', 'opens_at', 'opens_on', 'slug', 'soonest_shift', 'starts_on', 'timezone', 'venue_name'],
          'org page: only these facts about each event';
   select x into ev from jsonb_array_elements(r -> 'events') x where x ->> 'slug' = 'ab-book-fair';
   assert (ev ->> 'items_needed')::int = 6 and (ev ->> 'open_spots')::int = 0 and ev -> 'soonest_shift' = 'null'::jsonb,
@@ -15664,11 +15668,243 @@ do $$ begin
          'volunteer setup: taking the last job off an invitation cancels it';
 end $$;
 
--- A volunteer event's copy: Things to bring and Coordinators are copied steps too.
+-- A volunteer event's copy: Items to bring and Coordinators are copied steps too, but only when something was copied
+-- there (20270219000000): e2 has a list of items and no Coordinator.
 insert into public.event_copy_steps (event_id, step) values ('af000000-0000-0000-0000-0000000000e2', 'jobs');
 do $$ begin
-  assert (select count(*) from public.event_copy_steps where event_id = 'af000000-0000-0000-0000-0000000000e2' and step in ('things', 'coords')) = 2,
-         'volunteer setup: a volunteer copy marks Things to bring and Coordinators copied too';
+  assert exists (select 1 from public.event_copy_steps where event_id = 'af000000-0000-0000-0000-0000000000e2' and step = 'things'),
+         'volunteer setup: a volunteer copy with a list of items marks Items to bring copied';
+  assert not exists (select 1 from public.event_copy_steps where event_id = 'af000000-0000-0000-0000-0000000000e2' and step = 'coords'),
+         'volunteer setup: a volunteer copy with no Coordinator doesn''t mark Coordinators copied';
+end $$;
+delete from public.event_copy_steps where event_id = 'af000000-0000-0000-0000-0000000000e2';
+insert into public.invitations (id, event_id, organization_id, email, role, station_id, invited_by, invitee_name)
+values ('af000000-0000-0000-0000-0000000000f3', 'af000000-0000-0000-0000-0000000000e2', 'af000000-0000-0000-0000-0000000000a1',
+        'nora@example.com', 'section_lead', 'af000000-0000-0000-0000-0000000000b9', 'af000000-0000-0000-0000-000000000001', 'Nora Diaz');
+insert into public.event_copy_steps (event_id, step) values ('af000000-0000-0000-0000-0000000000e2', 'jobs');
+do $$ begin
+  assert exists (select 1 from public.event_copy_steps where event_id = 'af000000-0000-0000-0000-0000000000e2' and step = 'coords'),
+         'volunteer setup: a volunteer copy with an invited Coordinator marks Coordinators copied';
+end $$;
+delete from public.event_copy_steps where event_id = 'af000000-0000-0000-0000-0000000000e2';
+
+-- ---------------------------------------------------------------------------
+-- Part 2 check fixes (20270219000000_volunteer_setup_fixes.sql)
+-- ---------------------------------------------------------------------------
+-- Blocker 1: an invited Coordinator's name can be read by the event's hosts (and only them).
+do $$ begin
+  assert has_column_privilege('authenticated', 'public.invitations', 'invitee_name', 'select'),
+         'volunteer setup fixes: signed-in people can read invitee_name (the rows stay behind the invitations policies)';
+end $$;
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ begin
+  assert (select invitee_name = 'Nora Diaz' from public.invitations where id = 'af000000-0000-0000-0000-0000000000f3'),
+         'volunteer setup fixes: the event''s host reads an invited Coordinator''s name';
+end $$;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000004","email":"vsother@example.com"}';
+do $$ begin
+  assert not exists (select 1 from public.invitations where id = 'af000000-0000-0000-0000-0000000000f3'),
+         'volunteer setup fixes: another account''s host can''t read the invitation';
+end $$;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000003","email":"vscoord@example.com"}';
+do $$ begin
+  assert not exists (select 1 from public.invitations where id = 'af000000-0000-0000-0000-0000000000f3'),
+         'volunteer setup fixes: a Coordinator can''t read another person''s Coordinator invitation';
+end $$;
+reset role;
+delete from public.invitations where id = 'af000000-0000-0000-0000-0000000000f3';
+
+-- Lists and items take a request id: a retry adds one. Another event's list, a count over 500, anon, another
+-- account's host, and a Coordinator are refused.
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ declare a uuid; b uuid; r1 record; r2 record; ok boolean := false; begin
+  a := public.add_item_list(current_setting('vs.draft')::uuid, ' Teacher lunch ', 'af000000-0000-0000-0000-00000000f201');
+  b := public.add_item_list(current_setting('vs.draft')::uuid, 'Teacher lunch', 'af000000-0000-0000-0000-00000000f201');
+  assert a = b and (select count(*) from public.stations where event_id = current_setting('vs.draft')::uuid and name = 'Teacher lunch') = 1
+     and (select signup_kind::text = 'items' from public.stations where id = a),
+         'volunteer setup fixes: a second add_item_list with the same request id adds no second list';
+  select * into r1 from public.add_item(current_setting('vs.draft')::uuid, a, 'Napkins', 2, 'af000000-0000-0000-0000-00000000f202');
+  select * into r2 from public.add_item(current_setting('vs.draft')::uuid, a, 'Napkins', 2, 'af000000-0000-0000-0000-00000000f202');
+  assert r1.item_id = r2.item_id and (select count(*) from public.station_items where station_id = a) = 1
+     and (select needed from public.station_items where id = r1.item_id) = 2,
+         'volunteer setup fixes: a second add_item with the same request id adds no second item';
+  select * into r2 from public.add_item(current_setting('vs.draft')::uuid, a, ' napkins ', 1, 'af000000-0000-0000-0000-00000000f203');
+  assert r2.item_id = r1.item_id, 'volunteer setup fixes: the same name on the same list gives back the item already there';
+  select * into r2 from public.add_item(current_setting('vs.draft')::uuid, null, 'Cups', 1, null);
+  assert r2.list_id = 'af000000-0000-0000-0000-0000000000c1', 'volunteer setup fixes: no list given adds to the event''s first list';
+  begin
+    perform public.add_item(current_setting('vs.draft')::uuid, 'af000000-0000-0000-0000-0000000000c2', 'Sneaky', 1, null);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'volunteer setup fixes: an item can''t go on another event''s list';
+  ok := false;
+  begin
+    perform public.add_item(current_setting('vs.draft')::uuid, a, 'Plates', 501, null);
+  exception when sqlstate 'P0001' then ok := true;
+  end;
+  assert ok, 'volunteer setup fixes: more than 500 needed is refused';
+  perform set_config('vs.lunch', a::text, false);
+end $$;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000003","email":"vscoord@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.add_item_list(current_setting('vs.draft')::uuid, 'Coordinator list', null);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'volunteer setup fixes: a Coordinator can''t add a list';
+  ok := false;
+  begin
+    perform public.add_item(current_setting('vs.draft')::uuid, current_setting('vs.lunch')::uuid, 'Coordinator item', 1, null);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'volunteer setup fixes: a Coordinator can''t add an item';
+end $$;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000004","email":"vsother@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.add_item(current_setting('vs.draft')::uuid, current_setting('vs.lunch')::uuid, 'Other host item', 1, null);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'volunteer setup fixes: another account''s host can''t add an item';
+end $$;
+reset role;
+set role anon;
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.add_item_list(current_setting('vs.draft')::uuid, 'Anon list', null);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'volunteer setup fixes: anon can''t add a list';
+  ok := false;
+  begin
+    perform public.add_item(current_setting('vs.draft')::uuid, null, 'Anon item', 1, null);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'volunteer setup fixes: anon can''t add an item';
+end $$;
+reset role;
+
+-- Blocker 2 and the reschedule finding: the opening time is checked on the first day only, and moving the dates
+-- moves the day with its time; a time that no longer fits clears the day and keeps sign-up closed.
+update public.events
+   set starts_on = current_date + 40, ends_on = current_date + 40,
+       window_start = ((current_date + 40)::timestamp + time '10:00') at time zone 'America/Chicago',
+       window_end = ((current_date + 40)::timestamp + time '14:00') at time zone 'America/Chicago',
+       volunteer_signup_open = true, volunteer_signup_opens_on = current_date + 39, volunteer_signup_opens_at = '23:30'
+ where id = 'af000000-0000-0000-0000-0000000000e2';
+do $$ begin
+  assert (select volunteer_signup_opens_at = '23:30' from public.events where id = 'af000000-0000-0000-0000-0000000000e2'),
+         'volunteer setup fixes: a late time on a day before the first day is fine (only the first day is checked)';
+end $$;
+update public.events set volunteer_signup_opens_on = current_date + 40, volunteer_signup_opens_at = '08:00'
+ where id = 'af000000-0000-0000-0000-0000000000e2';
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ begin
+  perform public.reschedule_event('af000000-0000-0000-0000-0000000000e2', current_date + 40, current_date + 40,
+                                  ((current_date + 40)::timestamp + time '07:00') at time zone 'America/Chicago',
+                                  ((current_date + 40)::timestamp + time '11:00') at time zone 'America/Chicago', 'America/Chicago');
+end $$;
+reset role;
+do $$ begin
+  assert (select not volunteer_signup_open and volunteer_signup_opens_on is null and volunteer_signup_opens_at is null
+            from public.events where id = 'af000000-0000-0000-0000-0000000000e2'),
+         'volunteer setup fixes: moving the start before the opening time clears the day and keeps sign-up closed, instead of refusing the move';
+end $$;
+update public.events set volunteer_signup_open = true, volunteer_signup_opens_on = current_date + 30, volunteer_signup_opens_at = '19:00'
+ where id = 'af000000-0000-0000-0000-0000000000e2';
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ begin
+  perform public.reschedule_event('af000000-0000-0000-0000-0000000000e2', current_date + 47, current_date + 47,
+                                  ((current_date + 47)::timestamp + time '10:00') at time zone 'America/Chicago',
+                                  ((current_date + 47)::timestamp + time '14:00') at time zone 'America/Chicago', 'America/Chicago');
+end $$;
+reset role;
+do $$ begin
+  assert (select volunteer_signup_open and volunteer_signup_opens_on = current_date + 37 and volunteer_signup_opens_at = '19:00'
+            from public.events where id = 'af000000-0000-0000-0000-0000000000e2'),
+         'volunteer setup fixes: moving the dates moves the opening day by the same days and keeps its time';
+end $$;
+update public.events set volunteer_signup_open = false, volunteer_signup_opens_on = null where id = 'af000000-0000-0000-0000-0000000000e2';
+
+-- A copy keeps the opening time with its moved day, and each item's note (the trigger on event_copies).
+set session_replication_role = replica;
+insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on, window_start, window_end,
+                           venue_address, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at) values
+  ('af000000-0000-0000-0000-0000000000e3', 'af000000-0000-0000-0000-0000000000a1', 'Book Fair 2026', 'vs-book-fair-2026', 'draft', 'volunteer',
+   'America/Chicago', current_date + 30, current_date + 30, ((current_date + 30)::timestamp + time '09:00') at time zone 'America/Chicago',
+   ((current_date + 30)::timestamp + time '15:00') at time zone 'America/Chicago', '1 School Rd', true, current_date + 20, '18:30'),
+  ('af000000-0000-0000-0000-0000000000e4', 'af000000-0000-0000-0000-0000000000a1', 'Book Fair 2027', 'vs-book-fair-2027', 'draft', 'volunteer',
+   'America/Chicago', current_date + 37, current_date + 37, ((current_date + 37)::timestamp + time '09:00') at time zone 'America/Chicago',
+   ((current_date + 37)::timestamp + time '15:00') at time zone 'America/Chicago', '1 School Rd', true, current_date + 27, null);
+insert into public.stations (id, event_id, name, signup_kind, sort_order) values
+  ('af000000-0000-0000-0000-0000000000c3', 'af000000-0000-0000-0000-0000000000e3', 'Items to bring', 'items', 0),
+  ('af000000-0000-0000-0000-0000000000c4', 'af000000-0000-0000-0000-0000000000e4', 'Items to bring', 'items', 0);
+insert into public.station_items (id, station_id, event_id, name, needed, sort_order, host_note) values
+  ('af000000-0000-0000-0000-0000000000d3', 'af000000-0000-0000-0000-0000000000c3', 'af000000-0000-0000-0000-0000000000e3', 'Juice boxes', 4, 0, 'The 10-packs, please'),
+  ('af000000-0000-0000-0000-0000000000d4', 'af000000-0000-0000-0000-0000000000c4', 'af000000-0000-0000-0000-0000000000e4', 'Juice boxes', 4, 0, null);
+set session_replication_role = origin;
+insert into public.event_copies (event_id, source_event_id, organization_id, request_id, days_moved)
+values ('af000000-0000-0000-0000-0000000000e4', 'af000000-0000-0000-0000-0000000000e3', 'af000000-0000-0000-0000-0000000000a1', gen_random_uuid(), 7);
+do $$ begin
+  assert (select volunteer_signup_opens_on = current_date + 27 and volunteer_signup_opens_at = '18:30'
+            from public.events where id = 'af000000-0000-0000-0000-0000000000e4'),
+         'volunteer setup fixes: a copy keeps the opening time with its moved day';
+  assert (select host_note = 'The 10-packs, please' from public.station_items where id = 'af000000-0000-0000-0000-0000000000d4'),
+         'volunteer setup fixes: a copy keeps each item''s note';
+end $$;
+
+-- The page's rule and the database's agree (src/lib/volunteer-signup.test.ts has the same cases at a fixed time):
+-- open from the day at its time, or the start of the day, in the event's time zone, wherever the server is.
+do $$
+declare
+  ev public.events;
+  tz text;
+  local timestamp;
+begin
+  select * into ev from public.events where id = current_setting('vs.draft')::uuid;
+  ev.status := 'published';
+  ev.volunteer_signup_open := true;
+  foreach tz in array array['America/Chicago', 'America/New_York', 'Pacific/Honolulu'] loop
+    ev.timezone := tz;
+    local := now() at time zone tz;
+    ev.volunteer_signup_opens_on := null;
+    ev.volunteer_signup_opens_at := null;
+    assert public.volunteer_signup_is_open(ev), 'agree: no day set is open (' || tz || ')';
+    if local::time < '23:00' then
+      ev.volunteer_signup_opens_on := local::date;
+      ev.volunteer_signup_opens_at := (local + interval '30 minutes')::time;
+      assert not public.volunteer_signup_is_open(ev) and public.volunteer_signup_opens_later(ev), 'agree: later today is not open yet (' || tz || ')';
+    end if;
+    if local::time > '01:00' then
+      ev.volunteer_signup_opens_on := local::date;
+      ev.volunteer_signup_opens_at := (local - interval '30 minutes')::time;
+      assert public.volunteer_signup_is_open(ev), 'agree: earlier today is open (' || tz || ')';
+      ev.volunteer_signup_opens_at := '00:00';
+      assert public.volunteer_signup_is_open(ev), 'agree: midnight is the start of the day (' || tz || ')';
+    end if;
+    ev.volunteer_signup_opens_on := local::date + 1;
+    ev.volunteer_signup_opens_at := null;
+    assert not public.volunteer_signup_is_open(ev), 'agree: tomorrow is not open (' || tz || ')';
+    ev.volunteer_signup_opens_on := local::date - 1;
+    ev.volunteer_signup_opens_at := '23:00';
+    assert public.volunteer_signup_is_open(ev), 'agree: yesterday late is open (' || tz || ')';
+  end loop;
+  ev.volunteer_signup_opens_on := null;
+  ev.volunteer_signup_open := false;
+  assert not public.volunteer_signup_is_open(ev), 'agree: switched off is closed';
+  ev.volunteer_signup_open := true;
+  ev.status := 'draft';
+  assert not public.volunteer_signup_is_open(ev), 'agree: a draft is closed';
+end $$;
+
+-- The organization page lists the opening time beside its day.
+do $$ begin
+  assert position('opens_at' in pg_get_functiondef('public.org_page_listing(text, uuid, uuid[], integer)'::regprocedure)) > 0,
+         'volunteer setup fixes: the organization page listing includes opens_at';
 end $$;
 update public.events set status = 'draft' where id = current_setting('vs.draft')::uuid;
 

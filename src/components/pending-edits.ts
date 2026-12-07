@@ -6,12 +6,13 @@ import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from "rea
 import { confirmDialog } from "@/components/confirm-dialog";
 
 /**
- * Everything on a page that isn't saved yet (a volunteer job's page, band registration): a thing to bring
- * saving itself ("saving", or "failed"), and a shift or thing to bring typed in but not added
+ * Everything on a page that isn't saved yet (a volunteer job's page, band registration): an item to bring
+ * saving itself ("saving", or "failed"), and a shift or item to bring typed in but not added
  * ("unadded"). The job's pinned bar reads it to say what's not saved, and to wait or ask before leaving.
  */
 /** "incomplete": typed but not saveable yet (a half-typed phone number); leaving asks, nothing shows as saving. */
-type Entry = { kind: "saving" | "failed" | "unadded" | "incomplete"; flush?: () => void };
+/** line: what's waiting, in the step bar's words ("1 item not added"); the bar says "Not saved" without one. */
+type Entry = { kind: "saving" | "failed" | "unadded" | "incomplete"; flush?: () => void; line?: string };
 
 const entries = new Map<string, Entry>();
 const listeners = new Set<() => void>();
@@ -58,8 +59,11 @@ function subscribe(listener: () => void) {
 }
 
 export function pendingCounts() {
-  const counts = { saving: 0, failed: 0, unadded: 0, incomplete: 0 };
-  entries.forEach((e) => counts[e.kind]++);
+  const counts = { saving: 0, failed: 0, unadded: 0, incomplete: 0, line: undefined as string | undefined };
+  entries.forEach((e) => {
+    counts[e.kind]++;
+    if (e.kind !== "saving" && e.line && !counts.line) counts.line = e.line;
+  });
   return counts;
 }
 

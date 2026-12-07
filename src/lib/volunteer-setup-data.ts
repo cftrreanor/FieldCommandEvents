@@ -26,11 +26,11 @@ export type SetupJob = { id: string; name: string; shifts: number; spots: number
 
 /**
  * A volunteer event's jobs (shift jobs only), its things-to-bring lists, and each job's Coordinators (on the team, or
- * invited and not joined yet): shared by Things to bring, Coordinators, Publish, and the published screen, so every
+ * invited and not joined yet): shared by Items to bring, Coordinators, Publish, and the published screen, so every
  * count is worked out once (L1).
  */
 export async function loadVolunteerSetup(supabase: Supabase, eventId: string): Promise<{ jobs: SetupJob[]; lists: SetupList[] }> {
-  const [{ data: stations }, { data: shifts }, { data: items }, { data: leads }, { data: invites }] = await Promise.all([
+  const [{ data: stations }, { data: shifts }, { data: items }, { data: leads }, { data: invites, error: inviteError }] = await Promise.all([
     supabase.from("stations").select("id, name, instructions, signup_kind, sort_order, created_at").eq("event_id", eventId).order("sort_order").order("created_at"),
     supabase.from("shifts").select("station_id, max_capacity, registered_count").eq("event_id", eventId),
     supabase.from("station_items").select("id, station_id, name, needed, claimed_count, host_note, sort_order, created_at").eq("event_id", eventId).order("sort_order").order("created_at"),
@@ -43,6 +43,8 @@ export async function loadVolunteerSetup(supabase: Supabase, eventId: string): P
       .is("accepted_at", null)
       .not("station_id", "is", null),
   ]);
+  // Never quietly: a refused read here makes invited Coordinators vanish from every count (check finding 1).
+  if (inviteError) console.error("Reading Coordinator invitations failed", inviteError.message);
   const leadsFor = (stationId: string): SetupLead[] => {
     const on = (leads ?? [])
       .filter((l) => l.station_id === stationId)

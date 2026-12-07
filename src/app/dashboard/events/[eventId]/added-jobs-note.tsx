@@ -42,7 +42,7 @@ export function AddedJobsNote({ eventId, ids }: { eventId: string; ids: string[]
         } else setState("added");
       }}
     >
-      Added {plural(ids.length, "job")} to Jobs and shifts
+      Added {plural(ids.length, "job")}
     </DoneNote>
   );
 }

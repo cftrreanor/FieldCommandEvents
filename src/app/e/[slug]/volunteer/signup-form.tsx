@@ -72,7 +72,7 @@ export type PublicShift = {
   /** Spots saved for adults (18+) that the shift still needs: under-18s can't take them. */
   adultsNeeded: number;
 };
-/** Something to bring (Desserts), how many are still needed, and who's bringing what so far. */
+/** Someitem to bring (Desserts), how many are still needed, and who's bringing what so far. */
 export type PublicItem = {
   id: string;
   name: string;
@@ -91,7 +91,7 @@ export type PublicStation = {
   /** No one under 18 on this sign-up's shifts. */
   adults_only: boolean;
   shifts: PublicShift[];
-  /** A station of things to bring instead of times. */
+  /** A station of items to bring instead of times. */
   items: PublicItem[];
 };
 
@@ -132,7 +132,7 @@ export function SignupForm({
   stations: PublicStation[];
   disabled?: boolean;
   /**
-   * Sign-up opens later ("Mon, Jan 4"): the shifts and things to bring are shown read-only with what's left, with no
+   * Sign-up opens later ("Mon, Jan 4"): the shifts and items to bring are shown read-only with what's left, with no
    * details form or buttons, and a closing line saying when to come back.
    */
   opensOn?: string;
@@ -496,7 +496,7 @@ export function SignupForm({
             {ageLimited
               ? `${name} is ${p.age || "under 18"}, so shifts for older volunteers are grayed out.`
               : `Pick as many as ${p.name.trim() ? `${name} likes` : "they like"}, as long as the times don't overlap.`}
-            {hasItems && (childOnly ? " Things to bring are picked by adults: you can add one on the review step." : " Things to bring go on your own list, not theirs.")}
+            {hasItems && (childOnly ? " Items to bring are picked by adults: you can add one on the review step." : " Items to bring go on your own list, not theirs.")}
           </p>
         </div>
         {mine.length > 0 && (
@@ -985,8 +985,8 @@ function BookerStep({
           {waiting
             ? hasItems
               ? hasShifts
-                ? "Shifts and things to bring"
-                : "Things to bring"
+                ? "Shifts and items to bring"
+                : "Items to bring"
               : "Shifts"
             : hasItems
               ? hasShifts
@@ -999,9 +999,11 @@ function BookerStep({
             ? "What's still needed right now."
             : (
               <>
-                {hasShifts && "Choose as many shifts as you like, as long as the times don't overlap."}
-                {hasShifts && hasItems && " "}
-                {hasItems && "Pick something to bring. Everyone can see what's still needed."}
+                {hasShifts && hasItems
+                  ? "Pick any shifts that don't overlap. You can also bring something; everyone sees what's still needed"
+                  : hasShifts
+                    ? "Choose as many shifts as you like, as long as the times don't overlap."
+                    : "Pick an item to bring; everyone sees what's still needed"}
               </>
             )}
         </p>

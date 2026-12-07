@@ -1,5 +1,6 @@
 "use client";
 
+import { LineIcon } from "@/components/line-icon";
 import Link from "next/link";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui";
@@ -23,7 +24,7 @@ export function Info({ name, line, children, className = "" }: { name: string; l
           onClick={() => setOpen(!open)}
           className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-base text-brand dark:text-foreground"
         >
-          <span aria-hidden>ⓘ</span>
+          <LineIcon name="info" className="size-6" />
         </button>
       </div>
       {open && (

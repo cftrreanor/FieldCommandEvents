@@ -18,6 +18,8 @@ export type OrgListingEvent = {
   items_needed: number;
   /** The day volunteer sign-up opens, while it's still to come. */
   opens_on: string | null;
+  /** Its time on that day ("19:00"), or null for the start of the day. */
+  opens_at?: string | null;
   /** A shift is under way right now (never offered: soonest_shift is always one still to start). */
   happening_now?: boolean;
   soonest_shift: OrgListingShift | null;
@@ -50,22 +52,22 @@ export function daysWords(a: string, b: string) {
 /** Today in a time zone (YYYY-MM-DD). */
 export const todayIn = (tz: string, now: Date = new Date()) => utcToZonedDate(now.toISOString(), tz);
 
-/** Things to bring and nothing else: no shift is left to sign up for, only items. */
+/** Items to bring and nothing else: no shift is left to sign up for, only items. */
 export const isItemsOnly = (e: Pick<OrgListingEvent, "soonest_shift" | "items_needed" | "open_spots">) =>
   !e.soonest_shift && e.open_spots === 0 && e.items_needed > 0;
 
 /** The kind in its own words: the icon, the word under the name, and the one button. */
 export function kindWords(e: Pick<OrgListingEvent, "kind" | "soonest_shift" | "items_needed" | "open_spots">) {
   if (e.kind === "fair") return { icon: "party" as const, word: "Fair or fundraiser", button: "Sign up to help" };
-  if (isItemsOnly(e)) return { icon: "bag" as const, word: "Things to bring", button: "Pick something to bring" };
+  if (isItemsOnly(e)) return { icon: "bag" as const, word: "Items to bring", button: "Pick an item to bring" };
   return { icon: "volunteer" as const, word: "Volunteer event", button: "Sign up" };
 }
 
-/** "3 spots open", "10 things still needed": facts, never pressure. */
+/** "3 spots open", "10 items still needed": facts, never pressure. */
 export const spotWords = (n: number) => plural(n, "spot open", "spots open");
 export function needWords(e: Pick<OrgListingEvent, "open_spots" | "items_needed">) {
   if (e.open_spots > 0) return spotWords(e.open_spots);
-  return plural(e.items_needed, "thing still needed", "things still needed");
+  return plural(e.items_needed, "item still needed", "items still needed");
 }
 
 /** The day a row goes under: its first day, or today for something already under way. */

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { LineIcon } from "@/components/line-icon";
 import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { FILLED, LINK, OFF, OUTLINE, SetupBar, useOnline, type BarStatus } from "@/components/setup-parts";
 import { Field, Input } from "@/components/ui";
@@ -15,6 +16,9 @@ import { assignCoordinator, inviteCoordinatorFor, removeCoordinator } from "@/ap
 // person other jobs ("Also coordinates"). It never blocks publishing.
 
 export type TeamPerson = { id: string; name: string; line: string };
+
+/** The ⓘ buttons: dark blue (light blue on the dark theme), with a 44 px target. */
+const INFO = "inline-flex size-11 shrink-0 items-center justify-center rounded-full text-brand dark:text-foreground";
 
 /** "1 of 9 jobs has a Coordinator" with what a Coordinator is behind the ⓘ. */
 function About({ jobs }: { jobs: SetupJob[] }) {
@@ -31,14 +35,14 @@ function About({ jobs }: { jobs: SetupJob[] }) {
           aria-expanded={open}
           aria-label="About Coordinators"
           onClick={() => setOpen(!open)}
-          className="inline-flex size-11 items-center justify-center rounded-full text-base text-brand dark:text-foreground"
+          className={INFO}
         >
-          <span aria-hidden>ⓘ</span>
+          <LineIcon name="info" className="size-6" />
         </button>
       </p>
       {open && (
         <p className="rounded-md border border-border bg-background p-3 text-sm">
-          A Coordinator is another parent who runs one job. They see who&apos;s signed up for it, and volunteers&apos; phone numbers on event day.
+          A Coordinator is another volunteer who runs one job. They see who&apos;s signed up for it, and volunteers&apos; phone numbers on event day.
         </p>
       )}
     </div>
@@ -181,6 +185,9 @@ function CoordinatorDrawer({
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // A problem with one answer goes under that field, with focus moved there.
+  const [nameProblem, setNameProblem] = useState<string | null>(null);
+  const [emailProblem, setEmailProblem] = useState<string | null>(null);
   const [about, setAbout] = useState(false);
   const [fullInfo, setFullInfo] = useState(false);
   const others = jobs.filter((j) => j.id !== job.id && j.leads.length === 0);
@@ -190,6 +197,12 @@ function CoordinatorDrawer({
   const save = async () => {
     if (busy) return;
     if (!pick) return setProblem("Pick someone to save");
+    setProblem(null);
+    if (pick === "new") {
+      const bad = !name.trim() ? "name" : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()) ? "email" : null;
+      if (bad === "name") return fieldProblem("name", "Add their name");
+      if (bad === "email") return fieldProblem("email", "Add an email address like name@example.com");
+    }
     const ids = [job.id, ...also];
     setBusy(true);
     let r: { ok: boolean; error?: string };
@@ -199,10 +212,20 @@ function CoordinatorDrawer({
       r = { ok: false, error: "Couldn't save. Your changes are still here." };
     }
     setBusy(false);
-    if (!r.ok) return setProblem(r.error ?? "Couldn't save. Your changes are still here.");
+    if (!r.ok) {
+      const message = r.error ?? "Couldn't save. Your changes are still here.";
+      if (pick === "new" && /their name/i.test(message)) return fieldProblem("name", message);
+      if (pick === "new" && /email address like|your own email|already have an invitation/i.test(message)) return fieldProblem("email", message);
+      return setProblem(message);
+    }
     const nameSaved = pick === "new" ? name.trim() : (person?.name ?? "");
     onSaved(`${nameSaved} coordinates ${ids.length === 1 ? job.name : plural(ids.length, "job")}${who ? `. We emailed ${who.split(" ")[0]}` : ""}`);
   };
+  function fieldProblem(field: "name" | "email", message: string) {
+    if (field === "name") setNameProblem(message);
+    else setEmailProblem(message);
+    requestAnimationFrame(() => document.getElementById(field === "name" ? "coord-name" : "coord-email")?.focus());
+  }
   const people = [...team, ...(teamFull ? [] : [{ id: "new", name: "Someone new", line: "Invite them by email" }])];
   return (
     <SetupDrawer
@@ -237,7 +260,11 @@ function CoordinatorDrawer({
       }
     >
       <p className="text-sm">Volunteers see your Coordinator&apos;s name and phone number.</p>
-      {job.leads.length > 0 && (
+      {job.leads.length === 0 ? (
+        <p className="mt-3 rounded-lg border border-border px-3 py-2 text-sm">
+          <span className="font-semibold">Now:</span> No Coordinator yet
+        </p>
+      ) : (
         <div className="mt-3 rounded-lg border border-border px-3 py-2 text-sm">
           <p className="font-semibold">Now</p>
           <ul>
@@ -298,8 +325,8 @@ function CoordinatorDrawer({
               </span>
               , so you can&apos;t invite someone new
             </span>
-            <button type="button" aria-expanded={fullInfo} aria-label="About team spots" onClick={() => setFullInfo(!fullInfo)} className="inline-flex size-11 shrink-0 items-center justify-center text-brand dark:text-foreground">
-              <span aria-hidden>ⓘ</span>
+            <button type="button" aria-expanded={fullInfo} aria-label="About team spots" onClick={() => setFullInfo(!fullInfo)} className={INFO}>
+              <LineIcon name="info" className="size-6" />
             </button>
           </p>
           {fullInfo && (
@@ -314,11 +341,30 @@ function CoordinatorDrawer({
       )}
       {pick === "new" && (
         <div className="mt-4 grid gap-3">
-          <Field label="Their name">
-            <Input value={name} maxLength={80} onChange={(e) => (setName(e.target.value), setProblem(null))} enterKeyHint="next" autoComplete="off" />
+          <Field label="Their name" error={nameProblem ?? undefined} errorId="coord-name-error">
+            <Input
+              id="coord-name"
+              value={name}
+              maxLength={80}
+              aria-invalid={nameProblem ? true : undefined}
+              aria-describedby={nameProblem ? "coord-name-error" : undefined}
+              onChange={(e) => (setName(e.target.value), setNameProblem(null))}
+              enterKeyHint="next"
+              autoComplete="off"
+            />
           </Field>
-          <Field label="Their email">
-            <Input type="email" inputMode="email" value={email} onChange={(e) => (setEmail(e.target.value), setProblem(null))} enterKeyHint="send" autoComplete="off" />
+          <Field label="Their email" error={emailProblem ?? undefined} errorId="coord-email-error">
+            <Input
+              id="coord-email"
+              type="email"
+              inputMode="email"
+              value={email}
+              aria-invalid={emailProblem ? true : undefined}
+              aria-describedby={emailProblem ? "coord-email-error" : undefined}
+              onChange={(e) => (setEmail(e.target.value), setEmailProblem(null))}
+              enterKeyHint="send"
+              autoComplete="off"
+            />
           </Field>
         </div>
       )}
@@ -347,9 +393,9 @@ function CoordinatorDrawer({
       )}
       <div className="mt-4">
         <p className="flex flex-wrap items-center gap-x-1 text-sm text-muted">
-          <span>They see who signs up for this job</span>
-          <button type="button" aria-expanded={about} aria-label="About Coordinators" onClick={() => setAbout(!about)} className="inline-flex size-11 items-center justify-center text-brand dark:text-foreground">
-            <span aria-hidden>ⓘ</span>
+          <span>The Coordinator sees who signs up for this job</span>
+          <button type="button" aria-expanded={about} aria-label="About Coordinators" onClick={() => setAbout(!about)} className={INFO}>
+            <LineIcon name="info" className="size-6" />
           </button>
         </p>
         {about && (

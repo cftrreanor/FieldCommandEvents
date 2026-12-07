@@ -36,13 +36,14 @@ export async function volunteerLimit(
     const host = await loadAccountHost(supabase, orgId, userId);
     if (host.isMe)
       return (
-        <p>
-          {live.name} is using your one published event until {until}. To publish both,{" "}
-          <Link href="/dashboard/account" className="font-medium text-brand underline underline-offset-4 dark:text-foreground">
-            change your package
+        <>
+          <p>
+            {live.name} is using your one published event until {until}. To publish both, change your package.
+          </p>
+          <Link href="/dashboard/account" className={`${OUTLINE} mt-2`}>
+            Change your package
           </Link>
-          .
-        </p>
+        </>
       );
     return (
       <>
@@ -56,12 +57,12 @@ export async function volunteerLimit(
   const host = await loadAccountHost(supabase, orgId, userId);
   if (host.isMe)
     return (
-      <p>
-        Your package doesn&apos;t include volunteer events yet. You can set this one up now and change your package before you publish.{" "}
-        <Link href="/dashboard/account" className="font-medium text-brand underline underline-offset-4 dark:text-foreground">
-          See your package
+      <>
+        <p>Your package doesn&apos;t include volunteer events yet. You can set this one up now and change your package before you publish.</p>
+        <Link href="/dashboard/account" className={`${OUTLINE} mt-2`}>
+          Change your package
         </Link>
-      </p>
+      </>
     );
   return (
     <>

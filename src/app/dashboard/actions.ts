@@ -13,7 +13,7 @@ import { emailMovedMeetings } from "@/app/e/[slug]/book/data";
 import { getOrigin } from "@/lib/data";
 import { normalizePhone } from "@/lib/phone";
 import { slugify } from "@/lib/slug";
-import { signupDayClearedLine, signupDayMovedLine, signupLastDay, signupRangeMessage } from "@/lib/volunteer-signup";
+import { signupDayClearedLine, signupDayMovedLine, signupLastDay, signupRangeMessage, signupState } from "@/lib/volunteer-signup";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { asksChildName } from "@/lib/conference-settings";
 import { FILES_BUCKET } from "@/lib/event-files";
@@ -223,7 +223,7 @@ export async function updateEvent(eventId: string, _prev: ActionState, formData:
   const supabase = await createClient();
   const { data: before } = await supabase
     .from("events")
-    .select("timezone, starts_on, ends_on, organization_id, window_start, venue_name, venue_address, name, event_type, status, band_registration_deadline, volunteer_signup_open, volunteer_signup_opens_on")
+    .select("timezone, starts_on, ends_on, organization_id, window_start, venue_name, venue_address, name, event_type, status, band_registration_deadline, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at")
     .eq("id", eventId)
     .maybeSingle();
   // Saving by itself is for drafts: a live event's changes can email volunteers, so they wait for Save.
@@ -317,10 +317,10 @@ async function signupDayMoved(
   before: { volunteer_signup_open?: boolean | null; volunteer_signup_opens_on?: string | null },
 ): Promise<{ kind: "moved" | "cleared"; message: string } | null> {
   if (!before.volunteer_signup_open || !before.volunteer_signup_opens_on) return null;
-  const { data: after } = await supabase.from("events").select("status, volunteer_signup_opens_on").eq("id", eventId).maybeSingle();
+  const { data: after } = await supabase.from("events").select("status, volunteer_signup_opens_on, volunteer_signup_opens_at").eq("id", eventId).maybeSingle();
   if (!after || after.volunteer_signup_opens_on === before.volunteer_signup_opens_on) return null;
   return after.volunteer_signup_opens_on
-    ? { kind: "moved", message: signupDayMovedLine(after.volunteer_signup_opens_on) }
+    ? { kind: "moved", message: signupDayMovedLine(after.volunteer_signup_opens_on, after.volunteer_signup_opens_at) }
     : { kind: "cleared", message: signupDayClearedLine(after.status === "published") };
 }
 
@@ -406,20 +406,22 @@ export type SignupDaySave = { ok?: true; error?: string; retry?: boolean; change
  * open; once published, it stays closed until it's opened. A fair's day comes before fair day (online sign-up
  * closes then).
  */
-export async function saveVolunteerSignupOpensOn(eventId: string, day: string): Promise<SignupDaySave> {
+export async function saveVolunteerSignupOpensOn(eventId: string, day: string, time = ""): Promise<SignupDaySave> {
   await requireUser();
   const value = day.trim();
+  const clock = time.trim();
   if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) return { error: "Pick a valid date." };
+  if (clock && !/^\d{2}:\d{2}$/.test(clock)) return { error: "Pick a valid time." };
   const supabase = await createClient();
   const { data: ev } = await supabase
     .from("events")
-    .select("status, event_type, timezone, starts_on, ends_on, volunteer_signup_open, volunteer_signup_opens_on")
+    .select("status, event_type, timezone, starts_on, ends_on, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at")
     .eq("id", eventId)
     .maybeSingle();
   if (!ev) return { error: "Only the event's host can change when sign-up opens." };
   const today = utcToZonedDate(new Date().toISOString(), ev.timezone);
   const live = ev.status === "published";
-  const openNow = live && ev.volunteer_signup_open && (!ev.volunteer_signup_opens_on || ev.volunteer_signup_opens_on <= today);
+  const openNow = live && signupState(ev) === "open";
   if (value && openNow) return { error: "Sign-up is already open. To open it on a later day, close it first." };
   const lastDay = signupLastDay(ev);
   if (value && ((value !== ev.volunteer_signup_opens_on && value < today) || value > lastDay)) return { error: signupRangeMessage(ev, lastDay) };
@@ -427,7 +429,11 @@ export async function saveVolunteerSignupOpensOn(eventId: string, day: string): 
   // written (two organizers saving at once can't close a sign-up the other just opened).
   let update = supabase
     .from("events")
-    .update(value ? { volunteer_signup_opens_on: value, volunteer_signup_open: true } : { volunteer_signup_opens_on: null, volunteer_signup_open: false })
+    .update(
+      value
+        ? { volunteer_signup_opens_on: value, volunteer_signup_opens_at: clock || null, volunteer_signup_open: true }
+        : { volunteer_signup_opens_on: null, volunteer_signup_opens_at: null, volunteer_signup_open: false },
+    )
     .eq("id", eventId)
     .eq("status", ev.status)
     .eq("volunteer_signup_open", ev.volunteer_signup_open);
@@ -682,7 +688,7 @@ export async function deleteStation(eventId: string, stationId: string): Promise
   return { ok: true };
 }
 
-/** A job's Shifts / Things to bring switch: only while it has neither (the database refuses otherwise). */
+/** A job's Shifts / Items to bring switch: only while it has neither (the database refuses otherwise). */
 export async function setSignupKind(eventId: string, stationId: string, kind: "shifts" | "items"): Promise<ActionState> {
   await requireUser();
   const supabase = await createClient();
@@ -728,7 +734,7 @@ export async function updateItem(eventId: string, itemId: string, _prev: ActionS
   if (error) return { error: error.code === "P0001" ? error.message : friendlyDbError(error) };
   if (!data?.length) return { error: "Only the event's hosts and Volunteer Leads can change this." };
   revalidatePath(`/dashboard/events/${eventId}`, "layout");
-  // Saved as they type (a volunteer event's things to bring): the row says so, no message needed.
+  // Saved as they type (a volunteer event's items to bring): the row says so, no message needed.
   return formData.get("auto") ? { ok: true } : { ok: true, message: "Saved." };
 }
 

@@ -115,7 +115,7 @@ export type StationTab = {
   items?: boolean;
   filled: number;
   capacity: number;
-  /** A volunteer event's job (its words: shifts, things to bring). */
+  /** A volunteer event's job (its words: shifts, items to bring). */
   job?: boolean;
   /** A band contest's check-in stop: its place in the order. */
   stop?: number;
@@ -132,7 +132,7 @@ function status(t: StationTab, unsaved: boolean) {
   // A volunteer event's job: what it needs, or how full it is.
   if (t.job) {
     const stop = t.stop ? `Stop ${t.stop} · ` : "";
-    if (!t.capacity) return stop + (t.items ? "Needs a thing to bring" : "Needs a shift");
+    if (!t.capacity) return stop + (t.items ? "Needs an item to bring" : "Needs a shift");
     if (t.needsLead) return `${stop}Needs a Coordinator`;
     return `${stop}${t.filled} of ${t.capacity} ${t.items ? "covered" : "filled"}`;
   }
@@ -179,7 +179,7 @@ export function StationTabs({
         {tabs.map((t) => {
           const unsaved = t.active && Boolean(progress?.dirty.details);
           // Something to do (no shifts yet, unfinished, unsaved): an amber line under the name.
-          // A job: what the status line says it needs (a shift or a thing to bring); other sign-ups also count unfinished details.
+          // A job: what the status line says it needs (a shift or an item to bring); other sign-ups also count unfinished details.
           const needs = unsaved || Boolean(t.newDates) || (t.job ? !t.capacity || Boolean(t.needsLead) : !t.configured);
           return (
             <li key={t.id}>

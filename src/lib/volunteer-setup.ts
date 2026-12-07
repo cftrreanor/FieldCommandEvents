@@ -183,7 +183,7 @@ export const flowStarted = (a: FlowAnswers) =>
 export type JobSummary = {
   id: string;
   name: string;
-  /** Things to bring, not shifts (their own step comes in part 2). */
+  /** Items to bring, not shifts (their own step comes in part 2). */
   items: boolean;
   shifts: number;
   spots: number;
@@ -199,8 +199,8 @@ export type JobSummary = {
 export function jobLine(j: JobSummary, published: boolean): { line: string; warn: boolean; needs: boolean } {
   if (j.newDates) return { line: "Add the new date", warn: true, needs: true };
   if (j.items) {
-    if (!j.shifts) return { line: "Needs a thing to bring", warn: true, needs: true };
-    return published ? { line: `${j.filled} of ${j.spots} covered`, warn: false, needs: false } : { line: `${plural(j.shifts, "thing")} · ${j.spots} needed`, warn: false, needs: false };
+    if (!j.shifts) return { line: "Needs an item to bring", warn: true, needs: true };
+    return published ? { line: `${j.filled} of ${j.spots} covered`, warn: false, needs: false } : { line: `${plural(j.shifts, "item")} · ${j.spots} needed`, warn: false, needs: false };
   }
   if (!j.shifts) return { line: "Needs a shift", warn: true, needs: true };
   if (published) return { line: `${j.filled} of ${j.spots} spots filled`, warn: false, needs: false };

@@ -154,17 +154,14 @@ export function JobsStep({
   const query = useSearchParams();
   const online = useOnline();
   const multiDay = event.days.length > 1;
-  const dayLabel = (iso: string) =>
-    event.days.find((d) => d.iso === iso)?.label ?? iso;
+  const dayLabel = (iso: string) => event.days.find((d) => d.iso === iso)?.label ?? iso;
 
   // The order on screen: the server's, or a move not back from the server yet.
   const [order, setOrder] = useState<string[] | null>(null);
   const jobs = useMemo(() => {
     if (!order) return serverJobs;
     const byId = new Map(serverJobs.map((j) => [j.id, j]));
-    const listed = order
-      .map((id) => byId.get(id))
-      .filter((j): j is StepJob => Boolean(j));
+    const listed = order.map((id) => byId.get(id)).filter((j): j is StepJob => Boolean(j));
     return [...listed, ...serverJobs.filter((j) => !order.includes(j.id))];
   }, [serverJobs, order]);
   const rows = jobs.map(summary);
@@ -172,8 +169,7 @@ export function JobsStep({
   // Which job is open (?job=), kept in the address so Back returns to the list.
   const [openId, setOpenId] = useState<string | null>(query.get("job"));
   useEffect(() => {
-    const onPop = () =>
-      setOpenId(new URLSearchParams(location.search).get("job"));
+    const onPop = () => setOpenId(new URLSearchParams(location.search).get("job"));
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
@@ -186,10 +182,7 @@ export function JobsStep({
     window.scrollTo({ top: 0 });
   };
   // From 1024 px a job always shows beside the list: the open one, the first that needs work, or the first.
-  const shown =
-    jobs.find((j) => j.id === openId) ??
-    jobs.find((j) => jobLine(summary(j), event.published).needs) ??
-    jobs[0];
+  const shown = jobs.find((j) => j.id === openId) ?? jobs.find((j) => jobLine(summary(j), event.published).needs) ?? jobs[0];
 
   const [filter, setFilter] = useState<"all" | "needs">("all");
   const [ordering, setOrdering] = useState(false);
@@ -208,9 +201,7 @@ export function JobsStep({
   const [pasteProblem, setPasteProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
-  const [pendingShifts, setPendingShifts] = useState<
-    Record<string, PendingShift>
-  >({});
+  const [pendingShifts, setPendingShifts] = useState<Record<string, PendingShift>>({});
   // One request id per pasted list: a retry or a second tap adds it once.
   const pasteRequest = useRef<string | null>(null);
   // Saves made while offline, sent in order once back online (the page says so in the pinned bar).
@@ -219,21 +210,12 @@ export function JobsStep({
   const names = pastedNames(pasted);
   useLeaveGuard("Your jobs");
   useEffect(() => {
-    setPending(
-      "jobs-step",
-      queued > 0 || names.length > 0
-        ? { kind: names.length ? "unadded" : "saving" }
-        : null,
-    );
+    setPending("jobs-step", queued > 0 || names.length > 0 ? { kind: names.length ? "unadded" : "saving" } : null);
     return () => setPending("jobs-step", null);
   }, [queued, names.length]);
 
   /** Runs a save: offline it waits on this page; a failure keeps what was typed and offers Try again. */
-  const run = async (
-    save: () => Promise<
-      { ok: boolean; error?: string } | { ok: false; conflict: ShiftNow }
-    >,
-  ): Promise<boolean> => {
+  const run = async (save: () => Promise<{ ok: boolean; error?: string } | { ok: false; conflict: ShiftNow }>): Promise<boolean> => {
     const attempt = async () => {
       setBusy(true);
       let r: Awaited<ReturnType<typeof save>>;
@@ -251,9 +233,7 @@ export function JobsStep({
       if ("error" in r && r.error)
         setProblem({
           message: r.error.startsWith("Couldn't save") ? undefined : r.error,
-          retry: r.error.startsWith("Couldn't save")
-            ? () => void attempt()
-            : undefined,
+          retry: r.error.startsWith("Couldn't save") ? () => void attempt() : undefined,
         });
       return false;
     };
@@ -277,10 +257,7 @@ export function JobsStep({
 
   const addPasted = async (thenGo?: string) => {
     if (!names.length) return setPasteProblem("Add a job name, one per line");
-    if (names.length > MAX_PASTED_JOBS)
-      return setPasteProblem(
-        `Add up to ${MAX_PASTED_JOBS} jobs at a time. This list has ${names.length}`,
-      );
+    if (names.length > MAX_PASTED_JOBS) return setPasteProblem(`Add up to ${MAX_PASTED_JOBS} jobs at a time. This list has ${names.length}`);
     setPasteProblem(null);
     setBusy(true);
     pasteRequest.current ??= newRequestId();
@@ -305,9 +282,7 @@ export function JobsStep({
     setPending("jobs-step", null);
     if (thenGo) {
       // Next added them: the next step says so, with Undo.
-      router.push(
-        `${thenGo}${thenGo.includes("?") ? "&" : "?"}added=${ids.join(",")}`,
-      );
+      router.push(`${thenGo}${thenGo.includes("?") ? "&" : "?"}added=${ids.join(",")}`);
       return;
     }
     setDone({
@@ -327,9 +302,7 @@ export function JobsStep({
         ? {
             kind: "failed",
             retry: problem.retry,
-            message: problem.message
-              ? `Couldn't save. ${problem.message}`
-              : undefined,
+            message: problem.message ? `Couldn't save. ${problem.message}` : undefined,
           }
         : busy
           ? { kind: "saving" }
@@ -341,9 +314,7 @@ export function JobsStep({
               }
             : { kind: "saved" };
   // The open job has no shift: its "+ Add shifts" is the filled button, so Next steps back to an outline.
-  const openNeedsShift = Boolean(
-    openId && shown && !shown.items && shown.shifts.length === 0,
-  );
+  const openNeedsShift = Boolean(openId && shown && !shown.items && shown.shifts.length === 0);
 
   const move = (id: string, to: "top" | "earlier" | "later") => {
     const before = jobs.map((j) => j.id);
@@ -359,10 +330,7 @@ export function JobsStep({
   };
 
   const needs = rows.filter((r) => jobLine(r, event.published).needs);
-  const listed =
-    filter === "needs" && !ordering
-      ? jobs.filter((j) => needs.some((n) => n.id === j.id))
-      : jobs;
+  const listed = filter === "needs" && !ordering ? jobs.filter((j) => needs.some((n) => n.id === j.id)) : jobs;
   const seg = (active: boolean) =>
     `inline-flex min-h-11 flex-1 items-center justify-center rounded-md px-2 text-sm font-semibold ${active ? "bg-foreground text-background" : "text-foreground hover:bg-brand-soft"}`;
   const arrow = (off: boolean) =>
@@ -373,9 +341,7 @@ export function JobsStep({
       <label htmlFor="paste-jobs" className="text-lg font-semibold">
         Paste job names
       </label>
-      <p className="text-sm text-muted">
-        One per line. You add each job&apos;s shifts next
-      </p>
+      <p className="text-sm text-muted">One per line. You add each job&apos;s shifts next</p>
       <Textarea
         id="paste-jobs"
         rows={8}
@@ -386,20 +352,12 @@ export function JobsStep({
         aria-describedby={pasteProblem ? "paste-problem" : undefined}
       />
       {pasteProblem && (
-        <p
-          id="paste-problem"
-          className="mt-1 text-sm font-semibold text-danger"
-        >
+        <p id="paste-problem" className="mt-1 text-sm font-semibold text-danger">
           {pasteProblem}
         </p>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
-        <button
-          type="button"
-          onClick={() => void addPasted()}
-          disabled={busy}
-          className={`${FILLED} disabled:opacity-70`}
-        >
+        <button type="button" onClick={() => void addPasted()} disabled={busy} className={`${FILLED} disabled:opacity-70`}>
           {names.length ? `Add ${plural(names.length, "job")}` : "Add jobs"}
         </button>
         <button
@@ -419,9 +377,7 @@ export function JobsStep({
   const list = (
     <section aria-label="All jobs">
       <div className="flex items-start justify-between gap-3">
-        <p className="min-w-0 text-sm font-semibold tabular-nums">
-          {jobsTotal(rows, event.published)}
-        </p>
+        <p className="min-w-0 text-sm font-semibold tabular-nums">{jobsTotal(rows, event.published)}</p>
         {jobs.length > 1 && (
           <button
             type="button"
@@ -437,36 +393,17 @@ export function JobsStep({
         )}
       </div>
       {!ordering && (
-        <div
-          role="group"
-          aria-label="Show"
-          className="mt-2 flex gap-1 rounded-lg border border-field-border bg-surface p-1"
-        >
-          <button
-            type="button"
-            aria-pressed={filter === "all"}
-            onClick={() => setFilter("all")}
-            className={seg(filter === "all")}
-          >
-            {filter === "all" && <span aria-hidden>✓&nbsp;</span>}All jobs ·{" "}
-            {rows.length}
+        <div role="group" aria-label="Show" className="mt-2 flex gap-1 rounded-lg border border-field-border bg-surface p-1">
+          <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")} className={seg(filter === "all")}>
+            {filter === "all" && <span aria-hidden>✓&nbsp;</span>}All jobs · {rows.length}
           </button>
-          <button
-            type="button"
-            aria-pressed={filter === "needs"}
-            onClick={() => setFilter("needs")}
-            className={seg(filter === "needs")}
-          >
-            {filter === "needs" && <span aria-hidden>✓&nbsp;</span>}Needs work ·{" "}
-            {needs.length}
+          <button type="button" aria-pressed={filter === "needs"} onClick={() => setFilter("needs")} className={seg(filter === "needs")}>
+            {filter === "needs" && <span aria-hidden>✓&nbsp;</span>}Needs work · {needs.length}
           </button>
         </div>
       )}
       {ordering && movedNote && (
-        <div
-          role="status"
-          className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-brand/40 bg-brand-soft px-4 py-1.5 text-sm"
-        >
+        <div role="status" className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-brand/40 bg-brand-soft px-4 py-1.5 text-sm">
           <span>{movedNote.words}</span>
           <button
             type="button"
@@ -498,9 +435,7 @@ export function JobsStep({
                 {ordering ? (
                   <div className="flex min-h-14 items-center gap-1.5 py-1.5 pr-2 pl-4">
                     <span className="min-w-0 flex-1">
-                      <span className="block font-semibold [overflow-wrap:anywhere]">
-                        {j.name}
-                      </span>
+                      <span className="block font-semibold [overflow-wrap:anywhere]">{j.name}</span>
                       <span className="block text-sm text-muted">
                         {i + 1} of {jobs.length}
                       </span>
@@ -516,9 +451,7 @@ export function JobsStep({
                       Top
                     </button>
                     {(["earlier", "later"] as const).map((dir) => {
-                      const off =
-                        (dir === "earlier" && i === 0) ||
-                        (dir === "later" && i === jobs.length - 1);
+                      const off = (dir === "earlier" && i === 0) || (dir === "later" && i === jobs.length - 1);
                       return (
                         <button
                           key={dir}
@@ -528,9 +461,7 @@ export function JobsStep({
                           onClick={() => !off && move(j.id, dir)}
                           className={arrow(off)}
                         >
-                          <span aria-hidden>
-                            {dir === "earlier" ? "↑" : "↓"}
-                          </span>
+                          <span aria-hidden>{dir === "earlier" ? "↑" : "↓"}</span>
                         </button>
                       );
                     })}
@@ -539,7 +470,7 @@ export function JobsStep({
                   <a
                     href={j.items ? `?station=${j.id}` : `?job=${j.id}`}
                     onClick={(e) => {
-                      // Things to bring keep today's page until their own step (part 2).
+                      // Items to bring keep today's page until their own step (part 2).
                       if (j.items) return;
                       e.preventDefault();
                       openJob(j.id);
@@ -548,12 +479,8 @@ export function JobsStep({
                     className={`flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-brand-soft ${shown?.id === j.id ? "lg:bg-brand-soft lg:shadow-[inset_4px_0_0_var(--color-brand)]" : ""}`}
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block font-semibold [overflow-wrap:anywhere]">
-                        {j.name}
-                      </span>
-                      <span
-                        className={`block text-sm tabular-nums ${r.warn ? "font-medium text-warning" : "text-muted"}`}
-                      >
+                      <span className="block font-semibold [overflow-wrap:anywhere]">{j.name}</span>
+                      <span className={`block text-sm tabular-nums ${r.warn ? "font-medium text-warning" : "text-muted"}`}>
                         {r.warn && <span aria-hidden>◆ </span>}
                         {r.line}
                       </span>
@@ -570,18 +497,10 @@ export function JobsStep({
       )}
       {!ordering && (
         <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1">
-          <button
-            type="button"
-            onClick={() => setFlowOpen(true)}
-            className={OUTLINE}
-          >
+          <button type="button" onClick={() => setFlowOpen(true)} className={OUTLINE}>
             + Add a job
           </button>
-          <button
-            type="button"
-            onClick={() => setPasting(true)}
-            className={`${LINK} inline-flex min-h-11 items-center text-sm`}
-          >
+          <button type="button" onClick={() => setPasting(true)} className={`${LINK} inline-flex min-h-11 items-center text-sm`}>
             Paste job names
           </button>
         </div>
@@ -604,28 +523,20 @@ export function JobsStep({
   return (
     <div className="flex min-h-[calc(100dvh-12rem)] flex-col">
       {event.badge && (
-        <Link
-          href={`/dashboard/events/${event.id}`}
-          className={`${LINK} mb-2 inline-flex min-h-11 items-center self-start text-sm [overflow-wrap:anywhere]`}
-        >
+        <Link href={`/dashboard/events/${event.id}`} className={`${LINK} mb-2 inline-flex min-h-11 items-center self-start text-sm [overflow-wrap:anywhere]`}>
           <span aria-hidden>←&nbsp;</span>
           {event.name}
         </Link>
       )}
-      <h1 className="text-3xl font-medium tracking-tight [overflow-wrap:anywhere] sm:text-4xl">
-        Jobs and shifts
-      </h1>
+      <h1 className="text-3xl font-medium tracking-tight [overflow-wrap:anywhere] sm:text-4xl">Jobs and shifts</h1>
       {event.badge ? (
         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted tabular-nums">
           <Badge tone={event.badge.tone}>{event.badge.text}</Badge>
-          {rows.reduce((n, r) => n + r.filled, 0)} of{" "}
-          {rows.reduce((n, r) => n + (r.items ? 0 : r.spots), 0)} spots filled
+          {rows.reduce((n, r) => n + r.filled, 0)} of {rows.reduce((n, r) => n + (r.items ? 0 : r.spots), 0)} spots filled
         </p>
       ) : (
         <p className="mt-1 text-sm text-muted">
-          {jobs.length
-            ? `${event.name} · ${event.dates}`
-            : "The jobs volunteers sign up for, like Parking or Setup crew"}
+          {jobs.length ? `${event.name} · ${event.dates}` : "The jobs volunteers sign up for, like Parking or Setup crew"}
         </p>
       )}
       {done && (
@@ -652,21 +563,11 @@ export function JobsStep({
           ) : (
             <div className="rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6">
               <h2 className="text-lg font-semibold">No jobs yet</h2>
-              <p className="text-sm text-muted">
-                A few quick questions set up a job and its shifts
-              </p>
-              <button
-                type="button"
-                onClick={() => setFlowOpen(true)}
-                className={`${FILLED} mt-3 max-sm:w-full`}
-              >
+              <p className="text-sm text-muted">A few quick questions set up a job and its shifts</p>
+              <button type="button" onClick={() => setFlowOpen(true)} className={`${FILLED} mt-3 max-sm:w-full`}>
                 + Add a job
               </button>
-              <button
-                type="button"
-                onClick={() => setPasting(true)}
-                className={`${LINK} mt-1 flex min-h-11 items-center text-sm`}
-              >
+              <button type="button" onClick={() => setPasting(true)} className={`${LINK} mt-1 flex min-h-11 items-center text-sm`}>
                 Have a list already? Paste job names
               </button>
             </div>
@@ -695,9 +596,7 @@ export function JobsStep({
                   dayLabel={dayLabel}
                   multiDay={multiDay}
                   pending={pendingShifts}
-                  onPending={(id, p) =>
-                    setPendingShifts((o) => ({ ...o, [id]: p }))
-                  }
+                  onPending={(id, p) => setPendingShifts((o) => ({ ...o, [id]: p }))}
                   coordinator={coordinators?.[shown.id]}
                   onDeleted={(name) => {
                     setDone({ words: `Deleted ${name}` });
@@ -708,14 +607,9 @@ export function JobsStep({
               {shown?.items && (
                 <div className="rounded-lg border border-border bg-surface p-4 text-sm shadow-card sm:p-6">
                   <h2 className="text-xl font-semibold">{shown.name}</h2>
-                  <p className="mt-1 text-muted">
-                    Volunteers bring things for this job.
-                  </p>
-                  <Link
-                    href={`?station=${shown.id}`}
-                    className={`${OUTLINE} mt-3`}
-                  >
-                    Open its things to bring
+                  <p className="mt-1 text-muted">Volunteers bring things for this job.</p>
+                  <Link href={`?station=${shown.id}`} className={`${OUTLINE} mt-3`}>
+                    Open its items to bring
                   </Link>
                 </div>
               )}
@@ -727,9 +621,7 @@ export function JobsStep({
         status={status}
         next={next ?? undefined}
         quiet={openNeedsShift || jobs.length === 0 || names.length > 0}
-        onNext={
-          names.length && next ? () => void addPasted(next.href) : undefined
-        }
+        onNext={names.length && next ? () => void addPasted(next.href) : undefined}
         nextBusy={busy && names.length > 0}
       />
       <AddJobFlow
@@ -753,11 +645,7 @@ export function JobsStep({
 // and Delete job at its foot.
 // ---------------------------------------------------------------------------------------------------------------
 
-type Run = (
-  save: () => Promise<
-    { ok: boolean; error?: string } | { ok: false; conflict: ShiftNow }
-  >,
-) => Promise<boolean>;
+type Run = (save: () => Promise<{ ok: boolean; error?: string } | { ok: false; conflict: ShiftNow }>) => Promise<boolean>;
 
 function JobPanel({
   event,
@@ -789,16 +677,13 @@ function JobPanel({
   coordinator?: string;
   onDeleted: (name: string) => void;
 }) {
-  const [drawer, setDrawer] = useState<
-    "add" | "edit" | "delete" | "text" | null
-  >(null);
+  const [drawer, setDrawer] = useState<"add" | "edit" | "delete" | "text" | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const status = jobLine(summary(job), event.published);
   const empty = job.shifts.length === 0;
   const nextJob = nextNeeding(jobs.map(summary), job.id, event.published);
   const editing = job.shifts.find((s) => s.id === editId) ?? null;
-  const shiftWords = (s: StepShift) =>
-    `${multiDay ? `${dayLabel(s.day)} · ` : ""}${rangeWords(s.start, s.end)}`;
+  const shiftWords = (s: StepShift) => `${multiDay ? `${dayLabel(s.day)} · ` : ""}${rangeWords(s.start, s.end)}`;
   const signedUp = job.shifts.reduce((n, s) => n + s.signedUp, 0);
   return (
     <div>
@@ -811,29 +696,17 @@ function JobPanel({
       </button>
       <div className="rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <h2 className="min-w-0 text-xl font-semibold [overflow-wrap:anywhere]">
-            {job.name}
-          </h2>
-          <p
-            className={`text-sm tabular-nums ${status.warn ? "font-medium text-warning" : "text-muted"}`}
-          >
+          <h2 className="min-w-0 text-xl font-semibold [overflow-wrap:anywhere]">{job.name}</h2>
+          <p className={`text-sm tabular-nums ${status.warn ? "font-medium text-warning" : "text-muted"}`}>
             {status.warn && <span aria-hidden>◆ </span>}
             {status.line}
           </p>
         </div>
         <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-sm">
-          <p className="min-w-0 text-muted [overflow-wrap:anywhere]">
-            {job.duties
-              ? `What they do: ${job.duties}`
-              : "What they do: not added yet"}
-          </p>
+          <p className="min-w-0 text-muted [overflow-wrap:anywhere]">{job.duties ? `What they do: ${job.duties}` : "What they do: not added yet"}</p>
           <button
             type="button"
-            aria-label={
-              job.duties
-                ? `Change ${job.name}'s name or what they do`
-                : `Add what ${job.name} volunteers do`
-            }
+            aria-label={job.duties ? `Change ${job.name}'s name or what they do` : `Add what ${job.name} volunteers do`}
             onClick={() => setDrawer("text")}
             className={`${LINK} inline-flex min-h-11 items-center`}
           >
@@ -841,16 +714,10 @@ function JobPanel({
           </button>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
-          <p className="min-w-0 text-muted [overflow-wrap:anywhere]">
-            Coordinator: {coordinator ?? "none yet"}
-          </p>
+          <p className="min-w-0 text-muted [overflow-wrap:anywhere]">Coordinator: {coordinator ?? "none yet"}</p>
           <Link
             href={`/dashboard/events/${event.id}/coordinators?job=${job.id}`}
-            aria-label={
-              coordinator
-                ? `Change the Coordinator for ${job.name}`
-                : `Add a Coordinator for ${job.name}`
-            }
+            aria-label={coordinator ? `Change the Coordinator for ${job.name}` : `Add a Coordinator for ${job.name}`}
             className={`${LINK} inline-flex min-h-11 items-center`}
           >
             {coordinator ? "Change" : "Add"}
@@ -858,41 +725,30 @@ function JobPanel({
         </div>
         <h3 className="mt-4 text-sm font-semibold">Shifts</h3>
         {empty ? (
-          <p className="mt-1 text-sm text-muted">
-            No shifts yet. Volunteers can&apos;t see this job until it has one.
-          </p>
+          <p className="mt-1 text-sm text-muted">No shifts yet. Volunteers can&apos;t see this job until it has one.</p>
         ) : (
           <ul className="mt-2 divide-y divide-border rounded-lg border border-border">
             {job.shifts.map((s) => {
               const on = drawer === "edit" && editId === s.id;
               const waiting = pending[s.id];
               return (
-                <li
-                  key={s.id}
-                  className={`flex items-center gap-3 px-3 py-2 ${on ? "relative z-[1] bg-brand-soft ring-2 ring-brand" : ""}`}
-                >
+                <li key={s.id} className={`flex items-center gap-3 px-3 py-2 ${on ? "relative z-[1] bg-brand-soft ring-2 ring-brand" : ""}`}>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold tabular-nums">
-                      {shiftWords(s)}
-                    </p>
+                    <p className="text-sm font-semibold tabular-nums">{shiftWords(s)}</p>
                     {waiting ? (
                       // Changed here while offline: what it will be, what it was, and that it isn't saved yet.
                       <p className="text-sm font-medium text-warning tabular-nums">
                         <span aria-hidden>◆ </span>
                         {waiting.people !== s.people
                           ? `${plural(waiting.people, "volunteer")} (was ${s.people})`
-                          : waiting.start !== s.start ||
-                              waiting.end !== s.end ||
-                              waiting.day !== s.day
+                          : waiting.start !== s.start || waiting.end !== s.end || waiting.day !== s.day
                             ? `${multiDay ? `${dayLabel(waiting.day)} · ` : ""}${rangeWords(waiting.start, waiting.end)}`
                             : plural(s.people, "volunteer")}{" "}
                         · not saved yet
                       </p>
                     ) : (
                       <p className="text-sm text-muted tabular-nums">
-                        {event.published
-                          ? `${s.signedUp} of ${s.people} signed up${s.signedUp >= s.people ? " · Full" : ""}`
-                          : plural(s.people, "volunteer")}
+                        {event.published ? `${s.signedUp} of ${s.people} signed up${s.signedUp >= s.people ? " · Full" : ""}` : plural(s.people, "volunteer")}
                       </p>
                     )}
                   </div>
@@ -913,11 +769,7 @@ function JobPanel({
           </ul>
         )}
         {/* The filled button whenever the job has no shift, however it was opened. */}
-        <button
-          type="button"
-          onClick={() => setDrawer("add")}
-          className={`${empty ? FILLED : OUTLINE} mt-3`}
-        >
+        <button type="button" onClick={() => setDrawer("add")} className={`${empty ? FILLED : OUTLINE} mt-3`}>
           + Add shifts
         </button>
         <Link
@@ -925,26 +777,16 @@ function JobPanel({
           className="mt-4 flex min-h-12 items-center justify-between rounded-lg border border-border px-3 text-sm hover:bg-brand-soft"
         >
           <span>
-            <span className="font-semibold text-brand underline underline-offset-4 dark:text-foreground">
-              More options
-            </span>
-            <span className="text-muted">
-              {" "}
-              · instructions, place, age rules
-            </span>
+            <span className="font-semibold text-brand underline underline-offset-4 dark:text-foreground">More options</span>
+            <span className="text-muted"> · instructions, place, age rules</span>
           </span>
           <span aria-hidden className="text-xl text-muted">
             ›
           </span>
         </Link>
         {nextJob && (
-          <button
-            type="button"
-            onClick={() => onOpen(nextJob.id)}
-            className={`${OUTLINE} mt-3 w-full justify-between! gap-2 text-left`}
-          >
-            <span>Next job that needs work: {nextJob.name}</span>{" "}
-            <span aria-hidden>→</span>
+          <button type="button" onClick={() => onOpen(nextJob.id)} className={`${OUTLINE} mt-3 w-full justify-between! gap-2 text-left`}>
+            <span>Next job that needs work: {nextJob.name}</span> <span aria-hidden>→</span>
           </button>
         )}
         <div className="mt-5 border-t border-border pt-3">
@@ -958,15 +800,7 @@ function JobPanel({
         </div>
       </div>
 
-      <AddShiftsDrawer
-        open={drawer === "add"}
-        onClose={() => setDrawer(null)}
-        event={event}
-        job={job}
-        jobs={jobs}
-        run={run}
-        dayLabel={dayLabel}
-      />
+      <AddShiftsDrawer open={drawer === "add"} onClose={() => setDrawer(null)} event={event} job={job} jobs={jobs} run={run} dayLabel={dayLabel} />
       <EditShiftDrawer
         key={editing ? `${editing.id}-${editing.version}` : "none"}
         open={drawer === "edit" && Boolean(editing)}
@@ -978,13 +812,7 @@ function JobPanel({
         run={run}
         onPending={onPending}
       />
-      <JobTextDrawer
-        open={drawer === "text"}
-        onClose={() => setDrawer(null)}
-        event={event}
-        job={job}
-        run={run}
-      />
+      <JobTextDrawer open={drawer === "text"} onClose={() => setDrawer(null)} event={event} job={job} run={run} />
       {/* Delete job: the confirm sits in its own drawer, never a window on top of another. */}
       <SetupDrawer
         open={drawer === "delete"}
@@ -993,21 +821,13 @@ function JobPanel({
         foot={
           signedUp > 0 ? (
             <DrawerFoot>
-              <button
-                type="button"
-                onClick={() => setDrawer(null)}
-                className={OUTLINE}
-              >
+              <button type="button" onClick={() => setDrawer(null)} className={OUTLINE}>
                 Keep the job
               </button>
             </DrawerFoot>
           ) : (
             <DrawerFoot>
-              <button
-                type="button"
-                onClick={() => setDrawer(null)}
-                className={OUTLINE}
-              >
+              <button type="button" onClick={() => setDrawer(null)} className={OUTLINE}>
                 Keep the job
               </button>
               <button
@@ -1029,20 +849,14 @@ function JobPanel({
       >
         {signedUp > 0 ? (
           <p className="text-sm leading-6">
-            <span className="font-semibold">
-              Can&apos;t delete: {plural(signedUp, "person", "people")} signed
-              up
-            </span>
-            <span className="block text-muted">
-              Change its shifts or volunteers instead
-            </span>
+            <span className="font-semibold">Can&apos;t delete: {plural(signedUp, "person", "people")} signed up</span>
+            <span className="block text-muted">Change its shifts or volunteers instead</span>
           </p>
         ) : (
           <ul className="list-disc space-y-1 pl-5 text-sm leading-6">
             {job.shifts.length > 0 && (
               <li>
-                Its {plural(job.shifts.length, "shift")}{" "}
-                {job.shifts.length === 1 ? "goes" : "go"} too
+                Its {plural(job.shifts.length, "shift")} {job.shifts.length === 1 ? "goes" : "go"} too
               </li>
             )}
             <li>Nobody has signed up, so nobody is affected</li>
@@ -1055,19 +869,7 @@ function JobPanel({
 }
 
 /** A job's name and what volunteers do, changed in a drawer. */
-function JobTextDrawer({
-  open,
-  onClose,
-  event,
-  job,
-  run,
-}: {
-  open: boolean;
-  onClose: () => void;
-  event: StepEvent;
-  job: StepJob;
-  run: Run;
-}) {
+function JobTextDrawer({ open, onClose, event, job, run }: { open: boolean; onClose: () => void; event: StepEvent; job: StepJob; run: Run }) {
   const [name, setName] = useState(job.name);
   const [duties, setDuties] = useState(job.duties);
   const [problem, setProblem] = useState<string | null>(null);
@@ -1083,13 +885,7 @@ function JobTextDrawer({
       title={`Change ${job.name}`}
       onClose={close}
       foot={
-        <DrawerFoot
-          note={
-            problem && (
-              <p className="text-sm font-semibold text-danger">{problem}</p>
-            )
-          }
-        >
+        <DrawerFoot note={problem && <p className="text-sm font-semibold text-danger">{problem}</p>}>
           <button type="button" onClick={close} className={OUTLINE}>
             Cancel
           </button>
@@ -1097,8 +893,7 @@ function JobTextDrawer({
             type="button"
             onClick={async () => {
               if (!name.trim()) return setProblem("Add the job's name");
-              if (await run(() => saveJobText(event.id, job.id, name, duties)))
-                onClose();
+              if (await run(() => saveJobText(event.id, job.id, name, duties))) onClose();
             }}
             className={FILLED}
           >
@@ -1109,21 +904,10 @@ function JobTextDrawer({
     >
       <div className="grid gap-4">
         <Field label="Job name">
-          <Input
-            value={name}
-            maxLength={120}
-            onChange={(e) => setName(e.target.value)}
-            autoComplete="off"
-            enterKeyHint="next"
-          />
+          <Input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} autoComplete="off" enterKeyHint="next" />
         </Field>
         <Field label="What will they do? (optional)">
-          <Input
-            value={duties}
-            onChange={(e) => setDuties(e.target.value)}
-            autoComplete="off"
-            enterKeyHint="done"
-          />
+          <Input value={duties} onChange={(e) => setDuties(e.target.value)} autoComplete="off" enterKeyHint="done" />
         </Field>
       </div>
     </SetupDrawer>
@@ -1188,39 +972,23 @@ function AddShiftsDrawer({
   };
   const s = toMinutes(a.from);
   const e = toMinutes(a.to);
-  const length = a.single
-    ? null
-    : a.length === "other"
-      ? a.other
-        ? a.other
-        : NaN
-      : a.length
-        ? Number(a.length)
-        : NaN;
-  const pieces =
-    s !== null && e !== null && !Number.isNaN(length)
-      ? splitRange(s, e <= s ? e + 1440 : e, length)
-      : [];
+  const length = a.single ? null : a.length === "other" ? (a.other ? a.other : NaN) : a.length ? Number(a.length) : NaN;
+  const pieces = s !== null && e !== null && !Number.isNaN(length) ? splitRange(s, e <= s ? e + 1440 : e, length) : [];
   const days = daysFor(
     a.day,
     event.days.map((d) => d.iso),
   );
-  const others = jobs.filter(
-    (j) => j.id !== job.id && !j.items && j.shifts.length === 0,
-  );
+  const others = jobs.filter((j) => j.id !== job.id && !j.items && j.shifts.length === 0);
   const jobCount = 1 + a.also.length;
   const count = pieces.length * days.length * jobCount;
   const why = () => {
     if (multiDay && !a.day) return "Pick a day";
     if (s === null || e === null) return "Add a start time and an end time";
     if (!a.single && !a.length) return "Pick how long each shift lasts";
-    if (!a.single && a.length === "other" && !a.other)
-      return "Add how many minutes each shift lasts";
-    if (!a.people || a.people < 1)
-      return "Add how many volunteers each shift needs";
+    if (!a.single && a.length === "other" && !a.other) return "Add how many minutes each shift lasts";
+    if (!a.people || a.people < 1) return "Add how many volunteers each shift needs";
     if (a.people > 500) return "500 volunteers per shift at most";
-    if (count > 200)
-      return "That's more than 200 shifts. Pick longer shifts or fewer jobs";
+    if (count > 200) return "That's more than 200 shifts. Pick longer shifts or fewer jobs";
     return null;
   };
   const add = async () => {
@@ -1238,9 +1006,7 @@ function AddShiftsDrawer({
     request.current ??= newRequestId();
     const id = request.current;
     setAdding(true);
-    const ok = await run(() =>
-      addShifts(event.id, [job.id, ...a.also], specs, id),
-    );
+    const ok = await run(() => addShifts(event.id, [job.id, ...a.also], specs, id));
     setAdding(false);
     if (ok) close();
   };
@@ -1262,71 +1028,31 @@ function AddShiftsDrawer({
           <button type="button" onClick={close} className={OUTLINE}>
             Cancel
           </button>
-          <button
-            type="button"
-            onClick={() => void add()}
-            aria-disabled={adding || undefined}
-            className={FILLED}
-          >
-            {adding
-              ? "Adding…"
-              : count
-                ? `Add ${plural(count, "shift")}${jobCount > 1 ? ` to ${jobCount} jobs` : ""}`
-                : "Add shifts"}
+          <button type="button" onClick={() => void add()} aria-disabled={adding || undefined} className={FILLED}>
+            {adding ? "Adding…" : count ? `Add ${plural(count, "shift")}${jobCount > 1 ? ` to ${jobCount} jobs` : ""}` : "Add shifts"}
           </button>
         </DrawerFoot>
       }
     >
       <div className="grid gap-4">
-        {multiDay && (
-          <Segments
-            label="Day"
-            items={dayChoices(event.days)}
-            value={a.day}
-            onChange={(day) => set({ day })}
-          />
-        )}
+        {multiDay && <Segments label="Day" items={dayChoices(event.days)} value={a.day} onChange={(day) => set({ day })} />}
         <div className="grid grid-cols-2 gap-3">
           <Field label="Start time">
-            <TimeField
-              value={a.from}
-              onChange={(x) => set({ from: x.target.value })}
-            />
+            <TimeField value={a.from} onChange={(x) => set({ from: x.target.value })} />
           </Field>
           <Field label="End time">
-            <TimeField
-              value={a.to}
-              after={a.from || undefined}
-              onChange={(x) => set({ to: x.target.value })}
-            />
+            <TimeField value={a.to} after={a.from || undefined} onChange={(x) => set({ to: x.target.value })} />
           </Field>
         </div>
         {!a.single && (
           <>
-            <Segments
-              label="Each shift lasts"
-              items={LENGTHS}
-              value={a.length}
-              onChange={(length) => set({ length })}
-            />
+            <Segments label="Each shift lasts" items={LENGTHS} value={a.length} onChange={(length) => set({ length })} />
             {a.length === "other" && (
-              <Stepper
-                label="Minutes each"
-                noun="minutes each"
-                value={a.other}
-                min={15}
-                max={720}
-                onChange={(other) => set({ other })}
-              />
+              <Stepper label="Minutes each" noun="minutes each" value={a.other} min={15} max={720} onChange={(other) => set({ other })} />
             )}
           </>
         )}
-        <Stepper
-          label="Volunteers per shift"
-          noun="volunteers per shift"
-          value={a.people}
-          onChange={(people) => set({ people })}
-        />
+        <Stepper label="Volunteers per shift" noun="volunteers per shift" value={a.people} onChange={(people) => set({ people })} />
         {pieces.length > 0 && (
           <div>
             <p className="text-sm font-semibold tabular-nums">
@@ -1336,17 +1062,12 @@ function AddShiftsDrawer({
             <ul className="mt-1.5 divide-y divide-border rounded-lg border border-border text-sm tabular-nums">
               {days.flatMap((day) =>
                 pieces.map((p) => (
-                  <li
-                    key={`${day}-${p.start}`}
-                    className="flex min-h-11 items-center justify-between gap-3 px-3"
-                  >
+                  <li key={`${day}-${p.start}`} className="flex min-h-11 items-center justify-between gap-3 px-3">
                     <span>
                       {multiDay ? `${dayLabel(day)} · ` : ""}
                       {rangeWords(p.start, p.end)}
                     </span>
-                    <span className="text-muted">
-                      {plural(a.people ?? 0, "volunteer")}
-                    </span>
+                    <span className="text-muted">{plural(a.people ?? 0, "volunteer")}</span>
                   </li>
                 )),
               )}
@@ -1361,10 +1082,7 @@ function AddShiftsDrawer({
               onClick={() => set({ more: !a.more })}
               className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground"
             >
-              <span
-                aria-hidden
-                className={`inline-block text-muted transition-transform ${a.more ? "rotate-90" : ""}`}
-              >
+              <span aria-hidden className={`inline-block text-muted transition-transform ${a.more ? "rotate-90" : ""}`}>
                 ▸
               </span>
               Use these shifts for other jobs too
@@ -1374,25 +1092,19 @@ function AddShiftsDrawer({
                 <legend className="sr-only">Also add these shifts to</legend>
                 <div className="space-y-2">
                   {others.map((j) => (
-                    <label
-                      key={j.id}
-                      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-field-border px-3 text-sm"
-                    >
+                    <label key={j.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-field-border px-3 text-sm">
                       <input
                         type="checkbox"
                         checked={a.also.includes(j.id)}
                         onChange={(x) =>
                           set({
-                            also: x.target.checked
-                              ? [...a.also, j.id]
-                              : a.also.filter((id) => id !== j.id),
+                            also: x.target.checked ? [...a.also, j.id] : a.also.filter((id) => id !== j.id),
                           })
                         }
                         className="size-5 shrink-0 accent-[var(--color-brand)]"
                       />
                       <span>
-                        <span className="font-semibold">{j.name}</span>{" "}
-                        <span className="text-muted">· needs a shift</span>
+                        <span className="font-semibold">{j.name}</span> <span className="text-muted">· needs a shift</span>
                       </span>
                     </label>
                   ))}
@@ -1401,14 +1113,8 @@ function AddShiftsDrawer({
             )}
           </div>
         )}
-        <button
-          type="button"
-          onClick={() => set({ single: !a.single })}
-          className={`${LINK} inline-flex min-h-11 items-center justify-self-start text-sm`}
-        >
-          {a.single
-            ? "Split it into several shifts instead"
-            : "Add one shift with its own times instead"}
+        <button type="button" onClick={() => set({ single: !a.single })} className={`${LINK} inline-flex min-h-11 items-center justify-self-start text-sm`}>
+          {a.single ? "Split it into several shifts instead" : "Add one shift with its own times instead"}
         </button>
       </div>
     </SetupDrawer>
@@ -1460,8 +1166,7 @@ function EditShiftDrawer({
   const changed = JSON.stringify(v) !== JSON.stringify(first);
   const s = toMinutes(v.from);
   const e = toMinutes(v.to);
-  const timeChanged =
-    v.day !== shift.day || v.from !== first.from || v.to !== first.to;
+  const timeChanged = v.day !== shift.day || v.from !== first.from || v.to !== first.to;
   const min = Math.max(1, shift.signedUp);
   const set = (x: Partial<typeof v>) => {
     setV((o) => ({ ...o, ...x }));
@@ -1479,14 +1184,9 @@ function EditShiftDrawer({
     if (busy.current) return;
     // Nothing changed: Save shift just closes.
     if (!changed && !conflict) return discard();
-    if (s === null || e === null)
-      return setProblem("Add a start time and an end time");
+    if (s === null || e === null) return setProblem("Add a start time and an end time");
     if (!v.people || v.people < min)
-      return setProblem(
-        shift.signedUp
-          ? `At least ${shift.signedUp}: that many signed up`
-          : "Add how many volunteers this shift needs",
-      );
+      return setProblem(shift.signedUp ? `At least ${shift.signedUp}, because that many have signed up` : "Add how many volunteers this shift needs");
     if (v.people > 500) return setProblem("500 volunteers per shift at most");
     const res: { outcome: "ok" | "conflict" | "failed" } = {
       outcome: "failed",
@@ -1533,20 +1233,10 @@ function EditShiftDrawer({
   const theirs = conflict && {
     first: conflict.by.split(" ")[0] || conflict.by,
     words: (() => {
-      const st = toMinutes(
-        utcToZonedTime(conflict.startsAt, event.timezone).slice(0, 5),
-      );
-      const en = toMinutes(
-        utcToZonedTime(conflict.endsAt, event.timezone).slice(0, 5),
-      );
-      if (
-        st !== null &&
-        en !== null &&
-        (st !== shift.start || en % 1440 !== shift.end % 1440)
-      )
-        return `It now runs ${rangeWords(st, en)}`;
-      if (conflict.people !== shift.people)
-        return `It now needs ${plural(conflict.people, "volunteer")}`;
+      const st = toMinutes(utcToZonedTime(conflict.startsAt, event.timezone).slice(0, 5));
+      const en = toMinutes(utcToZonedTime(conflict.endsAt, event.timezone).slice(0, 5));
+      if (st !== null && en !== null && (st !== shift.start || en % 1440 !== shift.end % 1440)) return `It now runs ${rangeWords(st, en)}`;
+      if (conflict.people !== shift.people) return `It now needs ${plural(conflict.people, "volunteer")}`;
       return "Their change is saved";
     })(),
   };
@@ -1576,11 +1266,7 @@ function EditShiftDrawer({
       >
         Use {theirs?.first}&apos;s change
       </button>
-      <button
-        type="button"
-        onClick={() => void save(conflict.version)}
-        className={OUTLINE}
-      >
+      <button type="button" onClick={() => void save(conflict.version)} className={OUTLINE}>
         Save my change
       </button>
     </DrawerFoot>
@@ -1588,8 +1274,7 @@ function EditShiftDrawer({
     <DrawerFoot
       note={
         <p role="alert" className="text-sm font-semibold text-danger">
-          <span aria-hidden>▲ </span>Couldn&apos;t save. Your changes are still
-          here.
+          <span aria-hidden>▲ </span>Couldn&apos;t save. Your changes are still here.
         </p>
       }
     >
@@ -1609,9 +1294,7 @@ function EditShiftDrawer({
           </p>
         ) : event.published && timeChanged && shift.signedUp > 0 ? (
           <p className="text-sm font-semibold">
-            {plural(shift.signedUp, "volunteer")}{" "}
-            {shift.signedUp === 1 ? "gets" : "get"} an updated invite when you
-            save
+            {plural(shift.signedUp, "volunteer")} {shift.signedUp === 1 ? "gets" : "get"} an updated invite when you save
           </p>
         ) : undefined
       }
@@ -1619,21 +1302,12 @@ function EditShiftDrawer({
         shift.signedUp > 0 ? (
           <p className="flex min-h-11 items-center text-sm">
             <span>
-              <span className="font-semibold">
-                Can&apos;t delete: {plural(shift.signedUp, "person", "people")}{" "}
-                signed up
-              </span>
-              <span className="block text-muted">
-                Change its time or volunteers instead
-              </span>
+              <span className="font-semibold">Can&apos;t delete: {plural(shift.signedUp, "person", "people")} signed up</span>
+              <span className="block text-muted">Change its time or volunteers instead</span>
             </span>
           </p>
         ) : (
-          <button
-            type="button"
-            onClick={() => setAsk("delete")}
-            className="inline-flex min-h-11 items-center text-sm font-semibold text-danger"
-          >
+          <button type="button" onClick={() => setAsk("delete")} className="inline-flex min-h-11 items-center text-sm font-semibold text-danger">
             Delete this shift…
           </button>
         )
@@ -1642,12 +1316,7 @@ function EditShiftDrawer({
       <button type="button" onClick={tryClose} className={OUTLINE}>
         Cancel
       </button>
-      <button
-        type="button"
-        onClick={() => void save()}
-        aria-disabled={saving || undefined}
-        className={FILLED}
-      >
+      <button type="button" onClick={() => void save()} aria-disabled={saving || undefined} className={FILLED}>
         {saving ? "Saving…" : "Save shift"}
       </button>
     </DrawerFoot>
@@ -1661,19 +1330,11 @@ function EditShiftDrawer({
           </span>
           Save your changes to this shift?
         </p>
-        <button
-          type="button"
-          onClick={() => void save()}
-          className={`${FILLED} w-full`}
-        >
+        <button type="button" onClick={() => void save()} className={`${FILLED} w-full`}>
           Save shift
         </button>
         <div className="flex gap-2 [&>*]:flex-1">
-          <button
-            type="button"
-            onClick={() => setAsk(null)}
-            className={OUTLINE}
-          >
+          <button type="button" onClick={() => setAsk(null)} className={OUTLINE}>
             Keep editing
           </button>
           <button type="button" onClick={discard} className={DANGER_OUTLINE}>
@@ -1683,15 +1344,9 @@ function EditShiftDrawer({
       </div>
     ) : ask === "delete" ? (
       <div role="alert" className="space-y-2">
-        <p className="text-sm font-semibold">
-          Delete this shift? Nobody has signed up, so nobody is affected
-        </p>
+        <p className="text-sm font-semibold">Delete this shift? Nobody has signed up, so nobody is affected</p>
         <div className="flex gap-2 [&>*]:flex-1">
-          <button
-            type="button"
-            onClick={() => setAsk(null)}
-            className={OUTLINE}
-          >
+          <button type="button" onClick={() => setAsk(null)} className={OUTLINE}>
             Keep the shift
           </button>
           <button
@@ -1707,35 +1362,15 @@ function EditShiftDrawer({
       </div>
     ) : undefined;
   return (
-    <SetupDrawer
-      open={open}
-      title={title}
-      onClose={() => (ask ? setAsk(null) : tryClose())}
-      foot={foot}
-      asking={asking}
-    >
+    <SetupDrawer open={open} title={title} onClose={() => (ask ? setAsk(null) : tryClose())} foot={foot} asking={asking}>
       <div className="grid gap-4">
-        {multiDay && (
-          <Segments
-            label="Day"
-            items={event.days.map((d) => ({ value: d.iso, label: d.label }))}
-            value={v.day}
-            onChange={(day) => set({ day })}
-          />
-        )}
+        {multiDay && <Segments label="Day" items={event.days.map((d) => ({ value: d.iso, label: d.label }))} value={v.day} onChange={(day) => set({ day })} />}
         <div className="grid grid-cols-2 gap-3">
           <Field label="Start time">
-            <TimeField
-              value={v.from}
-              onChange={(x) => set({ from: x.target.value })}
-            />
+            <TimeField value={v.from} onChange={(x) => set({ from: x.target.value })} />
           </Field>
           <Field label="End time">
-            <TimeField
-              value={v.to}
-              after={v.from || undefined}
-              onChange={(x) => set({ to: x.target.value })}
-            />
+            <TimeField value={v.to} after={v.from || undefined} onChange={(x) => set({ to: x.target.value })} />
           </Field>
         </div>
         <Stepper
@@ -1744,18 +1379,10 @@ function EditShiftDrawer({
           min={min}
           value={v.people}
           onChange={(people) => set({ people })}
-          hint={
-            shift.signedUp
-              ? `At least ${shift.signedUp}: that many signed up`
-              : undefined
-          }
+          hint={shift.signedUp ? `At least ${shift.signedUp}, because that many have signed up` : undefined}
         />
         <Field label="Duties (optional)">
-          <Textarea
-            rows={2}
-            value={v.duties}
-            onChange={(x) => set({ duties: x.target.value })}
-          />
+          <Textarea rows={2} value={v.duties} onChange={(x) => set({ duties: x.target.value })} />
         </Field>
       </div>
     </SetupDrawer>
@@ -1792,18 +1419,14 @@ function AddJobFlow({
   const [a, setA] = useState<FlowAnswers>(emptyAnswers);
   const [allPast, setAllPast] = useState(false);
   // A half-made job from an earlier visit in this browser, offered back on the first screen.
-  const [kept, setKept] = useState<{ a: FlowAnswers; step: FlowStep } | null>(
-    null,
-  );
+  const [kept, setKept] = useState<{ a: FlowAnswers; step: FlowStep } | null>(null);
   // One request id per job: a retry or a second tap saves it once.
   const request = useRef<string | null>(null);
   useEffect(() => {
     if (!open) return;
     try {
       const raw = window.localStorage.getItem(DRAFT_KEY(event.id));
-      const parsed = raw
-        ? (JSON.parse(raw) as { a: FlowAnswers; step: FlowStep })
-        : null;
+      const parsed = raw ? (JSON.parse(raw) as { a: FlowAnswers; step: FlowStep }) : null;
       // eslint-disable-next-line react-hooks/set-state-in-effect
       if (parsed?.a && flowStarted(parsed.a)) setKept(parsed);
     } catch {
@@ -1813,11 +1436,7 @@ function AddJobFlow({
   // Kept as it's answered, so closing the tab or a phone call doesn't lose it.
   useEffect(() => {
     try {
-      if (flowStarted(a))
-        window.localStorage.setItem(
-          DRAFT_KEY(event.id),
-          JSON.stringify({ a, step }),
-        );
+      if (flowStarted(a)) window.localStorage.setItem(DRAFT_KEY(event.id), JSON.stringify({ a, step }));
     } catch {
       // Not kept: storage is blocked.
     }
@@ -1865,9 +1484,7 @@ function AddJobFlow({
   const pieces = flowPieces(a, event.hours);
   const totals = flowTotals(a, event.hours, days.length);
   const hours = flowHours(a, event.hours);
-  const hoursWords = event.hours
-    ? rangeWords(event.hours.start, event.hours.end)
-    : null;
+  const hoursWords = event.hours ? rangeWords(event.hours.start, event.hours.end) : null;
   const dayWords = !multiDay
     ? (event.days[0]?.label ?? "")
     : a.day === ALL_DAYS
@@ -1901,9 +1518,7 @@ function AddJobFlow({
     setSaving(true);
     request.current ??= newRequestId();
     const id = request.current;
-    const ok = await run(() =>
-      addJobWithShifts(event.id, name, a.duties, specs, id),
-    );
+    const ok = await run(() => addJobWithShifts(event.id, name, a.duties, specs, id));
     setSaving(false);
     if (!ok) return;
     reset();
@@ -1911,27 +1526,13 @@ function AddJobFlow({
     if (again) setTimeout(() => nameBox.current?.focus(), 0);
   };
   const notSure = (t: string, pick: () => void) => (
-    <button
-      type="button"
-      onClick={pick}
-      className="inline-flex min-h-11 items-center justify-self-start text-left text-sm text-muted"
-    >
+    <button type="button" onClick={pick} className="inline-flex min-h-11 items-center justify-self-start text-left text-sm text-muted">
       <span>
-        Not sure?{" "}
-        <span className="font-semibold text-brand underline underline-offset-4 dark:text-foreground">
-          We&apos;ll start you with {t}
-        </span>
+        Not sure? <span className="font-semibold text-brand underline underline-offset-4 dark:text-foreground">We&apos;ll start you with {t}</span>
       </span>
     </button>
   );
-  const chip = (j: string) => (
-    <Chip
-      key={j}
-      label={j}
-      picked={a.name.trim() === j}
-      onPick={() => set({ name: j })}
-    />
-  );
+  const chip = (j: string) => <Chip key={j} label={j} picked={a.name.trim() === j} onPick={() => set({ name: j })} />;
   // Past names: six at a time, filtered as the name is typed, without jobs this event already has.
   const past = pastChoices(pastJobs, have, a.name, allPast);
   const problemLine = problem && (
@@ -1943,24 +1544,14 @@ function AddJobFlow({
     step === 5 ? (
       <div className="space-y-2">
         {problemLine}
-        <button
-          type="button"
-          onClick={() => void save(false)}
-          disabled={saving}
-          className={`${FILLED} w-full disabled:opacity-70`}
-        >
+        <button type="button" onClick={() => void save(false)} disabled={saving} className={`${FILLED} w-full disabled:opacity-70`}>
           {saving ? "Saving…" : "Save job"}
         </button>
         <div className="flex gap-2 [&>*:first-child]:flex-none [&>*:last-child]:flex-1">
           <button type="button" onClick={() => go(4)} className={OUTLINE}>
             Back
           </button>
-          <button
-            type="button"
-            onClick={() => void save(true)}
-            disabled={saving}
-            className={OUTLINE}
-          >
+          <button type="button" onClick={() => void save(true)} disabled={saving} className={OUTLINE}>
             Save and add another job
           </button>
         </div>
@@ -1974,11 +1565,7 @@ function AddJobFlow({
               Back
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={() => go(checking ? 5 : ((step - 1) as FlowStep))}
-              className={OUTLINE}
-            >
+            <button type="button" onClick={() => go(checking ? 5 : ((step - 1) as FlowStep))} className={OUTLINE}>
               Back
             </button>
           )}
@@ -1996,14 +1583,8 @@ function AddJobFlow({
         </span>
         {a.name.trim() || "This job"} isn&apos;t saved yet
       </p>
-      <p className="text-sm text-muted">
-        It saves on the last screen, with its shifts
-      </p>
-      <button
-        type="button"
-        onClick={() => setAsking(false)}
-        className={`${FILLED} w-full`}
-      >
+      <p className="text-sm text-muted">It saves on the last screen, with its shifts</p>
+      <button type="button" onClick={() => setAsking(false)} className={`${FILLED} w-full`}>
         Keep going
       </button>
       <button
@@ -2027,9 +1608,7 @@ function AddJobFlow({
               value={c.from}
               onChange={(x) =>
                 set({
-                  custom: a.custom.map((y, k) =>
-                    k === i ? { ...y, from: x.target.value } : y,
-                  ),
+                  custom: a.custom.map((y, k) => (k === i ? { ...y, from: x.target.value } : y)),
                 })
               }
             />
@@ -2040,9 +1619,7 @@ function AddJobFlow({
               after={c.from || undefined}
               onChange={(x) =>
                 set({
-                  custom: a.custom.map((y, k) =>
-                    k === i ? { ...y, to: x.target.value } : y,
-                  ),
+                  custom: a.custom.map((y, k) => (k === i ? { ...y, to: x.target.value } : y)),
                 })
               }
             />
@@ -2051,9 +1628,7 @@ function AddJobFlow({
             <button
               type="button"
               aria-label={`Remove shift ${i + 1}`}
-              onClick={() =>
-                set({ custom: a.custom.filter((_, k) => k !== i) })
-              }
+              onClick={() => set({ custom: a.custom.filter((_, k) => k !== i) })}
               className="inline-flex size-11 items-center justify-center rounded-md text-muted hover:text-danger"
             >
               <span aria-hidden>✕</span>
@@ -2075,31 +1650,20 @@ function AddJobFlow({
   const fromTo = (
     <div className="mt-2 grid grid-cols-2 gap-3">
       <Field label="Start time">
-        <TimeField
-          value={a.from}
-          onChange={(x) => set({ from: x.target.value })}
-        />
+        <TimeField value={a.from} onChange={(x) => set({ from: x.target.value })} />
       </Field>
       <Field label="End time">
-        <TimeField
-          value={a.to}
-          after={a.from || undefined}
-          onChange={(x) => set({ to: x.target.value })}
-        />
+        <TimeField value={a.to} after={a.from || undefined} onChange={(x) => set({ to: x.target.value })} />
       </Field>
     </div>
   );
   const preview = (piecesHere: Piece[]) =>
     piecesHere.length > 0 && (
       <p className="mt-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm tabular-nums">
-        <span className="font-semibold">
-          {plural(piecesHere.length, "shift")}:
-        </span>{" "}
-        {compactRanges(piecesHere)}
+        <span className="font-semibold">{plural(piecesHere.length, "shift")}:</span> {compactRanges(piecesHere)}
       </p>
     );
-  const splitFor = (len: number | null) =>
-    hours ? splitRange(hours.start, hours.end, len) : [];
+  const splitFor = (len: number | null) => (hours ? splitRange(hours.start, hours.end, len) : []);
   const rowsToCheck: [string, ReactNode, FlowStep][] = [
     ["What they do", a.duties.trim() || "Not added yet", 1],
     ["When", whenWords, 2],
@@ -2126,17 +1690,13 @@ function AddJobFlow({
             value={a.name}
             maxLength={120}
             onChange={(x) => set({ name: x.target.value })}
-            onKeyDown={(x) =>
-              x.key === "Enter" && (x.preventDefault(), nextStep())
-            }
+            onKeyDown={(x) => x.key === "Enter" && (x.preventDefault(), nextStep())}
             enterKeyHint="next"
             autoComplete="off"
           />
           {kept && !flowStarted(a) && (
             <div className="rounded-lg border border-brand/40 bg-brand-soft px-3 py-2 text-sm">
-              <p className="font-semibold [overflow-wrap:anywhere]">
-                {kept.a.name.trim() || "A job"} isn&apos;t saved yet
-              </p>
+              <p className="font-semibold [overflow-wrap:anywhere]">{kept.a.name.trim() || "A job"} isn&apos;t saved yet</p>
               <div className="flex flex-wrap gap-x-4">
                 <button
                   type="button"
@@ -2149,11 +1709,7 @@ function AddJobFlow({
                 >
                   Pick up where you left off
                 </button>
-                <button
-                  type="button"
-                  onClick={forget}
-                  className="inline-flex min-h-11 items-center font-semibold text-muted underline underline-offset-4"
-                >
+                <button type="button" onClick={forget} className="inline-flex min-h-11 items-center font-semibold text-muted underline underline-offset-4">
                   Start over
                 </button>
               </div>
@@ -2167,43 +1723,22 @@ function AddJobFlow({
                 {past.shown.map(chip)}
               </div>
               {!allPast && past.total > past.shown.length && (
-                <button
-                  type="button"
-                  onClick={() => setAllPast(true)}
-                  className={`${LINK} mt-1 inline-flex min-h-11 items-center text-sm`}
-                >
+                <button type="button" onClick={() => setAllPast(true)} className={`${LINK} mt-1 inline-flex min-h-11 items-center text-sm`}>
                   Show all {past.total}
                 </button>
               )}
             </div>
           )}
-          <Ideas
-            storageKey={IDEAS_KEY.jobs}
-            lead="Some groups use:"
-            items={JOB_IDEAS}
-            chip={chip}
-          />
+          <Ideas storageKey={IDEAS_KEY.jobs} lead="Some groups use:" items={JOB_IDEAS} chip={chip} />
           <Field label="What will they do? (optional)">
-            <Input
-              value={a.duties}
-              onChange={(x) => set({ duties: x.target.value })}
-              enterKeyHint="next"
-              autoComplete="off"
-            />
+            <Input value={a.duties} onChange={(x) => set({ duties: x.target.value })} enterKeyHint="next" autoComplete="off" />
           </Field>
         </div>
       )}
       {step === 2 && (
         <div className="grid gap-4">
           <h3 className="text-xl font-semibold">When do you need help?</h3>
-          {multiDay && (
-            <Segments
-              label="Day"
-              items={dayChoices(event.days)}
-              value={a.day}
-              onChange={(day) => set({ day })}
-            />
-          )}
+          {multiDay && <Segments label="Day" items={dayChoices(event.days)} value={a.day} onChange={(day) => set({ day })} />}
           <ChoiceRows
             name="when"
             legend="Hours"
@@ -2243,9 +1778,7 @@ function AddJobFlow({
       )}
       {step === 3 && (
         <div className="grid gap-4">
-          <h3 className="text-xl font-semibold">
-            How should we split it into shifts?
-          </h3>
+          <h3 className="text-xl font-semibold">How should we split it into shifts?</h3>
           <ChoiceRows
             name="split"
             legend={whenWords}
@@ -2266,22 +1799,14 @@ function AddJobFlow({
               },
             ]}
           >
-            {(sp) =>
-              sp === "custom"
-                ? custom
-                : sp === "one"
-                  ? null
-                  : preview(splitFor(Number(sp)))
-            }
+            {(sp) => (sp === "custom" ? custom : sp === "one" ? null : preview(splitFor(Number(sp))))}
           </ChoiceRows>
           {notSure("1-hour shifts", () => set({ split: "60" }))}
         </div>
       )}
       {step === 4 && (
         <div className="grid gap-4">
-          <h3 className="text-xl font-semibold">
-            How many volunteers per shift?
-          </h3>
+          <h3 className="text-xl font-semibold">How many volunteers per shift?</h3>
           <Stepper
             label="Volunteers per shift"
             noun="volunteers per shift"
@@ -2290,11 +1815,7 @@ function AddJobFlow({
             hint={
               <>
                 Not sure?{" "}
-                <button
-                  type="button"
-                  onClick={() => set({ people: 2 })}
-                  className="font-semibold text-brand underline underline-offset-4 dark:text-foreground"
-                >
+                <button type="button" onClick={() => set({ people: 2 })} className="font-semibold text-brand underline underline-offset-4 dark:text-foreground">
                   Start with 2
                 </button>
                 . You can change it anytime.
@@ -2311,20 +1832,14 @@ function AddJobFlow({
       {step === 5 && (
         <div className="grid gap-4">
           <p className="text-xl font-semibold [overflow-wrap:anywhere]">
-            {a.name.trim()} · {plural(totals.shifts, "shift")} · {totals.spots}{" "}
-            spots
+            {a.name.trim()} · {plural(totals.shifts, "shift")} · {totals.spots} spots
           </p>
           <dl className="divide-y divide-border rounded-lg border border-border text-sm">
             {rowsToCheck.map(([k, val, to]) => (
-              <div
-                key={k}
-                className="flex min-h-12 items-center gap-3 px-3 py-1.5"
-              >
+              <div key={k} className="flex min-h-12 items-center gap-3 px-3 py-1.5">
                 <div className="min-w-0 flex-1">
                   <dt className="text-muted">{k}</dt>
-                  <dd className="font-semibold tabular-nums [overflow-wrap:anywhere]">
-                    {val}
-                  </dd>
+                  <dd className="font-semibold tabular-nums [overflow-wrap:anywhere]">{val}</dd>
                 </div>
                 <button
                   type="button"
@@ -2340,10 +1855,7 @@ function AddJobFlow({
               </div>
             ))}
           </dl>
-          <p className="text-sm text-muted">
-            Instructions, place, and age rules are in the job&apos;s More
-            options, now or later
-          </p>
+          <p className="text-sm text-muted">Instructions, place, and age rules are in the job&apos;s More options, now or later</p>
         </div>
       )}
     </SetupDrawer>

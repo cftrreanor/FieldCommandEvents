@@ -115,7 +115,7 @@ export function NewDateList({
       <Link href={newDateSpotHref(base, s)} className={LINK}>
         {newDateSpotLabel(s)}
       </Link>
-      {s.what === "item" && s.job && s.job !== "Things to bring" ? <span className="text-muted"> · {s.job}</span> : null}
+      {s.what === "item" && s.job && !/^(items|things) to bring$/i.test(s.job) ? <span className="text-muted"> · {s.job}</span> : null}
       {s.count > 1 && <span className="text-muted"> · {places(s.count)}</span>}
     </li>
   );
@@ -192,7 +192,7 @@ export async function CopiedNote({ facts: f, place = "event" }: { facts: CopyFac
       [
         summary.jobs ? plural(summary.jobs, "job", "jobs") : "",
         summary.shifts ? plural(summary.shifts, "shift", "shifts") : "",
-        summary.items ? plural(summary.items, "thing to bring", "things to bring") : "",
+        summary.items ? plural(summary.items, "item to bring", "items to bring") : "",
         summary.rooms ? plural(summary.rooms, "room", "rooms") : "",
         f.files ? mapsAndDocuments(f.files) : "",
       ].filter(Boolean),
@@ -346,7 +346,7 @@ export function CopiedStepsLine({ facts: f, labels }: { facts: CopyFacts; labels
   if (!left.length) return null;
   return (
     <p className="mt-2 text-sm">
-      <span className="font-semibold">Copied: check it</span> · {listAnd(left)}
+      <span className="font-semibold">Copied: check</span> {listAnd(left)}
     </p>
   );
 }

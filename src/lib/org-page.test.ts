@@ -37,10 +37,10 @@ test("a month name that comes round again gets its year", () => {
 
 test("the kind's own words", () => {
   assert.equal(kindWords(ev({ kind: "fair" })).button, "Sign up to help");
-  assert.equal(kindWords(ev({ soonest_shift: null, open_spots: 0, items_needed: 4 })).word, "Things to bring");
+  assert.equal(kindWords(ev({ soonest_shift: null, open_spots: 0, items_needed: 4 })).word, "Items to bring");
   assert.equal(kindWords(ev({})).word, "Volunteer event");
   assert.equal(needWords(ev({ open_spots: 1 })), "1 spot open");
-  assert.equal(needWords(ev({ open_spots: 0, items_needed: 10 })), "10 things still needed");
+  assert.equal(needWords(ev({ open_spots: 0, items_needed: 10 })), "10 items still needed");
 });
 
 test("when: today starts with the time; several days say shifts each day", () => {
@@ -86,6 +86,6 @@ test("More ways to help never offers a shift already under way", () => {
   assert.deepEqual(ways.map((w) => (w.type === "event" ? w.event.slug : w.help.id)), ["later"]);
 });
 
-test("Things to bring has its own icon", () => {
+test("Items to bring has its own icon", () => {
   assert.equal(kindWords(ev({ soonest_shift: null, open_spots: 0, items_needed: 4 })).icon, "bag");
 });

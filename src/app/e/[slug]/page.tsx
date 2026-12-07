@@ -19,7 +19,7 @@ import { closesAtLabel, parentRegistrationClosed } from "@/lib/parents";
 import { ScheduleUpdateBanner } from "@/components/schedule-update-banner";
 import { EventBannerSlot } from "@/components/event-banner-slot";
 import { AutoRefresh, RefreshAt } from "@/components/auto-refresh";
-import { signupDay, signupIsOpen, signupOpensAt, signupState } from "@/lib/volunteer-signup";
+import { signupIsOpen, signupOpensAt, signupState, signupWhen } from "@/lib/volunteer-signup";
 import { FairBooths, boothHosts, type PublicBooth } from "./fair-booths";
 import { PresentedBy, SponsorLiveLine, SponsorThanks, partnersNotSponsors } from "./public-sponsors";
 import { isSponsorKind, type PublicSponsor } from "@/lib/sponsors";
@@ -59,7 +59,7 @@ async function loadEvent(slug: string) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("events")
-    .select("id, name, status, event_type, timezone, starts_on, ends_on, window_start, window_end, venue_name, venue_address, venue_place_id, public_notes, volunteer_signup_open, volunteer_signup_opens_on, band_registration_open, band_registration_deadline, band_registration_opens_on, performance_order_published, finals_published, schedule_updated_at, parent_registration_open, parent_registration_closes_at, parent_walk_ins_allowed")
+    .select("id, name, status, event_type, timezone, starts_on, ends_on, window_start, window_end, venue_name, venue_address, venue_place_id, public_notes, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at, band_registration_open, band_registration_deadline, band_registration_opens_on, performance_order_published, finals_published, schedule_updated_at, parent_registration_open, parent_registration_closes_at, parent_walk_ins_allowed")
     .eq("slug", slug)
     .maybeSingle();
   return data;
@@ -264,12 +264,12 @@ export default async function EventPublicPage({ params }: Params) {
             <Link href={`/e/${slug}/volunteer`} className="block">
               {/* Looks tappable: the brand border and title, and a "See the shifts" link line, like a button. */}
               <Card className="h-full border-brand transition hover:bg-brand-soft">
-                <p className="font-semibold text-brand">Volunteer sign-up opens {signupDay(signupLater)}</p>
-                <p className="mt-1 text-sm text-muted">See the shifts now, and come back {signupDay(signupLater)} to sign up.</p>
+                <p className="font-semibold text-brand">Volunteer sign-up opens {signupWhen(event, { zone: true })}</p>
+                <p className="mt-1 text-sm text-muted">See the shifts now, and come back {signupWhen(event)} to sign up.</p>
                 <p className="mt-2 text-sm font-semibold text-brand underline underline-offset-4">
                   See the shifts <span aria-hidden>→</span>
                 </p>
-                <RefreshAt at={signupOpensAt(signupLater, tz).toISOString()} />
+                <RefreshAt at={signupOpensAt(signupLater, tz, event.volunteer_signup_opens_at).toISOString()} />
               </Card>
             </Link>
           )}
@@ -325,7 +325,7 @@ export default async function EventPublicPage({ params }: Params) {
         <p className="mt-6 rounded-lg border border-brand bg-brand-soft px-4 py-3 text-sm">
           <span className="font-semibold">Volunteers needed</span> ·{" "}
           <Link href={`/e/${slug}/volunteer`} className="font-semibold text-brand underline">
-            {signupLater ? `Sign-up opens ${signupDay(signupLater)}` : "Sign up for a shift"}
+            {signupLater ? `Sign-up opens ${signupWhen(event)}` : "Sign up for a shift"}
           </Link>
         </p>
       )}

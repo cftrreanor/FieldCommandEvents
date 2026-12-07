@@ -476,14 +476,14 @@ export const audiences = {
     ],
     sections: [
       {
-        title: "Shifts and things to bring that fill evenly",
-        body: "Set how many people each shift needs, or how many of each thing to bring. Sign-ups stop when a spot is covered, so you never end up with ten desserts and no main dish.",
+        title: "Shifts and items to bring that fill evenly",
+        body: "Set how many people each shift needs, or how many of each item to bring. Sign-ups stop when a spot is covered, so you never end up with ten desserts and no main dish.",
         points: [
-          "Make any sign-up a list of things to bring, like sides, desserts, and drinks for a potluck, and everyone sees what's still needed",
+          "Make any sign-up a list of items to bring, like sides, desserts, and drinks for a potluck, and everyone sees what's still needed",
           "Build a day of equal shifts in one step, or add each shift by hand",
           "Add where volunteers should report, any instructions, and who's leading each sign-up",
           "Mark sign-ups as adults only, and open or close sign-ups whenever you're ready",
-          "Running it again? Duplicate last year's event onto new dates: jobs, shifts, and things to bring come over, and volunteers start fresh",
+          "Running it again? Duplicate last year's event onto new dates: jobs, shifts, and items to bring come over, and volunteers start fresh",
         ],
         screen: {
           src: "/screens/potluck-items.webp",
@@ -543,15 +543,15 @@ export const audiences = {
     steps: [
       {
         title: "Set up sign-ups and shifts",
-        body: "Add shifts or things to bring, and how many of each you need.",
+        body: "Add shifts or items to bring, and how many of each you need.",
         screen: "/screens/potluck-setup.webp",
-        alt: "Setting up a potluck's things to bring: main dishes, sides and salads, desserts, and drinks, with how many of each are needed.",
+        alt: "Setting up a potluck's items to bring: main dishes, sides and salads, desserts, and drinks, with how many of each are needed.",
       },
       {
         title: "Share a link or QR code",
         body: "Volunteers pick their own shifts and get a confirmation, calendar invite, and reminder.",
         screen: "/screens/potluck-signup.webp",
-        alt: "The Fall Potluck sign-up page on a phone: the date, the place, and the first things to bring.",
+        alt: "The Fall Potluck sign-up page on a phone: the date, the place, and the first items to bring.",
       },
       {
         title: "Check volunteers in",
@@ -563,7 +563,7 @@ export const audiences = {
     privacy: [
       { title: "No accounts, no ads", body: "Volunteers never make an account or see ads, and emails go out only for your event." },
       { title: "Your team", body: "Your organizers and Volunteer Leads (who run the check-in desk) see volunteers' names, emails, and phone numbers. Coordinators (who each run one sign-up) see them only on event day." },
-      { title: "Things to bring", body: "Other people signing up see what each person is bringing and the first names of adults, never the names of volunteers under 18." },
+      { title: "Items to bring", body: "Other people signing up see what each person is bringing and the first names of adults, never the names of volunteers under 18." },
       { title: "Under 18", body: "Volunteers under 18 are stored by first name and last initial, with a guardian's contact details. A record of the guardian's OK is kept." },
       { title: "Gone when it's over", body: "Volunteers' details are deleted 10 days after the event. With volunteer tracking (when your account includes it), adults' names, emails, and shift counts are kept until 2 years after their last event, so you can invite them back." },
     ],
@@ -586,7 +586,7 @@ export const audiences = {
       },
       {
         q: "Can I make a potluck sign-up?",
-        a: "Yes. Make any sign-up a list of things to bring, like sides, desserts, and drinks, with how many of each you need. People pick what they'll bring, and the list shows what's still needed.",
+        a: "Yes. Make any sign-up a list of items to bring, like sides, desserts, and drinks, with how many of each you need. People pick what they'll bring, and the list shows what's still needed.",
       },
       {
         q: "Do volunteers get reminders?",

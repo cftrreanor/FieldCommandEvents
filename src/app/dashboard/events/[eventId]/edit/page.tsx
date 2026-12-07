@@ -30,7 +30,7 @@ import { DuplicatePanel } from "./duplicate-panel";
 import { PublishCopyLink } from "../copy-publish";
 import { SignupOpensField } from "../signup-opens-field";
 import { SuccessToast } from "@/components/toaster";
-import { eventToday, signupBadge, signupDayToast, signupDay, signupDayHint, signupLastDay, signupRangeMessage, signupState } from "@/lib/volunteer-signup";
+import { eventToday, signupBadge, signupDayHint, signupDayToast, signupLastDay, signupRangeMessage, signupState, signupWhen } from "@/lib/volunteer-signup";
 import { isUnpublishedCopy } from "@/lib/duplicate-event";
 import { reopenBandRegistration, setBandRegistrationOpen } from "../../../band-actions";
 import { ReopenRegistration } from "../bands/reopen-registration";
@@ -61,6 +61,8 @@ import { possessive } from "@/lib/org-page-words";
 import { pilotOver } from "@/lib/site-pricing";
 
 export const metadata: Metadata = { title: "Event settings" };
+// Step 1 saves as people type; a moved last day waits 30 seconds to settle before the Account Host is emailed.
+export const maxDuration = 60;
 
 const TYPE_SUMMARY = {
   band_contest: "Bands register, get performance times, and are checked in on contest day, alongside your volunteers.",
@@ -101,7 +103,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
   const { data: event } = await supabase
     .from("events")
     .select(
-      "id, slug, organization_id, name, status, event_type, created_by, timezone, starts_on, ends_on, window_start, window_end, venue_name, venue_address, venue_place_id, venue_lat, venue_lng, band_registration_open, band_registration_deadline, band_registration_opens_on, public_notes, volunteer_signup_open, volunteer_signup_opens_on",
+      "id, slug, organization_id, name, status, event_type, created_by, timezone, starts_on, ends_on, window_start, window_end, venue_name, venue_address, venue_place_id, venue_lat, venue_lng, band_registration_open, band_registration_deadline, band_registration_opens_on, public_notes, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at",
     )
     .eq("id", eventId)
     .maybeSingle();
@@ -666,6 +668,8 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
                     <SignupOpensField
                       eventId={eventId}
                       initial={event.volunteer_signup_opens_on ?? ""}
+                      initialTime={event.volunteer_signup_opens_at}
+                      timezone={event.timezone}
                       today={eventToday(event.timezone)}
                       lastDay={signupLastDay(event)}
                       rangeMessage={signupRangeMessage(event, signupLastDay(event))}
@@ -678,7 +682,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
                             action={setVolunteerSignupOpen.bind(null, eventId, true)}
                             variant="secondary"
                             pendingText="Opening…"
-                            confirmMessage={`Open volunteer sign-up now? Volunteers can sign up from today instead of ${signupDay(event.volunteer_signup_opens_on!)}. Nobody is emailed.`}
+                            confirmMessage={`Open volunteer sign-up now? Volunteers can sign up from today instead of ${signupWhen(event)}. Nobody is emailed.`}
                             confirmLabel="Open sign-up now"
                           >
                             Open sign-up now

@@ -372,7 +372,15 @@ export type EmailRow = {
   links?: { label: string; url: string }[];
   /** Words before the links, like "Other calendars:". */
   linksLabel?: string;
+  /** An organizer's words under the detail (an item's note): its https:// addresses become links, nothing else's do. */
+  hostNote?: string | null;
 };
+
+/** A paragraph of an organizer's words (a job's instructions) whose https:// addresses become links. */
+export type LinkedParagraph = { links: string };
+/** Marks a paragraph as an organizer's words, so its https:// addresses become links; every other paragraph stays plain. */
+export const withLinks = (text: string): LinkedParagraph => ({ links: text });
+const paragraphText = (t: string | LinkedParagraph) => (typeof t === "string" ? t : t.links);
 
 /** A simple, readable layout that works in every email client. */
 export function emailLayout({
@@ -386,7 +394,7 @@ export function emailLayout({
   preheader,
 }: {
   heading: string;
-  paragraphs: string[];
+  paragraphs: (string | LinkedParagraph)[];
   rows?: EmailRow[];
   button?: { label: string; url: string };
   /** A short note right under the button ("Works until Sat, Mar 31, 2027"). */
@@ -397,9 +405,11 @@ export function emailLayout({
   /** The inbox preview line; the first paragraph if not given. */
   preheader?: string;
 }) {
-  // Paragraphs and row details can hold an organizer's words (a job's instructions): their https:// addresses are
-  // links, by the same rule as the sign-up page (B14); everything else is escaped. The text version keeps full addresses.
-  const p = (t: string) => `<p style="font-size:16px;line-height:24px;margin:0 0 16px">${linkifyHtml(t)}</p>`;
+  // Only an organizer's words, marked with withLinks or a row's linkify (a job's instructions, an item's note), get
+  // tappable https:// addresses, by the same rule as the sign-up page (B14); everything else is escaped as plain text.
+  // The text version keeps full addresses.
+  const p = (t: string | LinkedParagraph) =>
+    `<p style="font-size:16px;line-height:24px;margin:0 0 16px">${typeof t === "string" ? escape(t) : linkifyHtml(t.links)}</p>`;
   const a = (l: { label: string; url: string }) => `<a href="${escape(l.url)}" style="color:#0b3558;font-weight:bold">${escape(l.label)}</a>`;
   const list = rows?.length
     ? `<table role="presentation" style="width:100%;border-collapse:collapse;margin:0 0 24px">${rows
@@ -408,7 +418,7 @@ export function emailLayout({
             `<tr><td style="padding:12px 0;border-top:1px solid #dfe3e8">${
               r.strong
                 ? `<div style="color:#4b5f72;font-size:14px;line-height:20px">${escape(r.title)}</div><div style="font-weight:bold;font-size:17px;line-height:24px">${escape(r.detail)}</div>`
-                : `<div style="font-weight:bold;font-size:15px">${escape(r.title)}</div><div style="color:${r.plain ? "#1a1a1a" : "#4b5f72"};font-size:${r.plain ? 15 : 14}px;line-height:${r.plain ? 22 : 20}px">${linkifyHtml(r.detail).replace(/\n/g, "<br>")}</div>`
+                : `<div style="font-weight:bold;font-size:15px">${escape(r.title)}</div><div style="color:${r.plain ? "#1a1a1a" : "#4b5f72"};font-size:${r.plain ? 15 : 14}px;line-height:${r.plain ? 22 : 20}px">${[r.detail ? escape(r.detail) : "", r.hostNote ? linkifyHtml(r.hostNote) : ""].filter(Boolean).join("\n").replace(/\n/g, "<br>")}</div>`
             }${
               r.links?.length
                 ? `<div style="font-size:14px;line-height:22px;margin-top:4px;color:#4b5f72">${r.linksLabel ? `${escape(r.linksLabel)} ` : ""}${r.links.map(a).join(" &nbsp;·&nbsp; ")}</div>`
@@ -426,15 +436,15 @@ export function emailLayout({
 ${paragraphs.map(p).join("")}${list}${btn}${second}`,
     footer: footer ? [footer] : [],
     logoUrl: emailLogoUrl(),
-    preheader: preheader ?? paragraphs[0],
+    preheader: preheader ?? (paragraphs[0] === undefined ? undefined : paragraphText(paragraphs[0])),
   });
   const text = [
     heading,
     "",
     // The text version has no buttons, only links.
-    ...paragraphs.map((p) => p.replace(/\bthe button below\b/g, "the link below")),
+    ...paragraphs.map((p) => paragraphText(p).replace(/\bthe button below\b/g, "the link below")),
     "",
-    ...(rows ?? []).flatMap((r) => [`- ${r.title}: ${r.detail}`, ...(r.links ?? []).map((l) => `  ${l.label}: ${l.url}`)]),
+    ...(rows ?? []).flatMap((r) => [`- ${r.title}: ${[r.detail, r.hostNote].filter(Boolean).join("\n")}`, ...(r.links ?? []).map((l) => `  ${l.label}: ${l.url}`)]),
     "",
     ...(button ? [`${button.label}: ${button.url}`, ...(buttonNote ? [buttonNote] : [])] : []),
     ...(link ? [`${link.label}: ${link.url}`] : []),

@@ -5,8 +5,10 @@ import { useEffect, useId, useRef, useState, useTransition, type ReactNode } fro
 import { saveVolunteerSignupOpensOn } from "@/app/dashboard/actions";
 import { confirmDialog } from "@/components/confirm-dialog";
 import { DateField } from "@/components/date-field";
+import { TimeField } from "@/components/time-field";
 import { setPending } from "@/components/pending-edits";
 import { formatDate } from "@/lib/time";
+import { signupClock, signupWhen } from "@/lib/volunteer-signup";
 
 const CONNECTION = "Check your connection, then try again.";
 
@@ -19,6 +21,8 @@ const CONNECTION = "Check your connection, then try again.";
 export function SignupOpensField({
   eventId,
   initial,
+  initialTime = null,
+  timezone = "America/Chicago",
   today,
   lastDay,
   rangeMessage,
@@ -35,6 +39,9 @@ export function SignupOpensField({
   eventId: string;
   /** The saved day, or "" for none. */
   initial: string;
+  /** The saved time on that day ("19:00:00"), or null for the start of the day. */
+  initialTime?: string | null;
+  timezone?: string;
   /** Today in the event's time zone (YYYY-MM-DD). */
   today: string;
   /** The last day sign-up can open on (signupLastDay: the event's last day, or the day before a fair). */
@@ -56,24 +63,29 @@ export function SignupOpensField({
   const router = useRouter();
   const [value, setValue] = useState(initial);
   const [saved, setSaved] = useState(initial);
+  const [time, setTime] = useState(signupClock(initialTime) ?? "");
+  const [savedTime, setSavedTime] = useState(signupClock(initialTime) ?? "");
   const [status, setStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   const latest = useRef(initial);
   // A new saved day from the page (another tab, Open now) replaces what's shown.
-  const [seen, setSeen] = useState(initial);
-  if (initial !== seen) {
-    setSeen(initial);
+  const [seen, setSeen] = useState(`${initial} ${initialTime ?? ""}`);
+  if (`${initial} ${initialTime ?? ""}` !== seen) {
+    setSeen(`${initial} ${initialTime ?? ""}`);
     setSaved(initial);
     setValue(initial);
+    setSavedTime(signupClock(initialTime) ?? "");
+    setTime(signupClock(initialTime) ?? "");
   }
   useEffect(() => () => setPending(id, null), [id]);
 
-  const save = async (v: string) => {
-    latest.current = v;
+  const save = async (v: string, t: string = v ? time : "") => {
+    latest.current = `${v} ${t}`;
     setValue(v);
+    setTime(t);
     setError(null);
-    if (v === saved) {
+    if (v === saved && t === savedTime) {
       setStatus("idle");
       return;
     }
@@ -86,15 +98,16 @@ export function SignupOpensField({
     setPending(id, { kind: "saving" });
     let r: Awaited<ReturnType<typeof saveVolunteerSignupOpensOn>>;
     try {
-      r = await saveVolunteerSignupOpensOn(eventId, v);
+      r = await saveVolunteerSignupOpensOn(eventId, v, t);
     } catch {
       r = { error: CONNECTION };
     }
     setPending(id, null);
-    if (latest.current !== v) return;
+    if (latest.current !== `${v} ${t}`) return;
     if (r.error) {
       setValue(saved);
-      latest.current = saved;
+      setTime(savedTime);
+      latest.current = `${saved} ${savedTime}`;
       setStatus("idle");
       setError(r.error);
       // Someone else changed sign-up meanwhile: show what it is now.
@@ -102,6 +115,7 @@ export function SignupOpensField({
       return;
     }
     setSaved(v);
+    setSavedTime(v ? t : "");
     setStatus("saved");
     startTransition(() => router.refresh());
   };
@@ -143,6 +157,11 @@ export function SignupOpensField({
           className="max-w-xs"
         />
         {value && (
+          <div className="w-40">
+            <TimeField value={time} onChange={(e) => void save(value, e.target.value)} aria-label="Time sign-up opens (optional)" />
+          </div>
+        )}
+        {value && (
           <button
             type="button"
             onClick={() => void clear()}
@@ -165,7 +184,7 @@ export function SignupOpensField({
           ? "Saving…"
           : status === "saved"
             ? saved
-              ? `Saved. Sign-up opens ${formatDate(saved, { year: undefined })}`
+              ? `Saved. Sign-up opens ${signupWhen({ timezone, volunteer_signup_opens_on: saved, volunteer_signup_opens_at: savedTime }, { zone: true })}`
               : live
                 ? "Saved. Sign-up stays closed until you open it"
                 : blankLine

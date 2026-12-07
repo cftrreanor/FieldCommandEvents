@@ -1,6 +1,6 @@
 /**
  * How full an event's volunteer jobs are, counted the same way on every page:
- * shifts and things to bring, for the jobs volunteers can see (hidden jobs
+ * shifts and items to bring, for the jobs volunteers can see (hidden jobs
  * take no sign-ups, so they'd only add empty spots).
  */
 export function volunteerTotals<
@@ -14,13 +14,13 @@ export function volunteerTotals<
   const shiftCapacity = liveShifts.reduce((n, s) => n + s.max_capacity, 0);
   const itemFilled = liveItems.reduce((n, i) => n + i.claimed_count, 0);
   const itemCapacity = liveItems.reduce((n, i) => n + i.needed, 0);
-  // Shift spots and things to bring are different kinds of help, so they're counted apart in words.
+  // Shift spots and items to bring are different kinds of help, so they're counted apart in words.
   const parts = [
     liveShifts.length ? `${shiftFilled} of ${shiftCapacity} shift spots filled` : null,
-    liveItems.length ? `${itemFilled} of ${itemCapacity} things to bring covered` : null,
+    liveItems.length ? `${itemFilled} of ${itemCapacity} items to bring covered` : null,
   ].filter(Boolean);
   return {
-    /** "3 of 8 shift spots filled · 2 of 12 things to bring covered". */
+    /** "3 of 8 shift spots filled · 2 of 12 items to bring covered". */
     sentence: parts.length ? parts.join(" · ") : "0 of 0 spots filled",
     filled: liveShifts.reduce((n, s) => n + s.registered_count, 0) + liveItems.reduce((n, i) => n + i.claimed_count, 0),
     capacity: liveShifts.reduce((n, s) => n + s.max_capacity, 0) + liveItems.reduce((n, i) => n + i.needed, 0),

@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { markCopyStep } from "@/app/dashboard/duplicate-actions";
 import { usePendingCounts } from "@/components/pending-edits";
+import { listAnd } from "@/lib/duplicate-words";
 import { SETUP_STEPS as STEPS, type SetupStepFacts, type StepsKind } from "@/lib/setup-steps";
 
 /**
@@ -112,7 +113,7 @@ export function SetupSteps({
                     ? "Opened"
                     : "Done"
                   : now && unsaved
-                    ? "Now · Not saved"
+                    ? `Now · ${pending.line ?? "Not saved"}`
                     : needs
                       ? // "Now" first under the step you're on, then what it needs.
                         now
@@ -156,7 +157,7 @@ export function SetupSteps({
   const words = (s: (typeof steps)[number], i: number) => {
     if (preview) return i === here ? "Now" : "Not yet";
     if (i === here) {
-      if (unsaved) return "Now · Not saved";
+      if (unsaved) return `Now · ${pending.line ?? "Not saved"}`;
       if (needsWork.includes(s)) return `Now · ${stepNote(s.key, i) ?? ""}`;
       return done[i] && i < last ? "Now · All set" : "Now";
     }
@@ -218,7 +219,7 @@ export function SetupSteps({
             <span aria-hidden>◆ </span>Needs work: {otherNeeds.map((s) => s.label).join(", ")}
           </p>
         )}
-        {copiedSteps.length > 0 && <p className="mt-1 text-sm font-medium">Copied: check it · {copiedSteps.map((s) => s.label).join(", ")}</p>}
+        {copiedSteps.length > 0 && <p className="mt-1 text-sm font-medium">Copied: check {listAnd(copiedSteps.map((s) => s.label))}</p>}
         {(() => {
           const opened = steps.filter((s, i) => i !== here && copiedState(s.key) === "opened" && done[i]);
           return opened.length > 0 ? <p className="mt-1 text-sm text-muted">Opened: {opened.map((s) => s.label).join(", ")}</p> : null;

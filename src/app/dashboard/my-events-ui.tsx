@@ -286,7 +286,7 @@ export function DirectorCard({
  * teachers" is in PROJECT-CONTEXT; the 30-day deletion stays on New event's card).
  */
 const KINDS: [string, string, string][] = [
-  ["volunteer", "Volunteers and sign-ups", "Shifts and things to bring"],
+  ["volunteer", "Volunteers and sign-ups", "Shifts and items to bring"],
   ["fair", "School fair or fundraiser", "Booths and volunteer shifts"],
   ["conference", "Parent-teacher conferences", "Free for teachers"],
   ["meeting", "Meetings", "People book your hours"],

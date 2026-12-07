@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { signupOpensLaterOn } from "@/lib/volunteer-signup";
+import { signupOpensLaterOn, signupWhen } from "@/lib/volunteer-signup";
 import { friendlyDbError, type ActionState } from "@/lib/action-state";
 import { requireUser } from "@/lib/auth";
 import { copyCopiedFiles, loadCopyCoordinators, type CopiedFile, type DuplicateResult } from "@/lib/duplicate-event";
@@ -215,7 +215,7 @@ export async function publishCopy(eventId: string, send: string[], signup?: "now
   const supabase = await createClient();
   const { data: ev } = await supabase
     .from("events")
-    .select("event_type, name, timezone, band_registration_opens_on, volunteer_signup_opens_on")
+    .select("event_type, name, timezone, band_registration_opens_on, volunteer_signup_opens_on, volunteer_signup_opens_at")
     .eq("id", eventId)
     .maybeSingle();
   if (!ev) return { error: "Only the event's host can publish it." };
@@ -254,7 +254,7 @@ export async function publishCopy(eventId: string, send: string[], signup?: "now
   revalidatePath(`/dashboard/events/${eventId}`, "layout");
   revalidatePath("/dashboard", "layout");
 
-  const signupLater = signsUp && signup === "now" ? signupOpensLaterOn({ timezone: ev.timezone || "America/Chicago", volunteer_signup_opens_on: ev.volunteer_signup_opens_on }) : null;
+  const signupLater = signsUp && signup === "now" ? signupOpensLaterOn({ timezone: ev.timezone || "America/Chicago", volunteer_signup_opens_on: ev.volunteer_signup_opens_on, volunteer_signup_opens_at: ev.volunteer_signup_opens_at }) : null;
   const opensLater = ev.band_registration_opens_on && ev.band_registration_opens_on > utcToZonedDate(new Date().toISOString(), ev.timezone || "America/Chicago");
   const head = registers
     ? opensLater
@@ -264,7 +264,7 @@ export async function publishCopy(eventId: string, send: string[], signup?: "now
       ? signup === "later"
         ? "Published. Sign-up is closed until you open it"
         : signupLater
-          ? `Published. Volunteer sign-up opens ${formatDate(signupLater, { year: undefined })}`
+          ? `Published. Volunteer sign-up opens ${signupWhen({ timezone: ev.timezone || "America/Chicago", volunteer_signup_opens_on: signupLater, volunteer_signup_opens_at: ev.volunteer_signup_opens_at })}`
           : "Published, and sign-up is open"
       : "Published";
   // Only what happened to the event: the amber card below Links to share names anyone not emailed, with the buttons to

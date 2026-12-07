@@ -124,7 +124,7 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
     knownIds.length || pass.e.length
       ? await (await createClient())
           .from("events")
-          .select("id, slug, name, status, timezone, volunteer_signup_open, volunteer_signup_opens_on")
+          .select("id, slug, name, status, timezone, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at")
           .eq("status", "published")
           .eq("volunteer_signup_open", true)
           .or(

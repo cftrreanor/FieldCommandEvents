@@ -27,8 +27,8 @@ const OFFLINE = "Check your connection, then try again.";
 type SaveState = "idle" | "waiting" | "saving" | "saved" | "failed";
 
 /**
- * A volunteer event's (or band contest's) job: its name here (right under "Shifts / Things to bring"), then "More options"
- * drawn further down the card, after its shifts or things to bring. Everything saves itself a moment
+ * A volunteer event's (or band contest's) job: its name here (right under "Shifts / Items to bring"), then "More options"
+ * drawn further down the card, after its shifts or items to bring. Everything saves itself a moment
  * after the last change; the bar pinned to the bottom says so, and holds Delete job and Add another job.
  */
 export function JobForm({
@@ -173,7 +173,7 @@ export function JobForm({
     [],
   );
 
-  // Everything not saved on the job's page: this form, its things to bring, and shifts or things typed in but not added.
+  // Everything not saved on the job's page: this form, its items to bring, and shifts or things typed in but not added.
   const pending = usePendingCounts();
   const unsaved = pending.saving + pending.failed + pending.unadded > 0;
 
@@ -199,7 +199,7 @@ export function JobForm({
   }, []);
 
   // Any link to another page of the app while something isn't saved: save it first, then go.
-  // If it can't save, or a shift or thing to bring is typed in but not added, ask.
+  // If it can't save, or a shift or item to bring is typed in but not added, ask.
   const leaving = useRef(false);
   useEffect(() => {
     const guard = (e: MouseEvent) => {
@@ -222,7 +222,7 @@ export function JobForm({
             saved
               ? {
                   title: "Leave without adding it?",
-                  message: "You typed a shift or a thing to bring that isn't added yet.",
+                  message: "You typed a shift or an item to bring that isn't added yet.",
                   confirmLabel: "Leave anyway",
                   cancelLabel: "Stay here",
                 }
@@ -325,7 +325,7 @@ const SAVE_WORDS: Record<SaveState, string> = {
 
 /**
  * The job's bar, pinned to the bottom of the screen: whether everything on the job is saved, Delete job,
- * Add another job, and the next step. Until the job has a shift or a thing to bring, the next step is
+ * Add another job, and the next step. Until the job has a shift or an item to bring, the next step is
  * greyed out with a note saying why; once every job has one, publishing is the main button.
  */
 function JobBar({
@@ -356,7 +356,7 @@ function JobBar({
 }) {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // A thing to bring that just finished saving says "Saved" too, not just the job's own fields.
+  // An item to bring that just finished saving says "Saved" too, not just the job's own fields.
   const [itemSaved, setItemSaved] = useState(false);
   const [wasSaving, setWasSaving] = useState(pending.saving);
   if (pending.saving !== wasSaving) {
@@ -366,7 +366,7 @@ function JobBar({
   const button = "inline-flex min-h-11 items-center justify-center rounded-md px-4 text-sm font-semibold transition";
   const filled = `${button} bg-brand text-brand-foreground hover:bg-brand-hover`;
   const outline = `${button} border-[1.5px] border-brand bg-surface text-brand hover:bg-brand-soft`;
-  const needs = items ? "a thing to bring" : "a shift";
+  const needs = items ? "an item to bring" : "a shift";
   // The job's own form first, then the rest of the page's edits.
   const failedHere = save === "failed";
   const itemFailed = !failedHere && pending.failed > 0;
@@ -385,7 +385,7 @@ function JobBar({
             </span>
           ) : itemFailed ? (
             <span className="font-semibold text-danger">
-              Not saved. Give each thing to bring a name and a number, and check your connection.{" "}
+              Not saved. Give each item to bring a name and a number, and check your connection.{" "}
               <button type="button" onClick={flushPending} className="underline underline-offset-2">
                 Try again
               </button>
@@ -413,7 +413,7 @@ function JobBar({
             onClick={async () => {
               const ok = await confirmDialog({
                 title: "Delete this job?",
-                message: "Its shifts and things to bring are deleted too.",
+                message: "Its shifts and items to bring are deleted too.",
                 confirmLabel: "Delete job",
                 danger: true,
               });

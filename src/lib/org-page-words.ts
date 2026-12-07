@@ -127,11 +127,11 @@ export function reasonWords(reason: OrgPageReason | null, opts: { needsReview?: 
   }
 }
 
-/** "2 spots open", "10 things still needed", or both, for a listed event. */
+/** "2 spots open", "10 items still needed", or both, for a listed event. */
 export function needWords(spots: number, items: number): string {
   const parts = [
     spots > 0 ? `${spots} ${spots === 1 ? "spot" : "spots"} open` : null,
-    items > 0 ? `${items} ${items === 1 ? "thing" : "things"} still needed` : null,
+    items > 0 ? `${items} ${items === 1 ? "item" : "items"} still needed` : null,
   ].filter(Boolean);
   return parts.join(" and ") || "Listed";
 }

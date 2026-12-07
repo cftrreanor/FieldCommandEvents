@@ -119,7 +119,7 @@ test("each job's status in words; a missing Coordinator isn't work (decision 4)"
   assert.deepEqual(jobLine(job("a"), false), { line: "Needs a shift", warn: true, needs: true });
   assert.deepEqual(jobLine(job("a", { shifts: 3, spots: 12 }), false), { line: "3 shifts · 12 spots", warn: false, needs: false });
   assert.deepEqual(jobLine(job("a", { shifts: 1, spots: 12, filled: 8 }), true), { line: "8 of 12 spots filled", warn: false, needs: false });
-  assert.equal(jobLine(job("a", { items: true }), false).line, "Needs a thing to bring");
+  assert.equal(jobLine(job("a", { items: true }), false).line, "Needs an item to bring");
   assert.equal(jobLine(job("a", { shifts: 2, newDates: 1 }), false).line, "Add the new date");
 });
 

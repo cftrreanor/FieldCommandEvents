@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { DateField } from "@/components/date-field";
@@ -11,11 +12,7 @@ import { publishVolunteer } from "@/app/dashboard/volunteer-steps-actions";
 export type CopyPerson = { id: string; name: string; jobs: string[] };
 
 const andList = (xs: string[]) =>
-  xs.length <= 1
-    ? (xs[0] ?? "")
-    : xs.length === 2
-      ? `${xs[0]} and ${xs[1]}`
-      : `${xs.slice(0, -1).join(", ")}, and ${xs.at(-1)}`;
+  xs.length <= 1 ? (xs[0] ?? "") : xs.length === 2 ? `${xs[0]} and ${xs[1]}` : `${xs.slice(0, -1).join(", ")}, and ${xs.at(-1)}`;
 
 /**
  * The Publish step's choices and its pinned button (finding 10): "Sign-up opens" when you publish or on a day (and
@@ -27,6 +24,7 @@ export function VolunteerPublishForm({
   ready,
   readyWords,
   blockedWords,
+  blockedAction,
   people,
   firstDay,
   lastDay,
@@ -41,6 +39,8 @@ export function VolunteerPublishForm({
   ready: boolean;
   readyWords?: string;
   blockedWords?: { head: string; sub: string; warn: boolean };
+  /** The bar's button when publishing is blocked: the first thing to do. */
+  blockedAction?: { href: string; label: string };
   /** A copy's Coordinators not emailed yet, ticked to start. */
   people: CopyPerson[];
   firstDay: string;
@@ -63,6 +63,7 @@ export function VolunteerPublishForm({
   const [ticked, setTicked] = useState(people.map((p) => p.id));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [dayProblem, setDayProblem] = useState<string | null>(null);
   const going = people.filter((p) => ticked.includes(p.id));
   const label = going.length
     ? `Publish and email ${going.length === 1 ? going[0].name.split(" ")[0] : `${going.length} people`}`
@@ -71,9 +72,15 @@ export function VolunteerPublishForm({
       : "Publish event";
   const publish = async () => {
     if (busy || !ready) return;
-    if (when === "day" && !day) return setProblem("Pick the day sign-up opens");
-    setBusy(true);
     setProblem(null);
+    setDayProblem(null);
+    if (when === "day" && !day) {
+      // Under the Day field, with focus moved there.
+      setDayProblem("Pick the day sign-up opens");
+      document.getElementById("publish-opens-on")?.focus();
+      return;
+    }
+    setBusy(true);
     let r: Awaited<ReturnType<typeof publishVolunteer>>;
     try {
       r = await publishVolunteer(eventId, { when, day, time, send: ticked });
@@ -85,10 +92,15 @@ export function VolunteerPublishForm({
     }
     if (!r.ok) {
       setBusy(false);
+      // A problem with the day goes under the Day field; anything else under the card.
+      if (when === "day" && /^(Pick the day|Pick a day|Sign-up can open)/.test(r.error)) {
+        setDayProblem(r.error);
+        document.getElementById("publish-opens-on")?.focus();
+        return;
+      }
       return setProblem(r.error);
     }
     const q = new URLSearchParams({ published: "1" });
-    if (r.emailed.length) q.set("emailed", r.emailed.join("|"));
     router.push(`/dashboard/events/${eventId}?${q}`);
   };
   return (
@@ -98,36 +110,21 @@ export function VolunteerPublishForm({
         {ready && people.length > 0 && (
           <fieldset className="mt-4">
             <legend className="text-sm font-semibold">
-              {people.length === 1
-                ? `Is ${people[0].name} still coordinating?`
-                : "Are these Coordinators still coordinating?"}
+              {people.length === 1 ? `Is ${people[0].name} still coordinating?` : "Are these Coordinators still coordinating?"}
             </legend>
-            <p className="text-sm text-muted">
-              Ticked people get an invitation email when you publish
-            </p>
+            <p className="text-sm text-muted">Ticked people get an invitation email when you publish</p>
             <div className="mt-2 space-y-2">
               {people.map((p) => (
-                <label
-                  key={p.id}
-                  className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-field-border px-3 py-2 text-sm"
-                >
+                <label key={p.id} className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-field-border px-3 py-2 text-sm">
                   <input
                     type="checkbox"
                     checked={ticked.includes(p.id)}
-                    onChange={(e) =>
-                      setTicked(
-                        e.target.checked
-                          ? [...ticked, p.id]
-                          : ticked.filter((id) => id !== p.id),
-                      )
-                    }
+                    onChange={(e) => setTicked(e.target.checked ? [...ticked, p.id] : ticked.filter((id) => id !== p.id))}
                     className="size-5 shrink-0 accent-[var(--color-brand)]"
                   />
                   <span>
                     <span className="block font-semibold">{p.name}</span>
-                    <span className="block text-muted">
-                      Coordinator · {andList(p.jobs)}
-                    </span>
+                    <span className="block text-muted">Coordinator · {andList(p.jobs)}</span>
                   </span>
                 </label>
               ))}
@@ -172,21 +169,23 @@ export function VolunteerPublishForm({
             </fieldset>
             {when === "day" && (
               <div className="mt-3 grid grid-cols-2 gap-3 sm:max-w-md">
-                <Field label="Day">
+                <Field label="Day" error={dayProblem ?? undefined} errorId="publish-opens-on-error">
                   <DateField
+                    id="publish-opens-on"
                     name="opensOn"
                     value={day}
                     min={today}
                     max={lastDay < firstDay ? firstDay : lastDay}
-                    onChange={(e) => setDay(e.target.value)}
+                    aria-invalid={dayProblem ? true : undefined}
+                    aria-describedby={dayProblem ? "publish-opens-on-error" : undefined}
+                    onChange={(e) => {
+                      setDay(e.target.value);
+                      setDayProblem(null);
+                    }}
                   />
                 </Field>
-                <Field label="Time" hint={zone}>
-                  <TimeField
-                    name="opensAt"
-                    value={time}
-                    onChange={(e) => setTime(e.target.value)}
-                  />
+                <Field label="Time (optional)" hint={time ? zone : `Blank opens at the start of the day, ${zone}`}>
+                  <TimeField name="opensAt" value={time} onChange={(e) => setTime(e.target.value)} />
                 </Field>
               </div>
             )}
@@ -217,14 +216,13 @@ export function VolunteerPublishForm({
         // Pinned in the bar on every state that can publish, so it's always on the first screen.
         action={
           ready ? (
-            <button
-              type="button"
-              onClick={() => void publish()}
-              aria-disabled={busy || undefined}
-              className={`${FILLED} shrink-0`}
-            >
+            <button type="button" onClick={() => void publish()} aria-disabled={busy || undefined} className={`${FILLED} shrink-0`}>
               {busy ? "Publishing…" : label}
             </button>
+          ) : blockedAction ? (
+            <Link href={blockedAction.href} className={`${FILLED} shrink-0`}>
+              {blockedAction.label}
+            </Link>
           ) : (
             <span />
           )

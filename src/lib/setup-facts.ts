@@ -9,7 +9,7 @@ import { tooLongRooms, type Room } from "@/lib/rooms";
 import { isSponsorKind } from "@/lib/sponsors";
 import { loadEventSponsors } from "@/lib/sponsors-data";
 import { utcToZonedDate } from "@/lib/time";
-import { signupOpensLaterOn } from "@/lib/volunteer-signup";
+import { signupClock, signupOpensLaterOn } from "@/lib/volunteer-signup";
 import { loadAccountPlan } from "@/lib/plan";
 
 /**
@@ -23,7 +23,7 @@ export async function loadSetupFacts(eventId: string): Promise<SetupFacts | null
   const { data: event } = await supabase
     .from("events")
     .select(
-      "id, organization_id, status, event_type, volunteer_signup_open, volunteer_signup_opens_on, band_registration_open, performance_order_published, director_info, band_registration_deadline, band_registration_opens_on, classifications, finals_published, finalists_revealed, parent_registration_open, parent_registration_closes_at, venue_address, timezone, starts_on, window_start, window_end",
+      "id, organization_id, status, event_type, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at, band_registration_open, performance_order_published, director_info, band_registration_deadline, band_registration_opens_on, classifications, finals_published, finalists_revealed, parent_registration_open, parent_registration_closes_at, venue_address, timezone, starts_on, window_start, window_end",
     )
     .eq("id", eventId)
     .maybeSingle();
@@ -91,6 +91,7 @@ export async function loadSetupFacts(eventId: string): Promise<SetupFacts | null
     volunteerSignupOpen: event.volunteer_signup_open,
     // Only a day still to come: one that's here already just means "open".
     volunteerSignupOpensOn: signupOpensLaterOn(event),
+    volunteerSignupOpensAt: signupClock(event.volunteer_signup_opens_at),
     timezone: event.timezone,
     bandRegistrationOpen: Boolean(event.band_registration_open),
     scheduleShared: Boolean(event.performance_order_published),
@@ -152,7 +153,7 @@ function detailsMissing(event: { window_start: string | null; window_end: string
   return times && place ? "Add the place and times" : times ? "Add the times" : place ? "Add the place" : null;
 }
 
-/** A volunteer event's optional steps: things to bring listed, jobs with a Coordinator, and whether the package has them. */
+/** A volunteer event's optional steps: items to bring listed, jobs with a Coordinator, and whether the package has them. */
 async function loadVolunteerExtra(supabase: Awaited<ReturnType<typeof createClient>>, eventId: string, orgId: string): Promise<SetupFacts["volunteer"]> {
   const [{ count: things }, { data: leads }, { data: invites }, plan] = await Promise.all([
     supabase.from("station_items").select("id", { count: "exact", head: true }).eq("event_id", eventId),
@@ -166,7 +167,7 @@ async function loadVolunteerExtra(supabase: Awaited<ReturnType<typeof createClie
 
 /**
  * Each job (station): whether volunteers can see it, and whether it has a shift
- * or a thing to bring yet (what it needs before it's worth showing).
+ * or an item to bring yet (what it needs before it's worth showing).
  */
 async function loadJobs(supabase: Awaited<ReturnType<typeof createClient>>, eventId: string) {
   const [{ data: stations }, { data: shifts }, { data: items }] = await Promise.all([

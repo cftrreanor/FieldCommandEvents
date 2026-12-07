@@ -287,7 +287,7 @@ export default function StudentDataPrivacyPage() {
               can change or delete them.
             </li>
             <li>
-              Things to bring: anyone with the sign-up link sees the first name of each adult bringing something and their note (like
+              Items to bring: anyone with the sign-up link sees the first name of each adult bringing something and their note (like
               &ldquo;Brownies&rdquo;). For volunteers under 18, only the note shows, never a name.
             </li>
             <li>

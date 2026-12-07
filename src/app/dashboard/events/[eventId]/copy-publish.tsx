@@ -1,6 +1,6 @@
 "use client";
 
-import { signupOpensClock } from "@/lib/volunteer-signup";
+import { signupOpensClock, signupWhen } from "@/lib/volunteer-signup";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -32,6 +32,7 @@ export function CopyPublish({
   opensOn,
   deadline,
   signupOpensOn = null,
+  signupOpensTime = null,
   timezone = "America/Chicago",
   people,
   blocked,
@@ -48,6 +49,8 @@ export function CopyPublish({
   deadline: string | null;
   /** A volunteer event's day sign-up opens by itself, when it's after today: "now" opens it on that day. */
   signupOpensOn?: string | null;
+  /** Its time on that day ("19:00:00"), or null for the start of the day. */
+  signupOpensTime?: string | null;
   /** The event's time zone, for "at 12:00 AM Central Time". */
   timezone?: string;
   /** Not emailed yet (or expired), and can be sent: ticked to start. */
@@ -97,7 +100,7 @@ export function CopyPublish({
   const who = listAnd(going.map((p) => p.name));
   const count = `${going.length} ${going.length === 1 ? "Coordinator" : "Coordinators"}`;
   // Contests and festivals: the title asks one thing (publish, and email); the sentence says when registration opens.
-  const onDay = version === "now" && signupOpensOn ? `with sign-up opening ${formatDate(signupOpensOn, { year: undefined })}` : null;
+  const onDay = version === "now" && signupOpensOn ? `with sign-up opening ${signupWhen({ timezone, volunteer_signup_opens_on: signupOpensOn, volunteer_signup_opens_at: signupOpensTime })}` : null;
   const doing = onDay ?? (version === "now" ? "open sign-up" : version === "later" ? "open sign-up later" : "");
   const title = going.length
     ? `Publish ${eventName}${doing ? `, ${doing},` : ""} and email ${who}?`
@@ -110,7 +113,7 @@ export function CopyPublish({
     ? `Publish${doing ? `, ${doing},` : ""} and email ${count}`
     : version === "now"
       ? signupOpensOn
-        ? `Publish, sign-up opens ${formatDate(signupOpensOn, { weekday: undefined, year: undefined })}`
+        ? `Publish, sign-up opens ${signupWhen({ timezone, volunteer_signup_opens_on: signupOpensOn, volunteer_signup_opens_at: signupOpensTime }, { short: true })}`
         : "Publish and open sign-up"
       : version === "later"
         ? "Publish, open sign-up later"
@@ -122,7 +125,7 @@ export function CopyPublish({
   const sentence =
     version === "now"
       ? signupOpensOn
-        ? `Your public page goes online, and volunteer sign-up opens on ${formatDate(signupOpensOn, { year: undefined })} at ${signupOpensClock(timezone)}. Before then, the sign-up page says when it opens. Volunteers aren't emailed.`
+        ? `Your public page goes online, and volunteer sign-up opens on ${formatDate(signupOpensOn, { year: undefined })} at ${signupOpensClock(timezone, signupOpensTime)}. Before then, the sign-up page says when it opens. Volunteers aren't emailed.`
         : "Your public page goes online and volunteer sign-up opens right away. Volunteers aren't emailed."
       : version === "later"
         ? "Your public page goes online. Sign-up stays closed until you open it, so people can see the event but can't sign up yet. Volunteers aren't emailed."
@@ -176,7 +179,7 @@ export function CopyPublish({
         <div className="mt-5 space-y-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <button type="button" onClick={() => open("now")} className={go}>
-              {signupOpensOn ? `Publish, sign-up opens ${formatDate(signupOpensOn, { weekday: undefined, year: undefined })}` : "Publish and open sign-up"}
+              {signupOpensOn ? `Publish, sign-up opens ${signupWhen({ timezone, volunteer_signup_opens_on: signupOpensOn, volunteer_signup_opens_at: signupOpensTime }, { short: true })}` : "Publish and open sign-up"}
             </button>
             <a href={previewHref} target="_blank" className="inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline">
               Preview the sign-up page
@@ -217,7 +220,7 @@ export function CopyPublish({
             {unopened.length > 0 && (
               <div className="mt-4 rounded-md border border-border bg-background px-3 py-2 text-sm leading-6">
                 <p>
-                  <span className="font-semibold">Copied: check it</span> ·{" "}
+                  <span className="font-semibold">Copied: check</span>{" "}
                   {unopened.map((u, i) => (
                     <span key={u.label}>
                       {i > 0 && (i === unopened.length - 1 ? (unopened.length > 2 ? ", and " : " and ") : ", ")}

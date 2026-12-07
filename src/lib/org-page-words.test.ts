@@ -37,5 +37,5 @@ test("every reason has words, and listed has none", () => {
 
 test("need words", () => {
   assert.equal(needWords(2, 0), "2 spots open");
-  assert.equal(needWords(1, 3), "1 spot open and 3 things still needed");
+  assert.equal(needWords(1, 3), "1 spot open and 3 items still needed");
 });

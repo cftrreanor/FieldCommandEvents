@@ -22,6 +22,7 @@ import {
   type OrgHelp,
   type OrgListingEvent,
 } from "@/lib/org-page";
+import { signupWhen } from "@/lib/volunteer-signup";
 
 export const BTN_OUTLINE =
   "inline-flex min-h-11 items-center justify-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold hover:border-brand";
@@ -115,7 +116,7 @@ function EventRow({ e, facts, level, inert }: { e: OrgListingEvent; facts?: Shif
           // In place of the sign-up button: its shifts are under way, and none is left to start.
           <p className="mt-2 text-sm font-semibold">Happening now</p>
         ) : (
-          <p className="mt-2 text-sm font-semibold">{e.opens_on ? `Volunteer sign-up opens ${dayWords(e.opens_on)}` : needWords(e)}</p>
+          <p className="mt-2 text-sm font-semibold">{e.opens_on ? `Volunteer sign-up opens ${signupWhen({ timezone: e.timezone, volunteer_signup_opens_on: e.opens_on, volunteer_signup_opens_at: e.opens_at })}` : needWords(e)}</p>
         )}
         {facts?.held && (
           <p className="mt-2 text-sm">

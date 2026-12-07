@@ -60,7 +60,7 @@ async function shiftFacts(orgId: string, slugs: string[], held: string[]): Promi
 async function hasFullEvents(orgId: string) {
   const { data } = await createAdminClient()
     .from("events")
-    // Something to take: shifts still to come, or things to bring (an event with neither isn't "full").
+    // Something to take: shifts still to come, or items to bring (an event with neither isn't "full").
     .select("event_type, timezone, starts_on, ends_on, shifts(id), station_items(id)")
     .gt("shifts.ends_at", new Date().toISOString())
     .eq("organization_id", orgId)

@@ -242,7 +242,7 @@ export async function saveShift(
   const supabase = await createClient();
   const { data: before } = await supabase.from("shifts").select("starts_at, ends_at, registered_count").eq("id", input.id).maybeSingle();
   if (before && input.people < before.registered_count)
-    return fail(`At least ${before.registered_count}: that many signed up. Remove a volunteer first to make it smaller.`);
+    return fail(`At least ${before.registered_count}, because that many have signed up. Remove a volunteer first to make it smaller.`);
   const { data, error } = await supabase.rpc("save_shift", {
     p_shift: input.id,
     p_version: input.version,

@@ -30,3 +30,11 @@ test("markup shows as text, and the email escapes it", () => {
   assert.ok(html.includes('rel="noopener noreferrer nofollow ugc"'));
   assert.ok(html.includes("&lt;c&gt;"));
 });
+
+test("a closing bracket that belongs to the address stays in it; one around it stays text", () => {
+  const inside = linkParts("Like https://en.wikipedia.org/wiki/Fry_(cooking) for the fryer").filter((p) => "href" in p)[0] as { href: string };
+  assert.equal(inside.href, "https://en.wikipedia.org/wiki/Fry_(cooking)");
+  const around = linkParts("Bring cups (see https://example.com/cups).");
+  assert.deepEqual(around.at(-1), { text: ")." });
+  assert.equal((around[1] as { href: string }).href, "https://example.com/cups");
+});
