@@ -13,7 +13,7 @@ import type { IconName } from "./icons";
  */
 export type Audience = {
   path: `/${string}`;
-  /** The event type (src/lib/event-types.ts) ticked on this page's pilot form. */
+  /** The event type (src/lib/event-types.ts) checked on this page's pilot form. */
   eventType: string;
   icon: IconName;
   /** Short name, for links between the pages. */

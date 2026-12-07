@@ -31,6 +31,7 @@ import { publishAndOpen, publishAndOpenSignups, publishSignupLater, setVolunteer
 import { openBandRegistrationNow, publishAndOpenBandRegistration, setBandRegistrationOpen } from "../../band-actions";
 import { setParentRegistrationOpen } from "./parents/actions";
 import { ActionButton } from "./forms";
+import { HiddenLine, ItemsCard, JobsCard } from "./volunteer-cards";
 import { type Shift } from "./station-panel";
 import { EventBannerSlot } from "@/components/event-banner-slot";
 import { liveEventBanners } from "@/lib/event-banners";
@@ -119,6 +120,15 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
     .eq("id", eventId)
     .maybeSingle();
   if (!event) missing();
+  // A volunteer event's "What do you need help with?" (20270220000000; read apart so the page still opens before it).
+  const needsRow = event.event_type === "volunteer"
+    ? ((await supabase.from("events").select("uses_shifts, uses_items, shifts_signup_closed, items_signup_closed").eq("id", eventId).maybeSingle()).data as {
+        uses_shifts: boolean;
+        uses_items: boolean;
+        shifts_signup_closed: boolean;
+        items_signup_closed: boolean;
+      } | null)
+    : null;
   const bandsHere = hasBands(event.event_type);
   // Band contests and group events both take registrations; groups move through rooms.
   const groupsHere = hasEnsembles(event.event_type);
@@ -228,8 +238,10 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   // A volunteer draft can be saved before its times are in.
   const windowLabel = event.window_start && event.window_end ? formatTimeRange(event.window_start, event.window_end, tz) : "Times not set yet";
 
+  // A volunteer event counts only the parts it uses (spec 2026-12-07): an unchecked part's jobs or items are hidden.
+  const inUse = (st: { signup_kind?: string | null }) => !needsRow || (st.signup_kind === "items" ? needsRow.uses_items : needsRow.uses_shifts);
   // Totals count only the jobs volunteers can see (hosts and leads read hidden ones too), the same way as Volunteer jobs.
-  const totals = volunteerTotals(stations as { id: string; showing?: boolean }[], shifts ?? [], itemRows ?? []);
+  const totals = volunteerTotals(stations.filter(inUse) as { id: string; showing?: boolean }[], shifts ?? [], itemRows ?? []);
   const liveShifts = totals.liveShifts;
   const signedUp = totals.filled;
 
@@ -440,7 +452,43 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
           },
         ]
       : []),
-    ...(!conferenceHere && (stations.length > 0 || event.event_type === "volunteer")
+    ...(needsRow
+      ? [
+          // One sign-up page for both cards, so its open and close switch is here (R2 departure from pattern rule 18).
+          {
+            who: "Sign-up page",
+            what: signupLater
+              ? `Sign-up opens ${signupWhen(event)}`
+              : needsRow.uses_shifts && needsRow.uses_items
+                ? "Volunteers pick a shift or an item"
+                : needsRow.uses_items
+                  ? "Volunteers pick an item to bring"
+                  : "Volunteers pick a shift",
+            url: `${publicUrl}/volunteer`,
+            on: event.volunteer_signup_open,
+            off: "Sign-up is closed",
+            control:
+              access.isHost && published && !past && !signupLater ? (
+                <ActionButton
+                  action={setVolunteerSignupOpen.bind(null, eventId, !event.volunteer_signup_open)}
+                  variant={event.volunteer_signup_open ? "quiet-stop" : "secondary"}
+                  className={event.volunteer_signup_open ? "-ml-3" : undefined}
+                  confirmMessage={
+                    event.volunteer_signup_open
+                      ? needsRow.uses_shifts
+                        ? "Close volunteer sign-up? The sign-up page stops taking new volunteers. Everyone already signed up keeps their spot."
+                        : "Close volunteer sign-up? The sign-up page stops taking new sign-ups. Everyone already signed up keeps their items."
+                      : undefined
+                  }
+                  confirmLabel={event.volunteer_signup_open ? "Close sign-up" : undefined}
+                  pendingText={event.volunteer_signup_open ? "Closing…" : "Opening…"}
+                >
+                  {event.volunteer_signup_open ? "Close sign-up" : "Open sign-up"}
+                </ActionButton>
+              ) : undefined,
+          },
+        ]
+      : !conferenceHere && stations.length > 0
       ? [
           {
             who: "Volunteers",
@@ -503,7 +551,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   const showDay =
     (bandsHere && (access.canManage || myStations.length > 0)) ||
     (roomsHere && !!groupStatus) ||
-    (!bandsHere && !conferenceHere && (access.canManage || myStations.length > 0));
+    (!bandsHere && !conferenceHere && (access.canManage || myStations.length > 0) && !(needsRow && !needsRow.uses_shifts));
 
   const day = showDay ? (
     <PageSection id="day" title={dayTitle}>
@@ -965,10 +1013,100 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
 
   // A published volunteer event's jobs with no shift or item to bring (hosts only, from the setup facts).
   const liveEmpty = published && usesJobs(event.event_type) ? (setup?.emptyJobs ?? []) : [];
+  const liveEmptyWarning =
+    liveEmpty.length > 0 ? (
+      <div className="rounded-md border border-warning/40 bg-warning-soft p-4 text-sm leading-6">
+        <p className="font-semibold">
+          <span aria-hidden>◆ </span>
+          {liveEmpty.length === 1 ? "1 job isn't on the sign-up page yet" : `${liveEmpty.length} jobs aren't on the sign-up page yet`}
+        </p>
+        <ul className="mt-1">
+          {liveEmpty.map((j) => (
+            <li key={j.id}>
+              {j.name} needs a shift.{" "}
+              <Link href={`/dashboard/events/${eventId}/volunteering?station=${j.id}`} className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4">
+                Add a shift
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ) : null;
   // No volunteer jobs at all (a draft or live): one line and "Add a job", not a row of zeros (light check, 2026-11-08).
   const noJobsYet = stations.length === 0;
-  const volunteers =
-    access.canManage && !conferenceHere ? (
+  // A volunteer event: a Jobs card and an Items card, each only when it's used, or one quiet line for a hidden part
+  // that still has jobs or items (spec 2026-12-07, screens 18–20, 27, 31).
+  const needsBlock = needsRow && access.canManage ? await (async () => {
+    const shiftIds = new Set((totals.liveShifts as Shift[]).map((x) => x.id));
+    const itemIds = new Set(totals.liveItems.map((x) => x.id));
+    const [{ data: onShifts }, { data: bringing }] = await Promise.all([
+      needsRow.uses_shifts
+        ? supabase.from("volunteer_assignments").select("volunteer_id, shift_id, shifts!inner(event_id)").eq("shifts.event_id", eventId)
+        : Promise.resolve({ data: [] as { volunteer_id: string; shift_id: string }[] }),
+      needsRow.uses_items ? supabase.from("item_signups").select("volunteer_id, item_id").eq("event_id", eventId) : Promise.resolve({ data: [] as { volunteer_id: string; item_id: string }[] }),
+    ]);
+    const shiftPeople = new Set(((onShifts ?? []) as { volunteer_id: string; shift_id: string }[]).filter((r) => shiftIds.has(r.shift_id)).map((r) => r.volunteer_id)).size;
+    const itemPeople = new Set(((bringing ?? []) as { volunteer_id: string; item_id: string }[]).filter((r) => itemIds.has(r.item_id)).map((r) => r.volunteer_id)).size;
+    const shiftJobs = stations.filter((st) => st.signup_kind !== "items");
+    const itemStations = new Set(stations.filter((st) => st.signup_kind === "items").map((st) => st.id));
+    const allItems = (itemRows ?? []).filter((i) => itemStations.has(i.station_id));
+    const live = totals.liveShifts as Shift[];
+    const openShifts = live
+      .filter((x) => x.registered_count < x.max_capacity)
+      .sort((a, b) => a.registered_count / a.max_capacity - b.registered_count / b.max_capacity || a.starts_at.localeCompare(b.starts_at));
+    const openItems = totals.liveItems.filter((i) => i.claimed_count < i.needed).sort((a, b) => a.claimed_count / a.needed - b.claimed_count / b.needed);
+    const canChange = access.isHost && !past;
+    const showingJobs = shiftJobs.filter((st) => (st as { showing?: boolean }).showing !== false);
+    const needsNow = { shifts: needsRow.uses_shifts, items: needsRow.uses_items };
+    return (
+      <>
+        {needsRow.uses_shifts ? (
+          <PageSection id="volunteers" title="Jobs">
+            <JobsCard
+              eventId={eventId}
+              jobs={showingJobs.length}
+              filled={live.reduce((n, x) => n + x.registered_count, 0)}
+              spots={live.reduce((n, x) => n + x.max_capacity, 0)}
+              volunteers={shiftPeople}
+              checkedIn={isEventDay ? checkedIn : null}
+              needs={openShifts.slice(0, 3).map((x) => ({
+                id: x.id,
+                label: stationName(x.station_id) ?? "A job",
+                when: `${multiDay ? `${formatDate(utcToZonedDate(x.starts_at, tz), { year: undefined })} · ` : ""}${formatTimeRange(x.starts_at, x.ends_at, tz, { zone: false })}`,
+                filled: x.registered_count,
+                of: x.max_capacity,
+              }))}
+              openShifts={openShifts.length}
+              closed={needsRow.shifts_signup_closed}
+              canChange={canChange}
+              warning={liveEmptyWarning}
+            />
+          </PageSection>
+        ) : access.isHost && shiftJobs.length > 0 ? (
+          <HiddenLine eventId={eventId} part="shifts" count={shiftJobs.length} needs={needsNow} />
+        ) : null}
+        {needsRow.uses_items ? (
+          <PageSection id="items" title="Items">
+            <ItemsCard
+              eventId={eventId}
+              items={totals.liveItems.length}
+              claimed={totals.liveItems.reduce((n, i) => n + i.claimed_count, 0)}
+              needed={totals.liveItems.reduce((n, i) => n + i.needed, 0)}
+              people={itemPeople}
+              still={openItems.length}
+              rows={openItems.slice(0, 3).map((i) => ({ id: i.id, label: i.name, filled: i.claimed_count, of: i.needed }))}
+              closed={needsRow.items_signup_closed}
+              canChange={canChange}
+            />
+          </PageSection>
+        ) : access.isHost && allItems.length > 0 ? (
+          <HiddenLine eventId={eventId} part="items" count={allItems.length} needs={needsNow} />
+        ) : null}
+      </>
+    );
+  })() : null;
+  const volunteers = needsBlock ??
+    (access.canManage && !conferenceHere ? (
       // Named like its step where there is one ("Jobs and shifts").
       <PageSection id="volunteers" title={usesJobs(event.event_type) ? "Jobs and shifts" : "Volunteers"}>
         <Card className="space-y-5">
@@ -1079,7 +1217,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
           )}
         </Card>
       </PageSection>
-    ) : null;
+    ) : null);
 
   // Hosts add and manage files in event settings; the rest of the team sees what's shared with them.
   const filesBlock =
@@ -1231,7 +1369,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
           ? "Booths and partners"
           : signupsLabel,
     schedule: roomsHere ? "Rooms and schedule" : "Performance schedule",
-    volunteers: usesJobs(event.event_type) ? "Jobs and shifts" : "Volunteers",
+    volunteers: needsRow ? (needsRow.uses_shifts ? "Jobs" : needsRow.uses_items ? "Items" : "") : usesJobs(event.event_type) ? "Jobs and shifts" : "Volunteers",
     sponsors: "Sponsors",
     files: "Maps and documents",
   };
@@ -1625,7 +1763,7 @@ function PublishPanel({
               <Fragment key={line}>
                 {orgLine && /^(Nobody is emailed|Volunteers aren't emailed)/.test(line) && (
                   <li className="flex gap-2">
-                    {/* The same width as the ticks, so every line starts in one column. */}
+                    {/* The same width as the checks, so every line starts in one column. */}
                     <span aria-hidden className={`w-4 shrink-0 text-center ${orgLine.shown ? "text-success" : "text-muted"}`}>
                       {orgLine.shown ? "✓" : "–"}
                     </span>
@@ -1930,6 +2068,8 @@ type ShareRow = {
   /** Why the page isn't usable yet, and where to change that. */
   off?: string;
   fix?: { label: string; href: string };
+  /** The row's own switch (a volunteer event's Close sign-up). */
+  control?: ReactNode;
 };
 
 /**
@@ -1965,20 +2105,22 @@ function ShareLinks({ rows, qrs, slug, canFix }: { rows: ShareRow[]; qrs: (strin
                 >
                   {r.url.replace(/^https?:\/\//, "")} ↗
                 </a>
-                <span className="flex shrink-0 gap-x-4 whitespace-nowrap">
+                <span className="flex shrink-0 items-center gap-x-4 whitespace-nowrap">
                   <CopyLink url={r.url} className={linkClass} />
                   {qrs[i] && (
                     <a href={qrs[i]!} download={`${slug}-${r.url.split("/").pop()}-qr.png`} className={linkClass}>
                       QR code
                     </a>
                   )}
+                  {canFix && r.control}
                 </span>
               </div>
             ) : (
               <p className="text-sm leading-6">
                 <span className="block break-all font-mono text-[13px] text-muted">{r.url.replace(/^https?:\/\//, "")}</span>
                 <span className="text-muted">{r.off}</span>
-                {canFix && r.fix && (
+                {canFix && r.control && <span className="mt-1 block">{r.control}</span>}
+                {canFix && !r.control && r.fix && (
                   <>
                     {" · "}
                     <Link href={r.fix.href} className="font-medium text-brand underline-offset-4 hover:underline">

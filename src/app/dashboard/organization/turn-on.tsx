@@ -107,7 +107,7 @@ function TurnOnForm({
 }) {
   const [name, setName] = useState(startName);
   const [contact, setContact] = useState(startContact);
-  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [checked, setChecked] = useState<Set<string>>(new Set());
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -117,10 +117,10 @@ function TurnOnForm({
   useLeaveGuard("Turning on your organization page");
   useEffect(() => heading.current?.focus(), []);
 
-  const all = events.length > 0 && ticked.size === events.length;
-  const chosen = events.filter((e) => ticked.has(e.id));
+  const all = events.length > 0 && checked.size === events.length;
+  const chosen = events.filter((e) => checked.has(e.id));
   const toggle = (id: string) =>
-    setTicked((s) => {
+    setChecked((s) => {
       const n = new Set(s);
       if (n.has(id)) n.delete(id);
       else n.add(id);
@@ -146,7 +146,7 @@ function TurnOnForm({
     setBusy(true);
     setErrors({});
     try {
-      const res = await turnOnOrgPage(orgId, { name, contact, eventIds: [...ticked] });
+      const res = await turnOnOrgPage(orgId, { name, contact, eventIds: [...checked] });
       if (res.error) {
         const next: Errors = res.field ? { [res.field]: res.error } : { other: res.error };
         setErrors(next);
@@ -233,7 +233,7 @@ function TurnOnForm({
             <>
               <button
                 type="button"
-                onClick={() => setTicked(all ? new Set() : new Set(events.map((e) => e.id)))}
+                onClick={() => setChecked(all ? new Set() : new Set(events.map((e) => e.id)))}
                 className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4"
               >
                 {all ? "Clear all" : `Select all ${events.length}`}
@@ -244,7 +244,7 @@ function TurnOnForm({
                     <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-lg border border-border px-3 py-2.5 hover:border-brand">
                       <input
                         type="checkbox"
-                        checked={ticked.has(e.id)}
+                        checked={checked.has(e.id)}
                         onChange={() => toggle(e.id)}
                         className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--brand)]"
                       />
@@ -260,7 +260,7 @@ function TurnOnForm({
                         <span className="block text-sm">
                           {orgPageKindLabel(e.kind)} · {dayRange(e.startsOn, e.endsOn)}
                         </span>
-                        <span className="block text-sm text-muted">{e.draft ? (ticked.has(e.id) ? "Draft. Shows once you publish it" : "Draft. Select it to show it once it's published") : e.signup}</span>
+                        <span className="block text-sm text-muted">{e.draft ? (checked.has(e.id) ? "Draft. Shows once you publish it" : "Draft. Select it to show it once it's published") : e.signup}</span>
                       </span>
                     </label>
                   </li>

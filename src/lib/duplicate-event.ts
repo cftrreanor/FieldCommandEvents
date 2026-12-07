@@ -85,7 +85,7 @@ export type CopyPublishCheck = {
   /** Every spot still holding "[new date]", in step order. Publishing waits for them (the database checks too). */
   newDates: NewDateSpot[];
   invitations: CopyCoordinator[];
-  /** Ticked in the publish window: not emailed yet, or expired, and able to be sent. */
+  /** Checked in the publish window: not emailed yet, or expired, and able to be sent. */
   toOffer: CopyCoordinator[];
   /** Not emailed yet or expired, and can't be sent now (with why). */
   cantSend: CopyCoordinator[];

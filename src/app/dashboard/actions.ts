@@ -619,7 +619,7 @@ export async function updateStation(
   return { ok: true, message: formData.get("intent") === "later" ? "Saved. Finish the rest when you're ready." : "Sign-up saved." };
 }
 
-/** A sign-up's leads become exactly these: the newly ticked are added (in the order shown), the unticked removed. */
+/** A sign-up's leads become exactly these: the newly checked are added (in the order shown), the unchecked removed. */
 async function syncStationLeads(
   supabase: Awaited<ReturnType<typeof createClient>>,
   eventId: string,

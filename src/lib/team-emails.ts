@@ -3,7 +3,7 @@ import { emailLayout } from "@/lib/email";
 import { formatDate, formatDateRange } from "@/lib/time";
 
 // Emails about the team changing: someone left an event (to its Account Host and Volunteer
-// Leads), and someone was removed (to that person, when the remover ticks "Let them know").
+// Leads), and someone was removed (to that person, when the remover checks "Let them know").
 // Design review 2026-11-05, finding 3.
 
 const ROLE = { volunteer_director: "Volunteer Lead", section_lead: "Coordinator", co_host: "co-host" } as const;

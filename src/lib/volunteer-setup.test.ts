@@ -187,6 +187,6 @@ test("past chips: six most recent, none already in the event, narrowed as you ty
   assert.equal(r.total, 7);
   assert.equal(pastChoices(past, ["parking"], "", true).shown.length, 7);
   assert.deepEqual(pastChoices(past, [], "crew", false).shown, ["Setup crew", "Cleanup crew"]);
-  // A picked chip stays, ticked.
+  // A picked chip stays, checked.
   assert.deepEqual(pastChoices(past, [], "Greeters", false).shown, ["Greeters"]);
 });

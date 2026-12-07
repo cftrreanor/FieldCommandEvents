@@ -62,7 +62,8 @@ const payloadSchema = z.object({
   booker: z.object({
     name: z.string().trim().min(2, "Please enter your first and last name.").max(200),
     email: z.string().trim().toLowerCase().email("Please enter a valid email address."),
-    phone: z.string().trim().min(1, "Please enter your mobile phone number."),
+    // Optional when only items are picked (owner row 30); a shift still needs it (checked below).
+    phone: z.string().trim().max(40),
     minor: z.boolean(),
     age: age.nullable(),
   }),
@@ -125,8 +126,12 @@ export async function signUpVolunteer(eventId: string, _prev: SignupState, formD
   const onFile = booker.phone === PHONE_ON_FILE && !booker.minor ? await passContact(await readPass(), eventId) : null;
   const carried = onFile && !onFile.minor && onFile.phone && onFile.email.toLowerCase() === booker.email.trim().toLowerCase() ? onFile.phone : null;
   if (booker.phone === PHONE_ON_FILE && !carried) return { error: "Please enter your cell phone number." };
-  const phone = normalizePhone(carried ?? booker.phone);
-  if (!phone) return { error: "Please enter a 10-digit cell phone number." };
+  // Someone only bringing items can leave the phone blank (R3-B12); a shift, or anyone added, needs it.
+  const itemsOnly = shiftIds.length === 0 && people.length === 0;
+  const typed = carried ?? booker.phone;
+  if (!typed && !itemsOnly) return { error: "Please enter your mobile phone number." };
+  const phone = typed ? normalizePhone(typed) : null;
+  if (typed && !phone) return { error: "Please enter a 10-digit cell phone number." };
   if (booker.minor && booker.age == null) return { error: "Please enter your age." };
   // Only an adult can sign up a volunteer under 13 (sign_up_volunteer and sign_up_group refuse it too, in the same words).
   if (booker.minor && needsAdult(booker.age)) return { error: UNDER_13 };
@@ -150,7 +155,7 @@ export async function signUpVolunteer(eventId: string, _prev: SignupState, formD
     if (booker.minor) return { error: "Pick a shift for yourself first. Then you can add other people." };
   }
   const anyMinor = booker.minor || people.some((p) => p.minor);
-  if (anyMinor && !consent) return { error: "Please tick the box to confirm permission for everyone under 18." };
+  if (anyMinor && !consent) return { error: "Please check the box to confirm permission for everyone under 18." };
   if (!(await passesBotCheck(formData))) return { error: BOT_CHECK_FAILED };
 
   const result = await saveSignup(
@@ -193,7 +198,7 @@ async function saveSignup(
     others,
     consent: anyMinor,
   }: {
-    booker: { name: string; email: string; phone: string; minor: boolean; age: number | null };
+    booker: { name: string; email: string; phone: string | null; minor: boolean; age: number | null };
     shiftIds: string[];
     items: SignupPayload["items"];
     people: SignupPayload["people"];
@@ -503,7 +508,7 @@ const TOO_MANY = "That's a lot of sign-ups in a few minutes. Please wait a littl
 /**
  * Signs the remembered person (pass_contact for this event's account, read again here: never from the page) up for
  * one shift, filling in only what the device doesn't have (name, email, phone) from the form. One adult only: the
- * remembered booker is an adult, or, with no details on this device, "I'm 18 or older" is ticked (confirmAgeProblem);
+ * remembered booker is an adult, or, with no details on this device, "I'm 18 or older" is checked (confirmAgeProblem);
  * anyone under 18 uses the full form, which checks ages and asks for a guardian's consent. Through sign_up_group like
  * every sign-up; the new shift joins this device's pass, the usual confirmation email goes out, and the sign-up is
  * counted under the confirm step's own source.
@@ -524,7 +529,7 @@ export async function confirmWithPass(eventId: string, _prev: ConfirmState, form
 
   const pass = await readPass();
   const remembered = fresh ? null : await passContact(pass, eventId);
-  const ageProblem = confirmAgeProblem({ remembered, adultTicked: adult });
+  const ageProblem = confirmAgeProblem({ remembered, adultChecked: adult });
   if (ageProblem) return { error: ageProblem };
   // The first-time path leans on the invisible bot check: without it set up on the live site, it's refused.
   if (!remembered && !botCheckConfigured() && process.env.VERCEL_ENV === "production") {

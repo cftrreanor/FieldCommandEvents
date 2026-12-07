@@ -23,6 +23,12 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
 4. **The same shape for every kind:** Details, then the event's own step or steps, then Publish. Optional
    steps are marked "Optional" and never block. An optional step that would hold only one setting isn't a
    step: the setting goes on Publish (a one-day meetings event's contact email, owner, 2026-11-09).
+   **Departure (volunteer events, owner rows 22, 25, 27):** a volunteer event's steps follow "What do you need help
+   with?" on Details (two checkboxes, nothing checked on a fresh event): Details, Jobs and shifts, Coordinators,
+   Items to bring, Publish, with Jobs and shifts and Coordinators only for People to work jobs and shifts, and
+   Items to bring only for Items to bring (3, 4, or 5 steps). Items to bring is never marked Optional (it's what
+   the organizer checked). Until a box is checked, the bar shows "Step 1: Details" with no count and no strip, and
+   Next says just "Next". One rule (`volunteerSkips`) feeds the step bar, Publish, My events, and the checklist.
 5. **Every step says where it stands, in words, not color alone:** "Done", "Now", "Not yet", "Optional", or
    what it needs ("Add a job"). The step you're on always says "Now" first, with a capital after it ("Now · Add a job"). On phones,
    the steps that need work are named in a line under the bar.
@@ -61,6 +67,12 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
 ## 5. Once it's live
 18. **The event page is home.** Each area is a card named like its step, showing how full it is (a bar and
     two counts) and a button that says what it does.
+    **Departure (volunteer events, spec 2026-12-07):** the cards are "Jobs" and "Items", each only when the event
+    uses it, with buttons "Edit jobs and shifts" and "Edit items to bring". One sign-up page covers both, so "Close
+    sign-up" is on the Sign-up page row of Links to share; per-part close ("Close item sign-up instead") is offered
+    only in the live drawer, and a closed part says so on its card with Reopen. A part that's unchecked but still
+    has work leaves one quiet line ("4 items are hidden, not deleted · Show them again"), not a card. An items-only
+    event has no Event day card.
 19. **Each area's management page:** a status card with the link to share, Copy link, and Preview, then
     the settings (often in tabs).
 20. **Unpublish and Delete live only in Event settings, Publishing and more.** Unpublish says, for each
@@ -69,6 +81,9 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
 21. **Changes that affect people who signed up are explicit.** A page where saving changes things for
     people already booked uses a Save button, says why only once something has changed, and warns about
     anyone the change affects before saving. [L3, L18]
+    **Departure (volunteer events, owner row 26):** unchecking a part with sign-ups cancels them all and emails
+    each person, with no per-person choice. Its drawer acts right away (not on Save), says "You can't undo this"
+    under the red button, and refuses if someone signed up while it was open (the list comes back, newest first).
 
 ## 6. Words
 22. **One word per thing, one thing per word,** across every kind of event and every screen. [L5]
@@ -120,9 +135,14 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
 | "Not ready to publish yet" and "When you publish" | `src/app/dashboard/events/[eventId]/page.tsx` (`PublishPanel`) and `src/lib/setup-checklist.ts` (`publishEffects`) |
 | No second tracker on drafts | `src/app/dashboard/events/[eventId]/page.tsx` (`steppedSetup`) |
 | The setup checklist and My events step count | `src/lib/setup-checklist.ts` |
+| Which steps a volunteer event shows (from its two checkboxes) | `src/lib/setup-steps.ts` (`volunteerSkips`) and `src/components/needs-store.ts` (the bar follows the boxes before a reload) |
+| "What do you need help with?" and its confirms | `src/app/dashboard/events/_components/need-boxes.tsx` and `src/app/dashboard/volunteer-needs-actions.ts` |
+| A volunteer event's Jobs and Items cards, the hidden line, and Reopen | `src/app/dashboard/events/[eventId]/volunteer-cards.tsx` |
 
 ### Checklist for a new kind of event
 - [ ] Its steps are added to `SETUP_STEPS`: Details, its own step(s), Publish.
+- [ ] If its steps depend on an answer on Details (as a volunteer event's do), one helper decides them for the step
+      bar, Publish, My events, and the checklist, and the database checks the same rule before publishing.
 - [ ] The layout shows the step bar for it while it's a draft, with what each step still needs.
 - [ ] It's added to `steppedSetup` and `stepOnly`, so drafts have one tracker and the Details step has no
       second menu.

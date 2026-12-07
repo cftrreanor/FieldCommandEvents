@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getEventAccess } from "@/lib/data";
@@ -21,9 +22,20 @@ export default async function CoordinatorsPage({ params, searchParams }: PagePro
   if (!access.canManage) redirect(`/dashboard/events/${eventId}`);
   const user = await requireUser();
   const supabase = await createClient();
-  const { data: event, error } = await supabase.from("events").select("id, organization_id, status, event_type").eq("id", eventId).maybeSingle();
+  const { data: event, error } = await supabase.from("events").select("id, organization_id, status, event_type, uses_shifts, uses_items").eq("id", eventId).maybeSingle();
   if (error || !event) missing();
   if (event.event_type !== "volunteer") redirect(`/dashboard/events/${eventId}/volunteering`);
+  // Coordinators run jobs: an event without People to work jobs and shifts has none (B7), and says how to change that.
+  if (!event.uses_shifts)
+    return (
+      <div className="mx-auto max-w-5xl">
+        <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">Coordinators</h1>
+        <p className="mt-3 text-sm leading-6">This event has no jobs, so it has no Coordinators</p>
+        <Link href={`/dashboard/events/${eventId}/edit`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground">
+          Change what you need help with
+        </Link>
+      </div>
+    );
   const { data: onAccount } = await supabase.rpc("is_org_admin", { org: event.organization_id });
   const [{ jobs }, plan, { data: staff }, { data: members }] = await Promise.all([
     loadVolunteerSetup(supabase, eventId),
@@ -58,7 +70,13 @@ export default async function CoordinatorsPage({ params, searchParams }: PagePro
         off={plan ? !plan.event_staff : false}
         viewerId={user.id}
         openJob={typeof job === "string" ? job : null}
-        next={event.status === "published" ? null : { href: `/dashboard/events/${eventId}`, label: "Publish" }}
+        next={
+          event.status === "published"
+            ? null
+            : event.uses_items
+              ? { href: `/dashboard/events/${eventId}/things`, label: "Items to bring" }
+              : { href: `/dashboard/events/${eventId}`, label: "Publish" }
+        }
       />
     </div>
   );

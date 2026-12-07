@@ -144,14 +144,14 @@ export function SignupForm({
   more?: ReactNode;
   /** The account's organization page is on: a full shift points down to "More ways to help". */
   moreBelow?: boolean;
-  /** A shift to start ticked (arriving from another event's "More ways to help" or the organization page). */
+  /** A shift to start checked (arriving from another event's "More ways to help" or the organization page). */
   initialShift?: string;
   /**
    * Details this device remembers for this account: name and email, and the phone's last four digits (the number
    * itself stays on the server and is read again when the form is sent). `differentHref`: the form without them.
    */
   prefill?: { name: string; email: string; phoneEnding: string | null; differentHref: string };
-  /** Arriving from the confirm step's "Under 18? Use the full sign-up form": "I'm under 18" starts ticked. */
+  /** Arriving from the confirm step's "Under 18? Use the full sign-up form": "I'm under 18" starts checked. */
   startMinor?: boolean;
   /** A line under the form ("Already signed up?"), hidden once they've signed up (the confirmation has its own). */
   footer?: ReactNode;
@@ -159,8 +159,8 @@ export function SignupForm({
   const [state, formAction, pending] = useActionState(action, {});
   const pathname = usePathname();
   const [startedAt] = useState(() => Date.now());
-  // "I'm under 18" ticked by them on this page (not arriving ticked from the confirm step's link).
-  const [minorTicked, setMinorTicked] = useState(false);
+  // "I'm under 18" checked by them on this page (not arriving checked from the confirm step's link).
+  const [minorChecked, setMinorChecked] = useState(false);
   // The review has been reached once: "Back to review" means something from then on.
   const [reviewed, setReviewed] = useState(false);
   // People whose shifts are picked: only they count as added (the one being filled in is "adding").
@@ -182,7 +182,7 @@ export function SignupForm({
   // Only while the email is still the remembered one (the server checks the same).
   const usesPhoneOnFile =
     phoneOnFile && !me.minor && Boolean(prefill?.phoneEnding) && me.email.trim().toLowerCase() === (prefill?.email ?? "").trim().toLowerCase();
-  // A shift picked from a shared link ("?shift="): ticked for the booker, or for the first child when it's only children.
+  // A shift picked from a shared link ("?shift="): checked for the booker, or for the first child when it's only children.
   const [linkShift] = useState(() =>
     initialShift && stations.some((st) => st.shifts.some((sh) => sh.id === initialShift && sh.spotsLeft > 0)) ? initialShift : null,
   );
@@ -228,7 +228,7 @@ export function SignupForm({
     if (!other) return null;
     return `Same time as ${who === BOOKER ? "your" : `${firstName(who)}'s`} ${other.station.name} shift`;
   };
-  // Why a shift can't be ticked for this person right now.
+  // Why a shift can't be checked for this person right now.
   const blockedFor = (shiftId: string, who: number) => whyNot(shiftId, who) ?? clash(shiftId, who);
   const firstName = (who: number) => (who === BOOKER ? "you" : people[who]?.name.trim().split(/\s+/)[0] || "them");
   const anyMinor = me.minor || people.some((p) => p.minor);
@@ -263,9 +263,9 @@ export function SignupForm({
       // The shared link's shift moves to the first child; anything else they'd picked for themselves is dropped.
       const dropped = mine.filter((id) => id !== linkShift).length + pickedItems.size;
       if (dropped) setClearedNote(`Your ${dropped === 1 ? "pick was" : `${dropped} picks were`} cleared because you're not taking a shift.`);
-      // "I'm under 18" arrived ticked (the confirm step's link) or was ticked here: only children means an adult.
+      // "I'm under 18" arrived checked (the confirm step's link) or was checked here: only children means an adult.
       setMe((prev) => ({ ...prev, minor: false, age: "" }));
-      setMinorTicked(false);
+      setMinorChecked(false);
       setMine([]);
       setPickedItems(new Map());
     } else if (linkShift && mine.length === 0 && people.length === 0) {
@@ -374,7 +374,7 @@ export function SignupForm({
     const overlap = shiftsOf(who).find((id) => clash(id, who));
     if (overlap) {
       const s = shiftById.get(overlap)!;
-      return setProblem(`${who === BOOKER ? "You have" : `${firstName(who)} has`} two shifts at the same time (${s.station.name}, ${s.when}). Untick one to go on.`);
+      return setProblem(`${who === BOOKER ? "You have" : `${firstName(who)} has`} two shifts at the same time (${s.station.name}, ${s.when}). Uncheck one to go on.`);
     }
     setProblem(null);
     setClearedNote(null);
@@ -730,7 +730,7 @@ export function SignupForm({
           ) : flags.size > 0 ? (
             <p className="text-center text-sm text-muted">Pick a new shift for anyone flagged above to confirm.</p>
           ) : anyMinor && !consent ? (
-            <p className="text-center text-sm text-muted">Tick the box above to confirm.</p>
+            <p className="text-center text-sm text-muted">Check the box above to confirm.</p>
           ) : null}
           <p className="text-sm leading-6 text-muted">
             Contact details are shared only with the event team.
@@ -747,10 +747,10 @@ export function SignupForm({
   // -------------------------------------------------------------------------
   // First: who this sign-up is for. One tap moves on; the answer stays chosen when they come back.
   if (step.kind === "who") {
-    // Under 18, ticked on this page: they take a shift of their own, so "Only my child or children" isn't for them. The
+    // Under 18, checked on this page: they take a shift of their own, so "Only my child or children" isn't for them. The
     // reason sits outside the card, and the card stays focusable, so it's heard as well as seen. Arriving with the box
-    // already ticked (the confirm step's link), it's still a choice, and choosing it clears the box.
-    const teen = me.minor && minorTicked;
+    // already checked (the confirm step's link), it's still a choice, and choosing it clears the box.
+    const teen = me.minor && minorChecked;
     const options: { id: Signing; hint: string; off?: string }[] = [
       { id: "me", hint: "Pick your shifts, then add your details" },
       { id: "others", hint: `Pick your shifts, then add each person and their shifts, up to ${MAX_OTHERS} people` },
@@ -852,7 +852,7 @@ export function SignupForm({
       signing={signing}
       onChangeSigning={asks && people.length === 0 ? () => setStep({ kind: "who" }) : undefined}
       added={people.length}
-      onTickMinor={() => setMinorTicked(true)}
+      onCheckMinor={() => setMinorChecked(true)}
       note={clearedNote}
     />
     {below}
@@ -892,7 +892,7 @@ function BookerStep({
   signing,
   onChangeSigning,
   added,
-  onTickMinor,
+  onCheckMinor,
   note,
 }: {
   stations: PublicStation[];
@@ -934,8 +934,8 @@ function BookerStep({
   onChangeSigning?: () => void;
   /** How many people have been added so far. */
   added: number;
-  /** They ticked or unticked "I'm under 18" themselves. */
-  onTickMinor: () => void;
+  /** They checked or unchecked "I'm under 18" themselves. */
+  onCheckMinor: () => void;
   /** Picks dropped by choosing only children ("Your 2 picks were cleared…"). */
   note: string | null;
 }) {
@@ -991,7 +991,7 @@ function BookerStep({
             : hasItems
               ? hasShifts
                 ? "1. Pick what you'll do"
-                : "1. Pick what you'll bring"
+                : "1. Pick an item to bring"
               : "1. Pick your shifts"}
         </h2>
         <p className="mt-1 text-sm text-muted">
@@ -1003,7 +1003,7 @@ function BookerStep({
                   ? "Pick any shifts that don't overlap. You can also bring something; everyone sees what's still needed"
                   : hasShifts
                     ? "Choose as many shifts as you like, as long as the times don't overlap."
-                    : "Pick an item to bring; everyone sees what's still needed"}
+                    : "Everyone sees what's still needed"}
               </>
             )}
         </p>
@@ -1151,6 +1151,9 @@ function BookerStep({
           )}
           {childOnly ? (
             <p className="text-sm text-muted">You need to be 18 or older to sign up only your child.</p>
+          ) : !hasShifts ? (
+            // Items are picked by adults (spec 2026-12-07, screen 21): no under-18 box.
+            <p className="text-sm text-muted">You must be 18 or older to sign up</p>
           ) : (
           <label className="flex min-h-11 items-center gap-3 text-sm">
             <input
@@ -1158,7 +1161,7 @@ function BookerStep({
               checked={me.minor}
               onChange={(e) => {
                 set({ minor: e.target.checked });
-                onTickMinor();
+                onCheckMinor();
               }}
               className="h-5 w-5 accent-[var(--brand)]"
             />
@@ -1199,7 +1202,7 @@ function BookerStep({
             </div>
           ) : (
           <Field
-            label={me.minor ? "Parent or guardian's cell phone" : "Cell phone"}
+            label={me.minor ? "Parent or guardian's cell phone" : hasShifts ? "Cell phone" : "Cell phone (optional)"}
             hint={
               childOnly
                 ? `Also used for each child you add without their own number. ${PHONE_SEEN_BY}`
@@ -1208,7 +1211,7 @@ function BookerStep({
                   : PHONE_SEEN_BY
             }
           >
-            <Input type="tel" inputMode="tel" autoComplete="tel" required value={me.phone} onChange={(e) => set({ phone: e.target.value })} />
+            <Input type="tel" inputMode="tel" autoComplete="tel" required={hasShifts} value={me.phone} onChange={(e) => set({ phone: e.target.value })} />
           </Field>
           )}
           </>
@@ -1282,7 +1285,7 @@ function AskAnAdult({ pageLink }: { pageLink: string }) {
   );
 }
 
-/** One sign-up's shifts to tick, with what's full or not allowed grayed out and why. */
+/** One sign-up's shifts to check, with what's full or not allowed grayed out and why. */
 function ShiftChoices({
   shifts,
   chosen,
@@ -1299,7 +1302,7 @@ function ShiftChoices({
   spotsFor: (id: string) => number;
   whyNot: (id: string) => string | null;
   disabled?: boolean;
-  /** Before sign-up opens: each shift with what's left, and nothing to tick. */
+  /** Before sign-up opens: each shift with what's left, and nothing to check. */
   readOnly?: boolean;
   /** The full shift that points down to "More ways to help". */
   fullNoteOn?: string;

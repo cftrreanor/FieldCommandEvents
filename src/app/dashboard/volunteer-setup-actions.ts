@@ -42,6 +42,9 @@ export type DetailsInput = {
   venueLat: number | null;
   venueLng: number | null;
   description: string;
+  /** "What do you need help with?": goes in with the first save only; later changes go through setVolunteerNeeds. */
+  usesShifts?: boolean;
+  usesItems?: boolean;
   /** What this page last saved (or read): a save made over someone else's newer change is refused. Null before the first save. */
   base: DetailsBase | null;
 };
@@ -93,6 +96,8 @@ export async function saveVolunteerDetails(v: DetailsInput): Promise<{ ok: true;
       p_venue_lat: place.venue_lat,
       p_venue_lng: place.venue_lng,
       p_public_notes: description || null,
+      p_uses_shifts: v.usesShifts === true,
+      p_uses_items: v.usesItems === true,
     });
     if (error || !data) return fail(error ?? "Couldn't save. Your changes are still here.");
     revalidatePath("/dashboard");

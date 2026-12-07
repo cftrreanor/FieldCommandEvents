@@ -210,7 +210,7 @@ export function meetingSummary(starts: string[], meetingMinutes: number) {
 /**
  * What the Where you'll meet tab still needs (null when done). In person
  * needs the school's address (kept on the event) and a room; video needs a
- * link pasted here with the waiting room ticked, unless the teacher sends
+ * link pasted here with the waiting room checked, unless the teacher sends
  * their own.
  */
 export function placeMissing(s: ConferenceSettings | null, venueAddress: string | null, eventType?: string | null): string | null {
@@ -220,7 +220,7 @@ export function placeMissing(s: ConferenceSettings | null, venueAddress: string 
   if (modes.includes("in_person") && !s.room?.trim()) return "Add your room and directions.";
   if (modes.includes("video") && !s.video_link) return "Add your meeting link.";
   if (modes.includes("video") && !s.waiting_room_confirmed)
-    return "Tick that your meeting has a waiting room and runs the whole time.";
+    return "Check that your meeting has a waiting room and runs the whole time.";
   return null;
 }
 

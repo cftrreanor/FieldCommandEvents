@@ -20,7 +20,7 @@ export async function changePublished(eventId: string, publish: boolean, signupO
   await requireUser();
   if (publish && !fromCopyWindow && (await isUnpublishedCopy(eventId))) {
     const waiting = (await loadCopyCoordinators(eventId)).some((c) => (c.status === "held" || c.status === "expired") && c.can_send);
-    if (waiting) return { error: "Choose who gets an invitation first: publish from the event page, where you tick who's emailed." };
+    if (waiting) return { error: "Choose who gets an invitation first: publish from the event page, where you check who's emailed." };
   }
   const supabase = await createClient();
   const { data, error } = await supabase

@@ -412,7 +412,7 @@ export function GenerateShiftsForm({
         >
           <NumberInput name="capacity" placeholder="e.g. 4" required onChange={(e) => setCapacity(Number(e.target.value) || 0)} />
         </Field>
-        {/* Off unless asked for; once ticked, how much (15 minutes to start). */}
+        {/* Off unless asked for; once checked, how much (15 minutes to start). */}
         <div className="col-span-2 space-y-2">
           <label className="flex min-h-11 items-center gap-3 text-sm">
             <input

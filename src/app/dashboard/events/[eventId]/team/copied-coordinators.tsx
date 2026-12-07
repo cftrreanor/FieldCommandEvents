@@ -214,7 +214,7 @@ export function CopiedCoordinators({
                       resetOnSuccess={false}
                       className="contents"
                     >
-                      <SubmitButton variant="quiet-danger" pendingText="Cancelling…" className={ROW_BUTTON}>
+                      <SubmitButton variant="quiet-danger" pendingText="Canceling…" className={ROW_BUTTON}>
                         Cancel invitation
                       </SubmitButton>
                     </ActionForm>

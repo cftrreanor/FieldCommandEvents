@@ -28,7 +28,7 @@ const loadEvent = cache(async (slug: string) => {
   const supabase = await createClient();
   const { data } = await supabase
     .from("events")
-    .select("id, name, status, event_type, timezone, starts_on, ends_on, venue_name, venue_address, venue_place_id, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at, public_notes")
+    .select("id, name, status, event_type, timezone, starts_on, ends_on, venue_name, venue_address, venue_place_id, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at, public_notes, uses_shifts, uses_items, shifts_signup_closed, items_signup_closed")
     .eq("slug", slug)
     .maybeSingle();
   return data;
@@ -157,6 +157,17 @@ export default async function VolunteerSignupPage({
     }))
     .filter((st) => st.shifts.length > 0 || st.items.length > 0);
 
+  // A volunteer event's closed part (spec 2026-12-07, R3-B10): its shifts or items stay in view, and can't be picked.
+  const vol = event.event_type === "volunteer";
+  const itemsClosed = vol && event.items_signup_closed;
+  const shiftsClosed = vol && event.shifts_signup_closed;
+  const formStations = publicStations
+    .map((st) => ({ ...st, shifts: shiftsClosed ? [] : st.shifts, items: itemsClosed ? [] : st.items }))
+    .filter((st) => st.shifts.length > 0 || st.items.length > 0);
+  const partClosed = (itemsClosed || shiftsClosed) && publicStations.length > 0;
+  // Every part this page offers is closed: no form, as when sign-up is closed.
+  const allPartsClosed = partClosed && formStations.length === 0;
+  const itemsOnly = vol && event.uses_items && !event.uses_shifts;
   // On fair day, volunteers who show up are added at the volunteer desk instead.
   const fairDay = hasBooths(event.event_type) && eventPhase(event, new Date()) === "day";
   const isOpen = signupIsOpen(event) && !fairDay;
@@ -173,7 +184,7 @@ export default async function VolunteerSignupPage({
     publicStations.length > 0 &&
     publicStations.every((st) => st.shifts.every((sh) => sh.spotsLeft <= 0) && st.items.every((it) => it.left <= 0));
   const published = event.status === "published";
-  const closed = published && !isOpen && !opensOn;
+  const closed = published && ((!isOpen && !opensOn) || allPartsClosed);
   const mode: MoreMode = closed ? "closed" : isOpen && allTaken ? "full" : "open";
   const [keepsHistory, pageOn, contact] = await Promise.all([
     keepsVolunteerHistory(event.id),
@@ -201,10 +212,10 @@ export default async function VolunteerSignupPage({
   );
   const wanted = viaShort && isOpen && isUuid(query.shift) ? shiftList.find((sh) => sh.id === query.shift) : undefined;
   const fresh = query.fresh === "1";
-  // "Under 18? Use the full sign-up form" (and "Use different details" from there): the full form, shift ticked.
+  // "Under 18? Use the full sign-up form" (and "Use different details" from there): the full form, shift checked.
   const fullForm = query.form === "full";
   const remembered = viaShort && !fresh ? await loadRemembered(event.id) : null;
-  // Under-18s (and anyone adding people) use the full form, with the shift ticked.
+  // Under-18s (and anyone adding people) use the full form, with the shift checked.
   const confirmStep = wanted && !remembered?.minor && !fullForm;
   const stepHref = (extra: Record<string, string>) => `/e/${slug}/volunteer?${new URLSearchParams({ ...(wanted ? { shift: wanted.id } : {}), via: viaShort ?? "", ...extra })}`;
 
@@ -218,7 +229,7 @@ export default async function VolunteerSignupPage({
       </p>
     </EventHeading>
   ) : (
-    <EventHeading band={band} eyebrow="Volunteer sign-up" title={event.name}>
+    <EventHeading band={band} eyebrow={itemsOnly ? "Sign-up" : "Volunteer sign-up"} title={event.name}>
       <p className="mt-2 text-muted">
         {formatDateRange(event.starts_on, event.ends_on)} · All times {zoneName(tz)}
       </p>
@@ -291,7 +302,8 @@ export default async function VolunteerSignupPage({
 
   return (
     <>
-    <EventHeaderBar slug={slug} />
+    {/* An items-only page has no Sign in (spec 2026-12-07, screen 21): nobody needs an account to bring something. */}
+    <EventHeaderBar slug={slug}>{itemsOnly ? <span /> : undefined}</EventHeaderBar>
     {band && heading}
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12">
       {!band && heading}
@@ -320,7 +332,22 @@ export default async function VolunteerSignupPage({
           "Preview: this page isn't public yet.",
           <p className="text-muted">Only your team can see it. Publish the event and open volunteer sign-up to start taking sign-ups.</p>,
         )}
-      {closed &&
+      {published && isOpen && partClosed &&
+        [itemsClosed && publicStations.some((st) => st.items.length > 0) ? "items" : null, shiftsClosed && publicStations.some((st) => st.shifts.length > 0) ? "shifts" : null]
+          .filter(Boolean)
+          .map((part) => (
+            <div key={part}>
+              {topNote(
+                part === "items" ? "Item sign-up is closed" : "Shift sign-up is closed",
+                <p>
+                  {part === "items"
+                    ? "The organizer isn't taking new items. If you already signed up, you're still on the list"
+                    : "The organizer isn't taking new shift sign-ups. If you already signed up, you're still on the list"}
+                </p>,
+              )}
+            </div>
+          ))}
+      {closed && !(isOpen && allPartsClosed) &&
         topNote(
           fairDay ? "Online sign-up is closed on fair day." : "Volunteer sign-up is closed.",
           fairDay ? (
@@ -355,7 +382,7 @@ export default async function VolunteerSignupPage({
             <SignupForm
               action={signUpVolunteer.bind(null, event.id)}
               spots={currentSpots.bind(null, event.id)}
-              stations={publicStations}
+              stations={formStations}
               disabled={!isOpen}
               opensOn={opensOn ? signupWhen(event) : undefined}
               keepsHistory={keepsHistory}

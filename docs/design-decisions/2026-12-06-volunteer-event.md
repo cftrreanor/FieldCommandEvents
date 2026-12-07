@@ -61,3 +61,22 @@
 | 30 | Cell phone for parents on items-only events | Optional, with "Cell phone (optional)". Events with shifts keep asking for it | Yes |
 | 31 | Every finding from the light check, then build | Fix all, the designer finishes the spec, and the builder builds after the current fixes | Yes. Owner adds: "You can't undo this" goes centered under the red button, in normal weight, not bold |
 | 32 | Who the people signing up are called in volunteer events | Owner: "volunteers", never "parents", in every word people see for this event type (for example "Volunteers pick a shift or an item", "Volunteers can't pick an item") | "Instead of using nouns like parents say volunteers in this event type" |
+
+## Build departures: "What do you need help with?" and the Jobs and Items cards (spec `docs/design-specs/2026-12-07-volunteer-needs.md`)
+
+The pattern departures in the spec's R2 table are logged here as decided by rows 22 and 24–27, and are now in
+`docs/event-setup-pattern.md` (rules 4, 18, and 21, "Where the pieces live", and the checklist). The builder's own
+departures are listed after them for the owner to confirm.
+
+| # | Question | Recommendation | Owner decision |
+|---|----------|----------------|----------------|
+| 33 | Pattern rule 4 ("the same shape for every kind", "Optional steps are marked Optional", step order) | A volunteer event shows 3, 4, or 5 steps by its two checkboxes, Coordinators after Jobs and shifts, and Items to bring never marked Optional | Yes (rows 22, 25, 27) |
+| 34 | Pattern rules 2 and 10 (ask only what's needed; "Next up: [step]") | Details asks one more question, needed to leave step 1, not to save; while nothing is checked, the button says "Next" and the bar "Step 1: Details" with no count | Yes (rows 22, 25) |
+| 35 | Pattern rule 18 (cards named like their step, holding the open/closed switch) and the event page's shape | Cards "Jobs" and "Items", buttons "Edit jobs and shifts" and "Edit items to bring", "Close sign-up" on the Sign-up page row of Links to share, a hidden part as one quiet line, and no Event day card for an items-only event | Yes (rows 24, 26, 29) |
+| 36 | Pattern rule 21 (changes that affect people are explicit) | Unchecking a part with sign-ups cancels them all and emails everyone, with no per-person choice; the drawer acts right away, not on Save | Yes (row 26) |
+| 37 | Builder: "insert only" for the two columns (R3-B2) | The table-level update grant on events can't be narrowed per column, so a trigger refuses any change to them except through `set_volunteer_needs` (and copies), with the same tests | To confirm |
+| 38 | Builder: publish rule for People or Both (B4's "Add one job with a shift") | Stays a check on the Publish page, as before, not a new database rule: the existing tests expect the package check to answer first, and the page already blocks it | To confirm |
+| 39 | Builder: phone for a shift sign-up (R3-B12) | Required by the sign-up form and its server action when the sign-up has a shift or adds someone; the database no longer requires it, so an items-only sign-up with no phone saves | To confirm |
+| 40 | Builder: the emails' sweep (R3-B5) | The app's cron runs once a day, so the sweep is daily (rooms have no sweep to copy); each email is tried up to 3 times | To confirm |
+| 41 | Builder: words the spec didn't give | Items draft Undo note "Items to bring hidden. 4 items saved, not deleted"; after "Close item sign-up instead", "Item sign-up closed. Everyone keeps their sign-up, and nobody was emailed"; the sign-up page's shift twin "Shift sign-up is closed" / "The organizer isn't taking new shift sign-ups. If you already signed up, you're still on the list"; Publish with nothing checked "Check what you need help with" / "It's on Details. Then this page names what's next." with "Go to Details" | To confirm |
+| 42 | Builder: where the boxes sit in Event settings | In the When section of Event settings, Details, under the dates. They save on their own (the drawer acts right away), never with the form's Save | To confirm |

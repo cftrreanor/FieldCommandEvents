@@ -7,9 +7,12 @@ import { TimeField } from "@/components/time-field";
 import { VenuePicker } from "@/components/venue-picker";
 import { Field, Input, Select, Textarea } from "@/components/ui";
 import { setPending, useLeaveGuard } from "@/components/pending-edits";
-import { FILLED, SetupBar, useOnline, type BarStatus } from "@/components/setup-parts";
+import { DoneNote, FILLED, SetupBar, useOnline, type BarStatus } from "@/components/setup-parts";
+import { setNeedsNow } from "@/components/needs-store";
 import { US_TIMEZONES } from "@/lib/time";
 import { saveVolunteerDetails, type DetailsBase, type DetailsInput } from "@/app/dashboard/volunteer-setup-actions";
+import type { Needs } from "@/app/dashboard/volunteer-needs-actions";
+import { NeedBoxes, type NeedsNote } from "./need-boxes";
 
 export type DetailsValue = {
   name: string;
@@ -40,6 +43,8 @@ export function VolunteerDetails({
   limit,
   more,
   copy,
+  needs: initialNeeds,
+  from,
 }: {
   organizationId: string;
   eventId: string | null;
@@ -51,6 +56,10 @@ export function VolunteerDetails({
   more?: ReactNode;
   /** "Or copy one of your events ›", before anything is typed. */
   copy?: ReactNode;
+  /** "What do you need help with?" as saved (nothing checked on a fresh event; a copy's own). */
+  needs: Needs;
+  /** The copied event's name, for "From Winter Carnival. Check one or both …". */
+  from?: string | null;
 }) {
   const key = useId();
   const [v, setV] = useState(initial);
@@ -64,20 +73,30 @@ export function VolunteerDetails({
   const [hasPlace, setHasPlace] = useState(Boolean(initial.venueAddress.trim()));
   // "Needed before you publish" waits until the place box has been left empty (or a saved draft is reopened): L22.
   const [placeLeft, setPlaceLeft] = useState(Boolean(savedId));
+  const [needs, setNeeds] = useState(initialNeeds);
+  const [tried, setTried] = useState(false);
+  const [note, setNote] = useState<NeedsNote | null>(null);
+  const [undoing, setUndoing] = useState(false);
+  const firstBox = useRef<HTMLInputElement>(null);
   const online = useOnline();
   const form = useRef<HTMLFormElement>(null);
   const requestId = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const busy = useRef(false);
   const again = useRef(false);
-  const latest = useRef({ v, multi, id });
+  const latest = useRef({ v, multi, id, needs });
   // What this page last saved: a save over someone else's newer change is refused (version check).
   const base = useRef<DetailsBase | null>(
     savedId ? { name: initial.name.trim(), startsOn: initial.startsOn, endsOn: initial.endsOn || initial.startsOn, venueAddress: initial.venueAddress.trim() || null } : null,
   );
   useEffect(() => {
-    latest.current = { v, multi, id };
+    latest.current = { v, multi, id, needs };
   });
+  // The step bar follows the boxes straight away (R1), and goes back to the saved facts when Details closes.
+  useEffect(() => {
+    setNeedsNow(id ?? null, needs);
+  }, [id, needs]);
+  useEffect(() => () => setNeedsNow(null, null), []);
   useLeaveGuard("Your event details");
 
   // The save below, for retries it schedules itself (a function can't name itself before it's declared).
@@ -87,7 +106,7 @@ export function VolunteerDetails({
   const save = useCallback(async () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
-    const { v: now, multi: many, id: current } = latest.current;
+    const { v: now, multi: many, id: current, needs: checks } = latest.current;
     if (!ready(now)) return;
     if (!navigator.onLine) {
       setPending(key, { kind: "saving", flush: () => saveSoon.current() });
@@ -118,6 +137,8 @@ export function VolunteerDetails({
       venuePlaceId: str("venuePlaceId"),
       venueLat: num("venueLat"),
       venueLng: num("venueLng"),
+      usesShifts: checks.shifts,
+      usesItems: checks.items,
     };
     let r: Awaited<ReturnType<typeof saveVolunteerDetails>>;
     try {
@@ -203,6 +224,8 @@ export function VolunteerDetails({
   }, [changed]);
 
   const zone = US_TIMEZONES.find((t) => t.value === v.timezone);
+  const answered = needs.shifts || needs.items;
+  const next = needs.shifts ? { href: `/dashboard/events/${id}/volunteering`, label: "Jobs and shifts" } : { href: `/dashboard/events/${id}/things`, label: "Items to bring" };
 
   const barStatus: BarStatus = !online
     ? { kind: "offline" }
@@ -225,8 +248,25 @@ export function VolunteerDetails({
       }}
       className="flex flex-1 flex-col"
     >
+      {note && (
+        <DoneNote
+          className="mb-4"
+          undoing={undoing}
+          onUndo={
+            note.undo
+              ? () => {
+                  setUndoing(true);
+                  void note.undo!().finally(() => setUndoing(false));
+                }
+              : undefined
+          }
+        >
+          {note.text}
+        </DoneNote>
+      )}
       {/* Phones: the form sits on the page (no card edge), so the name and date are in the top half of the screen. */}
       <div className="grid gap-4 rounded-lg border border-border bg-surface p-4 shadow-card sm:grid-cols-2 sm:p-6 max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
+        {copy && !id && !v.name && <div className="sm:col-span-2">{copy}</div>}
         <Field label="Event name" className="sm:col-span-2" error={nudge && !v.name.trim() ? "Add the event's name" : undefined}>
           <Input
             name="name"
@@ -270,7 +310,18 @@ export function VolunteerDetails({
           Runs more than one day
         </label>
         {limit && <div className="rounded-lg border border-brand/40 bg-brand-soft px-4 py-3 text-sm leading-6 sm:col-span-2">{limit}</div>}
-        {copy && !id && !v.name && copy}
+        <NeedBoxes
+          ref={firstBox}
+          eventId={id}
+          value={needs}
+          tried={tried}
+          from={needs.shifts === initialNeeds.shifts && needs.items === initialNeeds.items ? from : null}
+          onChange={(n) => {
+            setNeeds(n);
+            latest.current.needs = n;
+          }}
+          onNote={setNote}
+        />
         <div className="grid grid-cols-2 gap-3 sm:col-span-2 sm:max-w-[calc(50%-0.5rem)]">
           <Field label="Start time">
             <TimeField name="startTime" value={v.startTime} onChange={(e) => set("startTime", e.target.value)} />
@@ -361,19 +412,29 @@ export function VolunteerDetails({
       <div className="mt-6 flex-1" />
       <SetupBar
         status={barStatus}
-        next={id ? { href: `/dashboard/events/${id}/volunteering`, label: "Jobs and shifts" } : undefined}
+        next={id && answered ? next : undefined}
         action={
-          id ? undefined : (
-            // Filled, like every step's Next: before the name and date are in, it says which is missing.
+          id && answered ? undefined : (
+            // Filled, like every step's Next: it says what's missing (the name and date, then the boxes). Until a box
+            // is checked it's a plain "Next": the next step isn't known yet.
             <button
               type="button"
               onClick={() => {
-                setNudge(true);
-                form.current?.querySelector<HTMLInputElement>(!v.name.trim() ? "input[name=name]" : "input[name=startsOn], [data-date-field] input")?.focus();
+                if (!ready(v)) {
+                  setNudge(true);
+                  form.current?.querySelector<HTMLInputElement>(!v.name.trim() ? "input[name=name]" : "input[name=startsOn], [data-date-field] input")?.focus();
+                  return;
+                }
+                if (answered) {
+                  void save();
+                  return;
+                }
+                setTried(true);
+                firstBox.current?.focus();
               }}
               className={`${FILLED} shrink-0`}
             >
-              Next: Jobs and shifts&nbsp;<span aria-hidden>→</span>
+              {answered ? `Next: ${next.label}` : "Next"}&nbsp;<span aria-hidden>→</span>
             </button>
           )
         }

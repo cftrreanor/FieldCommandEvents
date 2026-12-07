@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { setPending, useLeaveGuard } from "@/components/pending-edits";
-import { Ideas, FILLED, LINK, OUTLINE, SetupBar, Stepper, useOnline, type BarStatus } from "@/components/setup-parts";
+import { DoneNote, Ideas, FILLED, LINK, OUTLINE, SetupBar, Stepper, useOnline, type BarStatus } from "@/components/setup-parts";
 import { newRequestId } from "@/lib/request-id";
 import { Linkified } from "@/components/linkified";
 import { Input, Textarea } from "@/components/ui";
@@ -12,7 +12,8 @@ import { IDEAS_KEY, THING_IDEAS, pastChoices, plural } from "@/lib/volunteer-set
 import { addThing, addThingList, removeThing, renameThingList, saveThingNote, setThingNeeded } from "@/app/dashboard/volunteer-steps-actions";
 import type { SetupList } from "@/lib/volunteer-setup-data";
 
-// A volunteer event's Items to bring (step 3, optional; spec R2.2b screens 15, 37, 56–58). The Add box comes first,
+// A volunteer event's Items to bring (never Optional: it's a step because the organizer checked Items to bring, spec
+// 2026-12-07; spec R2.2b screens 15, 37, 56–58). The Add box comes first,
 // then the organizer's own past items as chips and the folded "Need ideas?"; each item has a −/+ count, a note for
 // volunteers (https:// links can be tapped), and Remove. "How many needed" is said once, as the column heading.
 // A note, a list name, or a new list that's open and not saved yet is an open edit: the bar says so (never "Saved"),
@@ -164,7 +165,7 @@ export function ThingsStep({
         </Link>
       )}
       <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">Items to bring</h1>
-      <p className="mt-1 text-sm text-muted">Items people bring, like popsicles or paper towels</p>
+      <p className="mt-1 text-sm text-muted">What people bring, like food or supplies</p>
       {added}
       <div className="mt-4 grid gap-4">
         {shown.map((list, i) => (
@@ -185,7 +186,7 @@ export function ThingsStep({
       <div className="mt-3 mb-6">
         {newList === null ? (
           <button type="button" onClick={() => setNewList("")} className={`${LINK} inline-flex min-h-11 items-center text-sm font-semibold`}>
-            + Add another list
+            + Add another group of items
           </button>
         ) : (
           <NewList eventId={eventId} value={newList} onChange={setNewList} run={run} track={track} setProblem={setProblem} />
@@ -196,7 +197,7 @@ export function ThingsStep({
   );
 }
 
-/** "+ Add another list", opened: an open edit until it's added or cancelled. */
+/** "+ Add another group of items", opened: an open edit until it's added or canceled. */
 function NewList({
   eventId,
   value,
@@ -281,6 +282,9 @@ function ThingList({
   titled: boolean;
 }) {
   const [justAdded, setJustAdded] = useState<string | null>(null);
+  // "✓ Removed Rolls (dozen) · Undo", where the row was (R2, Sev 3 #6).
+  const [gone, setGone] = useState<{ id: string; name: string; needed: number; note: string | null; at: number } | null>(null);
+  const [undoing, setUndoing] = useState(false);
   const [noteFor, setNoteFor] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [allPast, setAllPast] = useState(false);
@@ -407,7 +411,7 @@ function ThingList({
           Add an item
         </label>
         <div className="flex gap-2">
-          <Input id={boxId} value={typed} maxLength={100} onChange={(e) => onType(e.target.value)} placeholder="Like Juice boxes (pack of 10)" enterKeyHint="done" autoComplete="off" className="min-w-0 flex-1" />
+          <Input id={boxId} value={typed} maxLength={100} onChange={(e) => onType(e.target.value)} placeholder="Like juice boxes" enterKeyHint="done" autoComplete="off" className="min-w-0 flex-1" />
           <button type="submit" className={`${typed.trim() ? FILLED : OUTLINE} shrink-0`}>
             Add
           </button>
@@ -441,29 +445,57 @@ function ThingList({
           <span aria-hidden>✓ </span>Added {justAdded}. Set how many you need
         </p>
       )}
-      {list.things.length > 0 ? (
+      {list.things.length > 0 || gone ? (
         <>
           <p className="mt-4 flex justify-between border-b border-border pb-1 text-sm font-semibold">
             <span>Item</span>
             <span>How many needed</span>
           </p>
           <ul className="divide-y divide-border">
-            {list.things.map((t) => (
-              <ThingRow
-                key={t.id}
-                eventId={eventId}
-                thing={t}
-                fresh={justAdded?.toLowerCase() === t.name.toLowerCase()}
-                noteOpen={noteFor === t.id}
-                onNote={(open) => setNoteFor(open ? t.id : null)}
-                run={run}
-                track={track}
-              />
-            ))}
+            {(() => {
+              const rows: ReactNode[] = list.things
+                .filter((t) => t.id !== gone?.id)
+                .map((t) => (
+                  <ThingRow
+                    key={t.id}
+                    eventId={eventId}
+                    thing={t}
+                    fresh={justAdded?.toLowerCase() === t.name.toLowerCase()}
+                    noteOpen={noteFor === t.id}
+                    onNote={(open) => setNoteFor(open ? t.id : null)}
+                    run={run}
+                    track={track}
+                    onRemoved={() => {
+                      setJustAdded(null);
+                      setGone({ id: t.id, name: t.name, needed: t.needed, note: t.note, at: list.things.indexOf(t) });
+                    }}
+                  />
+                ));
+              if (gone)
+                rows.splice(
+                  Math.min(gone.at, rows.length),
+                  0,
+                  <li key="removed" className="py-2">
+                    <DoneNote
+                      undoing={undoing}
+                      onUndo={async () => {
+                        setUndoing(true);
+                        const back = await run(() => addThing(eventId, list.id || null, gone.name, gone.needed, newRequestId()));
+                        if (back?.ok && gone.note) await run(() => saveThingNote(eventId, back.id, gone.note ?? ""));
+                        setUndoing(false);
+                        if (back) setGone(null);
+                      }}
+                    >
+                      Removed {gone.name}
+                    </DoneNote>
+                  </li>,
+                );
+              return rows;
+            })()}
           </ul>
         </>
       ) : (
-        <p className="mt-4 text-sm text-muted">Nothing yet</p>
+        <p className="mt-4 text-sm text-muted">No items yet</p>
       )}
     </section>
   );
@@ -477,6 +509,7 @@ function ThingRow({
   onNote,
   run,
   track,
+  onRemoved,
 }: {
   eventId: string;
   thing: SetupList["things"][number];
@@ -485,6 +518,7 @@ function ThingRow({
   onNote: (open: boolean) => void;
   run: Run;
   track: Track;
+  onRemoved: () => void;
 }) {
   const [count, setCount] = useState<number | null>(thing.needed);
   const [note, setNote] = useState(thing.note ?? "");
@@ -527,9 +561,12 @@ function ThingRow({
         </span>
         <Stepper srLabel label={`${thing.name}: how many needed`} noun={`${thing.name} needed`} min={Math.max(1, thing.claimed)} value={count} onChange={change} autoFocus={fresh} />
       </div>
-      <div className="-ml-1 flex flex-wrap gap-x-4">
-        {!noteOpen && (
-          <button type="button" onClick={() => onNote(true)} className="inline-flex min-h-11 items-center px-1 text-sm font-semibold text-muted underline underline-offset-4 hover:text-foreground">
+      {/* "Add a note" or "Edit the note" at the left, "Remove" at the right, both navy (R2, Sev 3 #6). */}
+      <div className="-mx-1 flex flex-wrap items-center justify-between gap-x-4">
+        {noteOpen ? (
+          <span />
+        ) : (
+          <button type="button" onClick={() => onNote(true)} className="inline-flex min-h-11 items-center px-1 text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground">
             {thing.note ? "Edit the note" : "Add a note"}
             <span className="sr-only"> for {thing.name}</span>
           </button>
@@ -540,12 +577,19 @@ function ThingRow({
             <button type="button" onClick={() => setAsking(false)} className="inline-flex min-h-11 items-center px-1 font-semibold underline underline-offset-4">
               Keep it
             </button>
-            <button type="button" onClick={() => void run(() => removeThing(eventId, thing.id))} className="inline-flex min-h-11 items-center px-1 font-semibold text-danger">
+            <button
+              type="button"
+              onClick={async () => {
+                const r = await run(() => removeThing(eventId, thing.id));
+                if (r) onRemoved();
+              }}
+              className="inline-flex min-h-11 items-center px-1 font-semibold text-danger"
+            >
               Remove
             </button>
           </span>
         ) : (
-          <button type="button" onClick={() => setAsking(true)} aria-label={`Remove ${thing.name}`} className="inline-flex min-h-11 items-center px-1 text-sm font-semibold text-danger">
+          <button type="button" onClick={() => setAsking(true)} aria-label={`Remove ${thing.name}`} className="inline-flex min-h-11 items-center px-1 text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground">
             Remove
           </button>
         )}

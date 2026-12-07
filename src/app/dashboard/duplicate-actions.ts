@@ -200,12 +200,12 @@ export async function discardCopy(eventId: string): Promise<ActionState> {
 export type PublishCopyState = ActionState & {
   /** Emailed an invitation just now. */
   emailed?: { name: string; email: string }[];
-  /** Ticked but not emailed, and why (they stay "Not emailed yet" to send later). */
+  /** Checked but not emailed, and why (they stay "Not emailed yet" to send later). */
   notEmailed?: { invitationId: string; name: string; email: string; why: string }[];
 };
 
 /**
- * Publish the copy, then email the Coordinators ticked in the publish window. Publishes as the signed-in person
+ * Publish the copy, then email the Coordinators checked in the publish window. Publishes as the signed-in person
  * (the plan checks run); if publishing fails, nobody is emailed. Only invitations not emailed yet, or expired, are
  * sent, so unpublishing and publishing again never emails anyone twice. `signup`: a volunteer event or fair opens
  * sign-up now or later; a contest or festival leaves it out (registration opens on its date).
@@ -235,13 +235,13 @@ export async function publishCopy(eventId: string, send: string[], signup?: "now
   }
 
   const people = await loadCopyCoordinators(eventId);
-  const ticked = people.filter((p) => send.includes(p.invitation_id) && (p.status === "held" || p.status === "expired"));
+  const checked = people.filter((p) => send.includes(p.invitation_id) && (p.status === "held" || p.status === "expired"));
   const emailed: { name: string; email: string }[] = [];
   const notEmailed: { invitationId: string; name: string; email: string; why: string }[] = [];
   // After publishing, in small batches (each takes a team spot as it's sent; a full team stops the rest with the
   // reason). The page allows enough time for a long list (maxDuration on the event page).
-  for (let i = 0; i < ticked.length; i += 3) {
-    const batch = ticked.slice(i, i + 3);
+  for (let i = 0; i < checked.length; i += 3) {
+    const batch = checked.slice(i, i + 3);
     const results = await Promise.all(batch.map((p) => sendCopyInvitation(p.invitation_id, p.status === "expired" ? "expired" : "held")));
     results.forEach((sent, j) => {
       const p = batch[j];
@@ -249,8 +249,8 @@ export async function publishCopy(eventId: string, send: string[], signup?: "now
       else notEmailed.push({ invitationId: p.invitation_id, name: p.name, email: p.email, why: sent });
     });
   }
-  // Everyone else still not emailed: unticked in the window, or couldn't be sent now. The message names them too.
-  const left = people.filter((p) => (p.status === "held" || p.status === "expired") && !ticked.includes(p));
+  // Everyone else still not emailed: unchecked in the window, or couldn't be sent now. The message names them too.
+  const left = people.filter((p) => (p.status === "held" || p.status === "expired") && !checked.includes(p));
   revalidatePath(`/dashboard/events/${eventId}`, "layout");
   revalidatePath("/dashboard", "layout");
 
@@ -273,7 +273,7 @@ export async function publishCopy(eventId: string, send: string[], signup?: "now
     ok: true,
     message: `${head}.`,
     emailed,
-    notEmailed: [...notEmailed, ...left.map((p) => ({ invitationId: p.invitation_id, name: p.name, email: p.email, why: "Not ticked when publishing" }))],
+    notEmailed: [...notEmailed, ...left.map((p) => ({ invitationId: p.invitation_id, name: p.name, email: p.email, why: "Not checked when publishing" }))],
   };
 }
 

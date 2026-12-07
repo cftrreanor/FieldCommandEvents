@@ -16,7 +16,7 @@ const andList = (xs: string[]) =>
 
 /**
  * The Publish step's choices and its pinned button (finding 10): "Sign-up opens" when you publish or on a day (and
- * time) you pick, a copy's "Is Colin Reyes still coordinating?" ticks, and the button named for what it does. Publishing
+ * time) you pick, a copy's "Is Colin Reyes still coordinating?" checks, and the button named for what it does. Publishing
  * goes to the moment right after (?published=1), which says who was emailed.
  */
 export function VolunteerPublishForm({
@@ -33,6 +33,7 @@ export function VolunteerPublishForm({
   children,
   preview,
   after,
+  itemsOnly = false,
 }: {
   eventId: string;
   /** False when something blocks publishing (the bar says so, and the button is off). */
@@ -41,7 +42,7 @@ export function VolunteerPublishForm({
   blockedWords?: { head: string; sub: string; warn: boolean };
   /** The bar's button when publishing is blocked: the first thing to do. */
   blockedAction?: { href: string; label: string };
-  /** A copy's Coordinators not emailed yet, ticked to start. */
+  /** A copy's Coordinators not emailed yet, checked to start. */
   people: CopyPerson[];
   firstDay: string;
   lastDay: string;
@@ -54,17 +55,19 @@ export function VolunteerPublishForm({
   preview?: ReactNode;
   /** Below the card (Event settings), so the bar stays pinned over the whole page. */
   after?: ReactNode;
+  /** An items-only event: people pick an item, not a shift (spec 2026-12-07, screen 11). */
+  itemsOnly?: boolean;
 }) {
   const router = useRouter();
   const online = useOnline();
   const [when, setWhen] = useState<"now" | "day">("now");
   const [day, setDay] = useState("");
   const [time, setTime] = useState("");
-  const [ticked, setTicked] = useState(people.map((p) => p.id));
+  const [checked, setChecked] = useState(people.map((p) => p.id));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [dayProblem, setDayProblem] = useState<string | null>(null);
-  const going = people.filter((p) => ticked.includes(p.id));
+  const going = people.filter((p) => checked.includes(p.id));
   const label = going.length
     ? `Publish and email ${going.length === 1 ? going[0].name.split(" ")[0] : `${going.length} people`}`
     : when === "now"
@@ -83,7 +86,7 @@ export function VolunteerPublishForm({
     setBusy(true);
     let r: Awaited<ReturnType<typeof publishVolunteer>>;
     try {
-      r = await publishVolunteer(eventId, { when, day, time, send: ticked });
+      r = await publishVolunteer(eventId, { when, day, time, send: checked });
     } catch {
       r = {
         ok: false,
@@ -112,14 +115,14 @@ export function VolunteerPublishForm({
             <legend className="text-sm font-semibold">
               {people.length === 1 ? `Is ${people[0].name} still coordinating?` : "Are these Coordinators still coordinating?"}
             </legend>
-            <p className="text-sm text-muted">Ticked people get an invitation email when you publish</p>
+            <p className="text-sm text-muted">Checked people get an invitation email when you publish</p>
             <div className="mt-2 space-y-2">
               {people.map((p) => (
                 <label key={p.id} className="flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-field-border px-3 py-2 text-sm">
                   <input
                     type="checkbox"
-                    checked={ticked.includes(p.id)}
-                    onChange={(e) => setTicked(e.target.checked ? [...ticked, p.id] : ticked.filter((id) => id !== p.id))}
+                    checked={checked.includes(p.id)}
+                    onChange={(e) => setChecked(e.target.checked ? [...checked, p.id] : checked.filter((id) => id !== p.id))}
                     className="size-5 shrink-0 accent-[var(--color-brand)]"
                   />
                   <span>
@@ -140,12 +143,12 @@ export function VolunteerPublishForm({
                   {
                     v: "now" as const,
                     t: "When you publish",
-                    s: "Volunteers can sign up right away",
+                    s: itemsOnly ? "People can pick an item right away" : "Volunteers can sign up right away",
                   },
                   {
                     v: "day" as const,
                     t: "On a day you pick",
-                    s: "Until then, people can see the shifts but can't sign up",
+                    s: itemsOnly ? "Until then, people can see the items but can't pick one" : "Until then, people can see the shifts but can't sign up",
                   },
                 ].map((o) => (
                   <label

@@ -40,6 +40,9 @@ Use these rules for all website and in-app copy.
 - **Spots and volunteers:** "spots" for totals ("12 spots", "0 of 74 spots filled"); "volunteers" for people ("Volunteers per shift").
 - **Items to bring:** what people sign up to bring to a volunteer event (food, supplies, donated goods, and things lent) is an "item", in "Items to bring" ("1 item not added", "Add an item", "Pick an item to bring"), never a "thing" or a "donation". Owner, 2026-12-06 (docs/design-decisions/2026-12-06-volunteer-event.md row 21).
 - **Volunteers, not parents:** in volunteer events, the people signing up are "volunteers", never "parents", on the setup pages, the sign-up page, Publish, the published screen, and emails ("Volunteers sign up…", "Volunteers can't pick an item"). "Parent or guardian" stays where it means the adult responsible for a volunteer under 18. Owner decision 32 (docs/design-decisions/2026-12-06-volunteer-event.md).
+- **Check, not tick:** a box is "checked" or "unchecked" ("Check one or both", "Check at least one"), never "ticked", in the app, emails, and code comments. Spec 2026-12-07, round 3.
+- **US spelling:** "canceled", "canceling" (one l), never "cancelled". Spec 2026-12-07, round 3.
+- **Hidden, not deleted:** jobs or items a volunteer event keeps but doesn't use right now are "hidden, not deleted" ("4 items are hidden, not deleted · Show them again"). Spec 2026-12-07, round 2.
 - **Copy:** making a new event from an old one is "copy" ("Copy one of your events", "Copy event", "Copied from"), never "duplicate".
 
 ## Audiences

@@ -20,8 +20,8 @@ export type Version = "now" | "later" | "plain" | "register";
 /**
  * Publishing a duplicated event: the same buttons as any draft, each opening a window that says what publishing
  * does in that version (open sign-up now or later; a contest's or festival's registration, now or on its opening
- * day), lists copied steps nobody has opened, and names, ticked, who'll be emailed an invitation. Every other
- * Publish button on a never-published copy comes here (?publish=…) and opens this window. Publishing runs first, as the signed-in person (the plan is checked); then the ticked
+ * day), lists copied steps nobody has opened, and names, checked, who'll be emailed an invitation. Every other
+ * Publish button on a never-published copy comes here (?publish=…) and opens this window. Publishing runs first, as the signed-in person (the plan is checked); then the checked
  * invitations go. Nobody is emailed twice.
  */
 export function CopyPublish({
@@ -53,7 +53,7 @@ export function CopyPublish({
   signupOpensTime?: string | null;
   /** The event's time zone, for "at 12:00 AM Central Time". */
   timezone?: string;
-  /** Not emailed yet (or expired), and can be sent: ticked to start. */
+  /** Not emailed yet (or expired), and can be sent: checked to start. */
   people: PublishPerson[];
   /** Not emailed yet, and can't be sent now (with why). */
   blocked: PublishBlocked[];
@@ -67,7 +67,7 @@ export function CopyPublish({
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [version, setVersion] = useState<Version>("now");
-  const [ticked, setTicked] = useState<string[]>(people.map((p) => p.id));
+  const [checked, setChecked] = useState<string[]>(people.map((p) => p.id));
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [dropped, setDropped] = useState(false);
@@ -77,7 +77,7 @@ export function CopyPublish({
 
   const open = (v: Version) => {
     setVersion(v);
-    setTicked(people.map((p) => p.id));
+    setChecked(people.map((p) => p.id));
     setFailure(null);
     setDropped(false);
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -96,7 +96,7 @@ export function CopyPublish({
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked]);
-  const going = people.filter((p) => ticked.includes(p.id));
+  const going = people.filter((p) => checked.includes(p.id));
   const who = listAnd(going.map((p) => p.name));
   const count = `${going.length} ${going.length === 1 ? "Coordinator" : "Coordinators"}`;
   // Contests and festivals: the title asks one thing (publish, and email); the sentence says when registration opens.
@@ -138,7 +138,7 @@ export function CopyPublish({
     setBusy(true);
     setFailure(null);
     try {
-      const r = await publishCopy(eventId, ticked, version === "now" || version === "later" ? version : undefined);
+      const r = await publishCopy(eventId, checked, version === "now" || version === "later" ? version : undefined);
       if (r.error) {
         setBusy(false);
         // The server read the event's state before choosing these words: still a draft, nobody emailed.
@@ -244,9 +244,9 @@ export function CopyPublish({
                         <label className="flex min-h-11 items-start gap-3 px-3 py-3 text-sm">
                           <input
                             type="checkbox"
-                            checked={ticked.includes(p.id)}
+                            checked={checked.includes(p.id)}
                             disabled={busy}
-                            onChange={() => setTicked((t) => (t.includes(p.id) ? t.filter((x) => x !== p.id) : [...t, p.id]))}
+                            onChange={() => setChecked((t) => (t.includes(p.id) ? t.filter((x) => x !== p.id) : [...t, p.id]))}
                             className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--brand)]"
                           />
                           <span className="min-w-0">

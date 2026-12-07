@@ -4,13 +4,14 @@ import { loadCopyCoordinators, loadCopyPublishCheck, loadCopySteps } from "@/lib
 import { loadSetupFacts } from "@/lib/setup-facts";
 import type { createClient } from "@/lib/supabase/server";
 import { listAnd, shortRange } from "@/lib/duplicate-words";
-import { SETUP_STEPS } from "@/lib/setup-steps";
+import { SETUP_STEPS, volunteerSkips } from "@/lib/setup-steps";
 import { formatDate, formatTimeRange, utcToZonedDate, zoneName } from "@/lib/time";
 import { loadVolunteerSetup, setupTotals } from "@/lib/volunteer-setup-data";
 import { plural } from "@/lib/volunteer-setup";
 import { signupLastDay, signupOpensLaterOn, signupWhen } from "@/lib/volunteer-signup";
 import { volunteerLimit } from "../_components/volunteer-limit";
 import { Info, PublishedCard } from "./volunteer-publish-parts";
+import { ItemsCard } from "./volunteer-cards";
 import { VolunteerPublishForm } from "./volunteer-publish-form";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -64,18 +65,25 @@ export async function VolunteerPublishStep({ supabase, event, viewerId }: { supa
     volunteerLimit(supabase, event.organization_id, viewerId, event.id),
   ]);
   const t = setupTotals(setup.jobs, setup.lists);
-  const empty = setup.jobs.filter((j) => j.shifts === 0);
+  // What the organizer checked on Details decides what publishing needs (spec 2026-12-07, B4; the database checks too).
+  const needs = facts?.needs ?? { shifts: true, items: true };
+  const unanswered = !needs.shifts && !needs.items;
+  const itemsOnly = needs.items && !needs.shifts;
+  const things = setup.lists.flatMap((l) => l.things);
+  const thingsNeeded = things.reduce((n, x) => n + x.needed, 0);
+  const noItem = itemsOnly && things.length === 0;
+  const empty = needs.shifts ? setup.jobs.filter((j) => j.shifts === 0) : [];
   const firstEmpty = empty[0];
   const missing = facts?.detailsMissing ?? null;
-  const noShift = !setup.jobs.some((j) => j.shifts > 0);
+  const noShift = needs.shifts && !setup.jobs.some((j) => j.shifts > 0);
   const newDates = Object.values(copySteps.newDates).reduce<number>((n, c) => n + (c ?? 0), 0);
   const newDateHref = Object.values(copySteps.newDateHrefs)[0];
-  const blocked = Boolean(missing) || noShift || newDates > 0;
+  const blocked = unanswered || Boolean(missing) || noShift || noItem || newDates > 0;
   const planBlock = facts?.planBlock ?? null;
   const limited = !blocked && Boolean(planBlock);
   const isCopy = Boolean(copy && !copy.first_published_at);
   const today = utcToZonedDate(new Date().toISOString(), event.timezone);
-  const coords = setup.jobs.flatMap((j) => j.leads.filter((l) => l.state !== "held").map((l) => ({ name: l.name, job: j.name, state: l.state })));
+  const coords = (needs.shifts ? setup.jobs : []).flatMap((j) => j.leads.filter((l) => l.state !== "held").map((l) => ({ name: l.name, job: j.name, state: l.state })));
   const people = (copy?.toOffer ?? []).map((p) => ({
     id: p.invitation_id,
     name: p.name,
@@ -84,8 +92,9 @@ export async function VolunteerPublishStep({ supabase, event, viewerId }: { supa
   const base = `/dashboard/events/${event.id}`;
   // A copy not published yet: where it came from and how far it moved, then the copied steps not opened yet, by the
   // step bar's own rule (event_copy_steps), so the bar and this card always name the same steps.
+  const skipped = volunteerSkips(needs);
   const copiedLeft = isCopy
-    ? SETUP_STEPS.volunteer.filter((s) => copySteps.copied[s.key] === "copied").map((s) => ({ label: s.label, href: `${base}${s.path}` }))
+    ? SETUP_STEPS.volunteer.filter((s) => copySteps.copied[s.key] === "copied" && !skipped.includes(s.key)).map((s) => ({ label: s.label, href: `${base}${s.path}` }))
     : [];
   const copiedBox = isCopy && copy && (
     <div role="status" className={`${CALM} mt-3`}>
@@ -113,10 +122,15 @@ export async function VolunteerPublishStep({ supabase, event, viewerId }: { supa
   const placeWords = missing === "Add the place" ? "Add the place" : missing === "Add the times" ? "Add the times" : missing ? "Add the place and times" : null;
   // A long job name is shortened in the button, so it stays one short line.
   const short = (name: string) => (name.length > 24 ? `${name.slice(0, 22).trimEnd()}…` : name);
-  const head = placeWords ?? (newDates ? `Add the new date (${plural(newDates, "place")})` : "Add one job with a shift");
-  const then = placeWords
-    ? noShift
-      ? "Then add one job with a shift. Everything else can wait."
+  const firstNeed = noItem ? "add one item to bring" : "add one job with a shift";
+  const head = unanswered
+    ? "Check what you need help with"
+    : (placeWords ?? (newDates ? `Add the new date (${plural(newDates, "place")})` : noItem ? "Add one item to bring" : "Add one job with a shift"));
+  const then = unanswered
+    ? "It's on Details. Then this page names what's next."
+    : placeWords
+    ? noShift || noItem
+      ? `Then ${firstNeed}. Everything else can wait.`
       : "Everything else can wait."
     : newDates
       ? "Publishing waits until every copied date is changed."
@@ -147,13 +161,18 @@ export async function VolunteerPublishStep({ supabase, event, viewerId }: { supa
                 warn: false,
               }
         }
+        itemsOnly={itemsOnly}
         blockedAction={
           blocked
-            ? placeWords
+            ? unanswered
+              ? { href: `${base}/edit`, label: "Go to Details" }
+              : placeWords
               ? { href: `${base}/edit`, label: placeWords }
               : newDates && newDateHref
                 ? { href: newDateHref, label: "Add the new date" }
-                : firstEmpty
+                : noItem
+                  ? { href: `${base}/things`, label: "Add an item" }
+                  : firstEmpty
                   ? { href: `${base}/volunteering?job=${firstEmpty.id}`, label: `Add shifts to ${short(firstEmpty.name)}` }
                   : { href: `${base}/volunteering`, label: "Add a job" }
             : limited
@@ -208,8 +227,12 @@ export async function VolunteerPublishStep({ supabase, event, viewerId }: { supa
                 {head}
               </p>
               <p>{then}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
-                {placeWords ? (
+              <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 empty:hidden">
+                {unanswered ? (
+                  <Link href={`${base}/edit`} className={LINK + " inline-flex min-h-11 items-center"}>
+                    Go to Details
+                  </Link>
+                ) : placeWords ? (
                   <Link href={`${base}/edit`} className={FILLED}>
                     {placeWords}
                   </Link>
@@ -218,7 +241,12 @@ export async function VolunteerPublishStep({ supabase, event, viewerId }: { supa
                     Add the new date
                   </Link>
                 ) : null}
-                {noShift &&
+                {noItem && missing && (
+                  <Link href={`${base}/things`} className={`${LINK} inline-flex min-h-11 items-center`}>
+                    Add an item
+                  </Link>
+                )}
+                {!unanswered && noShift &&
                   (firstEmpty ? (
                     <Link href={`${base}/volunteering?job=${firstEmpty.id}`} className={missing ? `${LINK} inline-flex min-h-11 items-center` : FILLED}>
                       Add shifts to {short(firstEmpty.name)}
@@ -258,8 +286,24 @@ export async function VolunteerPublishStep({ supabase, event, viewerId }: { supa
           <>
             <h2 className="text-lg font-semibold">{empty.length ? "Almost ready to publish" : "Ready to publish"}</h2>
             <p className="mt-1 text-sm tabular-nums">
-              {plural(t.jobs, "job")} · {plural(t.shifts, "shift")} · {t.spots} spots{t.things ? ` · ${plural(t.things, "item")} to bring` : ""}
+              {itemsOnly
+                ? `${plural(t.things, "item")} · ${thingsNeeded} needed`
+                : `${plural(t.jobs, "job")} · ${plural(t.shifts, "shift")} · ${t.spots} spots${needs.items && t.things ? ` · ${plural(t.things, "item")} to bring` : ""}`}
             </p>
+            {needs.items && !itemsOnly && t.things === 0 && (
+              <div className={`${AMBER} mt-3`}>
+                <p className="font-semibold">
+                  <span aria-hidden className="text-warning">
+                    ◆{" "}
+                  </span>
+                  No items yet
+                </p>
+                <p>Items to bring stays off the sign-up page until it has one. You can publish now.</p>
+                <Link href={`${base}/things`} className={`${OUTLINE} mt-2`}>
+                  Add an item
+                </Link>
+              </div>
+            )}
             {empty.length > 0 && (
               <div className={`${AMBER} mt-3`}>
                 <p className="font-semibold">
@@ -288,13 +332,17 @@ export async function VolunteerPublishStep({ supabase, event, viewerId }: { supa
               }
             >
               <ul className="list-disc pl-5">
-                <li>Anyone with the link can see it. It isn&apos;t listed anywhere.</li>
+                <li>Anyone with the link can see it</li>
+                <li>It isn&apos;t listed anywhere</li>
+                {needs.items && <li>Each person who picks an item gets an email with what they&apos;re bringing</li>}
+                {needs.items && <li>They get a reminder the day before</li>}
                 {coords.map((c) => (
                   <li key={`${c.name}-${c.job}`}>
-                    {c.name}, the Coordinator for {c.job}, {c.state === "invited" ? "got an invitation when added" : "is on your team"}.
+                    {c.name}, the Coordinator for {c.job}, {c.state === "invited" ? "got an invitation when added" : "is on your team"}
                   </li>
                 ))}
-                <li>You can keep editing everything, and unpublish at any time.</li>
+                <li>You can keep editing everything</li>
+                <li>You can unpublish at any time</li>
               </ul>
             </Info>
           </>
@@ -320,11 +368,18 @@ export async function VolunteerPublished({ supabase, event }: { supabase: Supaba
         .slice(0, 20)
     : [];
   const t = setupTotals(setup.jobs, setup.lists);
-  const { data: at } = await supabase.from("events").select("volunteer_signup_opens_at").eq("id", event.id).maybeSingle();
-  const timed = { ...event, volunteer_signup_opens_at: (at as { volunteer_signup_opens_at?: string | null } | null)?.volunteer_signup_opens_at ?? null };
+  const { data: at } = await supabase.from("events").select("volunteer_signup_opens_at, uses_shifts, uses_items").eq("id", event.id).maybeSingle();
+  const row = at as { volunteer_signup_opens_at?: string | null; uses_shifts?: boolean; uses_items?: boolean } | null;
+  const timed = { ...event, volunteer_signup_opens_at: row?.volunteer_signup_opens_at ?? null };
+  const usesShifts = row?.uses_shifts ?? true;
+  const usesItems = row?.uses_items ?? false;
+  // The same Items card as the event page (screen 13), from the items it shows.
+  const things = usesItems ? setup.lists.flatMap((l) => l.things) : [];
+  const { data: bringing } = usesItems ? await supabase.from("item_signups").select("volunteer_id").eq("event_id", event.id) : { data: [] };
+  const open = things.filter((x) => x.claimed < x.needed).sort((a, b) => a.claimed / a.needed - b.claimed / b.needed);
   // The full day and time sign-up opens, the same rule the database uses (volunteer_signup_is_open).
   const later = event.volunteer_signup_open ? signupOpensLaterOn(timed) : null;
-  const opensWords = later ? `Sign-up opens ${signupWhen(timed, { zone: true })}` : "Volunteers can sign up now";
+  const opensWords = later ? `Sign-up opens ${signupWhen(timed, { zone: true })}` : usesShifts ? "Volunteers can sign up now" : "People can pick an item now";
   const base = `/dashboard/events/${event.id}`;
   const percent = t.spots ? Math.round((t.filled / t.spots) * 100) : 0;
   return (
@@ -348,9 +403,10 @@ export async function VolunteerPublished({ supabase, event }: { supabase: Supaba
         </p>
       </div>
       <PublishedCard path={`/e/${event.slug}/volunteer`} open={!later} shareHref={`${base}#share`} />
+      {usesShifts && (
       <Link href={`${base}/volunteering`} className="mt-4 block rounded-lg border border-border bg-surface px-4 py-3 shadow-card hover:bg-brand-soft">
         <span className="flex items-center justify-between">
-          <span className="text-lg font-semibold">Jobs and shifts</span>
+          <span className="text-lg font-semibold">Jobs</span>
           <span aria-hidden className="text-xl text-muted">
             ›
           </span>
@@ -361,8 +417,31 @@ export async function VolunteerPublished({ supabase, event }: { supabase: Supaba
         <span aria-hidden className="mt-1.5 block h-2 overflow-hidden rounded-full bg-background ring-1 ring-border">
           <span className="block h-full bg-success" style={{ width: `${percent}%` }} />
         </span>
-        {t.things > 0 && <span className="mt-1 block text-sm text-muted tabular-nums">{plural(t.stillNeeded, "item")} to bring still needed</span>}
       </Link>
+      )}
+      {usesItems && (
+        <section aria-labelledby="items-h" className="mt-6">
+          <h2 id="items-h" className="text-xl font-semibold">
+            Items
+          </h2>
+          <div className="mt-4">
+            <ItemsCard
+              eventId={event.id}
+              items={things.length}
+              claimed={things.reduce((n, x) => n + x.claimed, 0)}
+              needed={things.reduce((n, x) => n + x.needed, 0)}
+              people={new Set(((bringing ?? []) as { volunteer_id: string }[]).map((r) => r.volunteer_id)).size}
+              still={open.length}
+              rows={open.slice(0, 3).map((x) => ({ id: x.id, label: x.name, filled: x.claimed, of: x.needed }))}
+              closed={false}
+              canChange
+            />
+          </div>
+        </section>
+      )}
+      <a href={`/e/${event.slug}`} target="_blank" className={`${LINK} mt-3 inline-flex min-h-11 items-center self-start text-sm`}>
+        See the public event page
+      </a>
       <Link href={base} className={`${LINK} mt-3 inline-flex min-h-11 items-center self-start text-sm`}>
         Open the event page
       </Link>

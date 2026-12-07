@@ -53,6 +53,7 @@ import { SavedBy } from "@/components/saved-by";
 import { LogoForm } from "@/components/logo-form";
 import { SetupLogo } from "../../_components/setup-logo";
 import { VolunteerStepOne } from "../../_components/volunteer-step-one";
+import { NeedsField } from "../../_components/need-boxes";
 import { volunteerLimit } from "../../_components/volunteer-limit";
 import { loadBrand } from "@/lib/badges";
 import { OrgPageEventControl } from "@/components/org-page-switch";
@@ -103,7 +104,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
   const { data: event } = await supabase
     .from("events")
     .select(
-      "id, slug, organization_id, name, status, event_type, created_by, timezone, starts_on, ends_on, window_start, window_end, venue_name, venue_address, venue_place_id, venue_lat, venue_lng, band_registration_open, band_registration_deadline, band_registration_opens_on, public_notes, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at",
+      "id, slug, organization_id, name, status, event_type, created_by, timezone, starts_on, ends_on, window_start, window_end, venue_name, venue_address, venue_place_id, venue_lat, venue_lng, band_registration_open, band_registration_deadline, band_registration_opens_on, public_notes, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at, uses_shifts, uses_items",
     )
     .eq("id", eventId)
     .maybeSingle();
@@ -129,6 +130,11 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
   if (stepOnly && event.event_type === "volunteer" && detailsPlaces.length === 0 && (await volunteerLive(supabase, eventId)).signedUp === 0) {
     const [viewer, logo] = await Promise.all([requireUser(), loadBrand(event.organization_id)]);
     const { data: isAdmin } = await supabase.rpc("is_org_admin", { org: event.organization_id });
+    // A copy says where its checks came from (spec 2026-12-07, screen 04).
+    const { data: copied } = await supabase.from("event_copies").select("source_event_id").eq("event_id", eventId).is("first_published_at", null).maybeSingle();
+    const from = copied?.source_event_id
+      ? ((await supabase.from("events").select("name").eq("id", copied.source_event_id).maybeSingle()).data?.name as string | undefined)
+      : undefined;
     return (
       <div className="mx-auto max-w-5xl" data-required-marks>
         <VolunteerStepOne
@@ -137,6 +143,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
           timezone={event.timezone}
           limit={await volunteerLimit(supabase, event.organization_id, viewer.id, eventId)}
           more={isAdmin ? <SetupLogo eventId={eventId} logo={logo.logo} color={logo.color} /> : undefined}
+          from={from}
         />
       </div>
     );
@@ -473,7 +480,9 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
                         { href: newDateSpotHref(`/dashboard/events/${eventId}`, detailsPlaces[0]), label: "Next up: Add the new date" }
                       : stepOnly
                       ? event.event_type === "volunteer"
-                        ? { href: `/dashboard/events/${eventId}/volunteering`, label: "Next up: Jobs and shifts" }
+                        ? !event.uses_shifts && event.uses_items
+                          ? { href: `/dashboard/events/${eventId}/things`, label: "Next up: Items to bring" }
+                          : { href: `/dashboard/events/${eventId}/volunteering`, label: "Next up: Jobs and shifts" }
                         : event.event_type === "band_contest"
                           ? { href: `/dashboard/events/${eventId}/bands`, label: "Next up: Band registration" }
                           : hasRooms(event.event_type)
@@ -482,6 +491,11 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
                       : undefined
                   }
                   setup={guided ? { next: nextStep } : undefined}
+                  needs={
+                    event.event_type === "volunteer" ? (
+                      <NeedsField eventId={eventId} initial={{ shifts: event.uses_shifts === true, items: event.uses_items === true }} published={event.status === "published"} />
+                    ) : undefined
+                  }
                   extra={guided && badgesHere ? <SetupLogo eventId={eventId} logo={brand.logo} color={brand.color} /> : undefined}
                 />
               </Panel>

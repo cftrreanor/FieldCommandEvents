@@ -13,7 +13,7 @@ import { signupClock, signupOpensLaterOn } from "@/lib/volunteer-signup";
 import { loadAccountPlan } from "@/lib/plan";
 
 /**
- * Everything the setup checklist ticks from, read fresh for one event.
+ * Everything the setup checklist checks from, read fresh for one event.
  * Hosts only (null for anyone else), so the event page and every page
  * around it show the same checklist.
  */

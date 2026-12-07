@@ -6,7 +6,7 @@ import { NOBODY_EMAILED_SHOWN } from "@/lib/org-page-words";
 /**
  * The host's setup checklist for one event: what to do before publishing,
  * the publish step itself, and what to open once it's live. Each step is
- * ticked from the event's real data, so it can't drift from what's set up.
+ * checked from the event's real data, so it can't drift from what's set up.
  */
 export type SetupStep = {
   id: string;

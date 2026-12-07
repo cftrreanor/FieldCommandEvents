@@ -14,7 +14,7 @@ type Extra = { key: number; email: string; kinds: NotifyKind[] };
 
 /**
  * Edit details → Email settings → Who gets notifications: each person on the
- * team, and each other address, with a tick for each kind of email.
+ * team, and each other address, with a check for each kind of email.
  */
 export function NotifyForm({
   action,
@@ -30,7 +30,7 @@ export function NotifyForm({
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   kinds: Kind[];
   members: TeamMember[];
-  /** Who's ticked now for each kind (the saved choice, or who gets them today). */
+  /** Who's checked now for each kind (the saved choice, or who gets them today). */
   picked: Partial<Record<NotifyKind, string[]>>;
   extras: { email: string; kinds: NotifyKind[] }[];
   max: number;
@@ -167,7 +167,7 @@ export function NotifyForm({
   );
 }
 
-/** A tick for each kind of email (one plain checkbox when the event sends only one kind). */
+/** A check for each kind of email (one plain checkbox when the event sends only one kind). */
 function KindChecks({
   kinds,
   name,
@@ -185,7 +185,7 @@ function KindChecks({
   disabled?: boolean;
   one: boolean;
   who: string;
-  /** Told when a tick changes. */
+  /** Told when a check changes. */
   onToggle?: (kind: NotifyKind, on: boolean) => void;
 }) {
   return (

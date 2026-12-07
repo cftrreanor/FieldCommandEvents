@@ -10,7 +10,7 @@ import type { DigestPrefs } from "@/lib/notify-kinds";
 
 /**
  * Volunteer Setup → Your daily volunteer summary: what your own summary
- * includes. Saving with nothing ticked asks first (only you see it).
+ * includes. Saving with nothing checked asks first (only you see it).
  */
 export function DigestCard({
   action,

@@ -1025,9 +1025,10 @@ async function JobsStepPage({
       next={
         event.status === "published"
           ? null
-          : {
-              href: `/dashboard/events/${eventId}/things`,
-              label: "Items to bring",
+          : // Coordinators run jobs, so they come next for both shapes (owner row 27).
+            {
+              href: `/dashboard/events/${eventId}/coordinators`,
+              label: "Coordinators",
             }
       }
     />

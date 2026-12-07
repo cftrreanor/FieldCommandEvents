@@ -239,7 +239,7 @@ export async function inviteCoordinatorFor(eventId: string, jobIds: string[], na
   return { ok: true, sent: true };
 }
 
-/** Takes a Coordinator off one job: a team member's place, or an invitation's (cancelled if it was their only job). */
+/** Takes a Coordinator off one job: a team member's place, or an invitation's (canceled if it was their only job). */
 export async function removeCoordinator(eventId: string, jobId: string, lead: { userId: string | null; invitationId: string | null }): Promise<{ ok: true } | Fail> {
   await requireUser();
   const supabase = await createClient();
@@ -266,7 +266,7 @@ const CANT_PUBLISH = "Couldn't publish. Reload the page, or ask a Host to publis
 
 /**
  * Publishes a volunteer event from its Publish step: sign-up opens when it publishes, or on a day (and time) picked
- * there. A copy also emails the Coordinators ticked on the page. Nothing is emailed otherwise.
+ * there. A copy also emails the Coordinators checked on the page. Nothing is emailed otherwise.
  */
 export async function publishVolunteer(
   eventId: string,

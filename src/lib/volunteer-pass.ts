@@ -7,7 +7,7 @@ import { cookies } from "next/headers";
 //   v: volunteer access tokens (from the emailed "View my shifts" link)
 //   a: signup manage tokens (shifts and items booked from this browser)
 //   e: public links (slugs) of events this browser volunteered for, so we can
-//      offer "sign up for more" even after every shift is cancelled
+//      offer "sign up for more" even after every shift is canceled
 
 const COOKIE = "fc_pass";
 const MAX_TOKENS = 40;

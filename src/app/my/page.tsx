@@ -117,7 +117,7 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
   }));
   const shiftToday = upcoming.some((r) => utcToZonedDate(r.starts_at, r.timezone) === utcToZonedDate(new Date().toISOString(), r.timezone));
 
-  // Events this person volunteers for (or did, before cancelling) that are
+  // Events this person volunteers for (or did, before canceling) that are
   // still taking sign-ups: offer "Sign up for more".
   const knownIds = [...new Set([...rows, ...items].map((r) => r.event_id))];
   const { data: openEvents } =

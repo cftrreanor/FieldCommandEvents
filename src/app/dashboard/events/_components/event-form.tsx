@@ -46,6 +46,7 @@ export function EventForm({
   stickySave = false,
   setup,
   extra,
+  needs,
   autosave = false,
   next,
   nameHint,
@@ -71,6 +72,8 @@ export function EventForm({
   setup?: { next?: string; back?: string };
   /** More to set up on this step, just above the Save button (the logo and color, which save on their own). */
   extra?: ReactNode;
+  /** A volunteer event's "What do you need help with?" (it saves on its own, never with this form's Save). */
+  needs?: ReactNode;
   /**
    * A draft's Details: saves itself a moment after each change, like the other setup steps, with
    * the pinned bar saying Saving…, Saved, or why not. (A live event keeps its Save button, since
@@ -146,6 +149,12 @@ export function EventForm({
         ) : (
           <>
             <EventDates startsOn={initial.startsOn} endsOn={initial.endsOn} startTime={initial.startTime} endTime={initial.endTime} hint={dateHint} focus={focusDate} />
+            {needs && (
+              // Its own saves: a box changed here isn't an edit for this form's Save.
+              <div className="sm:col-span-2" onChange={(e) => e.stopPropagation()} onInput={(e) => e.stopPropagation()}>
+                {needs}
+              </div>
+            )}
           </>
         )}
         <Field

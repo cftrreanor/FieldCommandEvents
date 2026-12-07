@@ -48,7 +48,7 @@ export function UnsavedChangesProvider({
 /** For a step's form: report whether it has answers that aren't saved. Outside a sign-up's steps, does nothing. */
 export function useStepEdits(step: StationStep | undefined) {
   // Only the (stable) setter, not the whole context: the context changes as soon as a step turns dirty, and a
-  // new function here would re-run the job form's effects, which cancelled its first scheduled save (a single
+  // new function here would re-run the job form's effects, which canceled its first scheduled save (a single
   // change, like picking a band check-in stop, then never saved).
   const setDirty = useContext(Progress)?.setDirty;
   return useCallback(

@@ -27,7 +27,7 @@ export function PilotForm({
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   /** The button's words: "Join the pilot", or after the pilot ends, the page's own ("Get started", "Start free"). */
   submitLabel?: string;
-  /** Event types ticked to start with (an event type's own page ticks its type). */
+  /** Event types checked to start with (an event type's own page checks its type). */
   defaultEventTypes?: readonly string[];
   /** Filled in for someone already signed in (their sign-in email and name). */
   defaultEmail?: string;

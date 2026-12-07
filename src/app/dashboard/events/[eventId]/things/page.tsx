@@ -6,7 +6,7 @@ import { loadVolunteerSetup } from "@/lib/volunteer-setup-data";
 import { AddedJobsNote } from "../added-jobs-note";
 import { ThingsStep } from "./things-step";
 
-/** A volunteer event's Items to bring (step 3, optional): its lists of items people bring, each with a count and a note. */
+/** A volunteer event's Items to bring (the step before Publish, when Items to bring is checked): its lists of items people bring, each with a count and a note. */
 export default async function ThingsPage({ params, searchParams }: PageProps<"/dashboard/events/[eventId]/things">) {
   const { eventId } = await params;
   const { added } = await searchParams;
@@ -35,7 +35,7 @@ export default async function ThingsPage({ params, searchParams }: PageProps<"/d
         eventId={eventId}
         lists={lists}
         past={past}
-        next={event.status === "published" ? null : { href: `/dashboard/events/${eventId}/coordinators`, label: "Coordinators" }}
+        next={event.status === "published" ? null : { href: `/dashboard/events/${eventId}`, label: "Publish" }}
         event={event.status === "published" ? { name: event.name, href: `/dashboard/events/${eventId}` } : undefined}
         added={addedIds.length > 0 ? <AddedJobsNote eventId={eventId} ids={addedIds} /> : undefined}
       />

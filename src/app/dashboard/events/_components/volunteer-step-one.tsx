@@ -17,6 +17,8 @@ type EventRow = {
   venue_lat: number | null;
   venue_lng: number | null;
   public_notes: string | null;
+  uses_shifts?: boolean | null;
+  uses_items?: boolean | null;
 };
 
 /**
@@ -31,6 +33,7 @@ export function VolunteerStepOne({
   limit,
   more,
   copy,
+  from,
   children,
 }: {
   organizationId: string;
@@ -43,6 +46,8 @@ export function VolunteerStepOne({
   limit?: ReactNode;
   more?: ReactNode;
   copy?: ReactNode;
+  /** A copy's source event name, while its answer is still the copied one. */
+  from?: string | null;
   /** Under the title (a new event's "Change the kind of event"). */
   children?: ReactNode;
 }) {
@@ -68,6 +73,8 @@ export function VolunteerStepOne({
           limit={limit}
           more={more}
           copy={copy}
+          from={from}
+          needs={{ shifts: event?.uses_shifts === true, items: event?.uses_items === true }}
           initial={{
             name: event?.name ?? "",
             startsOn: event?.starts_on ?? day ?? "",
