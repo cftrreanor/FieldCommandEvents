@@ -12712,6 +12712,9 @@ drop function if exists public.volunteer_part_signups(uuid, text);
 \ir ../migrations/20270221000000_volunteer_needs_fixes.sql
 \ir ../migrations/20270223000000_volunteer_needs_recheck_fixes.sql
 \ir ../migrations/20270223000000_volunteer_needs_recheck_fixes.sql
+-- (My team redefines Free's team_add_reason with its make-room words. Run twice: safe to run again.)
+\ir ../migrations/20270224000000_my_team.sql
+\ir ../migrations/20270224000000_my_team.sql
 do $$
 declare sm jsonb := (select summary from public.event_copies where event_id = current_setting('dup.cp')::uuid);
 begin
@@ -15730,7 +15733,7 @@ declare
   me uuid := 'f7000000-0000-0000-0000-000000000001';
   spots jsonb := public.team_spots(org);
   plan jsonb := public.account_plan(org);
-  over text := 'Your team uses 6 licenses (4 people and 2 invitations), and the Free package includes 2. Everyone on it keeps their access, and invitations already sent still work. To add someone, write to us about a package with more licenses, or get your team down to 1 license by removing 5 people or invitations.';
+  over text := 'Your team uses 6 licenses (4 people and 2 invitations), and the Free package includes 2. Everyone on it keeps their access, and invitations already sent still work. To add someone, write to us about a package with more licenses, or make room: the Free package includes 2 licenses and your team is using 6. Remove 5 people or invitations, and you''ll have 1 spot for someone new.';
   staff_words text := 'You can''t add Volunteer Leads or Coordinators on the Free package. The ones you have keep their access. Write to us about a package that includes them.';
   msg text;
 begin
@@ -15844,7 +15847,7 @@ begin
     raise exception 'FAIL: an ended trial over Free''s licenses invited a co-host';
   exception when insufficient_privilege then msg := sqlerrm;
   end;
-  assert msg = 'Your team has 3 people, and the Free package includes 2 licenses. Everyone on it keeps their access. To add someone, write to us about a package with more licenses, or get your team down to 1 license by removing 2 people.',
+  assert msg = 'Your team has 3 people, and the Free package includes 2 licenses. Everyone on it keeps their access. To add someone, write to us about a package with more licenses, or make room: the Free package includes 2 licenses and your team is using 3. Remove 2 people, and you''ll have 1 spot for someone new.',
          'free limits: an ended trial''s message, with no invitations: ' || msg;
   begin
     insert into public.invitations (event_id, email, role, invited_by) values ('f7000000-0000-0000-0000-0000000000e2', 'trnew@example.com', 'section_lead', me);
@@ -15872,7 +15875,7 @@ begin
     raise exception 'FAIL: a lapsed paid package at Free''s limit invited a co-host';
   exception when insufficient_privilege then msg := sqlerrm;
   end;
-  assert msg = 'Your team has 2 people, and the Free package includes 2 licenses. Everyone on it keeps their access. To add someone, write to us about a package with more licenses, or get your team down to 1 license by removing 1 person.',
+  assert msg = 'Your team has 2 people, and the Free package includes 2 licenses. Everyone on it keeps their access. To add someone, write to us about a package with more licenses, or make room: the Free package includes 2 licenses and your team is using 2. Remove 1 person, and you''ll have 1 spot for someone new.',
          'free limits: a lapsed package at the limit: ' || msg;
 end $$;
 reset role;
@@ -17728,5 +17731,190 @@ delete from public.events where organization_id in ('af000000-0000-0000-0000-000
 delete from public.organization_members where organization_id in ('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-0000000000a2');
 delete from public.organizations where id in ('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-0000000000a2');
 delete from auth.users where id::text like 'af000000-0000-0000-0000-00000000000_';
+
+-- ---------------------------------------------------------------------------
+-- My team, phone first (20270224000000_my_team.sql, owner decisions 2026-12-06 rows 10, 13, 17):
+-- team_can_add says only yes or no, and account_contacts answers up to 10 days after an event.
+-- ---------------------------------------------------------------------------
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('b7240000-0000-0000-0000-000000000001', 'mtevent@example.com', '{"full_name":"Eve Event"}'),
+  ('b7240000-0000-0000-0000-000000000002', 'mtvol@example.com', '{"full_name":"Val Volunteer"}'),
+  ('b7240000-0000-0000-0000-000000000003', 'mtvolco@example.com', '{"full_name":"Vic Volco"}'),
+  ('b7240000-0000-0000-0000-000000000004', 'mtvollead@example.com', '{"full_name":"Lou Vollead"}'),
+  ('b7240000-0000-0000-0000-000000000005', 'mtvolcoord@example.com', '{"full_name":"Cy Volcoord"}'),
+  ('b7240000-0000-0000-0000-000000000011', 'mtfree@example.com', '{"full_name":"Fran Free"}'),
+  ('b7240000-0000-0000-0000-000000000021', 'mtover@example.com', '{"full_name":"Olive Over"}'),
+  ('b7240000-0000-0000-0000-000000000022', 'mtoverco@example.com', '{"full_name":"Otto Overco"}'),
+  ('b7240000-0000-0000-0000-000000000023', 'mtovercoord@example.com', '{"full_name":"Ora Overcoord"}'),
+  ('b7240000-0000-0000-0000-000000000024', 'mtoverlead@example.com', '{"full_name":"Oz Overlead"}'),
+  ('b7240000-0000-0000-0000-000000000031', 'mtpastlead@example.com', '{"full_name":"Pat Pastlead"}'),
+  ('b7240000-0000-0000-0000-000000000032', 'mtoldlead@example.com', '{"full_name":"Odd Oldlead"}'),
+  ('b7240000-0000-0000-0000-000000000099', 'mtstranger@example.com', '{"full_name":"Stan Stranger"}');
+insert into public.organizations (id, name, slug, subscription_status, free_until) values
+  ('b7240000-0000-0000-0000-0000000000a1', 'MT Event Command PTO', 'mt-event', 'active', null),
+  ('b7240000-0000-0000-0000-0000000000a2', 'MT Volunteer Command PTO', 'mt-volunteer', 'active', null),
+  ('b7240000-0000-0000-0000-0000000000a3', 'MT Free PTO', 'mt-free', 'none', null),
+  ('b7240000-0000-0000-0000-0000000000a4', 'MT Ended Pilot PTO', 'mt-ended', 'comped', date '2099-01-01');
+do $$ begin
+  perform set_config('app.package_change', 'on', true);
+  update public.organizations set package = 'event' where id in ('b7240000-0000-0000-0000-0000000000a1', 'b7240000-0000-0000-0000-0000000000a4');
+  update public.organizations set package = 'volunteer' where id = 'b7240000-0000-0000-0000-0000000000a2';
+  update public.organizations set package = 'free' where id = 'b7240000-0000-0000-0000-0000000000a3';
+end $$;
+insert into public.organization_members (organization_id, user_id, role) values
+  ('b7240000-0000-0000-0000-0000000000a1', 'b7240000-0000-0000-0000-000000000001', 'owner'),
+  ('b7240000-0000-0000-0000-0000000000a2', 'b7240000-0000-0000-0000-000000000002', 'owner'),
+  ('b7240000-0000-0000-0000-0000000000a2', 'b7240000-0000-0000-0000-000000000003', 'admin'),
+  ('b7240000-0000-0000-0000-0000000000a3', 'b7240000-0000-0000-0000-000000000011', 'owner'),
+  ('b7240000-0000-0000-0000-0000000000a4', 'b7240000-0000-0000-0000-000000000021', 'owner'),
+  ('b7240000-0000-0000-0000-0000000000a4', 'b7240000-0000-0000-0000-000000000022', 'admin');
+insert into public.events (id, organization_id, name, slug, status, event_type, starts_on, ends_on, window_start, window_end, venue_address, timezone) values
+  ('b7240000-0000-0000-0000-0000000000e2', 'b7240000-0000-0000-0000-0000000000a2', 'MT Concert', 'mt-concert', 'draft', 'volunteer',
+   current_date + 20, current_date + 20, now() + interval '20 days', now() + interval '20 days 5 hours', '1 School Rd', 'America/Chicago'),
+  ('b7240000-0000-0000-0000-0000000000e4', 'b7240000-0000-0000-0000-0000000000a4', 'MT Book Fair', 'mt-book-fair', 'draft', 'volunteer',
+   current_date + 20, current_date + 20, now() + interval '20 days', now() + interval '20 days 5 hours', '2 School Rd', 'America/Chicago'),
+  ('b7240000-0000-0000-0000-0000000000e5', 'b7240000-0000-0000-0000-0000000000a1', 'MT Just Over', 'mt-just-over', 'draft', 'volunteer',
+   current_date - 5, current_date - 5, now() - interval '5 days', now() - interval '5 days' + interval '5 hours', '3 School Rd', 'America/Chicago'),
+  ('b7240000-0000-0000-0000-0000000000e6', 'b7240000-0000-0000-0000-0000000000a1', 'MT Long Over', 'mt-long-over', 'draft', 'volunteer',
+   current_date - 20, current_date - 20, now() - interval '20 days', now() - interval '20 days' + interval '5 hours', '4 School Rd', 'America/Chicago');
+insert into public.event_staff (event_id, user_id, role) values
+  ('b7240000-0000-0000-0000-0000000000e2', 'b7240000-0000-0000-0000-000000000004', 'volunteer_director'),
+  ('b7240000-0000-0000-0000-0000000000e2', 'b7240000-0000-0000-0000-000000000005', 'section_lead');
+-- Volunteer Command at 5 of 5: Val, Vic, Lou, Cy, and one open invitation.
+insert into public.invitations (organization_id, email, as_host, invited_by) values
+  ('b7240000-0000-0000-0000-0000000000a2', 'mtvolinv@example.com', true, 'b7240000-0000-0000-0000-000000000002');
+-- The ended pilot: set up while Event Command was active (with a Volunteer Lead and a Coordinator), then it ends.
+insert into public.event_staff (event_id, user_id, role) values
+  ('b7240000-0000-0000-0000-0000000000e4', 'b7240000-0000-0000-0000-000000000023', 'section_lead'),
+  ('b7240000-0000-0000-0000-0000000000e4', 'b7240000-0000-0000-0000-000000000024', 'volunteer_director');
+insert into public.invitations (organization_id, email, as_host, invited_by) values
+  ('b7240000-0000-0000-0000-0000000000a4', 'mtoverinv1@example.com', true, 'b7240000-0000-0000-0000-000000000021'),
+  ('b7240000-0000-0000-0000-0000000000a4', 'mtoverinv2@example.com', true, 'b7240000-0000-0000-0000-000000000021');
+update public.organizations set free_until = current_date - 1 where id = 'b7240000-0000-0000-0000-0000000000a4';
+-- Past Volunteer Leads: one whose only event there ended 5 days ago, one 20 days ago (added as history).
+set session_replication_role = replica;
+insert into public.event_staff (event_id, user_id, role) values
+  ('b7240000-0000-0000-0000-0000000000e5', 'b7240000-0000-0000-0000-000000000031', 'volunteer_director'),
+  ('b7240000-0000-0000-0000-0000000000e6', 'b7240000-0000-0000-0000-000000000032', 'volunteer_director');
+set session_replication_role = origin;
+
+set role authenticated;
+-- 1. The Account Host on Event Command: yes for both.
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000001","email":"mtevent@example.com"}';
+do $$ begin
+  assert public.team_can_add('b7240000-0000-0000-0000-0000000000a1', true), 'team_can_add: Event Command can add a Volunteer Lead or Coordinator';
+  assert public.team_can_add('b7240000-0000-0000-0000-0000000000a1', false), 'team_can_add: Event Command can add a co-host';
+end $$;
+-- 2. Free (no Volunteer Leads or Coordinators), 1 of 2: no for staff, yes for a co-host. The same as team_add_reason.
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000011","email":"mtfree@example.com"}';
+do $$ begin
+  assert not public.team_can_add('b7240000-0000-0000-0000-0000000000a3', true), 'team_can_add: Free can''t add Volunteer Leads or Coordinators';
+  assert public.team_can_add('b7240000-0000-0000-0000-0000000000a3', false), 'team_can_add: Free under its limit can add a co-host';
+end $$;
+reset role;
+do $$ begin
+  -- The page and the database decide the same way (E6): team_can_add agrees with team_add_reason.
+  perform set_config('request.jwt.claims', '{"sub":"b7240000-0000-0000-0000-000000000011"}', true);
+  assert (public.team_add_reason('b7240000-0000-0000-0000-0000000000a3', null, null, true) is null) = false
+     and (public.team_add_reason('b7240000-0000-0000-0000-0000000000a3', null, null, false) is null) = true,
+         'team_can_add: matches team_add_reason on Free';
+end $$;
+set role authenticated;
+-- 3. Volunteer Command at 5 of 5: no; yes counting a member as gone (they could be put back).
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000002","email":"mtvol@example.com"}';
+do $$ begin
+  assert (public.team_spots('b7240000-0000-0000-0000-0000000000a2') ->> 'used')::int = 5, 'team_can_add: the sample is 5 of 5';
+  assert not public.team_can_add('b7240000-0000-0000-0000-0000000000a2', true), 'team_can_add: a full team can''t add a Coordinator';
+  assert not public.team_can_add('b7240000-0000-0000-0000-0000000000a2', false), 'team_can_add: a full team can''t add a co-host';
+  assert public.team_can_add('b7240000-0000-0000-0000-0000000000a2', true, 'b7240000-0000-0000-0000-000000000005'),
+         'team_can_add: a Coordinator removed from a full team could be put back';
+  assert public.team_can_add('b7240000-0000-0000-0000-0000000000a2', false, 'b7240000-0000-0000-0000-000000000003'),
+         'team_can_add: a co-host leaving a full team could be put back';
+end $$;
+-- 4. Free at 6 with 2 included (an ended pilot), a co-host leaving: still no (5 is still over).
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000021","email":"mtover@example.com"}';
+do $$ begin
+  assert (public.team_spots('b7240000-0000-0000-0000-0000000000a4') ->> 'used')::int = 6
+     and (public.team_spots('b7240000-0000-0000-0000-0000000000a4') ->> 'max')::int = 2, 'team_can_add: the sample is 6 with 2 included';
+  assert not public.team_can_add('b7240000-0000-0000-0000-0000000000a4', false, 'b7240000-0000-0000-0000-000000000022'),
+         'team_can_add: one co-host leaving still leaves the team over';
+  assert not public.team_can_add('b7240000-0000-0000-0000-0000000000a4', true, 'b7240000-0000-0000-0000-000000000023'),
+         'team_can_add: a Coordinator removed on Free can''t be put back';
+end $$;
+-- 5. A Coordinator of the account gets an answer, not an error.
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000005","email":"mtvolcoord@example.com"}';
+do $$ begin
+  assert public.team_can_add('b7240000-0000-0000-0000-0000000000a2', true, 'b7240000-0000-0000-0000-000000000005'),
+         'team_can_add: a Coordinator leaving hears they could be invited back';
+  assert not public.team_can_add('b7240000-0000-0000-0000-0000000000a2', true), 'team_can_add: a Coordinator hears the team is full';
+end $$;
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000023","email":"mtovercoord@example.com"}';
+do $$ begin
+  assert not public.team_can_add('b7240000-0000-0000-0000-0000000000a4', true, 'b7240000-0000-0000-0000-000000000023'),
+         'team_can_add: a Coordinator on an ended pilot hears no';
+end $$;
+-- 6. Someone outside the account: no, never an error.
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000099","email":"mtstranger@example.com"}';
+do $$ begin
+  assert not public.team_can_add('b7240000-0000-0000-0000-0000000000a1', false), 'team_can_add: a stranger hears no';
+  assert not public.team_can_add('b7240000-0000-0000-0000-0000000000a3', false), 'team_can_add: a stranger hears no, even where it''s yes';
+end $$;
+-- 7. p_leaving on another account only: answered as if it were null.
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000002","email":"mtvol@example.com"}';
+do $$ begin
+  assert not public.team_can_add('b7240000-0000-0000-0000-0000000000a2', false, 'b7240000-0000-0000-0000-000000000001'),
+         'team_can_add: someone from another account isn''t counted as leaving';
+end $$;
+-- 8. anon: refused.
+set role anon;
+set request.jwt.claims = '';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.team_can_add('b7240000-0000-0000-0000-0000000000a1', false);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'team_can_add: anon is refused';
+end $$;
+
+-- account_contacts: up to 10 days after the event, with whether the package includes Volunteer Leads and Coordinators.
+set role authenticated;
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000031","email":"mtpastlead@example.com"}';
+do $$ begin
+  assert (select host_email from public.account_contacts(array['b7240000-0000-0000-0000-0000000000a1'::uuid])) = 'mtevent@example.com',
+         'account_contacts: a Volunteer Lead whose event ended 5 days ago sees the Account Host';
+  assert (select staff_included from public.account_contacts(array['b7240000-0000-0000-0000-0000000000a1'::uuid])),
+         'account_contacts: Event Command includes Volunteer Leads and Coordinators';
+end $$;
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000032","email":"mtoldlead@example.com"}';
+do $$ begin
+  assert not exists (select 1 from public.account_contacts(array['b7240000-0000-0000-0000-0000000000a1'::uuid])),
+         'account_contacts: 20 days after, nothing';
+end $$;
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000023","email":"mtovercoord@example.com"}';
+do $$ begin
+  assert not (select staff_included from public.account_contacts(array['b7240000-0000-0000-0000-0000000000a4'::uuid])),
+         'account_contacts: an ended pilot on Free doesn''t include them (a yes or no only)';
+end $$;
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000099","email":"mtstranger@example.com"}';
+do $$ begin
+  assert not exists (select 1 from public.account_contacts(array['b7240000-0000-0000-0000-0000000000a1'::uuid, 'b7240000-0000-0000-0000-0000000000a4'::uuid])),
+         'account_contacts: someone outside the account sees nothing';
+end $$;
+set role anon;
+set request.jwt.claims = '';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.account_contacts(array['b7240000-0000-0000-0000-0000000000a1'::uuid]);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'account_contacts: anon is refused';
+end $$;
+reset role;
+delete from public.events where organization_id::text like 'b7240000-0000-0000-0000-0000000000a_';
+delete from public.invitations where organization_id::text like 'b7240000-0000-0000-0000-0000000000a_';
+delete from public.organization_members where organization_id::text like 'b7240000-0000-0000-0000-0000000000a_';
+delete from public.organizations where id::text like 'b7240000-0000-0000-0000-0000000000a_';
+delete from auth.users where id::text like 'b7240000-0000-0000-0000-0000000000__';
 
 \echo 'All database security tests passed.'

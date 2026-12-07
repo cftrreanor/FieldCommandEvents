@@ -951,3 +951,73 @@ async function alreadyInvited(supabase: Awaited<ReturnType<typeof createClient>>
     ...(host ? { link: { href: `/dashboard/events/${eventId}/edit?section=team&tab=section-leads`, label: "Go to Team setup" } } : {}),
   };
 }
+
+/** What Invite on My team returns: the invitation it saved (for the sent drawer), or the error to show. */
+export type TeamInviteState = ActionState & {
+  invited?: { id: string; email: string; link: string | null; sent: boolean; expiresAt: string };
+  /** The invitation already waiting for this address, to open from the error ("Open their invitation"). */
+  waitingId?: string;
+};
+const TEAM_ROLES = { one: "co_host", lead: "volunteer_director", coord: "section_lead" } as const;
+const teamInviteSchema = z.object({
+  email: z.string().trim().toLowerCase().email("Check the email address. It should look like name@example.org."),
+  role: z.enum(["every", "one", "lead", "coord"], { message: "Choose a role" }),
+  eventId: z.string().regex(UUID).or(z.literal("")).optional(),
+  stationId: z.string().regex(UUID).or(z.literal("")).optional(),
+});
+
+/**
+ * Invite on My team (docs/design-reviews/2026-12-06-my-team-mockups): a co-host of every event, or a co-host of one
+ * event, Volunteer Lead, or Coordinator of one event. The database decides who may invite whom, and whether the team
+ * has room. Safe to tap twice (E2): the same invitation saved by you a moment ago counts as sent, and isn't sent again.
+ * The email goes out from the stored invitation (E3).
+ */
+export async function inviteToTeam(orgId: string, _prev: TeamInviteState, formData: FormData): Promise<TeamInviteState> {
+  const user = await requireUser();
+  const parsed = teamInviteSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { error: issue.message, fieldErrors: { [String(issue.path[0] ?? "email")]: issue.message } };
+  }
+  const { email, role } = parsed.data;
+  const eventId = parsed.data.eventId || null;
+  const stationId = role === "coord" ? parsed.data.stationId || null : null;
+  if (email === user.email.toLowerCase()) return { error: "That's your own email. You're already on the team.", fieldErrors: { email: "That's your own email. You're already on the team." } };
+  if (role !== "every" && !eventId) return { error: "Choose an event", fieldErrors: { eventId: "Choose an event" } };
+  const supabase = await createClient();
+  const row: Record<string, string | boolean | null> =
+    role === "every"
+      ? { organization_id: orgId, event_id: null, email, role: null, as_host: true, station_id: null, invited_by: user.id }
+      : { event_id: eventId, email, role: TEAM_ROLES[role], as_host: false, station_id: stationId, invited_by: user.id };
+  const { data, error } = await supabase.from("invitations").insert(row).select("id, token, expires_at").single();
+  if (error) {
+    if (error.code !== "23505") return { error: teamDbError(error) };
+    // Already waiting. If it's the one you saved a moment ago (a second tap, or a retry after a dropped signal), it's done.
+    let q = supabase
+      .from("invitations")
+      .select("id, token, expires_at, sent_at, created_at, invited_by, role, as_host")
+      .eq("email", email)
+      .is("accepted_at", null);
+    q = role === "every" ? q.eq("organization_id", orgId).eq("as_host", true) : q.eq("event_id", eventId!);
+    const { data: waiting } = await q.order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const same =
+      waiting &&
+      waiting.invited_by === user.id &&
+      Date.now() - new Date(waiting.created_at).getTime() < 2 * 60_000 &&
+      (role === "every" ? waiting.as_host : waiting.role === TEAM_ROLES[role]);
+    if (same) {
+      return {
+        ok: true,
+        invited: { id: waiting.id, email, link: waiting.token ? `${await getOrigin()}/invite/${waiting.token}` : null, sent: !!waiting.sent_at, expiresAt: waiting.expires_at },
+      };
+    }
+    const words = `${email} already has an invitation waiting. Use Resend on their invitation.`;
+    return { error: words, fieldErrors: { email: words }, ...(waiting ? { waitingId: waiting.id } : {}) };
+  }
+  const sent = await sendInvitation(data.id);
+  revalidatePath("/dashboard", "layout");
+  return {
+    ok: true,
+    invited: { id: data.id, email, link: data.token ? `${await getOrigin()}/invite/${data.token}` : null, sent: sent === true, expiresAt: data.expires_at },
+  };
+}

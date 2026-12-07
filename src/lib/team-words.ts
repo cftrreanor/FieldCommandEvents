@@ -45,11 +45,11 @@ export function endedLicenseWords(s: { used: number; invited: number; max: numbe
   const keep = invited ? "Everyone on it keeps their access, and invitations already sent still work." : "Everyone on it keeps their access.";
   // To add one, the team gets down to one under the limit (the Account Host can't be removed, so never below 1).
   const target = s.max - 1;
-  const remove = s.used - s.max + 1;
+  const remove = toGo(s.used, s.max);
   const what = invited ? (remove === 1 ? "person or invitation" : "people or invitations") : remove === 1 ? "person" : "people";
   const fix =
     target >= 1
-      ? `To add someone, ${us} about a package with more licenses, or get your team down to ${count(target, "license", "licenses")} by removing ${remove} ${what}.`
+      ? `To add someone, ${us} about a package with more licenses, or make room: the ${s.plan} package includes ${count(s.max, "license", "licenses")} and your team is using ${s.used}. Remove ${remove} ${what}, and you'll have 1 spot for someone new.`
       : `To add someone, ${us} about a package with more licenses.`;
   return { lead, keep, fix, target, remove, what, text: `${lead} ${keep} ${fix}` };
 }
@@ -102,4 +102,62 @@ export function overCountWords(s: { used: number; invited: number; max: number; 
 /** "Licenses: 6 in use, and the Free package includes 2" when a team is over its package's licenses; else null. */
 export function overLicensesLine(used: number, max: number | null, plan: string): string | null {
   return max !== null && used > max ? `Licenses: ${used} in use, and the ${plan} package includes ${max}` : null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// My team, phone first (docs/design-specs/2026-12-06-my-team.md, rounds 3 and 4)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * How many people or invitations to remove before one more fits: licenses in use − (included − 1). The same as the
+ * database's number (team_add_reason); "Remove 5", "4 more to go", and 0 means "You have room for 1 more" (L1).
+ */
+export const toGo = (used: number, max: number) => Math.max(0, used - (max - 1));
+
+/** What ended, for the short line on My team: "Your free Event Command pilot ended Nov 30." (owner rows 7 and 15). */
+export type EndedKind = "pilot" | "trial" | "offer" | "lapsed";
+export function endedShortLine(o: { kind: EndedKind; packageName: string; day: string | null; campaign?: string | null }) {
+  const on = o.day ? ` ended ${o.day}.` : " ended.";
+  if (o.kind === "offer" && o.campaign) return `Your ${o.campaign} free period for ${o.packageName}${on}`;
+  if (o.kind === "pilot" || o.kind === "trial" || o.kind === "offer") return `Your free ${o.packageName} ${o.kind === "trial" ? "trial" : "pilot"}${on}`;
+  return `Your ${o.packageName} package${on}`;
+}
+
+/** The account's licenses, as the page knows them (team_spots). */
+export type SpotsNow = { used: number; max: number | null; plan: string; eventStaff: boolean };
+
+/**
+ * Could someone be added now: the page's copy of team_can_add (20270224000000_my_team.sql), for removals worked out
+ * before they happen. `leaving`: the person being removed counts as gone. The database answers the same (E6, tested).
+ */
+export function canAddNow(s: SpotsNow, staff: boolean, leaving = false) {
+  if (staff && !s.eventStaff) return false;
+  return s.max === null || s.used - (leaving ? 1 : 0) < s.max;
+}
+
+/** The license line on a confirm that frees one: "A license opens up", or the real count still to go when over. */
+export function freesWords(s: SpotsNow): string | null {
+  if (s.max === null) return null;
+  if (s.used <= s.max) return "A license opens up";
+  const n = toGo(s.used - 1, s.max);
+  return `Your team will use ${s.used - 1} ${s.used - 1 === 1 ? "license" : "licenses"}. The ${s.plan} package includes ${s.max}, ${n > 0 ? `so ${n} more to go` : "so you'll have room for 1 more"}`;
+}
+
+/**
+ * What a removal says about undoing it (light check C): from the package and whether the team stays at or over the
+ * limit, never from "over" alone. `leavesTeam`: the removal frees their license, so putting them back needs a spot.
+ * `strong` marks the line that can't be undone (shown in bold).
+ */
+export function undoWords(s: SpotsNow, staff: boolean, leavesTeam: boolean, minutes: number): { text: string; strong: boolean } {
+  if (staff && !s.eventStaff) return { text: `You can't undo this. On the ${s.plan} package, you can't add a Volunteer Lead or Coordinator back`, strong: true };
+  if (leavesTeam && !canAddNow(s, staff, true)) return { text: "You can undo this only if your team ends up under the limit", strong: false };
+  return { text: `You can undo this for ${minutes} minutes, or invite them again later from Removed or left recently`, strong: false };
+}
+
+/** A Coordinator or Volunteer Lead leaving (owner decision 17): whether, and why not, they could be invited back. */
+export function leaveBackWords(o: { canComeBack: boolean; staffIncluded: boolean; role: "Coordinator" | "Volunteer Lead"; accountHost: string }) {
+  if (o.canComeBack) return { text: `To come back, ask ${o.accountHost} to invite you again`, strong: false };
+  if (!o.staffIncluded)
+    return { text: `Your account is on the Free package, which doesn't include ${o.role}s, so you can't be invited back.`, strong: true };
+  return { text: `There's been a change to the account, so you can't be invited back right now. Ask ${o.accountHost} if you have questions.`, strong: true };
 }
