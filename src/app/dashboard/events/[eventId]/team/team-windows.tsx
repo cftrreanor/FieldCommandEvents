@@ -5,6 +5,7 @@ import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Button, Field, Input, Select } from "@/components/ui";
 import type { ActionState } from "@/lib/action-state";
+import { CALM_NOTE } from "@/lib/team-words";
 import { NotifyBox, Points, ROW_BUTTON, Window, WindowButtons, focusSection, useWindow } from "../../../team/team-ui";
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
@@ -135,6 +136,7 @@ export function AddToTeam({
   inviteRole,
   emptyText = "Nobody else on your team yet. Invite someone new below.",
   addNote,
+  closed,
 }: {
   roleName: string;
   note?: ReactNode;
@@ -155,10 +157,20 @@ export function AddToTeam({
   emptyText?: string;
   /** What adding someone from the team does, when it isn't the usual ("Emails them now, before you publish"). */
   addNote?: string;
+  /** Why nobody can be added in this role at all (the package doesn't include it): said in place of both ways to add. */
+  closed?: ReactNode;
 }) {
   const [every, setEvery] = useState(false);
   const role = scope ? (every ? "host" : "co_host") : (inviteRole ?? "");
   const addRole = scope ? (every ? "co_host_every" : "co_host") : (inviteRole ?? "");
+  if (closed) {
+    return (
+      <section className="space-y-2 border-t border-border pt-5">
+        <h2 className="text-sm font-semibold">Add a {roleName}</h2>
+        <p className={CALM_NOTE}>{closed}</p>
+      </section>
+    );
+  }
   return (
     <section className="space-y-5 border-t border-border pt-5">
       <div>
@@ -243,7 +255,7 @@ export function AddToTeam({
       <div>
         <h3 className="text-sm font-semibold">Someone new</h3>
         {full ? (
-          <div className="mt-2 rounded-lg bg-warning-soft px-3 py-2 text-sm leading-6">{fullMessage}</div>
+          <div className={`mt-2 ${CALM_NOTE}`}>{fullMessage}</div>
         ) : (
           <>
             <p className="text-sm text-muted">We&apos;ll email them a link that works for 30 days. One tap accepts it; no password needed.</p>

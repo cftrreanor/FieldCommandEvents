@@ -5,6 +5,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 // pricing.ts imports this file too; passWords is only called inside functions, so the cycle is safe.
 import { passWords } from "./pricing.ts";
+import { overLicensesLine } from "./team-words.ts";
 import { formatDate, utcToZonedDate } from "./time.ts";
 
 export const PACKAGES = [
@@ -65,9 +66,13 @@ export type AccountPlan = {
   own_event_types: string[];
   one_at_a_time: string[];
   weekly_hours: boolean;
-  /** Null is unlimited. */
+  /** Licenses (null is unlimited) and Volunteer Leads and Coordinators, of the package it's on now: Free once its
+   * package or free period has ended (20270215000000_free_limits.sql). */
   max_team: number | null;
   event_staff: boolean;
+  /** The same, for the account's own package (before that update, absent). */
+  own_max_team?: number | null;
+  own_event_staff?: boolean;
   volunteer_history: boolean;
   /** The Volunteer tracking page shows: the package includes it, or it did before a downgrade and there's history. */
   volunteer_tracking: boolean;
@@ -93,6 +98,17 @@ export function startableTypes(plan: AccountPlan): string[] {
     .filter(([, n]) => n > 0)
     .map(([t]) => t);
   return [...new Set([...plan.own_event_types, ...unused])];
+}
+
+/**
+ * Why the account is on Free now, in one sentence with the package named as a package (owner, 2026-12-06): "Your free
+ * pilot of the Event Command package ended November 30, 2026". No period, so it can lead a longer sentence.
+ */
+export function endedPackageSentence(o: { packageName: string; status: string; freeEnded: boolean; day: string | null; campaign?: string | null }): string {
+  const pkg = `the ${o.packageName} package`;
+  if (o.freeEnded && o.day && o.campaign && o.status === "comped") return `Your ${o.campaign} free period for ${pkg} ended ${o.day}`;
+  if (o.freeEnded && o.day) return `Your free ${o.status === "trialing" ? "trial" : "pilot"} of ${pkg} ended ${o.day}`;
+  return `Your ${o.packageName} package ended`;
 }
 
 /** The plan's package has lapsed: it publishes under Free until it's renewed. */
@@ -191,7 +207,9 @@ export function includedLines(plan: AccountPlan): string[] {
     plan.weekly_hours ? "Weekly hours for conferences and meetings" : "Conferences and meetings on set days (weekly hours aren't included)",
     // Volunteer Leads and Coordinators only when the package includes them, whatever the team size.
     // Licenses (2026-12-04 decision 3): each person who signs in to help run events uses one.
-    `${licenses(plan.max_team)}${plan.event_staff ? ", including Volunteer Leads and Coordinators" : ""}. Volunteers, families, spectators, and visiting directors never need a license`,
+    // No periods inside a bullet (light check C10, 2026-12-06).
+    `${licenses(plan.max_team)}, and volunteers, families, spectators, and visiting directors never need one`,
+    plan.event_staff ? "Volunteer Leads and Coordinators, each using a license" : "Volunteer Leads and Coordinators aren't included",
     plan.volunteer_history ? "Volunteer tracking across your events" : "Volunteer tracking isn't included",
   ];
   return lines;
@@ -200,7 +218,11 @@ export function includedLines(plan: AccountPlan): string[] {
 /** Usage against the limits: "Volunteer events published: 1 of 1", "Licenses: 2 of 2". */
 export function usageLines(plan: AccountPlan): string[] {
   const lines = sortTypes(plan.one_at_a_time).map((t) => `${capitalize(typeWords(t))} published: ${plan.published[t] ?? 0} of 1`);
-  lines.push(plan.max_team === null ? `Licenses in use: ${plan.team}` : `Licenses: ${plan.team} of ${plan.max_team}`);
+  // Over the limit (its package ended with a bigger team): "Licenses: 6 in use. Free includes 2" (2026-12-06).
+  lines.push(
+    overLicensesLine(plan.team, plan.max_team, plan.active_name) ??
+      (plan.max_team === null ? `Licenses in use: ${plan.team}` : `Licenses: ${plan.team} of ${plan.max_team}`),
+  );
   for (const t of sortTypes(Object.keys(plan.passes_unused))) {
     const n = plan.passes_unused[t];
     if (n > 0) lines.push(`Unused ${passWords(t)}${n === 1 ? "" : "es"}: ${n}`);

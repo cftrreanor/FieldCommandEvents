@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Badge, Card } from "@/components/ui";
 import { VolunteerTags } from "@/components/volunteer-tags";
 import { kindLabel, type CheckpointKind } from "@/lib/contest-day";
@@ -106,6 +107,7 @@ export function StationPanel({
   pendingInvites = [],
   heldInvites = [],
   teamHref,
+  noStaff = null,
   job,
   adultsNeeded = {},
   newDateShifts = [],
@@ -144,6 +146,8 @@ export function StationPanel({
   heldInvites?: { name: string; expired: boolean }[];
   /** Team setup's Coordinators tab, where they're sent or removed. */
   teamHref?: string;
+  /** Why nobody new can be invited as a Coordinator (the package the account is on now doesn't include them). */
+  noStaff?: ReactNode;
   /** A volunteer event's job: its own layout and words, saved as people type. */
   job?: JobFacts;
   /** Adults each shift still needs (its job saves spots for adults). */
@@ -214,7 +218,7 @@ export function StationPanel({
                 remove={deleteStation.bind(null, eventId, station.id)}
                 initial={station}
                 leadLabel={leadWords(event.event_type).many}
-                coordinators={{ options: leadOptions, pending: pendingInvites, held: heldInvites, teamHref, invite: inviteCoordinator.bind(null, eventId, station.id) }}
+                coordinators={{ options: leadOptions, pending: pendingInvites, held: heldInvites, teamHref, invite: inviteCoordinator.bind(null, eventId, station.id), closed: noStaff }}
                 links={job.links}
                 signedUp={stationShifts.some((x) => x.registered_count > 0) || (items ?? []).some((x) => x.claimed_count > 0)}
                 ready={job.ready}
@@ -233,7 +237,7 @@ export function StationPanel({
               zones={zones}
               leadLabel={leadWords(event.event_type).many}
               kind={{ value: station.signup_kind ?? "shifts", locked: kindLocked }}
-              coordinators={{ options: leadOptions, pending: pendingInvites, held: heldInvites, teamHref, invite: inviteCoordinator.bind(null, eventId, station.id) }}
+              coordinators={{ options: leadOptions, pending: pendingInvites, held: heldInvites, teamHref, invite: inviteCoordinator.bind(null, eventId, station.id), closed: noStaff }}
               trackUnsaved
               draft={!station.details_saved_at}
               remaining={[

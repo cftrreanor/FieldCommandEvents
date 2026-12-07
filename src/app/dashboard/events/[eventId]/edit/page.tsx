@@ -38,6 +38,7 @@ import { personasFor } from "@/lib/demo";
 import { isSponsorKind } from "@/lib/sponsors";
 import { sponsorsEnabled } from "@/lib/sponsors-data";
 import { requireUser } from "@/lib/auth";
+import { loadAccountPlan } from "@/lib/plan";
 import { deleteFile, prepareUpload, saveFile } from "../../../file-actions";
 import { FilesManager } from "./files-manager";
 import { asksChildName, loadConferenceSettings } from "@/lib/conference-settings";
@@ -100,6 +101,8 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
     .eq("id", eventId)
     .maybeSingle();
   if (!event) missing();
+  // Volunteer Leads and Coordinators in the package the account is on now (Free once its package or free period ended).
+  const staffIncluded = (await loadAccountPlan(supabase, event.organization_id))?.event_staff !== false;
   const ALL_SECTIONS = ["details", "files", "team", "emails", "more"] as const;
   type Section = (typeof ALL_SECTIONS)[number];
   // Conferences and meetings share no maps or documents: their booking pages and emails have no place for them.
@@ -516,7 +519,12 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
               <p className="mb-4 mt-1 text-sm text-muted">
                 {conference
                   ? "Co-hosts share your account: they can see your bookings, and reschedule or cancel meetings."
-                  : `Everyone helping you run ${event.name}, one tab per role. ${leadWords(event.event_type).many} can also be added from each ${usesJobs(event.event_type) ? `job in ${volunteerAreaName(event.event_type)}` : "sign-up in Volunteer Setup"}.`}
+                  : `Everyone helping you run ${event.name}, one tab per role.${
+                      // Only when the package the account is on now includes them (account_plan.event_staff).
+                      staffIncluded
+                        ? ` ${leadWords(event.event_type).many} can also be added from each ${usesJobs(event.event_type) ? `job in ${volunteerAreaName(event.event_type)}` : "sign-up in Volunteer Setup"}.`
+                        : ""
+                    }`}
               </p>
               <TeamRoles eventId={eventId} roles={conference ? ["hosts"] : ["hosts", "volunteer-leads", "section-leads"]} open={typeof tab === "string" ? tab : null}
                 href={(t) => `${guided ? setupHref(eventId, "team") : `/dashboard/events/${eventId}/edit?section=team`}&tab=${t}`}
