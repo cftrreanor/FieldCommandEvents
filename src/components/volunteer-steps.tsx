@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 import { markCopyStep } from "@/app/dashboard/duplicate-actions";
 import { usePendingCounts } from "@/components/pending-edits";
 import { listAnd } from "@/lib/duplicate-words";
-import { SETUP_STEPS as STEPS, type SetupStepFacts, type StepsKind } from "@/lib/setup-steps";
+import { useNeedsNow } from "@/components/needs-store";
+import { SETUP_STEPS as STEPS, volunteerSkips, type SetupStepFacts, type StepsKind } from "@/lib/setup-steps";
 
 /**
  * An event before it's published: its steps along the top (Details, its middle step, a band contest's
@@ -30,8 +31,13 @@ export function SetupSteps({
   const pending = usePendingCounts();
   const unsaved = pending.failed + pending.incomplete + pending.unadded > 0;
   const base = `/dashboard/events/${eventId}`;
+  // A volunteer event's steps follow its checks on Details, as Details has them right now (owner rows 22, 25).
+  const needsNow = useNeedsNow(kind === "volunteer" ? eventId : "-");
+  const needs = kind === "volunteer" ? (needsNow ?? facts.needs ?? null) : null;
+  const skip = needs ? volunteerSkips(needs) : facts.skip;
+  const unanswered = Boolean(needs && !needs.shifts && !needs.items);
   // Sponsors is a step only on accounts with the add-on (it never blocks).
-  const steps = STEPS[kind].filter((s) => !facts.skip?.includes(s.key) && (s.key !== "sponsors" || facts.sponsorsOn));
+  const steps = STEPS[kind].filter((s) => !skip?.includes(s.key) && (s.key !== "sponsors" || facts.sponsorsOn));
   // Event settings (Details with ?section=) is a settings page, not the Details step: it has its own list.
   const query = useSearchParams();
   // The same rule as the page: any section asked for, by ?section= or an old ?step= link.
@@ -51,6 +57,17 @@ export function SetupSteps({
     }
   }, [eventId, hereKey, hereCopied]);
   if (here < 0) return null;
+  // Nothing checked yet on Details: only Details is known, so no count and no strip (spec R1, panel Sev 1).
+  if (unanswered && here === 0) {
+    return (
+      <nav aria-label="Event setup" className="mb-5 print:hidden">
+        <p className="text-sm">
+          <span className="font-semibold">Step 1:</span> {steps[0].label}
+        </p>
+        <p className="text-sm text-muted">Your other steps show once you check what you need help with</p>
+      </nav>
+    );
+  }
   const copiedState = (key: string) => {
     const c = preview ? undefined : facts.copied?.[key];
     return c === "copied" && openedNow.includes(key) ? "opened" : c;
@@ -93,8 +110,10 @@ export function SetupSteps({
     deadlineFirst(key, i) ? `${ownNote(key, i)}, then the new date` : newDates(key) > 0 ? "Add the new date" : ownNote(key, i);
   const doneCount = done.filter(Boolean).length;
   // Required steps that still need something, named: shown in words on phones too, not only on wider screens.
+  // Items to bring says what it needs once the organizer has reached it (not while they're still on an earlier step).
+  const reached = (key: string, i: number) => key !== "things" || here >= i;
   const needsWork = steps.filter(
-    (s, i) => !preview && ((!s.optional && i < last) || newDates(s.key) > 0) && !done[i] && Boolean(stepNote(s.key, i)),
+    (s, i) => !preview && ((!s.optional && i < last && reached(s.key, i)) || newDates(s.key) > 0) && !done[i] && Boolean(stepNote(s.key, i)),
   );
   const stepList = (className: string) => (
           <ol className={className}>

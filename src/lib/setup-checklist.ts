@@ -101,6 +101,8 @@ export type SetupFacts = {
   planBlock?: { reason: string; other: { id: string; name: string } | null } | null;
   /** A volunteer event's optional steps (Items to bring, Coordinators). */
   volunteer?: { things: number; coordinated: number; coordsOff: boolean } | null;
+  /** A volunteer event's answer to "What do you need help with?" (null for other kinds). */
+  needs?: { shifts: boolean; items: boolean } | null;
   /**
    * Band contests, festivals, and fairs on accounts with the Sponsors add-on (on: false with it off): how many
    * sponsors are kept, how many show, and the Presented by sponsor if it shows. For the optional Sponsors step and

@@ -187,7 +187,8 @@ async function sendItemsConfirmation(items: ItemLine[], person: SignupPerson, or
       : { button: { label: onlyOthers ? "Change or cancel their shifts" : "View or cancel my sign-ups", url: link } }),
     footer: onlyOthers
       ? `You're receiving this because you signed up ${who} to volunteer through ${brand.name}. This link is just for you; anyone you forward it to can change and cancel these shifts.`
-      : `You're receiving this because you signed up to volunteer through ${brand.name}. This link is just for you; anyone you forward it to can view and cancel your sign-ups.`,
+      : // Someone who only picked items (spec 2026-12-07, screen 12): they didn't sign up to volunteer for a shift.
+        `You're receiving this because you signed up to bring an item through ${brand.name}. Keep this link private. Anyone who has it can change your sign-ups.`,
   });
   return sendEmail({
     to: person.email,
@@ -208,7 +209,7 @@ export async function sendItemsReminder(items: ItemLine[], person: SignupPerson,
     ],
     rows: items.map(itemRow),
     button: { label: "View or cancel my sign-ups", url: manageUrl(origin, { access_token: person.accessToken }) },
-    footer: `You're receiving this because you signed up to volunteer through ${brand.name}.`,
+    footer: `You're receiving this because you signed up to bring an item through ${brand.name}.`,
   });
   return sendEmail({ to: person.email, eventId: person.eventId, subject: `Tomorrow: what you're bringing to ${person.eventName}`, html, text });
 }

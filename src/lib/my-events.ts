@@ -168,7 +168,8 @@ export function draftLines(step: DraftStepInfo | null, copy: CopyInfo | undefine
     from: copy ? `Duplicated from ${copy.from}` : null,
     /** "◆ Still has last time's date": the one line that blocks publishing. */
     oldDate,
-    step: !oldDate && step ? { lead: `Step ${step.n} of ${step.of}:`, label: step.label } : null,
+    // "of" is 0 while the number of steps isn't known yet (a volunteer draft with nothing checked: "Step 1: Details").
+    step: !oldDate && step ? { lead: step.of ? `Step ${step.n} of ${step.of}:` : `Step ${step.n}:`, label: step.label } : null,
     /** The ◆ line: what the step is missing. */
     problem: !oldDate && step?.note ? problemLine(step.note) : null,
   };

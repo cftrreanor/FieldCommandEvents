@@ -11,6 +11,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { isSchemaError } from "@/lib/schema-check";
 import { loadCalendarEntries, sendContactReminder, sendItemsReminder, sendShiftReminder } from "@/lib/volunteer-emails";
 import { sendVolunteerDigests } from "@/lib/volunteer-digest";
+import { sendSignupChangeEmails } from "@/lib/signup-change-emails";
 import { utcToZonedDate } from "@/lib/time";
 import { registrationIsOpen } from "@/lib/bands";
 import { deliverBandInvites, type InviteEvent } from "@/lib/band-invite-send";
@@ -336,6 +337,10 @@ async function runDailyJob() {
   // Band invitations that waited for registration's opening day: sent once it's open.
   const bandInvitesSent = Date.now() - started < 240_000 ? await sendScheduledBandInvites(admin, origin, started + 250_000) : 0;
 
+  // Emails about sign-ups canceled when an organizer hid a part (20270220000000) that failed or stopped partway: the
+  // sweep claims each once (rooms' rule: failed, claimed over 10 minutes ago, or waiting over 2 minutes).
+  const signupChangesSent = Date.now() - started < 260_000 ? await sendSignupChangeEmails(null, Math.max(0, 265_000 - (Date.now() - started))).catch(() => 0) : 0;
+
   // Volunteer sign-up summaries for the people each event's hosts picked, then forget dropped sign-ups after a week.
   const volunteerSummaries = Date.now() - started < 270_000 ? await sendVolunteerDigests(admin, origin, started) : 0;
   const { error: droppedPurgeError } = await admin.rpc("purge_dropped_shifts");
@@ -355,6 +360,7 @@ async function runDailyJob() {
     volunteersUnsent,
     itemsReminded,
     volunteerSummaries,
+    signupChangesSent,
     bandInvitesSent,
     reportEmailsSent: report.sent,
     reportEmailsUnsent: report.unsent,

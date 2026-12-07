@@ -4,6 +4,11 @@
 -- broken rule.
 \set ON_ERROR_STOP on
 set client_min_messages = warning;
+-- Events made by the tests below that were written before "What do you need help with?" (20270220000000) start with
+-- both parts checked, so what they test is unchanged. The needs tests at the end put the real default (nothing
+-- checked) back.
+alter table public.events alter column uses_shifts set default true;
+alter table public.events alter column uses_items set default true;
 
 -- ---------------------------------------------------------------------------
 -- Fixtures (as superuser)
@@ -12536,6 +12541,9 @@ values (current_setting('dup.cp')::uuid, '000000dc-0000-0000-0000-000000000001',
 -- (And its fixes redefine part 2's again: the time is checked on the first day only.)
 \ir ../migrations/20270219000000_volunteer_setup_fixes.sql
 \ir ../migrations/20270219000000_volunteer_setup_fixes.sql
+-- (And the needs question redefines the fixes' copy trigger: copies carry both checks. Run twice: safe to run again.)
+\ir ../migrations/20270220000000_volunteer_needs.sql
+\ir ../migrations/20270220000000_volunteer_needs.sql
 do $$
 declare sm jsonb := (select summary from public.event_copies where event_id = current_setting('dup.cp')::uuid);
 begin
@@ -15095,8 +15103,10 @@ set session_replication_role = origin;
 set role authenticated;
 set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
 do $$ declare a uuid; b uuid; begin
+  -- Both checks, given when it's made (insert is granted; needs, 20270220000000).
   a := public.create_volunteer_draft('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-00000000f001', '  Fall Festival 2027 ',
-                                     current_date + 60, current_date + 61, 'America/Chicago');
+                                     current_date + 60, current_date + 61, 'America/Chicago', p_uses_shifts => true, p_uses_items => true);
+  assert (select uses_shifts and uses_items from public.events where id = a), 'needs: a draft is made with its checks through create_volunteer_draft';
   b := public.create_volunteer_draft('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-00000000f001', 'Fall Festival 2027',
                                      current_date + 60, current_date + 61, 'America/Chicago');
   assert a is not null and a = b, 'volunteer setup: a second create call with the same request id returns the same draft';
@@ -15907,6 +15917,575 @@ do $$ begin
          'volunteer setup fixes: the organization page listing includes opens_at';
 end $$;
 update public.events set status = 'draft' where id = current_setting('vs.draft')::uuid;
+
+-- =============================================================================
+-- "What do you need help with?" (20270220000000_volunteer_needs.sql; spec docs/design-specs/2026-12-07-volunteer-needs.md,
+-- R3-B1 to R3-B12). Made-up people only.
+--   n1 (…ae01): published, both parts, with sign-ups: Relay races (a shift, Coordinator vscoord) and Donations (2 items).
+--   n2 (…ae02): a draft on the same account, both parts, a job with a shift and the same Coordinator, nobody signed up.
+--   n3 (…ae03): a published band contest.
+-- vscohost (…02) is a co-host of n1 only; vslead (…05) is n1's Volunteer Lead; vsother (…04) hosts another account.
+-- =============================================================================
+alter table public.events alter column uses_shifts set default false;
+alter table public.events alter column uses_items set default false;
+set session_replication_role = replica;
+insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on, window_start, window_end,
+                           venue_address, volunteer_signup_open, uses_shifts, uses_items) values
+  ('af000000-0000-0000-0000-00000000ae01', 'af000000-0000-0000-0000-0000000000a1', 'Field Day 2027', 'vs-field-day', 'published', 'volunteer',
+   'America/Chicago', current_date + 30, current_date + 30, now() + interval '30 days', now() + interval '30 days 6 hours', '1 School Rd', true, true, true),
+  ('af000000-0000-0000-0000-00000000ae02', 'af000000-0000-0000-0000-0000000000a1', 'Harvest Night', 'vs-harvest', 'draft', 'volunteer',
+   'America/Chicago', current_date + 50, current_date + 50, now() + interval '50 days', now() + interval '50 days 3 hours', '1 School Rd', false, true, true),
+  ('af000000-0000-0000-0000-00000000ae03', 'af000000-0000-0000-0000-0000000000a1', 'Marching Classic', 'vs-marching', 'published', 'band_contest',
+   'America/Chicago', current_date + 70, current_date + 70, now() + interval '70 days', now() + interval '70 days 8 hours', '1 Stadium Rd', false, false, false);
+insert into public.stations (id, event_id, name, signup_kind, sort_order) values
+  ('af000000-0000-0000-0000-00000000ae11', 'af000000-0000-0000-0000-00000000ae01', 'Relay races', 'shifts', 1),
+  ('af000000-0000-0000-0000-00000000ae12', 'af000000-0000-0000-0000-00000000ae01', 'Donations', 'items', 2),
+  ('af000000-0000-0000-0000-00000000ae13', 'af000000-0000-0000-0000-00000000ae02', 'Hayride', 'shifts', 1),
+  ('af000000-0000-0000-0000-00000000ae14', 'af000000-0000-0000-0000-00000000ae02', 'Bake sale', 'items', 2);
+insert into public.shifts (id, station_id, event_id, title, starts_at, ends_at, max_capacity) values
+  ('af000000-0000-0000-0000-00000000ae21', 'af000000-0000-0000-0000-00000000ae11', 'af000000-0000-0000-0000-00000000ae01', 'Morning',
+   now() + interval '30 days', now() + interval '30 days 2 hours', 5),
+  ('af000000-0000-0000-0000-00000000ae22', 'af000000-0000-0000-0000-00000000ae13', 'af000000-0000-0000-0000-00000000ae02', 'Evening',
+   now() + interval '50 days', now() + interval '50 days 2 hours', 4);
+insert into public.station_items (id, station_id, event_id, name, needed, sort_order) values
+  ('af000000-0000-0000-0000-00000000ae31', 'af000000-0000-0000-0000-00000000ae12', 'af000000-0000-0000-0000-00000000ae01', 'Popsicles (box of 24)', 3, 1),
+  ('af000000-0000-0000-0000-00000000ae32', 'af000000-0000-0000-0000-00000000ae12', 'af000000-0000-0000-0000-00000000ae01', 'Sunscreen (spray can)', 2, 2),
+  ('af000000-0000-0000-0000-00000000ae33', 'af000000-0000-0000-0000-00000000ae14', 'af000000-0000-0000-0000-00000000ae02', 'Pies', 4, 1);
+insert into public.event_staff (event_id, user_id, role) values
+  ('af000000-0000-0000-0000-00000000ae01', 'af000000-0000-0000-0000-000000000002', 'co_host'),
+  ('af000000-0000-0000-0000-00000000ae01', 'af000000-0000-0000-0000-000000000003', 'section_lead'),
+  ('af000000-0000-0000-0000-00000000ae01', 'af000000-0000-0000-0000-000000000005', 'volunteer_director'),
+  ('af000000-0000-0000-0000-00000000ae02', 'af000000-0000-0000-0000-000000000003', 'section_lead');
+insert into public.station_leads (station_id, user_id, event_id) values
+  ('af000000-0000-0000-0000-00000000ae11', 'af000000-0000-0000-0000-000000000003', 'af000000-0000-0000-0000-00000000ae01'),
+  ('af000000-0000-0000-0000-00000000ae13', 'af000000-0000-0000-0000-000000000003', 'af000000-0000-0000-0000-00000000ae02');
+set session_replication_role = origin;
+
+-- Sign-ups through the server: two people bring items (3 item sign-ups), one takes a shift.
+set role service_role;
+set request.jwt.claims = '{"role":"service_role"}';
+do $$ begin
+  perform public.sign_up_volunteer('af000000-0000-0000-0000-00000000ae01', 'Jordan Ellis', 'jordan.ellis@example.com', null, '{}',
+                                   p_items => '[{"item": "af000000-0000-0000-0000-00000000ae31"}]');
+  perform public.sign_up_volunteer('af000000-0000-0000-0000-00000000ae01', 'Riley Chen', 'riley.chen@example.com', null, '{}',
+                                   p_items => '[{"item": "af000000-0000-0000-0000-00000000ae31"}, {"item": "af000000-0000-0000-0000-00000000ae32"}]');
+  perform public.sign_up_volunteer('af000000-0000-0000-0000-00000000ae01', 'Sam Diaz', 'sam.diaz@example.com', '+15125550188',
+                                   array['af000000-0000-0000-0000-00000000ae21']::uuid[]);
+  assert (select count(*) from public.item_signups where event_id = 'af000000-0000-0000-0000-00000000ae01') = 3, 'needs: the fixture has 3 item sign-ups';
+end $$;
+reset role;
+
+-- R3-B1: the check is for volunteer events only, the backfill leaves no published volunteer event empty, and its report
+-- matches its update.
+do $$
+declare ok boolean := false; rep jsonb; n int;
+begin
+  update public.events set name = 'Marching Classic 2027' where id = 'af000000-0000-0000-0000-00000000ae03';
+  assert (select name = 'Marching Classic 2027' from public.events where id = 'af000000-0000-0000-0000-00000000ae03'),
+         'needs: a published band contest still saves (the check doesn''t touch it)';
+  assert not exists (select 1 from public.events where event_type = 'volunteer' and status <> 'draft' and not uses_shifts and not uses_items),
+         'needs: no published volunteer event is left with neither part';
+  begin
+    set local session_replication_role = replica;
+    insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on)
+    values (gen_random_uuid(), 'af000000-0000-0000-0000-0000000000a1', 'Empty', 'vs-empty', 'published', 'volunteer', 'America/Chicago', current_date, current_date);
+  exception when check_violation then ok := true;
+  end;
+  set local session_replication_role = origin;
+  assert ok, 'needs: the check refuses a published volunteer event with neither part';
+  -- An older draft with a list and nothing checked: the report names it, the update gives it exactly that, and a
+  -- second run has nothing left to do.
+  set local session_replication_role = replica;
+  insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on)
+  values ('af000000-0000-0000-0000-00000000ae04', 'af000000-0000-0000-0000-0000000000a1', 'Old Lunch', 'vs-old-lunch', 'draft', 'volunteer', 'America/Chicago', current_date + 20, current_date + 20);
+  insert into public.stations (id, event_id, name, signup_kind) values
+    ('af000000-0000-0000-0000-00000000ae15', 'af000000-0000-0000-0000-00000000ae04', 'Lunch', 'items');
+  insert into public.station_items (station_id, event_id, name, needed) values
+    ('af000000-0000-0000-0000-00000000ae15', 'af000000-0000-0000-0000-00000000ae04', 'Salad', 2);
+  set local session_replication_role = origin;
+  select jsonb_agg(to_jsonb(b)) into rep from public.volunteer_needs_backfill() b;
+  assert rep @> '[{"event_id": "af000000-0000-0000-0000-00000000ae04", "uses_shifts": false, "uses_items": true}]',
+         'needs: the backfill report names an unanswered draft with items as items only';
+  perform set_config('app.needs_change', 'on', true);
+  update public.events e set uses_shifts = b.uses_shifts, uses_items = b.uses_items
+    from public.volunteer_needs_backfill() b where b.event_id = e.id;
+  get diagnostics n = row_count;
+  perform set_config('app.needs_change', '', true);
+  assert n = jsonb_array_length(rep), 'needs: the backfill updates exactly the events its report lists';
+  assert (select not uses_shifts and uses_items from public.events where id = 'af000000-0000-0000-0000-00000000ae04'),
+         'needs: and gives each what the report said';
+  assert not exists (select 1 from public.volunteer_needs_backfill()), 'needs: running the backfill again has nothing to do';
+end $$;
+
+-- R3-B8: one create_volunteer_draft, and the old arguments still work.
+do $$ begin
+  assert (select count(*) from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+           where s.nspname = 'public' and p.proname = 'create_volunteer_draft') = 1,
+         'needs: only one function named create_volunteer_draft exists';
+end $$;
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ declare a uuid; begin
+  a := public.create_volunteer_draft('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-00000000f0e1', 'Old Call',
+                                     current_date + 90, current_date + 90, 'America/Chicago');
+  assert (select not uses_shifts and not uses_items from public.events where id = a),
+         'needs: calling create_volunteer_draft with the old arguments works, with nothing checked';
+end $$;
+
+-- R3-B2: insert only. A direct update of the checks is refused for a host, on a live event and on a draft; so is
+-- per-part close.
+do $$
+declare ok boolean;
+begin
+  ok := false;
+  begin
+    update public.events set uses_items = false where id = 'af000000-0000-0000-0000-00000000ae01';
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'needs: a host can''t uncheck Items with a direct update on an event with sign-ups';
+  ok := false;
+  begin
+    update public.events set uses_shifts = false where id = 'af000000-0000-0000-0000-00000000ae02';
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'needs: a host can''t change the checks with a direct update on a draft either';
+  ok := false;
+  begin
+    update public.events set items_signup_closed = true where id = 'af000000-0000-0000-0000-00000000ae01';
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'needs: nor close item sign-up with a direct update';
+  -- Other changes still save.
+  update public.events set name = 'Field Day 2027' where id = 'af000000-0000-0000-0000-00000000ae01';
+end $$;
+
+-- B4: publishing needs what the checks say. Nothing checked, or items only with no item: refused, in words.
+do $$
+declare ok boolean; d uuid;
+begin
+  d := public.create_volunteer_draft('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-00000000f0e2', 'Teacher Lunch',
+                                     current_date + 25, current_date + 25, 'America/Chicago', now() + interval '25 days',
+                                     now() + interval '25 days 2 hours', null, '1 School Rd');
+  perform set_config('needs.lunch', d::text, false);
+  ok := false;
+  begin
+    update public.events set status = 'published' where id = d;
+  exception when sqlstate 'P0001' then ok := sqlerrm = 'Check what you need help with before you publish.';
+  end;
+  assert ok, 'needs: publishing with nothing checked is refused';
+  perform public.set_volunteer_needs(d, false, true, '{}');
+  ok := false;
+  begin
+    update public.events set status = 'published' where id = d;
+  exception when sqlstate 'P0001' then ok := sqlerrm = 'Add one item to bring before you publish.';
+  end;
+  assert ok, 'needs: publishing items only with no item is refused';
+  perform public.add_item(d, null, 'Salad (1 bowl)', 3);
+  update public.events set status = 'published' where id = d;
+  assert (select status = 'published' and not uses_shifts and uses_items from public.events where id = d),
+         'needs: items only with one item publishes, with no job or shift';
+  ok := false;
+  begin
+    perform public.set_volunteer_needs(d, false, false, '{}');
+  exception when sqlstate 'P0001' then ok := true;
+  end;
+  assert ok, 'needs: a published event can''t be left with nothing checked';
+end $$;
+
+-- R3-B3: who can change the checks.
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000005","email":"vslead@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.set_volunteer_needs('af000000-0000-0000-0000-00000000ae01', true, false, '{}');
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'needs: a Volunteer Lead can''t change what the event needs help with';
+end $$;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000003","email":"vscoord@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.set_volunteer_needs('af000000-0000-0000-0000-00000000ae01', true, false, '{}');
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'needs: a Coordinator can''t either';
+end $$;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000002","email":"vscohost@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.set_volunteer_needs('af000000-0000-0000-0000-00000000ae02', true, false, '{}');
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'needs: a co-host of another event can''t';
+end $$;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000004","email":"vsother@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.set_volunteer_needs('af000000-0000-0000-0000-00000000ae01', true, false, '{}');
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'needs: another account''s host can''t';
+  -- See who's bringing what: another account's host reads none of the names.
+  assert not exists (select 1 from public.item_signups where event_id = 'af000000-0000-0000-0000-00000000ae01'),
+         'needs: another account''s host can''t read who''s bringing what';
+end $$;
+-- Extra privacy (R-B5): a Coordinator of one job, and a co-host of another event, read none of the item names.
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000003","email":"vscoord@example.com"}';
+do $$ begin
+  assert not exists (select 1 from public.item_signups where event_id = 'af000000-0000-0000-0000-00000000ae01'),
+         'needs: a Coordinator of one job can''t read who''s bringing what';
+  assert not exists (select 1 from public.volunteers where event_id = 'af000000-0000-0000-0000-00000000ae01' and full_name = 'Jordan Ellis'),
+         'needs: or the names of the people bringing items';
+end $$;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000002","email":"vscohost@example.com"}';
+do $$ begin
+  assert (select count(*) from public.item_signups where event_id = 'af000000-0000-0000-0000-00000000ae01') = 3,
+         'needs: the event''s co-host reads who''s bringing what';
+  assert not exists (select 1 from public.item_signups where event_id = current_setting('needs.lunch')::uuid),
+         'needs: a co-host of one event can''t read another event''s list in the same account';
+end $$;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000005","email":"vslead@example.com"}';
+do $$ begin
+  assert (select count(*) from public.item_signups where event_id = 'af000000-0000-0000-0000-00000000ae01') = 3,
+         'needs: the Volunteer Lead reads who''s bringing what';
+end $$;
+
+-- R3-B3: unchanged values change nothing; a stale list cancels nothing and queues nothing; the right list cancels
+-- only the item sign-ups and queues one email per person.
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000002","email":"vscohost@example.com"}';
+do $$
+declare r jsonb; ok boolean := false; ids uuid[];
+begin
+  r := public.set_volunteer_needs('af000000-0000-0000-0000-00000000ae01', true, true, '{}');
+  assert not (r ->> 'changed')::boolean, 'needs: the same values change nothing';
+  select array_agg(id) into ids from public.item_signups where event_id = 'af000000-0000-0000-0000-00000000ae01';
+  begin
+    perform public.set_volunteer_needs('af000000-0000-0000-0000-00000000ae01', true, false, ids[1:2]);
+  exception when sqlstate 'FC409' then ok := sqlerrm like 'Someone just signed up.%';
+  end;
+  assert ok, 'needs: a list that changed since it was shown is refused';
+  assert (select count(*) from public.item_signups where event_id = 'af000000-0000-0000-0000-00000000ae01') = 3
+     and (select uses_items from public.events where id = 'af000000-0000-0000-0000-00000000ae01'),
+         'needs: and nothing is canceled';
+  perform set_config('needs.ids', array_to_string(ids, ','), false);
+end $$;
+reset role;
+do $$ begin
+  assert not exists (select 1 from public.signup_change_emails where event_id = 'af000000-0000-0000-0000-00000000ae01'),
+         'needs: and nothing is queued';
+end $$;
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000002","email":"vscohost@example.com"}';
+do $$
+declare r jsonb; again jsonb;
+begin
+  r := public.set_volunteer_needs('af000000-0000-0000-0000-00000000ae01', true, false, string_to_array(current_setting('needs.ids'), ',')::uuid[]);
+  assert (r ->> 'changed')::boolean and (r ->> 'people')::int = 2 and (r ->> 'signups')::int = 3 and r ->> 'batch' is not null,
+         'needs: a co-host hides items: 3 sign-ups from 2 people canceled, one email each';
+  perform set_config('needs.batch', r ->> 'batch', false);
+  -- A second tab, or a double tap, finds it already done.
+  again := public.set_volunteer_needs('af000000-0000-0000-0000-00000000ae01', true, false, string_to_array(current_setting('needs.ids'), ',')::uuid[]);
+  assert not (again ->> 'changed')::boolean, 'needs: two hosts switching at once: the second is a no-op';
+end $$;
+reset role;
+do $$ begin
+  assert not exists (select 1 from public.item_signups where event_id = 'af000000-0000-0000-0000-00000000ae01'),
+         'needs: every item sign-up is canceled';
+  assert (select sum(claimed_count) from public.station_items where event_id = 'af000000-0000-0000-0000-00000000ae01') = 0,
+         'needs: and the items count none';
+  assert (select count(*) from public.volunteer_assignments where shift_id = 'af000000-0000-0000-0000-00000000ae21') = 1
+     and (select registered_count from public.shifts where id = 'af000000-0000-0000-0000-00000000ae21') = 1,
+         'needs: only the dropped part''s sign-ups are canceled (the shift keeps its volunteer)';
+  assert (select count(*) from public.signup_change_emails where batch = current_setting('needs.batch')::uuid) = 2
+     and (select count(distinct to_email) from public.signup_change_emails where batch = current_setting('needs.batch')::uuid) = 2
+     and (select bool_and(kind = 'items_hidden' and status = 'waiting') from public.signup_change_emails where batch = current_setting('needs.batch')::uuid),
+         'needs: a double tap queues one email per person';
+  assert (select what_changed from public.signup_change_emails where to_email = 'riley.chen@example.com')
+           = 'Popsicles (box of 24); Sunscreen (spray can)',
+         'needs: each email names what that person picked, copied at the time';
+  assert not exists (select 1 from public.signup_change_emails where kind = 'job_hidden' and event_id = 'af000000-0000-0000-0000-00000000ae01'),
+         'needs: hiding items emails no Coordinator';
+  -- R3-B6: the daily summary leaves these out; a person's own cancel still shows.
+  assert (select count(*) from public.volunteer_dropped_shifts where event_id = 'af000000-0000-0000-0000-00000000ae01' and canceled_reason = 'part_hidden') = 3,
+         'needs: a bulk cancel is marked so the daily summary leaves it out';
+end $$;
+
+-- R3-B5: nobody signed in, and nobody signed out, reads or writes the send list.
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform 1 from public.signup_change_emails;
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'needs: a host can''t read the send list';
+  ok := false;
+  begin
+    insert into public.signup_change_emails (event_id, batch, kind, to_email)
+    values ('af000000-0000-0000-0000-00000000ae01', gen_random_uuid(), 'items_hidden', 'someone@example.com');
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'needs: or write to it';
+  ok := false;
+  begin
+    perform public.claim_signup_change_emails(null);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'needs: or claim emails to send';
+end $$;
+reset role;
+set role anon;
+do $$ declare ok boolean := false; begin
+  begin
+    perform 1 from public.signup_change_emails;
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'needs: anon can''t read the send list';
+end $$;
+reset role;
+-- The sender claims each email once; a crashed send is picked up once by the sweep, not twice.
+set role service_role;
+set request.jwt.claims = '{"role":"service_role"}';
+do $$ declare n int; begin
+  select count(*) into n from public.claim_signup_change_emails(current_setting('needs.batch')::uuid);
+  assert n = 2, 'needs: the sender claims the batch''s waiting emails';
+  select count(*) into n from public.claim_signup_change_emails(current_setting('needs.batch')::uuid);
+  assert n = 0, 'needs: a second sender gets none of them';
+  update public.signup_change_emails set claimed_at = now() - interval '11 minutes'
+   where batch = current_setting('needs.batch')::uuid and to_email = 'jordan.ellis@example.com';
+  update public.signup_change_emails set status = 'sent', sent_at = now()
+   where batch = current_setting('needs.batch')::uuid and to_email = 'riley.chen@example.com';
+  select count(*) into n from public.claim_signup_change_emails(null);
+  assert n = 1, 'needs: the sweep retries a send that stopped (claimed over 10 minutes ago)';
+  select count(*) into n from public.claim_signup_change_emails(null);
+  assert n = 0, 'needs: once, not twice';
+  assert (select tries from public.signup_change_emails where to_email = 'jordan.ellis@example.com') = 2,
+         'needs: each try is counted';
+end $$;
+reset role;
+
+-- R3-B7: a hidden part is on no public page; a host still edits it.
+set role anon;
+do $$ begin
+  assert not exists (select 1 from public.stations where id = 'af000000-0000-0000-0000-00000000ae12'),
+         'needs: anon can''t see a hidden list';
+  assert not exists (select 1 from public.station_items where station_id = 'af000000-0000-0000-0000-00000000ae12'),
+         'needs: or its items';
+  assert exists (select 1 from public.stations where id = 'af000000-0000-0000-0000-00000000ae11')
+     and exists (select 1 from public.shifts where id = 'af000000-0000-0000-0000-00000000ae21'),
+         'needs: the part still checked shows as before';
+  assert not exists (select 1 from public.public_item_board('af000000-0000-0000-0000-00000000ae01')),
+         'needs: the item board shows nothing from a hidden list';
+end $$;
+reset role;
+do $$ begin
+  assert (select items_needed from public.org_page_rows('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-00000000ae01')) = 0
+     and (select open_spots from public.org_page_rows('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-00000000ae01')) = 4,
+         'needs: the organization page''s totals leave a hidden list out';
+end $$;
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ declare n int; begin
+  update public.station_items set needed = 4 where id = 'af000000-0000-0000-0000-00000000ae31';
+  get diagnostics n = row_count;
+  assert n = 1, 'needs: a host can still edit a hidden item';
+end $$;
+
+-- R3-B4: a hidden part refuses a sign-up.
+reset role;
+set role service_role;
+set request.jwt.claims = '{"role":"service_role"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.sign_up_volunteer('af000000-0000-0000-0000-00000000ae01', 'Quinn Foster', 'quinn.foster@example.com', null, '{}',
+                                     p_items => '[{"item": "af000000-0000-0000-0000-00000000ae31"}]');
+  exception when sqlstate 'P0001' then ok := sqlerrm = 'Item sign-up is closed';
+  end;
+  assert ok, 'needs: a sign-up to a hidden list is refused';
+end $$;
+reset role;
+
+-- Checking Items again shows the items as they were, with no sign-ups.
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ declare r jsonb; begin
+  r := public.set_volunteer_needs('af000000-0000-0000-0000-00000000ae01', true, true, '{}');
+  assert (r ->> 'changed')::boolean and r ->> 'batch' is null, 'needs: checking Items again needs no confirm and emails nobody';
+  assert (select count(*) from public.station_items where event_id = 'af000000-0000-0000-0000-00000000ae01') = 2
+     and not exists (select 1 from public.item_signups where event_id = 'af000000-0000-0000-0000-00000000ae01'),
+         'needs: checking again restores the items, with no sign-ups';
+end $$;
+
+-- R3-B10: close and reopen item sign-up. Hosts only; it keeps the sign-ups and refuses a new one.
+reset role;
+set role service_role;
+set request.jwt.claims = '{"role":"service_role"}';
+do $$ begin
+  perform public.sign_up_volunteer('af000000-0000-0000-0000-00000000ae01', 'Jordan Ellis', 'jordan.ellis@example.com', null, '{}',
+                                   p_items => '[{"item": "af000000-0000-0000-0000-00000000ae31"}]');
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000005","email":"vslead@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.set_part_signup_closed('af000000-0000-0000-0000-00000000ae01', 'items', true);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'needs: a Volunteer Lead can''t close item sign-up';
+end $$;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000004","email":"vsother@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.set_part_signup_closed('af000000-0000-0000-0000-00000000ae01', 'items', true);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'needs: another account''s host can''t either';
+end $$;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000002","email":"vscohost@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.set_part_signup_closed(current_setting('needs.lunch')::uuid, 'items', true);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'needs: nor a co-host of another event';
+end $$;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ begin
+  assert public.set_part_signup_closed('af000000-0000-0000-0000-00000000ae01', 'items', true), 'needs: a host closes item sign-up';
+  assert (select items_signup_closed from public.events where id = 'af000000-0000-0000-0000-00000000ae01'), 'needs: it''s closed';
+  assert (select count(*) from public.item_signups where event_id = 'af000000-0000-0000-0000-00000000ae01') = 1,
+         'needs: closing keeps the sign-ups';
+end $$;
+reset role;
+do $$ begin
+  assert not exists (select 1 from public.signup_change_emails where event_id = 'af000000-0000-0000-0000-00000000ae01' and batch <> current_setting('needs.batch')::uuid),
+         'needs: closing emails nobody';
+end $$;
+set role service_role;
+set request.jwt.claims = '{"role":"service_role"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.sign_up_volunteer('af000000-0000-0000-0000-00000000ae01', 'Quinn Foster', 'quinn.foster@example.com', null, '{}',
+                                     p_items => '[{"item": "af000000-0000-0000-0000-00000000ae32"}]');
+  exception when sqlstate 'P0001' then ok := sqlerrm = 'Item sign-up is closed';
+  end;
+  assert ok, 'needs: closed item sign-up refuses a new one';
+  -- Shifts are still open, and a shift still needs nothing more than before.
+  perform public.sign_up_volunteer('af000000-0000-0000-0000-00000000ae01', 'Quinn Foster', 'quinn.foster@example.com', '+15125550199',
+                                   array['af000000-0000-0000-0000-00000000ae21']::uuid[]);
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ begin
+  assert public.set_part_signup_closed('af000000-0000-0000-0000-00000000ae01', 'items', false), 'needs: a host reopens item sign-up';
+  assert not public.set_part_signup_closed('af000000-0000-0000-0000-00000000ae01', 'items', false), 'needs: reopening again changes nothing';
+  -- One person's sign-up removed by hand still shows in the daily summary (R3-B6).
+  delete from public.item_signups where event_id = 'af000000-0000-0000-0000-00000000ae01';
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from public.volunteer_dropped_shifts
+           where event_id = 'af000000-0000-0000-0000-00000000ae01' and canceled_reason is null) = 1,
+         'needs: a cancel that isn''t a hidden part still shows in the daily summary';
+end $$;
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+
+-- R3-B12: on an items-only event, a sign-up with no cell phone saves.
+reset role;
+update public.events set volunteer_signup_open = true where id = current_setting('needs.lunch')::uuid;
+set role service_role;
+set request.jwt.claims = '{"role":"service_role"}';
+do $$ begin
+  perform public.sign_up_volunteer(current_setting('needs.lunch')::uuid, 'Morgan Lee', 'morgan.lee@example.com', null, '{}',
+                                   p_items => jsonb_build_array(jsonb_build_object('item',
+                                     (select id from public.station_items where event_id = current_setting('needs.lunch')::uuid limit 1))));
+  assert exists (select 1 from public.volunteers where event_id = current_setting('needs.lunch')::uuid and email = 'morgan.lee@example.com' and phone is null),
+         'needs: an items-only sign-up with no phone saves';
+end $$;
+reset role;
+
+-- R3-B11 and R3-B7: hiding jobs on a live event cancels the shift sign-ups, emails each volunteer, and emails the
+-- Coordinator once; the Coordinator still reads the job and can't change it. On a draft with nobody signed up,
+-- nobody is emailed.
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ declare r jsonb; ids uuid[]; begin
+  select array_agg(va.id) into ids from public.volunteer_assignments va join public.shifts s on s.id = va.shift_id
+   where s.event_id = 'af000000-0000-0000-0000-00000000ae01';
+  r := public.set_volunteer_needs('af000000-0000-0000-0000-00000000ae01', false, true, ids);
+  assert (r ->> 'people')::int = 2 and (r ->> 'coordinators')::int = 1 and (r ->> 'signups')::int = 2,
+         'needs: hiding jobs emails 2 volunteers and the Coordinator';
+  perform set_config('needs.batch2', r ->> 'batch', false);
+  r := public.set_volunteer_needs('af000000-0000-0000-0000-00000000ae02', false, true, '{}');
+  assert (r ->> 'changed')::boolean and r ->> 'batch' is null, 'needs: a draft with nobody signed up emails nobody';
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from public.signup_change_emails where batch = current_setting('needs.batch2')::uuid and kind = 'job_hidden') = 1
+     and (select what_changed from public.signup_change_emails where batch = current_setting('needs.batch2')::uuid and kind = 'job_hidden') = 'Relay races',
+         'needs: one email for the Coordinator of a hidden job';
+  assert (select count(*) from public.signup_change_emails where batch = current_setting('needs.batch2')::uuid and kind = 'shifts_hidden') = 2,
+         'needs: one email per volunteer';
+  assert (select registered_count from public.shifts where id = 'af000000-0000-0000-0000-00000000ae21') = 0,
+         'needs: the shift counts nobody';
+  assert not exists (select 1 from public.signup_change_emails where event_id = 'af000000-0000-0000-0000-00000000ae02'),
+         'needs: no email when the event has no sign-ups';
+end $$;
+set role anon;
+do $$ begin
+  assert not exists (select 1 from public.stations where id = 'af000000-0000-0000-0000-00000000ae11'),
+         'needs: anon can''t see a hidden job';
+  assert not exists (select 1 from public.shifts where id = 'af000000-0000-0000-0000-00000000ae21'),
+         'needs: or its shifts';
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000003","email":"vscoord@example.com"}';
+do $$ declare n int; begin
+  assert exists (select 1 from public.stations where id = 'af000000-0000-0000-0000-00000000ae11')
+     and exists (select 1 from public.shifts where id = 'af000000-0000-0000-0000-00000000ae21'),
+         'needs: a hidden job''s Coordinator can still read it';
+  update public.stations set instructions = 'Changed' where id = 'af000000-0000-0000-0000-00000000ae11';
+  get diagnostics n = row_count;
+  assert n = 0, 'needs: and can''t change it';
+end $$;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ declare n int; begin
+  update public.stations set instructions = 'Bring a whistle' where id = 'af000000-0000-0000-0000-00000000ae11';
+  get diagnostics n = row_count;
+  assert n = 1, 'needs: a host can still update a hidden job';
+end $$;
+reset role;
+set role service_role;
+set request.jwt.claims = '{"role":"service_role"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.sign_up_volunteer('af000000-0000-0000-0000-00000000ae01', 'Avery Park', 'avery.park@example.com', '+15125550111',
+                                     array['af000000-0000-0000-0000-00000000ae21']::uuid[]);
+  exception when sqlstate 'P0001' then ok := sqlerrm = 'Shift sign-up is closed';
+  end;
+  assert ok, 'needs: a sign-up to a hidden job is refused';
+end $$;
+reset role;
+
+-- R3-B9: a copy of an items-only event is items-only and still has its hidden jobs; it never carries sign-ups.
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ declare r jsonb; c uuid; begin
+  r := public.duplicate_event('af000000-0000-0000-0000-00000000ae01', current_date + 400, 'Field Day 2028', 'af000000-0000-0000-0000-00000000f0e3');
+  c := (r ->> 'event_id')::uuid;
+  assert c is not null, 'needs: the copy is made';
+  assert (select not uses_shifts and uses_items from public.events where id = c), 'needs: a copy of an items-only event is items-only';
+  assert exists (select 1 from public.stations where event_id = c and name = 'Relay races' and signup_kind = 'shifts')
+     and exists (select 1 from public.shifts where event_id = c),
+         'needs: and still has its hidden jobs and shifts';
+  assert not exists (select 1 from public.item_signups where event_id = c)
+     and not exists (select 1 from public.volunteers where event_id = c),
+         'needs: a copy never carries sign-ups';
+end $$;
+reset role;
 
 delete from public.events where organization_id in ('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-0000000000a2');
 delete from public.organization_members where organization_id in ('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-0000000000a2');

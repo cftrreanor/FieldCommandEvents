@@ -23,7 +23,7 @@ export async function loadSetupFacts(eventId: string): Promise<SetupFacts | null
   const { data: event } = await supabase
     .from("events")
     .select(
-      "id, organization_id, status, event_type, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at, band_registration_open, performance_order_published, director_info, band_registration_deadline, band_registration_opens_on, classifications, finals_published, finalists_revealed, parent_registration_open, parent_registration_closes_at, venue_address, timezone, starts_on, window_start, window_end",
+      "id, organization_id, status, event_type, uses_shifts, uses_items, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at, band_registration_open, performance_order_published, director_info, band_registration_deadline, band_registration_opens_on, classifications, finals_published, finalists_revealed, parent_registration_open, parent_registration_closes_at, venue_address, timezone, starts_on, window_start, window_end",
     )
     .eq("id", eventId)
     .maybeSingle();
@@ -135,6 +135,8 @@ export async function loadSetupFacts(eventId: string): Promise<SetupFacts | null
     conferencePlaceMissing: conferenceHere ? placeMissing(conference, event.venue_address, event.event_type) : null,
     planBlock,
     volunteer: volunteerExtra,
+    // "What do you need help with?" (20270220000000): which volunteer steps the event has.
+    needs: type === "volunteer" ? { shifts: Boolean(event.uses_shifts), items: Boolean(event.uses_items) } : null,
     sponsors: sponsorData
       ? {
           on: sponsorData.enabled,

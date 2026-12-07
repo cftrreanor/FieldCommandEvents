@@ -128,7 +128,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
       );
       return (
         <div className="mx-auto max-w-5xl" data-required-marks>
-          <SetupSteps eventId="" kind="volunteer" facts={{ middleDone: false, middleNote: null, count: null }} preview />
+          <SetupSteps eventId="" kind="volunteer" facts={{ middleDone: false, middleNote: null, count: null, needs: { shifts: false, items: false } }} preview />
           {form}
         </div>
       );
