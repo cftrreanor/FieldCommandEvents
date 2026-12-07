@@ -60,3 +60,4 @@
 | 29 | Close item (or shift) sign-up on the Items card too? (light check, docs/design-reviews/2026-12-07-volunteer-needs-light-check.md) | No separate switch for now. Once a part is closed, its card says so and offers "Reopen item sign-up" | Yes |
 | 30 | Cell phone for parents on items-only events | Optional, with "Cell phone (optional)". Events with shifts keep asking for it | Yes |
 | 31 | Every finding from the light check, then build | Fix all, the designer finishes the spec, and the builder builds after the current fixes | Yes. Owner adds: "You can't undo this" goes centered under the red button, in normal weight, not bold |
+| 32 | Who the people signing up are called in volunteer events | Owner: "volunteers", never "parents", in every word people see for this event type (for example "Volunteers pick a shift or an item", "Volunteers can't pick an item") | "Instead of using nouns like parents say volunteers in this event type" |
