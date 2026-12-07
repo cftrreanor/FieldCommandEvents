@@ -2,19 +2,103 @@ import { EVENT_TYPES } from "./event-types.ts";
 import { normalizePhone } from "./phone.ts";
 import type { IconName } from "./icons";
 
-/** The pilot ends January 1, 2027 for everyone: the last free day of a pilot account. */
-export const PILOT_END = "2027-01-01";
-export const PILOT_END_LABEL = "January 1, 2027";
+// Two pilot end dates (owner, docs/design-decisions/2026-12-02-pilot-dates.md). Both are the last free day, as a
+// Chicago date. There's no organization-type field: the website says who qualifies in words, and the admin decides
+// per account (the free-until date on each invitation and account).
+/** Schools, PTOs, and booster clubs, on every package except Schedule Command: free through June 30, 2027. */
+export const SCHOOL_PILOT_END = "2027-06-30";
+export const SCHOOL_PILOT_END_LABEL = "June 30, 2027";
+/** Schedule Command on its own, and other groups (congregations, clubs, and the like): free through January 1, 2027. */
+export const SCHEDULE_PILOT_END = "2027-01-01";
+export const SCHEDULE_PILOT_END_LABEL = "January 1, 2027";
+/** Who the school pilot is for, in the website's words. */
+export const PILOT_GROUPS = "schools, PTOs, and booster clubs";
+/** "Schools, PTOs, and booster clubs", to start a sentence. */
+export const PILOT_GROUPS_CAP = `${PILOT_GROUPS[0].toUpperCase()}${PILOT_GROUPS.slice(1)}`;
+/** Schedule Command, on public pages other than /pricing (Content, wording check 2026-12-04: the package name is unknown there). */
+export const MEETING_SCHEDULING = "meeting scheduling";
+
+/**
+ * Where the pilot stands on a Chicago date: "both" through January 1, 2027 (both pilots on); "schools" from January 2
+ * through June 30, 2027 (only the school pilot); "over" after that. src/lib/site-pricing.ts pilotPhase() asks for today.
+ */
+export type PilotPhase = "both" | "schools" | "over";
+export function pilotPhaseOn(day: string): PilotPhase {
+  if (day <= SCHEDULE_PILOT_END) return "both";
+  if (day <= SCHOOL_PILOT_END) return "schools";
+  return "over";
+}
+
+/**
+ * The free-until date the admin's forms suggest for a package on `today` (a Chicago date; they can change it):
+ * Schedule Command ends with the first pilot, Free Teacher has no end ("" leaves the date blank), and every other
+ * package gets the school date. A date already past is never suggested: the date is left blank instead, so the admin
+ * picks a trial or a package (wording check 2026-12-04, Content 11).
+ */
+export function suggestedFreeUntil(pkg: string | null | undefined, today: string): string {
+  if (pkg === "free_teacher") return "";
+  const end = pkg === "schedule" ? SCHEDULE_PILOT_END : SCHOOL_PILOT_END;
+  return end >= today ? end : "";
+}
+/** A saved date to show in a form: "" once it's past, so a form never starts on a day that's gone. */
+export const notPast = (day: string | null | undefined, today: string) => (day && day >= today ? day : "");
+
+/**
+ * The hint under that date, for the package picked, on `today`: it follows the calendar, and every date has its year.
+ * `names`: package names as stored. `blankOk`: the form takes a blank date (an invitation); else Free Teacher's hint
+ * points to "No plan".
+ */
+export function freeUntilHint(pkg: string | null | undefined, today: string, names?: Record<string, string>, blankOk = true): string {
+  const phase = pilotPhaseOn(today);
+  if (pkg === "free_teacher")
+    return `${names?.free_teacher ?? "Free Teacher"} has no end date, so ${blankOk ? "leave this blank" : "choose No plan, and it stays free"}`;
+  if (pkg === "schedule")
+    return phase === "both"
+      ? `${names?.schedule ?? "Schedule Command"} on its own: ${SCHEDULE_PILOT_END_LABEL}, for every group`
+      : `${names?.schedule ?? "Schedule Command"}'s pilot ended ${SCHEDULE_PILOT_END_LABEL}. Pick a trial or a package`;
+  if (phase === "both") return `${SCHOOL_PILOT_END_LABEL} is for ${PILOT_GROUPS}. Other groups: ${SCHEDULE_PILOT_END_LABEL}`;
+  if (phase === "schools") return `${SCHOOL_PILOT_END_LABEL} is for ${PILOT_GROUPS}. Other groups aren't in the pilot now: pick a trial or a package`;
+  return `The pilot ended ${SCHOOL_PILOT_END_LABEL}. Pick a trial or a package`;
+}
+
+/** The website's main pilot line, a fragment (add a period in a sentence). */
+export const SCHOOL_PILOT_LINE = `Free for ${PILOT_GROUPS} through ${SCHOOL_PILOT_END_LABEL}`;
+/**
+ * The second line through January 1, 2027. Public pages say "meeting scheduling"; only the pricing page names the
+ * package (`scheduleName`: Schedule Command's name as stored).
+ */
+export const otherGroupsLine = (scheduleName?: string) =>
+  scheduleName
+    ? `Other groups, and ${scheduleName} on its own, are free through ${SCHEDULE_PILOT_END_LABEL}.`
+    : `Other groups, and anyone who only needs ${MEETING_SCHEDULING}, are free through ${SCHEDULE_PILOT_END_LABEL}.`;
+/** From January 2 through June 30, 2027, in place of otherGroupsLine: other groups go to the packages. */
+export const OTHER_GROUPS_PACKAGES = "Other groups choose the package that fits the events they run.";
+/** The same, while the pricing page is hidden. */
+export const OTHER_GROUPS_PRICES = "Other groups: tell us what you run, and we'll send you prices.";
+/** What the website promises groups whose free period ends (owner decision 6): the daily job's reminder makes it true. */
+export const EMAIL_BEFORE_END = "we'll email you before your free period ends";
+
+/**
+ * The pilot's dates as full sentences, for answers and search data: the school date, then who else ("" once the
+ * pilot is over). `live`: the pricing page is on (other groups are pointed to it from January 2, 2027).
+ * `scheduleName`: only on the pricing page, which names the package.
+ */
+export function pilotDatesSentences(phase: PilotPhase, live: boolean, scheduleName?: string): string {
+  if (phase === "over") return "";
+  const school = `During the pilot, it's free for ${PILOT_GROUPS} through ${SCHOOL_PILOT_END_LABEL}.`;
+  return `${school} ${phase === "both" ? otherGroupsLine(scheduleName) : live ? OTHER_GROUPS_PACKAGES : OTHER_GROUPS_PRICES}`;
+}
 
 /** Under the first "Join the pilot" button on the website: what joining means, said gently (owner, 2026-11-10). */
-export const PILOT_NOTE = `Free for organizers through ${PILOT_END_LABEL}. A person on our team replies within a day to help you get set up.`;
+export const PILOT_NOTE = `${SCHOOL_PILOT_LINE}. A person on our team replies within a day to help you get set up.`;
 
-// Once the pilot ends (src/lib/site-pricing.ts pilotOver()), whether or not the pricing page is on, the website's pilot
-// words switch to these (docs/design-decisions/2026-11-22-pricing-page.md, built check, decision 2).
+// Once the school pilot ends (src/lib/site-pricing.ts pilotOver()), whether or not the pricing page is on, the
+// website's pilot words switch to these (docs/design-decisions/2026-11-22-pricing-page.md, built check, decision 2).
+// The meetings page (Schedule Command's) switches after January 1, 2027 (schedulePilotOver()).
 
 /**
  * What the owner's emails and admin lists call a request from the website's form: "Pilot request", then "Get started
- * request" once the pilot ends (owner decision, follow-up check 2). Only the words change; it's the same list.
+ * request" once the school pilot ends (owner decision, follow-up check 2). Only the words change; it's the same list.
  */
 export const requestWord = (afterPilot: boolean) => (afterPilot ? "Get started request" : "Pilot request");
 
@@ -22,10 +106,10 @@ export const requestWord = (afterPilot: boolean) => (afterPilot ? "Get started r
 export const pilotCta = (afterPilot: boolean) => (afterPilot ? "Get started" : "Join the pilot");
 /** Under a hero's button once the pilot ends, in place of PILOT_NOTE (Content F1). */
 export const AFTER_PILOT_NOTE = "A person on our team replies within a day to help you get set up.";
-/** The closing band's line once the pilot ends, in place of "Free for organizers through …". */
+/** The closing band's line once the pilot ends, in place of "Free for … through …". */
 export const AFTER_PILOT_CLOSING = "Choose the package that fits the events you run. A real person replies within a day.";
 /** The closing band's line during the pilot. */
-export const PILOT_CLOSING = `Free for organizers through ${PILOT_END_LABEL}. Spots are limited.`;
+export const PILOT_CLOSING = `${SCHOOL_PILOT_LINE}. Spots are limited.`;
 
 // The order of the event-type cards on the home page, so the form matches them; conferences and meetings last.
 const HOME_ORDER = ["volunteer", "band_contest", "group_event", "fair", "school_visit", "conference", "meeting"];

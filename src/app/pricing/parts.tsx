@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { brand } from "@/lib/brand";
 import { dollars, listWords } from "@/lib/plan";
-import { PILOT_END_LABEL } from "@/lib/pilot";
+import { otherGroupsLine, PILOT_GROUPS_CAP, SCHOOL_PILOT_END_LABEL, SCHOOL_PILOT_LINE, type PilotPhase } from "@/lib/pilot";
 import {
   FEATURE_HINTS,
   kindNoun,
@@ -30,7 +30,20 @@ export const WIDTH = "max-w-7xl";
 // The words the hero, the FAQ, and the request form share.
 export const NO_RENEW = "Prices are per account. Nothing renews or charges on its own.";
 export const AFTER_PILOT_LINE = "Choose the package that fits the events you run. Volunteers, families, and visiting directors never pay.";
-export const PILOT_LINE = `Free for organizers through ${PILOT_END_LABEL}. After that, choose the package that fits the events you run. Volunteers, families, and visiting directors never pay.`;
+/**
+ * The hero's line for where the pilot stands (docs/design-decisions/2026-12-02-pilot-dates.md): both pilots' dates
+ * through January 1, 2027; then schools, PTOs, and booster clubs can still join (SCHOOLS_STILL_JOIN); after June 30,
+ * 2027, AFTER_PILOT_LINE. `scheduleName`: Schedule Command's name as stored (the one public page that names it).
+ */
+export function pilotLine(phase: PilotPhase, scheduleName: string): string {
+  if (phase === "over") return AFTER_PILOT_LINE;
+  if (phase === "both")
+    return `${SCHOOL_PILOT_LINE}. ${otherGroupsLine(scheduleName)} After that, choose the package that fits the events you run. Volunteers, families, and visiting directors never pay.`;
+  return `${schoolsStillJoin(scheduleName)} Volunteers, families, and visiting directors never pay.`;
+}
+/** From January 2 through June 30, 2027: the hero and the FAQ (wording check 2026-12-04, Content 4). */
+export const schoolsStillJoin = (scheduleName: string) =>
+  `${PILOT_GROUPS_CAP} can still join the pilot, free through ${SCHOOL_PILOT_END_LABEL}, on every package but ${scheduleName}. Everyone else chooses the package that fits the events they run.`;
 
 export const yearly = (cents: number) => `${dollars(cents)} a year`;
 

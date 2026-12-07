@@ -11,11 +11,11 @@ import { SiteFooter } from "@/components/site-footer";
 import { AUDIENCES, audienceFaqs, CONFERENCES_PAGE, MEETINGS_PAGE, STUDENT_PRIVACY_PAGE, type Audience } from "@/lib/audiences";
 import { brand } from "@/lib/brand";
 import { SITE_URL } from "@/lib/site-url";
-import { AFTER_PILOT_CLOSING, AFTER_PILOT_NOTE, PILOT_CLOSING, PILOT_END_LABEL, PILOT_NOTE, pilotCta } from "@/lib/pilot";
+import { AFTER_PILOT_CLOSING, EMAIL_BEFORE_END, PILOT_CLOSING, PILOT_GROUPS, pilotCta, SCHOOL_PILOT_END_LABEL } from "@/lib/pilot";
 import { SUPPORT_POINTS } from "@/lib/support";
 import { LineIcon } from "@/components/line-icon";
 import { PublicMenu } from "@/components/public-menu";
-import { CtaLink, HeaderCta, PRICES_LINK, PricesHeaderLink, pricesLinks, startHref, startsOnPricingForm } from "@/components/site-prices";
+import { CtaLink, HeaderCta, OtherGroupsLine, PilotHeroNote, PRICES_LINK, PricesHeaderLink, pricesLinks, startHref, startsOnPricingForm } from "@/components/site-prices";
 import { passLine } from "@/lib/pricing";
 import { livePricingPage, sitePricing } from "@/lib/site-pricing";
 
@@ -55,7 +55,7 @@ export async function AudiencePage({ audience: a }: { audience: Audience }) {
   // What one event of this kind costs on a pass, only while the pricing page is live (consultant r2 F13).
   const priced = await livePricingPage(site.live);
   const pass = priced ? passLine(priced, a.eventType) : null;
-  const faqs = audienceFaqs(a, after, site.live).map((f) => ({ q: f.q, a: f.a, ...(f.pricing ? { link: PRICES_LINK } : {}) }));
+  const faqs = audienceFaqs(a, site).map((f) => ({ q: f.q, a: f.a, ...(f.pricing ? { link: PRICES_LINK } : {}) }));
   const url = `${SITE_URL}${a.path}`;
   const jsonLd = {
     "@context": "https://schema.org",
@@ -122,7 +122,7 @@ export async function AudiencePage({ audience: a }: { audience: Audience }) {
                 See how it works
               </JumpLink>
             </div>
-            <p className="mt-4 text-sm text-on-dark-mute">{after ? AFTER_PILOT_NOTE : PILOT_NOTE}</p>
+            <PilotHeroNote site={site} after={after} />
             {pass && (
               <p className="mt-2 text-sm text-on-dark-mute">
                 {pass}{" "}
@@ -225,8 +225,12 @@ export async function AudiencePage({ audience: a }: { audience: Audience }) {
                   <p className="inline-flex rounded-full bg-accent-soft px-3 py-1 text-sm font-medium">Limited spots</p>
                   <h2 className="mt-4 text-3xl font-normal leading-[1.02] tracking-tight sm:text-4xl">{CTA}</h2>
                   <p className="mt-3 leading-7 text-muted">
-                    It&apos;s free for organizers through {PILOT_END_LABEL}, when the pilot ends, and we&apos;ll talk with you before
-                    anything changes. Volunteers, families, and visiting directors never pay.{" "}
+                    {/* ", when the pilot ends" only once it's the schools' date alone (it isn't other groups' end). */}
+                    It&apos;s free for {PILOT_GROUPS} through {SCHOOL_PILOT_END_LABEL}
+                    {site.phase === "both" ? "." : ", when the pilot ends."}{" "}
+                    <OtherGroupsLine site={site} linkClassName="text-brand underline dark:text-foreground" />{" "}
+                    {`${EMAIL_BEFORE_END[0].toUpperCase()}${EMAIL_BEFORE_END.slice(1)}.`} Volunteers, families, and visiting directors never
+                    pay.{" "}
                     <Link href="/#pilot" className="text-brand underline">
                       See the pilot details
                     </Link>

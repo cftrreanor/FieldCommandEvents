@@ -1,12 +1,13 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ActionForm, useFieldErrors } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Field, Input, Select } from "@/components/ui";
 import type { ActionState } from "@/lib/action-state";
 import { INVITE_PACKAGES, INVITE_STATUSES } from "@/lib/invitation-plan";
 import { DateField } from "@/components/date-field";
+import { freeUntilHint, suggestedFreeUntil } from "@/lib/pilot";
 
 export type InviteDefaults = {
   email: string;
@@ -15,6 +16,7 @@ export type InviteDefaults = {
   phone: string;
   package: string;
   status: string;
+  /** The last free day: saved, or suggested for the package (src/lib/pilot.ts); "" for none (Free Teacher). */
   freeUntil: string;
   /** The welcome email template's id ("" is the standard invitation). */
   template: string;
@@ -34,6 +36,7 @@ export function InviteHostPanel({
   buttonClassName,
   names,
   packages,
+  today,
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   templates: { id: string; name: string }[];
@@ -46,6 +49,8 @@ export function InviteHostPanel({
   names?: Record<string, string>;
   /** The packages to offer (new ones included, retired ones left out); the fixed list otherwise. */
   packages?: { value: string; label: string }[];
+  /** Today as a Chicago date (src/lib/site-pricing.ts pilotToday): the suggested date and its hint follow the calendar. */
+  today: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
@@ -81,7 +86,7 @@ export function InviteHostPanel({
             </button>
           </div>
           <ActionForm action={action} resetOnSuccess={false} onSuccess={close} className="flex min-h-0 flex-1 flex-col">
-            <InviteFields templates={templates} defaults={defaults} names={names} packages={packages} />
+            <InviteFields templates={templates} defaults={defaults} names={names} packages={packages} today={today} />
             <div className="space-y-2 border-t border-border px-5 py-4">
               <SubmitButton name="intent" value="send" className="w-full" pendingText="Sending…">
                 {waiting ? "Send the invitation again" : "Send invitation"}
@@ -108,13 +113,21 @@ function InviteFields({
   defaults,
   names,
   packages,
+  today,
 }: {
   templates: { id: string; name: string }[];
   defaults: InviteDefaults;
   names?: Record<string, string>;
   packages?: { value: string; label: string }[];
+  today: string;
 }) {
   const errors = useFieldErrors();
+  // The last free day follows the package (Schedule Command, Free Teacher, or the school date) until the admin
+  // changes it themselves; a saved date that isn't the package's suggestion counts as theirs.
+  const [pkg, setPkg] = useState(defaults.package);
+  const [until, setUntil] = useState(defaults.freeUntil);
+  const [ownDate, setOwnDate] = useState(defaults.freeUntil !== suggestedFreeUntil(defaults.package, today));
+  const noEnd = pkg === "free_teacher";
   return (
     <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
       <Field label="Host name" error={errors.name}>
@@ -123,14 +136,21 @@ function InviteFields({
       <Field label="Email" error={errors.email}>
         <Input name="email" type="email" required maxLength={254} defaultValue={defaults.email} autoComplete="off" />
       </Field>
-      <Field label="Organization name (optional)" hint="Their school, PTA, or booster club. They can set it when they sign up." error={errors.organization}>
+      <Field label="Organization name (optional)" hint="Their school, PTO, booster club, or group. They can set it when they sign up." error={errors.organization}>
         <Input name="organization" maxLength={200} defaultValue={defaults.organization} autoComplete="off" />
       </Field>
       <Field label="Phone number (optional)" error={errors.phone}>
         <Input name="phone" type="tel" maxLength={30} defaultValue={defaults.phone} autoComplete="off" />
       </Field>
       <Field label="Package" error={errors.package}>
-        <Select name="package" defaultValue={defaults.package}>
+        <Select
+          name="package"
+          value={pkg}
+          onChange={(e) => {
+            setPkg(e.target.value);
+            if (!ownDate) setUntil(suggestedFreeUntil(e.target.value, today));
+          }}
+        >
           {(packages ?? INVITE_PACKAGES).map((p) => (
             <option key={p.value} value={p.value}>
               {names?.[p.value] ?? p.label}
@@ -138,7 +158,11 @@ function InviteFields({
           ))}
         </Select>
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+      {/* Each on its own row: the panel is narrow, and a date box beside the status cut the year off. */}
+      {noEnd ? (
+        // Free Teacher has no pilot: the status only matters if a free period is set anyway.
+        <input type="hidden" name="status" value={defaults.status || "comped"} />
+      ) : (
         <Field label="Pilot status" error={errors.status}>
           <Select name="status" defaultValue={defaults.status}>
             {INVITE_STATUSES.map((s) => (
@@ -148,10 +172,22 @@ function InviteFields({
             ))}
           </Select>
         </Field>
-        <Field label="Pilot through" error={errors.freeUntil}>
-          <DateField name="freeUntil" required defaultValue={defaults.freeUntil} />
-        </Field>
-      </div>
+      )}
+      <Field label={noEnd ? "Free through (optional)" : "Pilot through"} error={errors.freeUntil}>
+        <DateField
+          name="freeUntil"
+          required={!noEnd}
+          aria-describedby="free-until-hint"
+          value={until}
+          onChange={(e) => {
+            setUntil(e.target.value);
+            setOwnDate(true);
+          }}
+        />
+      </Field>
+      <p id="free-until-hint" className="-mt-2 text-sm text-muted">
+        {freeUntilHint(pkg, today, names)}
+      </p>
       <Field label="Welcome email" hint="Make more on the Email templates page. Use {{login_url}} for their sign-in link.">
         <Select name="template" defaultValue={templates.some((t) => t.id === defaults.template) ? defaults.template : ""}>
           <option value="">Standard host invitation</option>

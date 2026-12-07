@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { PILOT_END, pilotEventTypeLabels, requestWord } from "@/lib/pilot";
-import { pilotOver } from "@/lib/site-pricing";
+import { notPast, pilotEventTypeLabels, requestWord, SCHOOL_PILOT_END, suggestedFreeUntil } from "@/lib/pilot";
+import { pilotOver, pilotToday } from "@/lib/site-pricing";
 import Link from "next/link";
-import { DEFAULT_PILOT_END, requirePlatformAdmin } from "@/lib/admin";
+import { requirePlatformAdmin } from "@/lib/admin";
 import { invitePackageLabel, inviteStatusLabel } from "@/lib/invitation-plan";
 import { ADMIN_TZ, byNewest, STAGES, stageLabel, type TimelineItem } from "@/lib/admin-crm";
 import { formatPhone } from "@/lib/phone";
@@ -70,7 +70,7 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
         : `Sent ${formatDate(utcToZonedDate(inv.invited_at, ADMIN_TZ), { weekday: undefined })}, open until ${formatDate(utcToZonedDate(inv.expires_at, ADMIN_TZ), { weekday: undefined, year: undefined })}`;
 
   const items: TimelineItem[] = [
-    { at: r.created_at, kind: "pipeline", title: `${r.name} ${r.created_at.slice(0, 10) > PILOT_END ? "asked to get started" : "asked to join the pilot"}` },
+    { at: r.created_at, kind: "pipeline", title: `${r.name} ${r.created_at.slice(0, 10) > SCHOOL_PILOT_END ? "asked to get started" : "asked to join the pilot"}` },
     ...(inv ? [{ at: inv.invited_at, kind: "pipeline" as const, title: "Host invitation sent" }] : []),
     ...(inv?.used_at ? [{ at: inv.used_at, kind: "account" as const, title: "Set up their organization", href: account ? `/admin/accounts/${account.id}` : undefined }] : []),
     ...noteItems((noteData ?? []) as unknown as NoteRow[]),
@@ -155,10 +155,15 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
                     // The invitation's choices, or what was saved with "Save and invite later".
                     package: inv?.package ?? r.planned_package ?? "event",
                     status: inv?.plan_status ?? r.planned_status ?? "comped",
-                    freeUntil: inv?.free_until ?? r.planned_free_until ?? DEFAULT_PILOT_END,
+                    // Saved choices first, unless that day has passed; else the date suggested for the package
+                    // (src/lib/pilot.ts): blank for Free Teacher, and blank once the package's pilot date is past.
+                    freeUntil:
+                      notPast(inv?.free_until ?? r.planned_free_until, pilotToday()) ||
+                      suggestedFreeUntil(inv?.package ?? r.planned_package ?? "event", pilotToday()),
                     template: r.planned_template ?? "",
                   }}
                   waiting={Boolean(inv)}
+                  today={pilotToday()}
                   label={inv ? "Change or send again" : "Invite as host"}
                   buttonClassName={`${inv ? secondarySmall : primarySmall} w-full`}
                 />

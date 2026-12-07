@@ -340,7 +340,8 @@ public page, the header, FAQs and their search data, in-app lines, and admin lab
 claims to change words that change on their own.
 - **Why:** a page that goes live after the date otherwise opens by promising something that has ended.
 - **Seen in:** Pricing page mock-ups 2026-11-22 (7 of 8), built check (home and conferences pages), and the follow-up
-  (two "Get started" forms, the date said three ways).
+  (two "Get started" forms, the date said three ways); pilot dates wording check 2026-12-04 (", when the pilot ends"
+  beside a date that was only one group's end, and an admin form suggesting a day already past).
 - **Check:** move the date back locally and read every public page, both with the switch on and off; grep for the date.
 
 ## L32. A cheaper option says what it covers

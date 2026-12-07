@@ -4006,9 +4006,9 @@ do $$ begin
   assert (select status = 'set_up' and organization_id = (select id from public.organizations where slug = 'pipeline-boosters')
             from public.pilot_requests where id = '60000000-0000-0000-0000-0000000000c1'),
          'setting up the organization moves the request to "set up" and links it';
-  assert (select subscription_status = 'comped' and free_until = date '2027-01-01'
+  assert (select subscription_status = 'comped' and free_until = date '2027-06-30'
             from public.organizations where slug = 'pipeline-boosters'),
-         'an invited host''s new account starts on the free pilot, through the pilot''s end';
+         'an invited host''s new account starts on the free pilot, through the school pilot''s end (20270213000000_pilot_dates.sql)';
 end $$;
 insert into public.events (id, organization_id, name, slug, starts_on, ends_on, window_start, window_end, venue_address)
 values ('10000000-0000-0000-0000-0000000000c1', (select id from public.organizations where slug = 'pipeline-boosters'),
@@ -7648,16 +7648,168 @@ begin
   assert ok, 'a host can''t call the shared package steps directly';
 end $$;
 
--- No choices: exactly as before (Event Command, free pilot through Jan 1, 2027).
+-- No choices: Event Command, free pilot through June 30, 2027 (the school pilot, 20270213000000_pilot_dates.sql).
 set request.jwt.claims = '{"sub":"0000000c-0000-0000-0000-000000000002","email":"plain@example.com"}';
 do $$
 declare
   org public.organizations;
 begin
   org := public.create_organization('Plain Boosters', 'plain-boosters');
-  assert org.package = 'event' and org.subscription_status = 'comped' and org.free_until = date '2027-01-01',
-         'an invitation with no package behaves as before';
+  assert org.package = 'event' and org.subscription_status = 'comped' and org.free_until = date '2027-06-30',
+         'an invitation with no package starts on Event Command, free through the school pilot''s end';
 end $$;
+
+-- Two pilot dates (20270213000000_pilot_dates.sql): with a package but no plan chosen, the free period follows it.
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('0000000c-0000-0000-0000-000000000004', 'schedonly@example.com', '{"full_name":"Sch Only"}'),
+  ('0000000c-0000-0000-0000-000000000005', 'teachnoend@example.com', '{"full_name":"Tea Noend"}'),
+  ('0000000c-0000-0000-0000-000000000006', 'fairpilot@example.com', '{"full_name":"Fai Pilot"}');
+set role authenticated;
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000006","email":"stranger@example.com"}';
+do $$ begin
+  perform public.admin_invite_host('schedonly@example.com', null, 'schedule', null, null);
+  perform public.admin_invite_host('fairpilot@example.com', null, 'volunteer', null, null);
+  -- Free Teacher can go out with no end date, and that clears a plan chosen before.
+  perform public.admin_send_host_invitation('teachnoend@example.com', 'Tea Noend', null, null, 'free_teacher', 'comped', date '2027-06-30');
+  perform public.admin_send_host_invitation('teachnoend@example.com', 'Tea Noend', null, null, 'free_teacher', null, null);
+  assert (select package = 'free_teacher' and plan_status is null and free_until is null
+            from public.host_invitations where email = 'teachnoend@example.com'), 'a Free Teacher invitation can have no end date';
+  begin
+    perform public.admin_send_host_invitation('noend@example.com', 'No End', null, null, 'event', null, null);
+    raise exception 'FAIL: an Event Command invitation went out with no free period';
+  exception when sqlstate 'P0001' then null;
+  end;
+  begin
+    perform public.admin_send_host_invitation('noend@example.com', 'No End', null, null, 'free_teacher', 'comped', null);
+    raise exception 'FAIL: a free pilot went out with no last free day';
+  exception when sqlstate 'P0001' then null;
+  end;
+end $$;
+-- Only an admin sends one with no end date.
+set request.jwt.claims = '{"sub":"0000000c-0000-0000-0000-000000000005","email":"teachnoend@example.com"}';
+do $$ begin
+  begin
+    perform public.admin_send_host_invitation('teachnoend@example.com', 'Tea Noend', null, null, 'free_teacher', null, null);
+    raise exception 'FAIL: someone who isn''t an admin sent an invitation';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+set request.jwt.claims = '{"sub":"0000000c-0000-0000-0000-000000000004","email":"schedonly@example.com"}';
+do $$
+declare
+  org public.organizations;
+begin
+  org := public.create_organization('Schedule Only Club', 'schedule-only-club');
+  assert org.package = 'schedule' and org.subscription_status = 'comped' and org.free_until = date '2027-01-01',
+         'Schedule Command with no plan chosen is free through January 1, 2027';
+end $$;
+set request.jwt.claims = '{"sub":"0000000c-0000-0000-0000-000000000006","email":"fairpilot@example.com"}';
+do $$
+declare
+  org public.organizations;
+begin
+  org := public.create_organization('Fair Pilot PTO', 'fair-pilot-pto');
+  assert org.package = 'volunteer' and org.subscription_status = 'comped' and org.free_until = date '2027-06-30',
+         'another package with no plan chosen is free through June 30, 2027';
+end $$;
+set request.jwt.claims = '{"sub":"0000000c-0000-0000-0000-000000000005","email":"teachnoend@example.com"}';
+do $$
+declare
+  org public.organizations;
+begin
+  org := public.create_organization('Noend Conferences', 'noend-conferences');
+  assert org.package = 'free_teacher' and org.subscription_status = 'none' and org.free_until is null,
+         'Free Teacher with no plan chosen starts with no plan and no end date';
+end $$;
+reset role;
+do $$ begin
+  assert not exists (select 1 from public.organizations where slug in ('schedule-only-club', 'fair-pilot-pto', 'noend-conferences')
+                       and free_until is not null and free_until not in (date '2027-01-01', date '2027-06-30')),
+         'no other date is used';
+end $$;
+-- The reminder two weeks before a free period ends (20270213000000_pilot_dates.sql, owner decision 6): the daily job
+-- asks free_period_reminders_due() with the server key, and free_period_reminders stops repeats.
+update public.organizations set free_until = (now() at time zone default_timezone)::date + 10 where slug = 'schedule-only-club';
+update public.organizations set free_until = (now() at time zone default_timezone)::date + 20 where slug = 'fair-pilot-pto';
+update public.organizations set subscription_status = 'comped', free_until = (now() at time zone default_timezone)::date + 5
+ where slug = 'noend-conferences';
+set role service_role;
+do $$
+declare
+  sched uuid := (select id from public.organizations where slug = 'schedule-only-club');
+  d date := (select free_until from public.organizations where slug = 'schedule-only-club');
+begin
+  assert (select count(*) from public.free_period_reminders_due() r where r.organization_id = sched
+            and r.email = 'schedonly@example.com' and r.status = 'comped' and r.free_until = d) = 1,
+         'a free period ending within two weeks is due, to its Account Host';
+  assert not exists (select 1 from public.free_period_reminders_due() r join public.organizations o on o.id = r.organization_id
+                       where o.slug = 'fair-pilot-pto'), 'one ending in three weeks isn''t due yet';
+  assert not exists (select 1 from public.free_period_reminders_due() r join public.organizations o on o.id = r.organization_id
+                       where o.slug = 'noend-conferences'), 'Free Teacher never gets it';
+  insert into public.free_period_reminders (organization_id, free_until) values (sched, d);
+  assert not exists (select 1 from public.free_period_reminders_due() where organization_id = sched), 'it goes once per date';
+  begin
+    insert into public.free_period_reminders (organization_id, free_until) values (sched, d);
+    raise exception 'FAIL: a second reminder was claimed for the same date';
+  exception when unique_violation then null;
+  end;
+end $$;
+reset role;
+-- A new last free day set in Admin gets its own reminder; a closed account gets none.
+update public.organizations set free_until = free_until + 1 where slug = 'schedule-only-club';
+set role service_role;
+do $$ begin
+  assert exists (select 1 from public.free_period_reminders_due() r join public.organizations o on o.id = r.organization_id
+                   where o.slug = 'schedule-only-club'), 'a changed last free day is due again';
+end $$;
+reset role;
+update public.organizations set closed_at = now() where slug = 'schedule-only-club';
+set role service_role;
+do $$ begin
+  assert not exists (select 1 from public.free_period_reminders_due() r join public.organizations o on o.id = r.organization_id
+                       where o.slug = 'schedule-only-club'), 'a closed account isn''t reminded';
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claims = '{"sub":"0000000c-0000-0000-0000-000000000004","email":"schedonly@example.com"}';
+do $$ begin
+  begin
+    perform 1 from public.free_period_reminders_due();
+    raise exception 'FAIL: a signed-in person listed the free period reminders';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.free_period_reminders;
+    raise exception 'FAIL: a signed-in person read the reminder log';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.free_period_reminders (organization_id, free_until)
+    values ((select id from public.organizations where slug = 'fair-pilot-pto'), current_date);
+    raise exception 'FAIL: a signed-in person marked a reminder sent';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  begin
+    perform 1 from public.free_period_reminders_due();
+    raise exception 'FAIL: the public listed the free period reminders';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform 1 from public.free_period_reminders;
+    raise exception 'FAIL: the public read the reminder log';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+delete from public.organizations where slug in ('schedule-only-club', 'fair-pilot-pto', 'noend-conferences');
+delete from public.host_invitations where email in ('schedonly@example.com', 'teachnoend@example.com', 'fairpilot@example.com');
+delete from public.pilot_requests where email = 'teachnoend@example.com';
+set role authenticated;
 
 -- A free teacher account picks up its invitation's plan too.
 set request.jwt.claims = '{"sub":"0000000c-0000-0000-0000-000000000003","email":"teachchoice@example.com"}';

@@ -1,5 +1,4 @@
 import "server-only";
-import { PILOT_END } from "@/lib/pilot";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { missing } from "@/lib/schema-check";
@@ -35,9 +34,6 @@ export type PlanStatus = (typeof PLANS)[number]["value"];
 
 export const planLabel = (status: string) => PLANS.find((p) => p.value === status)?.label ?? status;
 export const isFreePlan = (status: string) => PLANS.some((p) => p.value === status && p.free);
-
-/** Default last day for a new pilot: the day the pilot ends (src/lib/pilot.ts). */
-export const DEFAULT_PILOT_END = PILOT_END;
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5);
 
