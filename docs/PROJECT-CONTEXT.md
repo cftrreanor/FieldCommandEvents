@@ -166,7 +166,8 @@ underlined and marked for screen readers
   package but Schedule Command, and the meetings page says meeting scheduling is a paid package now, with "Get
   started". The conferences page says "Start free" and "Free for classroom teachers" in every period. Pages promise
   "we'll email you before your free period ends": the daily job emails each account's Account Host 14 days before
-  its free pilot or trial ends (not Free Teacher), once per date; its wording is on the admin Emails page. After June 30, 2027 every page does, whether or not the page is live; once
+  its free pilot or trial ends (not Free Teacher, and not sign-up offer accounts, which get the offer's own
+  reminder), once per date; its wording is on the admin Emails page. After June 30, 2027 every page does, whether or not the page is live; once
   it's also live, every "Get started" (and "Start free" on conferences) opens the pricing request form, and while
   it's hidden the page's own form stays, called a "Get started request" in the owner's email and admin lists. The
   admin preview can show the words for each period still to come
@@ -261,6 +262,8 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
 
 Keep the last ten or so; older ones are in git history and `docs/design-decisions/`.
 
+- 2026-12-07 (PR pending): The two-week "free period ends" email skips TMEA 2027 offer accounts, which get the
+  offer's own June 1 reminder instead, so nobody gets two. Database update `20270222000000_campaign_reminder_skip.sql`
 - 2026-12-06 (PR pending): /tmea built-page check fixes: "Other school staff" role, an hourly digest during the offer
   window, a request kept on the device until it's sent, the form paused on the live site without bot-check keys, the
   ended account page showing Free, giving the offer applies the package, one shared package card on /tmea and

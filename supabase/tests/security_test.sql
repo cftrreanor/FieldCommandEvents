@@ -15618,4 +15618,32 @@ update public.plan_tiers t set show_on_website = b.show_on_website, retired_at =
        price_month_cents = b.price_month_cents, price_year_cents = b.price_year_cents
   from offer_tiers_before b where b.code = t.code;
 
+-- The two-week free period reminder (free_period_reminders_due, 20270213000000_pilot_dates.sql) skips accounts from a
+-- sign-up offer: they get the offer's own reminder (campaign_reminders_due), so nobody gets two
+-- (20270222000000_campaign_reminder_skip.sql).
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('cc000000-0000-0000-0000-000000000004', 'offerremind@example.com', '{"full_name":"Opal Remind"}');
+insert into public.organizations (id, name, slug, subscription_status, free_until, package, campaign)
+values ('cc000000-0000-0000-0000-0000000000d1', 'Pecan Grove Band Boosters', 'pecan-grove-offer', 'comped', current_date + 10, 'event', 'tmea-2027');
+insert into public.organization_members (organization_id, user_id, role)
+values ('cc000000-0000-0000-0000-0000000000d1', 'cc000000-0000-0000-0000-000000000004', 'owner');
+set role service_role;
+do $$ begin
+  assert not exists (select 1 from public.free_period_reminders_due() where organization_id = 'cc000000-0000-0000-0000-0000000000d1'),
+         'offer: a campaign account isn''t sent the two-week free period reminder';
+  assert exists (select 1 from public.campaign_reminders_due() where organization_id = 'cc000000-0000-0000-0000-0000000000d1'),
+         'offer: it gets the offer''s own reminder instead';
+end $$;
+reset role;
+update public.organizations set campaign = null where id = 'cc000000-0000-0000-0000-0000000000d1';
+set role service_role;
+do $$ begin
+  assert exists (select 1 from public.free_period_reminders_due() where organization_id = 'cc000000-0000-0000-0000-0000000000d1'
+                   and email = 'offerremind@example.com'),
+         'offer: the same account with no campaign is sent the two-week reminder';
+end $$;
+reset role;
+delete from public.organizations where id = 'cc000000-0000-0000-0000-0000000000d1';
+delete from auth.users where id = 'cc000000-0000-0000-0000-000000000004';
+
 \echo 'All database security tests passed.'
