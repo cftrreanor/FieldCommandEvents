@@ -108,6 +108,9 @@ a word for two things on one screen.
 
 - **Again in:** co-hosts of one event as built ("Fall Cleanup Day only" meant "off this event" in Remove and "only
   this event" in Change…, on the same row). Choices that remove say "Just from"; choices that keep say "only".
+- **Again in:** My events mock-ups, 2026-12-06 (no connection was "No signal" on the new page and "No connection"
+  in the app's auto-refresh line; 4 of 8 on the offline card). The owner chose "Offline" everywhere (decision 20).
+  **Sharper rule:** a state the app already names (offline, loading, closed) uses that name; grep before writing a new one.
 ## L6. Dark mode: muted text is white
 In dark mode `--muted` is pure white, so anything that relies on grey looks live or filled in.
 - Greyed-out controls use `text-disabled` and a dashed border, plus a reason in words.
@@ -194,6 +197,10 @@ Buttons and links people tap are 44 px tall with 14 px words. **Checked automati
 (small-control). Status is said in words, never by color alone (keep "✓ Done" on phones). No
 sideways scrolling; long words and links wrap cleanly; tab rows don't wrap into two rows.
 - **Seen in:** every review.
+- **Sharper rule (owner, 2026-12-06):** a row of tabs or anything that scrolls sideways never hides
+  items or their status. A screen with many items (jobs, stations, shifts, volunteers) gets, on
+  phones, an overview list that shows every item's status, with a "Needs work" filter (and a total
+  where it helps, like "31 of 52 spots filled"). See docs/design-decisions/2026-12-06-mobile-standards.md.
 
 ## L13. One main action; keep destructive actions apart
 One filled button per view. Delete and close sit away from it, in red, with a confirmation that
@@ -353,6 +360,14 @@ transitions to finish, or a filled form's main button is captured mid-fade and r
 - **Seen in:** volunteer sign-up round 3, 2026-12-01 ("Only my child or children" grayed out with its reason
   inside, 2 of 5; "Back to review" before any review, 2 of 5; primary buttons captured mid-transition, 3 of 5).
 
+## L34. Live numbers say how old they are, and are counted where the data lives
+A number that changes on the day ("67 of 155 checked in") always says when it was read ("Updated 1:35 PM"), reloads
+when the page comes back to the front, and switches to "Offline · numbers are from 1:35 PM" with no live links
+around it. Every total is counted in the database, never by fetching rows and counting them on the page: the API
+quietly stops at 1,000 rows. Past or folded sections load their numbers only when they're opened.
+- **Seen in:** My events built check, 2026-12-06 (totals wrong past 1,000 rows, Engineer, severity 3; Today's
+  numbers with no time, 2 of 5; a live "shifts short" link while offline, 2 of 5).
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails
@@ -369,10 +384,11 @@ before the panel sees it.
 - [ ] **L9** Amber only for what's due or blocking
 - [ ] **L10** No link to an empty page; every blocker names its fix
 - [ ] **L31** Every dated promise switches on its date on every page
+- [ ] **L34** Live numbers say when they were read; every total is counted in the database
 - [ ] **L33** Unavailable choices stay focusable with the reason outside; Back names where it goes
 - [ ] **L32** Every cheaper option says what it covers and keeps yearly and one-time apart
 - [ ] **L11** Recipients visible before sending; re-sends keep old links working
-- [ ] **L12** 44 px targets, status in words on phones, no sideways scroll
+- [ ] **L12** 44 px targets, status in words on phones, no sideways scroll; nothing (items or status) hidden in a sideways row; many items get a phone overview list with a "Needs work" filter
 - [ ] **L13** One filled button; destructive actions apart and confirmed
 - [ ] **L14** No emoji
 - [ ] **L15** Same layout as its sibling pages

@@ -53,6 +53,8 @@ Look for:
 - Can people pause and pick up where they left off (the PTO president, the teacher, the front
   office)?
 - Dead ends, extra steps, surprises, and missing undo.
+- Screens with many items (jobs, stations, shifts, volunteers) have an overview that shows every item's status.
+- Both the draft and the published states work, including coming back after publishing to fill gaps.
 - Use the 10 usability heuristics in `standards.md` (Flow), and name the heuristic in each
   finding.
 
@@ -69,6 +71,8 @@ Look for:
 - Phone width: does it fit, with no sideways scrolling? Are tap targets at least 44 px? Is it
   readable in bright sun?
 - Light and dark mode both work.
+- The Phones checks in `standards.md` (nothing hidden sideways, overview lists, keyboard open, drawers, steppers, first
+  field and main button in the top half of a 390 × 844 screen).
 - Use the Accessibility checks in `standards.md`, and name the WCAG criterion in each finding.
 
 ---
@@ -85,6 +89,11 @@ Look for:
 - Privacy and safety, especially children's details, phone numbers, and who can see what. Flag
   anything that shows private details to someone who shouldn't see them.
 - Speed: anything that would make a page slow on a phone.
+- Keyboard behavior on iPhone Safari and Android Chrome: does the focused field, its error, and its suggestions stay
+  above the keyboard, and do pinned bars stay out of the way?
+- Drawer accessibility: focus moves in and comes back, it's announced, Escape and the back button close it, and the
+  page behind doesn't scroll.
+- Realistic data volumes: 8–15 jobs or stations, 30+ shifts, and 50+ volunteers, not 3 of each.
 - Rate how hard each concern is to handle (small, medium, large), in addition to severity.
 
 ---

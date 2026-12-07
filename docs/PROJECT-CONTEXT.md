@@ -4,7 +4,7 @@ One page on what Field Command Events is and how it works today, for anyone (or 
 needs the current picture fast. **Updated with every pull request that changes what people see or do.** When this
 page and an older note disagree, this page and the files it points to are right.
 
-Last updated: 2026-11-14 (PR: project context page)
+Last updated: 2026-12-06 (PR: My events redesign)
 
 ## What it is
 
@@ -40,8 +40,8 @@ publishing, and words).
 Volunteers can be added to band contests and festivals too (the "Jobs and shifts" or "Volunteers" area).
 
 **Duplicate event** (every kind with jobs; the Account Host and Co-hosts of every event): a new draft on new dates
-from New event ("Start from one of your events"), Event settings, Publishing and more, or a card on My events (only past
-events and those within 4 weeks of their day). Meetings and visitor events can't be duplicated. Details, jobs, shifts,
+from New event ("Start from one of your events"), Event settings, Publishing and more, or a quiet Duplicate link on My events'
+Past events. Meetings and visitor events can't be duplicated. Details, jobs, shifts,
 things to bring, maps and documents, and contest or festival registration setup come over, every date moved by the
 same number of days; never volunteers, bands, groups, or anyone's details. Every screen counts what comes over the same
 way ("2 Coordinators (1 asked again)", "1 map or document"). A contest close to its day is warned before copying by
@@ -64,13 +64,13 @@ on the team who led a job are put straight on it. Drafts made by duplicating say
 until published. Every event has a Description box on Details. Decisions: `docs/design-decisions/2026-11-20-duplicate-event.md`
 
 **Organization page (organizer side):** one public page per account for its volunteer events and fairs, plus "Help
-anytime" ways to help. Off until turned on from Account or My events (Organization page). Only the Account Host and
+anytime" ways to help. Off until turned on from Account or the header's Organization page link. Only the Account Host and
 Co-hosts of every event can open it: turning on asks for the group's name (a person's name is refused), a contact
 email, and which events show (nothing ticked to start; new events created after that start on); the preview is the
 real page (its parts, the group's color and logo, only the ticked events that would show today) with "Turn on page"
 inside. While on: Copy link and Preview, the name and contact each saved when you leave the box, a "Show on
 organization page" switch per event with why any event isn't listed (locked ones look locked), "1 new event to review"
-for events a Co-host of one event made (first on the My events and Account cards, with a Review link), Help anytime
+for events a Co-host of one event made (the count shows on the header's Organization page link, with a red dot on ☰ when that link is inside the menu, and first on the Account card, with a Review link), Help anytime
 (title, note, link made secure without tracking parts, end date, "Take off the page now" with Undo, ended ones kept to
 show again, Remove with Undo), and Turn off. Someone who runs more than one account gets one card per account, each
 naming its group, and the page picks the account (?org=). Each event's switch is also in Event settings, Publishing and more, and on the Publish step (read-only for
@@ -91,6 +91,32 @@ the missing fields plus a required "I'm 18 or older" with "Under 18? Use the ful
 "Forget this device" under the privacy note (it asks first), and "just filled up. Nothing was saved." with the nearest
 open shift if it filled. The full form from these links says "Signing up as…" and uses the remembered phone. Every
 public event and organization page has one footer line: the product name and tagline
+
+**My events** (`/dashboard`, phone first; spec `docs/design-specs/2026-12-06-my-events.md`, decisions
+`docs/design-decisions/2026-12-06-my-events.md`): one list of every event the person is part of, in any role, each
+event once. Sections in order, each shown only when it has something: **Today** (every event on today, any role, with
+one big button for the day: "Check in volunteers", "See who's checked in" with a Coordinator's own jobs counted live
+for every shift under way, "See your day" for directors; "x of y checked in" with "Updated 1:35 PM" under it, reloading
+every minute and when the page comes back to the front, "Day 3 of 5", "◆ 8 shifts short of people right now"; another
+account's event says whose it is, "for Lakeview Band Boosters"; ones already over drop below with a thin border as "See
+who came", to the kind's own day screen), else **Coming up** (up to 3 events in the next 7 days,
+"See open shifts" or "Share sign-up link"), **Where you left off** (the draft you saved last, within 14 days),
+**Drafts** ("Step 2 of 3: Jobs and shifts", a ◆ line saying what's missing such as "No registration deadline yet", and
+one Next link, "Ready: Review and publish"; a copy still on last time's date shows only "Still has last time's date"), **Published** (a neutral sign-up or registration badge and the fill bar), **Helping with**, **Your
+groups** (directors; "Times not posted yet", kept until 10 days after each contest), and **Past events** (folded to
+start, its numbers load when it's opened; a quiet Duplicate link; past rows say "No bands registered", never "yet").
+Every number is counted in the database, so big accounts' totals stay right past 1,000 rows. Drafts, Published, Helping with,
+and Past fold with Hide and Show (remembered on this device; with one section, no folding) and show one line folded.
+Helpers and directors get "Run your own event" with "Not now" (folds for 30 days). A brand-new account sees the kinds
+of event to start instead of New event. Loading shows placeholder rows ("Still loading. The signal may be weak." with
+Try again after 8 seconds); offline says "Offline · numbers are from 1:35 PM" (announced to screen readers), links that need a connection turn to
+plain text, and check-in waits ("Check-in opens when you're back online").
+
+**Organizer header** (every dashboard page): one row at every width. Links in order of need, as the width allows: My
+events (always), Volunteer tracking (from 640 px), Organization page with "1 event to review" (from 768 px, Account Host and
+Co-hosts of every event), then My team, My volunteering, Account, and Sign out (from 1024 px, no ☰). Anything that
+doesn't fit is in ☰ (with Send feedback); a red dot on ☰ when the review count is inside it. The page you're on is
+underlined and marked for screen readers
 
 ## Add-ons and packages
 
@@ -210,6 +236,8 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
 
 Keep the last ten or so; older ones are in git history and `docs/design-decisions/`.
 
+- 2026-12-06 (PR pending): My events built-check fixes: counts made in the database (right past 1,000 rows; Past's numbers load when it's opened); "Updated 1:35 PM" under Today's numbers, reloading every minute and on return; copied drafts drop the step line; offline links turn to plain text and are announced; "See who came" goes to each kind's day screen; ◆ draft lines say what's missing; past rows drop "yet"; "1 event to review"; the plan notice's email on its own line; whose event it is on Today; Oxford comma in "Hosting for". Database update `20270216000000_my_events.sql` (now five lookups)
+- 2026-12-06 (PR pending): My events redesign, phone first: Today, Coming up, Where you left off, Drafts, Published, Helping with, Your groups, and Past events, each event once, empty sections hidden, Hide and Show folding remembered on the device; one big day button with live check-in counts (a Coordinator sees only the jobs they lead); a draft's step and one Next link; past events fold with a quiet Duplicate link; loading, offline ("Offline · numbers are from …", also on auto-refreshing pages), and didn't-load states. Organizer header on one row at every width with the Organization page link and its review count, a red dot on ☰, and the current page marked. Database update `20270216000000_my_events.sql`
 - 2026-12-02 (PR pending): Two pilot dates (owner decisions 2026-12-02). The website says "Free for schools, PTOs, and booster clubs through June 30, 2027" everywhere, with a line that other groups and Schedule Command on its own are free through January 1, 2027; from January 2 other groups are pointed to the packages, the meetings page and the pricing page switch their words, and after June 30, 2027 the after-pilot words take over. Free Teacher is always free (the conferences page's search title, the teacher's dashboard line, and the conference settings line no longer say "during the pilot"). Admin: inviting a host or changing a plan suggests the last free day for the package (Schedule Command January 1, 2027; Free Teacher none, and its invitation can leave the date blank; others June 30, 2027, with a hint who that's for); the pricing switch and preview name each period. Database update `20270213000000_pilot_dates.sql`: a new account's fallback plan follows its package. Existing accounts don't change
 - 2026-12-01 (PR pending, with the 2026-11-29 change): light check round 3. Two permission versions, saved as shown (an adult signing up anyone under 18, or a teen adding someone under 18: "I'm the parent or legal guardian of each volunteer under 18 in this sign-up, or I have their parent or guardian's permission to sign them up."; a teen with no one else under 18: "My parent or legal guardian has given me permission to sign up."). "Only my child or children": numbered steps ("1. Your details (parent or guardian)", "2. Your child", "3. Check and confirm"), "Sign up Riley" button, "Take a shift or bring something too" on the review, the email and done screen list each child's day, time, "Report to", and calendar links, "Change or cancel their shifts", reminder subject "Tomorrow: Riley's shift at …", folded into the parent's own reminder when both volunteer that day, and no "your child switched" heads-up for the parent's own change. "Who are you signing up?" is a radio group ("Up to 7 people in one sign-up.", "From your link: …"), and the child-only choice says why it isn't for someone who ticked "I'm under 18", outside the card. The quick confirm step adds "Signing up your child? Use the full sign-up form". Under-13 message names "Only my child or children". A teen adding someone under 18 gives their own email; walk-ups and imports aren't reached through the booker's link or reminders; a sign-up adds only its own new shifts to the device; refusals don't reveal shifts someone already on the list holds; a parent switching a child's shift sees the child's name in errors. "Save and add another person" leads on "Me and others"; progress counts only saved people ("Adding your first child · room for 6"); "Back to your details" until the review; shorter left-aligned fine print; "grayed"; "cell phone"; My volunteering puts "Switch to another time" before a quieter "Cancel this shift" and shows "For Riley E." in body color. Data privacy page and `docs/DATA-PRIVACY.md`: the two-version rule, a teen's added under-18 gives an email, the permission record's date and time, "kept even then" on event deletion, only the time in bold in deletion rows. Same database update `20270212000000_privacy_live_fixes.sql`
 - 2026-12-01 (PR pending, with the 2026-11-29 change): light check round 2. The volunteer sign-up asks "Who are you signing up?" first (Just me, Me and others, Only my child or children; one tap, remembered on going back; not for under-18s); "Only my child or children" skips the parent's shifts and carries a shared link's shift to the first child, the done screen says "Riley's signed up", and the email says "You signed up Riley for …". A parent who signed up a child with no email of their own sees, switches, and cancels that shift with their own link and device and gets the child's reminder ("For Riley E." on My volunteering). A returning teen who forgets "I'm under 18" is refused; two sign-ups with one email wait for each other. The permission box says the record is kept permanently; phone hints say "Only the people running this event see it. Helpers on the day see it only on event day."; the under-13 message says "Ask a parent or guardian to open this link and add you. They don't need a shift of their own. Shifts can fill up, so ask soon. Nothing was saved."; review links are 44 px ("Change shifts", "Change details"). Shared files, emergency emails, booker heads-ups, and the items list reach a teen's contact address. Data privacy page and `docs/DATA-PRIVACY.md`: a child's own optional email and phone listed, names "cut to the last initial" and ages "as entered", phone and email addresses seen by Coordinators on event day only, periods on full-sentence bullets. Same database update `20270212000000_privacy_live_fixes.sql`
