@@ -4,6 +4,7 @@ import Link from "next/link";
 import { createContext, use } from "react";
 import { brand } from "@/lib/brand";
 import { dayWords, kindWords, needWords, pickMoreWays, shiftWhen, shortDay, signupHref, siteOf, spotWords, type OrgHelp, type OrgListingEvent } from "@/lib/org-page";
+import { words } from "@/lib/kind-words";
 
 /** Full: every shift here is taken. Closed: sign-up here is closed. Open: anything else (the block sits below). */
 export type MoreMode = "open" | "full" | "closed";
@@ -92,7 +93,7 @@ function EventWay({ e, spots }: { e: OrgListingEvent; spots: Record<string, numb
       <div className="min-w-0 flex-1">
         <p className="font-semibold [overflow-wrap:anywhere]">
           {e.name}
-          <span className="font-normal">: {s ? s.job : e.kind === "volunteer" ? "Items to bring" : "Things to bring"}</span>
+          <span className="font-normal">: {s ? s.job : words(e.kind).BringList}</span>
         </p>
         <p className="text-sm text-muted">{s ? shiftWhen(s, e.timezone) : dayWords(e.starts_on)}</p>
         <p className="text-sm font-medium">{s ? spotWords(left ?? e.open_spots) : needWords(e)}</p>

@@ -27,8 +27,9 @@ export function Button({
         variant === "ghost" && "text-muted hover:text-foreground",
         // A destructive action that shouldn't compete with the main one.
         variant === "quiet-danger" && "text-danger underline-offset-4 hover:underline",
-        // A quiet way to do something, in the link color (a row's "Close sign-up").
-        variant === "link" && "px-0 font-medium text-brand underline-offset-4 hover:underline dark:text-foreground",
+        // A quiet way to do something, in the link color and underlined like the links beside it (a row's "Close sign-up").
+        variant === "link" &&
+          "px-0 !font-medium text-brand underline decoration-[color-mix(in_srgb,currentColor_35%,transparent)] underline-offset-4 hover:decoration-current dark:text-foreground",
         className,
       )}
       {...props}

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ADMIN_LOG_COLUMNS, describeAdminLog, requirePlatformAdmin, type AdminLogRow } from "@/lib/admin";
+import { ADMIN_LOG_COLUMNS, adminLogBy, describeAdminLog, requirePlatformAdmin, type AdminLogRow } from "@/lib/admin";
 import { ADMIN_TZ, ago, HEALTH_ORDER, STAGES } from "@/lib/admin-crm";
 import { eventTypeLabel } from "@/lib/event-types";
 import { tierNames } from "@/lib/package-names";
@@ -212,7 +212,7 @@ export default async function AdminHomePage() {
                   <p>{describeAdminLog(r, names)}</p>
                   <p className="text-xs text-muted">
                     {r.organization ? `${r.organization.name} · ` : ""}
-                    {r.admin?.full_name || r.admin?.email || "Unknown admin"} · {ago(r.created_at)}
+                    {adminLogBy(r)} · {ago(r.created_at)}
                   </p>
                 </li>
               ))}

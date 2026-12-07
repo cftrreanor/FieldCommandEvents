@@ -8,6 +8,7 @@ import { loadAccountHost } from "@/lib/plan";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, utcToZonedDate, utcToZonedTime } from "@/lib/time";
 import { StartOverButton } from "./start-over";
+import { words } from "@/lib/kind-words";
 
 export type CopyFacts = {
   check: CopyPublishCheck;
@@ -156,7 +157,7 @@ export async function CopiedNote({ facts: f, place = "event" }: { facts: CopyFac
   const regName = event.event_type === "group_event" ? "Registration" : "Band registration";
   // Volunteer events use the new words; other kinds keep main's (owner row 46).
   const cw = copyWords(event.event_type);
-  const emailsTab = event.event_type === "volunteer" ? "Emails and reminders" : "Email settings";
+  const emailsTab = words(event.event_type).emailsTab;
   const items: { href: string; link: string; where: string }[] = contest
     ? [
         { href: `${base}/bands`, link: "The fee in the information for directors", where: regName },

@@ -17,8 +17,14 @@ export type Part = "shifts" | "items";
 export type Needs = { shifts: boolean; items: boolean };
 type Fail = { ok: false; error: string };
 
-/** One person whose sign-ups a change cancels: their name, what they picked, and the sign-up ids (for the stale check). */
-export type DropPerson = { key: string; name: string; line: string; ids: string[] };
+/** Someone a change cancels who can't be emailed: the organizer tells them (re-check finding 1). */
+export type NoEmailPerson = { name: string; phone: string | null };
+
+/**
+ * One person whose sign-ups a change cancels: their name, what they picked, the sign-up ids (for the stale check), and,
+ * when nobody can be emailed for them, `noEmail` with their cell phone if there is one.
+ */
+export type DropPerson = { key: string; name: string; line: string; ids: string[]; noEmail: boolean; phone: string | null };
 
 /** What unchecking a part would hide or cancel, for its confirm. */
 export type DropInfo = {
@@ -36,11 +42,11 @@ export type DropInfo = {
   others: number;
   /** How many addresses get the email (a parent who signed up two children gets one). */
   emails: number;
-  /** People canceled who have no email anywhere, by name: the organizer tells them (row 45). */
-  noEmail: string[];
-  /** Shift sign-ups that stay: the shift has started or the person is checked in (row 44). */
+  /** People canceled who have no email anywhere, by name and cell phone: the organizer tells them (row 45, finding 1). */
+  noEmail: NoEmailPerson[];
+  /** People whose shift sign-ups stay: the shift has started or they're checked in (row 44). From the cancel's own rule. */
   kept: number;
-  /** The shifts those are on. */
+  /** The shifts those are on, from the same rule. */
   keptShifts: number;
 };
 
@@ -77,7 +83,7 @@ export async function needsDropInfo(eventId: string, part: Part): Promise<{ ok: 
   ]);
   // A failed read must not look like "nobody signed up" (which would show the plain confirm).
   if (itemsError || shiftsError || ruleError) return readFailed("Reading who signed up failed", itemsError ?? shiftsError ?? ruleError);
-  type Rule = { signup_id: string; volunteer_id: string; to_email: string | null; stays: boolean };
+  type Rule = { signup_id: string; volunteer_id: string; to_email: string | null; stays: boolean; phone: string | null; shift_id: string | null };
   const rules = new Map(((rule ?? []) as Rule[]).map((r) => [r.signup_id, r]));
   type ItemRow = { id: string; volunteer_id: string; created_at: string; station_items: { name: string; stations: { signup_kind: string } | null } | null; volunteers: Vol };
   type ShiftRow = {
@@ -90,8 +96,11 @@ export async function needsDropInfo(eventId: string, part: Part): Promise<{ ok: 
   };
   const itemRows = ((items ?? []) as unknown as ItemRow[]).filter((r) => r.station_items?.stations?.signup_kind === "items");
   const shiftRows = ((shifts ?? []) as unknown as ShiftRow[]).filter((r) => r.shifts?.stations?.signup_kind !== "items");
-  const kept = new Set([...rules.values()].filter((r) => r.stays).map((r) => r.signup_id));
-  const keptShifts = new Set(shiftRows.filter((r) => kept.has(r.id)).map((r) => r.shift_id)).size;
+  // What stays is counted from the cancel's own rule (volunteer_part_signups), so the confirm and the cancel agree.
+  const staying = [...rules.values()].filter((r) => r.stays);
+  const kept = new Set(staying.map((r) => r.signup_id));
+  const keptPeople = new Set(staying.map((r) => r.volunteer_id)).size;
+  const keptShifts = new Set(staying.map((r) => r.shift_id).filter(Boolean)).size;
   const all =
     part === "items"
       ? itemRows.map((r) => ({ id: r.id, v: r.volunteer_id, name: r.volunteers?.full_name, at: r.created_at, line: r.station_items?.name ?? "An item" }))
@@ -106,7 +115,8 @@ export async function needsDropInfo(eventId: string, part: Part): Promise<{ ok: 
   // One row per person, newest sign-up last (the page puts anyone new first).
   const by = new Map<string, DropPerson & { at: string }>();
   for (const l of lines) {
-    const p = by.get(l.v) ?? { key: l.v, name: l.name || "A volunteer", line: "", ids: [], at: l.at };
+    const rule = rules.get(l.id);
+    const p = by.get(l.v) ?? { key: l.v, name: l.name || "A volunteer", line: "", ids: [], at: l.at, noEmail: Boolean(rule && !rule.to_email), phone: rule?.phone ?? null };
     p.ids.push(l.id);
     p.line = p.line ? `${p.line}, ${l.line}` : l.line;
     if (l.at > p.at) p.at = l.at;
@@ -114,8 +124,12 @@ export async function needsDropInfo(eventId: string, part: Part): Promise<{ ok: 
   }
   const otherPeople = new Set((part === "items" ? shiftRows : itemRows).map((r) => r.volunteer_id)).size;
   const coords = new Map<string, { name: string; jobs: string[] }>();
+  // Only jobs that are showing: a job hidden before isn't named again (finding 8), as in the Coordinator's email.
+  const { data: showingRows, error: showingError } = part === "shifts" ? await supabase.from("stations").select("id").eq("event_id", eventId).eq("showing", true) : { data: [], error: null };
+  if (showingError) return readFailed("Reading which jobs are showing failed", showingError);
+  const showing = new Set((showingRows ?? []).map((r) => r.id as string));
   if (part === "shifts")
-    for (const j of jobs)
+    for (const j of jobs.filter((x) => showing.has(x.id)))
       for (const l of j.leads.filter((x) => x.state === "on")) {
         const c = coords.get(l.userId ?? l.name) ?? { name: l.name, jobs: [] };
         c.jobs.push(j.name);
@@ -129,12 +143,12 @@ export async function needsDropInfo(eventId: string, part: Part): Promise<{ ok: 
       shifts: jobs.reduce((n, j) => n + j.shifts, 0),
       items: lists.reduce((n, l) => n + l.things.length, 0),
       coordinators: [...coords.values()],
-      people: [...by.values()].map(({ key, name, line, ids }) => ({ key, name, line, ids })),
+      people: [...by.values()].map(({ key, name, line, ids, noEmail, phone }) => ({ key, name, line, ids, noEmail, phone })),
       signups: lines.length,
       others: otherPeople,
       emails: new Set(lines.map((l) => rules.get(l.id)?.to_email?.toLowerCase()).filter(Boolean)).size,
-      noEmail: [...new Set(lines.filter((l) => rules.has(l.id) && !rules.get(l.id)?.to_email).map((l) => l.v))].map((v) => by.get(v)?.name ?? "A volunteer"),
-      kept: kept.size,
+      noEmail: [...by.values()].filter((p) => p.noEmail).map((p) => ({ name: p.name, phone: p.phone })),
+      kept: keptPeople,
       keptShifts,
     },
   };
@@ -148,7 +162,7 @@ export async function setVolunteerNeeds(
   eventId: string,
   needs: Needs,
   seenIds: string[] = [],
-): Promise<{ ok: true; changed: boolean; people: number; signups: number; kept: number; noEmail: number } | (Fail & { stale?: true })> {
+): Promise<{ ok: true; changed: boolean; people: number; signups: number; kept: number; noEmail: NoEmailPerson[] } | (Fail & { stale?: true })> {
   await requireUser();
   if (!UUID.test(eventId)) return { ok: false, error: "Event not found." };
   const supabase = await createClient();
@@ -162,14 +176,14 @@ export async function setVolunteerNeeds(
     if (error.code === "FC409") return { ok: false, error: "The sign-up list changed. Check it before you continue", stale: true };
     return { ok: false, error: friendlyDbError(error) };
   }
-  const r = (data ?? {}) as { changed?: boolean; batch?: string | null; people?: number; signups?: number; kept?: number; no_email?: number };
+  const r = (data ?? {}) as { changed?: boolean; batch?: string | null; people?: number; signups?: number; kept?: number; no_email_people?: NoEmailPerson[] };
   // The emails go after the answer; whatever doesn't send now, the daily sweep sends.
   if (r.batch) {
     const batch = r.batch;
     after(() => sendSignupChangeEmails(batch).catch((e) => console.error("Sending sign-up change emails failed", e)));
   }
   revalidatePath(`/dashboard/events/${eventId}`, "layout");
-  return { ok: true, changed: Boolean(r.changed), people: r.people ?? 0, signups: r.signups ?? 0, kept: r.kept ?? 0, noEmail: r.no_email ?? 0 };
+  return { ok: true, changed: Boolean(r.changed), people: r.people ?? 0, signups: r.signups ?? 0, kept: r.kept ?? 0, noEmail: r.no_email_people ?? [] };
 }
 
 /** "Close item sign-up instead" and "Reopen item sign-up": everyone keeps their sign-up, nobody is emailed. */

@@ -5,8 +5,18 @@ import { DoneNote } from "@/components/setup-parts";
 import { SetupDrawer } from "@/components/setup-drawer";
 import { DANGER_FILLED, FILLED, OUTLINE } from "@/components/setup-parts";
 import { setNeedsNote, useNeedsNote } from "@/components/needs-store";
+import { formatPhone } from "@/lib/phone";
 import { plural } from "@/lib/volunteer-setup";
-import { needsDropInfo, setPartClosed, setVolunteerNeeds, type DropInfo, type DropPerson, type Needs, type Part } from "@/app/dashboard/volunteer-needs-actions";
+import {
+  needsDropInfo,
+  setPartClosed,
+  setVolunteerNeeds,
+  type DropInfo,
+  type DropPerson,
+  type Needs,
+  type NoEmailPerson,
+  type Part,
+} from "@/app/dashboard/volunteer-needs-actions";
 
 // "What do you need help with?" on a volunteer event's Details (spec 2026-12-07, owner rows 25, 26, 28, and 31). Two
 // checkboxes, nothing checked on a fresh event. A box changes only on a click, a tap, or Space, never on focus, so
@@ -54,7 +64,7 @@ export const NeedBoxes = forwardRef<HTMLInputElement, {
   const save = async (next: Needs, seen: string[] = []) => {
     if (!eventId) {
       onChange(next);
-      return { ok: true as const, changed: true, people: 0, signups: 0, kept: 0, noEmail: 0 };
+      return { ok: true as const, changed: true, people: 0, signups: 0, kept: 0, noEmail: [] as NoEmailPerson[] };
     }
     const r = await setVolunteerNeeds(eventId, next, seen).catch(() => ({ ok: false as const, error: "Couldn't save. Check your connection and try again." }));
     if (r.ok) onChange(next);
@@ -96,7 +106,7 @@ export const NeedBoxes = forwardRef<HTMLInputElement, {
         setBusy(false);
         if (again?.ok) {
           setListOpen(true);
-          setAsking({ part, info: again.info, fresh: new Set(again.info.people.map((p) => p.key)), stale: r.error });
+          setAsking({ part, info: again.info, fresh: new Set(again.info.people.map((p) => p.key)), stale: STALE });
         } else setError("The sign-up list changed, and the new list didn't load. Nothing was canceled. Try again");
         return;
       }
@@ -127,8 +137,8 @@ export const NeedBoxes = forwardRef<HTMLInputElement, {
           const seen = new Set(info.people.map((p) => p.key));
           const fresh = new Set(again.info.people.filter((p) => !seen.has(p.key) || p.ids.some((id) => !info.people.find((q) => q.key === p.key)?.ids.includes(id))).map((p) => p.key));
           setListOpen(true);
-          setAsking({ part, info: again.info, fresh, stale: "Someone just signed up. The list below is updated. Check it before you continue" });
-        } else setError("Someone just signed up, and the new list didn't load. Nothing was canceled. Try again");
+          setAsking({ part, info: again.info, fresh, stale: STALE });
+        } else setError("The sign-up list changed, and the new list didn't load. Nothing was canceled. Try again");
         return;
       }
       setWorking(false);
@@ -138,8 +148,15 @@ export const NeedBoxes = forwardRef<HTMLInputElement, {
     setWorking(false);
     setAsking(null);
     if (info.people.length) {
-      // Counted as the confirm counted: email addresses (a parent who signed up two children gets one).
-      const text = `${part === "items" ? "Item" : "Shift"} sign-ups canceled.${r.people ? ` We're emailing ${people(r.people)}` : ""}`.replace(/\.$/, "");
+      // From the database's answer: how many addresses it's emailing, and everyone it can't, by name and cell phone, so
+      // nobody has to remember them from a drawer that closed (re-check finding 1). It stays until dismissed.
+      const text = [
+        `${part === "items" ? "Item" : "Shift"} sign-ups canceled`,
+        r.people ? `We're emailing ${people(r.people)}` : "",
+        r.noEmail.length ? noEmailLine(r.noEmail) : "",
+      ]
+        .filter(Boolean)
+        .join(". ");
       if (onEmailed) onEmailed(text);
       else onNote?.({ text });
     } else {
@@ -271,7 +288,7 @@ function confirmFor(
               <li>They&apos;re hidden, not deleted</li>
               <li>They leave the steps and the sign-up page</li>
               {coordLine(false) && <li>{coordLine(false)}</li>}
-              {info.kept > 0 && <li>{keptLine(info.keptShifts)}</li>}
+              {info.kept > 0 && <li>{keptLine(info.keptShifts, info.kept)}</li>}
               <li>Check People to work jobs and shifts again to show them</li>
             </ul>
           ),
@@ -318,10 +335,11 @@ function confirmFor(
           {!items && coordLine(true) ? ` ${coordLine(true)}` : ""}
           {info.others ? (items ? ` The ${plural(info.others, "volunteer")} on shifts aren't emailed.` : ` The ${people(info.others)} bringing items aren't emailed.`) : ""}
         </p>
-        {!items && info.kept > 0 && <p className="mt-2">{keptLine(info.keptShifts)}</p>}
+        {!items && info.kept > 0 && <p className="mt-2">{keptLine(info.keptShifts, info.kept)}</p>}
         {none > 0 && (
           <p className="mt-2 font-medium">
-            {none === 1 ? "1 person has no email." : `${none} people have no email.`} You&apos;ll need to tell them yourself: {joinList(info.noEmail)}
+            {none === 1 ? "1 person has no email." : `${none} people have no email.`} You&apos;ll need to tell them yourself:{" "}
+            {joinList(info.noEmail.map(withPhone))}
           </p>
         )}
         <SeeList people={list} fresh={a.fresh} open={ui.listOpen} setOpen={ui.setListOpen} />
@@ -360,6 +378,7 @@ function SeeList({ people: list, fresh, open, setOpen }: { people: DropPerson[];
               {fresh.has(p.key) && <span className="mr-2 rounded bg-brand px-1.5 py-0.5 text-xs font-semibold text-brand-foreground">New</span>}
               <span className="font-semibold">{p.name}</span>
               <span className="text-muted"> · {p.line}</span>
+              {p.noEmail && <span className="block font-medium">{p.phone ? `No email · cell ${phoneWords(p.phone)}` : "No email or cell phone"}</span>}
             </li>
           ))}
         </ul>
@@ -368,9 +387,28 @@ function SeeList({ people: list, fresh, open, setOpen }: { people: DropPerson[];
   );
 }
 
-/** Row 44: sign-ups on shifts that have started, or of anyone checked in, aren't canceled. */
-function keptLine(shifts: number) {
-  return shifts === 1 ? "1 shift already happened and stays on the record" : `${shifts} shifts already happened and stay on the record`;
+/** The words when the list changed under the drawer (a sign-up, a check-in, or a shift starting): finding 9. */
+const STALE = "The sign-up list changed. The list below is updated. Check it before you continue";
+
+/**
+ * Row 44, re-check finding 2: sign-ups on shifts that have started, and of anyone checked in, aren't canceled. Both
+ * counts come from volunteer_part_signups, the cancel's own rule.
+ */
+function keptLine(shifts: number, kept: number) {
+  return `Shifts that have started, and anyone checked in, stay on the record: ${plural(shifts, "shift")}, ${people(kept)}. They aren't emailed`;
+}
+
+/** A cell phone as "512-555-0199", so it reads cleanly inside brackets after a name; never split across lines. */
+const phoneWords = (e164: string) => formatPhone(e164).replace(/^\((\d{3})\) /, "$1-").replaceAll("-", "\u2011");
+
+/** "Kai Rivers (512-555-0199)", or the name alone with no cell phone. */
+function withPhone(p: NoEmailPerson) {
+  return p.phone ? `${p.name} (${phoneWords(p.phone)})` : p.name;
+}
+
+/** "Kai Rivers (512-555-0199) and Lane Ortiz have no email, so tell them yourself" (re-check finding 1). */
+function noEmailLine(list: NoEmailPerson[]) {
+  return `${joinList(list.map(withPhone))} ${list.length === 1 ? "has" : "have"} no email, so tell them yourself`;
 }
 
 function joinList(xs: string[]) {

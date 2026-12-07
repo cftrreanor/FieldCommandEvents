@@ -2,6 +2,7 @@ import { groupWords, hasBooths, hasConferences, hasEnsembles, hasParents, hasRoo
 import { formatDate } from "@/lib/time";
 import { signupOpensClock, signupWhen } from "@/lib/volunteer-signup";
 import { NOBODY_EMAILED_SHOWN } from "@/lib/org-page-words";
+import { volWords } from "@/lib/kind-words";
 
 /**
  * The host's setup checklist for one event: what to do before publishing,
@@ -194,7 +195,7 @@ export function festivalRoomsToFix(f: Pick<SetupFacts, "roomTwoAtOnce">) {
 
 export function emptyJobsNote(empty: { name: string; items: boolean }[], vol = false) {
   // A volunteer event says "item to bring"; band contests and group events keep "thing to bring".
-  const thing = vol ? "an item to bring" : "a thing to bring";
+  const thing = volWords(vol).aBring;
   if (empty.length === 1) return `${empty[0].name} needs ${empty[0].items ? thing : "a shift"}`;
   return `${empty.length} jobs need a shift or ${thing}`;
 }

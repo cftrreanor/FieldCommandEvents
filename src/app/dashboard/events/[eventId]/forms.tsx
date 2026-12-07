@@ -20,6 +20,7 @@ import { CO_HOST_POWERS } from "@/lib/team-words";
 import { TimeField } from "@/components/time-field";
 import { NewDateNote, useNewDatePlace, useNewDatePlaces } from "@/components/new-date-note";
 import { blankOldDates } from "@/lib/old-dates";
+import { volWords } from "@/lib/kind-words";
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
@@ -708,7 +709,7 @@ function SignupKindPicker({
               className="mt-1 h-4 w-4 shrink-0 accent-[var(--brand)]"
             />
             <span>
-              <span className="block text-sm font-semibold">{job ? (k.value === "shifts" ? "Shifts" : vol ? "Items to bring" : "Things to bring") : k.label}</span>
+              <span className="block text-sm font-semibold">{job ? (k.value === "shifts" ? "Shifts" : volWords(vol).BringList) : k.label}</span>
               <span className="block text-sm text-muted">{k.hint}</span>
             </span>
           </label>
@@ -743,7 +744,7 @@ export function NewStationForm({
       onChange={setKind}
       job={job}
       vol={vol}
-      note={job ? `You can change this later, until you add shifts or ${vol ? "items" : "things"} to bring.` : "You can change this later, until you add time slots or items."}
+      note={job ? `You can change this later, until you add shifts or ${volWords(vol).bringMany}.` : "You can change this later, until you add time slots or items."}
     />
   );
   return (

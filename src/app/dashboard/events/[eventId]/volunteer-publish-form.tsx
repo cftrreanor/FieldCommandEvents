@@ -148,7 +148,7 @@ export function VolunteerPublishForm({
                   {
                     v: "day" as const,
                     t: "On a day you pick",
-                    s: itemsOnly ? "Until then, people can see the items but can't pick one" : "Until then, people can see the shifts but can't sign up",
+                    s: itemsOnly ? "Until then, volunteers can see the items but can't pick one" : "Until then, volunteers can see the shifts but can't sign up",
                   },
                 ].map((o) => (
                   <label

@@ -73,6 +73,7 @@ import { loadCopiedPeople } from "@/lib/duplicate-event";
 import { PublishOrgLine } from "@/components/org-page-switch";
 import { loadEventOrgPage } from "@/lib/org-page-summary";
 import { bringWords, copyStepLabel, copyWords, copyStepPath, listAnd as listWords, mapsAndDocuments, newDateBlocker, newDateStepLabel, places, plural as pluralWords } from "@/lib/duplicate-words";
+import { words as kindWords } from "@/lib/kind-words";
 
 export const metadata: Metadata = { title: "Event setup" };
 // Publishing a copy sends its Coordinators' invitations after it publishes, in small batches: room for a long list.
@@ -369,7 +370,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
       })),
     ...totals.liveItems
       .filter((i) => i.claimed_count < i.needed)
-      .map((i) => ({ id: i.id, label: `${stationName(i.station_id) ?? "Station"} · ${i.name}`, when: event.event_type === "volunteer" ? "Items to bring" : "Things to bring", sort: "~", filled: i.claimed_count, capacity: i.needed })),
+      .map((i) => ({ id: i.id, label: `${stationName(i.station_id) ?? "Station"} · ${i.name}`, when: kindWords(event.event_type).BringList, sort: "~", filled: i.claimed_count, capacity: i.needed })),
   ]
     .sort((a, b) => a.filled / a.capacity - b.filled / b.capacity || a.sort.localeCompare(b.sort))
     .slice(0, 3);
@@ -1171,7 +1172,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
               <ul className="mt-1">
                 {liveEmpty.map((j) => (
                   <li key={j.id}>
-                    {j.name} needs {j.items ? (event.event_type === "volunteer" ? "an item to bring" : "a thing to bring") : "a shift"}.{" "}
+                    {j.name} needs {j.items ? kindWords(event.event_type).aBring : "a shift"}.{" "}
                     <Link
                       href={`/dashboard/events/${eventId}/volunteering?station=${j.id}`}
                       className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4"

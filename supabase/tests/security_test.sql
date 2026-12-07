@@ -12545,8 +12545,13 @@ values (current_setting('dup.cp')::uuid, '000000dc-0000-0000-0000-000000000001',
 \ir ../migrations/20270220000000_volunteer_needs.sql
 \ir ../migrations/20270220000000_volunteer_needs.sql
 -- (And its fixes redefine the needs change: past shifts and check-ins stay. Run twice: safe to run again.)
+-- (Its re-check fixes return more columns from volunteer_part_signups, which an older version can't replace in place:
+-- dropped here so the older file runs as it did, then the re-check fixes run again, twice.)
+drop function if exists public.volunteer_part_signups(uuid, text);
 \ir ../migrations/20270221000000_volunteer_needs_fixes.sql
 \ir ../migrations/20270221000000_volunteer_needs_fixes.sql
+\ir ../migrations/20270223000000_volunteer_needs_recheck_fixes.sql
+\ir ../migrations/20270223000000_volunteer_needs_recheck_fixes.sql
 do $$
 declare sm jsonb := (select summary from public.event_copies where event_id = current_setting('dup.cp')::uuid);
 begin
@@ -16658,6 +16663,165 @@ do $$ declare r jsonb; c uuid; begin
          'needs: a copy never carries sign-ups';
 end $$;
 reset role;
+
+-- Re-check fixes (20270223000000; owner row 53). Made-up people only.
+--   Harvest Fair (…ae07), underway today: Face paint, glitter (a showing job, with its Coordinator vscoord) has an Early
+--   shift that started, a Late one, and a Later one; Ring toss (showing, same Coordinator); Old booth (hidden, same
+--   Coordinator). Riley worked Early and is on Late; Kai (cell, no email) and Lane (no email, no cell) are on Late; Sam
+--   checked in early for Later.
+set session_replication_role = replica;
+insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on, window_start, window_end,
+                           venue_address, volunteer_signup_open, uses_shifts, uses_items) values
+  ('af000000-0000-0000-0000-00000000ae07', 'af000000-0000-0000-0000-0000000000a1', 'Harvest Fair', 'vs-harvest-fair', 'published', 'volunteer',
+   'America/Chicago', current_date, current_date, now() - interval '3 hours', now() + interval '6 hours', '1 School Rd', true, true, true);
+insert into public.stations (id, event_id, name, signup_kind, sort_order, showing) values
+  ('af000000-0000-0000-0000-00000000ae77', 'af000000-0000-0000-0000-00000000ae07', 'Face paint, glitter', 'shifts', 1, true),
+  ('af000000-0000-0000-0000-00000000ae78', 'af000000-0000-0000-0000-00000000ae07', 'Ring toss', 'shifts', 2, true),
+  ('af000000-0000-0000-0000-00000000ae79', 'af000000-0000-0000-0000-00000000ae07', 'Old booth', 'shifts', 3, false),
+  ('af000000-0000-0000-0000-00000000ae7a', 'af000000-0000-0000-0000-00000000ae07', 'Snacks', 'items', 4, true);
+insert into public.shifts (id, station_id, event_id, title, starts_at, ends_at, max_capacity, registered_count) values
+  ('af000000-0000-0000-0000-00000000ae87', 'af000000-0000-0000-0000-00000000ae77', 'af000000-0000-0000-0000-00000000ae07', 'Early',
+   now() - interval '2 hours', now() - interval '1 hour', 4, 1),
+  ('af000000-0000-0000-0000-00000000ae88', 'af000000-0000-0000-0000-00000000ae77', 'af000000-0000-0000-0000-00000000ae07', 'Late',
+   now() + interval '2 hours', now() + interval '3 hours', 4, 3),
+  ('af000000-0000-0000-0000-00000000ae89', 'af000000-0000-0000-0000-00000000ae77', 'af000000-0000-0000-0000-00000000ae07', 'Later',
+   now() + interval '4 hours', now() + interval '5 hours', 4, 1);
+insert into public.station_items (id, station_id, event_id, name, needed, sort_order) values
+  ('af000000-0000-0000-0000-00000000ae97', 'af000000-0000-0000-0000-00000000ae7a', 'af000000-0000-0000-0000-00000000ae07', 'Apples', 2, 1);
+insert into public.station_leads (station_id, user_id, event_id) values
+  ('af000000-0000-0000-0000-00000000ae77', 'af000000-0000-0000-0000-000000000003', 'af000000-0000-0000-0000-00000000ae07'),
+  ('af000000-0000-0000-0000-00000000ae78', 'af000000-0000-0000-0000-000000000003', 'af000000-0000-0000-0000-00000000ae07'),
+  ('af000000-0000-0000-0000-00000000ae79', 'af000000-0000-0000-0000-000000000003', 'af000000-0000-0000-0000-00000000ae07');
+insert into public.volunteers (id, event_id, full_name, email, phone) values
+  ('af000000-0000-0000-0000-00000000aec5', 'af000000-0000-0000-0000-00000000ae07', 'Riley Shah', 'riley.shah@example.com', null),
+  ('af000000-0000-0000-0000-00000000aec6', 'af000000-0000-0000-0000-00000000ae07', 'Kai Rivers', null, '+15125550199'),
+  ('af000000-0000-0000-0000-00000000aec7', 'af000000-0000-0000-0000-00000000ae07', 'Lane Ortiz', null, null),
+  ('af000000-0000-0000-0000-00000000aec8', 'af000000-0000-0000-0000-00000000ae07', 'Sam Ito', 'sam.ito@example.com', null);
+insert into public.volunteer_assignments (id, shift_id, volunteer_id, checked_in_at) values
+  ('af000000-0000-0000-0000-00000000aed5', 'af000000-0000-0000-0000-00000000ae87', 'af000000-0000-0000-0000-00000000aec5', null),
+  ('af000000-0000-0000-0000-00000000aed6', 'af000000-0000-0000-0000-00000000ae88', 'af000000-0000-0000-0000-00000000aec5', null),
+  ('af000000-0000-0000-0000-00000000aed7', 'af000000-0000-0000-0000-00000000ae88', 'af000000-0000-0000-0000-00000000aec6', null),
+  ('af000000-0000-0000-0000-00000000aed8', 'af000000-0000-0000-0000-00000000ae88', 'af000000-0000-0000-0000-00000000aec7', null),
+  ('af000000-0000-0000-0000-00000000aed9', 'af000000-0000-0000-0000-00000000ae89', 'af000000-0000-0000-0000-00000000aec8', now());
+set session_replication_role = origin;
+
+-- Finding 6: the delete checks for itself. Here the read that decides who stays is made stale on purpose (it says
+-- nobody stays, as it would have a moment before Sam checked in and before Early started). The delete must still
+-- keep Sam and Riley's Early shift, so the list differs and nothing is canceled. Rolled back after.
+begin;
+create or replace function public.volunteer_part_signups(p_event uuid, p_part text)
+returns table (signup_id uuid, volunteer_id uuid, to_email text, greet text, for_name text, stays boolean,
+               full_name text, phone text, shift_id uuid)
+language sql stable security definer set search_path = public
+as $$
+  select va.id, va.volunteer_id, v.email::text, split_part(v.full_name, ' ', 1), null::text, false, v.full_name, v.phone, sh.id
+    from volunteer_assignments va
+    join shifts sh on sh.id = va.shift_id
+    join volunteers v on v.id = va.volunteer_id
+   where sh.event_id = p_event and p_part = 'shifts';
+$$;
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.set_volunteer_needs('af000000-0000-0000-0000-00000000ae07', false, true,
+      array['af000000-0000-0000-0000-00000000aed5', 'af000000-0000-0000-0000-00000000aed6', 'af000000-0000-0000-0000-00000000aed7',
+            'af000000-0000-0000-0000-00000000aed8', 'af000000-0000-0000-0000-00000000aed9']::uuid[]);
+  exception when sqlstate 'FC409' then ok := true;
+  end;
+  assert ok, 'recheck: a check-in or a start landing after the read makes the list differ, and nothing is canceled';
+  assert (select count(*) from public.volunteer_assignments where id in ('af000000-0000-0000-0000-00000000aed5', 'af000000-0000-0000-0000-00000000aed9')) = 2,
+    'recheck: the checked-in sign-up and the started shift are never deleted';
+end $$;
+reset role;
+rollback;
+
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ declare r jsonb; tz text := current_setting('timezone'); begin
+  -- Finding 2: "2 shifts, 2 people" stay, counted from the cancel's own rule.
+  assert (select count(distinct volunteer_id) from public.volunteer_part_signups('af000000-0000-0000-0000-00000000ae07', 'shifts') where stays) = 2
+     and (select count(distinct shift_id) from public.volunteer_part_signups('af000000-0000-0000-0000-00000000ae07', 'shifts') where stays) = 2,
+    'recheck: two people on two shifts stay';
+  assert (select phone from public.volunteer_part_signups('af000000-0000-0000-0000-00000000ae07', 'shifts') where full_name = 'Kai Rivers') = '+15125550199',
+    'recheck: the rule carries a cell phone';
+  r := public.set_volunteer_needs('af000000-0000-0000-0000-00000000ae07', false, true,
+    array['af000000-0000-0000-0000-00000000aed6', 'af000000-0000-0000-0000-00000000aed7', 'af000000-0000-0000-0000-00000000aed8']::uuid[]);
+  assert (r ->> 'signups')::int = 3 and (r ->> 'kept')::int = 2 and (r ->> 'kept_shifts')::int = 2 and (r ->> 'no_email')::int = 2,
+    'recheck: three canceled; two people on two shifts stay; two with no email';
+  -- Finding 1: everyone who can't be emailed, by name, with their cell phone if there is one.
+  assert r -> 'no_email_people' = '[{"name": "Kai Rivers", "phone": "+15125550199"}, {"name": "Lane Ortiz", "phone": null}]'::jsonb,
+    'recheck: the answer names Kai (with a cell phone) and Lane';
+  assert current_setting('timezone') = tz, 'recheck: the session''s time zone is left as it was';
+  perform set_config('needs.batch4', r ->> 'batch', false);
+end $$;
+reset role;
+do $$ begin
+  -- Finding 9: Riley still has Early on the record, so the email says "Some of your shifts".
+  assert (select some_kept from public.signup_change_emails where batch = current_setting('needs.batch4')::uuid and to_email = 'riley.shah@example.com'),
+    'recheck: Riley''s email knows some of their shifts stay';
+  -- Finding 14: the shift is said in the event's time zone, with its start, end, and abbreviation.
+  assert (select what_changed from public.signup_change_emails where batch = current_setting('needs.batch4')::uuid and to_email = 'riley.shah@example.com')
+         ~ '^Face paint, glitter, [A-Z][a-z]{2}, [A-Z][a-z]{2} [0-9]+, [0-9]+:[0-9]{2} [AP]M – [0-9]+:[0-9]{2} [AP]M C[DS]T$',
+    'recheck: the shift line says its times and CDT or CST';
+  assert (select what_changed from public.signup_change_emails where batch = current_setting('needs.batch4')::uuid and to_email = 'riley.shah@example.com')
+         like '%' || to_char((select starts_at from public.shifts where id = 'af000000-0000-0000-0000-00000000ae88') at time zone 'America/Chicago', 'FMHH12:MI AM') || ' – %',
+    'recheck: in Central Time';
+  assert not exists (select 1 from public.signup_change_emails where batch = current_setting('needs.batch4')::uuid and to_email = 'sam.ito@example.com'),
+    'recheck: Sam (checked in) isn''t emailed';
+  -- Findings 7 and 8: the Coordinator's email names the showing jobs only, one per line.
+  assert (select what_changed from public.signup_change_emails where batch = current_setting('needs.batch4')::uuid and kind = 'job_hidden')
+         = E'Face paint, glitter\nRing toss',
+    'recheck: the Coordinator email names showing jobs only, one per line, commas kept';
+  -- E1: the new column stays the sender's.
+  assert not has_column_privilege('authenticated', 'public.signup_change_emails', 'some_kept', 'select')
+     and not has_column_privilege('anon', 'public.signup_change_emails', 'some_kept', 'select'),
+    'recheck: nobody signed in reads some_kept';
+  assert to_regprocedure('public.claim_signup_change_emails(uuid, integer)') is null, 'recheck: the old claim is gone';
+end $$;
+
+-- Finding 4: the sweep loops pages, but never claims again an email it tried in the same run; after 3 tries an email
+-- is marked 'gave_up' and logged for the admin (a count, no addresses).
+update public.signup_change_emails set status = 'failed', tries = 1, claimed_at = now(), created_at = now() - interval '1 hour'
+ where batch = current_setting('needs.batch4')::uuid and to_email = 'riley.shah@example.com';
+set role service_role;
+set request.jwt.claims = '{"role":"service_role"}';
+do $$ declare n int; begin
+  select count(*) into n from public.claim_signup_change_emails(null, 500, now() - interval '1 minute') where to_email = 'riley.shah@example.com';
+  assert n = 0, 'recheck: an email tried in this run isn''t claimed again in the same run';
+  select count(*) into n from public.claim_signup_change_emails(null, 500, now() + interval '1 minute') where to_email = 'riley.shah@example.com';
+  assert n = 1, 'recheck: the next run claims it';
+end $$;
+reset role;
+update public.signup_change_emails set status = 'failed', tries = 3
+ where batch = current_setting('needs.batch4')::uuid and to_email = 'riley.shah@example.com';
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.give_up_signup_change_emails();
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'recheck: a host can''t mark emails as given up';
+end $$;
+reset role;
+set role service_role;
+set request.jwt.claims = '{"role":"service_role"}';
+do $$ declare n int; begin
+  select count(*) into n from public.claim_signup_change_emails(null, 500, null) where to_email = 'riley.shah@example.com';
+  assert n = 0, 'recheck: an email with 3 tries isn''t claimed again';
+  n := public.give_up_signup_change_emails();
+  assert n >= 1, 'recheck: it is marked as given up';
+end $$;
+reset role;
+do $$ begin
+  assert (select status from public.signup_change_emails where batch = current_setting('needs.batch4')::uuid and to_email = 'riley.shah@example.com') = 'gave_up',
+    'recheck: flagged, not dropped';
+  assert exists (select 1 from public.admin_log where action = 'signup_change_emails_gave_up' and organization_id = 'af000000-0000-0000-0000-0000000000a1'
+                   and details ->> 'name' = 'Harvest Fair' and (details ->> 'count')::int = 1 and position('@' in details::text) = 0),
+    'recheck: the admin activity log says which event, how many, and no address';
+end $$;
+delete from public.admin_log where action = 'signup_change_emails_gave_up';
 
 delete from public.events where organization_id in ('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-0000000000a2');
 delete from public.organization_members where organization_id in ('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-0000000000a2');

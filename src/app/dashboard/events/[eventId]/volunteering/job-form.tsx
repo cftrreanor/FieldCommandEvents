@@ -15,6 +15,7 @@ import type { JobLinks } from "./job-parts";
 import { flushPending, onRetry, pendingCounts, setPending, settled, usePendingCounts } from "@/components/pending-edits";
 import { useStepEdits } from "./station-steps";
 import { NextLabel } from "@/components/next-label";
+import { volWords } from "@/lib/kind-words";
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
@@ -225,7 +226,7 @@ export function JobForm({
             saved
               ? {
                   title: "Leave without adding it?",
-                  message: `You typed a shift or ${vol ? "an item" : "a thing"} to bring that isn't added yet.`,
+                  message: `You typed a shift or ${volWords(vol).aBring} that isn't added yet.`,
                   confirmLabel: "Leave anyway",
                   cancelLabel: "Stay here",
                 }
@@ -371,8 +372,8 @@ function JobBar({
   const button = "inline-flex min-h-11 items-center justify-center rounded-md px-4 text-sm font-semibold transition";
   const filled = `${button} bg-brand text-brand-foreground hover:bg-brand-hover`;
   const outline = `${button} border-[1.5px] border-brand bg-surface text-brand hover:bg-brand-soft`;
-  const thing = vol ? "item" : "thing";
-  const needs = items ? (vol ? "an item to bring" : "a thing to bring") : "a shift";
+  const thing = volWords(vol).thing;
+  const needs = items ? volWords(vol).aBring : "a shift";
   // The job's own form first, then the rest of the page's edits.
   const failedHere = save === "failed";
   const itemFailed = !failedHere && pending.failed > 0;

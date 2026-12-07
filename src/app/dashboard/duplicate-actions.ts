@@ -11,6 +11,7 @@ import { publishAndOpenBandRegistration } from "./band-actions";
 import { sendInvitation } from "@/lib/send-invitation";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { formatDate, utcToZonedDate } from "@/lib/time";
+import { words } from "@/lib/kind-words";
 
 // Duplicate event (owner decisions: docs/design-decisions/2026-11-20-duplicate-event.md). Every rule is in the
 // database (20270207000000_duplicate_event.sql): who may duplicate, what comes over, held invitations, and Delete
@@ -273,7 +274,7 @@ export async function publishCopy(eventId: string, send: string[], signup?: "now
     ok: true,
     message: `${head}.`,
     emailed,
-    notEmailed: [...notEmailed, ...left.map((p) => ({ invitationId: p.invitation_id, name: p.name, email: p.email, why: ev.event_type === "volunteer" ? "Not checked when publishing" : "Not ticked when publishing" }))],
+    notEmailed: [...notEmailed, ...left.map((p) => ({ invitationId: p.invitation_id, name: p.name, email: p.email, why: `${words(ev.event_type).NotTicked} when publishing` }))],
   };
 }
 

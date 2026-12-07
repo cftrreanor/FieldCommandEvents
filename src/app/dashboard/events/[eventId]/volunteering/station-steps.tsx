@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { useTabInView } from "@/components/use-tab-in-view";
 import { folderTab, folderTabNote, folderTabRow } from "@/components/folder-tabs";
+import { volWords } from "@/lib/kind-words";
 
 /** The two steps inside each sign-up. */
 export type StationStep = "details" | "shifts";
@@ -134,7 +135,7 @@ function status(t: StationTab, unsaved: boolean) {
   // A volunteer event's job: what it needs, or how full it is.
   if (t.job) {
     const stop = t.stop ? `Stop ${t.stop} · ` : "";
-    if (!t.capacity) return stop + (t.items ? (t.vol ? "Needs an item to bring" : "Needs a thing to bring") : "Needs a shift");
+    if (!t.capacity) return stop + (t.items ? `Needs ${volWords(t.vol).aBring}` : "Needs a shift");
     if (t.needsLead) return `${stop}Needs a Coordinator`;
     return `${stop}${t.filled} of ${t.capacity} ${t.items ? "covered" : "filled"}`;
   }

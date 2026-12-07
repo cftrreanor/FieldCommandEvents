@@ -60,6 +60,7 @@ import { OrgPageEventControl } from "@/components/org-page-switch";
 import { loadEventOrgPage } from "@/lib/org-page-summary";
 import { possessive } from "@/lib/org-page-words";
 import { pilotOver } from "@/lib/site-pricing";
+import { words as kindWords } from "@/lib/kind-words";
 
 export const metadata: Metadata = { title: "Event settings" };
 // Step 1 saves as people type; a moved last day waits 30 seconds to settle before the Account Host is emailed. Unchecking
@@ -334,7 +335,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
   const sections: SettingsSection[] = [
     { id: "details", label: "Event details", done: true, status: eventTypeLabel(event.event_type) },
     { id: "team", label: "Team setup", done: teamCount > 0, status: teamCount ? `${teamCount} ${teamCount === 1 ? "person" : "people"}` : "Optional" },
-    { id: "emails", label: event.event_type === "volunteer" ? "Emails and reminders" : "Email settings", done: Boolean(replyRow || notifySaved), status: replyRow || notifySaved ? "Saved" : "Default" },
+    { id: "emails", label: kindWords(event.event_type).emailsTab, done: Boolean(replyRow || notifySaved), status: replyRow || notifySaved ? "Saved" : "Default" },
     ...(conference ? [] : [{ id: "files", label: "Maps and documents", done: files.length > 0, status: files.length ? `${files.length} ${files.length === 1 ? "file" : "files"}` : "Optional" }]),
     { id: "more", label: "Publishing and more", done: event.status === "published", status: event.status === "published" ? "Live" : "Draft" },
   ];

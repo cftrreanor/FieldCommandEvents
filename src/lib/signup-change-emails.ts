@@ -17,27 +17,31 @@ type Row = {
   to_email: string;
   greet_name: string | null;
   what_changed: string | null;
+  /** A shifts email whose person still has a shift on the record (started, or checked in): "Some of your shifts". */
+  some_kept?: boolean | null;
 };
 
 /** The words of one email, by kind (built check, Content). Exported for the tests and the screenshots. */
-export function composeSignupChange(row: Pick<Row, "kind" | "greet_name" | "what_changed">, eventName: string, reply: string | null) {
+export function composeSignupChange(row: Pick<Row, "kind" | "greet_name" | "what_changed" | "some_kept">, eventName: string, reply: string | null) {
   const hi = row.greet_name ? [`Hi ${row.greet_name},`] : [];
   const what = (row.what_changed ?? "").trim();
   const ask = reply ? [`Questions? Reply to this email to reach ${reply}.`] : [];
   if (row.kind === "job_hidden") {
-    // R3-B11: one line on what changed for them. what_changed lists the jobs ("Relay races, Sack race").
-    // Stored as "Relay races, Sack race"; said with "and" (Oxford comma for three or more).
-    const several = what.includes(", ");
-    const jobs = what ? listAnd(what.split(", ")) : "the job you coordinate";
-    const heading = several ? "These jobs are hidden" : what ? `${jobs} is hidden` : "The job you coordinate is hidden";
+    // R3-B11: one line on what changed for them. what_changed lists the jobs that were showing, one per line (a job's
+    // own name can hold a comma: finding 7); said with "and" (Oxford comma for three or more). One job is "the Relay
+    // races job" (finding 11).
+    const names = what.split("\n").map((x) => x.trim()).filter(Boolean);
+    const several = names.length > 1;
+    const jobs = several ? listAnd(names) : names.length ? `the ${names[0]} job` : "the job you coordinate";
+    const heading = several ? "These jobs are hidden" : names.length ? `The ${names[0]} job is hidden` : "The job you coordinate is hidden";
     return {
-      subject: `${heading}: ${eventName}`,
+      subject: `${several ? "Your jobs are hidden" : "Your job is hidden"}: ${eventName}`,
       ...emailLayout({
         heading,
         paragraphs: [
           ...hi,
           `The organizer of ${eventName} stopped taking volunteers for shifts, so ${jobs} ${several ? "are" : "is"} off the sign-up page. The event is still on.`,
-          `You can still see ${jobs}, but you can't change ${several ? "them" : "it"}.`,
+          `You can still see ${several ? "them" : "it"}, but you can't change ${several ? "them" : "it"}.`,
           ...ask,
         ],
         footer: `You're receiving this because you're a Coordinator for ${eventName} on ${brand.name}.`,
@@ -45,16 +49,24 @@ export function composeSignupChange(row: Pick<Row, "kind" | "greet_name" | "what
     };
   }
   const items = row.kind === "items_hidden";
-  const heading = items ? `Your item sign-up for ${eventName} is canceled` : `Your shifts for ${eventName} are canceled`;
+  const some = !items && Boolean(row.some_kept);
+  const heading = items
+    ? `Your item sign-up for ${eventName} is canceled`
+    : some
+      ? `Some of your shifts for ${eventName} are canceled`
+      : `Your shifts for ${eventName} are canceled`;
   return {
     subject: heading,
     ...emailLayout({
       heading,
       paragraphs: [
         ...hi,
+        // "Closed" means sign-ups stay, so a cancel says "stopped taking" (finding 3, L5).
         items
-          ? "The organizer closed item sign-up, so you don't need to bring what you picked. The event is still on."
-          : "The organizer stopped taking volunteers for shifts. The event is still on.",
+          ? "The organizer stopped taking items, so you don't need to bring what you picked. The event is still on."
+          : some
+            ? "The organizer stopped taking volunteers for shifts, so you don't need to come for the shifts below. Your other shifts stay as they are. The event is still on."
+            : "The organizer stopped taking volunteers for shifts, so you don't need to come for your shifts. The event is still on.",
         ...ask,
       ],
       rows: [{ title: items ? "You don't need to bring" : "Canceled", detail: what || (items ? "Your items" : "Your shifts"), plain: true }],
@@ -65,23 +77,28 @@ export function composeSignupChange(row: Pick<Row, "kind" | "greet_name" | "what
 
 /**
  * Sends a switch's emails (a batch) in one go: it claims a page at a time until the batch is done, so nobody waits
- * for the daily sweep. With no batch, the sweep's single page: failed emails, ones that stopped partway, and ones
- * left waiting (claim_signup_change_emails decides which, and claims each once). Stops a little before the page's
- * time limit (Event settings allows 300 seconds); anything left goes back to waiting for the next sweep.
+ * for the daily sweep. With no batch, the daily sweep: failed emails, ones that stopped partway, and ones left waiting
+ * (claim_signup_change_emails decides which, and claims each once), page after page until none are left or its time is
+ * up, never an email it already tried in this run (finding 4). Then any email that has had its 3 tries is marked
+ * 'gave_up' and logged in the admin activity log (give_up_signup_change_emails), never dropped silently. Stops a
+ * little before the page's time limit (Event settings and the daily job allow 300 seconds); anything left goes back to
+ * waiting for the next sweep.
  */
 export async function sendSignupChangeEmails(batch: string | null, deadlineMs = 270_000) {
   const started = Date.now();
   const admin = createAdminClient();
   const names = new Map<string, string>();
   const replies = new Map<string, string | null>();
+  const runStarted = new Date(started).toISOString();
   let sent = 0;
   for (;;) {
-    const { data, error } = await admin.rpc("claim_signup_change_emails", { p_batch: batch, p_limit: batch ? 50 : 200 });
+    if (Date.now() - started > deadlineMs) break;
+    const { data, error } = await admin.rpc("claim_signup_change_emails", { p_batch: batch, p_limit: 50, p_before: batch ? null : runStarted });
     if (error) {
       console.error("Claiming sign-up change emails failed", error);
-      return sent;
+      break;
     }
-    if (!data?.length) return sent;
+    if (!data?.length) break;
     const rows = data as Row[];
     const missing = [...new Set(rows.map((r) => r.event_id))].filter((id) => !names.has(id));
     if (missing.length) {
@@ -90,7 +107,7 @@ export async function sendSignupChangeEmails(batch: string | null, deadlineMs = 
         // Without the event's name the email can't be written: back to waiting for the sweep.
         console.error("Reading event names for sign-up change emails failed", eventsError);
         await putBack(admin, rows.map((r) => r.id));
-        return sent;
+        break;
       }
       for (const e of events ?? []) names.set(e.id as string, e.name as string);
     }
@@ -98,7 +115,7 @@ export async function sendSignupChangeEmails(batch: string | null, deadlineMs = 
       if (Date.now() - started > deadlineMs) {
         // Not tried: back to waiting for the sweep.
         await putBack(admin, rows.slice(i).map((r) => r.id));
-        return sent;
+        return finish(admin, batch, sent);
       }
       let ok = false;
       let why: string | null = null;
@@ -119,9 +136,17 @@ export async function sendSignupChangeEmails(batch: string | null, deadlineMs = 
       if (ok) sent++;
       await pause(150);
     }
-    // The sweep takes one page a day; failed emails wait for tomorrow rather than being retried at once.
-    if (!batch) return sent;
   }
+  return finish(admin, batch, sent);
+}
+
+/** After the sweep: emails out of tries are flagged and logged for the admin (the batch leaves that to the sweep). */
+async function finish(admin: ReturnType<typeof createAdminClient>, batch: string | null, sent: number) {
+  if (batch) return sent;
+  const { data: gaveUp, error } = await admin.rpc("give_up_signup_change_emails");
+  if (error) console.error("Flagging sign-up change emails out of tries failed", error);
+  else if (gaveUp) console.error(`Sign-up change emails: ${gaveUp} out of tries, logged in the admin activity log`);
+  return sent;
 }
 
 async function putBack(admin: ReturnType<typeof createAdminClient>, ids: string[]) {

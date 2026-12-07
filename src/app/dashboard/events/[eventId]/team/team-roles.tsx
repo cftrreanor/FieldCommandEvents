@@ -26,6 +26,7 @@ import { leadWords } from "@/lib/event-types";
 import { CO_HOST_POWERS } from "@/lib/team-words";
 import { loadCopiedPeople } from "@/lib/duplicate-event";
 import { CopiedCoordinators } from "./copied-coordinators";
+import { words } from "@/lib/kind-words";
 
 type Person = { full_name: string; email: string; phone: string | null } | null;
 type StaffRow = { user_id: string; role: "volunteer_director" | "section_lead" | "co_host"; profiles: Person };
@@ -714,7 +715,7 @@ export async function TeamRoles({
                   <div className="mt-2 space-y-2">
                     {copiedWaiting.length > 0 && (
                       <p className="text-sm leading-6 text-muted">
-                        Copied from {copied.source ?? `the event you ${event.event_type === "volunteer" ? "copied" : "duplicated"}`}, for the same jobs. They can&apos;t help run it until they accept.
+                        Copied from {copied.source ?? `the event you ${words(event.event_type).copy.past}`}, for the same jobs. They can&apos;t help run it until they accept.
                       </p>
                     )}
                     <CopiedCoordinators eventId={eventId} eventName={event.name} people={copied.people} published={copied.published} leadTitle={lead.one} vol={event.event_type === "volunteer"} />

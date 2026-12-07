@@ -3,6 +3,9 @@
  * shifts and items to bring, for the jobs volunteers can see (hidden jobs
  * take no sign-ups, so they'd only add empty spots).
  */
+
+import { volWords } from "./kind-words.ts";
+
 export function volunteerTotals<
   S extends { station_id: string; registered_count: number; max_capacity: number },
   I extends { station_id: string; claimed_count: number; needed: number },
@@ -18,7 +21,7 @@ export function volunteerTotals<
   // (a volunteer event says "items"; band contests and group events keep "things").
   const parts = [
     liveShifts.length ? `${shiftFilled} of ${shiftCapacity} shift spots filled` : null,
-    liveItems.length ? `${itemFilled} of ${itemCapacity} ${vol ? "items" : "things"} to bring covered` : null,
+    liveItems.length ? `${itemFilled} of ${itemCapacity} ${volWords(vol).bringMany} covered` : null,
   ].filter(Boolean);
   return {
     /** "3 of 8 shift spots filled · 2 of 12 items to bring covered". */

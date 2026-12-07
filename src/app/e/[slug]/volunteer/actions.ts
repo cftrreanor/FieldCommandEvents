@@ -31,6 +31,7 @@ import {
 } from "@/lib/volunteer-emails";
 import { addToPass, forgetPass, readPass } from "@/lib/volunteer-pass";
 import { passContact } from "./remembered";
+import { volWords } from "@/lib/kind-words";
 
 /** One shift on the confirmation screen: the job, its day and time, where to report, and calendar links. */
 export type ConfirmedShift = { title: string; detail: string; reportTo: string | null; googleUrl: string; icsUrl: string };
@@ -63,7 +64,7 @@ const payloadSchema = z.object({
     name: z.string().trim().min(2, "Please enter your first and last name.").max(200),
     email: z.string().trim().toLowerCase().email("Please enter a valid email address."),
     // Optional when only items are picked (owner row 30); a shift still needs it (checked below).
-    phone: z.string().trim().max(40),
+    phone: z.string().trim().max(40, "Please enter a 10-digit cell phone number."),
     minor: z.boolean(),
     age: age.nullable(),
   }),
@@ -77,7 +78,7 @@ const payloadSchema = z.object({
         minor: z.boolean(),
         age: age.nullable(),
         email: z.string().trim().toLowerCase().email("Please check the email for everyone you're adding, or leave it blank.").or(z.literal("")),
-        phone: z.string().trim(),
+        phone: z.string().trim().max(40, "Please enter a 10-digit cell phone number."),
         shiftIds: z.array(uuid).min(1, "Pick at least one shift for everyone you're adding.").max(12, "Please pick 12 shifts or fewer."),
       }),
     )
@@ -158,7 +159,7 @@ export async function signUpVolunteer(eventId: string, _prev: SignupState, formD
     if (booker.minor) return { error: "Pick a shift for yourself first. Then you can add other people." };
   }
   const anyMinor = booker.minor || people.some((p) => p.minor);
-  if (anyMinor && !consent) return { error: `Please ${vol ? "check" : "tick"} the box to confirm permission for everyone under 18.` };
+  if (anyMinor && !consent) return { error: `Please ${volWords(vol).tick} the box to confirm permission for everyone under 18.` };
   if (!(await passesBotCheck(formData))) return { error: BOT_CHECK_FAILED };
 
   const result = await saveSignup(
@@ -503,7 +504,7 @@ const confirmSchema = z.object({
   adult: z.boolean(),
   name: z.string().trim().max(200),
   email: z.string().trim().toLowerCase().max(320),
-  phone: z.string().trim().max(40),
+  phone: z.string().trim().max(40, "Please enter a 10-digit cell phone number."),
 });
 
 const TOO_MANY = "That's a lot of sign-ups in a few minutes. Please wait a little, then try again.";

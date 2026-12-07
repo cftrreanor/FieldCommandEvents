@@ -10,6 +10,7 @@ import { toast } from "@/components/toaster";
 import { Button } from "@/components/ui";
 import { listAnd } from "@/lib/duplicate-words";
 import { formatDate } from "@/lib/time";
+import { words } from "@/lib/kind-words";
 
 export type PublishPerson = { id: string; name: string; email: string; jobs: string[]; expired: boolean };
 export type PublishBlocked = { name: string; jobs: string[]; why: string };
@@ -221,7 +222,7 @@ export function CopyPublish({
               <div className="mt-4 rounded-md border border-border bg-background px-3 py-2 text-sm leading-6">
                 <p>
                   {/* Other kinds keep main's "Copied: check it ·" (owner row 46). */}
-                  <span className="font-semibold">{kind === "volunteer" ? "Copied: check" : "Copied: check it"}</span>
+                  <span className="font-semibold">{words(kind).copiedCheck}</span>
                   {kind === "volunteer" ? " " : " · "}
                   {unopened.map((u, i) => (
                     <span key={u.label}>

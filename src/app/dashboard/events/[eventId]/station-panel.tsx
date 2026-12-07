@@ -20,6 +20,7 @@ import { BuildShifts, DeleteButton, ItemsEditor, ShiftForm, StationForm, type Le
 import { inviteCoordinator } from "../../team-actions";
 import { JobKindSwitch, type JobFacts } from "./volunteering/job-parts";
 import { JobForm } from "./volunteering/job-form";
+import { volWords } from "@/lib/kind-words";
 
 export type Shift = {
   id: string;
@@ -250,7 +251,7 @@ export function StationPanel({
             <section id="items" aria-labelledby="items-heading" className={`scroll-mt-6 border-t border-border ${job ? "pt-4" : "pt-6"}`}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h4 id="items-heading" className="text-base font-semibold">
-                  {job && !job.vol ? "Things to bring" : "Items to bring"}
+                  {volWords(!job || job.vol).BringList}
                 </h4>
                 <p className="text-sm text-muted">Sign-ups stop when an item is covered</p>
               </div>

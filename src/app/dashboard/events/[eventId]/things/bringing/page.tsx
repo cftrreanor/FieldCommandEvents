@@ -23,6 +23,8 @@ export default async function BringingPage({ params }: PageProps<"/dashboard/eve
     .eq("id", eventId)
     .maybeSingle();
   if (error || !event) missing();
+  // A volunteer events page only (finding 13): other kinds keep their own Things to bring and never open this one.
+  if (event.event_type !== "volunteer") redirect(`/dashboard/events/${eventId}/things`);
   const [{ lists }, { data: signups, error: signupsError }, { data: flags, error: flagsError }] = await Promise.all([
     loadVolunteerSetup(supabase, eventId),
     supabase.from("item_signups").select("item_id, created_at, volunteers(full_name)").eq("event_id", eventId).order("created_at"),

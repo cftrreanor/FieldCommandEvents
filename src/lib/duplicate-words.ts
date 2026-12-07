@@ -3,6 +3,7 @@
 // so the browser can use it too.
 
 import { formatDate, utcToZonedDate } from "@/lib/time";
+import { words } from "@/lib/kind-words";
 
 /** The kinds of event with jobs, the ones that can be duplicated. */
 export const DUPLICABLE = ["volunteer", "fair", "band_contest", "group_event"] as const;
@@ -189,7 +190,7 @@ export function newDateSpotLabel(s: NewDateSpot, kind: string | null = null) {
       case "shift":
         return `A ${job} shift${s.detail ? ` (${s.detail})` : ""}`;
       case "item":
-        return kind === "volunteer" ? "An item in Items to bring" : "An item in Things to bring";
+        return `An item in ${words(kind).BringList}`;
       default:
         return `${job}'s instructions`;
     }
@@ -255,19 +256,11 @@ export function comesOverParts(kind: string | null | undefined, c: DuplicateCoun
   ].filter(Boolean);
 }
 
-/**
- * "Copy" or "Duplicate" by kind of event: volunteer events say "Copy event" and "Copied" (owner, 2026-12-07); every
- * other kind keeps "Duplicate event" and "Duplicated" until it moves to the same steps (owner row 46, docs/ROADMAP.md).
- */
-export function copyWords(eventType: string | null | undefined) {
-  return eventType === "volunteer"
-    ? { title: "Copy event", Verb: "Copy", verb: "copy", Past: "Copied", past: "copied", ing: "Copying…", toCopy: "Event to copy" }
-    : { title: "Duplicate event", Verb: "Duplicate", verb: "duplicate", Past: "Duplicated", past: "duplicated", ing: "Duplicating…", toCopy: "Event to duplicate" };
-}
+/** "Copy" or "Duplicate" by kind of event (owner, 2026-12-07; owner row 46): from words(kind). */
+export const copyWords = (eventType: string | null | undefined) => words(eventType).copy;
 
-/** "Not checked" for volunteer events, "Not ticked" for the kinds still on main's words (owner row 46). */
-export const tickWord = (eventType: string | null | undefined) => (eventType === "volunteer" ? "check" : "tick");
+/** "check" for volunteer events, "tick" for the kinds still on main's words: from words(kind). */
+export const tickWord = (eventType: string | null | undefined) => words(eventType).tick;
 
-/** "item to bring" for volunteer events (owner row 21); other kinds keep main's "thing to bring" (owner row 46). */
-export const bringWords = (eventType: string | null | undefined): [string, string] =>
-  eventType === "volunteer" ? ["item to bring", "items to bring"] : ["thing to bring", "things to bring"];
+/** "item to bring" for volunteer events, "thing to bring" for other kinds: from words(kind). */
+export const bringWords = (eventType: string | null | undefined): [string, string] => [words(eventType).bringOne, words(eventType).bringMany];

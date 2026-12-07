@@ -21,6 +21,7 @@ import { formatDate, eachDate, isValidTimezone, utcToZonedDate, utcToZonedTime, 
 import { planShifts, toMinutes } from "@/lib/shift-plan";
 import { loadCalendarEntries, sendShiftUpdates } from "@/lib/volunteer-emails";
 import { tellAccountHostDatesMoved } from "@/lib/dates-moved";
+import { words } from "@/lib/kind-words";
 
 // Every action re-checks who is signed in; the database's Row Level Security
 // then decides what they're allowed to change.
@@ -50,8 +51,8 @@ function firstIssue(error: z.ZodError, eventType?: unknown) {
 
 function labelFor(field: string, eventType?: unknown) {
   // Volunteer events say "First day" and "Last day"; other kinds keep main's words (owner row 46).
-  if (eventType !== "volunteer" && field === "startsOn") return "Start date";
-  if (eventType !== "volunteer" && field === "endsOn") return "End date";
+  if (field === "startsOn") return words(typeof eventType === "string" ? eventType : null).startDate;
+  if (field === "endsOn") return words(typeof eventType === "string" ? eventType : null).endDate;
   const labels: Record<string, string> = {
     fullName: "Your name",
     orgName: "Organization name",
@@ -148,8 +149,8 @@ const eventSchema = z
     askChildNameField: z.string().optional(),
   })
   .refine((v) => hasConferences(v.eventType) || Boolean(v.venueAddress), { message: "Required", path: ["venueAddress"] })
-  .refine((v) => v.eventType !== "volunteer" || v.endsOn >= v.startsOn, { message: "The last day can't be before the first day", path: ["endsOn"] })
-  .refine((v) => v.eventType === "volunteer" || v.endsOn >= v.startsOn, { message: "End date can't be before the start date", path: ["endsOn"] })
+  .refine((v) => v.eventType !== "volunteer" || v.endsOn >= v.startsOn, { message: words("volunteer").endBeforeStart, path: ["endsOn"] })
+  .refine((v) => v.eventType === "volunteer" || v.endsOn >= v.startsOn, { message: words(null).endBeforeStart, path: ["endsOn"] })
   .refine((v) => v.endsOn > v.startsOn || v.endTime > v.startTime, {
     message: "End time must be after the start time",
     path: ["endTime"],
@@ -687,7 +688,7 @@ export async function deleteStation(eventId: string, stationId: string): Promise
   if (claimed) {
     // Volunteer events say "items"; other kinds keep main's "things" (owner row 46).
     const { data: kind } = await supabase.from("events").select("event_type").eq("id", eventId).maybeSingle();
-    return { error: `People have signed up to bring ${kind?.event_type === "volunteer" ? "items" : "things"} for it, so it can't be deleted.` };
+    return { error: `People have signed up to bring ${words(kind?.event_type).things} for it, so it can't be deleted.` };
   }
 
   const { error } = await supabase.from("stations").delete().eq("id", stationId);

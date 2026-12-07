@@ -3,6 +3,7 @@
  * docs/design-decisions/2026-12-06-my-events.md). Which section each event goes in, in what order, and the words a
  * folded section shows. Pure (no React, no database), so `npm test` covers it (my-events.test.ts).
  */
+import { words } from "./kind-words.ts";
 
 /** Coming up: events in the next 7 days, shown only when nothing is on today (decisions 13 and 17). */
 export const COMING_UP_DAYS = 7;
@@ -166,7 +167,7 @@ export function draftLines(step: DraftStepInfo | null, copy: CopyInfo | undefine
   const oldDate = Boolean(copy?.newDates);
   return {
     // Volunteer events say "Copied"; other kinds keep "Duplicated" (owner row 46).
-    from: copy ? `${eventType === "volunteer" ? "Copied" : "Duplicated"} from ${copy.from}` : null,
+    from: copy ? `${words(eventType).copy.Past} from ${copy.from}` : null,
     /** "◆ Still has last time's date": the one line that blocks publishing. */
     oldDate,
     // "of" is 0 while the number of steps isn't known yet (a volunteer draft with nothing checked: "Step 1: Details").

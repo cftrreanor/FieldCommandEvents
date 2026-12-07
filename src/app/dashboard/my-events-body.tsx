@@ -44,6 +44,7 @@ import { startHref } from "@/components/site-prices";
 import { pilotCta } from "@/lib/pilot";
 import { ConnectionStatus, FoldSection, OnlineLink, RunYourOwn, UpdatedLine } from "./my-events-client";
 import { Bar, Diamond, DirectorCard, EventRow, FirstEvent, LeftOff, PilotLine, TopGroup, linkRow, outlineButton, underline, type RowView } from "./my-events-ui";
+import { words } from "@/lib/kind-words";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -465,7 +466,7 @@ export async function MyEventsBody({
           </>
         )}
         {!usesJobs(e.event_type) || hasEnsembles(e.event_type) ? <p className={t?.shifts ? "text-muted" : "font-medium"}>{signupLine(e.event_type, n)}</p> : null}
-        {t && t.itemsLeft > 0 && <p className="text-muted">{t.itemsLeft} {e.event_type === "volunteer" ? "items" : "things"} to bring still needed</p>}
+        {t && t.itemsLeft > 0 && <p className="text-muted">{t.itemsLeft} {words(e.event_type).bringMany} still needed</p>}
         {spotHolder?.id === e.id && <p className="text-muted">Uses your one free conference spot through {formatDate(spotHolder.ends_on, { weekday: undefined, year: undefined })}</p>}
       </div>
     );
@@ -576,7 +577,7 @@ export async function MyEventsBody({
     const canCopy = adminOrgs.has(e.organization_id) && i.hosted;
     const action = !canCopy ? undefined : canDuplicateKind(e.event_type) ? (
       <Link href={duplicateHref(e.id, "events")} className={linkRow}>
-        <span className={underline}>{e.event_type === "volunteer" ? "Copy" : "Duplicate"}</span>
+        <span className={underline}>{words(e.event_type).copy.Verb}</span>
         <span className="sr-only"> {e.name}</span>
       </Link>
     ) : (

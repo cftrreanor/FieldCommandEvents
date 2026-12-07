@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ADMIN_LOG_COLUMNS, describeAdminLog, requirePlatformAdmin, type AdminLogRow } from "@/lib/admin";
+import { ADMIN_LOG_COLUMNS, adminLogBy, describeAdminLog, requirePlatformAdmin, type AdminLogRow } from "@/lib/admin";
 import { stamp } from "@/lib/admin-crm";
 import { tierNames } from "@/lib/package-names";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -21,7 +21,7 @@ export default async function AdminActivityPage() {
   const names = await tierNames();
   return (
     <div>
-      <PageHeader title="Activity" sub="Every change made from the admin dashboard (plans, packages, host invitations), newest first." />
+      <PageHeader title="Activity" sub="Every change made from the admin dashboard (plans, packages, host invitations), and emails the app gave up sending, newest first." />
       <Table>
         <thead>
           <tr>
@@ -45,7 +45,7 @@ export default async function AdminActivityPage() {
               </Td>
               <Td>{describeAdminLog(r, names)}</Td>
               <Td className="text-muted">{r.details.note ? `“${r.details.note}”` : ""}</Td>
-              <Td className="whitespace-nowrap text-muted">{r.admin?.full_name || r.admin?.email || "Unknown admin"}</Td>
+              <Td className="whitespace-nowrap text-muted">{adminLogBy(r)}</Td>
             </Tr>
           ))}
           {rows.length === 0 && <EmptyRow cols={5}>Nothing yet. Plan changes and host invitations show up here.</EmptyRow>}

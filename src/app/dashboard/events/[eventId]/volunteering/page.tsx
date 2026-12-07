@@ -49,6 +49,7 @@ import { LineIcon } from "@/components/line-icon";
 import { sponsorsEnabled } from "@/lib/sponsors-data";
 import { JobsStep, type StepJob } from "./jobs-step";
 import { toMinutes } from "@/lib/volunteer-setup";
+import { words } from "@/lib/kind-words";
 
 export async function generateMetadata({ params }: PageProps<"/dashboard/events/[eventId]/volunteering">): Promise<Metadata> {
   const { eventId } = await params;
@@ -221,7 +222,7 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
   const adding = !other && (tab === "new" || stations.length === 0);
   const current = adding || other ? null : (stations.find((s) => s.id === tab) ?? stations[0]);
   // A volunteer event says "items to bring"; band contests and group events keep main's "things to bring" (decision 46).
-  const thing = event.event_type === "volunteer" ? "item" : "thing";
+  const thing = words(event.event_type).thing;
   // Where this job's copied text still holds "[new date]" (its name, location, and instructions sit under More options).
   const placeWords: Record<string, string> = {
     "job-name": "its name",

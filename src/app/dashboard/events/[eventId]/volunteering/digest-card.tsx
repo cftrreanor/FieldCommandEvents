@@ -7,6 +7,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { Card } from "@/components/ui";
 import type { ActionState } from "@/lib/action-state";
 import type { DigestPrefs } from "@/lib/notify-kinds";
+import { volWords } from "@/lib/kind-words";
 
 /**
  * Volunteer Setup → Your daily volunteer summary: what your own summary
@@ -52,10 +53,10 @@ export function DigestCard({
           You don&apos;t get the daily summary of new sign-ups, changes, and cancellations for this event.{" "}
           {hostsLink ? (
             <a href={hostsLink} className="font-medium text-brand underline-offset-4 hover:underline">
-              Choose who gets it in {vol ? "Emails and reminders" : "Email settings"}
+              Choose who gets it in {volWords(vol).emailsTab}
             </a>
           ) : (
-            `Ask a host to add you in Event settings, under ${vol ? "Emails and reminders" : "Email settings"}.`
+            `Ask a host to add you in Event settings, under ${volWords(vol).emailsTab}.`
           )}
         </p>
       )}

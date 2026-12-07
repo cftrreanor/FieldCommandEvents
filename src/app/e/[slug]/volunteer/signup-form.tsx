@@ -24,6 +24,7 @@ import {
 import type { SignupPayload, SignupState } from "./actions";
 import { folderTab, folderTabNote, folderTabRow } from "@/components/folder-tabs";
 import { SignedUpContext } from "./more-ways-block";
+import { volWords } from "@/lib/kind-words";
 
 // How long details are kept: the same facts on the form and the confirm step (docs/DATA-PRIVACY.md).
 const PHONE_DAYS = 10;
@@ -549,8 +550,8 @@ export function SignupForm({
               : `Pick as many as ${p.name.trim() ? `${name} likes` : "they like"}, as long as the times don't overlap.`}
             {hasItems &&
               (childOnly
-                ? ` ${vol ? "Items" : "Things"} to bring are picked by adults: you can add one on the review step.`
-                : ` ${vol ? "Items" : "Things"} to bring go on your own list, not theirs.`)}
+                ? ` ${volWords(vol).BringList} are picked by adults: you can add one on the review step.`
+                : ` ${volWords(vol).BringList} go on your own list, not theirs.`)}
           </p>
         </div>
         {mine.length > 0 && (
@@ -784,7 +785,7 @@ export function SignupForm({
           ) : flags.size > 0 ? (
             <p className="text-center text-sm text-muted">Pick a new shift for anyone flagged above to confirm.</p>
           ) : anyMinor && !consent ? (
-            <p className="text-center text-sm text-muted">{vol ? "Check" : "Tick"} the box above to confirm.</p>
+            <p className="text-center text-sm text-muted">{volWords(vol).Tick} the box above to confirm.</p>
           ) : null}
           <p className="text-sm leading-6 text-muted">
             Contact details are shared only with the event team.
@@ -1042,8 +1043,8 @@ function BookerStep({
           {waiting
             ? hasItems
               ? hasShifts
-                ? vol ? "Shifts and items to bring" : "Shifts and things to bring"
-                : vol ? "Items to bring" : "Things to bring"
+                ? volWords(vol).ShiftsAndBring
+                : volWords(vol).BringList
               : "Shifts"
             : hasItems
               ? hasShifts
@@ -1162,7 +1163,7 @@ function BookerStep({
                           className="mt-2"
                         />
                       )}
-                      {it.coming.length > 0 && <p className="mt-1 text-sm text-muted">{vol ? "Bringing" : "Coming"}: {it.coming.join(", ")}</p>}
+                      {it.coming.length > 0 && <p className="mt-1 text-sm text-muted">{volWords(vol).Bringing}: {it.coming.join(", ")}</p>}
                     </li>
                   );
                 })}

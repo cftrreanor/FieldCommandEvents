@@ -27,6 +27,7 @@ import { formatDate } from "@/lib/time";
 import { VolunteerStepOne } from "../_components/volunteer-step-one";
 import { volunteerLimit } from "../_components/volunteer-limit";
 import { CopyEventLink } from "../_components/copy-event-link";
+import { words } from "@/lib/kind-words";
 
 export const metadata: Metadata = { title: "New event" };
 
@@ -82,7 +83,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
       <div className="space-y-2">
         <p>
           <strong>You&apos;re trying {typeWords(trial)}.</strong> Set it up and preview it as much as you like. While you&apos;re trying it,
-          emails go only to people on your {org.name} account. Publishing it, or inviting partners, volunteers, or families, needs a {trial === "volunteer" ? "package" : "plan"}
+          emails go only to people on your {org.name} account. Publishing it, or inviting partners, volunteers, or families, needs a {words(trial).plan}
           that includes {typeWords(trial)}.
         </p>
         {host && (
@@ -92,7 +93,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
         )}
         <p>
           <Link href="/dashboard/account" className="font-medium text-brand underline underline-offset-4">
-            {trial === "volunteer" ? "See your package" : "See your plan"}
+            See your {words(trial).plan}
           </Link>
         </p>
       </div>

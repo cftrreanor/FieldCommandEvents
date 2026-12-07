@@ -1,5 +1,6 @@
 import { setSignupKind } from "../../../actions";
 import { ActionButton } from "../forms";
+import { volWords } from "@/lib/kind-words";
 
 /** Ways on from a job's bar (always in reach on a phone): another job, a preview, and the next step. */
 export type JobLinks = {
@@ -45,7 +46,7 @@ export function JobKindSwitch({
 }) {
   const choices = [
     { value: "shifts", label: "Shifts", hint: "People sign up for a time" },
-    { value: "items", label: vol ? "Items to bring" : "Things to bring", hint: "People sign up to bring something" },
+    { value: "items", label: volWords(vol).BringList, hint: "People sign up to bring something" },
   ] as const;
   return (
     <div>

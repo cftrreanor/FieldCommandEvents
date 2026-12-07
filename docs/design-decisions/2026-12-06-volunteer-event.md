@@ -98,6 +98,7 @@ confirm.
 | 50 | The event page when every part in use is closed | Instead of "Sign up to bring an item", a quiet card "Item sign-up is closed" (or "Volunteer sign-up is closed") with "See the items to bring", like the sign-up page | Owner: "Approve all six" (2026-12-07) |
 | 51 | Where the emails send from (Engineer, severity 2) | From Event settings' own action, which now runs for up to 300 seconds and claims 50 at a time until the batch is done; the daily sweep picks up anything left | Owner: "Approve all six" (2026-12-07) |
 | 52 | Coordinator emails naming several jobs | "Relay races and Sack race" (with the Oxford comma for three or more), not the stored "Relay races, Sack race" | Owner: "Approve all six" (2026-12-07) |
+| 53 | Re-check findings (no-email names vanish after confirm, severity 3, and 13 smaller) | Fix all before pictures | Owner: "Fix all of it" (2026-12-07) |
 
 ### Decision 46: what the builder gated or undid
 

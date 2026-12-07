@@ -15,6 +15,7 @@ import { SetupFooter } from "./setup-steps";
 import { LineIcon } from "@/components/line-icon";
 import { DateField } from "@/components/date-field";
 import { TimeField } from "@/components/time-field";
+import { volWords, words } from "@/lib/kind-words";
 
 export type EventFormValues = {
   name?: string;
@@ -242,8 +243,8 @@ export function EventForm({
         <div id="description" className="scroll-mt-24 space-y-1.5">
           <input type="hidden" name="descriptionField" value="1" />
           <Field
-            label={eventType === "volunteer" ? "Description (optional)" : "Description"}
-            hint={eventType === "volunteer" ? "Shown on your event page, under the name" : "Optional. Shown on your public page."}
+            label={words(eventType).descriptionLabel}
+            hint={words(eventType).descriptionHint}
           >
             <Textarea name="description" maxLength={4000} rows={4} defaultValue={initial.description} />
           </Field>
@@ -319,7 +320,7 @@ function EventDates({
     <>
       {/* The checkbox sits right under the date, level with the end date's hint. */}
       <div className="flex flex-col gap-1.5">
-        <Field label={multi ? (vol ? "First day" : "Start date") : "Date"} hint={hint}>
+        <Field label={multi ? volWords(vol).startDate : "Date"} hint={hint}>
           <DateField
             name="startsOn"
             required
@@ -344,11 +345,11 @@ function EventDates({
             }}
             className="h-4 w-4 shrink-0 accent-[var(--brand)]"
           />
-          {vol ? "Runs more than one day" : "Lasts more than one day"}
+          {volWords(vol).multiDay}
         </label>
       </div>
       {multi ? (
-        <Field label={vol ? "Last day" : "End date"} hint={vol ? "Starts as the first day. Pick the last day." : "Starts as the start date. Pick the last day."}>
+        <Field label={volWords(vol).endDate} hint={volWords(vol).endHint}>
           <DateField
             name="endsOn"
             required
