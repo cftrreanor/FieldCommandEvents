@@ -331,6 +331,9 @@ screen's edge.
 - **Seen in:** band contest mock-ups (sticky bar covers content; sidebar clipped with no cue), band PR 1
   built (phone setup bar covers buttons), layout fixes 2026-11-09 (footer under the bar; panel heading
   scrolled away; fade covered the focused step).
+- **Again in:** keyboard fix quick check, 2026-12-07 ("Add 2 jobs" half under the pinned bar while pasting; half-cut
+  lines like "Not sure? We'll start you with the whole event" at the edges of scrolling drawers). With the keyboard up
+  there is less room, so a box's own button and help text scroll above the bar, and scroll edges fade.
 - **Again in:** "Sign-up opens" built, 2026-11-20 (a job's pinned bar wraps to about 12rem on a phone, taller than the
   7rem scroll padding, so a focused box stopped under it). **Sharper rule:** measure each pinned bar at 390 px; the
   scroll padding is at least its height (focus a box just under it with Tab and check).
