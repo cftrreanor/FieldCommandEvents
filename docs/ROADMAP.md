@@ -77,7 +77,8 @@ Last updated October 2026.
      be edited right then and there, in place, without deleting it and starting over.
    - **Later (owner VF5, 2026-12-08):** fix a Coordinator's mistyped email (sends to the right address, old link stops
      working), Undo after "Save and add another job", a preview of pasted job names, and duties on shift rows. Mock-ups
-     and panel findings: docs/design-reviews/2026-12-08-volunteer-fixes-mockups(.md).
+     and panel findings: docs/design-reviews/2026-12-08-volunteer-fixes-mockups(.md). Also later (owner P5, 2026-12-08):
+     Undo an import of volunteers from a spreadsheet (docs/design-reviews/2026-12-08-more-options-mockups.md, S5).
    - **Say when something is copied.** Every "Copy" and "Copy link" gives clear feedback that it worked, where the
      person is looking.
 
