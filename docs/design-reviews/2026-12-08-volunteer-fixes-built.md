@@ -21,3 +21,18 @@ Band contests unchanged (both main-vs-now pairs match). The rename functions, pe
 | B14 | `renameThingList` could rename a job by id and skip the job check; 80-character rename vs 120 when adding | Engineer | 1 |
 | B15 | Missing tests: deleted-item rename, older job editor path, two renames at once | Engineer | 1 |
 | B16 | 1440: the sign-up link shrinks to a few characters; long item names wrap beside Edit (mock-up put Edit under); step-bar marker differs; a blocked Next gives no sign it was tapped | Consultant | 1 |
+
+## Re-check after the fixes (commit a92c1884)
+
+Consultant and Engineer. Every fix works; consultant verdict: ready to ship. No severity 3 or 4. Fixed in a last pass:
+
+| # | Finding | Who | Sev |
+|---|---------|-----|-----|
+| R1 | Two quick Backs while a name saves each go back two entries | Engineer | 2 |
+| R2 | "Save the new name?" off screen: confirm it scrolls into view and takes focus | Consultant | 0–2 |
+| R3 | Cancel and Escape still work while saving, then the save lands anyway | Engineer | 1–2 |
+| R4 | Renaming something removed earlier says "no permission"; say it was removed | Engineer | 1 |
+| R5 | The race test's case 3 depends on timing | Engineer | 1 |
+| R6 | "The 1 signed up sees the new name"; "The volunteer who signed up…" | Consultant | 1 |
+| R7 | "Copy link" and "Copy sign-up link" side by side; one wording | Consultant | 1 |
+| R8 | A second Edit before the refresh can swallow a revert | Engineer | 0–1 |
