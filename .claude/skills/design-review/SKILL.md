@@ -53,11 +53,13 @@ rules, and check-in. To keep to the ask:
 
 1. **Scope in one line, up front.** Write what the owner asked for in one line at the top of the spec ("More options
    works on a phone"). Every question, finding, and fix is measured against it.
-2. **Later by default.** Anything outside that line goes to `docs/ROADMAP.md` unless the owner says "now". When asking
-   the owner, "Later" is the recommended answer, not "Now".
-3. **Out-of-scope findings go to the roadmap.** A panel finding outside the scope is fixed now only if it harms people
-   today (privacy, lost data, a broken promise on a live page). Everything else is listed in the report as "Later" and
-   added to the roadmap.
+2. **Rate when, not just how bad.** Every finding gets the priority rating in `docs/priority-rating.md` (Harm, Reach,
+   Mistakes, Blocking, each 1–3; 10–12 Now, 7–9 Next, 4–6 Later; Harm 3 never below Next). Score Reach from
+   `docs/feature-usage.md`. This replaces the 0–4 severity for deciding what's fixed before launch (owner trial,
+   2026-12-08).
+3. **Out-of-scope work becomes a GitHub issue.** Anything outside the scope, and any in-scope Later, becomes an issue
+   labeled `priority: now`, `priority: next`, or `priority: later`, with the scores and a link back. The owner picks
+   from that list.
 4. **Size the review to the change.** A small change to screens gets mock-ups, one check, and the owner's OK. The full
    sequence (mock-up panel, light check, built check, re-check) is for big or risky pieces (section 1).
 5. **Builders build what was approved.** Every difference from an approved mock-up is fixed or brought to the owner as
