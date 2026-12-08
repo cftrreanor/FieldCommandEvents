@@ -218,3 +218,12 @@ Mock-up panel (docs/design-reviews/2026-12-08-more-options-mockups.md):
 | P4 | Event day on Who's signed up (S6) | Who's signed up first on event day, with a Check in button on each row now (not left to the event-day piece) | Yes (owner, 2026-12-08) |
 | P5 | Undo an import (S5) | Later (roadmap); this piece checks age rules, lists skipped rows with a download, sends no emails before publishing, and reaches import after publishing | Yes (owner, 2026-12-08) |
 | P6 | Everything else the panel raised (S1, S3, S4, S5's rest, S10, S11, and the severity 2 and below) | Fix as the panel suggested, redraw, then a quick check by the consultant. UI's −/+ steppers not taken (NumberInput rule) | Yes (owner, 2026-12-08) |
+
+Round 3 questions (mock-ups 49–61, commit d6a4d1d4):
+
+| # | Question | Decision | Owner |
+|---|----------|----------|-------|
+| N7 | A teen 13–17 who signs up alone leaves no adult's number | Yes, as its own small piece after this one: ask for a parent or guardian's name and cell phone when someone under 18 signs up alone, deleted with their details 10 days after the event, with a privacy-wording check. Until then the row reads "Signed up on their own · no adult's number" | Yes (owner, 2026-12-08) |
+| N8 | Telling a teen whose spot is released after Adults only | Always email them, no checkbox | Yes (owner, 2026-12-08) |
+
+Correction: Claude told the owner a teen's details are deleted 30 days after the event; it's 10 days (PHONE_DAYS).

@@ -79,6 +79,7 @@ Last updated October 2026.
      working), Undo after "Save and add another job", a preview of pasted job names, and duties on shift rows. Mock-ups
      and panel findings: docs/design-reviews/2026-12-08-volunteer-fixes-mockups(.md). Also later (owner P5, 2026-12-08):
      Undo an import of volunteers from a spreadsheet (docs/design-reviews/2026-12-08-more-options-mockups.md, S5).
+   - **A parent or guardian for teens who sign up alone** (owner N7, 2026-12-08): when someone 13–17 signs up on their own, ask for a parent or guardian's name and cell phone, deleted with their details 10 days after the event; its own short design and privacy-wording check, after More options.
    - **Say when something is copied.** Every "Copy" and "Copy link" gives clear feedback that it worked, where the
      person is looking.
 
