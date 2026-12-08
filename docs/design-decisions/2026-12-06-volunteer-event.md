@@ -131,4 +131,10 @@ Spec: docs/design-specs/2026-12-08-volunteer-fixes.md.
 | VF1 | Renaming an item volunteers already signed up to bring: are they told? | Offer an unchecked "Email them the new name" | Never email. The new name just shows on their page and reminders |
 | VF2 | Fixing a Coordinator's mistyped email: the link sent to the wrong address | Stops working; a fresh invitation goes to the right address; no Edit after accepting | As recommended |
 | VF3 | After "Save and add another job": "✓ Saved …" with Open it and Undo (Undo until someone signs up) | As drawn | As drawn |
-| VF4 | The new "✓ Copied" copy button in other event kinds too? | Everywhere | Volunteer events only for now; log it for when the next event type or function gets its turn |
+| VF4 | The new "✓ Copied" copy button in other event kinds too? | Everywhere | Volunteer events only for now; log it for when the next event type or function gets its turn || VF5 | Scope after the mock-up panel: keep it simple? | Edit for item and job names, plus copy feedback; the extras wait | Simple: Edit for names, plus copy. Asked "Why can't we just have an 'edit' button that allows them to re-type the job or item name?" |
+| VF6 | The button's word | "Edit" | Edit |
+
+Dropped for now (to docs/ROADMAP.md): fixing a Coordinator's mistyped email, Undo after "Save and add another job",
+the pasted-names preview, and duties on shift rows and when adding shifts. The panel's severity 3 findings S1, S4, S5,
+and S7 were about these and go with them. S2 (copy for screen readers), S3 (a database rule for renaming an item), and
+S6 (one rule for an open box on every way out) stay, fixed as the panel suggested; the owner was told 2026-12-08.

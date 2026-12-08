@@ -75,6 +75,9 @@ Last updated October 2026.
 2. **Volunteer fixes** (owner, 2026-12-08), one PR:
    - **Fix a typo right where you made it.** While building a job or an item to bring, anything just typed or added can
      be edited right then and there, in place, without deleting it and starting over.
+   - **Later (owner VF5, 2026-12-08):** fix a Coordinator's mistyped email (sends to the right address, old link stops
+     working), Undo after "Save and add another job", a preview of pasted job names, and duties on shift rows. Mock-ups
+     and panel findings: docs/design-reviews/2026-12-08-volunteer-fixes-mockups(.md).
    - **Say when something is copied.** Every "Copy" and "Copy link" gives clear feedback that it worked, where the
      person is looking.
 
