@@ -5,8 +5,9 @@
    able to edit it right then and there."
 2. "When someone clicks 'copy' or 'copy link' give them feedback that something is copied."
 
-**Scope:** one release, volunteer events only. Other kinds of event look and work as they do now (see owner question
-Q4 for the one shared part). **Status:** mock-ups, before the panel. **Audit this answers:** every gap in the
+**Scope:** one release, volunteer events only. Other kinds of event look and work as they do now, the copy button
+included (owner VF4). **Status:** mock-ups, before the panel; the owner answered the questions on 2026-12-08 (VF1–VF4
+in docs/design-decisions/2026-12-06-volunteer-event.md; section 5). **Audit this answers:** every gap in the
 2026-12-08 audit (items 1–7 under "Gaps", and every copy button under "Copy buttons"). **Mock-ups:**
 `docs/design-reviews/2026-12-08-volunteer-fixes-mockups/` (list in section 6).
 
@@ -67,15 +68,10 @@ Add, case-insensitive, in the database (L4). **Empty:** "Add the item's name".
 
 **Someone already signed up to bring it (09, 10):** published event, Casarole (1 pan), 3 signed up.
 - The box opens the same way. Under it: "**3 volunteers signed up to bring it:** Maria Lopez, Ana Reyes, and Kim Tran"
-  (everyone named, L11), then a checkbox, **unchecked**: "Email them the new name".
-- With the box checked, Save reads **Save and email 3**.
-- After saving (10), a note stays at the top until dismissed: "✓ Renamed to Casserole (1 pan). Maria Lopez, Ana Reyes,
-  and Kim Tran see the new name on their sign-up and reminder. Nobody was emailed" (or "We emailed Maria Lopez, Ana
-  Reyes, and Kim Tran", naming anyone without an email to tell yourself, L11).
-- The email (if checked), subject "Maple Street Fall Festival: an item you're bringing has a new name"; body "You
-  signed up to bring Casserole (1 pan). It was listed as Casarole (1 pan). Nothing else changed." plus the usual
-  sign-up link and footer.
-- **Owner question Q1.**
+  (everyone named), then "They see the new name on their sign-up page and reminders. Nobody is emailed".
+- **A rename never emails anyone (owner VF1).** There is no email choice; Save is just **Save**.
+- After saving (10), a short note stays at the top until dismissed: "✓ Renamed to Casserole (1 pan). Nobody was
+  emailed" (two lines at 390 px, L37). The row says "✓ Renamed from Casarole (1 pan)".
 
 **The list's name** already renames in place ("Rename"); unchanged, and it now matches every other name.
 
@@ -110,7 +106,7 @@ didn't send. Your changes are kept" with **Send again**. The row says "Jordan El
 **The old link (20):** whoever has the email sent to the wrong address and opens it sees today's page, unchanged:
 "Invitation not found. This link isn't valid or was canceled. Ask the person who invited you for a new one."
 
-**Owner question Q2.**
+- **Owner VF2:** as drawn: the old link stops working at once, and there's no Edit once accepted.
 
 ### 2c. Jobs and shifts
 
@@ -167,7 +163,8 @@ that screen readers don't hear; "✓ Copied" that does nothing at all when copyi
 - The volunteer sign-up page's minor box ("A parent or guardian needs to sign you up") already works this way; it moves
   to the shared button and keeps its own follow-up line ("Send it to your parent or guardian").
 
-**Owner question Q4** (whether the shared button reaches other kinds).
+**Volunteer events only (owner VF4).** Other kinds of event keep today's copy behavior (toast, "Copied" for 2
+seconds, the "Copy this link" window). How to keep it that way is in build note B6.
 
 ## 3. Words (new or changed)
 
@@ -178,8 +175,8 @@ that screen readers don't hear; "✓ Copied" that does nothing at all when copyi
 | Item saved | ✓ Renamed from [old name] |
 | Item problems | Add the item's name · [Name] is already on this list · ▲ Couldn't save: the connection dropped. Your change is still here |
 | Bar while open | ◆ Item name not saved / Job name not saved / What they do not saved · Next saves it |
-| Item with sign-ups | 3 volunteers signed up to bring it: [names] · Email them the new name · Save and email 3 |
-| Item renamed note | ✓ Renamed to [new]. [Names] see the new name on their sign-up and reminder. Nobody was emailed |
+| Item with sign-ups | 3 volunteers signed up to bring it: [names] · They see the new name on their sign-up page and reminders. Nobody is emailed |
+| Item renamed note | ✓ Renamed to [new]. Nobody was emailed |
 | Coordinator, before saving | We'll email [Name] at [email] now |
 | Coordinator saved | ✓ [Name] coordinates [Job]. We emailed [email] · Edit |
 | Coordinator edit | Edit [Name] · Their name · Their email · A new email changes the invitation. The link we sent to [old] stops working · Save and send / Save · Nobody is emailed |
@@ -200,13 +197,12 @@ lines, "volunteers", "check", "item", "canceled".
 
 ## 4. Build notes (for the engineer; nothing built yet)
 
-- **B1 Rename an item:** a new `renameThing(eventId, thingId, name, email: boolean, requestId)` in
-  `volunteer-steps-actions.ts`, backed by a security-definer function that checks `can_manage_volunteers`, trims,
-  refuses empty and a same-list duplicate (case-insensitive), and keeps the item's id, count, note, and claims. With
-  `email`, it emails each person who signed up once (claim before sending, L11) and returns anyone without an address.
-  Cases in `supabase/tests/security_test.sql`: anon and a volunteer can't rename; a Coordinator of another job can't;
-  a duplicate name is refused; claims survive. Reminders and the volunteer's sign-up page must read the item's name
-  at send or view time (check; L8).
+- **B1 Rename an item:** a new `renameThing(eventId, thingId, name, requestId)` in `volunteer-steps-actions.ts`, backed
+  by a security-definer function that checks `can_manage_volunteers`, trims, refuses empty and a same-list duplicate
+  (case-insensitive), and keeps the item's id, count, note, and claims. It sends no email, ever (owner VF1). Cases in
+  `supabase/tests/security_test.sql`: anon and a volunteer can't rename; a Coordinator of another job can't; a
+  duplicate name is refused; claims survive. Reminders and the volunteer's sign-up page must read the item's name at
+  send or view time (check; L8), since the screen promises they show the new name.
 - **B2 Rename a job / what they do:** `saveJobText` already exists; split the call so each box saves only its own
   field (L3: one field at a time).
 - **B3 Fix a Coordinator:** reuse the idea of `fix_copy_invitation_email` for any not-yet-accepted Coordinator
@@ -216,40 +212,40 @@ lines, "volunteers", "check", "item", "canceled".
 - **B4 Undo a saved job:** delete the job and shifts only if no sign-up exists (database check, L4), with its own test
   (L4: "every path that gives something back runs the same check").
 - **B5 Shift duties in Add shifts:** pass `duties` into each `ShiftSpec`; show `s.duties` on the row.
-- **B6 Copy:** one `CopyButton` (in `src/components/copy-link.tsx`): words, the 5 seconds, the live line, the inline
-  fallback. `CopyLink`, `CopyLinkButton`, `PublishedCard`'s button, and the sign-up page's minor box use it on volunteer
-  events. Gating for other kinds waits on Q4. The accepted-Coordinator line needs the person's name from their profile
-  and neutral words ("their name and email come from their own account") unless we know otherwise.
+- **B6 Copy, volunteer events only (owner VF4):** a **new** component, `VolunteerCopyButton` (its own file,
+  `src/components/volunteer-copy-button.tsx`): "✓ Copied" for 5 seconds at a kept width, the polite live line naming
+  what was copied, and the inline blocked fallback (no window, no toast). **Don't change `CopyLink`
+  (`src/components/copy-link.tsx`), `CopyLinkButton` (`[eventId]/forms.tsx`), `CopyInviteLink`, `copyDialog`, or the
+  toaster:** every other kind keeps them as they are. Volunteer pages switch to the new component at the call site,
+  checking the event's kind where a page is shared between kinds.
+  - **In scope (volunteer events):** Links to share on the event page, only when the event is a volunteer event
+    (`[eventId]/page.tsx:2139`; band contests' "Get the word out" at 2006 stays `CopyLink`); "Copy sign-up link" right
+    after publishing (`PublishedCard`, `volunteer-publish-parts.tsx`); the older Volunteering page's Sign-up link
+    (`volunteering/page.tsx:499`); copied Coordinators' Copy link on a volunteer event's Team page
+    (`team/copied-coordinators.tsx:211`); the public sign-up page's "A parent or guardian needs to sign you up" box
+    (`e/[slug]/volunteer/signup-form.tsx`, keeping its own follow-up line).
+  - **Out of scope (unchanged):** My team's invitation links (`team/view.tsx`), Event Team invitations
+    (`team/team-roles.tsx`), and the copy buttons of band contests, festivals, booths, conferences, parents' pages,
+    sponsors, door links, and the organization page.
+  - A test checks that a band contest's Copy link still shows the toast and a volunteer event's shows "✓ Copied".
+- **B6b Accepted Coordinator line:** needs the person's name from their profile and neutral words ("their name and
+  email come from their own account") unless we know otherwise.
 - **B7 Open edits:** each open box registers with `track()` / `setPending` like notes do, so the bar, the step bar, Next,
   and leaving all know (L3).
 
-## 5. Owner questions (with my recommendation)
+## 5. Owner questions: answered 2026-12-08
 
-**Q1. Renaming an item someone already signed up to bring: are they told?**
-Recommend: allow the rename, show who signed up right under the box, and **don't email by default**, with an
-unchecked "Email them the new name" for when the change is more than a typo. Their sign-up page and reminders show the
-new name either way. Why: most renames are typo fixes, and an email about "Casarole" becoming "Casserole" is noise;
-a real change ("Casserole" to "Salad") is rare and the checkbox covers it.
+Logged as VF1–VF4 in docs/design-decisions/2026-12-06-volunteer-event.md.
 
-**Q2. A Coordinator emailed at the wrong address: what happens to the wrong link?**
-Recommend: fixing the address sends a fresh invitation to the right one and **stops the old link at once** (it then
-shows "Invitation not found"). That's how copied Coordinators already work. Why: the wrong inbox may belong to someone
-real; a working link there would let a stranger join the event team.
-
-**Q3. "Save and add another job": a way back to the one just saved.**
-Recommend: the "✓ Saved" note at the top of the next "Add a job" screen, with **Open it** and **Undo**, as drawn (29).
-Undo works until someone signs up. The alternative, reopening "Check and save" for the saved job, would mean a second
-way to edit shifts that already exist.
-
-**Q4. The shared copy button: other kinds of events too?**
-Recommend: **yes, everywhere `CopyLink` and `CopyLinkButton` are used** (band contests, festivals, meetings, My team,
-the organization page). It changes no layout or words besides the button's own "✓ Copied" for 5 seconds, it fixes
-screen-reader and blocked-copy failures that are bugs, not design, and two behaviors for one button would break L5.
-If you'd rather keep other kinds exactly as they are, we gate it to volunteer events now and switch the rest on in
-their redesigns.
-
-**Q5 (small). Item rows get a third link ("Rename").** Recommend yes, as drawn: it's where people look right after
-adding, and "Rename" already means this on the list heading. The other way, tapping the name itself, can't be seen.
+- **VF1 (Q1). Renaming an item someone signed up to bring:** it never emails them. The box names who signed up and says
+  the new name shows on their sign-up page and reminders; the note afterward is short. (I'd recommended an unchecked
+  email choice; it's gone from 09 and 10.)
+- **VF2 (Q2). A Coordinator emailed at the wrong address:** as recommended. The fix sends to the right address and the
+  old link stops working at once; no Edit once they've accepted.
+- **VF3 (Q3). A way back after Save and add another job:** as drawn (Open it and Undo in the drawer).
+- **VF4 (Q4). The new copy button:** volunteer events only for now, as a new component (B6); other kinds keep today's
+  behavior.
+- **Q5. "Rename" as a third link on item rows:** kept as drawn; the panel weighs in.
 
 ## 6. Mock-ups
 
@@ -267,8 +263,8 @@ full length with the pinned bar at their foot. Made-up people and a made-up even
 | 06 | 06-items-renamed (+dark) | Saved: new name, "✓ Renamed from Brownes (1 pan)" |
 | 07 | 07-items-rename-failed (+dark) | Couldn't save: red box, Try again, bar says it |
 | 08 | 08-items-rename-already-listed | "Casserole (1 pan) is already on this list" |
-| 09 | 09-items-signed-up-rename (+dark, 1440) | Published, 3 signed up: names shown, unchecked "Email them the new name" |
-| 10 | 10-items-signed-up-renamed | The note after: who sees the new name, nobody emailed |
+| 09 | 09-items-signed-up-rename (+dark, 1440) | Published, 3 signed up: names shown; they see the new name; nobody is emailed |
+| 10 | 10-items-signed-up-renamed | The short note after: "Renamed to Casserole (1 pan). Nobody was emailed" |
 | 11 | 11-coord-saved-before | Today's note: no address |
 | 12 | 12-coord-saved-after (+dark, 1440) | Note shows the address, with Edit |
 | 13 | 13-coord-drawer-before | Today's drawer: Remove only |
@@ -320,8 +316,8 @@ Checked on every screen above, light and dark, 390 and 1440.
   send time (B1). "Comes from her own account" depends on the profile (B6).
 - **L9 pass:** amber only for "not saved"; waiting on email is neutral.
 - **L10 pass:** Undo refused says why and offers Open it; the old link's page names what to do.
-- **L11 pass:** the item email lists everyone before sending and is off by default; the Coordinator fix names the
-  address before sending and says the old link stops.
+- **L11 pass:** a rename sends nothing and says so; the Coordinator fix names the address before sending and says the
+  old link stops.
 - **L12 pass:** every link and button is 44 px; status in words (✓, ▲, ◆ plus words).
 - **L13 pass:** while a box is open its Save is the one filled button and Next is an outline; Remove stays apart.
 - **L14 pass:** no emoji (✓ ▲ ◆ are the app's existing text marks).
@@ -333,8 +329,7 @@ Checked on every screen above, light and dark, 390 and 1440.
 - **L29 pass, with one watch:** a failed save shows in the box and in the bar, as L3 requires; the bar has no second
   Try again.
 - **L33 pass:** "Saving…" is aria-disabled, focusable; no reasons hidden inside controls.
-- **L37 pass:** act-on lines are at most two lines at 390 px, except the item-renamed note (three lines at 390, read
-  once and dismissible). Panel to weigh shortening it to "✓ Renamed to Casserole (1 pan). Nobody was emailed".
+- **L37 pass:** act-on lines are at most two lines at 390 px (the item-renamed note is now two).
 - **L38 pass:** totals say "spots".
 - **L16, L19, L20, L28, L31, L32, L34, L35, L36, L39:** not touched by this change.
 - **Not checked yet:** `npm run lint` (no app code changed; the mock-up route is not committed).
