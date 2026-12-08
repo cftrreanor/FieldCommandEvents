@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { roomWords, canAddNow, endedShortLine, freesWords, leaveBackWords, toGo, undoWords, endedLicenseWords, endedStaffWords, noWayBackWords, overCountWords, overLicensesLine, staffClosedWords } from "./team-words.ts";
+import { eventAccess, roomWords, canAddNow, endedShortLine, freesWords, leaveBackWords, toGo, undoWords, endedLicenseWords, endedStaffWords, noWayBackWords, overCountWords, overLicensesLine, staffClosedWords } from "./team-words.ts";
 
 // The same words as team_add_reason in supabase/migrations/20270215000000_free_limits.sql (and its security tests).
 test("ended package, team over Free's licenses, with invitations", () => {
@@ -105,4 +105,27 @@ test("undo and leave words", () => {
   assert.equal(leaveBackWords({ canComeBack: false, staffIncluded: false, role: "Coordinator", accountHost: "Dana Whitfield" }).text, "Your account is on the Free package, which doesn't include Coordinators, so you can't be invited back.");
   assert.equal(leaveBackWords({ canComeBack: false, staffIncluded: true, role: "Volunteer Lead", accountHost: "Dana Whitfield" }).text, "There's been a change to the account, so you can't be invited back right now. Ask Dana Whitfield if you have questions.");
   assert.equal(leaveBackWords({ canComeBack: true, staffIncluded: true, role: "Coordinator", accountHost: "Dana Whitfield" }).text, "To come back, ask Dana Whitfield to invite you again");
+});
+
+// The 10-day line (re-check R4, E6): day 10 after the event is still open, day 11 is closed, by the calendar day where
+// the event is held. The same instant is a different day far east (UTC+14) and far west (UTC-11); the database's
+// matching cases are in supabase/tests/security_test.sql ("The 10-day line").
+test("eventAccess: day 10 open, day 11 closed, far east (Pacific/Kiritimati)", () => {
+  const now = "2026-12-20T10:00:00Z"; // Dec 21, 00:00 in Kiritimati
+  assert.deepEqual(eventAccess("2026-12-11", "Pacific/Kiritimati", now), { ended: true, accessUntil: "2026-12-21", accessOpen: true });
+  assert.deepEqual(eventAccess("2026-12-10", "Pacific/Kiritimati", now), { ended: true, accessUntil: "2026-12-20", accessOpen: false });
+});
+
+test("eventAccess: day 10 open, day 11 closed, far west (Pacific/Pago_Pago)", () => {
+  const now = "2026-12-20T10:00:00Z"; // Dec 19, 23:00 in Pago Pago
+  assert.deepEqual(eventAccess("2026-12-09", "Pacific/Pago_Pago", now), { ended: true, accessUntil: "2026-12-19", accessOpen: true });
+  assert.deepEqual(eventAccess("2026-12-08", "Pacific/Pago_Pago", now), { ended: true, accessUntil: "2026-12-18", accessOpen: false });
+});
+
+test("eventAccess: the same event, the same moment, open far west and closed far east", () => {
+  const now = "2026-12-20T10:00:00Z";
+  assert.equal(eventAccess("2026-12-10", "Pacific/Pago_Pago", now).accessOpen, true);
+  assert.equal(eventAccess("2026-12-10", "Pacific/Kiritimati", now).accessOpen, false);
+  assert.equal(eventAccess("2026-12-19", "Pacific/Pago_Pago", now).ended, false);
+  assert.equal(eventAccess("2026-12-19", "Pacific/Kiritimati", now).ended, true);
 });

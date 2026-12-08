@@ -18001,6 +18001,154 @@ do $$ begin
          'remove after the event: Undo gives back the job';
 end $$;
 
+-- Undo of a co-host (re-check R1, 2026-12-08; E11): undo_team_removals is redefined from its newest version
+-- (20270214000000_tmea_campaign.sql), so a co-host of one event comes back to that event only, a co-host of every
+-- event comes back to the account, and an invitation for one event isn't taken for an account-wide one (or the reverse).
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('b7240000-0000-0000-0000-000000000041', 'mtella@example.com', '{"full_name":"Ella Eventco"}'),
+  ('b7240000-0000-0000-0000-000000000042', 'mtezra@example.com', '{"full_name":"Ezra Everyco"}');
+insert into public.events (id, organization_id, name, slug, status, event_type, starts_on, ends_on, window_start, window_end, venue_address, timezone) values
+  ('b7240000-0000-0000-0000-0000000000e7', 'b7240000-0000-0000-0000-0000000000a1', 'MT Spring Gala', 'mt-spring-gala', 'draft', 'volunteer',
+   current_date + 30, current_date + 30, now() + interval '30 days', now() + interval '30 days 5 hours', '5 School Rd', 'America/Chicago'),
+  ('b7240000-0000-0000-0000-0000000000e8', 'b7240000-0000-0000-0000-0000000000a1', 'MT Fun Run', 'mt-fun-run', 'draft', 'volunteer',
+   current_date + 40, current_date + 40, now() + interval '40 days', now() + interval '40 days 5 hours', '6 School Rd', 'America/Chicago');
+insert into public.event_staff (event_id, user_id, role) values
+  ('b7240000-0000-0000-0000-0000000000e7', 'b7240000-0000-0000-0000-000000000041', 'co_host');
+insert into public.organization_members (organization_id, user_id, role) values
+  ('b7240000-0000-0000-0000-0000000000a1', 'b7240000-0000-0000-0000-000000000042', 'admin');
+-- The Account Host removes Ella from the Spring Gala, and Ezra from the account.
+set role authenticated;
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000001","email":"mtevent@example.com"}';
+do $$ declare n int; begin
+  with d as (delete from public.event_staff where event_id = 'b7240000-0000-0000-0000-0000000000e7'
+                and user_id = 'b7240000-0000-0000-0000-000000000041' and role = 'co_host' returning 1) select count(*) into n from d;
+  assert n = 1, 'undo co-host: the Account Host removes a co-host of one event';
+  with d as (delete from public.organization_members where organization_id = 'b7240000-0000-0000-0000-0000000000a1'
+                and user_id = 'b7240000-0000-0000-0000-000000000042' returning 1) select count(*) into n from d;
+  assert n = 1, 'undo co-host: the Account Host removes a co-host of every event';
+end $$;
+reset role;
+do $$ begin
+  assert exists (select 1 from public.team_removals where user_id = 'b7240000-0000-0000-0000-000000000041'
+                    and event_id = 'b7240000-0000-0000-0000-0000000000e7' and role = 'co_host' and not was_every),
+         'undo co-host: the one-event removal is recorded with its event';
+  assert exists (select 1 from public.team_removals where user_id = 'b7240000-0000-0000-0000-000000000042'
+                    and event_id is null and role = 'co_host'),
+         'undo co-host: the account-wide removal is recorded without an event';
+end $$;
+-- Open invitations that are for something else: Ella as a co-host of every event, and as a co-host of the Fun Run;
+-- Ezra as a co-host of the Fun Run only. None of them is "invited again" to what was removed.
+insert into public.invitations (organization_id, email, as_host, invited_by) values
+  ('b7240000-0000-0000-0000-0000000000a1', 'mtella@example.com', true, 'b7240000-0000-0000-0000-000000000001');
+insert into public.invitations (organization_id, event_id, email, role, as_host, invited_by) values
+  ('b7240000-0000-0000-0000-0000000000a1', 'b7240000-0000-0000-0000-0000000000e8', 'mtella@example.com', 'co_host', false, 'b7240000-0000-0000-0000-000000000001'),
+  ('b7240000-0000-0000-0000-0000000000a1', 'b7240000-0000-0000-0000-0000000000e8', 'mtezra@example.com', 'co_host', false, 'b7240000-0000-0000-0000-000000000001');
+-- An invitation to the same event is "invited again": Undo is refused, and nothing changes.
+insert into public.invitations (id, organization_id, event_id, email, role, as_host, invited_by) values
+  ('b7240000-0000-0000-0000-0000000000c7', 'b7240000-0000-0000-0000-0000000000a1', 'b7240000-0000-0000-0000-0000000000e7', 'mtella@example.com', 'co_host', false, 'b7240000-0000-0000-0000-000000000001');
+set role authenticated;
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000001","email":"mtevent@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.undo_team_removals(array(select id from public.team_removals where user_id = 'b7240000-0000-0000-0000-000000000041'));
+  exception when others then ok := sqlerrm like 'Ella Eventco has been invited again%';
+  end;
+  assert ok, 'undo co-host: an invitation to the same event stops Undo of a co-host of one event';
+end $$;
+reset role;
+delete from public.invitations where id = 'b7240000-0000-0000-0000-0000000000c7';
+-- Undo for Ella: back on the Spring Gala as its co-host, and not a co-host of every event.
+set role authenticated;
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000001","email":"mtevent@example.com"}';
+do $$ begin
+  perform public.undo_team_removals(array(select id from public.team_removals where user_id = 'b7240000-0000-0000-0000-000000000041'));
+end $$;
+reset role;
+do $$ begin
+  assert exists (select 1 from public.event_staff where event_id = 'b7240000-0000-0000-0000-0000000000e7'
+                    and user_id = 'b7240000-0000-0000-0000-000000000041' and role = 'co_host'),
+         'undo co-host: a co-host of one event is back on that event';
+  assert not exists (select 1 from public.organization_members where organization_id = 'b7240000-0000-0000-0000-0000000000a1'
+                        and user_id = 'b7240000-0000-0000-0000-000000000041'),
+         'undo co-host: a co-host of one event doesn''t become a co-host of every event';
+  assert not exists (select 1 from public.event_staff where event_id = 'b7240000-0000-0000-0000-0000000000e8'
+                        and user_id = 'b7240000-0000-0000-0000-000000000041'),
+         'undo co-host: a co-host of one event isn''t added to the account''s other events';
+end $$;
+-- Undo for Ezra (the Fun Run invitation is for one event, not the account): back on the account, every event.
+set role authenticated;
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000001","email":"mtevent@example.com"}';
+do $$ begin
+  perform public.undo_team_removals(array(select id from public.team_removals where user_id = 'b7240000-0000-0000-0000-000000000042'));
+end $$;
+reset role;
+do $$ begin
+  assert exists (select 1 from public.organization_members where organization_id = 'b7240000-0000-0000-0000-0000000000a1'
+                    and user_id = 'b7240000-0000-0000-0000-000000000042' and role = 'admin'),
+         'undo co-host: a co-host of every event is back on the account';
+end $$;
+
+-- The 10-day line (re-check R4, E6): day 10 after the event is open, day 11 closed, by the calendar day where the event
+-- is held, far east (Pacific/Kiritimati, UTC+14) and far west (Pacific/Pago_Pago, UTC-11). The page's matching cases are
+-- in src/lib/team-words.test.ts (eventAccess).
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('b7240000-0000-0000-0000-000000000051', 'mteast10@example.com', '{"full_name":"Ed East"}'),
+  ('b7240000-0000-0000-0000-000000000052', 'mteast11@example.com', '{"full_name":"Em East"}'),
+  ('b7240000-0000-0000-0000-000000000053', 'mtwest10@example.com', '{"full_name":"Wes West"}'),
+  ('b7240000-0000-0000-0000-000000000054', 'mtwest11@example.com', '{"full_name":"Wren West"}');
+insert into public.events (id, organization_id, name, slug, status, event_type, starts_on, ends_on, window_start, window_end, venue_address, timezone)
+select v.id::uuid, 'b7240000-0000-0000-0000-0000000000a1', v.name, v.slug, 'draft', 'volunteer',
+       (now() at time zone v.tz)::date - v.days, (now() at time zone v.tz)::date - v.days,
+       now() - make_interval(days => v.days), now() - make_interval(days => v.days) + interval '5 hours', '7 School Rd', v.tz
+  from (values
+    ('b7240000-0000-0000-0000-0000000000e9', 'MT East Day 10', 'mt-east-10', 'Pacific/Kiritimati', 10),
+    ('b7240000-0000-0000-0000-0000000000ea', 'MT East Day 11', 'mt-east-11', 'Pacific/Kiritimati', 11),
+    ('b7240000-0000-0000-0000-0000000000eb', 'MT West Day 10', 'mt-west-10', 'Pacific/Pago_Pago', 10),
+    ('b7240000-0000-0000-0000-0000000000ec', 'MT West Day 11', 'mt-west-11', 'Pacific/Pago_Pago', 11)
+  ) v(id, name, slug, tz, days);
+set session_replication_role = replica;
+insert into public.event_staff (event_id, user_id, role) values
+  ('b7240000-0000-0000-0000-0000000000e9', 'b7240000-0000-0000-0000-000000000051', 'volunteer_director'),
+  ('b7240000-0000-0000-0000-0000000000ea', 'b7240000-0000-0000-0000-000000000052', 'volunteer_director'),
+  ('b7240000-0000-0000-0000-0000000000eb', 'b7240000-0000-0000-0000-000000000053', 'volunteer_director'),
+  ('b7240000-0000-0000-0000-0000000000ec', 'b7240000-0000-0000-0000-000000000054', 'volunteer_director');
+set session_replication_role = origin;
+set role authenticated;
+-- Day 10 still gets an answer (team_can_add, account_contacts); day 11 doesn't.
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000051","email":"mteast10@example.com"}';
+do $$ begin
+  assert public.team_can_add('b7240000-0000-0000-0000-0000000000a1', false), '10-day line: day 10, far east, a Volunteer Lead gets the answer';
+  assert exists (select 1 from public.account_contacts(array['b7240000-0000-0000-0000-0000000000a1'::uuid])), '10-day line: day 10, far east, account_contacts answers';
+end $$;
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000052","email":"mteast11@example.com"}';
+do $$ begin
+  assert not public.team_can_add('b7240000-0000-0000-0000-0000000000a1', false), '10-day line: day 11, far east, a Volunteer Lead hears no';
+  assert not exists (select 1 from public.account_contacts(array['b7240000-0000-0000-0000-0000000000a1'::uuid])), '10-day line: day 11, far east, account_contacts is empty';
+end $$;
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000053","email":"mtwest10@example.com"}';
+do $$ begin
+  assert public.team_can_add('b7240000-0000-0000-0000-0000000000a1', false), '10-day line: day 10, far west, a Volunteer Lead gets the answer';
+  assert exists (select 1 from public.account_contacts(array['b7240000-0000-0000-0000-0000000000a1'::uuid])), '10-day line: day 10, far west, account_contacts answers';
+end $$;
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000054","email":"mtwest11@example.com"}';
+do $$ begin
+  assert not public.team_can_add('b7240000-0000-0000-0000-0000000000a1', false), '10-day line: day 11, far west, a Volunteer Lead hears no';
+  assert not exists (select 1 from public.account_contacts(array['b7240000-0000-0000-0000-0000000000a1'::uuid])), '10-day line: day 11, far west, account_contacts is empty';
+end $$;
+-- Removing (owner decision 18): a co-host can on day 10, not on day 11, in both zones.
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000033","email":"mtcora@example.com"}';
+do $$ declare n int; begin
+  with d as (delete from public.event_staff where event_id = 'b7240000-0000-0000-0000-0000000000ea' returning 1) select count(*) into n from d;
+  assert n = 0, '10-day line: day 11, far east, a co-host can''t remove';
+  with d as (delete from public.event_staff where event_id = 'b7240000-0000-0000-0000-0000000000ec' returning 1) select count(*) into n from d;
+  assert n = 0, '10-day line: day 11, far west, a co-host can''t remove';
+  with d as (delete from public.event_staff where event_id = 'b7240000-0000-0000-0000-0000000000e9' returning 1) select count(*) into n from d;
+  assert n = 1, '10-day line: day 10, far east, a co-host can remove';
+  with d as (delete from public.event_staff where event_id = 'b7240000-0000-0000-0000-0000000000eb' returning 1) select count(*) into n from d;
+  assert n = 1, '10-day line: day 10, far west, a co-host can remove';
+end $$;
+reset role;
+
 -- invitations.sending_at is the server's (claiming a send, E2): nobody signed in can read or change it.
 do $$ begin
   assert not has_column_privilege('authenticated', 'public.invitations', 'sending_at', 'select'), 'sending_at: signed-in people can''t read it';

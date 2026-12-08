@@ -13,6 +13,7 @@ import { sendInvitation } from "@/lib/send-invitation";
 import { leadWords } from "@/lib/event-types";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { utcToZonedDate } from "@/lib/time";
+import { ACCESS_DAYS, eventAccess } from "@/lib/team-words";
 
 const inviteSchema = z.object({
   email: z.string().trim().toLowerCase().email("Please enter a valid email address."),
@@ -276,7 +277,12 @@ export async function resendTeamInvitation(invitationId: string): Promise<Resend
   await requireUser();
   // Only an invitation you can see (the database's rules); prepare_invitation_email then checks you may send it.
   const supabase = await createClient();
-  const { data: inv, error } = await supabase.from("invitations").select("id").eq("id", invitationId).is("accepted_at", null).maybeSingle();
+  const { data: inv, error } = await supabase
+    .from("invitations")
+    .select("id, organization_id, event_id, as_host, role")
+    .eq("id", invitationId)
+    .is("accepted_at", null)
+    .maybeSingle();
   if (error) {
     console.error("Reading the invitation before resending failed", error.message);
     return { error: "We couldn't resend that invitation. Try again in a moment." };
@@ -285,6 +291,9 @@ export async function resendTeamInvitation(invitationId: string): Promise<Resend
     revalidatePath("/dashboard", "layout");
     return { error: "That invitation was accepted or canceled. The page has been refreshed." };
   }
+  // May this person send it? Asked with their own sign-in, by the same rule as prepare_invitation_email, before the send
+  // is claimed (re-check R5): someone who may only see it never holds it as "being sent" for others.
+  if (!(await maySendInvitation(supabase, inv))) return { error: "You don't have permission to do that." };
   // Safe to tap twice (E2): the send is claimed in one statement, and only the tap that claims it sends. A tap that
   // finds one sent (or being sent) in the last 30 seconds sends nothing, and says so: it never says it sent.
   const claim = await claimSend(invitationId);
@@ -303,6 +312,17 @@ export async function resendTeamInvitation(invitationId: string): Promise<Resend
   revalidatePath("/dashboard", "layout");
   if (typeof sent === "string") return { error: sent };
   return sent ? { ok: true, resend: "sent", message: "Sent again." } : { error: "The email didn't go out. Use Copy link and send it yourself." };
+}
+
+/** prepare_invitation_email's permission rule, asked with the person's own client: a yes or no only. */
+async function maySendInvitation(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  inv: { organization_id: string; event_id: string | null; as_host: boolean; role: string | null },
+): Promise<boolean> {
+  if (inv.as_host || inv.role === "co_host") return !!(await supabase.rpc("is_org_owner", { org: inv.organization_id })).data;
+  if (!inv.event_id) return false;
+  if ((await supabase.rpc("is_event_admin", { ev: inv.event_id })).data) return true;
+  return inv.role === "section_lead" && !!(await supabase.rpc("can_manage_volunteers", { ev: inv.event_id })).data;
 }
 
 /**
@@ -360,10 +380,9 @@ export async function removeFromEvents(userId: string, name: string, _prev: Acti
     .select("id, name, ends_on, timezone, organization_id")
     .in("id", [...new Set(pairs.map(([eventId]) => eventId))]);
   if (eventsError) return { error: friendlyDbError(eventsError) };
-  const todayAt = (e: { timezone: string | null }) => utcToZonedDate(new Date().toISOString(), e.timezone || "America/Chicago");
-  // Each event's own day, where it's held (as toEvent and the database read it).
-  const open = new Set((events ?? []).filter((e) => addDays(e.ends_on, ACCESS_DAYS) >= todayAt(e)).map((e) => e.id));
-  const ended = new Set((events ?? []).filter((e) => e.ends_on < todayAt(e)).map((e) => e.id));
+  // Each event's own day, where it's held (eventAccess: the same line as toEvent and the database).
+  const open = new Set((events ?? []).filter((e) => eventAccess(e.ends_on, e.timezone ?? "").accessOpen).map((e) => e.id));
+  const ended = new Set((events ?? []).filter((e) => eventAccess(e.ends_on, e.timezone ?? "").ended).map((e) => e.id));
   const current = pairs.filter(([eventId]) => open.has(eventId));
   if (!current.length) return { error: `Those events ended more than ${ACCESS_DAYS} days ago, so ${name}'s access has already ended. Their roles stay in their history.` };
   // Before removing: the jobs they lead on those events (removing takes them off those).
@@ -825,11 +844,17 @@ export async function undoRemoval(removalIds: string[]): Promise<ActionState> {
     }),
   );
   revalidatePath("/dashboard", "layout");
-  const told = sent.filter(Boolean).length;
+  // Who was told, by name (re-check R8): "We've let Colin and Lena Okafor know Colin is back".
+  const toldList = [...byEmail].filter((_, i) => sent[i]);
+  const first = who.split(/\s+/)[0] || who;
+  const others = toldList.filter(([, n]) => !n.toPerson).map(([email]) => email);
+  const { data: named } = others.length ? await admin.from("profiles").select("email, full_name").in("email", others) : { data: [] };
+  const nameFor = (email: string) => (named ?? []).find((p) => p.email?.toLowerCase() === email.toLowerCase())?.full_name || email;
+  const told = [...(toldList.some(([, n]) => n.toPerson) ? [first] : []), ...others.map(nameFor)];
   return {
     ok: true,
     message: `${who} is back as ${listAnd([...new Set(restored.map(roleName))])}, with their jobs.${
-      told ? ` We've emailed ${told === 1 ? "the 1 person" : `the ${told} people`} we told about the removal.` : ""
+      told.length ? ` We've let ${listAnd(told)} know${told.length > 1 ? ` ${first} is back` : ""}.` : ""
     }`,
   };
 }
@@ -837,8 +862,6 @@ export async function undoRemoval(removalIds: string[]): Promise<ActionState> {
 /** "2 events". */
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** Volunteer Leads and Coordinators keep access this many days after their event (20270117000000). */
-const ACCESS_DAYS = 10;
 /** A calendar day ("2026-12-08") moved by n days. */
 function addDays(date: string, n: number) {
   const d = new Date(`${date}T12:00:00Z`);

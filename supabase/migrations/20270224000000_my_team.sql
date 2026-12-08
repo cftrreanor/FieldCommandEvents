@@ -16,8 +16,9 @@
 --      take a Volunteer Lead or Coordinator off an event that ended up to 10 days ago (their access ends right away).
 --      After those 10 days their role is history and stays ("staff: hosts remove" and "staff: directors remove section
 --      leads", from their latest versions).
---   5. undo_team_removals (redefined from 20270120000000_undo_and_handing_on.sql): a refusal for the team's licenses says
---      the database's own sentence (team_add_reason), not a shorter one of its own (built check, Engineer 5).
+--   5. undo_team_removals (redefined from its newest version, 20270214000000_tmea_campaign.sql): a refusal for the
+--      team's licenses says the database's own sentence (team_add_reason), not a shorter one of its own (built check,
+--      Engineer 5). Nothing else changes (E11).
 --   6. invitations.sending_at: a send is claimed in one statement before it goes out, so two taps at the same moment
 --      send one email (E2). Server only: nobody signed in can read or change it.
 --   7. team_removal_job_names (new): the jobs a removed Coordinator led, for "Was: Coordinator of …, leading …", for
@@ -202,12 +203,15 @@ create policy "staff: directors remove section leads" on public.event_staff
   using (role = 'section_lead' and public.can_manage_volunteers(event_id)
          and exists (select 1 from events e where e.id = event_id and (now() at time zone e.timezone)::date <= e.ends_on + 10));
 
--- 5. undo_team_removals (from 20270120000000_undo_and_handing_on.sql) ------------------------------------------------
--- Only the license refusal changes: it says team_add_reason's sentence as it is.
-create or replace function public.undo_team_removals(p_ids uuid[])
-returns table (removal_id uuid, user_id uuid, full_name text, role text, event_id uuid, event_name text)
-language plpgsql security definer set search_path = public
-as $$
+-- 5. undo_team_removals (from its newest version, 20270214000000_tmea_campaign.sql) --------------------------------
+-- Only the license refusal changes: it says team_add_reason's sentence as it is. Everything else is that version's
+-- text, including (r.event_id is null or r.was_every), so a co-host of one event comes back to that event only.
+CREATE OR REPLACE FUNCTION public.undo_team_removals(p_ids uuid[])
+ RETURNS TABLE(removal_id uuid, user_id uuid, full_name text, role text, event_id uuid, event_name text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
 #variable_conflict use_column
 declare
   r team_removals;
@@ -252,12 +256,12 @@ begin
     if exists (select 1 from invitations i
                 where i.organization_id = r.organization_id and lower(i.email::text) = lower(r.email)
                   and i.accepted_at is null and i.expires_at > now()
-                  and ((r.role = 'co_host' and i.as_host) or (r.role <> 'co_host' and i.event_id = r.event_id and i.role::text = r.role))) then
+                  and ((r.role = 'co_host' and (r.event_id is null or r.was_every) and i.as_host) or ((r.role <> 'co_host' or (r.event_id is not null and not r.was_every)) and i.event_id = r.event_id and i.role::text = r.role))) then
       raise exception '% has been invited again. Cancel that invitation to undo, or let them accept it.', r.full_name using errcode = 'P0001';
     end if;
   end loop;
 
-  -- The team's licenses, once per person (holding another role means no new license): the database's own sentence.
+  -- The license limit, once per person (holding another role means no new license): the database's own sentence.
   for who in select distinct t.user_id from team_removals t where t.id = any (p_ids) loop
     select public.team_add_reason(t.organization_id, who, null, bool_or(t.role <> 'co_host')) into reason
       from team_removals t where t.id = any (p_ids) and t.user_id = who group by t.organization_id;
@@ -271,7 +275,7 @@ begin
   for r in select * from team_removals t where t.id = any (p_ids) order by (t.role = 'co_host') desc loop
     select coalesce(array_agg(j.station_id), '{}') into jobs from team_removal_jobs j where j.removal_id = r.id;
     select coalesce(array_agg(s.event_id), '{}') into senders from team_removal_senders s where s.removal_id = r.id;
-    if r.role = 'co_host' then
+    if r.role = 'co_host' and (r.event_id is null or r.was_every) then
       insert into organization_members (organization_id, user_id, role) values (r.organization_id, r.user_id, 'admin')
       on conflict do nothing;
       update event_email_settings s set sender_id = r.user_id where s.event_id = any (senders) and s.sender_id is null;
@@ -291,7 +295,7 @@ begin
     return next;
   end loop;
 end;
-$$;
+$function$;
 revoke execute on function public.undo_team_removals(uuid[]) from public, anon;
 grant execute on function public.undo_team_removals(uuid[]) to authenticated;
 

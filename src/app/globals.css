@@ -584,10 +584,10 @@ html:has(.sticky[class*="bottom-[var(--pin-bottom"]) {
 }
 
 /* My team's drawers on a phone on its side with the keyboard up (built check row 10): the title stays whole, pinned
-   and compact, instead of scrolling half away; the box being typed in scrolls under it. Other pages' drawers keep
-   the shared behavior above. */
+   and compact, instead of scrolling half away; the box being typed in scrolls under it. A long title wraps to a second
+   line rather than ending in "…" (re-check R6). Other pages' drawers keep the shared behavior above. */
 :root[data-room="short"] .setup-drawer[open]:has([data-team-drawer]) {
-  scroll-padding-top: 2.25rem;
+  scroll-padding-top: 3.75rem;
 }
 :root[data-room="short"] .setup-drawer:has([data-team-drawer]) [data-drawer-head] {
   position: sticky;
@@ -600,9 +600,7 @@ html:has(.sticky[class*="bottom-[var(--pin-bottom"]) {
 :root[data-room="short"] .setup-drawer:has([data-team-drawer]) [data-drawer-head] h2 {
   font-size: 1rem;
   line-height: 1.5rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 :root[data-room="short"] .setup-drawer:has([data-team-drawer]) [data-drawer-head] .py-2 {
   padding-block: 0.125rem;

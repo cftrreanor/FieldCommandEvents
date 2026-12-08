@@ -1,5 +1,23 @@
 // The team's words, said one way everywhere (docs/design-decisions/2026-11-10-my-team.md).
 
+import { utcToZonedDate } from "./time.ts";
+
+/** Volunteer Leads and Coordinators keep access this many days after their event (20270117000000). */
+export const ACCESS_DAYS = 10;
+
+/**
+ * Where an event stands for its team, by the calendar day where it's held (E6): the same line as the database's
+ * `(now() at time zone e.timezone)::date <= e.ends_on + 10`. Over once its last day has passed; access open through
+ * day 10 after it, closed from day 11.
+ */
+export function eventAccess(endsOn: string, timezone: string, nowIso: string = new Date().toISOString()) {
+  const today = utcToZonedDate(nowIso, timezone || "America/Chicago");
+  const d = new Date(`${endsOn}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + ACCESS_DAYS);
+  const accessUntil = d.toISOString().slice(0, 10);
+  return { ended: endsOn < today, accessUntil, accessOpen: accessUntil >= today };
+}
+
 /** What a co-host can do: the one sentence used on My team and in team setup. */
 export const CO_HOST_POWERS =
   "Co-hosts can do everything the Account Host can on the events they co-host, except invite or remove co-hosts, or delete events.";

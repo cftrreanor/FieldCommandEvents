@@ -5,7 +5,7 @@ import { accountCampaign } from "@/lib/campaign-server";
 import { endedPackageSentence } from "@/lib/plan";
 import { isSchemaError, missing } from "@/lib/schema-check";
 import { createClient } from "@/lib/supabase/server";
-import { REMOVED_RECENTLY_DAYS, type EndedKind } from "@/lib/team-words";
+import { ACCESS_DAYS, REMOVED_RECENTLY_DAYS, eventAccess, type EndedKind } from "@/lib/team-words";
 import { formatDate, utcToZonedDate } from "@/lib/time";
 
 // Everything My team shows, worked out once (docs/design-lessons.md, L1). What each person
@@ -206,20 +206,11 @@ type RemovalRow = {
 const NO_PROFILE: Profile = { full_name: "", email: "", phone: null };
 export const personName = (p: Profile) => p.full_name || p.email || "Team member";
 
-/** Over once its last day has passed where it's held. */
+/** Over once its last day has passed where it's held (the line is eventAccess's, tested against the database's). */
 function toEvent(e: EventRow): TeamEvent {
-  const today = utcToZonedDate(new Date().toISOString(), e.timezone || "America/Chicago");
-  const accessUntil = addDays(e.ends_on, ACCESS_DAYS);
-  return { id: e.id, name: e.name, starts_on: e.starts_on, ends_on: e.ends_on, timezone: e.timezone, ended: e.ends_on < today, accessUntil, accessOpen: accessUntil >= today };
+  return { id: e.id, name: e.name, starts_on: e.starts_on, ends_on: e.ends_on, timezone: e.timezone, ...eventAccess(e.ends_on, e.timezone) };
 }
 
-/** Volunteer Leads and Coordinators keep access this many days after their event (20270117000000). */
-export const ACCESS_DAYS = 10;
-const addDays = (date: string, n: number) => {
-  const d = new Date(`${date}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-};
 
 const byStart = (a: { event: TeamEvent }, b: { event: TeamEvent }) => a.event.starts_on.localeCompare(b.event.starts_on);
 const byName = (a: Person, b: Person) => personName(a.profile).localeCompare(personName(b.profile));
