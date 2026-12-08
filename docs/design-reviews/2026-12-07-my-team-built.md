@@ -1,0 +1,38 @@
+# Built-page check: My team (2026-12-07, finished 2026-12-08)
+
+UX Designer, UX Content Manager, Engineer, and independent consultant, cold, on commit 16fb0fd6 (screens in
+`2026-12-07-my-team-built/`, drawn keyboard). Verdict from all four: it matches the approved mock-ups closely, the
+keyboard never hides a drawer's main button, and the two Free-package leaving sentences are word for word. No severity
+3 or 4 findings. Fix the findings below, then ship.
+
+## Findings
+
+| # | Finding | Who | Sev |
+|---|---------|-----|-----|
+| 1 | Undo is off screen after removing someone; the message doesn't mention Undo or reach screen readers. Put Undo in the message | Consultant | 2 |
+| 2 | Remove offers only "every event" or the event you came from; list every event as a checkbox, the one you came from checked | Consultant | 2 |
+| 3 | Tapping outside or the phone's Back throws away a half-typed invitation; ask "Discard this invitation?" in the same drawer | Consultant | 2 |
+| 4 | "4 more to go" doesn't match the numbers (5 − 2 = 3); say what it's for: "remove 4 more to make room for someone new" | Content, consultant | 2 |
+| 5 | On Free, "Parking lot will need a new Coordinator" next to "you can't add one back"; say "will have no Coordinator. On the Free package, you can't add one" | Consultant | 2 |
+| 6 | A Volunteer Lead inviting: Send looks ready before an event is chosen, and the error isn't announced | Consultant | 2 |
+| 7 | Over-limit "What you can do" is ~90 words and mixes "spot" and "license"; two short lines, "license" throughout | Content | 2 |
+| 8 | "There's no Leave on each" reads like a typo; "You're a co-host of every event, so there's no Leave button on each one" | Content | 2 |
+| 9 | Failed email: title "Invitation saved" sounds like success; title "Email didn't go out" | Content | 2 |
+| 10 | Landscape phone: invite drawer title clipped, roles out of sight | UX, consultant | 2 |
+| 11 | After a bad email the chosen role changed to "Co-host of every event" (maybe a screenshot staging slip; confirm) | UX | 2 |
+| 12 | Nobody can remove a Coordinator or Volunteer Lead during the 10 days after their event. **Owner to decide** | Engineer | 2 |
+| 13 | Resend within 30 seconds says "Sent again." but sends nothing; two taps at the same moment can both send | Engineer | 1 |
+| 14 | No test for the 10-day window in `team_can_add` (5 days yes, 20 days no) | Engineer | 1 |
+| 15 | Undo refused for a license reason shows a generic line; show the database's sentence | Engineer | 1 |
+| 16 | Removal email uses UTC "today", not the event's time zone; missing `staff_included` defaults to yes | Engineer | 0–1 |
+| 17 | "Past events · 5" counts people beside "Event teams · 5 events" | Consultant | 1 |
+| 18 | Back link sits under the title in confirm drawers; the mock-ups put it above (builder row B9) | UX, consultant | 1 |
+| 19 | Drifts: ⓘ looks the same open and closed; "(again)" dropped after resend; removed person's "Was" line drops the job; "(you)" row missing for a one-event co-host; Removed section starts closed for Volunteer Leads; past teams sorted by first name; "Volunteer Command" for "Event Command" (B4); "Open volunteer setup" added | UX, Content, consultant | 1 |
+| 20 | Wording: "Uses a license" on every row; "Free"/"Event Command" without "package"; bullet periods differ on Free; long remove title; "1 needs you"; three names for the event's team page; "Event not found."; vague load-failed text (and its header dropped); "TMEA 2027 free period" | Content, UX | 1 |
+| 21 | Layout: the year cut off in the Event dropdown; "until Tue, Dec 8" breaks before "8" | Consultant | 1 |
+
+Couldn't verify: the open "Who sees these details" panel (state 23 shows it closed); no axe run.
+
+## Owner decisions
+Asked 2026-12-08: removing during the 10 days after an event (row 12), builder rows B1–B9, and fixing the rest.
+Answers go in `docs/design-decisions/2026-12-06-my-team.md`.

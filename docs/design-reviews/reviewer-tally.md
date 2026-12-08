@@ -16,3 +16,4 @@ owner for dropping from that kind of check (owner, 2026-12-06: `docs/design-deci
 | 2026-12-07 | Volunteer needs built-page check (with part 2 fixes) | 1 (7) | — | 6 (11) | 4 (4) | 2 (7) | — |
 | 2026-12-07 | Volunteer needs re-check (after built-check fixes) | — | — | — | 2 (3) | 2 (3) | — |
 | 2026-12-07 | Keyboard fix quick check (built) | — | — | — | 2 (2) | 5 (5) | — |
+| 2026-12-08 | My team built-page check | 2 (2) | — | 3 (4) | 1 (1) | 5 (6) | — |
