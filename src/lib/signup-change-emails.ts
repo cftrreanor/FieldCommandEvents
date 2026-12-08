@@ -13,19 +13,57 @@ import { createAdminClient } from "@/lib/supabase/server";
 type Row = {
   id: string;
   event_id: string;
-  kind: "items_hidden" | "shifts_hidden" | "job_hidden";
+  kind: "items_hidden" | "shifts_hidden" | "job_hidden" | "details_changed" | "spot_released";
   to_email: string;
   greet_name: string | null;
   what_changed: string | null;
   /** A shifts email whose person still has a shift on the record (started, or checked in): "Some of your shifts". */
   some_kept?: boolean | null;
+  /** "What changed" and a released spot (20270226000000): the job's or list's name, and the changed fields. */
+  job_name?: string | null;
+  changes?: { label: string; text: string }[] | null;
 };
 
 /** The words of one email, by kind (built check, Content). Exported for the tests and the screenshots. */
-export function composeSignupChange(row: Pick<Row, "kind" | "greet_name" | "what_changed" | "some_kept">, eventName: string, reply: string | null) {
+export function composeSignupChange(
+  row: Pick<Row, "kind" | "greet_name" | "what_changed" | "some_kept" | "job_name" | "changes">,
+  eventName: string,
+  reply: string | null,
+) {
   const hi = row.greet_name ? [`Hi ${row.greet_name},`] : [];
   const what = (row.what_changed ?? "").trim();
   const ask = reply ? [`Questions? Reply to this email to reach ${reply}.`] : [];
+  const job = row.job_name?.trim() || "your job";
+  if (row.kind === "details_changed") {
+    // P1: only what changed, in the sign-up page's words ("Report to:", "Drop-off:", "What they do:").
+    const changes = (row.changes ?? []).filter((c) => c.text?.trim());
+    return {
+      subject: `A change to ${job}: ${eventName}`,
+      ...emailLayout({
+        heading: `A change to ${job}`,
+        paragraphs: [...hi, `The organizer of ${eventName} changed this for ${job}. Your sign-up stays as it is.`, ...ask],
+        rows: changes.map((c) => ({ title: c.label, detail: c.text, plain: true })),
+        footer: `You're receiving this because you signed up through ${brand.name}.`,
+      }),
+    };
+  }
+  if (row.kind === "spot_released") {
+    // N8: always told. The person released is named (the email can go to the adult who signed them up).
+    const who = row.changes?.find((c) => c.label === "who")?.text ?? "";
+    const why = row.changes?.find((c) => c.label === "why")?.text;
+    const first = who.split(" ")[0] || "You";
+    const reason = why === "adults_needed" ? `the spots on ${job} are now kept for adults (18+)` : `${job} is now adults only (18+)`;
+    const heading = `${first}'s spot on ${job} was released`;
+    return {
+      subject: `${heading}: ${eventName}`,
+      ...emailLayout({
+        heading,
+        paragraphs: [...hi, `The organizer of ${eventName} changed the age rules: ${reason}, so ${first} isn't on this shift anymore. Other sign-ups stay as they are.`, ...ask],
+        rows: [{ title: "Released", detail: what || job, plain: true }],
+        footer: `You're receiving this because you signed up through ${brand.name}.`,
+      }),
+    };
+  }
   if (row.kind === "job_hidden") {
     // R3-B11: one line on what changed for them. what_changed lists the jobs that were showing, one per line (a job's
     // own name can hold a comma: finding 7); said with "and" (Oxford comma for three or more). One job is "the Relay
