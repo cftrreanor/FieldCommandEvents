@@ -27,6 +27,7 @@ import { Badge, Field, Input, Textarea } from "@/components/ui";
 import { utcToZonedTime } from "@/lib/time";
 import { jobHref } from "@/lib/volunteer-links";
 import { moreOptionsLine, NEW_DATE } from "@/lib/report-to";
+import { WhosSignedUp } from "./whos-signed-up";
 import { newRequestId } from "@/lib/request-id";
 import { setPending, useLeaveGuard } from "@/components/pending-edits";
 import { NameEdit, hasOpenNames, leaveOpenNames, nameNextWords, useOpenNames } from "@/components/name-edit";
@@ -104,6 +105,8 @@ export type StepJob = {
   locationChecked: boolean;
   adultsOnly: boolean;
   minAdults: number | null;
+  /** On the desk's days: how many are checked in, and whether a started shift is still missing its adult (C8). */
+  here?: { count: number; noAdult: boolean } | null;
 };
 export type StepEvent = {
   id: string;
@@ -118,6 +121,8 @@ export type StepEvent = {
   badge?: { tone: "live" | "neutral"; text: string } | null;
   previewHref: string;
   timezone: string;
+  /** The check-in desk's days (the day before through the event): Who's signed up comes first, with Check in (P4). */
+  deskOpen?: boolean;
 };
 
 type Problem = { retry?: () => void; message?: string } | null;
@@ -468,6 +473,11 @@ export function JobsStep({
         <ul className="mt-3 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
           {listed.map((j, i) => {
             const r = jobLine(summary(j), event.published);
+            // Event day: who's here, and a shift still waiting for its adult (C8).
+            if (event.deskOpen && j.here && !j.items) {
+              r.line = `${j.here.count} of ${summary(j).filled} here${j.here.noAdult ? " · No adult here yet" : ""}`;
+              r.warn = j.here.noAdult;
+            }
             return (
               <li key={j.id}>
                 {ordering ? (
@@ -763,6 +773,8 @@ function JobPanel({
       >
         {back}
       </button>
+      {/* Event day: who's signed up first, the job's setup under it (P4). */}
+      {event.published && event.deskOpen && <WhosSignedUp eventId={event.id} jobId={job.id} jobName={job.name} first />}
       <div className="rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6">
         {/* Edit beside the job's name, in place (spec 2026-12-08, section 3); the shift count stays on the right. */}
         <div className={renaming ? "-mx-2 rounded-md bg-brand-soft px-2 pt-1 pb-2 sm:-mx-3 sm:px-3" : undefined}>
@@ -916,6 +928,7 @@ function JobPanel({
         </div>
       </div>
 
+      {event.published && !event.deskOpen && <WhosSignedUp eventId={event.id} jobId={job.id} jobName={job.name} first={false} />}
       <AddShiftsDrawer open={drawer === "add"} onClose={() => setDrawer(null)} event={event} job={job} jobs={jobs} run={run} dayLabel={dayLabel} />
       <EditShiftDrawer
         key={editing ? `${editing.id}-${editing.version}` : "none"}

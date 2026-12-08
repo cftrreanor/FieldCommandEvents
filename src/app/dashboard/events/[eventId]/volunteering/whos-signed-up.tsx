@@ -1,0 +1,282 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { confirmDialog } from "@/components/confirm-dialog";
+import { OUTLINE } from "@/components/setup-parts";
+import { VolunteerTags } from "@/components/volunteer-tags";
+import { newRequestId } from "@/lib/request-id";
+import { loadJobRoster, releaseMinorSpot, type JobRoster, type RosterPerson, type RosterShift } from "@/app/dashboard/volunteer-options-actions";
+import { setCheckedIn } from "../volunteers/actions";
+
+// A job's Who's signed up on the published job page (spec 2026-12-08, 12b, round 3; screens 35–37, 54–56). Phones follow
+// the database's rule (P2): an under-18's row calls the adult who signed them up, never the teen. On the desk's days
+// (the day before through the event) it comes first with Check in on each row (P4, B22); it refreshes every 30 seconds
+// and when the page comes back into view. Release spot for an under-18 who signed up before an age rule (C2, N8).
+
+const ROWLINK = "inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground";
+const SHOWN = 8;
+const firstName = (name: string) => name.split(/\s+/)[0] ?? name;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+export function WhosSignedUp({ eventId, jobId, jobName, first }: { eventId: string; jobId: string; jobName: string; first: boolean }) {
+  const [roster, setRoster] = useState<JobRoster | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [said, setSaid] = useState("");
+  const [done, setDone] = useState<string | null>(null);
+  const [all, setAll] = useState<Record<string, boolean>>({});
+  // Check-ins sent but not back yet: the row shows what was tapped (optimistic, as the desk).
+  const [here, setHere] = useState<Record<string, boolean>>({});
+  const [busy, setBusy] = useState<Record<string, boolean>>({});
+  const focusNext = useRef<string | null>(null);
+
+  const load = useCallback(async () => {
+    const r = await loadJobRoster(eventId, jobId).catch(() => ({ ok: false as const, error: "Couldn't load who's signed up. Check your connection" }));
+    if (r.ok) {
+      setRoster(r.roster);
+      setProblem(null);
+    } else setProblem(r.error);
+  }, [eventId, jobId]);
+
+  useEffect(() => {
+    let live = true;
+    const tick = () => {
+      if (live && document.visibilityState === "visible") void load();
+    };
+    tick();
+    const timer = setInterval(tick, 30_000);
+    window.addEventListener("focus", tick);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", tick);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [load]);
+
+  // "See who" from More options lands here once the list is in.
+  const loaded = roster !== null;
+  useEffect(() => {
+    if (loaded && window.location.hash === "#whos-signed-up") document.getElementById("whos-signed-up")?.scrollIntoView({ block: "start" });
+  }, [loaded]);
+
+  // Focus follows the row's button after Check in or Undo (C7).
+  useEffect(() => {
+    const id = focusNext.current;
+    if (!id) return;
+    focusNext.current = null;
+    document.getElementById(id)?.focus();
+  });
+
+  const checkIn = async (p: RosterPerson, on: boolean) => {
+    if (busy[p.assignmentId]) return;
+    setBusy((b) => ({ ...b, [p.assignmentId]: true }));
+    setHere((h) => ({ ...h, [p.assignmentId]: on }));
+    focusNext.current = `${on ? "undo" : "checkin"}-${p.assignmentId}`;
+    const r = await setCheckedIn(eventId, p.assignmentId, on).catch(() => ({ error: "Couldn't save. Check your connection" }));
+    setBusy((b) => ({ ...b, [p.assignmentId]: false }));
+    if ("error" in r && r.error) {
+      setHere((h) => {
+        const copy = { ...h };
+        delete copy[p.assignmentId];
+        return copy;
+      });
+      setSaid(`${p.name} not ${on ? "checked in" : "changed"}. ${r.error}`);
+      setProblem(r.error);
+      return;
+    }
+    setSaid(on ? `${p.name} checked in` : `${p.name}'s check-in undone`);
+    await load();
+    setHere((h) => {
+      const copy = { ...h };
+      delete copy[p.assignmentId];
+      return copy;
+    });
+  };
+
+  const release = async (p: RosterPerson) => {
+    const who = p.callName ?? p.name;
+    const ok = await confirmDialog({
+      title: `Release ${p.name}'s spot?`,
+      message: `We'll email ${who} that ${firstName(p.name)} isn't on this shift anymore`,
+      confirmLabel: "Release spot",
+      cancelLabel: `Keep ${firstName(p.name)}`,
+    });
+    if (!ok) return;
+    setBusy((b) => ({ ...b, [p.assignmentId]: true }));
+    const r = await releaseMinorSpot(eventId, p.assignmentId, newRequestId()).catch(() => ({ ok: false as const, error: "Couldn't save. Check your connection" }));
+    setBusy((b) => ({ ...b, [p.assignmentId]: false }));
+    if (!r.ok) {
+      setProblem(r.error);
+      setSaid(r.error);
+      return;
+    }
+    const words = `Spot released · ${r.toName ?? who} was emailed`;
+    setDone(words);
+    setSaid(words);
+    await load();
+  };
+
+  const total = roster?.shifts.reduce((n, s) => n + s.list.length, 0) ?? 0;
+  const kept = roster?.shifts.flatMap((s) => s.list).filter((p) => p.beforeRule) ?? [];
+  const day = Boolean(roster?.deskOpen && roster.manage);
+  const now = roster ? Date.parse(roster.now) : 0;
+  const isHere = (p: RosterPerson) => here[p.assignmentId] ?? p.checkedIn;
+  const clock = roster ? new Date(roster.now).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+
+  const adultLine = (s: RosterShift) => {
+    if (!s.adultsNeeded) return null;
+    const adults = s.list.filter((p) => !p.minor && isHere(p)).length;
+    const started = now >= Date.parse(s.startsAt);
+    if (!started) return <p className="text-sm text-muted">Starts later · {plural(s.adultsNeeded, "adult")} needed</p>;
+    if (adults >= s.adultsNeeded)
+      return (
+        <p className="text-sm text-muted">
+          <span aria-hidden className="text-success">
+            ✓{" "}
+          </span>
+          {s.adultsNeeded === 1 ? "Its adult is here" : "Its adults are here"}
+        </p>
+      );
+    return (
+      <p className="text-sm font-medium text-warning">
+        <span aria-hidden>◆ </span>
+        {adults === 0 ? "No adult here yet" : `${plural(adults, "adult")} here`} · {s.adultsNeeded - adults} needed
+      </p>
+    );
+  };
+
+  const row = (p: RosterPerson) => {
+    const on = isHere(p);
+    return (
+      <li key={p.assignmentId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold [overflow-wrap:anywhere]">
+            {p.name}
+            <VolunteerTags minor={p.minor} />
+          </p>
+          {p.adultLine && <p className="text-sm text-muted">{p.adultLine}</p>}
+          {p.beforeRule && <p className="text-sm text-muted">{p.beforeRule === "adults_only" ? "Signed up before Adults only" : "Signed up before Adults needed per shift"}</p>}
+          {roster?.phones && p.phone && p.tel && (
+            <a href={`tel:${p.tel}`} className={`${ROWLINK} whitespace-nowrap`}>
+              Call {p.minor && p.callName ? `${p.callName} ` : ""}
+              {p.phone}
+            </a>
+          )}
+        </div>
+        {day ? (
+          on ? (
+            <span className="flex shrink-0 items-center gap-3 text-sm">
+              <span className="font-semibold text-success">✓ Checked in</span>
+              <button
+                id={`undo-${p.assignmentId}`}
+                type="button"
+                onClick={() => void checkIn(p, false)}
+                aria-label={`Undo check-in for ${p.name}`}
+                className={ROWLINK}
+              >
+                Undo
+              </button>
+            </span>
+          ) : (
+            <span className="flex shrink-0 items-center gap-3 text-sm">
+              <span className="text-muted">Not here yet</span>
+              <button
+                id={`checkin-${p.assignmentId}`}
+                type="button"
+                onClick={() => void checkIn(p, true)}
+                aria-label={`Check in ${p.name}`}
+                className={OUTLINE}
+              >
+                Check in
+              </button>
+            </span>
+          )
+        ) : p.beforeRule && roster?.manage ? (
+          <button
+            type="button"
+            onClick={() => void release(p)}
+            aria-disabled={busy[p.assignmentId] || undefined}
+            aria-label={`Release ${p.name}'s spot`}
+            className={`${ROWLINK} shrink-0 text-danger!`}
+          >
+            Release spot
+          </button>
+        ) : null}
+      </li>
+    );
+  };
+
+  return (
+    <section id="whos-signed-up" aria-labelledby={`who-${jobId}`} className={`scroll-mt-4 rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6 ${first ? "mb-4" : "mt-4"}`}>
+      <h2 id={`who-${jobId}`} className="text-lg font-semibold">
+        Who&apos;s signed up{roster && total ? ` · ${total}` : ""}
+      </h2>
+      <p aria-live="polite" className="sr-only">
+        {said}
+      </p>
+      {!roster ? (
+        <p className="mt-1 text-sm text-muted">{problem ?? "Loading…"}</p>
+      ) : total === 0 ? (
+        <p className="mt-1 text-sm text-muted">No one has signed up yet. People who sign up show here</p>
+      ) : (
+        <>
+          <p className="mt-1 text-sm text-muted">
+            {day ? (
+              <>{`Today · ${clock}. Tap Check in as people arrive`}</>
+            ) : roster.phones ? (
+              <>
+                Hosts and Volunteer Leads see phone numbers any day; Coordinators on event day ({roster.firstDay}). An under-18&apos;s number is their
+                adult&apos;s
+              </>
+            ) : (
+              <>Coordinators see phone numbers on event day ({roster.firstDay})</>
+            )}
+          </p>
+          {problem && (
+            <p role="alert" className="mt-2 text-sm font-semibold text-danger">
+              <span aria-hidden>▲ </span>
+              {problem}
+            </p>
+          )}
+          {done && (
+            <p role="status" className="mt-3 rounded-md bg-brand-soft px-3 py-2 text-sm">
+              {done}
+            </p>
+          )}
+          {kept.length > 0 && !day && (
+            <p className="mt-3 rounded-md bg-brand-soft px-3 py-2 text-sm">
+              <span className="font-semibold">
+                {kept.length} under 18 signed up before {kept.some((p) => p.beforeRule === "adults_only") ? "Adults only" : "Adults needed per shift"}.
+              </span>{" "}
+              They keep their spots unless you release them
+            </p>
+          )}
+          {roster.shifts
+            .filter((s) => s.list.length)
+            .map((s) => {
+              const shown = all[s.id] ? s.list : s.list.slice(0, SHOWN);
+              const hereCount = s.list.filter(isHere).length;
+              return (
+                <div key={s.id} className="mt-4">
+                  <h3 className="text-sm font-semibold tabular-nums">
+                    {s.time} · {day ? `${hereCount} of ${s.list.length} here` : `${s.list.length} of ${s.people}`}
+                  </h3>
+                  {day && adultLine(s)}
+                  <ul className="mt-1 divide-y divide-border rounded-lg border border-border" aria-label={`${jobName}, ${s.time}`}>
+                    {shown.map(row)}
+                  </ul>
+                  {s.list.length > SHOWN && !all[s.id] && (
+                    <button type="button" onClick={() => setAll((a) => ({ ...a, [s.id]: true }))} className={`${OUTLINE} mt-2`}>
+                      Show all {s.list.length}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          <p className="mt-4 text-sm text-muted">Volunteers&apos; details are deleted 10 days after the event</p>
+        </>
+      )}
+    </section>
+  );
+}

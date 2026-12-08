@@ -1063,6 +1063,39 @@ async function JobsStepPage({
   // shift changes save with Save and tell the people signed up.
   const signedUp = shifts.reduce((n, sh) => n + sh.registered_count, 0) + items.reduce((n, i) => n + (i.claimed_count ?? 0), 0);
   const live = event.status === "published" || signedUp > 0;
+  // The check-in desk's days (volunteers/page.tsx): the day before through the event.
+  const at = new Date();
+  const today = utcToZonedDate(at.toISOString(), tz);
+  const deskOpen = event.status === "published" && today >= new Date(Date.parse(`${event.starts_on}T00:00:00Z`) - 864e5).toISOString().slice(0, 10) && today <= event.ends_on;
+  // Who's here on the desk's days, per job (C8): check-ins, and adults on the shifts going on now.
+  const { data: inData } = deskOpen
+    ? await supabase
+        .from("volunteer_assignments")
+        .select("shift_id, checked_in_at, volunteers(minor)")
+        .in(
+          "shift_id",
+          shifts.map((sh) => sh.id),
+        )
+        .not("checked_in_at", "is", null)
+    : { data: [] };
+  const checkedIn = (inData ?? []) as unknown as { shift_id: string; volunteers: { minor: boolean } | null }[];
+  const nowMs = at.getTime();
+  const hereFor = (st: { id: string; adults_only?: boolean | null; min_adults?: number | null }) => {
+    if (!deskOpen) return null;
+    const own = shifts.filter((sh) => sh.station_id === st.id);
+    const ins = checkedIn.filter((c) => own.some((sh) => sh.id === c.shift_id));
+    const need = st.adults_only ? 0 : (st.min_adults ?? 0);
+    const noAdult =
+      need > 0 &&
+      own.some(
+        (sh) =>
+          Date.parse(sh.starts_at) <= nowMs &&
+          Date.parse(sh.ends_at) > nowMs &&
+          ins.filter((c) => c.shift_id === sh.id && !c.volunteers?.minor).length < need,
+      );
+    return { count: ins.length, noAdult };
+  };
+  for (const j of jobs) j.here = hereFor({ id: j.id, adults_only: j.adultsOnly, min_adults: j.minAdults });
   const coordinators = Object.fromEntries(setup.jobs.filter((j) => j.leads.length).map((j) => [j.id, j.leads.map((l) => l.name).join(", ")]));
   const days = eachDate(event.starts_on, event.ends_on).map((iso) => ({
     iso,
@@ -1088,6 +1121,7 @@ async function JobsStepPage({
         badge: event.status === "published" ? signupBadge(event) : null,
         previewHref: `/e/${event.slug}/volunteer`,
         timezone: tz,
+        deskOpen,
       }}
       jobs={jobs}
       pastJobs={pastJobs}

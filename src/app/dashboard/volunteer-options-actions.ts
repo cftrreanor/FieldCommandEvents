@@ -6,6 +6,8 @@ import { friendlyDbError } from "@/lib/action-state";
 import { requireUser } from "@/lib/auth";
 import { sendSignupChangeEmails } from "@/lib/signup-change-emails";
 import { createClient } from "@/lib/supabase/server";
+import { formatPhone } from "@/lib/phone";
+import { formatDate, formatTimeRange, utcToZonedDate } from "@/lib/time";
 
 // A volunteer job's More options, a list's details, What they do, and Release spot (More options spec 2026-12-08,
 // B3, B5, B11, B18, B19, B22). Every save goes through save_job_options (20270226000000), which writes only the fields
@@ -83,4 +85,115 @@ export async function releaseMinorSpot(
   }
   revalidatePath(`/dashboard/events/${eventId}`, "layout");
   return { ok: true, emailed: (r.emailed ?? 0) > 0 || Boolean(r.already), toName: r.to_name ?? null };
+}
+
+export type RosterPerson = {
+  assignmentId: string;
+  name: string;
+  minor: boolean;
+  /** Who to call: the person, or for an under-18 the adult who signed them up (never the teen's own number, P2). */
+  callName: string | null;
+  phone: string | null;
+  /** The number to dial (+15555550100), for the tel: link. */
+  tel: string | null;
+  /** An under-18's line: "Signed up by Grace Lin, parent or guardian", on their own, or from a spreadsheet (C1). */
+  adultLine: string | null;
+  checkedIn: boolean;
+  /** Signed up before an age rule that would now turn them away: Release spot (S3, N8). */
+  beforeRule: "adults_only" | "adults_needed" | null;
+};
+export type RosterShift = { id: string; time: string; startsAt: string; endsAt: string; people: number; adultsNeeded: number; list: RosterPerson[] };
+export type JobRoster = {
+  shifts: RosterShift[];
+  /** Phone numbers shown to this viewer now (Hosts and Volunteer Leads any day, a Coordinator on event day). */
+  phones: boolean;
+  /** Check in and Release spot: the event's hosts and Volunteer Leads. */
+  manage: boolean;
+  /** The check-in desk's window: the day before through the event (P4). */
+  deskOpen: boolean;
+  /** "Sat, Oct 17": the event's first day, for the phone rule's line. */
+  firstDay: string;
+  now: string;
+};
+
+/** A job's Who's signed up (12b): the roster with the phone rule applied in the database (`station_roster`, B25). */
+export async function loadJobRoster(eventId: string, jobId: string): Promise<{ ok: true; roster: JobRoster } | { ok: false; error: string }> {
+  await requireUser();
+  if (!UUID.test(eventId) || !UUID.test(jobId)) return { ok: false, error: "Something went wrong. Reload the page and try again" };
+  const supabase = await createClient();
+  const [{ data: ev }, { data: st }, { data: shiftData }, { data: rows, error }, { data: manage }] = await Promise.all([
+    supabase.from("events").select("timezone, starts_on, ends_on").eq("id", eventId).maybeSingle(),
+    supabase.from("stations").select("adults_only, min_adults").eq("id", jobId).eq("event_id", eventId).maybeSingle(),
+    supabase.from("shifts").select("id, starts_at, ends_at, max_capacity, adults_only").eq("station_id", jobId).order("starts_at"),
+    supabase.rpc("station_roster", { p_station_id: jobId }),
+    supabase.rpc("can_manage_volunteers", { ev: eventId }),
+  ]);
+  if (error || !ev || !st) {
+    if (error && error.code !== "42501") console.error("Loading a job's roster failed", error);
+    return { ok: false, error: "Couldn't load who's signed up. Check your connection" };
+  }
+  const tz = ev.timezone as string;
+  const now = new Date();
+  const today = utcToZonedDate(now.toISOString(), tz);
+  const dayBefore = new Date(Date.parse(`${ev.starts_on}T00:00:00Z`) - 864e5).toISOString().slice(0, 10);
+  type Row = {
+    assignment_id: string;
+    shift_id: string;
+    volunteer_name: string;
+    phone: string | null;
+    checked_in_at: string | null;
+    contact_locked: boolean;
+    minor: boolean;
+    signed_up_by: string | null;
+    adult_name: string | null;
+    adult_phone: string | null;
+    imported: boolean | null;
+  };
+  const all = (rows ?? []) as Row[];
+  const min = st.adults_only ? 0 : (st.min_adults ?? 0);
+  const shifts: RosterShift[] = ((shiftData ?? []) as { id: string; starts_at: string; ends_at: string; max_capacity: number; adults_only: boolean | null }[]).map((s) => {
+    const people = all.filter((r) => r.shift_id === s.id);
+    const minors = people.filter((r) => r.minor).length;
+    // More under-18s than the spots adults needed leaves: every under-18 on the shift can be released.
+    const over = !st.adults_only && !s.adults_only && min > 0 && minors > Math.max(s.max_capacity - min, 0);
+    return {
+      id: s.id,
+      time: formatTimeRange(s.starts_at, s.ends_at, tz, { zone: false }),
+      startsAt: s.starts_at,
+      endsAt: s.ends_at,
+      people: s.max_capacity,
+      adultsNeeded: st.adults_only || s.adults_only ? 0 : min,
+      list: people.map((r) => {
+        const adult = r.minor ? (r.adult_name ?? r.signed_up_by) : null;
+        return {
+          assignmentId: r.assignment_id,
+          name: r.volunteer_name,
+          minor: r.minor,
+          callName: r.minor ? adult : null,
+          phone: formatPhone(r.minor ? r.adult_phone : r.phone) || null,
+          tel: (r.minor ? r.adult_phone : r.phone) ?? null,
+          adultLine: !r.minor
+            ? null
+            : adult
+              ? `Signed up by ${adult}, parent or guardian`
+              : r.imported
+                ? "Added from a spreadsheet · no adult's number"
+                : "Signed up on their own · no adult's number",
+          checkedIn: Boolean(r.checked_in_at),
+          beforeRule: r.minor && (st.adults_only || s.adults_only) ? "adults_only" : r.minor && over ? "adults_needed" : null,
+        };
+      }),
+    };
+  });
+  return {
+    ok: true,
+    roster: {
+      shifts,
+      phones: !all.some((r) => r.contact_locked),
+      manage: manage === true,
+      deskOpen: today >= dayBefore && today <= ev.ends_on,
+      firstDay: formatDate(ev.starts_on, { year: undefined }),
+      now: now.toISOString(),
+    },
+  };
 }
