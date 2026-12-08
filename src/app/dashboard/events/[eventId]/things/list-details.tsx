@@ -158,7 +158,7 @@ export function ListDetails({
   const newDate = (list.instructions ?? "").includes(NEW_DATE) || (list.location ?? "").includes(NEW_DATE);
   return (
     <div className="mt-1">
-      <p role="status" className={result ? "mb-1 rounded-md bg-brand-soft px-3 py-2 text-sm" : "sr-only"}>
+      <p role="status" className={result ? "mb-1 text-sm font-medium" : "sr-only"}>
         {result && (
           <>
             <span aria-hidden className="text-success">
