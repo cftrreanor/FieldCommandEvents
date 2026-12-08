@@ -227,3 +227,11 @@ Round 3 questions (mock-ups 49–61, commit d6a4d1d4):
 | N8 | Telling a teen whose spot is released after Adults only | Always email them, no checkbox | Yes (owner, 2026-12-08) |
 
 Correction: Claude told the owner a teen's details are deleted 30 days after the event; it's 10 days (PHONE_DAYS).
+
+Round 3 light check (docs/design-reviews/2026-12-08-more-options-mockups.md, C1–C10):
+
+| # | Question | Decision | Owner |
+|---|----------|----------|-------|
+| C1 | Imported under-18 rows and phone numbers | Two optional import columns, "Parent or guardian name" and "Parent or guardian phone"; a teen's own number is never kept; with no adult's number the row says "Added from a spreadsheet · no adult's number" | Yes (owner, 2026-12-08) |
+| C2 | Release spot | Ask first: "Release Ava L.'s spot? We'll email Grace Lin that Ava isn't on this shift anymore" (Release spot / Keep Ava), then "Spot released · Grace Lin was emailed" | Yes (owner, 2026-12-08) |
+| C3–C10 | The smaller items | Fixed during the build as the consultant suggested (Coordinators see only the controls they can use), checked at the built-page check; no redraw | Yes (owner, 2026-12-08) |
