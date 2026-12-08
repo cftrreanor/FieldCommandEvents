@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { eventAccess, roomWords, canAddNow, endedShortLine, freesWords, leaveBackWords, toGo, undoWords, endedLicenseWords, endedStaffWords, noWayBackWords, overCountWords, overLicensesLine, staffClosedWords } from "./team-words.ts";
+import { eventAccess, undoToldWords, roomWords, canAddNow, endedShortLine, freesWords, leaveBackWords, toGo, undoWords, endedLicenseWords, endedStaffWords, noWayBackWords, overCountWords, overLicensesLine, staffClosedWords } from "./team-words.ts";
 
 // The same words as team_add_reason in supabase/migrations/20270215000000_free_limits.sql (and its security tests).
 test("ended package, team over Free's licenses, with invitations", () => {
@@ -85,7 +85,7 @@ test("the ended lines", () => {
   assert.equal(endedShortLine({ kind: "lapsed", packageName: "Event Command", day: null }), "Your Event Command package ended.");
 });
 
-// The same cases as team_can_add's security tests (20270225000000_my_team.sql), so the page and the database agree (E6).
+// The same cases as team_can_add's security tests (20270227000000_my_team.sql), so the page and the database agree (E6).
 test("canAddNow follows team_can_add", () => {
   const eventCommand = { used: 9, max: null, plan: "Event Command", eventStaff: true };
   const free = { used: 1, max: 2, plan: "Free", eventStaff: false };
@@ -128,4 +128,12 @@ test("eventAccess: the same event, the same moment, open far west and closed far
   assert.equal(eventAccess("2026-12-10", "Pacific/Kiritimati", now).accessOpen, false);
   assert.equal(eventAccess("2026-12-19", "Pacific/Pago_Pago", now).ended, false);
   assert.equal(eventAccess("2026-12-19", "Pacific/Kiritimati", now).ended, true);
+});
+
+test("undo: who was told, by name (re-check R8)", () => {
+  assert.equal(undoToldWords("Colin", true, []), "We've let Colin know.");
+  assert.equal(undoToldWords("Colin", false, ["Lena Okafor"]), "We've let Lena Okafor know Colin is back.");
+  assert.equal(undoToldWords("Colin", true, ["Lena Okafor"]), "We've let Colin and Lena Okafor know Colin is back.");
+  assert.equal(undoToldWords("Colin", true, ["Lena Okafor", "Priya Shah"]), "We've let Colin, Lena Okafor, and Priya Shah know Colin is back.");
+  assert.equal(undoToldWords("Colin", false, []), "");
 });

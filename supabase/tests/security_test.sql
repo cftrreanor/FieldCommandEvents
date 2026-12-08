@@ -10281,7 +10281,7 @@ begin
       where user_id = '0000007e-0000-0000-0000-000000000004' and event_id = '7d000000-0000-0000-0000-0000000000e1'));
   exception when sqlstate 'P0001' then ok := sqlerrm like 'Your team is full: %';
   end;
-  -- It says team_add_reason's own sentence (20270225000000_my_team.sql, part 5).
+  -- It says team_add_reason's own sentence (20270227000000_my_team.sql, part 5).
   assert ok, 'Undo can''t go over the plan''s licenses, and says why in the database''s words';
 end $$;
 reset role;
@@ -12723,8 +12723,8 @@ drop function if exists public.volunteer_part_signups(uuid, text);
 \ir ../migrations/20270226000000_volunteer_more_options.sql
 \ir ../migrations/20270226000000_volunteer_more_options.sql
 -- (And My team redefines Free's team_add_reason with its make-room words. Run twice: safe to run again.)
-\ir ../migrations/20270225000000_my_team.sql
-\ir ../migrations/20270225000000_my_team.sql
+\ir ../migrations/20270227000000_my_team.sql
+\ir ../migrations/20270227000000_my_team.sql
 do $$
 declare sm jsonb := (select summary from public.event_copies where event_id = current_setting('dup.cp')::uuid);
 begin
@@ -18634,7 +18634,7 @@ delete from public.organizations where id in ('ad0e0000-0000-0000-0000-000000000
 delete from auth.users where id::text like 'ad0e0000-0000-0000-0000-00000000000_';
 
 -- ---------------------------------------------------------------------------
--- My team, phone first (20270225000000_my_team.sql, owner decisions 2026-12-06 rows 10, 13, 17):
+-- My team, phone first (20270227000000_my_team.sql, owner decisions 2026-12-06 rows 10, 13, 17):
 -- team_can_add says only yes or no, and account_contacts answers up to 10 days after an event.
 -- ---------------------------------------------------------------------------
 reset role;

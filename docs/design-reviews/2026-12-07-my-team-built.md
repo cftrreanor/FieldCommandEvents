@@ -53,3 +53,8 @@ Engineer and consultant, cold. All fixes work; none of the builder's choices F1�
 | R8 | "We've emailed the 2 people we told" makes people count; name them | Consultant | 1 |
 | R9 | After Done, Undo is a long scroll away and the card shows no sign of the removal | Consultant | 1 |
 | R10 | "no limit on the Event Command package" wraps the one-line count; "35 licenses in use · Event Command package" | Consultant | 1 |
+
+Fixed 2026-12-08 (owner row 21). Before and after at 390: `fix-R2`, `-R3`, `-R7`, `-R8`, `-R9`, `-R10`, `-R10-full`
+(`-before-after-390.png`), and `fix-R6-before-after-844-side.png`. R1, R4, and R5 have no screen: R1 and R4 are covered by
+security tests, R4 also by `src/lib/team-words.test.ts`. Builder choices G1–G7 are in
+`docs/design-decisions/2026-12-06-my-team.md`.

@@ -13,7 +13,7 @@ import { sendInvitation } from "@/lib/send-invitation";
 import { leadWords } from "@/lib/event-types";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { utcToZonedDate } from "@/lib/time";
-import { ACCESS_DAYS, eventAccess } from "@/lib/team-words";
+import { ACCESS_DAYS, eventAccess, undoToldWords } from "@/lib/team-words";
 
 const inviteSchema = z.object({
   email: z.string().trim().toLowerCase().email("Please enter a valid email address."),
@@ -277,12 +277,7 @@ export async function resendTeamInvitation(invitationId: string): Promise<Resend
   await requireUser();
   // Only an invitation you can see (the database's rules); prepare_invitation_email then checks you may send it.
   const supabase = await createClient();
-  const { data: inv, error } = await supabase
-    .from("invitations")
-    .select("id, organization_id, event_id, as_host, role")
-    .eq("id", invitationId)
-    .is("accepted_at", null)
-    .maybeSingle();
+  const { data: inv, error } = await supabase.from("invitations").select("id, organization_id, event_id, as_host, role, held_for_publish").eq("id", invitationId).is("accepted_at", null).maybeSingle();
   if (error) {
     console.error("Reading the invitation before resending failed", error.message);
     return { error: "We couldn't resend that invitation. Try again in a moment." };
@@ -293,7 +288,9 @@ export async function resendTeamInvitation(invitationId: string): Promise<Resend
   }
   // May this person send it? Asked with their own sign-in, by the same rule as prepare_invitation_email, before the send
   // is claimed (re-check R5): someone who may only see it never holds it as "being sent" for others.
-  if (!(await maySendInvitation(supabase, inv))) return { error: "You don't have permission to do that." };
+  const may = await maySendInvitation(supabase, inv);
+  if (may === null) return { error: "We couldn't resend that invitation. Try again in a moment." };
+  if (!may) return { error: "You don't have permission to do that." };
   // Safe to tap twice (E2): the send is claimed in one statement, and only the tap that claims it sends. A tap that
   // finds one sent (or being sent) in the last 30 seconds sends nothing, and says so: it never says it sent.
   const claim = await claimSend(invitationId);
@@ -314,15 +311,21 @@ export async function resendTeamInvitation(invitationId: string): Promise<Resend
   return sent ? { ok: true, resend: "sent", message: "Sent again." } : { error: "The email didn't go out. Use Copy link and send it yourself." };
 }
 
-/** prepare_invitation_email's permission rule, asked with the person's own client: a yes or no only. */
+/** prepare_invitation_email's permission rule, asked with the person's own client: yes, no, or null when it couldn't ask. */
 async function maySendInvitation(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  inv: { organization_id: string; event_id: string | null; as_host: boolean; role: string | null },
-): Promise<boolean> {
-  if (inv.as_host || inv.role === "co_host") return !!(await supabase.rpc("is_org_owner", { org: inv.organization_id })).data;
+  inv: { organization_id: string; event_id: string | null; as_host: boolean; role: string | null; held_for_publish: boolean | null },
+): Promise<boolean | null> {
+  const ask = async (q: PromiseLike<{ data: unknown; error: { message: string } | null }>) => {
+    const { data, error } = await q;
+    if (error) console.error("Checking who may resend an invitation failed", error.message);
+    return error ? null : !!data;
+  };
+  if (inv.as_host || inv.role === "co_host") return ask(supabase.rpc("is_org_owner", { org: inv.organization_id }));
   if (!inv.event_id) return false;
-  if ((await supabase.rpc("is_event_admin", { ev: inv.event_id })).data) return true;
-  return inv.role === "section_lead" && !!(await supabase.rpc("can_manage_volunteers", { ev: inv.event_id })).data;
+  const admin = await ask(supabase.rpc("is_event_admin", { ev: inv.event_id }));
+  if (admin !== false || inv.held_for_publish || inv.role !== "section_lead") return admin;
+  return ask(supabase.rpc("can_manage_volunteers", { ev: inv.event_id }));
 }
 
 /**
@@ -844,19 +847,17 @@ export async function undoRemoval(removalIds: string[]): Promise<ActionState> {
     }),
   );
   revalidatePath("/dashboard", "layout");
-  // Who was told, by name (re-check R8): "We've let Colin and Lena Okafor know Colin is back".
+  // Who was told, by name (re-check R8): "We've let Colin and Lena Okafor know Colin is back". An email with no name on
+  // the account is said as the address.
   const toldList = [...byEmail].filter((_, i) => sent[i]);
   const first = who.split(/\s+/)[0] || who;
+  const toThem = toldList.some(([, n]) => n.toPerson);
   const others = toldList.filter(([, n]) => !n.toPerson).map(([email]) => email);
-  const { data: named } = others.length ? await admin.from("profiles").select("email, full_name").in("email", others) : { data: [] };
+  const { data: named, error: namedError } = others.length ? await admin.from("profiles").select("email, full_name").in("email", others) : { data: [], error: null };
+  if (namedError) console.error("Reading the names of the people told about an undo failed", namedError.message);
   const nameFor = (email: string) => (named ?? []).find((p) => p.email?.toLowerCase() === email.toLowerCase())?.full_name || email;
-  const told = [...(toldList.some(([, n]) => n.toPerson) ? [first] : []), ...others.map(nameFor)];
-  return {
-    ok: true,
-    message: `${who} is back as ${listAnd([...new Set(restored.map(roleName))])}, with their jobs.${
-      told.length ? ` We've let ${listAnd(told)} know${told.length > 1 ? ` ${first} is back` : ""}.` : ""
-    }`,
-  };
+  const told = undoToldWords(first, toThem, others.map(nameFor));
+  return { ok: true, message: `${who} is back as ${listAnd([...new Set(restored.map(roleName))])}, with their jobs.${told ? ` ${told}` : ""}` };
 }
 
 /** "2 events". */

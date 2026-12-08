@@ -18,6 +18,17 @@ export function eventAccess(endsOn: string, timezone: string, nowIso: string = n
   return { ended: endsOn < today, accessUntil, accessOpen: accessUntil >= today };
 }
 
+/**
+ * After an Undo, who was told, by name (re-check R8): "We've let Colin and Lena Okafor know Colin is back." The person
+ * put back is said by first name; "know Colin is back" is left off only when they're the one told.
+ */
+export function undoToldWords(first: string, toThem: boolean, others: string[]): string {
+  const told = [...(toThem ? [first] : []), ...others];
+  if (!told.length) return "";
+  const list = told.length < 3 ? told.join(" and ") : `${told.slice(0, -1).join(", ")}, and ${told[told.length - 1]}`;
+  return `We've let ${list} know${told.length > 1 || !toThem ? ` ${first} is back` : ""}.`;
+}
+
 /** What a co-host can do: the one sentence used on My team and in team setup. */
 export const CO_HOST_POWERS =
   "Co-hosts can do everything the Account Host can on the events they co-host, except invite or remove co-hosts, or delete events.";
@@ -146,7 +157,7 @@ export function endedShortLine(o: { kind: EndedKind; packageName: string; day: s
 export type SpotsNow = { used: number; max: number | null; plan: string; eventStaff: boolean };
 
 /**
- * Could someone be added now: the page's copy of team_can_add (20270225000000_my_team.sql), for removals worked out
+ * Could someone be added now: the page's copy of team_can_add (20270227000000_my_team.sql), for removals worked out
  * before they happen. `leaving`: the person being removed counts as gone. The database answers the same (E6, tested).
  */
 export function canAddNow(s: SpotsNow, staff: boolean, leaving = false) {
