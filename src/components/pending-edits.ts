@@ -4,6 +4,7 @@ import * as Sentry from "@sentry/nextjs";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from "react";
 import { confirmDialog } from "@/components/confirm-dialog";
+import { hasOpenNames, leaveOpenNames } from "@/components/open-names";
 
 /**
  * Everything on a page that isn't saved yet (a volunteer job's page, band registration): an item to bring
@@ -159,16 +160,26 @@ export function useLeaveGuard(what = "A change") {
   useEffect(() => {
     const guard = (e: MouseEvent) => {
       const c = pendingCounts();
-      if (!c.saving && !c.failed && !c.unadded && !c.incomplete) return;
+      // A name open for editing (Edit beside an item's or a job's name) counts as a way out to handle, including a
+      // link to another part of the same page ("?station=…", More options), spec 2026-12-08 1a.
+      const names = hasOpenNames();
+      if (!names && !c.saving && !c.failed && !c.unadded && !c.incomplete) return;
       const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
       if (!a || a.target === "_blank" || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
       const href = a.getAttribute("href") ?? "";
-      if (!href.startsWith("/")) return;
+      if (!href.startsWith("/") && !(names && href.startsWith("?"))) return;
       e.preventDefault();
       e.stopPropagation();
       if (leaving.current) return;
       leaving.current = true;
       void (async () => {
+        // Save the open name (or ask first on a published event); if it can't be saved, stay, with the field saying why.
+        if (names && !(await leaveOpenNames())) {
+          leaving.current = false;
+          return;
+        }
+        // Let the page take the closed box off its "not saved" line before checking what's left.
+        if (names) await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
         flushPending();
         const saved = await settled();
         // Something isn't filled in: show which boxes (each says why) before asking.

@@ -346,15 +346,13 @@ export async function reorderJobs(eventId: string, ids: string[]): Promise<{ ok:
   return { ok: true };
 }
 
-/** A job's name and what volunteers do, from its page. */
-export async function saveJobText(eventId: string, jobId: string, name: string, duties: string): Promise<{ ok: true } | Fail> {
+/** What a job's volunteers do, from its page's drawer. Its name is fixed with Edit beside it (renameJob, spec 2026-12-08 B2). */
+export async function saveJobDuties(eventId: string, jobId: string, duties: string): Promise<{ ok: true } | Fail> {
   await requireUser();
-  if (!name.trim()) return fail("Add the job's name.");
-  if (name.trim().length > 120) return fail("Keep the name under 120 characters.");
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("stations")
-    .update({ name: name.trim(), instructions: duties.trim() || null })
+    .update({ instructions: duties.trim() || null })
     .eq("id", jobId)
     .eq("event_id", eventId)
     .select("id");

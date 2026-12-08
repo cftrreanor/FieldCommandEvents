@@ -96,6 +96,9 @@ depend on a part being on take a share lock.
 - **Again in:** volunteer needs re-check (2026-12-07): the cancel deleted rows using a "stays" flag read a moment
   earlier, so a check-in landing in between was deleted. **Sharper rule:** the `delete`'s own `where` re-checks the
   condition (`checked_in_at is null and starts_at > now()`), so the compare catches the change.
+- **Again in:** volunteer fixes mock-ups, 2026-12-08 (Undo of a just-saved job would check for sign-ups, then delete,
+  and deleting cascades to sign-ups). **Sharper rule:** an Undo that deletes locks the row and re-checks "no sign-ups"
+  in the delete's own `where`.
 
 ## E8. Every change goes through its guarded function
 When a change needs a confirm, an email, or a check, grant only what creating a row needs (`insert`), and make every

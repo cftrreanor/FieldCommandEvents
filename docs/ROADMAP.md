@@ -72,6 +72,14 @@ Last updated October 2026.
    (docs/design-reviews/2026-10-30-setup-redesign-mockup.md, finding 1).
 1. **Privacy policy and terms of service pages**, once the attorney's review is done; swap the
    attorney's wording into the school-records reminders (src/lib/records.ts)
+2. **Volunteer fixes** (owner, 2026-12-08), one PR:
+   - **Fix a typo right where you made it.** While building a job or an item to bring, anything just typed or added can
+     be edited right then and there, in place, without deleting it and starting over.
+   - **Later (owner VF5, 2026-12-08):** fix a Coordinator's mistyped email (sends to the right address, old link stops
+     working), Undo after "Save and add another job", a preview of pasted job names, and duties on shift rows. Mock-ups
+     and panel findings: docs/design-reviews/2026-12-08-volunteer-fixes-mockups(.md).
+   - **Say when something is copied.** Every "Copy" and "Copy link" gives clear feedback that it worked, where the
+     person is looking.
 
 ## Before the pilot ends
 - **Stripe** subscription checkout and invoices for purchase orders (set up the business entity
@@ -109,6 +117,8 @@ Last updated October 2026.
   - one label per field on Event settings and setup: "Runs more than one day" and "Place"
   - the shared step bar, pinned bottom bar, and drawers as built for volunteer setup (one filled button in the bar,
     status in words, "Now · Done", drawers from the bottom on phones with confirms inside)
+  - the copy button with "✓ Copied" on the button, announced, with a fallback when copying is blocked (volunteer
+    fixes, 2026-12-08; owner decision VF4: volunteer events first, then each event type or function as it's worked on)
   - the design and engineering lessons learned on volunteer setup (docs/design-lessons.md, docs/engineering-lessons.md)
 
 ## Decisions made
