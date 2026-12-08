@@ -58,4 +58,4 @@ server's 2,000 limit on What they do, missing states (items Coordinators with Re
 
 ## Owner decisions
 
-To come (asked 2026-12-08).
+Answered 2026-12-08: N5 (changed) and P1–P6 in docs/design-decisions/2026-12-06-volunteer-event.md.

@@ -206,3 +206,15 @@ Round 2 questions (mock-ups 24–48):
 | N4 | Where Import volunteers is reached | From Jobs and shifts | Yes (owner, 2026-12-08) |
 | N5 | Adults only and adults needed on Items to bring lists | Drop them for lists. They never applied to items (teens 13–17 can sign up to bring; an adult signs up anyone under 13), so nothing changes for families | Yes (owner, 2026-12-08, after asking how a minor signing up would work) |
 | N6 | Who's signed up, long shifts | 8 people per shift, then "Show all" | Yes (owner, 2026-12-08) |
+
+Mock-up panel (docs/design-reviews/2026-12-08-more-options-mockups.md):
+
+| # | Question | Decision | Owner |
+|---|----------|----------|-------|
+| N5 (changed) | Adults only on Items to bring lists, after the correction that the sign-up page does enforce it (S8) | Keep it, working properly: "Adults only (18+)" in the list's Details drawer, shown on the list on the sign-up page, and enforced by the database too. Replaces N5 above, which was answered on Claude's wrong explanation. Adults needed per shift stays dropped for lists | Yes (owner, 2026-12-08) |
+| P1 | Telling volunteers about a change after they signed up (S2): place, drop-off spot, or instructions | Offer "Email the 6 volunteers about this change", checked by default; unchecked saves without emailing. Name fixes still never email (VF1) | Yes (owner, 2026-12-08) |
+| P2 | Phone numbers for someone under 18 on Who's signed up (S9) | Show the adult who signed them up ("Call Grace Lin"), never the teen's own number. Who sees numbers and when stays as today (Hosts and Volunteer Leads any day, Coordinators on event day), and the help line says so | Yes (owner, 2026-12-08) |
+| P3 | Old "report to" places from before the redesign (S7) | An organizer checks first: an old place shows to volunteers only once saved on the new More options page; until then More options shows it with "Check this place". Count them during the build | Yes (owner, 2026-12-08) |
+| P4 | Event day on Who's signed up (S6) | Who's signed up first on event day, with a Check in button on each row now (not left to the event-day piece) | Yes (owner, 2026-12-08) |
+| P5 | Undo an import (S5) | Later (roadmap); this piece checks age rules, lists skipped rows with a download, sends no emails before publishing, and reaches import after publishing | Yes (owner, 2026-12-08) |
+| P6 | Everything else the panel raised (S1, S3, S4, S5's rest, S10, S11, and the severity 2 and below) | Fix as the panel suggested, redraw, then a quick check by the consultant. UI's −/+ steppers not taken (NumberInput rule) | Yes (owner, 2026-12-08) |
