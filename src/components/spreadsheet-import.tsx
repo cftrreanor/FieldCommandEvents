@@ -1,12 +1,13 @@
 "use client";
 
-import { CSV_TYPE } from "@/lib/csv";
-import { useId, useMemo, useRef, useState, useTransition } from "react";
+import { CSV_TYPE, downloadCsv } from "@/lib/csv";
+import { useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { Button, Select } from "@/components/ui";
 import {
   guessChoice,
   guessColumns,
   MAX_IMPORT_ROWS,
+  NO_COLUMN,
   planBands,
   planParents,
   planVolunteers,
@@ -33,14 +34,43 @@ type Props = {
   /** A checkbox for emailing each person a confirmation, when there's one to send. */
   emailOption?: string;
   action: (records: ImportRecord[], sendEmails: boolean) => Promise<ImportResult>;
+  /** In place of the email checkbox: why there's no email yet (a volunteer draft, C5). Nothing is emailed. */
+  emailOff?: string;
+  /** More checks from the database before importing (age rules, B21): problems for rows that won't come in. */
+  extraProblems?: (records: ImportRecord[]) => Promise<RowProblem[]>;
+  /** A shift's name as it's written here, for the hint on an unmatched shift (C6). */
+  shiftExample?: string;
+  /** The page's pinned bar holds the Import button (L13): it's drawn from this, and the card has none. */
+  bar?: (state: ImportBarState) => ReactNode;
 };
+
+/** What the page's pinned bar shows for an import (12d). */
+export type ImportBarState =
+  | { kind: "pick" }
+  | { kind: "missing"; what: string; tryImport: () => void }
+  | { kind: "checking" }
+  | { kind: "ready"; count: number; skipped: number; noun: { one: string; many: string }; submit: () => void; pending: boolean }
+  | { kind: "done" };
 
 /**
  * Bring in a spreadsheet of registrations: pick a .csv or .xlsx file, check
  * which column is which (and match list answers like shifts or grades), see
  * every row that can't come in and why, then import the rest.
  */
-export function SpreadsheetImport({ kind, fields, choices = {}, chaperoneLimit = 500, noun, templateName, emailOption, action }: Props) {
+export function SpreadsheetImport({
+  kind,
+  fields,
+  choices = {},
+  chaperoneLimit = 500,
+  noun,
+  templateName,
+  emailOption,
+  action,
+  emailOff,
+  extraProblems,
+  shiftExample,
+  bar,
+}: Props) {
   const id = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -52,6 +82,9 @@ export function SpreadsheetImport({ kind, fields, choices = {}, chaperoneLimit =
   const [sendEmails, setSendEmails] = useState(true);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [pending, startTransition] = useTransition();
+  // The rows that weren't imported, kept after an import for their download (12d).
+  const [kept, setKept] = useState<{ headers: string[]; rows: string[][]; problems: RowProblem[] } | null>(null);
+  const [tried, setTried] = useState(false);
 
   const reset = () => {
     setFileName(null);
@@ -60,6 +93,7 @@ export function SpreadsheetImport({ kind, fields, choices = {}, chaperoneLimit =
     setColumns({});
     setChoiceMaps({});
     setReadError(null);
+    setTried(false);
     if (fileInput.current) fileInput.current.value = "";
   };
 
@@ -91,23 +125,71 @@ export function SpreadsheetImport({ kind, fields, choices = {}, chaperoneLimit =
 
   const records = useMemo(() => toRecords(rows, columns, choiceMaps), [rows, columns, choiceMaps]);
   const missing = fields.filter((f) => f.required && columns[f.key] == null);
-  const plan = useMemo(() => {
+  const basePlan = useMemo(() => {
     if (missing.length) return null;
     if (kind === "bands") return planBands(records, { chaperoneLimit });
-    if (kind === "volunteers") return planVolunteers(records);
+    if (kind === "volunteers") return planVolunteers(records, { shiftExample });
     return planParents(records);
-  }, [kind, records, chaperoneLimit, missing.length]);
+  }, [kind, records, chaperoneLimit, missing.length, shiftExample]);
+  // The database's checks (age rules): rows they turn away come out of the plan, with why.
+  const [extra, setExtra] = useState<{ for: ImportRecord[]; problems: RowProblem[] } | null>(null);
+  useEffect(() => {
+    if (!extraProblems || !basePlan) return;
+    let live = true;
+    void extraProblems(records)
+      .then((problems) => live && setExtra({ for: records, problems }))
+      .catch(() => live && setExtra({ for: records, problems: [] }));
+    return () => {
+      live = false;
+    };
+  }, [extraProblems, basePlan, records]);
+  const checking = Boolean(extraProblems && basePlan && extra?.for !== records);
+  const plan = useMemo(() => {
+    if (!basePlan) return null;
+    const more = extraProblems && extra?.for === records ? extra.problems : [];
+    if (!more.length) return basePlan;
+    const out = new Set(more.flatMap((p) => p.rows));
+    return { items: basePlan.items.filter((i) => !i.rows.some((r) => out.has(r))), problems: [...basePlan.problems, ...more] };
+  }, [basePlan, extra, extraProblems, records]);
 
   const choiceFields = fields.filter((f) => f.choice && columns[f.key] != null && choices[f.key]);
 
   function submit() {
     if (!plan?.items.length) return;
+    // Rows the checks turned away stay out (the database would refuse them too).
+    const out = new Set(plan.problems.flatMap((p) => p.rows));
+    const sending = records.filter((r) => !out.has(r.row));
     startTransition(async () => {
-      const r = await action(records, Boolean(emailOption) && sendEmails);
+      const r = await action(sending, Boolean(emailOption) && !emailOff && sendEmails);
       setResult(r);
-      if (r.ok) reset();
+      if (r.ok) {
+        const skipped = [...plan.problems, ...(r.skipped ?? []).filter((p) => !p.rows.some((x) => out.has(x)))];
+        setKept(skipped.length ? { headers, rows, problems: skipped } : null);
+        reset();
+      }
     });
   }
+
+  /** "Download the 2 rows to fix": those rows as they were, with a Problem column (B21). */
+  function downloadProblems(from: { headers: string[]; rows: string[][]; problems: RowProblem[] }) {
+    const why = new Map(from.problems.flatMap((p) => p.rows.map((r) => [r, p.message])));
+    const out = [...why.keys()].sort((a, b) => a - b).map((r) => [...(from.rows[r - 2] ?? []), why.get(r) ?? ""]);
+    downloadCsv("rows-to-fix.csv", [[...from.headers, "Problem"], ...out]);
+  }
+  const problemRows = (problems: RowProblem[]) => countRows(problems);
+  const barState: ImportBarState = !fileName
+    ? result?.ok
+      ? { kind: "done" }
+      : { kind: "pick" }
+    : missing.length
+      ? {
+          kind: "missing",
+          what: missing[0].label,
+          tryImport: () => setTried(true),
+        }
+      : checking || !plan
+        ? { kind: "checking" }
+        : { kind: "ready", count: plan.items.length, skipped: problemRows(plan.problems), noun, submit, pending };
 
   function downloadTemplate() {
     const url = URL.createObjectURL(new Blob([templateCsv(fields)], { type: CSV_TYPE }));
@@ -123,7 +205,17 @@ export function SpreadsheetImport({ kind, fields, choices = {}, chaperoneLimit =
       {result?.ok && (
         <div role="status" className="rounded-md border border-success/40 bg-success-soft px-4 py-3">
           <p className="font-semibold">✓ {result.message}</p>
-          {result.skipped && result.skipped.length > 0 && <Problems problems={result.skipped} title={`${result.skipped.length} couldn't be added`} open />}
+          {result.emailed && <p className="text-sm">{result.emailed}</p>}
+          {kept ? (
+            <>
+              <Problems problems={kept.problems} title={`${problemRows(kept.problems)} row${problemRows(kept.problems) === 1 ? "" : "s"} weren't imported`} open />
+              <button type="button" onClick={() => downloadProblems(kept)} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground">
+                Download the {problemRows(kept.problems)} row{problemRows(kept.problems) === 1 ? "" : "s"} to fix
+              </button>
+            </>
+          ) : (
+            result.skipped && result.skipped.length > 0 && <Problems problems={result.skipped} title={`${result.skipped.length} couldn't be added`} open />
+          )}
         </div>
       )}
       {result?.error && (
@@ -132,7 +224,7 @@ export function SpreadsheetImport({ kind, fields, choices = {}, chaperoneLimit =
         </p>
       )}
 
-      {!fileName ? (
+      {result?.ok && bar && !fileName ? null : !fileName ? (
         <div className="space-y-3">
           <label htmlFor={`${id}-file`} className="block text-sm font-semibold">
             Pick a spreadsheet file
@@ -183,19 +275,27 @@ export function SpreadsheetImport({ kind, fields, choices = {}, chaperoneLimit =
                   <Select
                     value={columns[f.key] ?? ""}
                     onChange={(e) => setColumn(f.key, e.target.value === "" ? null : Number(e.target.value))}
-                    aria-invalid={f.required && columns[f.key] == null ? true : undefined}
+                    aria-invalid={f.required && columns[f.key] == null && (tried || !f.noneLabel) ? true : undefined}
+                    aria-describedby={f.hint ? `${id}-${f.key}-hint` : undefined}
                   >
-                    <option value="">— Not in my spreadsheet —</option>
+                    {/* A required column with a "none" answer starts at "Pick one", never red until Import is tried (L22). */}
+                    <option value="">{f.noneLabel ? "— Pick one —" : "— Not in my spreadsheet —"}</option>
+                    {f.noneLabel && <option value={NO_COLUMN}>{f.noneLabel}</option>}
                     {headers.map((h, i) => (
                       <option key={i} value={i}>
                         {h || `Column ${i + 1}`}
                       </option>
                     ))}
                   </Select>
+                  {f.hint && (
+                    <span id={`${id}-${f.key}-hint`} className="text-sm text-muted">
+                      {f.hint}
+                    </span>
+                  )}
                 </label>
               ))}
             </div>
-            {missing.length > 0 && (
+            {missing.length > 0 && (tried || !missing.every((f) => f.noneLabel)) && (
               <p role="alert" className="mt-3 text-sm font-semibold text-danger">
                 Pick a column for {missing.map((f) => f.label).join(", ")}.
               </p>
@@ -213,6 +313,12 @@ export function SpreadsheetImport({ kind, fields, choices = {}, chaperoneLimit =
             />
           ))}
 
+          {!plan && missing.length > 0 && bar && (
+            <section className="rounded-md border border-border bg-background p-4">
+              <h3 className="font-semibold">Not checked yet</h3>
+              <p className="text-sm text-muted">Once every column is picked, each row is checked against your shifts and age rules</p>
+            </section>
+          )}
           {plan && (
             <section aria-live="polite" className="space-y-3 rounded-md border border-border bg-background p-4">
               <h3 className="font-semibold">Ready to import</h3>
@@ -222,24 +328,59 @@ export function SpreadsheetImport({ kind, fields, choices = {}, chaperoneLimit =
                 {plan.items.length > 0 && <span className="text-muted"> from {plan.items.reduce((n, i) => n + i.rows.length, 0)} rows</span>}
               </p>
               {plan.problems.length > 0 && (
-                <Problems problems={plan.problems} title={`${countRows(plan.problems)} row${countRows(plan.problems) === 1 ? "" : "s"} won't be imported`} />
+                <>
+                  <Problems problems={plan.problems} title={`${countRows(plan.problems)} row${countRows(plan.problems) === 1 ? "" : "s"} won't be imported`} open={Boolean(bar)} />
+                  {bar && (
+                    <button
+                      type="button"
+                      onClick={() => downloadProblems({ headers, rows, problems: plan.problems })}
+                      className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground"
+                    >
+                      Download the {countRows(plan.problems)} row{countRows(plan.problems) === 1 ? "" : "s"} to fix
+                    </button>
+                  )}
+                </>
               )}
               <Preview fields={fields} records={records} problems={plan.problems} choices={choices} />
-              {emailOption && (
-                <label className="flex items-start gap-3 text-sm">
-                  <input type="checkbox" checked={sendEmails} onChange={(e) => setSendEmails(e.target.checked)} className="mt-0.5 h-5 w-5" />
-                  <span>{emailOption}</span>
-                </label>
+              {emailOption && emailOff ? (
+                <p className="text-sm text-muted">{emailOff}</p>
+              ) : (
+                emailOption && (
+                  <label className="flex items-start gap-3 text-sm">
+                    <input type="checkbox" checked={sendEmails} onChange={(e) => setSendEmails(e.target.checked)} className="mt-0.5 h-5 w-5" />
+                    <span>{emailOption}</span>
+                  </label>
+                )
               )}
-              <Button type="button" onClick={submit} disabled={pending || plan.items.length === 0}>
-                {pending ? "Importing…" : `Import ${plan.items.length} ${plan.items.length === 1 ? noun.one : noun.many}`}
-              </Button>
+              {!bar && (
+                <Button type="button" onClick={submit} disabled={pending || plan.items.length === 0}>
+                  {pending ? "Importing…" : `Import ${plan.items.length} ${plan.items.length === 1 ? noun.one : noun.many}`}
+                </Button>
+              )}
             </section>
           )}
         </>
       )}
+      {result?.ok && !fileName && bar && (
+        <button
+          type="button"
+          onClick={() => {
+            setResult(null);
+            setKept(null);
+          }}
+          className="inline-flex min-h-11 items-center rounded-md border-[1.5px] border-field-border bg-surface px-4 text-sm font-semibold hover:border-brand"
+        >
+          Import another file
+        </button>
+      )}
+      {bar && <BarSlot render={bar} state={barState} />}
     </div>
   );
+}
+
+/** The page's pinned bar, drawn from the import's state. */
+function BarSlot({ render, state }: { render: (s: ImportBarState) => ReactNode; state: ImportBarState }) {
+  return <>{render(state)}</>;
 }
 
 /** Each field's list answers, guessed for every different value in its column. */

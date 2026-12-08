@@ -565,6 +565,18 @@ export function JobsStep({
           </span>
         </a>
       )}
+      {/* Import volunteers (12d, N4): once a job has a shift for them to go onto (L10). */}
+      {!ordering && jobs.some((j) => j.shifts.length > 0) && (
+        <Link
+          href={jobHref({ id: event.id, event_type: "volunteer" }, null, "import")}
+          className="mt-2 flex min-h-11 items-center justify-between rounded-lg border border-border px-3 text-sm font-semibold"
+        >
+          Import volunteers from a spreadsheet{" "}
+          <span aria-hidden className="text-xl font-normal text-muted">
+            ›
+          </span>
+        </Link>
+      )}
     </section>
   );
 

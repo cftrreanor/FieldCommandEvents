@@ -21,7 +21,14 @@ export type ImportField = {
   choice?: boolean;
   /** false: read from a spreadsheet when it has the column, but left out of the template. */
   template?: boolean;
+  /** A choice in its column picker for "the answer is no for every row" ("No one in this file is under 18"). */
+  noneLabel?: string;
+  /** Under its picker: what the column is for ("Checked against each job's age rules"). */
+  hint?: string;
 };
+
+/** The column picker's value for a field's `noneLabel`: every row reads blank. */
+export const NO_COLUMN = -1;
 
 /** One answer on a list, with other ways a spreadsheet might write it. */
 export type Choice = { value: string; label: string; also?: string[] };
@@ -32,7 +39,7 @@ export type ImportRecord = { row: number; values: Record<string, string> };
 export type RowProblem = { rows: number[]; message: string };
 
 /** What an import reports back: how it went, and the rows left out. */
-export type ImportResult = { ok?: boolean; error?: string; message?: string; skipped?: RowProblem[] };
+export type ImportResult = { ok?: boolean; error?: string; message?: string; skipped?: RowProblem[]; /** Who was emailed, on its own line. */ emailed?: string };
 
 export type ImportPlan<T> = { items: (T & { rows: number[] })[]; problems: RowProblem[] };
 
@@ -70,6 +77,26 @@ const volunteerFields: ImportField[] = [
   { key: "minor", label: "Under 18?", aliases: ["under 18", "minor", "student", "is minor", "child"], example: "No" },
 ];
 
+/**
+ * A volunteer event's import (More options spec 2026-12-08, 12d, P5, C1): Under 18 is required (a column, or "No one in
+ * this file is under 18") and checked against each job's age rules; an under-18's parent or guardian can come in too,
+ * and a teen's own number is never kept.
+ */
+const volunteerEventFields: ImportField[] = [
+  ...volunteerFields.filter((f) => f.key !== "minor"),
+  {
+    key: "minor",
+    label: "Under 18",
+    required: true,
+    aliases: ["under 18?", "under 18", "minor", "student", "is minor", "child"],
+    example: "No",
+    noneLabel: "No one in this file is under 18",
+    hint: "Checked against each job's age rules",
+  },
+  { key: "guardianName", label: "Parent or guardian name", aliases: ["parent name", "guardian name", "parent", "guardian", "parent or guardian"], example: "" },
+  { key: "guardianPhone", label: "Parent or guardian phone", aliases: ["parent phone", "guardian phone", "parent cell", "guardian cell", "parent mobile"], example: "" },
+];
+
 const parentFields: ImportField[] = [
   // First and Last in their own columns; a sheet with one full-name column works too (split by the database, and
   // marked for a Host to check when the split could be wrong). Either is needed; planParents says which is missing.
@@ -84,8 +111,8 @@ const parentFields: ImportField[] = [
   { key: "otherAdults", label: "Other adults coming", aliases: ["other adults", "additional adults", "guests", "other guests", "who else is coming"], example: "Marco Lopez" },
 ];
 
-export function importFields(kind: ImportKind, opts: { words?: { one: string; One: string }; trucks?: boolean } = {}): ImportField[] {
-  if (kind === "volunteers") return volunteerFields;
+export function importFields(kind: ImportKind, opts: { words?: { one: string; One: string }; trucks?: boolean; volunteerEvent?: boolean } = {}): ImportField[] {
+  if (kind === "volunteers") return opts.volunteerEvent ? volunteerEventFields : volunteerFields;
   if (kind === "parents") return parentFields;
   return bandFields(opts.words ?? { one: "band", One: "Band" }, opts.trucks ?? true);
 }
@@ -289,6 +316,9 @@ export type VolunteerImport = {
   minor: boolean;
   companions: { name: string; minor: boolean }[];
   shiftIds: string[];
+  /** An under-18 contact's parent or guardian (C1): the number their row calls. */
+  guardianName?: string | null;
+  guardianPhone?: string | null;
 };
 
 /**
@@ -296,7 +326,7 @@ export type VolunteerImport = {
  * first adult is the contact and everyone in it takes all its shifts (like
  * signing up together on the public form).
  */
-export function planVolunteers(records: ImportRecord[]): ImportPlan<VolunteerImport> {
+export function planVolunteers(records: ImportRecord[], ctx: { shiftExample?: string } = {}): ImportPlan<VolunteerImport> {
   const problems: RowProblem[] = [];
   const groups = new Map<string, ImportRecord[]>();
   for (const r of records) {
@@ -306,7 +336,9 @@ export function planVolunteers(records: ImportRecord[]): ImportPlan<VolunteerImp
     const email = (v.email ?? "").toLowerCase();
     if ((v.name ?? "").trim().length < 2) fail("The name is missing.");
     else if (!isEmail(email)) fail(email ? `The email isn't valid (“${email}”).` : "The email is missing.");
-    else if (!v.shift) fail("The shift isn't matched to one of your shifts.");
+    // C6: a hint at what a shift's name looks like here.
+    else if (!v.shift) fail(`The shift isn't matched to one of your shifts.${ctx.shiftExample ? ` Shift names look like “${ctx.shiftExample}”.` : ""}`);
+    else if (v.guardianPhone && !normalizePhone(v.guardianPhone)) fail(`The parent or guardian's phone needs 10 digits (“${v.guardianPhone}”).`);
     else if (v.phone && !normalizePhone(v.phone)) fail(`The mobile number needs 10 digits (“${v.phone}”).`);
     else groups.set(email, [...(groups.get(email) ?? []), r]);
   }
@@ -326,7 +358,10 @@ export function planVolunteers(records: ImportRecord[]): ImportPlan<VolunteerImp
       problems.push({ rows: rowNumbers, message: `${everyone.length} people share ${email}; up to 5 can sign up together.` });
       continue;
     }
-    const phone = rows.map((r) => (r.values.phone ? normalizePhone(r.values.phone) : null)).find(Boolean) ?? null;
+    // A teen's own number is never kept (P2, C1): the adult's is.
+    const phone = contact.minor ? null : (rows.map((r) => (r.values.phone ? normalizePhone(r.values.phone) : null)).find(Boolean) ?? null);
+    const guardianName = contact.minor ? (rows.map((r) => (r.values.guardianName ?? "").trim()).find(Boolean) ?? null) : null;
+    const guardianPhone = contact.minor ? (rows.map((r) => (r.values.guardianPhone ? normalizePhone(r.values.guardianPhone) : null)).find(Boolean) ?? null) : null;
     items.push({
       rows: rowNumbers,
       name: contact.name,
@@ -335,6 +370,8 @@ export function planVolunteers(records: ImportRecord[]): ImportPlan<VolunteerImp
       minor: contact.minor,
       companions,
       shiftIds: [...new Set(rows.map((r) => r.values.shift))],
+      guardianName,
+      guardianPhone,
     });
   }
   return { items, problems };
