@@ -48,7 +48,7 @@ Items to bring step), so the `?station=` link for an items job in `jobs-step.tsx
 reach the **old** page from four side doors: the event page's "Add one" for a published empty list, the setup
 checklist's first empty job, a copy's "[new date]" link for a list's instructions, and the team page's job links.
 What a list needs is its instructions ("the list's instructions" on the sign-up page) and perhaps a drop-off place; it has
-no age rules (items are picked by adults). That belongs on Items to bring, not here: section 12a (MO3, decided).
+no age rules (they never applied to items: N5). That belongs on Items to bring, not here: section 12a (MO3, decided).
 
 **What else lives only on the old page for a volunteer event** (so it can't simply be switched off): a job's "Who's
 signed up" list, the daily summary email setting, and Import volunteers from a spreadsheet. All move now (MO3): section 12.
@@ -238,7 +238,7 @@ or the drawer's foot; drawers on the keyboard (L40).
 ### 12a. Items to bring: a list's details (screens 28–34)
 What a list had only on the old page: its instructions (`stations.instructions`, shown above its items on the sign-up
 page and in My sign-ups), where to drop off (`stations.location`, shown as "Drop off:" in My sign-ups), its Coordinators
-(the old page's picker), and the age rules (meaningless for a list: items are picked by adults).
+(the old page's picker), and the age rules (they never applied to items: teens 13–17 can sign up to bring; N5).
 - **On the list's card**, under its name and count, two rows like the job page's "What they do" (44 px links, each
   spoken with the list's name): "Instructions: Bring items to the bake sale table by 9:30 AM. Please label… · Change"
   and "Drop off: Bake sale table, by the front doors · Change"; empty: "Instructions: not added yet · Add" (screen 29).
