@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { setPending, useLeaveGuard } from "@/components/pending-edits";
+import { NameEdit, leaveOpenNames, nameNextWords, useOpenNames } from "@/components/name-edit";
 import { DoneNote, Ideas, FILLED, LINK, OUTLINE, SetupBar, Stepper, useOnline, type BarStatus } from "@/components/setup-parts";
 import { newRequestId } from "@/lib/request-id";
 import { Linkified } from "@/components/linkified";
 import { Input, Textarea } from "@/components/ui";
 import { IDEAS_KEY, THING_IDEAS, pastChoices, plural } from "@/lib/volunteer-setup";
-import { addThing, addThingList, removeThing, renameThingList, saveThingNote, setThingNeeded } from "@/app/dashboard/volunteer-steps-actions";
+import { addThing, addThingList, removeThing, renameThing, renameThingList, saveThingNote, setThingNeeded } from "@/app/dashboard/volunteer-steps-actions";
 import type { SetupList } from "@/lib/volunteer-setup-data";
 
 // A volunteer event's Items to bring (never Optional: it's a step because the organizer checked Items to bring, spec
@@ -17,7 +18,9 @@ import type { SetupList } from "@/lib/volunteer-setup-data";
 // then the organizer's own past items as chips and the folded "Need ideas?"; each item has a −/+ count, a note for
 // volunteers (https:// links can be tapped), and Remove. "How many needed" is said once, as the column heading.
 // A note, a list name, or a new list that's open and not saved yet is an open edit: the bar says so (never "Saved"),
-// and Next saves it, the same as items typed and not added.
+// and Next saves it, the same as items typed and not added. An item's name opened with Edit (spec 2026-12-08) is open
+// too: Next and every other way out save it if it passes Save's checks, or stay with "Fix the name first"; on a published
+// event, leaving asks first ("Save the new name?"), inside the row (src/components/name-edit.tsx).
 
 type Problem = { message: string; retry?: () => void } | null;
 /** An open note, list name, or new list: what it is, and how to save it (true when saved, or nothing changed). */
@@ -61,11 +64,15 @@ export function ThingsStep({
     else edits.current.delete(key);
     if (had !== Boolean(edit)) setOpenEdits([...edits.current.values()].map((e) => e.what));
   }, []);
+  const names = useOpenNames();
   const itemsLine = waiting ? `${plural(waiting, "item")} not added` : null;
-  const editsLine = openEdits.length
-    ? openEdits.length > 1
-      ? `${openEdits.length} changes not saved`
-      : openEdits[0] === "note"
+  const editCount = openEdits.length + (names?.count ?? 0);
+  const editsLine = editCount
+    ? editCount > 1
+      ? `${editCount} changes not saved`
+      : names
+        ? `${names.what} not saved`
+        : openEdits[0] === "note"
         ? "Note not saved"
         : openEdits[0] === "list"
           ? "New list not added"
@@ -104,6 +111,7 @@ export function ThingsStep({
   const typedIds = useRef<Record<string, string>>({});
   /** Next saves open notes and list names, adds whatever is typed, then goes on. */
   const saveAllThenGo = async () => {
+    if (!(await leaveOpenNames())) return;
     for (const edit of [...edits.current.values()]) if (!(await edit.save())) return;
     for (const [listId, text] of Object.entries(typed)) {
       if (!text.trim()) continue;
@@ -128,7 +136,11 @@ export function ThingsStep({
           ? {
               kind: "unadded",
               line: pendingLine,
-              next: `${next ? "Next" : "Back to event"} ${waiting && openEdits.length ? "saves and adds them" : openEdits.length ? (openEdits.length > 1 ? "saves them" : "saves it") : waiting > 1 ? "adds them" : "adds it"}`,
+              // An open name says the same words on every page ("Next saves it", "Fix the name first").
+              next:
+                names && (names.hint !== "open" || (!waiting && editCount === 1))
+                  ? nameNextWords(names.hint, !next)
+                  : `${next ? "Next" : "Back to event"} ${waiting && editCount ? "saves and adds them" : editCount ? (editCount > 1 ? "saves them" : "saves it") : waiting > 1 ? "adds them" : "adds it"}`,
             }
           : { kind: "saved" };
   const quiet = Boolean(pendingLine);
@@ -180,6 +192,7 @@ export function ThingsStep({
             run={run}
             track={track}
             titled={titled}
+            live={Boolean(event)}
             keepWords={next ? `Next: ${next.label}` : "Back to event"}
           />
         ))}
@@ -270,6 +283,7 @@ function ThingList({
   run,
   track,
   titled,
+  live,
   keepWords,
 }: {
   eventId: string;
@@ -282,6 +296,8 @@ function ThingList({
   track: Track;
   /** False for the only list, still called Items to bring: its name isn't repeated under the page title. */
   titled: boolean;
+  /** A published event: leaving with an item's name open asks first. */
+  live: boolean;
   /** The bar's button, in its own words ("Next: Publish"), for the "not added yet" line (quick check C8). */
   keepWords: string;
 }) {
@@ -470,6 +486,8 @@ function ThingList({
                     key={t.id}
                     eventId={eventId}
                     thing={t}
+                    others={list.things.filter((x) => x.id !== t.id).map((x) => x.name)}
+                    live={live}
                     fresh={justAdded?.toLowerCase() === t.name.toLowerCase()}
                     noteOpen={noteFor === t.id}
                     onNote={(open) => setNoteFor(open ? t.id : null)}
@@ -515,6 +533,8 @@ function ThingList({
 function ThingRow({
   eventId,
   thing,
+  others,
+  live,
   fresh,
   noteOpen,
   onNote,
@@ -524,6 +544,9 @@ function ThingRow({
 }: {
   eventId: string;
   thing: SetupList["things"][number];
+  /** The list's other items' names (a name can't be on the list twice). */
+  others: string[];
+  live: boolean;
   fresh: boolean;
   noteOpen: boolean;
   onNote: (open: boolean) => void;
@@ -534,6 +557,8 @@ function ThingRow({
   const [count, setCount] = useState<number | null>(thing.needed);
   const [note, setNote] = useState(thing.note ?? "");
   const [asking, setAsking] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const router = useRouter();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The count saves itself a moment after it changes (never below what's already claimed).
   const change = (n: number | null) => {
@@ -558,28 +583,70 @@ function ThingRow({
   }, [track, thing.id, noteOpen, saveNote]);
   useEffect(() => () => track(`note-${thing.id}`, null), [track, thing.id]);
   const noteId = `note-${thing.id}`;
+  const saveName = useCallback(
+    async (name: string) => {
+      const r = await renameThing(eventId, thing.id, name);
+      if (r.ok) router.refresh();
+      return r;
+    },
+    [eventId, thing.id, router],
+  );
+  const neededNow = count ?? thing.needed;
   return (
-    <li className={`py-2 ${fresh ? "-mx-2 rounded-md bg-brand-soft px-2" : ""}`}>
-      <div className="flex items-start justify-between gap-x-4">
-        <span className="min-w-0 flex-1 pt-2.5 text-sm [overflow-wrap:anywhere]">
-          <span className="block font-semibold">{thing.name}</span>
-          {thing.note && !noteOpen && (
-            <span className="mt-0.5 block text-muted">
-              <Linkified text={thing.note} />
-            </span>
-          )}
-          {thing.claimed > 0 && <span className="mt-0.5 block text-muted tabular-nums">{thing.claimed} signed up to bring it</span>}
-        </span>
-        <Stepper srLabel label={`${thing.name}: how many needed`} noun={`${thing.name} needed`} min={Math.max(1, thing.claimed)} value={count} onChange={change} autoFocus={fresh} />
-      </div>
-      {/* "Add a note" or "Edit the note" at the left, "Remove" at the right, both navy (R2, Sev 3 #6). */}
-      <div className="-mx-1 flex flex-wrap items-center justify-between gap-x-4">
+    <li className={`py-2 ${fresh || renaming ? "-mx-2 rounded-md bg-brand-soft px-2" : ""}`}>
+      <NameEdit
+        id={`thing-${thing.id}`}
+        name={thing.name}
+        label="Item name"
+        noun="item"
+        editLabel={`Edit name: ${thing.name}`}
+        maxLength={100}
+        others={others}
+        sameWords={["Already on this list", "Use a different name"]}
+        live={live}
+        editing={renaming}
+        onEditing={setRenaming}
+        save={saveName}
+        below={
+          <>
+            {/* Someone already signed up: a rename is for spelling, and nobody is emailed (owner VF1; C1). */}
+            {thing.claimed > 0 && <p className="text-sm">For spelling fixes. They&apos;ll see the new name, and nobody is emailed. For a different item, add a new one</p>}
+            {/* The count, tucked away while the name is open, kept as it was (spec section 1; C8). */}
+            <p className="text-sm text-muted tabular-nums">
+              {neededNow} needed{thing.claimed > 0 ? ` · ${thing.claimed} signed up` : ""}
+            </p>
+          </>
+        }
+        view={(edit, renamed) => (
+          <div className="flex items-start justify-between gap-x-4">
+            <div className="min-w-0 flex-1 text-sm">
+              {/* Edit sits beside the name, always in the same place: to its right, at the top (C7). */}
+              <div className="flex items-start">
+                <span className="min-w-0 py-3 leading-5 font-semibold [overflow-wrap:anywhere]">{thing.name}</span>
+                {edit}
+              </div>
+              {renamed}
+              {thing.note && !noteOpen && (
+                <span className="mt-0.5 block text-muted">
+                  <Linkified text={thing.note} />
+                </span>
+              )}
+              {thing.claimed > 0 && <span className="mt-0.5 block text-muted tabular-nums">{thing.claimed} signed up</span>}
+            </div>
+            <Stepper srLabel label={`${thing.name}: how many needed`} noun={`${thing.name} needed`} min={Math.max(1, thing.claimed)} value={count} onChange={change} autoFocus={fresh} />
+          </div>
+        )}
+      />
+      {/* "Add note" or "Edit note" at the left, "Remove" at the right, both navy (R2, Sev 3 #6), 8 px under the name's
+          Edit (C7). Hidden while the name is open: one thing at a time. */}
+      {!renaming && (
+        <div className="-mx-1 mt-2 flex flex-wrap items-center justify-between gap-x-4">
         {noteOpen ? (
           <span />
         ) : (
           <button type="button" onClick={() => onNote(true)} className="inline-flex min-h-11 items-center px-1 text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground">
-            {thing.note ? "Edit the note" : "Add a note"}
-            <span className="sr-only"> for {thing.name}</span>
+            <span aria-hidden>{thing.note ? "Edit note" : "Add note"}</span>
+            <span className="sr-only">{`${thing.note ? "Edit note" : "Add note"}: ${thing.name}`}</span>
           </button>
         )}
         {thing.claimed > 0 ? null : asking ? (
@@ -604,8 +671,9 @@ function ThingRow({
             Remove
           </button>
         )}
-      </div>
-      {noteOpen && (
+        </div>
+      )}
+      {noteOpen && !renaming && (
         <form
           className="mt-1 grid gap-1.5 pb-1"
           onSubmit={async (e) => {

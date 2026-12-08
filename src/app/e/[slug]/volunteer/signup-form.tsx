@@ -10,6 +10,7 @@ import { enterMoves, pressMain } from "@/components/enter-moves";
 import { NumberInput } from "@/components/number-input";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge, Button, Card, Field, FormMessage, Input } from "@/components/ui";
+import { VolunteerCopyButton } from "@/components/volunteer-copy-button";
 import {
   ADULT_SIGNS_UP_UNDER,
   MAX_OTHERS,
@@ -1251,7 +1252,7 @@ function BookerStep({
               </div>
             </Field>
           )}
-          {tooYoung && <AskAnAdult pageLink={pageLink} />}
+          {tooYoung && <AskAnAdult pageLink={pageLink} vol={vol} />}
           {!tooYoung && (
           <>
           <Field
@@ -1319,7 +1320,7 @@ function addedTooYoung(name: string) {
  * Someone under 18 says they're under 13: they can't go on. Nothing is saved; the page's link is there to pass on to a
  * parent or guardian, who signs them up (as an adult adding a child).
  */
-function AskAnAdult({ pageLink }: { pageLink: string }) {
+function AskAnAdult({ pageLink, vol }: { pageLink: string; vol?: boolean }) {
   const [copied, setCopied] = useState<"no" | "yes" | "failed">("no");
   const link = typeof window === "undefined" ? pageLink : `${window.location.origin}${pageLink}`;
   return (
@@ -1330,29 +1331,44 @@ function AskAnAdult({ pageLink }: { pageLink: string }) {
         so ask soon. Nothing was saved.
       </p>
       <p className="mt-3 break-all rounded-md border border-border bg-surface px-3 py-2 text-sm font-medium">{link}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(link);
-              setCopied("yes");
-            } catch {
-              setCopied("failed");
-            }
-          }}
-        >
-          {copied === "yes" ? "Link copied" : "Copy link"}
-        </Button>
-        <span aria-live="polite" className="text-sm text-muted">
-          {copied === "yes"
-            ? "Send it to your parent or guardian."
-            : copied === "failed"
-              ? "Couldn't copy. Copy the link yourself, or show this screen to your parent or guardian."
-              : ""}
-        </span>
-      </div>
+      {vol ? (
+        // A volunteer event: the same "✓ Copied" and blocked box as the organizer's copy buttons (spec 2026-12-08 B5),
+        // with its own label and follow-up line, since this link is for the parent.
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <VolunteerCopyButton
+            url={link}
+            label="Copy link"
+            copiedWords="Link copied"
+            onCopied={() => setCopied("yes")}
+            className="inline-flex min-h-11 items-center justify-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold hover:border-brand hover:bg-background"
+          />
+          <span className="text-sm text-muted">{copied === "yes" ? "Send it to your parent or guardian." : ""}</span>
+        </div>
+      ) : (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(link);
+                setCopied("yes");
+              } catch {
+                setCopied("failed");
+              }
+            }}
+          >
+            {copied === "yes" ? "Link copied" : "Copy link"}
+          </Button>
+          <span aria-live="polite" className="text-sm text-muted">
+            {copied === "yes"
+              ? "Send it to your parent or guardian."
+              : copied === "failed"
+                ? "Couldn't copy. Copy the link yourself, or show this screen to your parent or guardian."
+                : ""}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

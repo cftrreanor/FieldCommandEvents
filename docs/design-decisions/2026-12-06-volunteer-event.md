@@ -131,10 +131,30 @@ Spec: docs/design-specs/2026-12-08-volunteer-fixes.md.
 | VF1 | Renaming an item volunteers already signed up to bring: are they told? | Offer an unchecked "Email them the new name" | Never email. The new name just shows on their page and reminders |
 | VF2 | Fixing a Coordinator's mistyped email: the link sent to the wrong address | Stops working; a fresh invitation goes to the right address; no Edit after accepting | As recommended |
 | VF3 | After "Save and add another job": "✓ Saved …" with Open it and Undo (Undo until someone signs up) | As drawn | As drawn |
-| VF4 | The new "✓ Copied" copy button in other event kinds too? | Everywhere | Volunteer events only for now; log it for when the next event type or function gets its turn || VF5 | Scope after the mock-up panel: keep it simple? | Edit for item and job names, plus copy feedback; the extras wait | Simple: Edit for names, plus copy. Asked "Why can't we just have an 'edit' button that allows them to re-type the job or item name?" |
+| VF4 | The new "✓ Copied" copy button in other event kinds too? | Everywhere | Volunteer events only for now; log it for when the next event type or function gets its turn |
+| VF5 | Scope after the mock-up panel: keep it simple? | Edit for item and job names, plus copy feedback; the extras wait | Simple: Edit for names, plus copy. Asked "Why can't we just have an 'edit' button that allows them to re-type the job or item name?" |
 | VF6 | The button's word | "Edit" | Edit |
 
 Dropped for now (to docs/ROADMAP.md): fixing a Coordinator's mistyped email, Undo after "Save and add another job",
 the pasted-names preview, and duties on shift rows and when adding shifts. The panel's severity 3 findings S1, S4, S5,
 and S7 were about these and go with them. S2 (copy for screen readers), S3 (a database rule for renaming an item), and
 S6 (one rule for an open box on every way out) stay, fixed as the panel suggested; the owner was told 2026-12-08.
+
+## Builder choices, volunteer fixes (2026-12-08)
+Built from docs/design-specs/2026-12-08-volunteer-fixes.md with light check C1–C10. Screenshots:
+docs/design-reviews/2026-12-08-volunteer-fixes-built/.
+
+| # | Choice | Why | Owner |
+|---|--------|-----|-------|
+| VB1 | "Edit" sits just right of the name, top-aligned, 8 px from "Edit note" below it; a long name wraps beside it | One place on every row (C7), and the name never pushes Edit off a phone | To confirm |
+| VB2 | On a published event, the bar's second line reads "Going back asks first" while a name is open | The spec's "Next saves it" isn't true there: leaving asks "Save the new name?" | To confirm |
+| VB3 | The bar says "Item name not saved" (or "Job name not saved"), not "1 change not saved" | Says which box, matching the mock-ups | To confirm |
+| VB4 | A job can't be renamed to another job's name in the same event; an item list's name doesn't count | Item lists live in the same table as jobs but are a different thing to people | To confirm |
+| VB5 | Job names can be up to 120 characters when added but 80 when renamed | 80 is the box's limit in the spec; older names stay as they are until edited | To confirm |
+| VB6 | The "What they do" drawer now holds the duties only, titled "What Ticket table volunteers do" | The name has its own Edit now, so two places to rename would be one too many | To confirm |
+| VB7 | The parent's copy button on the volunteer sign-up page says "Link copied", then "Send it to your parent or guardian." shows under it | The next step appears once it applies | To confirm |
+| VB8 | The phone's Back button on Items to bring (a real page change) can't be held to ask first; closing the tab still asks | Browsers don't allow holding it there; on a job page it's held | To confirm |
+| VB9 | Opening a drawer (a note, duties) while a name is open isn't treated as leaving | The name box stays open behind it and nothing is lost | To confirm |
+| VB10 | The older all-items editor and the older station editor rename through the same database rule for volunteer events | One rule for renaming, whichever page it's done from | To confirm |
+| VB11 | The keyboard mock-up page (git-ignored) was moved out of the project, not deleted, because it broke lint | The brief allowed removing it; moving keeps a copy | To confirm |
+

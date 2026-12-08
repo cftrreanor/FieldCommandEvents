@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { phoneKeyboard } from "@/components/enter-moves";
 import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import {
@@ -27,6 +27,8 @@ import { Badge, Field, Input, Textarea } from "@/components/ui";
 import { utcToZonedTime } from "@/lib/time";
 import { newRequestId } from "@/lib/request-id";
 import { setPending, useLeaveGuard } from "@/components/pending-edits";
+import { NameEdit, hasOpenNames, leaveOpenNames, nameNextWords, useOpenNames } from "@/components/name-edit";
+import { renameJob } from "@/app/dashboard/volunteer-steps-actions";
 import {
   ALL_DAYS,
   IDEAS_KEY,
@@ -64,7 +66,7 @@ import {
   deleteJob,
   deleteShift,
   reorderJobs,
-  saveJobText,
+  saveJobDuties,
   saveShift,
   undoAddedJobs,
   type ShiftNow,
@@ -169,12 +171,31 @@ export function JobsStep({
 
   // Which job is open (?job=), kept in the address so Back returns to the list.
   const [openId, setOpenId] = useState<string | null>(query.get("job"));
+  const openIdRef = useRef(openId);
   useEffect(() => {
-    const onPop = () => setOpenId(new URLSearchParams(location.search).get("job"));
+    openIdRef.current = openId;
+  }, [openId]);
+  useEffect(() => {
+    const onPop = () => {
+      const to = new URLSearchParams(location.search).get("job");
+      // The phone's Back with a job's name open: back on the job's page first, then the name is saved (or asked
+      // about on a published event), then Back goes on (spec 2026-12-08, 1a).
+      if (hasOpenNames()) {
+        const here = new URL(location.href);
+        const was = openIdRef.current;
+        if (was) here.searchParams.set("job", was);
+        window.history.pushState(null, "", here.pathname + here.search);
+        void leaveOpenNames().then((ok) => ok && window.history.back());
+        return;
+      }
+      setOpenId(to);
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
-  const openJob = (id: string | null) => {
+  /** Another job, or back to the list: an open name is saved first (or asked about), or the page stays. */
+  const openJob = async (id: string | null) => {
+    if (!(await leaveOpenNames())) return;
     setOpenId(id);
     const url = new URL(location.href);
     if (id) url.searchParams.set("job", id);
@@ -296,6 +317,7 @@ export function JobsStep({
     router.refresh();
   };
 
+  const openNames = useOpenNames();
   const status: BarStatus =
     !online || queued
       ? { kind: "offline" }
@@ -313,7 +335,13 @@ export function JobsStep({
                 line: notAddedLine(names.length),
                 next: "Next adds them",
               }
-            : { kind: "saved" };
+            : openNames
+              ? {
+                  kind: "unadded",
+                  line: openNames.count > 1 ? `${openNames.count} changes not saved` : `${openNames.what} not saved`,
+                  next: nameNextWords(openNames.hint, !next),
+                }
+              : { kind: "saved" };
   // The open job has no shift: its "+ Add shifts" is the filled button, so Next steps back to an outline.
   const openNeedsShift = Boolean(openId && shown && !shown.items && shown.shifts.length === 0);
 
@@ -474,7 +502,7 @@ export function JobsStep({
                       // Items to bring keep today's page until their own step (part 2).
                       if (j.items) return;
                       e.preventDefault();
-                      openJob(j.id);
+                      void openJob(j.id);
                     }}
                     aria-current={shown?.id === j.id ? "page" : undefined}
                     className={`flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-brand-soft ${shown?.id === j.id ? "lg:bg-brand-soft lg:shadow-[inset_4px_0_0_var(--color-brand)]" : ""}`}
@@ -587,10 +615,11 @@ export function JobsStep({
                   job={shown}
                   jobs={jobs}
                   back="← All jobs"
-                  onBack={() => {
-                    // Back to the full list, always (owner row 19).
+                  onBack={async () => {
+                    // Back to the full list, always (owner row 19), once an open name is saved (spec 2026-12-08, 1a).
+                    if (!(await leaveOpenNames())) return;
                     setFilter("all");
-                    openJob(null);
+                    void openJob(null);
                   }}
                   onOpen={openJob}
                   run={run}
@@ -601,7 +630,7 @@ export function JobsStep({
                   coordinator={coordinators?.[shown.id]}
                   onDeleted={(name) => {
                     setDone({ words: `Deleted ${name}` });
-                    openJob(null);
+                    void openJob(null);
                   }}
                 />
               )}
@@ -621,7 +650,7 @@ export function JobsStep({
       <SetupBar
         status={status}
         next={next ?? undefined}
-        quiet={openNeedsShift || jobs.length === 0 || names.length > 0}
+        quiet={openNeedsShift || jobs.length === 0 || names.length > 0 || Boolean(openNames)}
         onNext={names.length && next ? () => void addPasted(next.href) : undefined}
         nextBusy={busy && names.length > 0}
       />
@@ -680,6 +709,16 @@ function JobPanel({
 }) {
   const [drawer, setDrawer] = useState<"add" | "edit" | "delete" | "text" | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const router = useRouter();
+  const saveName = useCallback(
+    async (name: string) => {
+      const r = await renameJob(event.id, job.id, name);
+      if (r.ok) router.refresh();
+      return r;
+    },
+    [event.id, job.id, router],
+  );
   const status = jobLine(summary(job), event.published);
   const empty = job.shifts.length === 0;
   const nextJob = nextNeeding(jobs.map(summary), job.id, event.published);
@@ -696,18 +735,44 @@ function JobPanel({
         {back}
       </button>
       <div className="rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <h2 className="min-w-0 text-xl font-semibold [overflow-wrap:anywhere]">{job.name}</h2>
-          <p className={`text-sm tabular-nums ${status.warn ? "font-medium text-warning" : "text-muted"}`}>
-            {status.warn && <span aria-hidden>◆ </span>}
-            {status.line}
-          </p>
+        {/* Edit beside the job's name, in place (spec 2026-12-08, section 3); the shift count stays on the right. */}
+        <div className={renaming ? "-mx-2 rounded-md bg-brand-soft px-2 pt-1 pb-2 sm:-mx-3 sm:px-3" : undefined}>
+          <NameEdit
+            id={`job-${job.id}`}
+            name={job.name}
+            label="Job name"
+            noun="job"
+            editLabel={`Edit job name: ${job.name}`}
+            maxLength={80}
+            others={jobs.filter((j) => j.id !== job.id && !j.items).map((j) => j.name)}
+            sameWords={["Already a job here", "Use a different name"]}
+            live={event.published}
+            editing={renaming}
+            onEditing={setRenaming}
+            save={saveName}
+            ownPending
+            view={(edit, renamed) => (
+              <>
+                <div className="flex flex-wrap items-start justify-between gap-x-3">
+                  <div className="flex min-w-0 items-start">
+                    <h2 className="min-w-0 py-1.5 text-xl leading-8 font-semibold [overflow-wrap:anywhere]">{job.name}</h2>
+                    {edit}
+                  </div>
+                  <p className={`py-3 text-sm leading-5 tabular-nums ${status.warn ? "font-medium text-warning" : "text-muted"}`}>
+                    {status.warn && <span aria-hidden>◆ </span>}
+                    {status.line}
+                  </p>
+                </div>
+                {renamed}
+              </>
+            )}
+          />
         </div>
         <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-sm">
           <p className="min-w-0 text-muted [overflow-wrap:anywhere]">{job.duties ? `What they do: ${job.duties}` : "What they do: not added yet"}</p>
           <button
             type="button"
-            aria-label={job.duties ? `Change ${job.name}'s name or what they do` : `Add what ${job.name} volunteers do`}
+            aria-label={job.duties ? `Change what ${job.name} volunteers do` : `Add what ${job.name} volunteers do`}
             onClick={() => setDrawer("text")}
             className={`${LINK} inline-flex min-h-11 items-center`}
           >
@@ -869,15 +934,11 @@ function JobPanel({
   );
 }
 
-/** A job's name and what volunteers do, changed in a drawer. */
+/** What a job's volunteers do, changed in a drawer. The job's name has its own Edit beside it (spec 2026-12-08 B2). */
 function JobTextDrawer({ open, onClose, event, job, run }: { open: boolean; onClose: () => void; event: StepEvent; job: StepJob; run: Run }) {
-  const [name, setName] = useState(job.name);
   const [duties, setDuties] = useState(job.duties);
-  const [problem, setProblem] = useState<string | null>(null);
   const close = () => {
-    setName(job.name);
     setDuties(job.duties);
-    setProblem(null);
     onClose();
   };
   // One save at a time, from the button or the keyboard (quick check E5).
@@ -885,11 +946,10 @@ function JobTextDrawer({ open, onClose, event, job, run }: { open: boolean; onCl
   const busy = useRef(false);
   const saveText = async () => {
     if (busy.current) return;
-    if (!name.trim()) return setProblem("Add the job's name");
     busy.current = true;
     setSaving(true);
     try {
-      if (await run(() => saveJobText(event.id, job.id, name, duties))) onClose();
+      if (await run(() => saveJobDuties(event.id, job.id, duties))) onClose();
     } finally {
       busy.current = false;
       setSaving(false);
@@ -898,11 +958,11 @@ function JobTextDrawer({ open, onClose, event, job, run }: { open: boolean; onCl
   return (
     <SetupDrawer
       open={open}
-      title={`Change ${job.name}`}
+      title={`What ${job.name} volunteers do`}
       onClose={close}
       onEnter={saveText}
       foot={
-        <DrawerFoot note={problem && <p className="text-sm font-semibold text-danger">{problem}</p>}>
+        <DrawerFoot>
           <button type="button" onClick={close} className={OUTLINE}>
             Cancel
           </button>
@@ -912,14 +972,9 @@ function JobTextDrawer({ open, onClose, event, job, run }: { open: boolean; onCl
         </DrawerFoot>
       }
     >
-      <div className="grid gap-4">
-        <Field label="Job name">
-          <Input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} aria-required autoComplete="off" enterKeyHint="next" />
-        </Field>
-        <Field label="What will they do? (optional)">
-          <Input value={duties} onChange={(e) => setDuties(e.target.value)} autoComplete="off" enterKeyHint="go" />
-        </Field>
-      </div>
+      <Field label="What will they do? (optional)">
+        <Input value={duties} onChange={(e) => setDuties(e.target.value)} autoComplete="off" enterKeyHint="go" />
+      </Field>
     </SetupDrawer>
   );
 }
@@ -1685,6 +1740,8 @@ function AddJobFlow({
     );
   const splitFor = (len: number | null) => (hours ? splitRange(hours.start, hours.end, len) : []);
   const rowsToCheck: [string, ReactNode, FlowStep][] = [
+    // A typo in the name is fixed here too: Change opens 1 of 4 with the name box (spec 2026-12-08 B4).
+    ["Job name", a.name.trim(), 1],
     ["What they do", a.duties.trim() || "Not added yet", 1],
     ["When", whenWords, 2],
     ["Shifts", compactRanges(pieces), 3],

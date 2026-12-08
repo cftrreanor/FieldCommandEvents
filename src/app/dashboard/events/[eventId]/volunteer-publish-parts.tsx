@@ -4,6 +4,7 @@ import { LineIcon } from "@/components/line-icon";
 import Link from "next/link";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui";
+import { VolunteerCopyButton } from "@/components/volunteer-copy-button";
 
 const FILLED = "inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand-hover";
 const OUTLINE = "inline-flex min-h-11 items-center justify-center rounded-md border-[1.5px] border-field-border bg-surface px-4 text-sm font-semibold hover:border-brand";
@@ -39,7 +40,6 @@ export function Info({ name, line, children, className = "" }: { name: string; l
 
 /** Right after publishing: the sign-up page with Copy sign-up link as the one filled button (spec screen 25). */
 export function PublishedCard({ path, open, shareHref }: { path: string; open: boolean; shareHref: string }) {
-  const [copied, setCopied] = useState(false);
   const [origin, setOrigin] = useState("");
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setOrigin(window.location.origin), []);
@@ -52,26 +52,15 @@ export function PublishedCard({ path, open, shareHref }: { path: string; open: b
           <Badge tone={open ? "live" : "neutral"}>{open ? "Sign-up open" : "Sign-up opens later"}</Badge>
           <span className="font-semibold">Your sign-up page</span>
         </p>
-        <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
-          <button
-            type="button"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(url);
-                setCopied(true);
-              } catch {
-                setCopied(false);
-              }
-            }}
-            className={FILLED}
-          >
-            {copied ? "✓ Copied" : "Copy sign-up link"}
-          </button>
+        {/* Phones: the two buttons stack, full width, so "Copy sign-up link" fits on one line (C6). */}
+        <div className="flex gap-2 max-sm:w-full max-sm:flex-col">
+          <VolunteerCopyButton url={url} className={FILLED} boxSlot="published-copy-box" />
           <Link href={shareHref} className={OUTLINE}>
             Share options
           </Link>
         </div>
       </div>
+      <div id="published-copy-box" className="empty:hidden" />
       <p className="mt-2 text-sm break-words text-muted">
         {shown.split("/").map((part, i) => (
           <span key={i}>
@@ -80,9 +69,6 @@ export function PublishedCard({ path, open, shareHref }: { path: string; open: b
             {part}
           </span>
         ))}
-      </p>
-      <p role="status" className="sr-only">
-        {copied ? "Sign-up link copied" : ""}
       </p>
     </div>
   );

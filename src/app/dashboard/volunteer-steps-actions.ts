@@ -111,6 +111,42 @@ export async function saveThingNote(eventId: string, itemId: string, note: strin
   return { ok: true };
 }
 
+/** Why a rename was refused, for the field's own words: blank, too long, or a name already used there. */
+export type RenameWhy = "empty" | "long" | "duplicate" | "denied";
+type RenameResult = { ok: true; name: string } | { ok: false; error: string; why: RenameWhy };
+
+async function rename(fn: "rename_thing" | "rename_job", eventId: string, id: string, name: string, max: number): Promise<RenameResult> {
+  await requireUser();
+  const clean = name.trim();
+  if (!clean) return { ok: false, error: "Add the name", why: "empty" };
+  if (clean.length > max) return { ok: false, error: `Keep it to ${max} characters`, why: "long" };
+  if (!UUID.test(id)) return { ok: false, error: NOT_ALLOWED, why: "denied" };
+  const supabase = await createClient();
+  const args = fn === "rename_thing" ? { p_thing: id, p_name: clean } : { p_job: id, p_name: clean };
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) {
+    const hint = (error as { hint?: string }).hint;
+    if (error.code === "P0001" && (hint === "empty" || hint === "long" || hint === "duplicate")) return { ok: false, error: error.message, why: hint };
+    if (error.code !== "42501") console.error(`${fn} failed`, error);
+    return { ok: false, error: error.code === "42501" ? NOT_ALLOWED : friendlyDbError(error), why: "denied" };
+  }
+  done(eventId);
+  return { ok: true, name: (data as string | null) ?? clean };
+}
+
+/**
+ * An item's name, fixed where it shows (spec 2026-12-08 B1): only the name changes (its count, note, and sign-ups stay),
+ * nobody is emailed (owner VF1), and the database refuses a name already on the same list.
+ */
+export async function renameThing(eventId: string, thingId: string, name: string): Promise<RenameResult> {
+  return rename("rename_thing", eventId, thingId, name, 100);
+}
+
+/** A job's name, fixed where it shows (spec 2026-12-08 B2): only the name changes; one name per job in the event. */
+export async function renameJob(eventId: string, jobId: string, name: string): Promise<RenameResult> {
+  return rename("rename_job", eventId, jobId, name, 80);
+}
+
 /** Removes an item nobody has signed up to bring. The database refuses one with sign-ups (signups_block_delete). */
 export async function removeThing(eventId: string, itemId: string): Promise<{ ok: true } | Fail> {
   await requireUser();

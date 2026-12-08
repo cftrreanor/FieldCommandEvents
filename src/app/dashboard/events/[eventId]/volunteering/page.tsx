@@ -25,6 +25,8 @@ import { SpreadsheetImport } from "@/components/spreadsheet-import";
 import { importFields, type Choice } from "@/lib/imports";
 import { createStation, moveCheckpoint, publishAndOpenSignups, setVolunteerSignupOpen } from "../../../actions";
 import { ActionButton, CopyLinkButton, NewStationForm, type LeadOption } from "../forms";
+import { VolunteerCopyButton } from "@/components/volunteer-copy-button";
+import { copyStyle } from "@/lib/volunteer-copy";
 import { StationTabs, UnsavedChangesProvider } from "./station-steps";
 import { NewDatesElsewhere } from "@/components/new-date-note";
 import {
@@ -496,7 +498,15 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
               <p className="text-sm font-medium">Sign-up link</p>
               <p className="mt-1 break-all text-sm text-muted">{signupUrl}</p>
               <div className="mt-2 flex flex-wrap gap-2">
-                <CopyLinkButton url={signupUrl} label="Copy link" />
+                {/* A volunteer event's copy says it copied (spec 2026-12-08 B5); other kinds keep theirs (VF4). */}
+                {copyStyle(event.event_type) === "button" ? (
+                  <VolunteerCopyButton
+                    url={signupUrl}
+                    className="inline-flex min-h-11 items-center justify-center rounded-md border border-field-border bg-surface px-3 text-sm font-semibold hover:border-brand hover:bg-background"
+                  />
+                ) : (
+                  <CopyLinkButton url={signupUrl} label="Copy link" />
+                )}
                 <a
                   href={previewHref}
                   target="_blank"

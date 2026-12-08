@@ -582,12 +582,19 @@ export async function updateStation(
   // Only a form with the check-in stop field changes it (a band contest's); any other form keeps what's saved.
   const kind = checkpointKind(formData);
   const stopField = formData.has("checkpointKind");
-  const { data: current } = await supabase.from("stations").select("checkpoint_order").eq("id", stationId).maybeSingle();
+  const { data: current } = await supabase.from("stations").select("checkpoint_order, name, events(event_type)").eq("id", stationId).maybeSingle();
   const order = kind ? (current?.checkpoint_order ?? (await nextCheckpointOrder(supabase, eventId))) : null;
+  // A volunteer event's job name changes only through rename_job (spec 2026-12-08 B2): one name per job in the event,
+  // the same check as Edit beside the name. Other kinds save it here, as before.
+  const volunteerJob = (current?.events as { event_type?: string } | null)?.event_type === "volunteer";
+  if (volunteerJob && current && current.name !== v.name) {
+    const { error: nameError } = await supabase.rpc("rename_job", { p_job: stationId, p_name: v.name });
+    if (nameError) return { error: nameError.code === "P0001" ? nameError.message : friendlyDbError(nameError) };
+  }
   const { data: updated, error } = await supabase
     .from("stations")
     .update({
-      name: v.name,
+      ...(volunteerJob ? {} : { name: v.name }),
       ...(stopField
         ? {
             station_type: kind ? "active_checkpoint" : "passive",
@@ -735,11 +742,16 @@ export async function updateItem(eventId: string, itemId: string, _prev: ActionS
   const parsed = itemSchema.safeParse({ name: formData.get("name"), needed: formData.get("needed") });
   if (!parsed.success) return { error: firstIssue(parsed.error) };
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("station_items")
-    .update({ name: parsed.data.name, needed: parsed.data.needed })
-    .eq("id", itemId)
-    .select("id");
+  // The name changes only through rename_thing (20270224000000): trimmed, up to 100 characters, one per list. The count
+  // saves on its own, so neither undoes someone else's change to the other.
+  const { data: current, error: readError } = await supabase.from("station_items").select("name").eq("id", itemId).maybeSingle();
+  if (readError) return { error: friendlyDbError(readError) };
+  if (!current) return { error: "Only the event's hosts and Volunteer Leads can change this." };
+  if (current.name !== parsed.data.name) {
+    const { error: nameError } = await supabase.rpc("rename_thing", { p_thing: itemId, p_name: parsed.data.name });
+    if (nameError) return { error: nameError.code === "P0001" ? nameError.message : nameError.code === "42501" ? "Only the event's hosts and Volunteer Leads can change this." : friendlyDbError(nameError) };
+  }
+  const { data, error } = await supabase.from("station_items").update({ needed: parsed.data.needed }).eq("id", itemId).select("id");
   if (error) return { error: error.code === "P0001" ? error.message : friendlyDbError(error) };
   if (!data?.length) return { error: "Only the event's hosts and Volunteer Leads can change this." };
   revalidatePath(`/dashboard/events/${eventId}`, "layout");

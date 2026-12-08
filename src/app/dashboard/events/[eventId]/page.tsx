@@ -10,6 +10,8 @@ import { requireUser } from "@/lib/auth";
 import { getEventAccess, getOrigin } from "@/lib/data";
 import QRCode from "qrcode";
 import { CopyLink } from "@/components/copy-link";
+import { VolunteerCopyButton } from "@/components/volunteer-copy-button";
+import { copyStyle } from "@/lib/volunteer-copy";
 import { ScrollTo } from "@/components/scroll-to";
 import { isSchemaError, missing } from "@/lib/schema-check";
 import { conferenceBookedCount } from "@/lib/conference-access";
@@ -475,6 +477,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
             url: `${publicUrl}/volunteer`,
             on: event.volunteer_signup_open,
             off: "Sign-up is closed",
+            // A volunteer event's copy says it copied (spec 2026-12-08 B5; owner VF4).
+            volunteerCopy: copyStyle(event.event_type) === "button",
             // Close sign-up is a quiet link set apart from Copy link and QR code; hidden while every part in use is
             // closed on its own (there's nothing left to close).
             control:
@@ -508,6 +512,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
             on: event.volunteer_signup_open,
             off: "Sign-up is closed",
             fix: { label: "Open it", href: `${base}/volunteering` },
+            volunteerCopy: copyStyle(event.event_type) === "button",
           },
         ]
       : []),
@@ -2100,6 +2105,8 @@ type ShareRow = {
   fix?: { label: string; href: string };
   /** The row's own switch (a volunteer event's Close sign-up). */
   control?: ReactNode;
+  /** A volunteer event's sign-up link: "Copy sign-up link" that says it copied (spec 2026-12-08 B5). Others keep CopyLink. */
+  volunteerCopy?: boolean;
 };
 
 /**
@@ -2136,7 +2143,11 @@ function ShareLinks({ rows, qrs, slug, canFix }: { rows: ShareRow[]; qrs: (strin
                   {r.url.replace(/^https?:\/\//, "")} ↗
                 </a>
                 <span className={`flex shrink-0 ${r.control ? "items-center " : ""}gap-x-4 whitespace-nowrap`}>
-                  <CopyLink url={r.url} className={linkClass} />
+                  {r.volunteerCopy ? (
+                    <VolunteerCopyButton url={r.url} className={linkClass} boxSlot={`copy-box-${i}`} />
+                  ) : (
+                    <CopyLink url={r.url} className={linkClass} />
+                  )}
                   {qrs[i] && (
                     <a href={qrs[i]!} download={`${slug}-${r.url.split("/").pop()}-qr.png`} className={linkClass}>
                       QR code
@@ -2160,6 +2171,8 @@ function ShareLinks({ rows, qrs, slug, canFix }: { rows: ShareRow[]; qrs: (strin
                 )}
               </p>
             )}
+            {/* Where "Couldn't copy the link" opens, under the row's links (spec 2026-12-08 B5). */}
+            {r.volunteerCopy && r.on && <div id={`copy-box-${i}`} className="empty:hidden sm:col-span-2" />}
           </li>
         ))}
       </ul>
