@@ -266,6 +266,7 @@ Findings: `docs/design-reviews/2026-12-08-more-options-mockups.md`, "Built-page 
 | BC4 | Fix the rest (B1–B3 and the severity 2s and below), then re-check? | "Show me first", then (BC5) |
 | BC5 | One pass, or split the import cleanup out? | Split it: "there are way too many human errors for us to fix". The import cleanup (BC1 email optional, B3 parent and teen as two people, sideways tables, the "Add a shift first" dead end, retaken result shots, import wording and layout) becomes its own piece. Until then, the import page skips a row whose email is already used by another row or by someone already signed up, and says why, so no parent and teen are mixed up. Everything else is fixed now, then re-checked |
 | BC6 | Re-check the fixes with the panel? | Owner overrides the panel for this round: no re-check ("I just wanted to add the more options section to mobile"). The fixes go to the owner with screenshots, after the automatic checks (security tests included) pass |
+| BC7 | Ended shifts collapse; Find someone link (owner, 2026-12-08) | On the check-in desk and Who's signed up, a shift that's over folds to one line ("9:00 – 10:00 AM · Ended · 4 of 4 checked in", a button that opens it; search still finds its people). On event day, Who's signed up links "Find someone by name or phone" to the desk with its search box focused, for people who can use the desk |
 
 ## Builder choices in the built-check fixes (2026-12-08)
 
