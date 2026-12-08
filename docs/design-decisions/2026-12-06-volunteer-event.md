@@ -242,14 +242,26 @@ docs/design-reviews/2026-12-08-more-options-built/ (real components with made-up
 
 | # | Choice | Why | Owner |
 |---|--------|-----|-------|
-| MB1 | On a draft, a place saved before this update shows "Use this place" beside "Check this place" (a live event saves it with Save changes) | A draft saves as you type, so there's no Save changes to confirm it with | To confirm |
-| MB2 | A copied event's jobs don't carry over "checked" for their place: the copy asks to check it again | A copy's place may be for a different day or building | To confirm |
-| MB3 | People the organizer adds (desk walk-ups, imports) are now held to Adults needed per shift too, not only people signing up themselves | One rule wherever someone lands on a shift | To confirm |
-| MB4 | Coordinators keep their own view of a job on the event page; the new job page with Who's signed up is for Hosts and Volunteer Leads (C9) | Coordinators see only the controls they can use | To confirm |
-| MB5 | Release spot is offered on shift jobs only; on a list made Adults only, under-18s already bringing something keep their items (the drawer says so) | An item has no spot to free up for an adult | To confirm |
-| MB6 | Who's signed up says "Signed up before Adults needed per shift" for a teen kept on a shift whose adult spots are now short | The same words the organizer set (L42) | To confirm |
-| MB7 | The published Items to bring header is left as it was ("← event name", badge line) | Not in the spec; no change asked | To confirm |
-| MB8 | Import volunteers has its own pinned bar: "N sign-ups ready" with "Import N sign-ups", "Pick a column for Under 18" while one's missing, and "Back to Jobs and shifts" after | One filled button, in the bar, as every setup page (L13, L18) | To confirm |
-| MB9 | The volunteers table still lets the event's managers read the phone column directly; the phone rule is enforced in the roster function the new page reads | Narrowing the table read would break older pages that still use it; planned with the event-day piece | To confirm |
-| MB10 | When the Under 18 column is missing, its words sit under the picker ("Pick the column that says who's under 18, or No one in this file is under 18") and leave the general "Pick a column for…" line | Says the fix where it's made (built check) | To confirm |
-| MB11 | The confirmation email's shift block lists when, Where, Report to, what they do, and Coordinator on separate lines, for every kind of event; the calendar invite says "Coordinator:" (was "Lead:") and My sign-ups "Coordinator:" (was "Your lead:") | One block in one order (12e); one name for the role (L5) | To confirm |
+| MB1 | On a draft, a place saved before this update shows "Use this place" beside "Check this place" (a live event saves it with Save changes) | A draft saves as you type, so there's no Save changes to confirm it with | Keep as built (owner, 2026-12-08) |
+| MB2 | A copied event's jobs don't carry over "checked" for their place: the copy asks to check it again | A copy's place may be for a different day or building | Changed by owner (BC2) |
+| MB3 | People the organizer adds (desk walk-ups, imports) are now held to Adults needed per shift too, not only people signing up themselves | One rule wherever someone lands on a shift | Keep as built (owner, 2026-12-08) |
+| MB4 | Coordinators keep their own view of a job on the event page; the new job page with Who's signed up is for Hosts and Volunteer Leads (C9) | Coordinators see only the controls they can use | Keep as built (owner, 2026-12-08) |
+| MB5 | Release spot is offered on shift jobs only; on a list made Adults only, under-18s already bringing something keep their items (the drawer says so) | An item has no spot to free up for an adult | Keep as built (owner, 2026-12-08) |
+| MB6 | Who's signed up says "Signed up before Adults needed per shift" for a teen kept on a shift whose adult spots are now short | The same words the organizer set (L42) | Keep as built (owner, 2026-12-08) |
+| MB7 | The published Items to bring header is left as it was ("← event name", badge line) | Not in the spec; no change asked | Keep as built (owner, 2026-12-08) |
+| MB8 | Import volunteers has its own pinned bar: "N sign-ups ready" with "Import N sign-ups", "Pick a column for Under 18" while one's missing, and "Back to Jobs and shifts" after | One filled button, in the bar, as every setup page (L13, L18) | Keep as built (owner, 2026-12-08) |
+| MB9 | The volunteers table still lets the event's managers read the phone column directly; the phone rule is enforced in the roster function the new page reads | Narrowing the table read would break older pages that still use it; planned with the event-day piece | Keep as built (owner, 2026-12-08) |
+| MB10 | When the Under 18 column is missing, its words sit under the picker ("Pick the column that says who's under 18, or No one in this file is under 18") and leave the general "Pick a column for…" line | Says the fix where it's made (built check) | Keep as built (owner, 2026-12-08) |
+| MB11 | The confirmation email's shift block lists when, Where, Report to, what they do, and Coordinator on separate lines, for every kind of event; the calendar invite says "Coordinator:" (was "Lead:") and My sign-ups "Coordinator:" (was "Your lead:") | One block in one order (12e); one name for the role (L5) | Kept, "Coordinator:" for volunteer events only (owner, BC3) |
+
+## Built-page check decisions (2026-12-08)
+
+Findings: `docs/design-reviews/2026-12-08-more-options-mockups.md`, "Built-page check".
+
+| # | Question | Owner's answer |
+|---|----------|----------------|
+| BC1 | Import: does every row need an email? (B4) | Optional, as approved: rows without an email are added without a confirmation, and the result says how many had none |
+| BC2 | A copied event's "Report to" places (MB2) | Show them as copied, except a place with "[new date]", which still asks to be checked |
+| BC3 | Builder choices MB1, MB3–MB11 | Keep as built; "Coordinator:" for volunteer events only, so band contests keep "Lead"; the direct read of the volunteers table's phone column (MB9) closes with the event-day piece |
+| BC4 | Fix the rest (B1–B3 and the severity 2s and below), then re-check? | "Show me first": the owner sees the full list before fixing |
+
