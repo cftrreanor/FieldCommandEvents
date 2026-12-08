@@ -1,335 +1,213 @@
-# Volunteer events: fix it on the spot, and copy that says it copied (spec, 2026-12-08)
+# Volunteer events: Edit a name where it shows, and copy that says it copied (spec, 2026-12-08)
 
 **Why (the owner, 2026-12-08):**
 1. "If they're building a job or something to bring, and maybe they might have mistyped something, they need to be
    able to edit it right then and there."
 2. "When someone clicks 'copy' or 'copy link' give them feedback that something is copied."
 
-**Scope:** one release, volunteer events only. Other kinds of event look and work as they do now, the copy button
-included (owner VF4). **Status:** mock-ups, before the panel; the owner answered the questions on 2026-12-08 (VF1–VF4
-in docs/design-decisions/2026-12-06-volunteer-event.md; section 5). **Audit this answers:** every gap in the
-2026-12-08 audit (items 1–7 under "Gaps", and every copy button under "Copy buttons"). **Mock-ups:**
-`docs/design-reviews/2026-12-08-volunteer-fixes-mockups/` (list in section 6).
+**Scope (owner VF5, VF6, after the mock-up panel):** keep it simple. An **Edit** link beside each item name on Items to
+bring and beside the job name on the job page; a Job name row in Add a job's "Check and save"; and the new copy
+feedback. Volunteer events only; other kinds of event look and work as they do now, their copy buttons included (VF4).
+Everything else from round 1 is in "Later" (section 7).
+
+**Status:** mock-ups round 2, after the panel (docs/design-reviews/2026-12-08-volunteer-fixes-mockups.md) and the
+owner's decisions VF1–VF6 (docs/design-decisions/2026-12-06-volunteer-event.md). Panel findings folded in: S2, S3, S6,
+F3, F6, F7, F8 (it already asks first), and the content notes. **Mock-ups:**
+`docs/design-reviews/2026-12-08-volunteer-fixes-mockups/` (list in section 5; round 1's dropped screens are in
+`later/`).
 
 ---
 
-## 1. The pattern: fix it where it shows
+## 1. The pattern: Edit, where the name shows
 
-**One rule, used everywhere:** anything just typed or added can be fixed on the line where it shows, with one tap,
-without deleting it.
+- **"Edit" sits right beside the name** (an item's, a job's), on the name's own line. On a narrow phone a long name
+  pushes it to the next line, still first under the name. Its tap area is 44 px tall, and its spoken name says whose
+  it is: "Edit Casserole (1 pan)", "Edit job name: Ticket tabel" (F3, L12).
+- **Tapping it turns the name into its box, in place:** the label ("Item name", "Job name"), the box with the name, the
+  cursor at the end, then **Save** (filled) and **Cancel** (a quiet link, 44 px, spoken "Cancel editing Casserole (1
+  pan)"). The row is tinted while it's open.
+- **Enter (Done on a phone) saves; Escape cancels** and puts the name back.
+- **Saving…** on the button. **Saved:** the name is back as text with "✓ Renamed from Brownes (1 pan)" under it
+  (`role="status"`) until the next action. That's the only place it's said (F6).
+- **One error look (F6):** a red border on the box, then "▲" and the words under it, said once by the field
+  (`role="alert"`, `aria-invalid`, `aria-describedby`), shown when Save, Enter, or a way out is tried, never while typing
+  (L22). The bar doesn't repeat the error; it says what's waiting.
+- **The count while the name is open (decided): tucked away.** The −/+ stepper and the row's links hide, and one quiet
+  line keeps the count in words ("1 needed", or "4 needed · 3 volunteers signed up"). The count is kept exactly as it
+  was and comes back with the row. One thing at a time, and nothing that looks usable but isn't.
 
-- **The fix sits on the thing's own line, named for what it does.** "Rename" for a name (an item, a job, a list: the
-  list heading already says "Rename", so the word is already ours). "Edit" for something with more than one box (a
-  Coordinator's name and email, a shift, which already has "Edit"). "Add" or "Edit" for an optional line ("What they
-  do", the note, which already work this way). Every link's spoken name says whose it is ("Rename Brownes (1 pan)").
-- **Tapping it turns that line into its box, in place.** The box is filled in, has focus, and the cursor sits at the
-  end. Under it: **Save** (filled) and **Cancel** (a quiet link). Nothing else on the page moves, and the row is tinted
-  while it's open (as a just-added item is now).
-- **Enter (Done on a phone) saves; Escape cancels.** Phones only for the keyboard's word (L40); a laptop's Enter saves
-  too, since it's a one-box form.
-- **While a box is open it counts as unsaved (L3):** the pinned bar says what's open ("◆ Item name not saved / Next
-  saves it"), Next becomes an outline (the box's Save is the one filled button, L13), Next saves the box before moving
-  on, and leaving the page asks (`useLeaveGuard`). The step bar says "Now · 1 change not saved".
-- **States, every time:** Saving… (on the Save button, bar says "Saving…"), Saved (the line returns, with a green
-  "✓ Renamed from Brownes (1 pan)" under it, `role="status"`, until the next action), Couldn't save (the box stays
-  open, red, with the reason under it and **Try again** in place of Save; the bar says it too, L3), and a problem with
-  what's typed (red under the box, said when Save is pressed, never while typing, L22).
-- **Not deleting is the point.** Remove stays for removing; it's no longer the way to fix a typo.
-- **Drawers stay for big things.** A drawer is only used where the fix already lives in one (a shift's Edit, a
-  Coordinator, which is already a drawer). The job's name and "What they do" move out of their drawer into the card.
+### 1a. Every way out with an Edit box open (S6, L3)
 
-## 2. Each screen
+One rule for Next, the step bar and "See all steps" links, "← All jobs", "← [event]" on a published page, a drawer's
+Back, and the phone's Back:
+- **It saves the open box first, then goes.** The bar says so while it's open: line 1 "◆ Item name not saved" (or "◆
+  Job name not saved"), line 2 "Next saves it" (on a published page, which has no Next: "Going back saves it"). The same
+  words on every page.
+- **If it can't save** (the same name, or empty), it doesn't leave: the field shows its error, focus goes to the box,
+  and the bar's line 2 becomes "Fix the name first".
+- **If the connection drops,** it doesn't leave: the field says "Couldn't save: the connection dropped. Your change is
+  still here", Save reads **Try again**, and the bar keeps "Item name not saved · Next saves it" (Next tries again).
+- Next is an outline while a box is open; the box's Save is the one filled button (L13). The step bar says "Now · 1
+  change not saved". Closing the tab asks (`useLeaveGuard`).
+- **Focus is never under the pinned bar (F7):** the page's `scroll-padding-bottom` is at least the bar's measured height
+  plus the keyboard's (`--kb`), at 390 and 1440, so the box and Save always sit above it.
 
-### 2a. Items to bring (gap 1, the owner's "something to bring")
+## 2. Items to bring
 
-**Today (01):** a just-added item shows "✓ Added Brownes (1 pan). Set how many you need", then a row with "Add a note"
-and "Remove". The name can't be changed; once someone signs up, it can't be removed either.
+- **Before (01):** "Add a note" / "Remove" under each row; a typo can only be removed and added again, and once someone
+  signs up, not at all.
+- **After (02):** each row: the name with **Edit** beside it; the count; then **Add note** (or **Edit note**) on the left
+  and **Remove** on the right (Remove still hides once someone has signed up; Edit never does). "Add note" and "Edit
+  note" are shortened from "Add a note" and "Edit the note" so they don't read as the name's Edit. The card heading is
+  "Items to bring" with "5 items · 13 spots" (a list with its own name shows that name, as today).
+- **Editing (03, keyboard 04), saving (05), saved (06):** as section 1.
+- **Couldn't save (07):** "▲ Couldn't save: the connection dropped. Your change is still here", Try again.
+- **The same name (08):** "▲ Casserole (1 pan) is already on this list. Use a different name"; drawn after Next was
+  tried, so the bar says "Fix the name first". **Empty:** "▲ Add the item's name. Use Cancel to keep Brownes (1 pan)".
+  **Too long:** the box stops at 100 characters.
+- **Someone already signed up (09, 10; owner VF1):** published, 3 signed up. Under the box: "3 volunteers signed up.
+  They'll see the new name, and nobody is emailed". A rename **never** emails anyone. After saving (10), only the row
+  says "✓ Renamed from Casarole (1 pan)". Rows on a published list say "3 volunteers signed up".
 
-**After (02):** every item row's links read **Rename · Add a note** (or Edit the note) on the left, **Remove** on the
-right. Remove still hides once someone has signed up; Rename never does.
+## 3. Jobs and shifts
 
-**Renaming (03, keyboard 04):** the row becomes:
-- "Item name" (label), the box with the name, then **Save** / Cancel.
-- Under that, the row's count stays as it was ("How many needed" with − / +), still working, so nothing is lost.
-- Keyboard up (04): the box and Save sit above the pinned bar, which sits on the keyboard at one line ("◆ Item name not
-  saved"). The page scrolls under the keyboard to show them (L21, L40).
+- **Job page, before (11):** the name can only be fixed through "Add" on the "What they do" line (spoken "Add what
+  Ticket tabel volunteers do"), then a drawer.
+- **After (12):** **Edit** beside the job's name (spoken "Edit job name: Ticket tabel"); the shift count stays on the
+  right. "What they do", the Coordinator line, the shifts, and More options are unchanged.
+- **Editing (13, keyboard 14):** "Job name", the box, Save / Cancel, inside the card.
+- **The same name (15):** "▲ Bake sale table is already a job here. Use a different name". Empty: "▲ Add the job's
+  name. Use Cancel to keep Ticket tabel". Up to 80 characters.
+- **Check and save (16 before, 17 after):** a first row, "Job name · Ticket tabel · **Change**" (spoken "Change job
+  name"), opens 1 of 4 with the name box, as the other rows open theirs. Each Change row's spoken name names its row
+  ("Change what they do", "Change when").
 
-**Saving (05):** Save reads "Saving…"; the bar says "Saving…".
+## 4. Copy (volunteer events only)
 
-**Saved (06):** the row shows the new name and "✓ Renamed from Brownes (1 pan)" under it. The count, the note, and
-anyone signed up are kept: it's the same item, renamed.
+**Before (18):** "Copy link" on Links to share shows a toast at the top of the screen while the button is mid-page;
+"Copy sign-up link" after publishing turns into "✓ Copied" and stays, and does nothing at all when copying is blocked.
 
-**Couldn't save (07):** the box stays open and red: "▲ Couldn't save: the connection dropped. Your change is still
-here", and the button reads **Try again**. The bar: "▲ Couldn't save the item name. Your change is still here." (one
-problem, named in the field and in the bar, as L3 asks; the bar's own Try again isn't repeated here).
+**After, one behavior for every volunteer copy button, with one label, "Copy sign-up link", in both places:**
+- **Copied (19, 21):** the button's words change to "✓ Copied" for **4 seconds** (at least 3), then back to "Copy
+  sign-up link". A second tap copies again and restarts the 4 seconds. The button keeps its width, set by its longer
+  words, so the row doesn't shift. Focus stays on the button.
+- **Heard:** the button's spoken name stays "Copy sign-up link"; a polite live line says "Sign-up link copied" without
+  moving focus. No toast.
+- **Blocked (20, 22):** a box opens right under the button:
+  - "**Couldn't copy the link. It's selected**" (the live line says this once), then
+  - on a phone, "Press and hold it, then choose Copy"; on a computer, "Press Ctrl+C, or Command+C on a Mac" (by
+    `pointer: coarse`), then
+  - the **full link**, wrapping (never cut off), in a read-only box that **takes focus with the text selected**, and
+  - **Hide** (44 × 44 px), which closes the box and puts focus back on the button.
+- **"Close sign-up"** sits beside it on Links to share. It already asks first (today's confirm), so a slip doesn't close
+  sign-up (F8). Unchanged.
 
-**Already listed (08):** "Casserole (1 pan) is already on this list" under the box (said on Save). The same check as
-Add, case-insensitive, in the database (L4). **Empty:** "Add the item's name".
+## 5. Mock-ups
 
-**Someone already signed up to bring it (09, 10):** published event, Casarole (1 pan), 3 signed up.
-- The box opens the same way. Under it: "**3 volunteers signed up to bring it:** Maria Lopez, Ana Reyes, and Kim Tran"
-  (everyone named), then "They see the new name on their sign-up page and reminders. Nobody is emailed".
-- **A rename never emails anyone (owner VF1).** There is no email choice; Save is just **Save**.
-- After saving (10), a short note stays at the top until dismissed: "✓ Renamed to Casserole (1 pan). Nobody was
-  emailed" (two lines at 390 px, L37). The row says "✓ Renamed from Casarole (1 pan)".
-
-**The list's name** already renames in place ("Rename"); unchanged, and it now matches every other name.
-
-### 2b. Coordinators (gap 2)
-
-**Today (11, 13):** after Save Coordinator, "Jordan Elis coordinates Ticket table. We emailed Jordan". The address
-isn't shown, so a typo can't be seen. Inside the drawer, the only action on Jordan is Remove (no confirm, no Undo).
-
-**Before it's sent (prevention):** the drawer's foot names the address: "We'll email Jordan Elis at
-jordan.ellis@exmple.com now". Seeing the address before sending catches most typos.
-
-**Right after saving (12):** the note says the address and offers the fix: "✓ Jordan Elis coordinates Ticket table. We
-emailed **jordan.ellis@exmple.com**" with **Edit** at its right (spoken "Edit Jordan Elis's name or email").
-
-**In the drawer (14):** the "Now" box lists the person's address under their name, with **Edit** and Remove.
-
-**Edit (15, keyboard 16):** the drawer switches to one job: title "Edit Jordan Elis", sub "Coordinator for Ticket
-table · invited"; boxes "Their name" and "Their email" (the same labels as when inviting, L15). Once the email is
-changed, a line under it: "**A new email changes the invitation.** The link we sent to jordan.ellis@exmple.com stops
-working". The foot: "We'll email Jordan Ellis at jordan.ellis@example.com now", Cancel, **Save and send** (the words
-copied Coordinators already use). If only the name changed, the foot says "Nobody is emailed" and the button is
-**Save**. Escape, Close, and Cancel go back to the drawer's usual view, nothing changed.
-
-**Sent (17):** the drawer closes; the note: "✓ Fixed. We emailed Jordan Ellis at **jordan.ellis@example.com**", and a
-quiet second line "The link sent to jordan.ellis@exmple.com no longer works".
-
-**Saved but not sent (18):** the address is saved, the email failed: "▲ Saved jordan.ellis@example.com, but the email
-didn't send. Your changes are kept" with **Send again**. The row says "Jordan Ellis · not emailed yet" until it goes.
-
-**Already accepted (19):** no Edit; "Priya accepted, so her name and email come from her own account". Remove stays.
-
-**The old link (20):** whoever has the email sent to the wrong address and opens it sees today's page, unchanged:
-"Invitation not found. This link isn't valid or was canceled. Ask the person who invited you for a new one."
-
-- **Owner VF2:** as drawn: the old link stops working at once, and there's no Edit once accepted.
-
-### 2c. Jobs and shifts
-
-**The job's name (gap 3; 21 before, 22 after, 23 renaming, 24 keyboard):**
-- Today the name's fix hides behind "Add" on the "What they do" line, then a drawer.
-- After: **Rename** sits beside the job's name (where the list heading has it). The shift count moves under the name.
-  Rename turns the heading into "Job name", the box, Save / Cancel, in the card.
-- "What they do: not added yet · **Add**" (or "Edit") now only changes what they do, in place too (25): "What will they
-  do? (optional)", the box, Save / Cancel. The old "Change" drawer for both (`JobTextDrawer`) goes.
-- More options keeps its "Job name" box (same label).
-
-**Check and save (gap 4; 26 before, 27 after):** a first row, "Job name · Ticket tabel · **Change**", opens 1 of 4,
-like the other rows. The headline stays.
-
-**After saving (gap 5; 28–31):**
-- After **Save job** (31), the note reads "✓ Saved Ticket tabel · 2 shifts, 6 spots" with **Open it** and **Undo**, and
-  the new job's row says "· just added" (tinted).
-- After **Save and add another job** (29), the same note sits at the top of 1 of 4, inside the drawer, so the job just
-  saved is one tap away. **Open it** closes the drawer and opens that job (asking first if something's been typed for
-  the next one: "Leave this new job? You've typed Popcorn cart" with Keep adding / Leave it). **Undo** deletes the job
-  and its shifts: "Removed Ticket tabel" with the drawer staying on 1 of 4.
-- Undo is refused once anyone has signed up (database, L4; on a published event someone could sign up within seconds):
-  "Someone signed up for Ticket tabel, so it stays. Open it to change it".
-- Earlier notes (28, 30) said "Saved…" with no way back.
-
-**Shift duties (gap 6; 21 before, 22 after, 32 Add shifts, 33 keyboard):**
-- Each shift row shows its duties under the time and volunteers: "Duties: Set up the cash box". A shift without duties
-  shows nothing extra.
-- Add shifts gets "Duties (optional)" with the hint "For every shift added here. You can change one shift later with
-  its Edit". The preview list shows the duties under each shift.
-
-**Pasted job names (gap 7; 34 before, 35 after):**
-- Under the box, a live list: "The 5 jobs we'll add", numbered, exactly as they'll be saved (numbers, dashes, and empty
-  lines removed by `pastedNames`), so "Tikcet table" is caught before adding. "Fix a name in the box above. Numbers,
-  dashes, and empty lines are left out". The list is announced politely as it changes.
-- After adding: unchanged ("Added 5 jobs · Undo"); each job then renames in place (2c above).
-
-### 2d. Copy buttons (one shared behavior)
-
-**Today:** three buttons, three ways: a toast near the top while the button is mid-page (36); "Copied" for 2 seconds
-that screen readers don't hear; "✓ Copied" that does nothing at all when copying is blocked.
-
-**After, every copy button in volunteer events:** Links to share (37, 38), Copy sign-up link right after publishing
-(39, 40), the copied Coordinators' Copy link on Event settings, Team, and the older sign-up page's Copy link.
-- **Done (37, 39):** the button's own words change to "✓ Copied" for **5 seconds**, then back. The button keeps its
-  width (nothing moves) and keeps focus. Tapping again copies again and restarts the 5 seconds.
-- **Heard:** a polite live line says what was copied: "Sign-up page link copied" (or "Invitation link copied").
-- **No toast** for these buttons (one message per action).
-- **Blocked (38, 40):** right under the button, a box that stays until hidden: "**Couldn't copy the link**", then
-  "It's selected below. Press and hold it, then choose Copy" on a phone ("Press Ctrl+C to copy it (⌘C on a Mac)" on a
-  computer, by `pointer: coarse`), then the link in a read-only box, already selected, and **Hide**. Said once by the
-  live line: "Couldn't copy the link. It's selected below to copy yourself". It replaces today's "Copy this link"
-  window for these buttons.
-- The volunteer sign-up page's minor box ("A parent or guardian needs to sign you up") already works this way; it moves
-  to the shared button and keeps its own follow-up line ("Send it to your parent or guardian").
-
-**Volunteer events only (owner VF4).** Other kinds of event keep today's copy behavior (toast, "Copied" for 2
-seconds, the "Copy this link" window). How to keep it that way is in build note B6.
-
-## 3. Words (new or changed)
-
-| Where | Words |
-|---|---|
-| Item row links | Rename · Add a note / Edit the note · Remove |
-| Item box | Item name; Save; Cancel; Saving…; Try again |
-| Item saved | ✓ Renamed from [old name] |
-| Item problems | Add the item's name · [Name] is already on this list · ▲ Couldn't save: the connection dropped. Your change is still here |
-| Bar while open | ◆ Item name not saved / Job name not saved / What they do not saved · Next saves it |
-| Item with sign-ups | 3 volunteers signed up to bring it: [names] · They see the new name on their sign-up page and reminders. Nobody is emailed |
-| Item renamed note | ✓ Renamed to [new]. Nobody was emailed |
-| Coordinator, before saving | We'll email [Name] at [email] now |
-| Coordinator saved | ✓ [Name] coordinates [Job]. We emailed [email] · Edit |
-| Coordinator edit | Edit [Name] · Their name · Their email · A new email changes the invitation. The link we sent to [old] stops working · Save and send / Save · Nobody is emailed |
-| Coordinator fixed | ✓ Fixed. We emailed [Name] at [email] / The link sent to [old] no longer works |
-| Coordinator send failed | ▲ Saved [email], but the email didn't send. Your changes are kept · Send again |
-| Coordinator accepted | [First] accepted, so her name and email come from her own account (their, for no pronoun on file: see build note B6) |
-| Job card | Rename · What they do: … · Add / Edit · Job name · What will they do? (optional) |
-| Check and save | Job name · Change |
-| After saving a job | ✓ Saved [Job] · N shifts, M spots · Open it · Undo · "· just added" on the row |
-| Undo refused | Someone signed up for [Job], so it stays. Open it to change it |
-| Shift row | Duties: … |
-| Add shifts | Duties (optional) · For every shift added here. You can change one shift later with its Edit |
-| Paste | The N jobs we'll add · Fix a name in the box above. Numbers, dashes, and empty lines are left out |
-| Copy | ✓ Copied · (heard) Sign-up page link copied · Couldn't copy the link · It's selected below. Press and hold it, then choose Copy · Press Ctrl+C to copy it (⌘C on a Mac) · Hide |
-
-All follow docs/brand-voice.md: no exclamation points, Oxford comma, no periods on buttons, labels, or incomplete
-lines, "volunteers", "check", "item", "canceled".
-
-## 4. Build notes (for the engineer; nothing built yet)
-
-- **B1 Rename an item:** a new `renameThing(eventId, thingId, name, requestId)` in `volunteer-steps-actions.ts`, backed
-  by a security-definer function that checks `can_manage_volunteers`, trims, refuses empty and a same-list duplicate
-  (case-insensitive), and keeps the item's id, count, note, and claims. It sends no email, ever (owner VF1). Cases in
-  `supabase/tests/security_test.sql`: anon and a volunteer can't rename; a Coordinator of another job can't; a
-  duplicate name is refused; claims survive. Reminders and the volunteer's sign-up page must read the item's name at
-  send or view time (check; L8), since the screen promises they show the new name.
-- **B2 Rename a job / what they do:** `saveJobText` already exists; split the call so each box saves only its own
-  field (L3: one field at a time).
-- **B3 Fix a Coordinator:** reuse the idea of `fix_copy_invitation_email` for any not-yet-accepted Coordinator
-  invitation on a volunteer event (new function, or widen that one): new email gives new `token` and `email_token`, so
-  the old link stops working; a name-only change sends nothing; refused once accepted. Then send as `inviteCoordinatorFor`
-  does. Tests: accepted refused; the old token no longer finds the invitation; another event's admin refused.
-- **B4 Undo a saved job:** delete the job and shifts only if no sign-up exists (database check, L4), with its own test
-  (L4: "every path that gives something back runs the same check").
-- **B5 Shift duties in Add shifts:** pass `duties` into each `ShiftSpec`; show `s.duties` on the row.
-- **B6 Copy, volunteer events only (owner VF4):** a **new** component, `VolunteerCopyButton` (its own file,
-  `src/components/volunteer-copy-button.tsx`): "✓ Copied" for 5 seconds at a kept width, the polite live line naming
-  what was copied, and the inline blocked fallback (no window, no toast). **Don't change `CopyLink`
-  (`src/components/copy-link.tsx`), `CopyLinkButton` (`[eventId]/forms.tsx`), `CopyInviteLink`, `copyDialog`, or the
-  toaster:** every other kind keeps them as they are. Volunteer pages switch to the new component at the call site,
-  checking the event's kind where a page is shared between kinds.
-  - **In scope (volunteer events):** Links to share on the event page, only when the event is a volunteer event
-    (`[eventId]/page.tsx:2139`; band contests' "Get the word out" at 2006 stays `CopyLink`); "Copy sign-up link" right
-    after publishing (`PublishedCard`, `volunteer-publish-parts.tsx`); the older Volunteering page's Sign-up link
-    (`volunteering/page.tsx:499`); copied Coordinators' Copy link on a volunteer event's Team page
-    (`team/copied-coordinators.tsx:211`); the public sign-up page's "A parent or guardian needs to sign you up" box
-    (`e/[slug]/volunteer/signup-form.tsx`, keeping its own follow-up line).
-  - **Out of scope (unchanged):** My team's invitation links (`team/view.tsx`), Event Team invitations
-    (`team/team-roles.tsx`), and the copy buttons of band contests, festivals, booths, conferences, parents' pages,
-    sponsors, door links, and the organization page.
-  - A test checks that a band contest's Copy link still shows the toast and a volunteer event's shows "✓ Copied".
-- **B6b Accepted Coordinator line:** needs the person's name from their profile and neutral words ("their name and
-  email come from their own account") unless we know otherwise.
-- **B7 Open edits:** each open box registers with `track()` / `setPending` like notes do, so the bar, the step bar, Next,
-  and leaving all know (L3).
-
-## 5. Owner questions: answered 2026-12-08
-
-Logged as VF1–VF4 in docs/design-decisions/2026-12-06-volunteer-event.md.
-
-- **VF1 (Q1). Renaming an item someone signed up to bring:** it never emails them. The box names who signed up and says
-  the new name shows on their sign-up page and reminders; the note afterward is short. (I'd recommended an unchecked
-  email choice; it's gone from 09 and 10.)
-- **VF2 (Q2). A Coordinator emailed at the wrong address:** as recommended. The fix sends to the right address and the
-  old link stops working at once; no Edit once they've accepted.
-- **VF3 (Q3). A way back after Save and add another job:** as drawn (Open it and Undo in the drawer).
-- **VF4 (Q4). The new copy button:** volunteer events only for now, as a new component (B6); other kinds keep today's
-  behavior.
-- **Q5. "Rename" as a third link on item rows:** kept as drawn; the panel weighs in.
-
-## 6. Mock-ups
-
-`docs/design-reviews/2026-12-08-volunteer-fixes-mockups/`. Phone 390 × 844 (2×) first; `-dark` for the main ones;
-`-1440` for the main ones; keyboard screens cover the bottom 300 px of a 390 × 844 page (L40). Whole pages are drawn
-full length with the pinned bar at their foot. Made-up people and a made-up event (Maple Street Fall Festival).
+`docs/design-reviews/2026-12-08-volunteer-fixes-mockups/`. Phone 390 × 844 (2×) first, then `-dark` and `-1440`;
+keyboard screens cover the bottom 300 px of a 390 × 844 page (L40). Whole pages are drawn full length with the pinned
+bar at their foot. Made-up people; a made-up event (Maple Street Fall Festival).
 
 | # | File | Shows |
 |---|---|---|
-| 01 | 01-items-before | Today: a just-added item, only Add a note and Remove |
-| 02 | 02-items-after | Every row: Rename · Add a note · Remove |
-| 03 | 03-items-rename (+dark, 1440) | Renaming in place: box, Save, Cancel; bar "Item name not saved" |
-| 04 | 04-items-rename-keyboard | The same with the keyboard up: box and Save above the bar on the keyboard |
-| 05 | 05-items-rename-saving | Saving… |
-| 06 | 06-items-renamed (+dark) | Saved: new name, "✓ Renamed from Brownes (1 pan)" |
-| 07 | 07-items-rename-failed (+dark) | Couldn't save: red box, Try again, bar says it |
-| 08 | 08-items-rename-already-listed | "Casserole (1 pan) is already on this list" |
-| 09 | 09-items-signed-up-rename (+dark, 1440) | Published, 3 signed up: names shown; they see the new name; nobody is emailed |
-| 10 | 10-items-signed-up-renamed | The short note after: "Renamed to Casserole (1 pan). Nobody was emailed" |
-| 11 | 11-coord-saved-before | Today's note: no address |
-| 12 | 12-coord-saved-after (+dark, 1440) | Note shows the address, with Edit |
-| 13 | 13-coord-drawer-before | Today's drawer: Remove only |
-| 14 | 14-coord-drawer-after | Address under the name, Edit and Remove |
-| 15 | 15-coord-edit (+dark, 1440) | Edit Jordan Elis: name and email fixed, "the old link stops working", Save and send |
-| 16 | 16-coord-edit-keyboard | The same with the keyboard up |
-| 17 | 17-coord-fixed-and-sent (+dark) | Fixed, emailed the right address, old link no longer works |
-| 18 | 18-coord-send-failed (+dark) | Saved but the email didn't send: Send again |
-| 19 | 19-coord-accepted | Accepted: no Edit, why, Remove stays |
-| 20 | 20-invite-old-link | What the wrong address sees (today's page) |
-| 21 | 21-job-page-before (+1440) | Today: name fix hidden behind "Add"; no duties on shifts |
-| 22 | 22-job-page-after (+dark, 1440) | Rename beside the name; duties on each shift |
-| 23 | 23-job-rename (+dark) | Renaming the job in the card |
-| 24 | 24-job-rename-keyboard | The same with the keyboard up |
-| 25 | 25-job-what-they-do-edit | "What they do" edited in place |
-| 26 | 26-check-and-save-before | Today: no Job name row |
-| 27 | 27-check-and-save-after (+dark, 1440) | Job name row with Change |
-| 28 | 28-save-and-add-another-before | Today: "Saved" with no way back |
-| 29 | 29-save-and-add-another-after (+dark, 1440) | Saved note in the drawer with Open it and Undo |
-| 30 | 30-saved-job-note-before | Today's note after Save job |
-| 31 | 31-saved-job-note-after (+dark) | Open it · Undo, the row says "just added" |
-| 32 | 32-add-shifts-duties (+dark, 1440) | Add shifts with Duties (optional) and duties in the preview |
-| 33 | 33-add-shifts-duties-keyboard | The same with the keyboard up |
-| 34 | 34-paste-before | Today: no preview |
-| 35 | 35-paste-after (+dark) | "The 5 jobs we'll add": the typo shows before adding |
-| 36 | 36-copy-links-before | Today: the toast at the top, the button mid-page unchanged |
-| 37 | 37-copy-links-copied (+dark, 1440) | "✓ Copied" on the button itself |
-| 38 | 38-copy-links-blocked (+dark, 1440) | Blocked: the link selected under the button, how to copy it |
-| 39 | 39-copy-published-copied (+dark, 1440) | Right after publishing: "✓ Copied" |
-| 40 | 40-copy-published-blocked (+dark) | Right after publishing, blocked |
+| 01 | 01-items-before | Today: a just-added "Brownes (1 pan)", only Add a note and Remove |
+| 02 | 02-items-after (+dark, 1440) | Edit beside every item name; Add note / Edit note; Remove |
+| 03 | 03-items-edit (+dark, 1440) | Editing in place; count tucked away as "1 needed"; bar "Item name not saved · Next saves it" |
+| 04 | 04-items-edit-keyboard | Keyboard up: box and Save above the bar, which sits on the keyboard |
+| 05 | 05-items-edit-saving | Saving… |
+| 06 | 06-items-edited (+dark) | "✓ Renamed from Brownes (1 pan)" on the row only |
+| 07 | 07-items-edit-failed (+dark) | Connection dropped: the error in the field once, Try again |
+| 08 | 08-items-edit-same-name (+dark, 1440) | "Already on this list. Use a different name"; bar "Fix the name first" |
+| 09 | 09-items-signed-up-edit (+dark, 1440) | Published, 3 signed up: "They'll see the new name, and nobody is emailed"; bar "Going back saves it" |
+| 10 | 10-items-signed-up-edited (+dark) | Saved, said once on the row |
+| 11 | 11-job-page-before (+1440) | Today: no way to fix the name beside it |
+| 12 | 12-job-page-after (+dark, 1440) | Edit beside the job name |
+| 13 | 13-job-edit (+dark, 1440) | Editing the job name in the card |
+| 14 | 14-job-edit-keyboard | Keyboard up |
+| 15 | 15-job-edit-same-name (+dark) | "Bake sale table is already a job here. Use a different name" |
+| 16 | 16-check-and-save-before | Today: no Job name row |
+| 17 | 17-check-and-save-after (+dark, 1440) | Job name row with Change |
+| 18 | 18-copy-links-before | Today: the toast at the top |
+| 19 | 19-copy-links-copied (+dark, 1440) | "✓ Copied" on the button, row unchanged |
+| 20 | 20-copy-links-blocked (+dark, 1440) | The full link selected and wrapped under the button; phone and computer words |
+| 21 | 21-copy-published-copied (+dark, 1440) | Right after publishing: "✓ Copied" |
+| 22 | 22-copy-published-blocked (+dark, 1440) | Right after publishing, blocked |
 
-## 7. Self-check (docs/design-lessons.md)
+## 6. Build notes
 
-Checked on every screen above, light and dark, 390 and 1440.
+- **B1 Edit an item's name (S3, L4):** one security-definer function, `rename_thing(p_thing uuid, p_name text)`. It
+  checks `can_manage_volunteers` for the item's event; trims; allows 1–100 characters; refuses a name already on the
+  same list (case-insensitive, trimmed) with "[Name] is already on this list. Use a different name"; updates **only**
+  `name` (count, note, and sign-ups untouched); and sends nothing (VF1). **Remove the direct update grant on the item's
+  `name`** (a column-level update grant without `name`, or a trigger refusing name changes outside the function), so
+  nothing else can change it. Server action `renameThing(eventId, thingId, name)` in `volunteer-steps-actions.ts`.
+  Security tests: anon, a volunteer, and another event's organizer refused; a duplicate refused; 101 characters
+  refused; a direct `update ... set name` refused; a count changed by a co-host at the same moment survives. Check that
+  reminders and the volunteer's sign-up page read the item's name when sent or shown ("They'll see the new name").
+- **B2 Edit a job's name:** the same shape, `rename_job(p_job uuid, p_name text)`: event admin; trims; 1–80 characters;
+  unique per event (case-insensitive) with "[Name] is already a job here. Use a different name"; updates only `name`;
+  the direct update grant on the job's `name` is removed (More options' "Job name" box moves to the same function, and
+  the "What they do" drawer saves duties only). Same tests.
+- **B3 Open boxes (S6):** each Edit box registers with `track()` / `setPending` (as notes do), so the bar, the step bar,
+  Next, the step links, "← All jobs", the published back link, and a drawer's Back all run "save, or stay with 'Fix the
+  name first'". One helper for both steps, with a test per way out.
+- **B4 Check and save:** add the Job name row to `rowsToCheck` (it goes to step 1); each Change gets
+  `aria-label="Change <row>"`.
+- **B5 Copy, volunteer events only (VF4):** a **new** component, `VolunteerCopyButton`
+  (`src/components/volunteer-copy-button.tsx`): the label "Copy sign-up link" (also its fixed `aria-label`), "✓ Copied"
+  for 4 seconds at a kept width, a polite live line "Sign-up link copied", and the blocked box (focus to a read-only
+  textarea with the text selected and wrapping; "Couldn't copy the link. It's selected" in a live line; phone or
+  computer words; a 44 px Hide that returns focus). **Don't change** `CopyLink` (`src/components/copy-link.tsx`),
+  `CopyLinkButton` (`[eventId]/forms.tsx`), `CopyInviteLink`, `copyDialog`, or the toaster.
+  - **In scope:** Links to share's Volunteers row, only on a volunteer event (`[eventId]/page.tsx:2139`; the band
+    contest's "Get the word out" at 2006 keeps `CopyLink`); "Copy sign-up link" right after publishing (`PublishedCard`,
+    `volunteer-publish-parts.tsx`); the older Volunteering page's sign-up link (`volunteering/page.tsx:499`); the public
+    sign-up page's "A parent or guardian needs to sign you up" box (`e/[slug]/volunteer/signup-form.tsx`; it keeps its
+    own "Copy link" label and follow-up line, since that link is for the parent, and gets the same done and blocked
+    behavior).
+  - **Out of scope (unchanged):** invitation links (My team, Event Team, copied Coordinators) and every other kind's
+    copy buttons.
+  - A test checks that a band contest's Copy link still shows the toast and a volunteer event's shows "✓ Copied".
 
-- **L1, L26 pass:** one sample event. Items: 4 + 3 + 3 + 2 + 1 = 13 spots, 5 items (draft); live: 4 + 3 + 3 + 2 = 12
-  spots, 8 signed up (3 + 2 + 3 + 0). Jobs: 5 of 6 have shifts, 4 + 6 + 4 + 4 + 4 = 22 spots; Ticket tabel 2 × 3 = 6.
-  Coordinators: 3 of 6 jobs (Setup crew, Ticket table, Bake sale table).
-- **L2 pass:** editing, saving, saved, failed, problem, already signed up, already accepted, sent, send failed, copy done
-  and blocked are each drawn.
-- **L3 pass:** every open box is named in the bar and saved by Next; failed keeps the typing and marks the box.
-- **L4 planned:** rename duplicate, Coordinator fix after acceptance, and Undo after a sign-up are database rules with
-  tests (B1, B3, B4).
-- **L5 pass, with one watch:** Rename for names, Edit for multi-box things. "Edit" now appears for a shift, a
-  Coordinator, and the note ("Edit the note"); each sits on its own line with a spoken name. Panel to weigh.
-- **L6, L27 pass:** dark screens checked; the empty "Like juice boxes" box reads empty; the tinted row stays readable.
-- **L7 pass:** nothing that still works is faded.
-- **L8 to check in build:** "see the new name on their sign-up and reminder" depends on reminders reading the name at
-  send time (B1). "Comes from her own account" depends on the profile (B6).
-- **L9 pass:** amber only for "not saved"; waiting on email is neutral.
-- **L10 pass:** Undo refused says why and offers Open it; the old link's page names what to do.
-- **L11 pass:** a rename sends nothing and says so; the Coordinator fix names the address before sending and says the
-  old link stops.
-- **L12 pass:** every link and button is 44 px; status in words (✓, ▲, ◆ plus words).
-- **L13 pass:** while a box is open its Save is the one filled button and Next is an outline; Remove stays apart.
-- **L14 pass:** no emoji (✓ ▲ ◆ are the app's existing text marks).
-- **L15, L18 pass:** same step layout; the boxes save by their own Save like the note and list name already do (the
-  step's other parts still save themselves).
-- **L21, L40 pass in the mock-ups:** with a 300 px cover, the box, its label, and Save sit above the bar on the
-  keyboard (04, 16, 24, 33). Real Android and iPhone checks after build.
-- **L22 pass:** problems show on Save, not while typing.
-- **L29 pass, with one watch:** a failed save shows in the box and in the bar, as L3 requires; the bar has no second
-  Try again.
-- **L33 pass:** "Saving…" is aria-disabled, focusable; no reasons hidden inside controls.
-- **L37 pass:** act-on lines are at most two lines at 390 px (the item-renamed note is now two).
-- **L38 pass:** totals say "spots".
-- **L16, L19, L20, L28, L31, L32, L34, L35, L36, L39:** not touched by this change.
-- **Not checked yet:** `npm run lint` (no app code changed; the mock-up route is not committed).
+## 7. Later (owner VF5; logged in docs/ROADMAP.md)
+
+Drawn in round 1 and kept in `later/` for when they come back. The panel's S1, S4, S5, and S7 go with them.
+- Fixing a Coordinator's mistyped name or email (the old link stops working, and no Edit once accepted: VF2 stands for
+  then).
+- "Open it" and "Undo" after Save job and Save and add another job (VF3 stands for then).
+- A preview of pasted job names before adding.
+- Duties on shift rows, and a Duties box in Add shifts.
+
+## 8. Self-check (docs/design-lessons.md)
+
+Every screen above, light and dark, 390 and 1440.
+- **L1, L26 pass:** draft items 4 + 3 + 3 + 2 + 1 = 13 spots, 5 items; published 4 + 3 + 3 + 2 = 12 spots and 3 + 2 + 3 +
+  0 = 8 signed up ("8 of 12 spots filled"); jobs 5 of 6 with shifts, 4 + 6 + 4 + 4 + 4 = 22 spots; Ticket tabel 2 × 3 = 6.
+- **L2 pass:** before, open, saving, saved, failed, same name, already signed up, copied, and blocked are drawn; empty
+  and too long are in words (sections 2 and 3).
+- **L3 pass (sharper rule):** every way out does the same thing in the same words; "Fix the name first" when it can't
+  save (1a).
+- **L4 pass (sharper rule), planned:** one database function per fix, saving only the changed field, the direct grant
+  removed, each with tests (B1, B2).
+- **L5 pass:** "Edit" for the name, "Edit note" for the note, "Change" only on Check and save's rows (that screen's
+  word already); one copy label.
+- **L6, L27 pass:** dark screens looked at; empty boxes read empty; the red border and tinted row hold in dark.
+- **L7, L9 pass:** nothing faded that works; amber only for "not saved".
+- **L8 to check in build:** "They'll see the new name" depends on reminders reading the name at send time (B1).
+- **L10 pass:** a blocked way out names the fix ("Fix the name first") and focuses the box.
+- **L11 pass:** a rename emails nobody, and the screen says so.
+- **L12 pass (sharper rule):** Edit, Add note, Remove, Cancel, and Hide are 44 px tall; repeated links say their row's
+  name.
+- **L13 pass:** while a box is open its Save is the one filled button; Next is an outline.
+- **L14 pass:** ✓ ▲ ◆ are the app's existing text marks, not emoji.
+- **L15, L18 pass:** same step layout; a box saves with its own Save, as the note and list name already do.
+- **L21 (F7) pass:** scroll padding covers the bar and the keyboard; checked at 390 and 1440 in the mock-ups.
+- **L22, L29, L35 pass:** one error per problem, in the field, with icon, words, and border, announced once.
+- **L33 pass:** Saving… is `aria-disabled` and still focusable.
+- **L37 pass:** act-on lines are two lines or fewer at 390 px.
+- **L38 pass:** totals say "spots"; "3 volunteers signed up".
+- **L40 pass in the mock-ups:** with a 300 px cover the box, label, and Save are above the bar on the keyboard (04, 14),
+  and Done saves. Real Android and iPhone checks after build.
+- **Not touched:** L16, L17, L19, L20, L24, L25, L28, L30–L32, L34, L36, L39.
+- **For the panel to weigh:** the card heading "Items to bring" repeats the page title for a list with no name of its
+  own; and "Edit" drops under a long name on a narrow phone (Casserole (1 pan) in 02).
