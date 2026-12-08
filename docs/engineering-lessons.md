@@ -140,6 +140,16 @@ the one on screen: the form remounts and loses what's typed, mid-sentence. Such 
   emptying the place box and the boxes typed into since).
 - **Check:** on a new event, save once, then check a box and type: a Profiler mount count stays the same.
 
+## E11. A function is redefined from its latest version, found by searching every migration
+Before `create or replace function`, search all of `supabase/migrations/` for that function's name and copy the newest
+file's text; change only what the job needs, and diff the result against that text.
+- **Why:** copying an older version silently undoes every rule added since, and the old tests still pass.
+- **Seen in:** My team re-check, 2026-12-08 (severity 4: `undo_team_removals` was copied from 20270120, not 20270214,
+  and Undo turned a co-host of one event into a co-host of every event). A standing project rule, broken once and
+  caught only by review.
+- **Check:** `grep -l "function public.<name>" supabase/migrations/*` and diff the new body against the last hit; a
+  security test for each rule the newest version added (here: undoing a one-event co-host restores only that event).
+
 ## Self-check before handing back a build
 
 - [ ] **E1** Every new column: grants checked for anon and authenticated, and a test reads it as the right and wrong person
@@ -151,6 +161,7 @@ the one on screen: the form remounts and loses what's typed, mid-sentence. Such 
 - [ ] **E7** No read-then-act across two calls; a lock or one statement whose own `where` re-checks the condition, compared with what the person saw
 - [ ] **E8** Changes that need a confirm or an email can't be made with a plain update; a test proves it
 - [ ] **E9** No native listener or observer sets state while a controlled box is typed in; stores notify only on a real change
+- [ ] **E11** Each redefined function diffed against its newest earlier version (grep every migration)
 - [ ] **E10** A page that moved its address bar with `replaceState` makes no server call that refreshes it
 - [ ] The project rules: grants in the same migration file, safe to run twice, functions redefined from their latest version, a security test for every RLS and security-definer change
 - [ ] `npm run lint && npm run typecheck && npm test && npm run test:db && npm run build` pass

@@ -35,4 +35,21 @@ Couldn't verify: the open "Who sees these details" panel (state 23 shows it clos
 
 ## Owner decisions
 Asked 2026-12-08: removing during the 10 days after an event (row 12), builder rows B1–B9, and fixing the rest.
-Answers go in `docs/design-decisions/2026-12-06-my-team.md`.
+Answers (rows 18–20) are in `docs/design-decisions/2026-12-06-my-team.md`.
+
+## Re-check after the fixes (2026-12-08, commit a189ee16)
+
+Engineer and consultant, cold. All fixes work; none of the builder's choices F1–F8 hurts anyone.
+
+| # | Finding | Who | Sev |
+|---|---------|-----|-----|
+| R1 | Undo of a co-host of one event makes them a co-host of every event: `undo_team_removals` was copied from an older version (20270120), not the latest (20270214), and lost `(r.event_id is null or r.was_every)` in two places. Not live | Engineer | 4 |
+| R2 | Search skips Past events, so the person you'd remove in the 10 days after an event "isn't on your team" | Consultant | 3 |
+| R3 | The reason Send is grey ("Choose an event") isn't reliably read aloud; the keyboard's Send drops focus to the page | Consultant | 2 |
+| R4 | The 10-day line is tested at 5 and 20 days, not at 10 and 11 or across time zones | Engineer | 1 |
+| R5 | A resend is claimed before the permission check (a few seconds of "being sent" for others) | Engineer | 1 |
+| R6 | Phone on its side: long drawer titles end in "…" | Engineer | 1 |
+| R7 | The hint repeats the dropdown's "Choose an event"; say "Choose an event to send this invitation" | Consultant | 1 |
+| R8 | "We've emailed the 2 people we told" makes people count; name them | Consultant | 1 |
+| R9 | After Done, Undo is a long scroll away and the card shows no sign of the removal | Consultant | 1 |
+| R10 | "no limit on the Event Command package" wraps the one-line count; "35 licenses in use · Event Command package" | Consultant | 1 |

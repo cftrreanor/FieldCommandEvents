@@ -509,6 +509,10 @@ record, not the way back. A title that follows a failure names the failure, neve
   drawer was titled "Invitation saved"; consultant, Content).
 - **Check:** do each action halfway down the longest page at 390 px; the result and its way back are on screen, and
   focus or a screen-reader announcement reaches them.
+- **Again in:** My team re-check, 2026-12-08 (after Done, Undo was a long scroll away with no sign on the card; the
+  reason Send was grey wasn't announced, and the keyboard's Send dropped focus to the page; consultant). **Sharper
+  rule:** a result or reason stays in view after the drawer closes (a line where the row was), a reason is announced
+  from an area that is always live, and a blocked action moves focus to the first missing box.
 
 ## Self-check before a review
 
