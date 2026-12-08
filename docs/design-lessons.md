@@ -223,6 +223,7 @@ the one missing thing and gives one button to fix it.
 - **Again in:** volunteer needs built (a closed items-only sign-up page offered "See the shifts"; the Coordinators page
   of an items-only event had no step bar or way on). **Check:** a part that's unchecked never appears by name on any
   page.
+- **Again in:** More options built check, 2026-12-08 (import "Add a shift first" with no way to Jobs and shifts; Content, severity 2).
 
 ## L11. Show who gets emailed before anything is sent
 Before an email goes out, the sender can see and untick every recipient. Mark people already
@@ -237,6 +238,10 @@ breaks the link in an earlier email.
   message after confirming dropped their names, and their sign-ups were gone; 2 of 2 reviewers, severity 3).
   **Sharper rule:** anyone the app can't email stays named, with their phone if there is one, in the message
   that stays until dismissed. The person must never have to remember a name from a drawer that closed.
+- **Again in:** More options built check, 2026-12-08 (Release spot named the adult but emailed the teen, and said "was
+  emailed" when nothing went; "Email the N volunteers" offered before publishing; after saving, only screen readers heard
+  who was emailed; severity 2). **Sharper rule:** the name and count shown come from the same query that sends, and the
+  result line says what was actually queued.
 
 ## L12. Phone basics
 Buttons and links people tap are 44 px tall with 14 px words. **Checked automatically**
@@ -254,6 +259,8 @@ sideways scrolling; long words and links wrap cleanly; tab rows don't wrap into 
   "Rename, Rename, Rename" and five "Change" links to a screen reader; UI, UX, consultant). **Sharper rule:** every
   row link has a 44 px tap area, and a link that repeats down a list has a spoken name with its row's name
   ("Rename Casserole (1 pan)").
+- **Again in:** More options built check, 2026-12-08 (the import preview and problem tables scrolled sideways at 390;
+  severity 2).
 
 ## L13. One main action; keep destructive actions apart
 One filled button per view. Delete and close sit away from it, in red, with a confirmation that
@@ -539,6 +546,15 @@ sign-ups don't stays visible ("3 under 18 signed up before this rule · See who"
   "everyone is 18 or older" with 3 teens still on the job, and the warning vanished after saving; severity 3).
 - **Check:** for each editable field on a published page, write down who already has the old value and how they hear.
 
+## L44. Built matches approved, or the difference is the owner's
+Every state of an approved mock-up is built as drawn. A builder who can't or won't build it that way logs the
+difference as a choice for the owner; nothing approved is quietly dropped or changed (a field made required, a button
+left out, a published view never built).
+- **Why:** the owner approves pictures; a built page that differs undoes a decision without asking.
+- **Seen in:** More options built check, 2026-12-08 (import made Email required; the published Items to bring view,
+  the "Add shifts" button, and the pick-file words weren't built; Consultant and Content, severity 2–3).
+- **Check:** open every `mock-vs-built` pair and list each difference; each is fixed or logged as a builder choice.
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails
@@ -583,6 +599,7 @@ before the panel sees it.
 - [ ] **L40** Keyboard checked as a 300 px cover over a 390 × 844 page (not a shorter window): the focused box, its label, and the main button all show above it; a multi-screen drawer keeps its question; Next goes through the boxes in order; on its side (844 × 390) too; a laptop's Enter unchanged
 - [ ] **L42** Every rule shows where the people it limits choose, in the same words the organizer set
 - [ ] **L43** Every change after publishing says who already signed up and whether they're told; rules that leave old sign-ups in place stay visible until dealt with
+- [ ] **L44** Every mock-up-vs-built pair compared; each difference fixed or logged as a builder choice for the owner
 - [ ] `npm run lint` passes (includes the automatic checks)
 
 ## L22. Nothing is red until someone has had a go

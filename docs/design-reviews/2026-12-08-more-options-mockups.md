@@ -77,3 +77,49 @@ one Report to / Drop-off layout, the event-day roster first with check-in, the m
 | C8 | At 1440 on event day the job list shows spots filled, not who's here or a missing adult | 2 |
 | C9 | The Coordinator view (54) shows Edit, Change, Add shifts, and Delete job | 2 |
 | C10 | "Drop off:" not yet "Drop-off:" (fix not done); small wording and mock-data fixes (58, 56, 11, 14, 26, 34, 36, 55) | 1 |
+
+## Built-page check, commit fdcf9081
+
+Built screenshots: `docs/design-reviews/2026-12-08-more-options-built/` (real components with made-up people; no
+database behind them). Reviewers: Software Engineer, usability consultant, UX Content Manager, each cold. Verdict from
+all three: fix first. More options itself matches the mock-ups and saves safely; the problems are around it (import,
+phones outside the new page, and what emails promise).
+
+### Severity 3 (block until the owner decides)
+
+| # | Finding | Raised by |
+|---|---------|-----------|
+| B1 | The check-in desk (`volunteers/page.tsx`, `desk.tsx`) reads phones straight from the volunteers table, so a teen who signed up alone shows their own number, labeled as a guardian's | Engineer |
+| B2 | The roster now leaves an under-18's phone blank and gives the adult's in a new field; a Coordinator's station panel (`lead-station-data.ts`, every kind) and the band contest page (`volunteering/page.tsx:291`) read only the old field, so a child's adult can't be reached | Engineer |
+| B3 | Import groups rows by email: a teen written down with a parent's email gets the parent's shifts and the parent the teen's; if the parent already signed up, the teen's row books the parent and drops the teen while saying "Added 1 sign-up" (`imports.ts` `planVolunteers`, `import_volunteer` on conflict) | Consultant, Engineer |
+| B4 | Import requires an email (mock-up: optional), so paper-sheet rows with only a name and phone are skipped | Consultant, Content |
+
+### Severity 2
+
+- Nothing on screen says volunteers were emailed after a save (More options says it to screen readers only; list
+  details and What they do say nothing) (Content)
+- More options offers "Email the N volunteers" before publishing when imported people exist; nothing is sent
+  (Consultant)
+- Release spot: the confirm names the adult, the database emails the teen first; "was emailed" shows even when nothing
+  was sent; its screen-reader name lacks "Release spot"; a retry after a dropped answer says "removed a moment ago"
+  (Engineer, Consultant, Content)
+- Copying an event hides every "Report to" until re-saved (builder MB2; `duplicate_event` doesn't carry
+  `location_checked_at`), and publishing isn't blocked (Engineer)
+- Published Items to bring isn't built as mock-up 33 (no "7 of 9 signed up", no "See who's bringing what", −/+ steppers
+  from before this work) (Consultant, Content)
+- Import tables scroll sideways on phones (Consultant, Content)
+- Import "Add a shift first" has no button (48) (Content)
+- "Coordinator:" now in every kind's email and calendar, while band contests say "Lead:" in the app and the volunteer
+  reminder still says "Your lead is" (Content)
+- Import result shots 47, 59, 61 don't match the code's email lines; retake from the real page (Content)
+- Error and age-note on More options aren't announced (Consultant)
+
+### Severity 0–1
+
+"Email the N" counts spots not people; a lost-answer save can skip the second change's email; release allowed on a draft
+in the database; the instructions clamp shows half a third line; event-day badge "Sign-up open" (needs real data); "Its
+adult is here"; the phone line runs three lines; "Check this place" wording; import wording ("Mobile phone", "Name",
+periods, the orphan "Not before you publish", row messages, the pick-file help text and browser file button); the amber
+box inside the green one (59); 16 doesn't select "[new date]"; email "Other calendars (no updates)" and "View or cancel
+my shifts" with items; sign-up page "1 left" vs "1 spot left" and a semicolon; the database's messages to a teen name the
+shift but not the job; Emails to you layout.
