@@ -224,6 +224,8 @@ the one missing thing and gives one button to fix it.
   of an items-only event had no step bar or way on). **Check:** a part that's unchecked never appears by name on any
   page.
 - **Again in:** More options built check, 2026-12-08 (import "Add a shift first" with no way to Jobs and shifts; Content, severity 2).
+- **Again in:** check-in desk light check, 2026-12-08 (no-match search said "clear the search and pick their job" with no
+  Clear button or walk-up rows).
 
 ## L11. Show who gets emailed before anything is sent
 Before an email goes out, the sender can see and untick every recipient. Mark people already
@@ -486,6 +488,8 @@ Budget: no paragraph of explaining text over two lines on a 390 px screen, and a
 line under it. Every fact and rule still exists, just one tap away. Count lines before and after in the spec.
 - **Seen in:** My team round 1, 2026-12-06 (the owner: "there is a lot of text explaining things"). Round 2 cut the
   over-the-limit screen from 34 lines of explaining text to 6 and moved its main action into the top half.
+- **Again in:** check-in desk light check, 2026-12-08 (a three-line intro pushed the first Check in below the first
+  screen).
 
 ## L38. A count uses one unit, and totals say "spots"
 A card's headline and its tiles count the same kind of thing. Totals of places to fill are "spots" ("17 of 25 spots
