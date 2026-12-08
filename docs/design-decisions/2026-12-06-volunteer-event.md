@@ -121,3 +121,7 @@ matched to the pixel: `docs/design-reviews/2026-12-07-volunteer-needs-built-2/ba
 - **Left as is**: links in emails for job instructions and item notes (main links nothing), and changes only volunteer
   events reach (their own pages, drawers, and pinned bar).
 
+## Owner request, 2026-12-08
+- **Edit on the spot**: "if they're building a job or something to bring, and maybe they might have mistyped
+  something, they need to be able to edit it right then and there." Logged in docs/ROADMAP.md (Next, item 2) for a
+  design pass; not built yet.

@@ -72,6 +72,11 @@ Last updated October 2026.
    (docs/design-reviews/2026-10-30-setup-redesign-mockup.md, finding 1).
 1. **Privacy policy and terms of service pages**, once the attorney's review is done; swap the
    attorney's wording into the school-records reminders (src/lib/records.ts)
+2. **Fix a typo right where you made it** (owner, 2026-12-08). While an organizer is building a job or an item to
+   bring, anything they've just typed or added can be edited right then and there, in place, without deleting it and
+   starting over or hunting for another page: a job's name and details, and each item in Items to bring. Check every
+   add flow in volunteer setup (Add a job's steps, shifts, Items to bring, Coordinators) and make "just added" rows
+   editable on the spot; carry it to other event kinds with their redesign. Goes through design review first.
 
 ## Before the pilot ends
 - **Stripe** subscription checkout and invoices for purchase orders (set up the business entity
