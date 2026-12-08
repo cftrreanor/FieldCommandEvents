@@ -1,5 +1,8 @@
 import { VolunteerPublishStep, VolunteerPublished } from "./volunteer-publish";
 import { jobHref } from "@/lib/volunteer-links";
+import { EmailsToYou } from "./emails-to-you";
+import { loadNotifyRecipients } from "@/lib/notify-recipients";
+import { ALL_DIGEST, type DigestPrefs } from "@/lib/notify-kinds";
 import { AddedJobsNote } from "./added-jobs-note";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -1249,6 +1252,23 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
       </PageSection>
     ) : null);
 
+  // A published volunteer event: your own daily summary, for anyone who manages it (spec 2026-12-08, 12c, N3).
+  const digest =
+    published && event.event_type === "volunteer" && access.canManage
+      ? await Promise.all([
+          loadNotifyRecipients(eventId).then((m) => m.get("volunteer_digest")),
+          supabase.from("volunteer_digest_prefs").select("new_bookings, changes, cancellations").eq("event_id", eventId).eq("user_id", user.id).maybeSingle(),
+        ])
+      : null;
+  const emailsBlock = digest ? (
+    <EmailsToYou
+      eventId={eventId}
+      receiving={Boolean(digest[0]?.memberIds.includes(user.id))}
+      prefs={(digest[1].data as DigestPrefs | null) ?? ALL_DIGEST}
+      hostsLink={access.isHost ? `/dashboard/events/${eventId}/edit?section=emails#notifications` : undefined}
+    />
+  ) : null;
+
   // Hosts add and manage files in event settings; the rest of the team sees what's shared with them.
   const filesBlock =
     !conferenceHere && !access.isHost && files.length > 0 ? (
@@ -1362,7 +1382,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
         areas: published ? <FestivalCards f={fest} dayFirst={dayFirst} /> : <FestivalDraftCards f={fest} />,
         files: filesBlock,
       }
-    : { next, publish, attention: attentionBlock, day, signups, schedule, volunteers, sponsors: sponsorsBlock, files: filesBlock };
+    : { next, publish, attention: attentionBlock, day, signups, schedule, volunteers, sponsors: sponsorsBlock, files: filesBlock, emails: emailsBlock };
   // Setting up: the next step, the areas, then publishing. Live: what needs doing, then the areas.
   // On the day (and after): the day first.
   const order = fest
@@ -1370,9 +1390,9 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
       ? ["next", "attention", "areas", "sponsors", "files"]
       : ["publish", "attention", "areas", "sponsors", "files"]
     : dayFirst
-    ? ["day", "attention", "signups", "schedule", "volunteers", "sponsors", "files"]
+    ? ["day", "attention", "signups", "schedule", "volunteers", "sponsors", "files", "emails"]
     : published
-      ? ["attention", "signups", "schedule", "volunteers", "day", "sponsors", "files"]
+      ? ["attention", "signups", "schedule", "volunteers", "day", "sponsors", "files", "emails"]
       : event.event_type === "volunteer"
         ? // A volunteer event's last step is publishing: it leads the page (it names what's still needed).
           // With no job volunteers can sign up for yet, there's no event day to plan, so its card waits.

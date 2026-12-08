@@ -1,4 +1,4 @@
-import { hasConferences, hasEnsembles, groupWords } from "@/lib/event-types";
+import { hasConferences, hasEnsembles, groupWords } from "./event-types.ts";
 
 /** The kinds of email an event sends its organizers (20261230000000_notification_recipients.sql). */
 export type NotifyKind = "bookings" | "band_registered" | "band_withdrew" | "volunteer_digest";
@@ -30,5 +30,24 @@ export const DIGEST_PARTS = [
   { key: "cancellations", label: "Cancellations" },
 ] as const;
 export type DigestPart = (typeof DIGEST_PARTS)[number]["key"];
+
+/**
+ * The parts in an event's own words (spec 2026-12-08, 12c): a volunteer event says "New sign-ups" and "Changes (job or
+ * time swaps)"; every other kind keeps today's words (owner row 46).
+ */
+export function digestParts(eventType: string | null | undefined): { key: DigestPart; label: string }[] {
+  if (eventType !== "volunteer") return DIGEST_PARTS.map((p) => ({ key: p.key, label: p.label }));
+  const vol: Record<DigestPart, string> = { new_bookings: "New sign-ups", changes: "Changes (job or time swaps)", cancellations: "Cancellations" };
+  return DIGEST_PARTS.map((p) => ({ key: p.key, label: vol[p.key] }));
+}
+
+/** "new sign-ups, changes, and cancellations": what a summary includes, in a line (the event page's row). */
+export function digestLine(eventType: string | null | undefined, prefs: Record<DigestPart, boolean>): string {
+  const parts = digestParts(eventType)
+    .filter((p) => prefs[p.key])
+    .map((p) => p.label.replace(/ \(.*\)$/, "").toLowerCase());
+  if (parts.length <= 1) return parts.join("");
+  return parts.length === 2 ? parts.join(" and ") : `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}`;
+}
 export type DigestPrefs = Record<DigestPart, boolean>;
 export const ALL_DIGEST: DigestPrefs = { new_bookings: true, changes: true, cancellations: true };
