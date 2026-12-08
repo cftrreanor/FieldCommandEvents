@@ -59,3 +59,21 @@ server's 2,000 limit on What they do, missing states (items Coordinators with Re
 ## Owner decisions
 
 Answered 2026-12-08: N5 (changed) and P1–P6 in docs/design-decisions/2026-12-06-volunteer-event.md.
+
+## Round 3 light check (consultant), commit d6a4d1d4
+
+Verdict: build after fixes. The round 1–2 fixes work (no save erases another field, age rules shown before anyone picks,
+one Report to / Drop-off layout, the event-day roster first with check-in, the missing states drawn).
+
+| # | Finding | Severity |
+|---|---------|----------|
+| C1 | Import has one "Cell phone" column, so a typed-up sheet's Under 18 row stores and shows the teen's own number (breaks P2). Add optional "Parent or guardian name" and "Parent or guardian phone" columns, never keep a teen's own number, draw the imported teen's row | 3 |
+| C2 | "Release spot" removes a teen and emails with one tap: no confirm, no undo | 3 |
+| C3 | "1 adult per shift" on the sign-up page reads as a cap: "1 spot per shift kept for an adult (18+)" | 2 |
+| C4 | What a teen sees after picking an adults-only spot, once they say they're under 18, isn't drawn | 2 |
+| C5 | Import's email checkbox before publishing looks usable: replace it with one line | 2 |
+| C6 | A skipped import row gives no hint of the right shift name | 2 |
+| C7 | Screen-reader names for repeated buttons; focus after Check in; announcements | 2 |
+| C8 | At 1440 on event day the job list shows spots filled, not who's here or a missing adult | 2 |
+| C9 | The Coordinator view (54) shows Edit, Change, Add shifts, and Delete job | 2 |
+| C10 | "Drop off:" not yet "Drop-off:" (fix not done); small wording and mock-data fixes (58, 56, 11, 14, 26, 34, 36, 55) | 1 |

@@ -87,6 +87,9 @@ helper the database matches, with a test that the two agree, including time zone
 - **Again in:** More options mock-up panel, 2026-12-08 (an items list's Adults only is enforced by the sign-up page but
   not by `sign_up_volunteer`, and `import_volunteer` checks no age rule at all). **Sharper rule:** every age rule is
   checked in the database for every way in (sign-up, group, import), and the page reads the same rule.
+- **Again in:** More options light check, 2026-12-08 (import kept a teen's own phone number, breaking "never the teen's
+  number" that the roster keeps). **Sharper rule:** every privacy rule about under-18s is listed with every way data
+  comes in (sign-up, group, import, organizer adds) and has a test for each.
 
 ## E7. Check-then-act happens in one step
 Don't read a count, then act on it in a second call. Lock the row (`for update`), or do it in one statement

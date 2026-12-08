@@ -274,6 +274,9 @@ says what happens to the people involved (and offers the way back, like "You can
 - **Again in:** volunteer needs built (2026-12-07): the sign-up page's "Review and confirm" was gray like the button
   beside it; the can't-publish bar's filled button opened another event; no filled button while a note was open.
   **Check:** on each screen, name the one filled button and say what it fixes; if it leaves the page, it's wrong.
+- **Again in:** More options light check, 2026-12-08 ("Release spot" took a teen off a shift and emailed, in one tap,
+  on a phone roster; severity 3). **Sharper rule:** anything that removes a person or sends an email asks in place
+  first and names both ("Release Ava L.'s spot? We'll email Grace Lin…").
 
 ## L14. Line icons, not emoji
 Use `LineIcon` and `IconTile` (src/components/line-icon.tsx). **Checked automatically** (emoji).
