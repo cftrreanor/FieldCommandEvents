@@ -284,3 +284,14 @@ Screenshots: `docs/design-reviews/2026-12-08-more-options-built/` (62–67 and `
 | MF8 | The confirmation email's calendar-copy line reads "Add to another calendar (it won't change if the shift does):" | Plain words for "no updates" | To confirm |
 | MF9 | A Coordinator's panel shows "Booked by Grace Lin" and "Grace Lin, parent or guardian: (555) 201-0457", so the adult's name appears twice, and the "Guardian confirmed" tag is cut short at 390 px | The phone label says whose number it is wherever it shows; the tag and "Booked by" line are from before this work | To confirm |
 | MF10 | The built More options shots still have no step bar (16): the screenshot setup can't load it. It shows on the real page | Screenshot setup limit, not the page | To confirm |
+
+## Check-in desk on a phone (2026-12-08)
+
+Scope (owner): the check-in desk works on a phone. Spec: docs/design-specs/2026-12-08-checkin-desk.md. Light check:
+docs/design-reviews/2026-12-08-checkin-desk-mockups.md.
+
+| # | Question | Owner's answer |
+|---|----------|----------------|
+| CD1 | Redesign the desk in the More options PR, or add it to issue 394? | Redesign it now (Option 2) |
+| CD2 | Fold the light check's D1–D6 into the build? | Yes, all six: "Not here yet" above the jobs list on phones, a one-line intro, rows say who's late, a 44 px "← All jobs" and phone Back to all jobs, steady search rows, "Clear search", and the screen-reader notes |
+| CD3 | One job only: open straight on its shifts? | As drawn (designer and consultant agreed; owner didn't object) |
