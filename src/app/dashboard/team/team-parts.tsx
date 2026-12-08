@@ -58,7 +58,12 @@ export function InfoButton({ name, open, controls, onClick }: { name: string; op
       onClick={onClick}
       className="-my-3 -mr-2.5 ml-0.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full align-middle text-brand hover:bg-brand-soft dark:text-foreground"
     >
-      <LineIcon name="info" className="size-5" />
+      {/* Filled while open, as drawn (built check: open and closed looked the same). */}
+      <span
+        className={`inline-flex size-7 items-center justify-center rounded-full ${open ? "bg-brand text-brand-foreground dark:bg-foreground dark:text-background" : ""}`}
+      >
+        <LineIcon name="info" className="size-5" />
+      </span>
     </button>
   );
 }

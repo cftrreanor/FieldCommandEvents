@@ -119,8 +119,11 @@ amber when full; a full or over-the-limit team gets one calm note with "What you
 first visit after the package ended). "Needs you" lists jobs left without a Coordinator and expired invitations. Hosts,
 then Event teams (cards that fold; big teams open the two soonest, with Find someone at 15+), Past events, and Removed
 or left recently. People, invitations, Remove, Leave, and every confirm open in one drawer (bottom on phones, side from
-820 px). Volunteer Leads, co-hosts of one event, and Coordinators see their events (up to 10 days after) with who to
-ask and "Leave this event…"; leaving says plainly whether they could be invited back.
+820 px). Remove lists each of the person's events as a checkbox (the one you came from checked); afterwards the drawer
+says what was removed with Undo for 10 minutes. A Coordinator or Volunteer Lead can also be removed during the 10 days
+after their event (Past events), which ends their access right away. Closing a half-filled invitation asks "Discard
+this invitation?" in the drawer. Volunteer Leads, co-hosts of one event, and Coordinators see their events (up to 10
+days after) with who to ask and "Leave this event…"; leaving says plainly whether they could be invited back.
 
 **Organizer header** (every dashboard page): one row at every width. Links in order of need, as the width allows: My
 events (always), Volunteer tracking (from 640 px), Organization page with "1 event to review" (from 768 px, Account Host and
@@ -279,6 +282,7 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
 
 Keep the last ten or so; older ones are in git history and `docs/design-decisions/`.
 
+- 2026-12-08 (PR pending): My team built-check fixes. Removing someone shows "Colin Reyes removed" with Undo in the same drawer; Remove has a checkbox per event; a Coordinator or Volunteer Lead can be removed during the 10 days after their event (Past events), ending their access right away; closing a half-typed invitation asks "Discard this invitation?"; a second Resend within 30 seconds sends nothing and says "Sent a moment ago"; an email that didn't go out is titled "Email didn't go out"; "remove 4 more to make room for someone new"; "license" throughout; a confirm's back link sits above its title; the event's team page is called "Team setup" everywhere. Database update `20270224000000_my_team.sql` (changed, not yet merged)
 - 2026-12-07 (PR pending): My team build finished. Dates read the way the approved screens write them ("Invited Mon, Nov 30", "until Tue, Jan 5, 2027"); in Invite, the phone keyboard's key says Send and sends (with no role chosen it closes the keyboard and says "Choose a role"); an Undo note leaves when its 10 minutes end, and offers Undo for someone still on another event even when the team is full; tapping Invite or Resend twice sends one email. Screenshots of every state, loading and failed included, with the keyboard up on the Invite drawers
 - 2026-12-07 (PR pending): My team rebuilt phone first (owner decision 16). Invite in a drawer for every role you may invite, "Needs you" at the top, event teams as cards that fold, Past events and Removed or left recently folded, the license line with an ⓘ, and calm notes when full or over with "What you can do". Helpers see their events up to 10 days after they end, with who to ask; leaving on Free says "Your account is on the Free package, which doesn't include Coordinators, so you can't be invited back." Database update `20270224000000_my_team.sql`
 - 2026-12-07 (PR 388): Phone keyboard fix, quick-check fixes. Enter at a laptop works as before (it saves Event settings again); the new keyboard Next is for phones only. When something needed is still empty, the keyboard's key says Next and goes to it (Copy one of your events goes to the first day). The box being typed in keeps its own button and help above the pinned bar ("Add 2 jobs"), and scrolling drawers fade at their edges instead of cutting a line. With the phone on its side, a drawer scrolls as a whole with its buttons pinned. "Save changes" shows only when there's something to save; focus rings appear at once; "Not saved yet" keeps its reason while typing; the band bar stays one line; Items to bring says "Press Add or Next: Publish to keep it". Change job saves once however fast Enter is pressed

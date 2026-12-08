@@ -63,6 +63,8 @@ export type Removal = {
   undoUntil: string | null;
   /** A co-host of one event (not one of every event taken off one): invited again to that event only. */
   oneEvent?: boolean;
+  /** The jobs a Coordinator led there (team_removal_job_names): "Coordinator of Pancake Breakfast, leading Coffee bar". */
+  jobs: string[];
 };
 
 /** How long Undo stays offered after removing someone. */
@@ -111,7 +113,7 @@ export type HelperView = {
   canAddStaff: boolean;
   /** Each event's jobs, for inviting a Coordinator. */
   jobs: EventJobs;
-  /** Coordinators removed from your events, or who left them, in the last 90 days (Volunteer Leads only). */
+  /** Removed from your events, or left them, in the last 90 days: a Volunteer Lead's Coordinators, and everyone but co-hosts on an event you co-host. */
   removed: Removal[];
 };
 
@@ -289,11 +291,22 @@ function recentRemovals(rows: RemovalRow[], events: Map<string, TeamEvent>, back
       removedAt: r.removed_at,
       left: r.removed_by === r.user_id,
       oneEvent: r.role === "co_host" && !!r.event_id && !(r as { was_every?: boolean }).was_every,
+      jobs: [],
       undoUntil:
         r.removed_by === me && r.removed_by !== r.user_id && new Date(r.removed_at).getTime() >= undoFrom
           ? new Date(new Date(r.removed_at).getTime() + UNDO_MINUTES * 60_000).toISOString()
           : null,
     }));
+}
+
+/** The jobs removed Coordinators led, filled in on the removals (the database says only what the viewer may see). */
+async function withJobs(removed: Removal[]): Promise<Removal[]> {
+  const ids = removed.filter((r) => r.role === "section_lead").map((r) => r.id);
+  if (!ids.length) return removed;
+  const res = await (await createClient()).rpc("team_removal_job_names", { p_ids: ids });
+  check([res]);
+  const rows = (res.data ?? []) as { removal_id: string; job: string }[];
+  return removed.map((r) => ({ ...r, jobs: rows.filter((x) => x.removal_id === r.id).map((x) => x.job) }));
 }
 
 /** A failed load never shows as an empty team: say a database update is needed, or show the error page. */
@@ -388,6 +401,10 @@ export async function loadMyTeam(userId: string, origin: string, accountId?: str
       team: managed.includes(s) ? teams.byEvent.get(s.event_id) : undefined,
     }))
     .sort(byStart);
+  // Whether the package includes Volunteer Leads and Coordinators is never guessed (built check, Engineer 7): no
+  // answer means the database update hasn't been run.
+  const included = staffIncluded.get(current.id);
+  if (included === undefined) missing();
   return {
     me: userId,
     accounts,
@@ -396,7 +413,7 @@ export async function loadMyTeam(userId: string, origin: string, accountId?: str
     myRoles,
     helper: {
       accountHost: owners.get(current.id) ?? null,
-      staffIncluded: staffIncluded.get(current.id) ?? true,
+      staffIncluded: included,
       backAsStaff: backStaffRes.data === true,
       backAsCoHost: backHostRes.data === true,
       canAddStaff: addStaffRes.data === true,
@@ -430,7 +447,7 @@ async function loadManagedTeams(managed: { event: TeamEvent; coHost: boolean }[]
       .from("team_removals")
       .select("id, role, user_id, email, full_name, removed_by, removed_at, event_id")
       .in("event_id", ids)
-      .eq("role", "section_lead")
+      .neq("role", "co_host")
       .gte("removed_at", removedSince())
       .order("removed_at", { ascending: false }),
   ]);
@@ -440,8 +457,8 @@ async function loadManagedTeams(managed: { event: TeamEvent; coHost: boolean }[]
   const leads = (leadData ?? []) as unknown as LeadRow[];
   const invites = ((inviteData ?? []) as unknown as InviteRow[]).map((i) => toInvite(i, events, origin));
   for (const m of managed) {
-    // A Volunteer Lead sees Coordinators; a co-host of one event, everyone (but not you, and only this event).
-    const mine = staff.filter((st) => st.event_id === m.event.id && st.user_id !== userId && (m.coHost || st.role === "section_lead"));
+    // A Volunteer Lead sees Coordinators; a co-host of one event, everyone on this event, you too (your "(you)" row).
+    const mine = staff.filter((st) => st.event_id === m.event.id && (m.coHost || (st.role === "section_lead" && st.user_id !== userId)));
     byEvent.set(m.event.id, {
       people: groupPeople(mine, leads, events),
       invites: invites.filter((i) => i.event?.id === m.event.id && (m.coHost || i.role === "section_lead")),
@@ -449,14 +466,20 @@ async function loadManagedTeams(managed: { event: TeamEvent; coHost: boolean }[]
   }
   const invited = new Set(invites.map((i) => i.email.toLowerCase()));
   const leadEvents = new Map(managed.filter((m) => !m.coHost).map((m) => [m.event.id, m.event]));
+  const coHostEvents = new Set(managed.filter((m) => m.coHost).map((m) => m.event.id));
   return {
     byEvent,
     jobs: await loadJobs(ids),
-    removed: recentRemovals(
-      ((removalData ?? []) as RemovalRow[]).filter((r) => r.event_id && leadEvents.has(r.event_id)),
-      events,
-      (r) => invited.has(r.email.toLowerCase()) || staff.some((st) => st.user_id === r.user_id && st.event_id === r.event_id && st.role === r.role),
-      userId,
+    removed: await withJobs(
+      recentRemovals(
+        // A Volunteer Lead's Coordinators; everyone (but co-hosts) on an event you co-host, so Undo is there as promised.
+        ((removalData ?? []) as RemovalRow[]).filter(
+          (r) => r.event_id && (coHostEvents.has(r.event_id) || (r.role === "section_lead" && leadEvents.has(r.event_id))),
+        ),
+        events,
+        (r) => invited.has(r.email.toLowerCase()) || staff.some((st) => st.user_id === r.user_id && st.event_id === r.event_id && st.role === r.role),
+        userId,
+      ),
     ),
   };
 }
@@ -553,13 +576,15 @@ async function loadHostView(org: { id: string; name: string; timezone: string },
   const eventInvites = invites.filter((i) => !i.asHost && i.event && !i.event.ended);
 
   const invited = new Set(invites.map((i) => i.email.toLowerCase()));
-  const removed = recentRemovals(
-    (removalData ?? []) as RemovalRow[],
-    events,
-    (r) =>
-      invited.has(r.email.toLowerCase()) ||
-      (r.role === "co_host" ? hosts.some((h) => h.userId === r.user_id) : staff.some((s) => s.user_id === r.user_id && s.event_id === r.event_id && s.role === r.role)),
-    userId,
+  const removed = await withJobs(
+    recentRemovals(
+      (removalData ?? []) as RemovalRow[],
+      events,
+      (r) =>
+        invited.has(r.email.toLowerCase()) ||
+        (r.role === "co_host" ? hosts.some((h) => h.userId === r.user_id) : staff.some((s) => s.user_id === r.user_id && s.event_id === r.event_id && s.role === r.role)),
+      userId,
+    ),
   );
 
   const upcoming = [...events.values()].filter((e) => !e.ended);
@@ -694,9 +719,11 @@ async function accountContacts(orgIds: string[]) {
   const res = await (await createClient()).rpc("account_contacts", { p_orgs: orgIds });
   check([res]);
   const data = res.data;
-  for (const row of (data ?? []) as { organization_id: string; organization: string; host_name: string | null; host_email: string | null; staff_included?: boolean }[]) {
+  for (const row of (data ?? []) as { organization_id: string; organization: string; host_name: string | null; host_email: string | null; staff_included?: boolean | null }[]) {
     names.set(row.organization_id, row.organization);
-    staffIncluded.set(row.organization_id, row.staff_included ?? true);
+    // Before the database update the answer isn't there: say so, never guess yes (built check, Engineer 7).
+    if (typeof row.staff_included !== "boolean") missing();
+    staffIncluded.set(row.organization_id, row.staff_included);
     if (row.host_email) hosts.set(row.organization_id, { name: row.host_name ?? row.host_email, email: row.host_email });
   }
   return { hosts, names, staffIncluded };

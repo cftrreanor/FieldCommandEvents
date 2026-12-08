@@ -61,7 +61,7 @@ async function invite(
   // A co-host joins the whole account, not one event.
   if (asHost) {
     const { data: event } = await supabase.from("events").select("organization_id").eq("id", eventId).maybeSingle();
-    if (!event) return { error: "Event not found." };
+    if (!event) return { error: "We couldn't find that event. Refresh the page and try again." };
     const result = await inviteToAccount(event.organization_id, email);
     revalidatePath(`/dashboard/events/${eventId}`, "layout");
     return result;
@@ -88,7 +88,7 @@ async function invite(
   revalidatePath("/dashboard/team");
   return sent === true
     ? { ok: true, message: `Invitation sent to ${email}.` }
-    : { ok: true, message: `Invitation saved, but the email didn't go out. Use Copy link on their invitation and send it to ${email} yourself.` };
+    : { ok: true, message: `The email to ${email} didn't go out. The invitation is saved: use Copy link on their invitation and send it yourself.` };
 }
 
 export async function resendInvitation(eventId: string, invitationId: string): Promise<ActionState> {
@@ -127,7 +127,7 @@ export async function removeCoHost(eventId: string, userId: string): Promise<Act
   const user = await requireUser();
   const supabase = await createClient();
   const { data: event } = await supabase.from("events").select("organization_id").eq("id", eventId).maybeSingle();
-  if (!event) return { error: "Event not found." };
+  if (!event) return { error: "We couldn't find that event. Refresh the page and try again." };
   const { data, error } = await supabase
     .from("organization_members")
     .delete()
@@ -242,7 +242,7 @@ async function inviteToAccount(orgId: string, email: string): Promise<ActionStat
   revalidatePath("/dashboard", "layout");
   return sent === true
     ? { ok: true, message: `Invitation sent to ${email}.` }
-    : { ok: true, message: `Invitation saved, but the email didn't go out. Use Copy link on their invitation and send it to ${email} yourself.` };
+    : { ok: true, message: `The email to ${email} didn't go out. The invitation is saved: use Copy link on their invitation and send it yourself.` };
 }
 
 /**
@@ -269,21 +269,67 @@ export async function inviteCoHostAgain(eventId: string, email: string): Promise
   return result;
 }
 
-export async function resendTeamInvitation(invitationId: string): Promise<ActionState> {
+/** What Resend did: sent it again, or sent nothing because one went out (or is going out) a moment ago. */
+export type ResendState = ActionState & { resend?: "sent" | "recent" };
+
+export async function resendTeamInvitation(invitationId: string): Promise<ResendState> {
   await requireUser();
-  // Safe to tap twice (E2): an email that went out from this invitation in the last 30 seconds is that tap's, so a
-  // second tap or a retry after a dropped signal doesn't send another.
+  // Only an invitation you can see (the database's rules); prepare_invitation_email then checks you may send it.
   const supabase = await createClient();
-  const { data: inv, error } = await supabase.from("invitations").select("delivered_at").eq("id", invitationId).maybeSingle();
+  const { data: inv, error } = await supabase.from("invitations").select("id").eq("id", invitationId).is("accepted_at", null).maybeSingle();
   if (error) {
     console.error("Reading the invitation before resending failed", error.message);
     return { error: "We couldn't resend that invitation. Try again in a moment." };
   }
-  if (inv?.delivered_at && Date.now() - new Date(inv.delivered_at).getTime() < 30_000) return { ok: true, message: "Sent again." };
+  if (!inv) {
+    revalidatePath("/dashboard", "layout");
+    return { error: "That invitation was accepted or canceled. The page has been refreshed." };
+  }
+  // Safe to tap twice (E2): the send is claimed in one statement, and only the tap that claims it sends. A tap that
+  // finds one sent (or being sent) in the last 30 seconds sends nothing, and says so: it never says it sent.
+  const claim = await claimSend(invitationId);
+  if (claim === "failed") return { error: "We couldn't resend that invitation. Try again in a moment." };
+  if (claim === "busy") {
+    const { data: now } = await createAdminClient().from("invitations").select("delivered_at").eq("id", invitationId).maybeSingle();
+    const recent = !!now?.delivered_at && Date.now() - new Date(now.delivered_at).getTime() < 60_000;
+    return {
+      ok: true,
+      resend: "recent",
+      message: recent ? "Sent a moment ago. If it doesn't arrive, use Copy link." : "It's being sent right now. If it doesn't arrive in a few minutes, use Copy link.",
+    };
+  }
   const sent = await sendInvitation(invitationId);
+  if (sent !== true) await releaseSend(invitationId);
   revalidatePath("/dashboard", "layout");
   if (typeof sent === "string") return { error: sent };
-  return sent ? { ok: true, message: "Sent again." } : { error: "The email didn't go out. Use Copy link and send it yourself." };
+  return sent ? { ok: true, resend: "sent", message: "Sent again." } : { error: "The email didn't go out. Use Copy link and send it yourself." };
+}
+
+/**
+ * Claim an invitation's email in one statement (E2): "claimed" when this call may send it, "busy" when another send
+ * started in the last 30 seconds. Before the database update (no sending_at), every call may send, as before.
+ */
+async function claimSend(invitationId: string): Promise<"claimed" | "busy" | "failed"> {
+  const cutoff = new Date(Date.now() - 30_000).toISOString();
+  const { data, error } = await createAdminClient()
+    .from("invitations")
+    .update({ sending_at: new Date().toISOString() })
+    .eq("id", invitationId)
+    .is("accepted_at", null)
+    .or(`sending_at.is.null,sending_at.lt.${cutoff}`)
+    .select("id");
+  if (error) {
+    if (error.code === "42703" || error.code === "PGRST204") return "claimed";
+    console.error("Claiming an invitation's email failed", error.message);
+    return "failed";
+  }
+  return data?.length ? "claimed" : "busy";
+}
+
+/** A send that didn't go out: let the next tap try straight away. */
+async function releaseSend(invitationId: string) {
+  const { error } = await createAdminClient().from("invitations").update({ sending_at: null }).eq("id", invitationId);
+  if (error && error.code !== "42703" && error.code !== "PGRST204") console.error("Releasing an invitation's email failed", error.message);
 }
 
 export async function cancelTeamInvitation(invitationId: string): Promise<ActionState> {
@@ -297,8 +343,9 @@ export async function cancelTeamInvitation(invitationId: string): Promise<Action
 }
 
 /**
- * Remove a Volunteer Lead or Coordinator from the roles picked in the window ("eventId:role" each).
- * Roles on events that are over are kept: they're the person's history (Past events, Invite again).
+ * Remove a Volunteer Lead or Coordinator from the roles picked in the window ("eventId:role" each), on events that
+ * aren't over or ended up to 10 days ago (owner decision 18: their access ends right away). After those 10 days a role
+ * is the person's history (Past events, Invite again) and stays; the database says the same ("staff: hosts remove").
  */
 export async function removeFromEvents(userId: string, name: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireUser();
@@ -308,15 +355,17 @@ export async function removeFromEvents(userId: string, name: string, _prev: Acti
     .map((p) => String(p).split(":"))
     .filter(([eventId, role]) => UUID.test(eventId ?? "") && (STAFF_ROLES.includes(role as StaffRole) || role === "co_host"));
   if (!pairs.length) return { error: "Choose what to remove them from." };
-  const { data: events } = await supabase
+  const { data: events, error: eventsError } = await supabase
     .from("events")
     .select("id, name, ends_on, timezone, organization_id")
     .in("id", [...new Set(pairs.map(([eventId]) => eventId))]);
-  const upcoming = new Set(
-    (events ?? []).filter((e) => e.ends_on >= utcToZonedDate(new Date().toISOString(), e.timezone || "America/Chicago")).map((e) => e.id),
-  );
-  const current = pairs.filter(([eventId]) => upcoming.has(eventId));
-  if (!current.length) return { error: `Those events are over, so ${name}'s roles stay in their history.` };
+  if (eventsError) return { error: friendlyDbError(eventsError) };
+  const todayAt = (e: { timezone: string | null }) => utcToZonedDate(new Date().toISOString(), e.timezone || "America/Chicago");
+  // Each event's own day, where it's held (as toEvent and the database read it).
+  const open = new Set((events ?? []).filter((e) => addDays(e.ends_on, ACCESS_DAYS) >= todayAt(e)).map((e) => e.id));
+  const ended = new Set((events ?? []).filter((e) => e.ends_on < todayAt(e)).map((e) => e.id));
+  const current = pairs.filter(([eventId]) => open.has(eventId));
+  if (!current.length) return { error: `Those events ended more than ${ACCESS_DAYS} days ago, so ${name}'s access has already ended. Their roles stay in their history.` };
   // Before removing: the jobs they lead on those events (removing takes them off those).
   const { data: ledRows } = await supabase
     .from("station_leads")
@@ -335,23 +384,26 @@ export async function removeFromEvents(userId: string, name: string, _prev: Acti
   // The email names what was actually removed (not what was asked for).
   const roleNames = data.map((d) => `${label[d.role as StaffRole | "co_host"]} of ${(events ?? []).find((e) => e.id === d.event_id)?.name ?? "an event"}`);
   const toldPerson = await tellRemoved(formData, userId, (events ?? [])[0]?.organization_id ?? null, roleNames);
-  // The event's Volunteer Leads (and the Account Host, if someone else did it) hear about the gap.
+  // The event's Volunteer Leads (and the Account Host, if someone else did it) hear about the gap. Not for an event
+  // that's over: there's no gap to fill.
   const remover = await requireUser();
   const toldHosts: Record<string, string[]> = {};
   const { data: removerProfile } = await supabase.from("profiles").select("full_name").eq("id", remover.id).maybeSingle();
   const led = (ledRows ?? []) as unknown as { event_id: string; stations: { name: string } | null }[];
   await Promise.all(
-    data.map((d) =>
-      tellHostsSomeoneLeft(
-        d.event_id,
-        userId,
-        name,
-        d.role as StaffRole | "co_host",
-        d.role === "section_lead" ? led.filter((l) => l.event_id === d.event_id).map((l) => l.stations?.name ?? "").filter(Boolean) : [],
-        { id: remover.id, name: removerProfile?.full_name || remover.email },
-        (toldHosts[d.event_id] ??= []),
+    data
+      .filter((d) => !ended.has(d.event_id))
+      .map((d) =>
+        tellHostsSomeoneLeft(
+          d.event_id,
+          userId,
+          name,
+          d.role as StaffRole | "co_host",
+          d.role === "section_lead" ? led.filter((l) => l.event_id === d.event_id).map((l) => l.stations?.name ?? "").filter(Boolean) : [],
+          { id: remover.id, name: removerProfile?.full_name || remover.email },
+          (toldHosts[d.event_id] ??= []),
+        ),
       ),
-    ),
   );
   await noteWhoWasTold(
     userId,
@@ -360,8 +412,9 @@ export async function removeFromEvents(userId: string, name: string, _prev: Acti
     toldPerson,
   );
   revalidatePath("/dashboard", "layout");
-  const removed = new Set(data.map((d) => d.event_id)).size;
-  return { ok: true, message: `Removed ${name} from ${removed === 1 ? "1 event" : `${removed} events`}.` };
+  const removed = [...new Set(data.map((d) => d.event_id))];
+  const one = removed.length === 1 ? (events ?? []).find((e) => e.id === removed[0])?.name : null;
+  return { ok: true, message: `Removed ${name} from ${one ?? plural(removed.length, "event", "events")}.` };
 }
 
 /** Remove a co-host from the account (the Account Host), or stop being one (the co-host). */
@@ -488,17 +541,21 @@ async function tellRemoved(formData: FormData, removedId: string, orgId: string 
   ]);
   if (!person?.email) return null;
   // The roles they keep on this account's events that aren't over, so the email doesn't say they're off the team.
-  const today = new Date().toISOString().slice(0, 10);
-  const { data: kept } = orgId
+  // "Over" in each event's own time zone, as the page reads it (toEvent in team/load.ts; E6). Events that ended more
+  // than a day ago anywhere aren't read.
+  const { data: kept, error: keptError } = orgId
     ? await admin
         .from("event_staff")
-        .select("role, events!inner(name, organization_id, ends_on)")
+        .select("role, events!inner(name, organization_id, ends_on, timezone)")
         .eq("user_id", removedId)
         .eq("events.organization_id", orgId)
-        .gte("events.ends_on", today)
-    : { data: [] };
+        .gte("events.ends_on", addDays(new Date().toISOString().slice(0, 10), -1))
+    : { data: [], error: null };
+  if (keptError) console.error("Reading the roles a removed person keeps failed", keptError.message);
   const label = { volunteer_director: "Volunteer Lead", section_lead: "Coordinator", co_host: "co-host" } as const;
-  const keeps = ((kept ?? []) as unknown as { role: StaffRole | "co_host"; events: { name: string } }[]).map((k) => `${label[k.role]} of ${k.events.name}`);
+  const keeps = ((kept ?? []) as unknown as { role: StaffRole | "co_host"; events: { name: string; ends_on: string; timezone: string | null } }[])
+    .filter((k) => k.events.ends_on >= utcToZonedDate(new Date().toISOString(), k.events.timezone || "America/Chicago"))
+    .map((k) => `${label[k.role]} of ${k.events.name}`);
   const { subject, html, text } = removedEmail({
     remover: me?.full_name || user.email,
     organization: org?.name ?? null,
@@ -745,7 +802,8 @@ export async function undoRemoval(removalIds: string[]): Promise<ActionState> {
   const { data: notices } = await admin.from("team_removal_notices").select("removal_id, email, to_person").in("removal_id", ids);
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("undo_team_removals", { p_ids: ids });
-  if (error) return { error: teamDbError(error) };
+  // Its refusals are written for people, the license one in the database's own words (team_add_reason): show them.
+  if (error) return { error: error.code === "P0001" ? error.message : teamDbError(error) };
   const restored = (data ?? []) as { removal_id: string; full_name: string; role: string; event_name: string | null }[];
   if (!restored.length) return { error: "That can't be undone anymore. Use Invite again instead." };
   const roleName = (r: (typeof restored)[number]) =>
@@ -774,6 +832,18 @@ export async function undoRemoval(removalIds: string[]): Promise<ActionState> {
       told ? ` We've emailed ${told === 1 ? "the 1 person" : `the ${told} people`} we told about the removal.` : ""
     }`,
   };
+}
+
+/** "2 events". */
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Volunteer Leads and Coordinators keep access this many days after their event (20270117000000). */
+const ACCESS_DAYS = 10;
+/** A calendar day ("2026-12-08") moved by n days. */
+function addDays(date: string, n: number) {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
 }
 
 /** "a, b, and c". */
@@ -855,7 +925,7 @@ export async function removeEventCoHost(
   if (every ? pick !== "event" && pick !== "all" : pick !== "event") return { error: "Choose what to remove them from." };
   const supabase = await createClient();
   const { data: event } = await supabase.from("events").select("name, organization_id").eq("id", eventId).maybeSingle();
-  if (!event) return { error: "Event not found." };
+  if (!event) return { error: "We couldn't find that event. Refresh the page and try again." };
   if (every && pick === "all") {
     return removeAccountCoHost(event.organization_id, userId, name, _prev, formData);
   }
@@ -1016,19 +1086,37 @@ export async function inviteToTeam(orgId: string, _prev: TeamInviteState, formDa
     }
     const same = waiting && waiting.invited_by === user.id && Date.now() - new Date(waiting.created_at).getTime() < 2 * 60_000;
     if (same) {
-      // Sent only once the email service took it (delivered_at, set by sendInvitation), not because it was started.
+      // Sent only once the email service took it (delivered_at, set by sendInvitation), not because it was started. The
+      // first tap may still be sending: wait for it (a few seconds at most) rather than say it wasn't emailed.
+      const delivered = waiting.delivered_at ? true : await deliveredSoon(waiting.id);
       return {
         ok: true,
-        invited: { id: waiting.id, email, link: waiting.token ? `${await getOrigin()}/invite/${waiting.token}` : null, sent: !!waiting.delivered_at, expiresAt: waiting.expires_at },
+        invited: { id: waiting.id, email, link: waiting.token ? `${await getOrigin()}/invite/${waiting.token}` : null, sent: delivered, expiresAt: waiting.expires_at },
       };
     }
     const words = `${email} already has an invitation waiting. Use Resend on their invitation.`;
     return { error: words, fieldErrors: { email: words }, ...(waiting ? { waitingId: waiting.id } : {}) };
   }
-  const sent = await sendInvitation(data.id);
+  // A new invitation: this tap claims its email (a second tap finds it claimed, and waits for this one).
+  const claim = await claimSend(data.id);
+  const sent = claim === "claimed" ? await sendInvitation(data.id) : false;
+  if (claim === "claimed" && sent !== true) await releaseSend(data.id);
   revalidatePath("/dashboard", "layout");
   return {
     ok: true,
     invited: { id: data.id, email, link: data.token ? `${await getOrigin()}/invite/${data.token}` : null, sent: sent === true, expiresAt: data.expires_at },
   };
+}
+
+/** Whether an invitation's email that another tap is sending goes out: true once delivered, false once it gave up. */
+async function deliveredSoon(invitationId: string) {
+  const admin = createAdminClient();
+  for (let i = 0; i < 20; i++) {
+    const { data, error } = await admin.from("invitations").select("delivered_at, sending_at").eq("id", invitationId).maybeSingle();
+    if (error || !data) return false;
+    if (data.delivered_at) return true;
+    if (!data.sending_at || Date.now() - new Date(data.sending_at).getTime() > 30_000) return false;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return false;
 }

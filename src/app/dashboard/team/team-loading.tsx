@@ -51,7 +51,8 @@ function DidntLoad({ onRetry }: { onRetry: () => void }) {
       <Heading />
       <section role="alert" className="space-y-3 rounded-lg border border-border bg-surface p-5 shadow-card">
         <h2 className="text-lg font-semibold">Your team didn&apos;t load</h2>
-        <p className="text-sm leading-6">{online ? "Something went wrong while loading it." : "The signal may have dropped."} Nothing you saved is lost.</p>
+        {/* The owner's words when online (2026-12-08); the signal only when the phone is offline. */}
+        <p className="text-sm leading-6">{online ? "We couldn't load your team. Tap Try again." : "The signal may have dropped. Nothing you saved is lost."}</p>
         <TryAgain onRetry={onRetry} />
       </section>
     </div>

@@ -10273,9 +10273,10 @@ begin
   begin
     perform public.undo_team_removals(array(select id from public.team_removals
       where user_id = '0000007e-0000-0000-0000-000000000004' and event_id = '7d000000-0000-0000-0000-0000000000e1'));
-  exception when sqlstate 'P0001' then ok := sqlerrm like '%filled up%';
+  exception when sqlstate 'P0001' then ok := sqlerrm like 'Your team is full: %';
   end;
-  assert ok, 'Undo can''t go over the plan''s licenses';
+  -- It says team_add_reason's own sentence (20270224000000_my_team.sql, part 5).
+  assert ok, 'Undo can''t go over the plan''s licenses, and says why in the database''s words';
 end $$;
 reset role;
 set session_replication_role = replica;
@@ -15733,7 +15734,7 @@ declare
   me uuid := 'f7000000-0000-0000-0000-000000000001';
   spots jsonb := public.team_spots(org);
   plan jsonb := public.account_plan(org);
-  over text := 'Your team uses 6 licenses (4 people and 2 invitations), and the Free package includes 2. Everyone on it keeps their access, and invitations already sent still work. To add someone, write to us about a package with more licenses, or make room: the Free package includes 2 licenses and your team is using 6. Remove 5 people or invitations, and you''ll have 1 spot for someone new.';
+  over text := 'Your team uses 6 licenses (4 people and 2 invitations), and the Free package includes 2. Everyone on it keeps their access, and invitations already sent still work. To add someone, write to us about a package with more licenses, or make room: the Free package includes 2 licenses and your team is using 6. Remove 5 people or invitations, and you''ll have room for someone new.';
   staff_words text := 'You can''t add Volunteer Leads or Coordinators on the Free package. The ones you have keep their access. Write to us about a package that includes them.';
   msg text;
 begin
@@ -15847,7 +15848,7 @@ begin
     raise exception 'FAIL: an ended trial over Free''s licenses invited a co-host';
   exception when insufficient_privilege then msg := sqlerrm;
   end;
-  assert msg = 'Your team has 3 people, and the Free package includes 2 licenses. Everyone on it keeps their access. To add someone, write to us about a package with more licenses, or make room: the Free package includes 2 licenses and your team is using 3. Remove 2 people, and you''ll have 1 spot for someone new.',
+  assert msg = 'Your team has 3 people, and the Free package includes 2 licenses. Everyone on it keeps their access. To add someone, write to us about a package with more licenses, or make room: the Free package includes 2 licenses and your team is using 3. Remove 2 people, and you''ll have room for someone new.',
          'free limits: an ended trial''s message, with no invitations: ' || msg;
   begin
     insert into public.invitations (event_id, email, role, invited_by) values ('f7000000-0000-0000-0000-0000000000e2', 'trnew@example.com', 'section_lead', me);
@@ -15875,7 +15876,7 @@ begin
     raise exception 'FAIL: a lapsed paid package at Free''s limit invited a co-host';
   exception when insufficient_privilege then msg := sqlerrm;
   end;
-  assert msg = 'Your team has 2 people, and the Free package includes 2 licenses. Everyone on it keeps their access. To add someone, write to us about a package with more licenses, or make room: the Free package includes 2 licenses and your team is using 2. Remove 1 person, and you''ll have 1 spot for someone new.',
+  assert msg = 'Your team has 2 people, and the Free package includes 2 licenses. Everyone on it keeps their access. To add someone, write to us about a package with more licenses, or make room: the Free package includes 2 licenses and your team is using 2. Remove 1 person, and you''ll have room for someone new.',
          'free limits: a lapsed package at the limit: ' || msg;
 end $$;
 reset role;
@@ -17750,6 +17751,9 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('b7240000-0000-0000-0000-000000000024', 'mtoverlead@example.com', '{"full_name":"Oz Overlead"}'),
   ('b7240000-0000-0000-0000-000000000031', 'mtpastlead@example.com', '{"full_name":"Pat Pastlead"}'),
   ('b7240000-0000-0000-0000-000000000032', 'mtoldlead@example.com', '{"full_name":"Odd Oldlead"}'),
+  ('b7240000-0000-0000-0000-000000000033', 'mtcora@example.com', '{"full_name":"Cora Cohost"}'),
+  ('b7240000-0000-0000-0000-000000000034', 'mtpastcoord@example.com', '{"full_name":"Cal Pastcoord"}'),
+  ('b7240000-0000-0000-0000-000000000035', 'mtoldcoord@example.com', '{"full_name":"Oli Oldcoord"}'),
   ('b7240000-0000-0000-0000-000000000099', 'mtstranger@example.com', '{"full_name":"Stan Stranger"}');
 insert into public.organizations (id, name, slug, subscription_status, free_until) values
   ('b7240000-0000-0000-0000-0000000000a1', 'MT Event Command PTO', 'mt-event', 'active', null),
@@ -17768,7 +17772,8 @@ insert into public.organization_members (organization_id, user_id, role) values
   ('b7240000-0000-0000-0000-0000000000a2', 'b7240000-0000-0000-0000-000000000003', 'admin'),
   ('b7240000-0000-0000-0000-0000000000a3', 'b7240000-0000-0000-0000-000000000011', 'owner'),
   ('b7240000-0000-0000-0000-0000000000a4', 'b7240000-0000-0000-0000-000000000021', 'owner'),
-  ('b7240000-0000-0000-0000-0000000000a4', 'b7240000-0000-0000-0000-000000000022', 'admin');
+  ('b7240000-0000-0000-0000-0000000000a4', 'b7240000-0000-0000-0000-000000000022', 'admin'),
+  ('b7240000-0000-0000-0000-0000000000a1', 'b7240000-0000-0000-0000-000000000033', 'admin');
 insert into public.events (id, organization_id, name, slug, status, event_type, starts_on, ends_on, window_start, window_end, venue_address, timezone) values
   ('b7240000-0000-0000-0000-0000000000e2', 'b7240000-0000-0000-0000-0000000000a2', 'MT Concert', 'mt-concert', 'draft', 'volunteer',
    current_date + 20, current_date + 20, now() + interval '20 days', now() + interval '20 days 5 hours', '1 School Rd', 'America/Chicago'),
@@ -17796,7 +17801,13 @@ update public.organizations set free_until = current_date - 1 where id = 'b72400
 set session_replication_role = replica;
 insert into public.event_staff (event_id, user_id, role) values
   ('b7240000-0000-0000-0000-0000000000e5', 'b7240000-0000-0000-0000-000000000031', 'volunteer_director'),
-  ('b7240000-0000-0000-0000-0000000000e6', 'b7240000-0000-0000-0000-000000000032', 'volunteer_director');
+  ('b7240000-0000-0000-0000-0000000000e6', 'b7240000-0000-0000-0000-000000000032', 'volunteer_director'),
+  ('b7240000-0000-0000-0000-0000000000e5', 'b7240000-0000-0000-0000-000000000034', 'section_lead'),
+  ('b7240000-0000-0000-0000-0000000000e6', 'b7240000-0000-0000-0000-000000000035', 'section_lead');
+-- Cal led the coffee bar at the event that ended 5 days ago (named when he's removed).
+insert into public.stations (id, event_id, name) values ('b7240000-0000-0000-0000-0000000000f5', 'b7240000-0000-0000-0000-0000000000e5', 'MT Coffee bar');
+insert into public.station_leads (station_id, user_id, event_id) values
+  ('b7240000-0000-0000-0000-0000000000f5', 'b7240000-0000-0000-0000-000000000034', 'b7240000-0000-0000-0000-0000000000e5');
 set session_replication_role = origin;
 
 set role authenticated;
@@ -17860,6 +17871,16 @@ do $$ begin
   assert not public.team_can_add('b7240000-0000-0000-0000-0000000000a1', false), 'team_can_add: a stranger hears no';
   assert not public.team_can_add('b7240000-0000-0000-0000-0000000000a3', false), 'team_can_add: a stranger hears no, even where it''s yes';
 end $$;
+-- 6b. The same 10 days as event access (E6: each side of the line): a Volunteer Lead whose event ended 5 days ago gets
+-- an answer, one whose event ended 20 days ago hears no.
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000031","email":"mtpastlead@example.com"}';
+do $$ begin
+  assert public.team_can_add('b7240000-0000-0000-0000-0000000000a1', false), 'team_can_add: 5 days after their event, a Volunteer Lead gets the answer';
+end $$;
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000032","email":"mtoldlead@example.com"}';
+do $$ begin
+  assert not public.team_can_add('b7240000-0000-0000-0000-0000000000a1', false), 'team_can_add: 20 days after their event, a Volunteer Lead hears no';
+end $$;
 -- 7. p_leaving on another account only: answered as if it were null.
 set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000002","email":"mtvol@example.com"}';
 do $$ begin
@@ -17909,6 +17930,83 @@ do $$ declare ok boolean := false; begin
   exception when insufficient_privilege then ok := true;
   end;
   assert ok, 'account_contacts: anon is refused';
+end $$;
+
+-- Removing during the 10 days after an event (owner decision 18, 2026-12-08): the Account Host and co-hosts can take a
+-- Volunteer Lead or Coordinator off an event that ended up to 10 days ago; after that the role stays as history.
+set role authenticated;
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000099","email":"mtstranger@example.com"}';
+do $$ declare n int; begin
+  with d as (delete from public.event_staff where event_id = 'b7240000-0000-0000-0000-0000000000e5' returning 1) select count(*) into n from d;
+  assert n = 0, 'remove after the event: a stranger can''t';
+end $$;
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000033","email":"mtcora@example.com"}';
+do $$ declare n int; begin
+  with d as (delete from public.event_staff where event_id = 'b7240000-0000-0000-0000-0000000000e6' returning 1) select count(*) into n from d;
+  assert n = 0, 'remove after the event: 20 days after, a co-host can''t (the Volunteer Lead and the Coordinator stay)';
+  with d as (delete from public.event_staff where event_id = 'b7240000-0000-0000-0000-0000000000e5'
+                and user_id = 'b7240000-0000-0000-0000-000000000031' returning 1) select count(*) into n from d;
+  assert n = 1, 'remove after the event: 5 days after, a co-host can remove a Volunteer Lead';
+  with d as (delete from public.event_staff where event_id = 'b7240000-0000-0000-0000-0000000000e5'
+                and user_id = 'b7240000-0000-0000-0000-000000000034' returning 1) select count(*) into n from d;
+  assert n = 1, 'remove after the event: 5 days after, a co-host can remove a Coordinator';
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from public.event_staff where event_id = 'b7240000-0000-0000-0000-0000000000e6') = 2,
+         'remove after the event: 20 days after, both roles are still there';
+  assert not exists (select 1 from public.event_staff where event_id = 'b7240000-0000-0000-0000-0000000000e5'),
+         'remove after the event: 5 days after, both are gone (their access ends right away)';
+  assert (select count(*) from public.team_removals where event_id = 'b7240000-0000-0000-0000-0000000000e5'
+            and removed_by = 'b7240000-0000-0000-0000-000000000033') = 2, 'remove after the event: both removals are recorded for Undo';
+end $$;
+-- The jobs a removed Coordinator led: whoever can see the removal, and nobody else.
+set role authenticated;
+do $$ declare rid uuid; begin
+  select id into rid from public.team_removals where user_id = 'b7240000-0000-0000-0000-000000000034';
+  assert (select array_agg(job) from public.team_removal_job_names(array[rid])) = array['MT Coffee bar'],
+         'team_removal_job_names: a co-host sees the job Cal led';
+end $$;
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000099","email":"mtstranger@example.com"}';
+do $$ begin
+  assert not exists (select 1 from public.team_removal_job_names(array(select id from public.team_removals where organization_id = 'b7240000-0000-0000-0000-0000000000a1'))),
+         'team_removal_job_names: a stranger sees nothing';
+end $$;
+reset role;
+do $$ declare rid uuid; ok boolean := false; begin
+  select id into rid from public.team_removals where user_id = 'b7240000-0000-0000-0000-000000000034';
+  perform set_config('request.jwt.claims', '{"sub":"b7240000-0000-0000-0000-000000000099"}', true);
+  assert not exists (select 1 from public.team_removal_job_names(array[rid])), 'team_removal_job_names: a stranger with the id sees nothing';
+end $$;
+set role anon;
+set request.jwt.claims = '';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.team_removal_job_names(array[]::uuid[]);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'team_removal_job_names: anon is refused';
+end $$;
+-- Undo puts them back on the past event, with the job.
+set role authenticated;
+set request.jwt.claims = '{"sub":"b7240000-0000-0000-0000-000000000033","email":"mtcora@example.com"}';
+do $$ begin
+  perform public.undo_team_removals(array(select id from public.team_removals where user_id = 'b7240000-0000-0000-0000-000000000034'));
+end $$;
+reset role;
+do $$ begin
+  assert exists (select 1 from public.event_staff where event_id = 'b7240000-0000-0000-0000-0000000000e5' and user_id = 'b7240000-0000-0000-0000-000000000034'),
+         'remove after the event: Undo puts the Coordinator back';
+  assert exists (select 1 from public.station_leads where station_id = 'b7240000-0000-0000-0000-0000000000f5' and user_id = 'b7240000-0000-0000-0000-000000000034'),
+         'remove after the event: Undo gives back the job';
+end $$;
+
+-- invitations.sending_at is the server's (claiming a send, E2): nobody signed in can read or change it.
+do $$ begin
+  assert not has_column_privilege('authenticated', 'public.invitations', 'sending_at', 'select'), 'sending_at: signed-in people can''t read it';
+  assert not has_column_privilege('authenticated', 'public.invitations', 'sending_at', 'update'), 'sending_at: signed-in people can''t change it';
+  assert not has_column_privilege('anon', 'public.invitations', 'sending_at', 'select'), 'sending_at: anon can''t read it';
+  assert has_column_privilege('service_role', 'public.invitations', 'sending_at', 'update'), 'sending_at: the server claims sends';
 end $$;
 reset role;
 delete from public.events where organization_id::text like 'b7240000-0000-0000-0000-0000000000a_';

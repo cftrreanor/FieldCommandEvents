@@ -1,21 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canAddNow, endedShortLine, freesWords, leaveBackWords, toGo, undoWords, endedLicenseWords, endedStaffWords, noWayBackWords, overCountWords, overLicensesLine, staffClosedWords } from "./team-words.ts";
+import { roomWords, canAddNow, endedShortLine, freesWords, leaveBackWords, toGo, undoWords, endedLicenseWords, endedStaffWords, noWayBackWords, overCountWords, overLicensesLine, staffClosedWords } from "./team-words.ts";
 
 // The same words as team_add_reason in supabase/migrations/20270215000000_free_limits.sql (and its security tests).
 test("ended package, team over Free's licenses, with invitations", () => {
   assert.equal(
     endedLicenseWords({ used: 6, invited: 2, max: 2, plan: "Free" }).text,
-    "Your team uses 6 licenses (4 people and 2 invitations), and the Free package includes 2. Everyone on it keeps their access, and invitations already sent still work. To add someone, write to us about a package with more licenses, or make room: the Free package includes 2 licenses and your team is using 6. Remove 5 people or invitations, and you'll have 1 spot for someone new.",
+    "Your team uses 6 licenses (4 people and 2 invitations), and the Free package includes 2. Everyone on it keeps their access, and invitations already sent still work. To add someone, write to us about a package with more licenses, or make room: the Free package includes 2 licenses and your team is using 6. Remove 5 people or invitations, and you'll have room for someone new.",
   );
 });
 
 test("ended package, no invitations", () => {
   assert.equal(
     endedLicenseWords({ used: 3, invited: 0, max: 2, plan: "Free" }).text,
-    "Your team has 3 people, and the Free package includes 2 licenses. Everyone on it keeps their access. To add someone, write to us about a package with more licenses, or make room: the Free package includes 2 licenses and your team is using 3. Remove 2 people, and you'll have 1 spot for someone new.",
+    "Your team has 3 people, and the Free package includes 2 licenses. Everyone on it keeps their access. To add someone, write to us about a package with more licenses, or make room: the Free package includes 2 licenses and your team is using 3. Remove 2 people, and you'll have room for someone new.",
   );
-  assert.match(endedLicenseWords({ used: 2, invited: 0, max: 2, plan: "Free" }).fix, /Remove 1 person, and you'll have 1 spot for someone new\.$/);
+  assert.match(endedLicenseWords({ used: 2, invited: 0, max: 2, plan: "Free" }).fix, /Remove 1 person, and you'll have room for someone new\.$/);
   // One license: nobody can be removed to make room (the Account Host stays), so only the package.
   assert.equal(endedLicenseWords({ used: 1, invited: 0, max: 1, plan: "Free" }).fix, "To add someone, write to us about a package with more licenses.");
 });
@@ -23,7 +23,7 @@ test("ended package, no invitations", () => {
 test("screens put the address slot in", () => {
   assert.match(endedLicenseWords({ used: 3, invited: 1, max: 2, plan: "Free" }, true).fix, /^To add someone, write to us at \{email\} about a package/);
   assert.match(endedLicenseWords({ used: 3, invited: 1, max: 2, plan: "Free" }).lead, /\(2 people and 1 invitation\)/);
-  assert.match(endedLicenseWords({ used: 3, invited: 1, max: 2, plan: "Free" }).fix, /Remove 2 people or invitations, and you'll have 1 spot for someone new\.$/);
+  assert.match(endedLicenseWords({ used: 3, invited: 1, max: 2, plan: "Free" }).fix, /Remove 2 people or invitations, and you'll have room for someone new\.$/);
 });
 
 test("Volunteer Leads and Coordinators", () => {
@@ -65,11 +65,14 @@ test("the over-the-limit count and line", () => {
 });
 
 // My team (docs/design-specs/2026-12-06-my-team.md, round 4): every number from one helper.
-test("more to go is the real count", () => {
+test("the number to remove is the real count, and says what it is for", () => {
   assert.equal(toGo(6, 2), 5);
   assert.equal(toGo(5, 2), 4);
   assert.equal(toGo(1, 2), 0);
-  assert.equal(freesWords({ used: 6, max: 2, plan: "Free", eventStaff: false }), "Your team will use 5 licenses. The Free package includes 2, so 4 more to go");
+  assert.equal(freesWords({ used: 6, max: 2, plan: "Free", eventStaff: false }), "Your team will use 5 licenses. The Free package includes 2, so remove 4 more to make room for someone new");
+  assert.equal(freesWords({ used: 3, max: 2, plan: "Free", eventStaff: false }), "Your team will use 2 licenses. The Free package includes 2, so remove 1 more to make room for someone new");
+  assert.equal(roomWords(4), "Remove 4 more to make room for someone new");
+  assert.equal(roomWords(0), "You have room for someone new");
   assert.equal(freesWords({ used: 2, max: 2, plan: "Free", eventStaff: false }), "A license opens up");
   assert.equal(freesWords({ used: 9, max: null, plan: "Event Command", eventStaff: true }), null);
 });
@@ -96,7 +99,7 @@ test("canAddNow follows team_can_add", () => {
 
 test("undo and leave words", () => {
   const over = { used: 6, max: 2, plan: "Free", eventStaff: false };
-  assert.deepEqual(undoWords(over, true, true, 10), { text: "You can't undo this. On the Free package, you can't add a Volunteer Lead or Coordinator back", strong: true });
+  assert.deepEqual(undoWords(over, true, true, 10), { text: "You can't undo this. On the Free package, you can't add a Volunteer Lead or Coordinator back.", strong: true });
   assert.equal(undoWords(over, false, true, 10).text, "You can undo this only if your team ends up under the limit");
   assert.equal(undoWords({ used: 3, max: 5, plan: "Volunteer Command", eventStaff: true }, true, true, 10).text, "You can undo this for 10 minutes, or invite them again later from Removed or left recently");
   assert.equal(leaveBackWords({ canComeBack: false, staffIncluded: false, role: "Coordinator", accountHost: "Dana Whitfield" }).text, "Your account is on the Free package, which doesn't include Coordinators, so you can't be invited back.");

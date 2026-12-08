@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { SetupDrawer } from "@/components/setup-drawer";
 import { CopyLink } from "@/components/copy-link";
 import { EmailLink } from "@/components/email-words";
@@ -23,6 +23,7 @@ import {
   endedShortLine,
   freesWords,
   leaveBackWords,
+  roomWords,
   toGo,
   undoWords,
   type SpotsNow,
@@ -41,6 +42,7 @@ import {
   resendAccountHostOffer,
   resendTeamInvitation,
   stopCohosting,
+  type ResendState,
   undoRemoval,
   withdrawAccountHostOffer,
   type TeamInviteState,
@@ -83,6 +85,8 @@ const when = (date: string) => formatDate(date, { year: date.slice(0, 4) === Str
 /** The same, for when something happened or ends ("Invited Mon, Nov 30", "until Tue, Dec 8"). */
 const day = when;
 const dayOf = (iso: string, tz: string) => day(utcToZonedDate(iso, tz));
+/** "Mar 13, 2027" (no weekday): an event in a dropdown, so the year fits on a phone (built check row 21). */
+const whenShort = (date: string) => formatDate(date, { weekday: undefined, year: date.slice(0, 4) === String(new Date().getFullYear()) ? undefined : "numeric" });
 const nameOf = (p: { full_name: string; email: string }) => p.full_name || p.email || "Team member";
 const ACCOUNT_PAGE = (
   <Link href="/dashboard/account#plan" className={LINK}>
@@ -94,13 +98,20 @@ const ACCOUNT_PAGE = (
 function useRun() {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  // A second tap before the first one's re-render sees `pending` still false, so a ref holds the button too (row 13).
+  const busy = useRef(false);
   const run = (fn: () => Promise<ActionState>, done?: (r: ActionState) => void) => {
-    if (pending) return;
+    if (pending || busy.current) return;
+    busy.current = true;
     setError(null);
     start(async () => {
-      const r = await fn();
-      if (r?.error) setError(r.error);
-      else done?.(r);
+      try {
+        const r = await fn();
+        if (r?.error) setError(r.error);
+        else done?.(r);
+      } finally {
+        busy.current = false;
+      }
     });
   };
   return { pending, error, setError, run };
@@ -118,10 +129,13 @@ type D =
   | { k: "stop" }
   | { k: "invite"; start?: InviteStart }
   | { k: "sent"; invited: NonNullable<TeamInviteState["invited"]>; what: string; where: string }
-  | { k: "inv"; id: string; resent?: boolean }
+  | { k: "inv"; id: string; resent?: { how: "sent" | "recent"; note: string } }
+  /** Right after a removal: what happened, and Undo where the person is looking (L41). */
+  | { k: "removed"; email: string; name: string; undone?: string }
   | { k: "cancel"; id: string }
   | { k: "make" }
   | { k: "past"; id: string; eventId: string }
+  | { k: "pastRemove"; id: string; eventId: string }
   | { k: "gone"; id: string }
   | { k: "leave"; eventId: string };
 
@@ -319,7 +333,8 @@ function HostPage({ view, me, becameHost }: { view: HostView; me: string; became
               {over || (spots.ended && s.max !== null && s.used >= s.max - 1) ? (
                 <>
                   {" "}
-                  <strong className="whitespace-nowrap font-semibold">{removeN > 0 ? `${removeN} more to go` : "You have room for 1 more"}</strong>
+                  {/* What the number is for (L38). */}
+                  <strong className="font-semibold">{roomWords(removeN)}</strong>
                 </>
               ) : null}
             </p>
@@ -334,19 +349,19 @@ function HostPage({ view, me, becameHost }: { view: HostView; me: string; became
                 Everyone keeps their access. You&apos;re now on the {s.plan} package.
               </p>
               <More open={moreOpen} onToggle={() => setMoreOpen(!moreOpen)}>
+                {/* Two short lines, "license" throughout (built check row 7): the package first, then the number to remove. */}
                 {isAccountHost ? (
                   <p>
-                    You don&apos;t need to do anything. To add someone, write to us at <EmailLink subject={SUBJECT_LICENSES} /> about a package with more licenses. Or make room: the{" "}
-                    {s.plan} package includes {plural(s.max!, "license", "licenses")} and you&apos;re using {s.used}. Remove {plural(removeN, "person or invitation", "people or invitations")},
-                    and you&apos;ll have 1 spot for a new co-host.
-                    {!s.eventStaff && spots.staff > 0 && " Cancel open invitations first: removing a Volunteer Lead or Coordinator is permanent on Free."}
+                    To add someone, write to us at <EmailLink subject={SUBJECT_LICENSES} /> about a package with more licenses. Or remove{" "}
+                    {plural(removeN, "person or invitation", "people or invitations")} to make room for someone new.
                   </p>
                 ) : (
-                  <p>You don&apos;t need to do anything. To add someone, ask {accountHost} about a package with more licenses.</p>
+                  <p>To add someone, ask {accountHost} about a package with more licenses.</p>
                 )}
                 {!s.eventStaff && (
                   <p>
-                    On {s.plan}, you can&apos;t add new Volunteer Leads or Coordinators.{" "}
+                    On the {s.plan} package, you can&apos;t add new Volunteer Leads or Coordinators
+                    {isAccountHost && spots.staff > 0 ? ", so one you remove can't come back. Cancel invitations before removing people." : "."}{" "}
                     {isAccountHost ? (
                       <>
                         Write to us at <EmailLink subject={SUBJECT_STAFF} /> about a package that includes them.
@@ -445,14 +460,12 @@ function HostPage({ view, me, becameHost }: { view: HostView; me: string; became
                       status={
                         view.offer?.userId === h.userId ? (
                           <span className="text-muted">Offered the Account Host role {day(view.offer.offeredOn)}</span>
-                        ) : full ? (
-                          <span className="text-muted">Uses a license</span>
                         ) : undefined
                       }
                     />
                   ))}
                   {hostInvites.map((i) => (
-                    <InviteRow key={i.id} inv={i} tz={tz} onOpen={() => setD({ k: "inv", id: i.id })} here={here("inv", i.id) || here("cancel", i.id)} counted={full} />
+                    <InviteRow key={i.id} inv={i} tz={tz} onOpen={() => setD({ k: "inv", id: i.id })} here={here("inv", i.id) || here("cancel", i.id)} />
                   ))}
                 </List>
               </div>
@@ -463,7 +476,7 @@ function HostPage({ view, me, becameHost }: { view: HostView; me: string; became
                   </InfoLine>
                 )
               ) : (
-                <p className="text-sm leading-6 text-muted">You&apos;re on every event, so there&apos;s no Leave on each. To leave, open your row.</p>
+                <p className="text-sm leading-6 text-muted">You&apos;re a co-host of every event, so there&apos;s no Leave button on each one. To leave, open your row.</p>
               )}
             </Fold>
 
@@ -493,8 +506,7 @@ function HostPage({ view, me, becameHost }: { view: HostView; me: string; became
                             invites={invites}
                             tz={tz}
                             open={!big || n < 2}
-                            full={full}
-                            needs={needs.filter((x) => x.eventId === e.id).length}
+                            needs={needsLine(gaps.length, expired.filter((i) => i.event?.id === e.id).length)}
                             gaps={gaps.map((g) => ({ job: g.job.name, invite: () => setD({ k: "invite", start: { role: "coord", eventId: e.id, job: g.job.id, gap: true } }) }))}
                             onPerson={(id) => setD({ k: "person", id, from: e.id })}
                             onInvite={(id) => setD({ k: "inv", id })}
@@ -508,7 +520,13 @@ function HostPage({ view, me, becameHost }: { view: HostView; me: string; became
               )
             )}
 
-            {view.pastEvents.length > 0 && <PastEvents view={view} onOpen={(id, eventId) => setD({ k: "past", id, eventId })} isHere={(id) => here("past", id)} />}
+            {view.pastEvents.length > 0 && (
+              <PastEvents
+                view={view}
+                onOpen={(id, eventId) => setD({ k: "past", id, eventId })}
+                isHere={(id, eventId) => !!d && (d.k === "past" || d.k === "pastRemove") && d.id === id && d.eventId === eventId}
+              />
+            )}
             {view.removed.length > 0 && (
               <Gone
                 removed={view.removed}
@@ -531,6 +549,15 @@ function HostPage({ view, me, becameHost }: { view: HostView; me: string; became
       <HostDrawer d={d} setD={setD} view={view} me={me} s={s} onCanceled={setCanceled} />
     </>
   );
+}
+
+/** What waits on an event, on its folded card: "1 job needs a Coordinator · 1 invitation expired" (built check row 20). */
+function needsLine(gaps: number, expired: number): string | null {
+  const parts = [
+    gaps ? plural(gaps, "job needs a Coordinator", "jobs need a Coordinator") : null,
+    expired ? plural(expired, "invitation expired", "invitations expired") : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
 }
 
 const ChevronRight = () => (
@@ -557,7 +584,7 @@ function Licenses({ s, invited }: { s: SpotsNow; invited: number }) {
   const line =
     s.max === null ? (
       <p>
-        <strong className="font-semibold">{plural(s.used, "license", "licenses")} in use</strong> <span className="text-muted">· no limit on {s.plan}</span>
+        <strong className="font-semibold">{plural(s.used, "license", "licenses")} in use</strong> <span className="text-muted">· no limit on the {s.plan} package</span>
       </p>
     ) : s.used > s.max ? (
       <p>
@@ -568,13 +595,13 @@ function Licenses({ s, invited }: { s: SpotsNow; invited: number }) {
         <strong className="font-semibold">
           {s.used} of {s.max}
         </strong>{" "}
-        <span className="text-muted">licenses used on {s.plan}</span>
+        <span className="text-muted">licenses used on the {s.plan} package</span>
       </p>
     );
   return (
     <div className="text-sm leading-6">
       <InfoLine name="About licenses" line={line}>
-        <p>A license is one spot on your team. {now}</p>
+        <p>Everyone on your team, and each open invitation, uses a license. {now}</p>
         <p>
           You, co-hosts, Volunteer Leads, and Coordinators each use one, and so does an invitation until it&apos;s accepted, canceled, or expired. Someone on several events uses one.
           After an event is over, its team doesn&apos;t use one.
@@ -600,7 +627,7 @@ function JustRemoved({
   /** Still on the team another way (another event): putting them back needs no license, as undo_team_removals rules. */
   onTeam?: (email: string) => boolean;
 }) {
-  const { pending, run } = useRun();
+  const { pending, error, run } = useRun();
   // Each note leaves when its 10 minutes end (build note): the time it was last checked, moved on by a timer at the
   // next end. Before the page has loaded, every note the server sent shows.
   const [now, setNow] = useState<number | null>(null);
@@ -640,6 +667,12 @@ function JustRemoved({
                 <strong className="font-semibold">{rs[0].name}</strong> removed from {listAnd(what)}.
               </p>
               {can && <p className="text-muted">You can undo this until {formatTime(until, tz)}.</p>}
+              {/* A refused Undo says why, in the database's words (built check row 15). */}
+              {error && (
+                <p role="alert" className="mt-1 font-medium text-danger">
+                  {error}
+                </p>
+              )}
             </div>
             {can && (
               <button
@@ -664,7 +697,7 @@ function JustRemoved({
   );
 }
 
-function InviteRow({ inv, tz, onOpen, here, counted = false }: { inv: Invite; tz: string; onOpen: () => void; here?: boolean; counted?: boolean }) {
+function InviteRow({ inv, tz, onOpen, here }: { inv: Invite; tz: string; onOpen: () => void; here?: boolean }) {
   const role = inv.asHost ? "Co-host" : ROLE[inv.role ?? "section_lead"];
   return (
     <Row
@@ -682,7 +715,6 @@ function InviteRow({ inv, tz, onOpen, here, counted = false }: { inv: Invite; tz
         ) : (
           <span className="text-muted">
             Invited {dayOf(inv.sentAt ?? inv.createdAt, tz)}
-            {counted && " · uses a license"}
           </span>
         )
       }
@@ -697,8 +729,7 @@ function EventTeam({
   invites: allInvites,
   tz,
   open,
-  full = false,
-  needs = 0,
+  needs = null,
   gaps = [],
   me,
   onPerson,
@@ -712,8 +743,8 @@ function EventTeam({
   invites: Invite[];
   tz: string;
   open: boolean;
-  full?: boolean;
-  needs?: number;
+  /** What waits on it, for the folded card ("1 job needs a Coordinator"). */
+  needs?: string | null;
   gaps?: { job: string; invite: () => void }[];
   me?: string;
   onPerson: (id: string) => void;
@@ -736,10 +767,10 @@ function EventTeam({
       folded={
         <p>
           {leads.length ? `Volunteer Lead: ${listAnd(leads)}` : "No Volunteer Lead"} · {plural(coords, "Coordinator", "Coordinators")}
-          {needs > 0 && (
+          {needs && (
             <strong className="font-semibold">
               {" "}
-              · <Diamond /> {needs} needs you
+              · <Diamond /> {needs}
             </strong>
           )}
         </p>
@@ -768,12 +799,12 @@ function EventTeam({
                 name={`${nameOf(p.profile)}${p.userId === me ? " (you)" : ""}`}
                 pill={ROLE[r.role]}
                 role={<span className="text-muted">{r.role === "section_lead" ? (r.jobs.length ? `Leads ${r.jobs.join(", ")}` : "No job yet") : r.role === "co_host" ? "This event only" : ""}</span>}
-                status={full ? <span className="text-muted">Uses a license</span> : others > 0 && !me ? <span className="text-muted">Also on {plural(others, "other event", "other events")}</span> : undefined}
+                status={others > 0 && !me ? <span className="text-muted">Also on {plural(others, "other event", "other events")}</span> : undefined}
               />
             );
           })}
           {invites.map((i) => (
-            <InviteRow key={i.id} inv={i} tz={tz} onOpen={() => onInvite(i.id)} here={isHere(i.id)} counted={full} />
+            <InviteRow key={i.id} inv={i} tz={tz} onOpen={() => onInvite(i.id)} here={isHere(i.id)} />
           ))}
         </List>
         {foot && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border px-4 py-3">{foot}</div>}
@@ -782,20 +813,27 @@ function EventTeam({
   );
 }
 
-function PastEvents({ view, onOpen, isHere }: { view: HostView; onOpen: (userId: string, eventId: string) => void; isHere: (id: string) => boolean }) {
+function PastEvents({ view, onOpen, isHere }: { view: HostView; onOpen: (userId: string, eventId: string) => void; isHere: (id: string, eventId: string) => boolean }) {
   const latest = view.pastEvents[0];
-  const rows = view.pastEvents.reduce((n, p) => n + p.people.length, 0);
   return (
     <Fold
       id="past"
       title="Past events"
-      count={rows}
+      // Events, like "Event teams · 5 events" beside it (L38).
+      count={plural(view.pastEvents.length, "event", "events")}
       open={false}
-      info={["About past events", <p key="p">Volunteer Leads and Coordinators on finished events don&apos;t use a license. They keep access for 10 days after the event, then it ends.</p>]}
+      info={[
+        "About past events",
+        <p key="p">
+          Volunteer Leads and Coordinators on finished events don&apos;t use a license. They keep access for 10 days after the event, then it ends. To end it sooner, open their row and
+          choose Remove.
+        </p>,
+      ]}
       folded={
         latest.event.accessOpen ? (
           <p>
-            {plural(latest.people.length, "person", "people")} can still see {latest.event.name} until <strong className="font-semibold">{day(latest.event.accessUntil)}</strong>
+            {plural(latest.people.length, "person", "people")} can still see {latest.event.name} until{" "}
+            <strong className="font-semibold whitespace-nowrap">{day(latest.event.accessUntil)}</strong>
           </p>
         ) : (
           <p>
@@ -823,13 +861,14 @@ function PastEvents({ view, onOpen, isHere }: { view: HostView; onOpen: (userId:
           </div>
           <div className="border-t border-border">
             <List>
-              {people.map((p) => {
-                const r = p.roles.find((x) => x.event.id === e.id)!;
+              {/* Volunteer Leads first, then Coordinators, as on an event's team (built check row 19). */}
+              {[...people].sort((a, b) => ORDER[roleOn(a, e.id).role] - ORDER[roleOn(b, e.id).role] || nameOf(a.profile).localeCompare(nameOf(b.profile))).map((p) => {
+                const r = roleOn(p, e.id);
                 return (
                   <Row
                     key={p.userId}
                     onOpen={() => onOpen(p.userId, e.id)}
-                    here={isHere(`${p.userId}:${e.id}`)}
+                    here={isHere(p.userId, e.id)}
                     name={nameOf(p.profile)}
                     pill={ROLE[r.role]}
                     role={<span className="text-muted">{r.jobs.length ? `Led ${r.jobs.join(", ")}` : ""}</span>}
@@ -844,14 +883,31 @@ function PastEvents({ view, onOpen, isHere }: { view: HostView; onOpen: (userId:
   );
 }
 
-function Gone({ removed, tz, info, onOpen, isHere }: { removed: Removal[]; tz: string; info: string; onOpen: (id: string) => void; isHere: (id: string) => boolean }) {
+/** Someone's role on one event. */
+const roleOn = (p: Person, eventId: string) => p.roles.find((x) => x.event.id === eventId)!;
+
+function Gone({
+  removed,
+  tz,
+  info,
+  onOpen,
+  isHere,
+  open = false,
+}: {
+  removed: Removal[];
+  tz: string;
+  info: string;
+  onOpen: (id: string) => void;
+  isHere: (id: string) => boolean;
+  open?: boolean;
+}) {
   const latest = removed[0];
   return (
     <Fold
       id="gone"
       title="Removed or left recently"
       count={removed.length}
-      open={false}
+      open={open}
       info={["About removed or left recently", <p key="g">{info}</p>]}
       folded={
         <p>
@@ -946,10 +1002,21 @@ function OfferToMe({ offer, orgName }: { offer: NonNullable<HostView["offerToMe"
 // The host page's drawers
 // ---------------------------------------------------------------------------------------------
 
-type DrawerView = { title: string; top?: ReactNode; body: ReactNode; foot?: ReactNode; /** The form the keyboard's Send key submits (L40). */ form?: string };
+type DrawerView = {
+  title: string;
+  /** Above the title: a confirm's way back ("← Lena Okafor"), as drawn (owner decision B9). */
+  top?: ReactNode;
+  body: ReactNode;
+  foot?: ReactNode;
+  /** The form the keyboard's Send key submits (L40). */
+  form?: string;
+};
 
-/** The one drawer: its words come from what's open. Its heading takes focus when what's in it changes. */
-function TeamDrawer({ d, view, onClose }: { d: D | null; view: DrawerView | null; onClose: () => void }) {
+/**
+ * The one drawer: its words come from what's open. Its heading takes focus when what's in it changes. `asking`: closing
+ * with an invitation half filled in asks first, in the drawer's own foot (L3).
+ */
+function TeamDrawer({ d, view, onClose, asking }: { d: D | null; view: DrawerView | null; onClose: () => void; asking?: ReactNode }) {
   const key = d ? JSON.stringify(d) : "";
   useEffect(() => {
     if (!key) return;
@@ -959,17 +1026,55 @@ function TeamDrawer({ d, view, onClose }: { d: D | null; view: DrawerView | null
     <SetupDrawer
       open={!!d && !!view}
       title={view?.title ?? ""}
+      above={view?.top}
       onClose={onClose}
       foot={view?.foot}
+      asking={asking}
       // The phone keyboard's Send key in the last box (the email) sends, as the drawer's button does (L40). When Send
       // isn't ready yet (no role chosen), the keyboard closes instead, so the choice and its reason are in view.
       onEnter={view?.form ? () => submitForm(view.form!) : undefined}
       enterHint="send"
     >
-      {view?.top}
-      {view?.body}
+      <div data-team-drawer>{view?.body}</div>
     </SetupDrawer>
   );
+}
+
+/** Closing with an invitation half filled in (L3): asked in the same drawer, "Keep editing" first. */
+function useDiscard(d: D | null, foot: FormFoot) {
+  const [asking, setAsking] = useState(false);
+  // `close` is the drawer's own (it resets this too).
+  const filling = !!d && (d.k === "invite" || d.k === "make") && foot.dirty;
+  // Close, Escape, a tap outside, and the phone's Back: ask first when something's typed or chosen. While asking, they
+  // go back to the invitation.
+  const tryClose = (close: () => void) => {
+    if (asking) return setAsking(false);
+    if (filling) return setAsking(true);
+    close();
+  };
+  const ask = (close: () => void) =>
+    asking && filling ? (
+      <div role="alert" className="space-y-2">
+        <p className="text-sm font-semibold">
+          <Diamond /> Discard this invitation?
+        </p>
+        <p className="text-sm text-muted">What you typed and chose isn&apos;t sent or saved</p>
+        <button type="button" onClick={() => setAsking(false)} className={`${filledBtn} w-full`}>
+          Keep editing
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setAsking(false);
+            close();
+          }}
+          className={`${dangerOutline} w-full`}
+        >
+          Discard invitation
+        </button>
+      </div>
+    ) : undefined;
+  return { tryClose, ask, reset: () => setAsking(false) };
 }
 
 function submitForm(formId: string) {
@@ -1011,16 +1116,22 @@ function HostDrawer({ d, setD, view, me, s, onCanceled }: { d: D | null; setD: (
   const [notify, setNotify] = useState(true);
   const [pick, setPick] = useState("");
   const [foot, setFoot] = useState<FormFoot>(NOT_READY);
+  const discard = useDiscard(d, foot);
   const close = () => {
     act.setError(null);
+    discard.reset();
+    setFoot(NOT_READY);
     setD(null);
   };
   const go = (next: D) => {
     act.setError(null);
+    discard.reset();
     setNotify(true);
     setPick("");
     setD(next);
   };
+  const onTeam = (email: string) =>
+    [...view.people.map((p) => p.profile.email), ...view.hosts.map((h) => h.profile.email)].some((e) => e.toLowerCase() === email.toLowerCase());
 
   const allInvites = [...view.coHostInvites, ...view.eventInvites];
   const findPerson = (id: string) => view.people.find((p) => p.userId === id);
@@ -1041,7 +1152,7 @@ function HostDrawer({ d, setD, view, me, s, onCanceled }: { d: D | null; setD: (
           orgId: org.id,
           tz,
           title: d.start?.gap ? `Invite a Coordinator for ${view.jobs[d.start.eventId!]?.find((j) => j.id === d.start!.job)?.name ?? "a job"}` : "Invite someone",
-          roles: inviteRoles(isAccountHost ? ["every", "one", "lead", "coord"] : ["lead", "coord"], s.eventStaff, isAccountHost ? null : accountHost),
+          roles: inviteRoles(isAccountHost ? ["every", "one", "lead", "coord"] : ["lead", "coord"], s.eventStaff, isAccountHost ? null : accountHost, s.plan || "Free"),
           events: view.upcoming,
           jobs: view.jobs,
           start: d.start,
@@ -1085,7 +1196,7 @@ function HostDrawer({ d, setD, view, me, s, onCanceled }: { d: D | null; setD: (
           body: (
             <div className="space-y-4">
               <Facts items={contact(p.profile.email, p.profile.phone)} />
-              <OnEvents roles={current} link={(e) => ({ href: `/dashboard/events/${e.id}/edit?section=team`, label: "Edit this event's team" })} />
+              <OnEvents roles={current} link={(e) => ({ href: `/dashboard/events/${e.id}/edit?section=team`, label: "Open Team setup" })} />
             </div>
           ),
           foot: (
@@ -1143,19 +1254,22 @@ function HostDrawer({ d, setD, view, me, s, onCanceled }: { d: D | null; setD: (
               .map((x) => nameOf(x.profile)),
           alsoTell: isAccountHost ? null : accountHost,
           leavesTeam: (picked) => picked.length === current.length,
+          canReplace: s.eventStaff,
           pick,
           setPick,
           notify,
           setNotify,
           act,
           keep: () => go({ k: "person", id: p.userId, from: d.from }),
-          done: close,
+          done: () => go({ k: "removed", email: p.profile.email, name }),
         });
       }
     }
   } else if (d?.k === "host" || d?.k === "offer" || d?.k === "removeHost" || d?.k === "withdraw") {
     const h = findHost(d.id);
     if (h) dv = hostView({ d, h, view, me, s, act, notify, setNotify, notifyFd, go, close });
+  } else if (d?.k === "removed") {
+    dv = removedView({ d, removals: view.removed, tz, spots: s, canUndo: true, onTeam, act, go, close });
   } else if (d?.k === "stop") {
     const name = nameOf(findHost(me)?.profile ?? { full_name: "", email: "" });
     dv = {
@@ -1191,7 +1305,17 @@ function HostDrawer({ d, setD, view, me, s, onCanceled }: { d: D | null; setD: (
       const canCancel = isAccountHost || !inv.asHost;
       dv =
         d.k === "inv"
-          ? inviteDrawer({ inv, tz, resent: !!d.resent, canCancel, limited: s.max !== null, blocked: inv.expired && full, act, onCancel: () => go({ k: "cancel", id: inv.id }), onResent: () => go({ k: "inv", id: inv.id, resent: true }) })
+          ? inviteDrawer({
+              inv,
+              tz,
+              resent: d.resent,
+              canCancel,
+              limited: s.max !== null,
+              blocked: inv.expired && full,
+              act,
+              onCancel: () => go({ k: "cancel", id: inv.id }),
+              onResent: (r) => go({ k: "inv", id: inv.id, resent: { how: r.resend ?? "sent", note: r.message ?? "Sent again." } }),
+            })
           : cancelDrawer({
               inv,
               s,
@@ -1203,32 +1327,59 @@ function HostDrawer({ d, setD, view, me, s, onCanceled }: { d: D | null; setD: (
               },
             });
     }
-  } else if (d?.k === "past") {
+  } else if (d?.k === "past" || d?.k === "pastRemove") {
     const event = view.pastEvents.find((p) => p.event.id === d.eventId);
     const p = event?.people.find((x) => x.userId === d.id);
     if (event && p) {
       const r = p.roles.find((x) => x.event.id === event.event.id)!;
       const name = nameOf(p.profile);
-      dv = {
-        title: name,
-        body: (
-          <Facts
-            items={[
-              ["Last time", `${ROLE[r.role]} · ${event.event.name}${r.jobs.length ? ` · led ${r.jobs.join(", ")}` : ""}`],
-              [event.event.accessOpen ? "Can see it until" : "Could see it until", day(event.event.accessUntil)],
-              ...contact(p.profile.email, p.profile.phone),
-            ]}
-          />
-        ),
-        foot:
-          view.canAdd.staff && view.upcoming.length ? (
-            <Foot>
-              <button type="button" onClick={() => go({ k: "invite", start: { email: p.profile.email, role: r.role === "volunteer_director" ? "lead" : "coord" } })} className={filledBtn}>
-                Invite again…
-              </button>
-            </Foot>
-          ) : undefined,
-      };
+      const again = view.canAdd.staff && view.upcoming.length > 0;
+      // During the 10 days after the event, the Account Host and co-hosts can end their access sooner (owner decision 18).
+      const canRemove = event.event.accessOpen;
+      dv =
+        d.k === "pastRemove"
+          ? pastRemoveView({
+              person: p,
+              role: r,
+              s,
+              stillOnTeam: view.people.some((x) => x.userId === p.userId),
+              notify,
+              setNotify,
+              act,
+              keep: () => go({ k: "past", id: p.userId, eventId: event.event.id }),
+              done: () => go({ k: "removed", email: p.profile.email, name }),
+            })
+          : {
+              title: name,
+              body: (
+                <Facts
+                  items={[
+                    ["Last time", `${ROLE[r.role]} · ${event.event.name}${r.jobs.length ? ` · led ${r.jobs.join(", ")}` : ""}`],
+                    [event.event.accessOpen ? "Can see it until" : "Could see it until", day(event.event.accessUntil)],
+                    ...contact(p.profile.email, p.profile.phone),
+                  ]}
+                />
+              ),
+              foot:
+                again || canRemove ? (
+                  <Foot>
+                    {canRemove && (
+                      <button type="button" onClick={() => go({ k: "pastRemove", id: p.userId, eventId: event.event.id })} className={dangerOutline}>
+                        Remove…
+                      </button>
+                    )}
+                    {again && (
+                      <button
+                        type="button"
+                        onClick={() => go({ k: "invite", start: { email: p.profile.email, role: r.role === "volunteer_director" ? "lead" : "coord" } })}
+                        className={filledBtn}
+                      >
+                        Invite again…
+                      </button>
+                    )}
+                  </Foot>
+                ) : undefined,
+            };
     }
   } else if (d?.k === "gone") {
     const g = view.removed.find((x) => x.id === d.id);
@@ -1239,7 +1390,7 @@ function HostDrawer({ d, setD, view, me, s, onCanceled }: { d: D | null; setD: (
       dv = goneDrawer(g, tz, can, () => go({ k: "invite", start: { ...start, email: g.email } }));
     }
   }
-  return <TeamDrawer d={dv ? d : null} view={dv} onClose={close} />;
+  return <TeamDrawer d={dv ? d : null} view={dv} onClose={() => discard.tryClose(close)} asking={discard.ask(close)} />;
 }
 
 /** A person's events, each with its link. */
@@ -1272,7 +1423,10 @@ function OnEvents({ roles, link, title }: { roles: RoleOn[]; link: (e: TeamEvent
   );
 }
 
-/** Remove someone: one role, or a choice between all of them and the event the row was on (nothing chosen first). */
+/**
+ * Remove someone: one role, or every event they're on as a checkbox, the one the row was on checked (built check row 2).
+ * `pick`: the keys chosen ("eventId:role", joined by "|"); "" until the person changes it, "none" for none.
+ */
 function removeView({
   person: p,
   roles,
@@ -1281,6 +1435,7 @@ function removeView({
   leadsOf,
   alsoTell,
   leavesTeam,
+  canReplace,
   pick,
   setPick,
   notify,
@@ -1288,7 +1443,6 @@ function removeView({
   act,
   keep,
   done,
-  lead = false,
   canUndo = true,
 }: {
   person: Person;
@@ -1298,6 +1452,8 @@ function removeView({
   leadsOf: (eventIds: string[]) => string[];
   alsoTell: string | null;
   leavesTeam: (picked: RoleOn[]) => boolean;
+  /** The package includes Volunteer Leads and Coordinators, so a job left empty can get a new Coordinator. */
+  canReplace: boolean;
   pick: string;
   setPick: (v: string) => void;
   notify: boolean;
@@ -1305,15 +1461,15 @@ function removeView({
   act: ReturnType<typeof useRun>;
   keep: () => void;
   done: () => void;
-  lead?: boolean;
   /** Without the account's licenses (a Volunteer Lead or co-host of one event): whether Undo will work. */
   canUndo?: boolean;
 }): DrawerView {
   const name = nameOf(p.profile);
   const f = first(name);
-  const here = roles.find((r) => r.event.id === from) ?? roles[0];
+  const keyOf = (r: RoleOn) => `${r.event.id}:${r.role}`;
   const pointsFor = (picked: RoleOn[]): ReactNode[] => {
     const all = picked.length === roles.length;
+    const rest = roles.filter((r) => !picked.includes(r));
     const jobs = picked.flatMap((r) => r.soleJobs.map((j) => ({ j, e: r.event.name })));
     const byJob = [...new Set(jobs.map((x) => x.j))].map((j) => {
       const n = jobs.filter((x) => x.j === j).length;
@@ -1334,8 +1490,9 @@ function removeView({
     return [
       all
         ? `${f} loses access${picked.length > 1 ? ` to all ${picked.length} events` : ""} right away`
-        : `${f} loses access to ${picked[0].event.name} right away, and stays on the other ${plural(roles.length - picked.length, "event", "events")}`,
-      ...(byJob.length ? [`${listAnd(byJob)} will need a new Coordinator`] : []),
+        : `${f} loses access to ${listAnd(picked.map((r) => r.event.name))} right away, and stays on ${rest.length === 1 ? rest[0].event.name : `the other ${plural(rest.length, "event", "events")}`}`,
+      // On a package without Coordinators, nobody new can lead it (built check row 5).
+      ...(byJob.length ? [canReplace ? `${listAnd(byJob)} will need a new Coordinator` : `${listAnd(byJob)} will have no Coordinator`] : []),
       ...(picked.some((r) => r.soleLead) ? ["The event will have no Volunteer Lead, so you and your co-hosts run its volunteers"] : []),
       ...(!s || s.max === null ? [] : leaves ? [freesWords(s)!] : [`${f} keeps their license`]),
       ...(told.length ? [`We'll email ${listAnd(told)}`] : []),
@@ -1344,7 +1501,7 @@ function removeView({
   };
   const submit = (picked: RoleOn[]) => {
     const fd = new FormData();
-    for (const r of picked) fd.append("pick", `${r.event.id}:${r.role}`);
+    for (const r of picked) fd.append("pick", keyOf(r));
     if (notify) fd.set("notify", "on");
     act.run(() => removeFromEvents(p.userId, name, {}, fd), done);
   };
@@ -1357,7 +1514,8 @@ function removeView({
   if (roles.length === 1) {
     const r = roles[0];
     return {
-      title: `Remove ${name} as ${ROLE[r.role]} of ${r.event.name}?`,
+      // Short enough for two lines on a phone (built check row 20).
+      title: `Remove ${f} from ${r.event.name}?`,
       top,
       body: (
         <div className="space-y-4">
@@ -1376,11 +1534,21 @@ function removeView({
       ),
     };
   }
-  const options = [
-    { key: "all", label: lead ? `All ${roles.length} of your events` : `All ${roles.length} events`, button: `Remove from all ${roles.length} events`, roles },
-    { key: "one", label: `${here.event.name} only`, button: `Remove from ${here.event.name}`, roles: [here] },
-  ];
-  const o = options.find((x) => x.key === pick);
+  const here = roles.find((r) => r.event.id === from);
+  // Opened from an event: that one checked; from the team list: all of them, as before.
+  const chosen = pick === "" ? (here ? [keyOf(here)] : roles.map(keyOf)) : pick === "none" ? [] : pick.split("|");
+  const picked = roles.filter((r) => chosen.includes(keyOf(r)));
+  const toggle = (r: RoleOn) => {
+    const next = chosen.includes(keyOf(r)) ? chosen.filter((k) => k !== keyOf(r)) : [...chosen, keyOf(r)];
+    setPick(next.length ? next.join("|") : "none");
+  };
+  const button = !picked.length
+    ? null
+    : picked.length === roles.length
+      ? `Remove from all ${roles.length} events`
+      : picked.length === 1
+        ? `Remove from ${picked[0].event.name}`
+        : `Remove from ${picked.length} events`;
   return {
     title: `Remove ${name}?`,
     top,
@@ -1388,20 +1556,27 @@ function removeView({
       <div className="space-y-4">
         <fieldset className="space-y-1">
           <legend className="mb-1 text-sm font-medium">Remove {f} from</legend>
-          {options.map((x) => (
-            <label key={x.key} className={RADIO}>
-              <input type="radio" name="pick" checked={pick === x.key} onChange={() => setPick(x.key)} className="team-radio mt-0.5" />
-              <span className="font-medium">{x.label}</span>
+          {roles.map((r) => (
+            <label key={keyOf(r)} className={RADIO}>
+              <input type="checkbox" checked={chosen.includes(keyOf(r))} onChange={() => toggle(r)} className="mt-1 size-4 shrink-0 accent-[var(--brand)]" />
+              <span className="min-w-0">
+                <span className="block font-medium">{r.event.name}</span>
+                <span className="block text-muted">
+                  {ROLE[r.role]} · {when(r.event.starts_on)}
+                </span>
+              </span>
             </label>
           ))}
         </fieldset>
-        {o ? (
+        {picked.length ? (
           <>
-            <Points items={pointsFor(o.roles)} />
+            <Points items={pointsFor(picked)} />
             <Notify name={f} checked={notify} onChange={setNotify} />
           </>
         ) : (
-          <p className="text-sm text-muted">Choose one to see what happens</p>
+          <p id="team-remove-why" className="text-sm text-muted">
+            Choose at least one event
+          </p>
         )}
         <DrawerError error={act.error} />
       </div>
@@ -1409,15 +1584,164 @@ function removeView({
     foot: (
       <Foot>
         {keepBtn}
-        {o ? (
-          <button type="button" aria-disabled={act.pending || undefined} onClick={() => submit(o.roles)} className={dangerFilled}>
-            {act.pending ? "Removing…" : o.button}
+        {button ? (
+          <button type="button" aria-disabled={act.pending || undefined} onClick={() => submit(picked)} className={dangerFilled}>
+            {act.pending ? "Removing…" : button}
           </button>
         ) : (
-          <button type="button" aria-disabled className={filledBtn}>
+          <button type="button" aria-disabled aria-describedby="team-remove-why" className={filledBtn}>
             Remove
           </button>
         )}
+      </Foot>
+    ),
+  };
+}
+
+/**
+ * Remove someone from an event that ended in the last 10 days (owner decision 18): their access ends now instead of on
+ * its last day. Nobody's job needs filling, so only they can be told; Undo puts them back as before.
+ */
+function pastRemoveView({
+  person: p,
+  role: r,
+  s,
+  stillOnTeam,
+  notify,
+  setNotify,
+  act,
+  keep,
+  done,
+}: {
+  person: Person;
+  role: RoleOn;
+  s: SpotsNow;
+  /** On an event that isn't over too: putting them back needs no license. */
+  stillOnTeam: boolean;
+  notify: boolean;
+  setNotify: (v: boolean) => void;
+  act: ReturnType<typeof useRun>;
+  keep: () => void;
+  done: () => void;
+}): DrawerView {
+  const name = nameOf(p.profile);
+  const f = first(name);
+  const e = r.event;
+  // A past event's team doesn't use a license, so putting them back needs one free (undo_team_removals).
+  const undo = !s.eventStaff
+    ? { text: `You can't undo this. On the ${s.plan} package, you can't add a Volunteer Lead or Coordinator back.`, strong: true }
+    : stillOnTeam || canAddNow(s, true)
+      ? { text: "You can undo this for 10 minutes", strong: false }
+      : { text: "You can undo this only if your team ends up under the limit", strong: false };
+  const submit = () => {
+    const fd = new FormData();
+    fd.append("pick", `${e.id}:${r.role}`);
+    if (notify) fd.set("notify", "on");
+    act.run(() => removeFromEvents(p.userId, name, {}, fd), done);
+  };
+  return {
+    title: `Remove ${f} from ${e.name}?`,
+    top: <BackTo name={name} onClick={keep} />,
+    body: (
+      <div className="space-y-4">
+        <Points
+          items={[
+            `${f}'s access to ${e.name} ends right away, not on ${day(e.accessUntil)}`,
+            undo.strong ? <strong className="font-semibold">{undo.text}</strong> : undo.text,
+          ]}
+        />
+        <Notify name={f} checked={notify} onChange={setNotify} />
+        <DrawerError error={act.error} />
+      </div>
+    ),
+    foot: (
+      <Foot>
+        <button type="button" onClick={keep} className={outlineBtn}>
+          Keep {f}
+        </button>
+        <button type="button" aria-disabled={act.pending || undefined} onClick={submit} className={dangerFilled}>
+          {act.pending ? "Removing…" : `Remove from ${e.name}`}
+        </button>
+      </Foot>
+    ),
+  };
+}
+
+/**
+ * Right after removing someone, in the drawer they're looking at (L41): what was removed, and Undo with its deadline.
+ * Its heading takes focus, so a screen reader hears it. The note at the top of the page stays as the record.
+ */
+function removedView({
+  d,
+  removals,
+  tz,
+  spots,
+  canUndo,
+  onTeam,
+  act,
+  go,
+  close,
+}: {
+  d: Extract<D, { k: "removed" }>;
+  removals: Removal[];
+  tz: string;
+  spots: SpotsNow | null;
+  canUndo: boolean;
+  onTeam?: (email: string) => boolean;
+  act: ReturnType<typeof useRun>;
+  go: (d: D) => void;
+  close: () => void;
+}): DrawerView {
+  if (d.undone)
+    return {
+      title: `${d.name} is back`,
+      body: (
+        <p role="status" className="rounded-lg border border-success/40 bg-success-soft px-4 py-3 text-sm leading-6">
+          {d.undone}
+        </p>
+      ),
+      foot: (
+        <Foot>
+          <button type="button" onClick={close} className={filledBtn}>
+            Done
+          </button>
+        </Foot>
+      ),
+    };
+  // Their removals you can still undo, the latest together (removed within a few seconds of each other).
+  const mine = removals.filter((r) => r.undoUntil && r.email.toLowerCase() === d.email.toLowerCase()).sort((a, b) => b.removedAt.localeCompare(a.removedAt));
+  const group = mine.filter((r) => Math.abs(new Date(r.removedAt).getTime() - new Date(mine[0].removedAt).getTime()) < 10_000);
+  const what = group.map((r) => (r.event ? r.event.name : "every event"));
+  const staff = group.some((r) => r.role !== "co_host");
+  const can = group.length > 0 && (spots ? (staff && !spots.eventStaff ? false : !!onTeam?.(d.email) || canAddNow(spots, staff)) : canUndo);
+  const until = group.map((r) => r.undoUntil!).sort()[0];
+  return {
+    title: `${d.name} removed`,
+    body: (
+      <div className="space-y-4">
+        <p className="text-sm leading-6">
+          {what.length ? `Removed from ${listAnd(what)}.` : "Removed."}
+          {can && ` You can undo this until ${formatTime(until, tz)}.`}
+        </p>
+        <DrawerError error={act.error} />
+      </div>
+    ),
+    foot: (
+      <Foot>
+        {can && (
+          <button
+            type="button"
+            aria-disabled={act.pending || undefined}
+            aria-label={act.pending ? undefined : `Undo: put ${d.name} back`}
+            onClick={() => act.run(() => undoRemoval(group.map((r) => r.id)), (r) => go({ ...d, undone: r.message ?? `${d.name} is back.` }))}
+            className={outlineBtn}
+          >
+            {act.pending ? "Undoing…" : "Undo"}
+          </button>
+        )}
+        <button type="button" onClick={close} className={filledBtn}>
+          Done
+        </button>
       </Foot>
     ),
   };
@@ -1534,7 +1858,12 @@ function hostView({
           <button type="button" onClick={() => go({ k: "host", id: h.userId })} className={outlineBtn}>
             Keep {f}
           </button>
-          <button type="button" aria-disabled={act.pending || undefined} onClick={() => act.run(() => removeAccountCoHost(org.id, h.userId, name, {}, notifyFd()), close)} className={dangerFilled}>
+          <button
+            type="button"
+            aria-disabled={act.pending || undefined}
+            onClick={() => act.run(() => removeAccountCoHost(org.id, h.userId, name, {}, notifyFd()), () => go({ k: "removed", email: h.profile.email, name }))}
+            className={dangerFilled}
+          >
             {act.pending ? "Removing…" : `Remove ${f}`}
           </button>
         </Foot>
@@ -1608,13 +1937,14 @@ function inviteDrawer({
 }: {
   inv: Invite;
   tz: string;
-  resent: boolean;
+  /** Resend's answer: sent again, or nothing sent because one just went out. */
+  resent?: { how: "sent" | "recent"; note: string };
   canCancel: boolean;
   limited: boolean;
   blocked: boolean;
   act: ReturnType<typeof useRun>;
   onCancel: () => void;
-  onResent: () => void;
+  onResent: (r: ResendState) => void;
 }): DrawerView {
   const what = inv.asHost
     ? "Co-host of every event"
@@ -1623,9 +1953,15 @@ function inviteDrawer({
     title: inv.email,
     body: (
       <div className="space-y-4">
-        {resent && (
+        {resent?.how === "sent" && (
           <p role="status" className="rounded-lg border border-success/40 bg-success-soft px-4 py-3 text-sm leading-6">
             <strong className="font-semibold">Sent again.</strong> Not there? Ask them to check spam, or copy the link and send it yourself.
+          </p>
+        )}
+        {/* A tap that found an email just sent sends nothing, and never says it sent (E2). */}
+        {resent?.how === "recent" && (
+          <p role="status" className={CALM_NOTE}>
+            {resent.note}
           </p>
         )}
         {inv.expired && !resent && (
@@ -1636,7 +1972,7 @@ function inviteDrawer({
         <Facts
           items={[
             ["Invited as", what],
-            ["Sent", inv.sentAt ? dayOf(inv.sentAt, tz) : "Not sent yet"],
+            ["Sent", inv.sentAt ? `${dayOf(inv.sentAt, tz)}${resent?.how === "sent" ? " (again)" : ""}` : "Not sent yet"],
             [inv.expired ? "Link expired" : "Link works until", dayOf(inv.expiresAt, tz)],
           ]}
         />
@@ -1655,7 +1991,7 @@ function inviteDrawer({
         )}
         {!inv.expired && <CopyLink url={inv.link} ariaLabel={`Copy link for ${inv.email}`} className={outlineBtn} />}
         {!blocked && !resent && (
-          <button type="button" aria-disabled={act.pending || undefined} onClick={() => act.run(() => resendTeamInvitation(inv.id), onResent)} className={filledBtn}>
+          <button type="button" aria-disabled={act.pending || undefined} onClick={() => act.run(() => resendTeamInvitation(inv.id), (r) => onResent(r as ResendState))} className={filledBtn}>
             {act.pending ? "Sending…" : inv.expired ? "Send a new link" : "Resend invitation"}
           </button>
         )}
@@ -1711,7 +2047,7 @@ function goneDrawer(g: Removal, tz: string, can: boolean, again: () => void): Dr
         <Facts
           items={[
             [g.left ? "Left" : "Removed", dayOf(g.removedAt, tz)],
-            ["Was", g.event ? `${ROLE[g.role]} of ${g.event.name}` : "Co-host of every event"],
+            ["Was", g.event ? `${ROLE[g.role]} of ${g.event.name}${g.jobs.length ? `, leading ${listAnd(g.jobs)}` : ""}` : "Co-host of every event"],
             ...contact(g.email),
           ]}
         />
@@ -1811,7 +2147,8 @@ function sentView(d: Extract<D, { k: "sent" }>, tz: string, again: () => void, c
   const { invited } = d;
   const until = dayOf(invited.expiresAt, tz);
   return {
-    title: invited.sent ? "Invitation sent" : "Invitation saved",
+    // A title that follows a failure names the failure (L41).
+    title: invited.sent ? "Invitation sent" : "Email didn't go out",
     body: (
       <div className="space-y-4">
         {invited.sent ? (
@@ -1820,7 +2157,7 @@ function sentView(d: Extract<D, { k: "sent" }>, tz: string, again: () => void, c
           </p>
         ) : (
           <p role="alert" className="rounded-lg border border-warning/50 bg-warning-soft px-4 py-3 text-sm leading-6">
-            <Diamond /> <strong className="font-semibold">Invitation saved, but the email didn&apos;t go out.</strong> Use Copy link and send it to {invited.email} yourself.
+            <Diamond /> <strong className="font-semibold">The invitation is saved, but the email didn&apos;t send.</strong> Tap Copy link and send it to {invited.email} yourself.
           </p>
         )}
         <Facts items={[["Invited as", d.what], ["Where they show", d.where], ...(invited.sent ? [] : ([["Link works until", until]] as [string, ReactNode][]))]} />
@@ -1864,8 +2201,8 @@ function onTeamWords(view: HostView, email: string, role: RoleKey, eventId: stri
 // ---------------------------------------------------------------------------------------------
 
 /** Where Invite (or Make a co-host) stands, for its foot: Send isn't ready until there's what it needs. */
-type FormFoot = { ready: boolean; pending: boolean; why: string | null; tried: boolean };
-const NOT_READY: FormFoot = { ready: false, pending: false, why: null, tried: false };
+type FormFoot = { ready: boolean; pending: boolean; why: string | null; tried: boolean; /** Something typed or chosen (L3). */ dirty: boolean };
+const NOT_READY: FormFoot = { ready: false, pending: false, why: null, tried: false, dirty: false };
 
 type RoleChoice = { key: RoleKey; label: string; line: string; closed?: boolean; oneEvent?: boolean; job?: boolean };
 const ROLES: Record<RoleKey, RoleChoice> = {
@@ -1875,12 +2212,14 @@ const ROLES: Record<RoleKey, RoleChoice> = {
   coord: { key: "coord", label: "Coordinator", line: "Leads one job on the day, like parking or the gate", oneEvent: true, job: true },
 };
 /** The roles offered, with Volunteer Lead and Coordinator closed (still focusable) when the package doesn't include them. */
-function inviteRoles(keys: RoleKey[], eventStaff: boolean, askName: string | null) {
+function inviteRoles(keys: RoleKey[], eventStaff: boolean, askName: string | null, plan = "Free") {
   const roles = keys.map((k) => ({ ...ROLES[k], closed: !eventStaff && (k === "lead" || k === "coord") }));
   const closedWhy = eventStaff ? null : askName ? (
-    `On Free, you can't add new Volunteer Leads or Coordinators. To add them, ask ${askName} about a package that includes them.`
+    `On the ${plan} package, you can't add new Volunteer Leads or Coordinators. To add them, ask ${askName} about a package that includes them.`
   ) : (
-    <>On Free, you can&apos;t add new Volunteer Leads or Coordinators. To add them, {ACCOUNT_PAGE}.</>
+    <>
+      On the {plan} package, you can&apos;t add new Volunteer Leads or Coordinators. To add them, {ACCOUNT_PAGE}.
+    </>
   );
   return { roles, closedWhy };
 }
@@ -1962,10 +2301,19 @@ function InviteForm({
   const [pending, startSend] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const errId = useId();
+  // What the drawer opened with, so closing asks only when the person typed or chose something (L3).
+  const [opened] = useState(() => ({ role, eventId, job, email }));
+  const dirty = email.trim() !== opened.email.trim() || role !== opened.role || eventId !== opened.eventId || job !== opened.job;
   const r = roles.find((x) => x.key === role);
   const onlyOne = roles.length === 1;
-  const ready = email.trim() !== "" && !!r && !r.closed;
-  const why = !ready ? (onlyOne || r ? "Add an email" : email.trim() ? "Choose a role" : "Add an email and choose a role") : null;
+  // Send is ready only with everything it needs, the event too (built check row 6).
+  const needEvent = !!r?.oneEvent && !eventId;
+  const ready = email.trim() !== "" && !!r && !r.closed && !needEvent;
+  const missingParts = [
+    email.trim() ? null : "add an email",
+    !r || r.closed ? (onlyOne ? null : "choose a role") : needEvent ? "choose an event" : null,
+  ].filter((x): x is string => !!x);
+  const why = ready || !missingParts.length ? null : `${missingParts.join(" and ").replace(/^./, (c) => c.toUpperCase())}`;
   const ev = events.find((e) => e.id === eventId);
   const gapJob = start?.gap ? jobs[eventId]?.find((j) => j.id === start.job) : undefined;
   const fixedEv = fixedEvent ?? (start?.gap ? eventId : undefined);
@@ -1973,7 +2321,7 @@ function InviteForm({
   const jobChoices = (jobs[eventId] ?? []).slice().sort((a, b) => Number(a.led) - Number(b.led));
 
   // The send button sits in the drawer's foot: tell it where things stand.
-  useEffect(() => onFoot({ ready, pending, why, tried }), [onFoot, ready, pending, why, tried]);
+  useEffect(() => onFoot({ ready, pending, why, tried, dirty }), [onFoot, ready, pending, why, tried, dirty]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -2098,7 +2446,7 @@ function InviteForm({
               </option>
               {events.map((e) => (
                 <option key={e.id} value={e.id}>
-                  {e.name} · {when(e.starts_on)}
+                  {e.name} · {whenShort(e.starts_on)}
                 </option>
               ))}
             </select>
@@ -2122,11 +2470,14 @@ function InviteForm({
         </Field>
       )}
       <p className="text-sm leading-6 text-muted">{licenseWords(max)}</p>
-      {why && (
-        <p id={`${formId}-why`} className={`text-sm ${tried ? "font-medium text-foreground" : "text-muted"}`}>
-          {why}
-        </p>
-      )}
+      {/* Announced when it changes after a try, so a screen reader hears what's missing (built check row 6). */}
+      <div aria-live={tried ? "polite" : undefined}>
+        {why && (
+          <p id={`${formId}-why`} className={`text-sm ${tried ? "font-medium text-foreground" : "text-muted"}`}>
+            {why}
+          </p>
+        )}
+      </div>
       <DrawerError error={error} />
     </form>
   );
@@ -2151,7 +2502,7 @@ function MakeCoHost({
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const why = who ? null : "Choose someone to send the invitation";
-  useEffect(() => onFoot({ ready: !!who, pending, why, tried }), [onFoot, who, pending, why, tried]);
+  useEffect(() => onFoot({ ready: !!who, pending, why, tried, dirty: !!who }), [onFoot, who, pending, why, tried]);
   const send = (e: React.FormEvent) => {
     e.preventDefault();
     setTried(true);
@@ -2291,7 +2642,7 @@ function HelperPage({ roles, helper, account, me }: { roles: MyRole[]; helper: H
                         foot={
                           <>
                             <Link href={`/dashboard/events/${r.event.id}/edit?section=team`} className={`${LINK} inline-flex min-h-11 items-center text-sm`}>
-                              Edit this event&apos;s team
+                              Open Team setup
                             </Link>
                             {leaveBtn(r)}
                           </>
@@ -2379,13 +2730,19 @@ function HelperPage({ roles, helper, account, me }: { roles: MyRole[]; helper: H
             })}
           </ul>
         </Fold>
-        {leads.length > 0 && helper.removed.length > 0 && (
+        {helper.removed.length > 0 && (
           <Gone
             removed={helper.removed}
             tz={tz}
-            info="Coordinators removed from your events, or who left them, in the last 90 days."
+            info={
+              coHosts.length
+                ? "People removed from the events you co-host, or who left them, and Coordinators of the events you lead, in the last 90 days."
+                : "Coordinators removed from your events, or who left them, in the last 90 days."
+            }
             onOpen={(id) => setD({ k: "gone", id })}
             isHere={(id) => here("gone", id)}
+            // Open, as drawn for Volunteer Leads (built check row 19).
+            open
           />
         )}
         <Privacy>
@@ -2404,7 +2761,7 @@ function HelperPage({ roles, helper, account, me }: { roles: MyRole[]; helper: H
           )}
         </Privacy>
       </div>
-      <HelperDrawer d={d} setD={setD} roles={roles} managed={managed} helper={helper} tz={tz} orgId={account?.id ?? ""} />
+      <HelperDrawer d={d} setD={setD} roles={roles} managed={managed} helper={helper} tz={tz} orgId={account?.id ?? ""} me={me} />
     </>
   );
 }
@@ -2417,6 +2774,7 @@ function HelperDrawer({
   helper,
   tz,
   orgId,
+  me,
 }: {
   d: D | null;
   setD: (d: D | null) => void;
@@ -2425,6 +2783,7 @@ function HelperDrawer({
   helper: HelperView;
   tz: string;
   orgId: string;
+  me: string;
 }) {
   const act = useRun();
   const [notify, setNotify] = useState(true);
@@ -2432,12 +2791,16 @@ function HelperDrawer({
   const [foot, setFoot] = useState<FormFoot>(NOT_READY);
   const router = useRouter();
   const ahName = helper.accountHost?.name ?? "the Account Host";
+  const discard = useDiscard(d, foot);
   const close = () => {
     act.setError(null);
+    discard.reset();
+    setFoot(NOT_READY);
     setD(null);
   };
   const go = (next: D) => {
     act.setError(null);
+    discard.reset();
     setNotify(true);
     setPick("");
     setD(next);
@@ -2480,21 +2843,35 @@ function HelperDrawer({
     if (p) {
       const name = nameOf(p.profile);
       const current = p.roles.filter((r) => !r.event.ended && events.some((e) => e.id === r.event.id));
-      if (d.k === "person")
+      const link = (e: TeamEvent) =>
+        managed.some((m) => m.event.id === e.id && m.role === "co_host")
+          ? { href: `/dashboard/events/${e.id}/edit?section=team`, label: "Open Team setup" }
+          : { href: `/dashboard/events/${e.id}/volunteering`, label: "Open volunteer setup" };
+      if (d.k === "person" && p.userId === me)
+        // Your own row on an event you co-host: your details, and Leave this event (as on the hosts' page).
+        dv = {
+          title: `${name} (you)`,
+          body: (
+            <div className="space-y-4">
+              <Facts items={contact(p.profile.email, p.profile.phone)} />
+              <OnEvents roles={current} link={link} />
+            </div>
+          ),
+          foot: d.from ? (
+            <Foot>
+              <button type="button" onClick={() => go({ k: "leave", eventId: d.from! })} className={dangerOutline}>
+                Leave this event…
+              </button>
+            </Foot>
+          ) : undefined,
+        };
+      else if (d.k === "person")
         dv = {
           title: name,
           body: (
             <div className="space-y-4">
               <Facts items={contact(p.profile.email, p.profile.phone)} />
-              <OnEvents
-                roles={current}
-                title={isLead && !coHostOne ? `On ${plural(current.length, "of your events", "of your events")}` : undefined}
-                link={(e) =>
-                  coHostOne?.event.id === e.id
-                    ? { href: `/dashboard/events/${e.id}/edit?section=team`, label: "Edit this event's team" }
-                    : { href: `/dashboard/events/${e.id}/volunteering`, label: "Open volunteer setup" }
-                }
-              />
+              <OnEvents roles={current} title={isLead && !coHostOne ? `On ${plural(current.length, "of your events", "of your events")}` : undefined} link={link} />
             </div>
           ),
           foot: (
@@ -2514,27 +2891,42 @@ function HelperDrawer({
           leadsOf: () => [],
           alsoTell: ahName,
           leavesTeam: () => false,
+          canReplace: helper.staffIncluded,
           pick,
           setPick,
           notify,
           setNotify,
           act,
           keep: () => go({ k: "person", id: p.userId, from: d.from }),
-          done: close,
-          lead: isLead && !coHostOne,
+          done: () => go({ k: "removed", email: p.profile.email, name }),
           canUndo: helper.canAddStaff,
         });
     }
+  } else if (d?.k === "removed") {
+    dv = removedView({ d, removals: helper.removed, tz, spots: null, canUndo: helper.canAddStaff, act, go, close });
   } else if (d?.k === "inv" || d?.k === "cancel") {
     const inv = invites.find((i) => i.id === d.id);
     if (inv)
       dv =
         d.k === "inv"
-          ? inviteDrawer({ inv, tz, resent: !!d.resent, canCancel: true, limited: false, blocked: false, act, onCancel: () => go({ k: "cancel", id: inv.id }), onResent: () => go({ k: "inv", id: inv.id, resent: true }) })
+          ? inviteDrawer({
+              inv,
+              tz,
+              resent: d.resent,
+              canCancel: true,
+              limited: false,
+              blocked: false,
+              act,
+              onCancel: () => go({ k: "cancel", id: inv.id }),
+              onResent: (r) => go({ k: "inv", id: inv.id, resent: { how: r.resend ?? "sent", note: r.message ?? "Sent again." } }),
+            })
           : cancelDrawer({ inv, s: null, act, keep: () => go({ k: "inv", id: inv.id }), done: close, canAgain: helper.canAddStaff });
   } else if (d?.k === "gone") {
     const g = helper.removed.find((x) => x.id === d.id);
-    if (g) dv = goneDrawer(g, tz, helper.canAddStaff, () => go({ k: "invite", start: { email: g.email, role: "coord", eventId: g.event && !g.event.ended ? g.event.id : undefined } }));
+    if (g)
+      dv = goneDrawer(g, tz, helper.canAddStaff, () =>
+        go({ k: "invite", start: { email: g.email, role: g.role === "volunteer_director" ? "lead" : "coord", eventId: g.event && !g.event.ended ? g.event.id : undefined } }),
+      );
   } else if (d?.k === "leave") {
     const r = roles.find((x) => x.event.id === d.eventId && !x.event.ended);
     if (r) {
@@ -2591,5 +2983,5 @@ function HelperDrawer({
       };
     }
   }
-  return <TeamDrawer d={dv ? d : null} view={dv} onClose={close} />;
+  return <TeamDrawer d={dv ? d : null} view={dv} onClose={() => discard.tryClose(close)} asking={discard.ask(close)} />;
 }

@@ -9,9 +9,9 @@ export const CO_HOST_INVITE =
   "As a co-host, you'll help run every event on the account: setting up and publishing events, sign-ups, volunteers, and the event day. You'll have the same access as the Account Host, except inviting or removing co-hosts, or deleting events.";
 
 /** Pointing away from co-host when someone only needs help with one event. */
-export const ONE_EVENT_HINT = "To add a co-host for one event, or a Volunteer Lead or Coordinator, use that event's team setup.";
+export const ONE_EVENT_HINT = "To add a co-host for one event, or a Volunteer Lead or Coordinator, use that event's Team setup.";
 /** The same, for a package without Volunteer Leads and Coordinators (Free): only a co-host of one event. */
-export const ONE_EVENT_HINT_NO_STAFF = "To add a co-host for one event, use that event's team setup.";
+export const ONE_EVENT_HINT_NO_STAFF = "To add a co-host for one event, use that event's Team setup.";
 
 /** What removing someone does, under every list of people who can be removed. */
 export const REMOVAL_NOTE = "Removing someone takes away their access right away. You choose whether we email them.";
@@ -49,7 +49,7 @@ export function endedLicenseWords(s: { used: number; invited: number; max: numbe
   const what = invited ? (remove === 1 ? "person or invitation" : "people or invitations") : remove === 1 ? "person" : "people";
   const fix =
     target >= 1
-      ? `To add someone, ${us} about a package with more licenses, or make room: the ${s.plan} package includes ${count(s.max, "license", "licenses")} and your team is using ${s.used}. Remove ${remove} ${what}, and you'll have 1 spot for someone new.`
+      ? `To add someone, ${us} about a package with more licenses, or make room: the ${s.plan} package includes ${count(s.max, "license", "licenses")} and your team is using ${s.used}. Remove ${remove} ${what}, and you'll have room for someone new.`
       : `To add someone, ${us} about a package with more licenses.`;
   return { lead, keep, fix, target, remove, what, text: `${lead} ${keep} ${fix}` };
 }
@@ -110,7 +110,8 @@ export function overLicensesLine(used: number, max: number | null, plan: string)
 
 /**
  * How many people or invitations to remove before one more fits: licenses in use − (included − 1). The same as the
- * database's number (team_add_reason); "Remove 5", "4 more to go", and 0 means "You have room for 1 more" (L1).
+ * database's number (team_add_reason); "Remove 5", "remove 4 more to make room for someone new", and 0 means "you have
+ * room for someone new" (L1, L38).
  */
 export const toGo = (used: number, max: number) => Math.max(0, used - (max - 1));
 
@@ -135,12 +136,21 @@ export function canAddNow(s: SpotsNow, staff: boolean, leaving = false) {
   return s.max === null || s.used - (leaving ? 1 : 0) < s.max;
 }
 
-/** The license line on a confirm that frees one: "A license opens up", or the real count still to go when over. */
+/**
+ * What a number to remove is for (L38): "remove 4 more to make room for someone new". `start`: at the start of a
+ * sentence. 0 means there's room already.
+ */
+export function roomWords(n: number, start = true) {
+  const s = n > 0 ? `remove ${n} more to make room for someone new` : "you have room for someone new";
+  return start ? s[0]!.toUpperCase() + s.slice(1) : s;
+}
+
+/** The license line on a confirm that frees one: "A license opens up", or what's still to remove when over. */
 export function freesWords(s: SpotsNow): string | null {
   if (s.max === null) return null;
   if (s.used <= s.max) return "A license opens up";
   const n = toGo(s.used - 1, s.max);
-  return `Your team will use ${s.used - 1} ${s.used - 1 === 1 ? "license" : "licenses"}. The ${s.plan} package includes ${s.max}, ${n > 0 ? `so ${n} more to go` : "so you'll have room for 1 more"}`;
+  return `Your team will use ${s.used - 1} ${s.used - 1 === 1 ? "license" : "licenses"}. The ${s.plan} package includes ${s.max}, ${n > 0 ? `so ${roomWords(n, false)}` : "so you'll have room for someone new"}`;
 }
 
 /**
@@ -149,7 +159,7 @@ export function freesWords(s: SpotsNow): string | null {
  * `strong` marks the line that can't be undone (shown in bold).
  */
 export function undoWords(s: SpotsNow, staff: boolean, leavesTeam: boolean, minutes: number): { text: string; strong: boolean } {
-  if (staff && !s.eventStaff) return { text: `You can't undo this. On the ${s.plan} package, you can't add a Volunteer Lead or Coordinator back`, strong: true };
+  if (staff && !s.eventStaff) return { text: `You can't undo this. On the ${s.plan} package, you can't add a Volunteer Lead or Coordinator back.`, strong: true };
   if (leavesTeam && !canAddNow(s, staff, true)) return { text: "You can undo this only if your team ends up under the limit", strong: false };
   return { text: `You can undo this for ${minutes} minutes, or invite them again later from Removed or left recently`, strong: false };
 }

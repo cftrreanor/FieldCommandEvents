@@ -583,6 +583,34 @@ html:has(.sticky[class*="bottom-[var(--pin-bottom"]) {
   }
 }
 
+/* My team's drawers on a phone on its side with the keyboard up (built check row 10): the title stays whole, pinned
+   and compact, instead of scrolling half away; the box being typed in scrolls under it. Other pages' drawers keep
+   the shared behavior above. */
+:root[data-room="short"] .setup-drawer[open]:has([data-team-drawer]) {
+  scroll-padding-top: 2.25rem;
+}
+:root[data-room="short"] .setup-drawer:has([data-team-drawer]) [data-drawer-head] {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: inherit;
+  padding-top: 0.125rem;
+}
+:root[data-room="short"] .setup-drawer:has([data-team-drawer]) [data-drawer-head] h2 + p,
+:root[data-room="short"] .setup-drawer:has([data-team-drawer]) [data-drawer-head] h2 {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root[data-room="short"] .setup-drawer:has([data-team-drawer]) [data-drawer-head] .py-2 {
+  padding-block: 0.125rem;
+}
+:root[data-room="short"] .setup-drawer:has([data-team-drawer]) [data-drawer-head] button {
+  min-height: 2rem;
+}
+
 /* Radio buttons drawn the same in both themes: a 2 px edge at 3:1 or more, a brand dot when picked. */
 .team-radio {
   appearance: none;

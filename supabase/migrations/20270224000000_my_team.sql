@@ -10,8 +10,18 @@
 --      at most 10 days over (the same 10 days as event access, 20270117000000_past_helpers_access.sql), and says
 --      whether the package the account is on now includes Volunteer Leads and Coordinators (a yes or no only).
 --   3. team_add_reason (redefined from 20270215000000_free_limits.sql): the over-the-limit fix in My team's words
---      ("make room: the Free package includes 2 licenses and your team is using 6. Remove 5 …"), so the page and
---      every refusal quote one sentence (L1). Nothing else changes.
+--      ("make room: the Free package includes 2 licenses and your team is using 6. Remove 5 …, and you'll have room for
+--      someone new"), so the page and every refusal quote one sentence (L1), with "license" and never "spot".
+--   4. Removing during the 10 days after an event (owner decision 18, 2026-12-08): the Account Host and co-hosts can
+--      take a Volunteer Lead or Coordinator off an event that ended up to 10 days ago (their access ends right away).
+--      After those 10 days their role is history and stays ("staff: hosts remove" and "staff: directors remove section
+--      leads", from their latest versions).
+--   5. undo_team_removals (redefined from 20270120000000_undo_and_handing_on.sql): a refusal for the team's licenses says
+--      the database's own sentence (team_add_reason), not a shorter one of its own (built check, Engineer 5).
+--   6. invitations.sending_at: a send is claimed in one statement before it goes out, so two taps at the same moment
+--      send one email (E2). Server only: nobody signed in can read or change it.
+--   7. team_removal_job_names (new): the jobs a removed Coordinator led, for "Was: Coordinator of …, leading …", for
+--      whoever can see the removal.
 --
 -- Safe to run twice. Grants are in this file.
 -- =============================================================================
@@ -135,11 +145,11 @@ begin
       -- limit; the Account Host can't be removed, so never below 1). Light check K1, owner decision 2026-12-06.
       target := tier.max_team - 1;
       removing := used - tier.max_team + 1;
-      -- My team's words (docs/design-specs/2026-12-06-my-team.md, round 3): the number explained, with the spot it
-      -- makes room for. "the Free package includes 2" said the same way everywhere (round 4).
+      -- My team's words (docs/design-specs/2026-12-06-my-team.md, round 3): the number explained, with what it makes
+      -- room for. "the Free package includes 2" said the same way everywhere (round 4).
       fix := 'To add someone, write to us about a package with more licenses'
              || case when target >= 1 then
-                  format(', or make room: the %s package includes %s and your team is using %s. Remove %s %s, and you''ll have 1 spot for someone new',
+                  format(', or make room: the %s package includes %s and your team is using %s. Remove %s %s, and you''ll have room for someone new',
                          tier.name,
                          tier.max_team || case when tier.max_team = 1 then ' license' else ' licenses' end,
                          used,
@@ -172,3 +182,143 @@ begin
 end;
 $$;
 revoke execute on function public.team_add_reason(uuid, uuid, text, boolean) from public, anon, authenticated;
+
+-- 4. Removing during the 10 days after an event (owner decision 18) ------------------------------------------------
+-- From "staff: hosts remove" in 20270128000100_event_cohosts.sql. A Volunteer Lead or Coordinator: by the event's hosts
+-- (the Account Host, co-hosts of every event, and the event's co-hosts while they have access), until 10 days after
+-- the event ends in its own time zone, the same 10 days as their access (20270117000000_past_helpers_access.sql).
+-- After that the role is history (Past events, Invite again) and stays. A co-host of one event: as before.
+drop policy if exists "staff: hosts remove" on public.event_staff;
+create policy "staff: hosts remove" on public.event_staff
+  for delete to authenticated
+  using ((role <> 'co_host' and public.is_event_admin(event_id)
+          and exists (select 1 from events e where e.id = event_id and (now() at time zone e.timezone)::date <= e.ends_on + 10))
+         or (role = 'co_host' and public.is_org_owner(public.event_org(event_id))));
+-- A Volunteer Lead taking off a Coordinator (from 20261004030000_team_invitations_and_editing.sql): the same 10 days,
+-- since the event's hosts also pass can_manage_volunteers.
+drop policy if exists "staff: directors remove section leads" on public.event_staff;
+create policy "staff: directors remove section leads" on public.event_staff
+  for delete to authenticated
+  using (role = 'section_lead' and public.can_manage_volunteers(event_id)
+         and exists (select 1 from events e where e.id = event_id and (now() at time zone e.timezone)::date <= e.ends_on + 10));
+
+-- 5. undo_team_removals (from 20270120000000_undo_and_handing_on.sql) ------------------------------------------------
+-- Only the license refusal changes: it says team_add_reason's sentence as it is.
+create or replace function public.undo_team_removals(p_ids uuid[])
+returns table (removal_id uuid, user_id uuid, full_name text, role text, event_id uuid, event_name text)
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_column
+declare
+  r team_removals;
+  n int;
+  who uuid;
+  reason text;
+  jobs uuid[];
+  senders uuid[];
+begin
+  if auth.uid() is null then
+    raise exception 'Please sign in first' using errcode = '42501';
+  end if;
+  -- Locked, so a second Undo (another tab, a double tap) finds nothing.
+  perform 1 from team_removals t where t.id = any (p_ids) for update;
+  select count(*) into n from team_removals t where t.id = any (p_ids);
+  if n = 0 or n <> (select count(distinct x) from unnest(p_ids) x) then
+    raise exception 'That can''t be undone anymore. They may be back already: refresh My team to see.' using errcode = 'P0001';
+  end if;
+
+  -- One Undo puts back one person (its emails name them).
+  if (select count(distinct t.user_id) from team_removals t where t.id = any (p_ids)) > 1 then
+    raise exception 'Undo one person at a time.' using errcode = 'P0001';
+  end if;
+
+  -- Every rule, for every removal, before anything changes (all or nothing).
+  for r in select * from team_removals t where t.id = any (p_ids) loop
+    if r.removed_by is distinct from auth.uid() or r.removed_by = r.user_id then
+      raise exception 'Only the person who removed them can undo it.' using errcode = '42501';
+    end if;
+    if r.removed_at < now() - interval '10 minutes' then
+      raise exception 'The 10 minutes to undo are up. To bring % back, use Invite again under Removed or left recently.', r.full_name
+        using errcode = 'P0001';
+    end if;
+    if not coalesce(case r.role when 'co_host' then public.is_org_owner(r.organization_id)
+                                when 'section_lead' then public.can_manage_volunteers(r.event_id)
+                                else public.is_event_admin(r.event_id) end, false) then
+      raise exception 'You can''t undo that anymore: your own role has changed.' using errcode = '42501';
+    end if;
+    if not exists (select 1 from profiles p where p.id = r.user_id) then
+      raise exception '% can''t be put back: their account was deleted.', r.full_name using errcode = 'P0001';
+    end if;
+    if exists (select 1 from invitations i
+                where i.organization_id = r.organization_id and lower(i.email::text) = lower(r.email)
+                  and i.accepted_at is null and i.expires_at > now()
+                  and ((r.role = 'co_host' and i.as_host) or (r.role <> 'co_host' and i.event_id = r.event_id and i.role::text = r.role))) then
+      raise exception '% has been invited again. Cancel that invitation to undo, or let them accept it.', r.full_name using errcode = 'P0001';
+    end if;
+  end loop;
+
+  -- The team's licenses, once per person (holding another role means no new license): the database's own sentence.
+  for who in select distinct t.user_id from team_removals t where t.id = any (p_ids) loop
+    select public.team_add_reason(t.organization_id, who, null, bool_or(t.role <> 'co_host')) into reason
+      from team_removals t where t.id = any (p_ids) and t.user_id = who group by t.organization_id;
+    if reason is not null then
+      raise exception '%', reason using errcode = 'P0001';
+    end if;
+  end loop;
+
+  -- Put them back. Adding them clears the removal (and what it noted), so the jobs and
+  -- senders are read first.
+  for r in select * from team_removals t where t.id = any (p_ids) order by (t.role = 'co_host') desc loop
+    select coalesce(array_agg(j.station_id), '{}') into jobs from team_removal_jobs j where j.removal_id = r.id;
+    select coalesce(array_agg(s.event_id), '{}') into senders from team_removal_senders s where s.removal_id = r.id;
+    if r.role = 'co_host' then
+      insert into organization_members (organization_id, user_id, role) values (r.organization_id, r.user_id, 'admin')
+      on conflict do nothing;
+      update event_email_settings s set sender_id = r.user_id where s.event_id = any (senders) and s.sender_id is null;
+    else
+      insert into event_staff (event_id, user_id, role) values (r.event_id, r.user_id, r.role::public.event_staff_role)
+      on conflict do nothing;
+    end if;
+    insert into station_leads (station_id, user_id, event_id)
+    select st.id, r.user_id, st.event_id from stations st where st.id = any (jobs)
+    on conflict do nothing;
+    removal_id := r.id;
+    user_id := r.user_id;
+    full_name := coalesce(nullif(r.full_name, ''), r.email);
+    role := r.role;
+    event_id := r.event_id;
+    event_name := (select e.name from events e where e.id = r.event_id);
+    return next;
+  end loop;
+end;
+$$;
+revoke execute on function public.undo_team_removals(uuid[]) from public, anon;
+grant execute on function public.undo_team_removals(uuid[]) to authenticated;
+
+-- 6. invitations.sending_at (E2) -------------------------------------------------------------------------------------
+-- Set by the server in one statement ("update … where sending_at is null or older than 30 seconds returning"), and the
+-- email goes out only if a row came back. Nobody signed in reads or changes it (column grants on invitations).
+alter table public.invitations add column if not exists sending_at timestamptz;
+revoke select (sending_at), update (sending_at) on public.invitations from anon, authenticated;
+grant select, insert, update, delete on public.invitations to service_role;
+
+-- 7. team_removal_job_names --------------------------------------------------------------------------------------------
+-- The jobs a removed Coordinator led (team_removal_jobs is server only), for removals the caller can see: the same
+-- people as the team_removals policies (the account's hosts, the event's hosts, and its Volunteer Leads for
+-- Coordinators). Anyone else gets nothing.
+create or replace function public.team_removal_job_names(p_ids uuid[])
+returns table (removal_id uuid, job text)
+language sql stable security definer set search_path = public
+as $$
+  select j.removal_id, st.name
+    from team_removal_jobs j
+    join team_removals r on r.id = j.removal_id
+    join stations st on st.id = j.station_id
+   where j.removal_id = any (p_ids)
+     and r.role = 'section_lead'
+     and r.event_id is not null
+     and (public.is_event_admin(r.event_id) or public.can_manage_volunteers(r.event_id))
+   order by st.sort_order, st.name;
+$$;
+revoke execute on function public.team_removal_job_names(uuid[]) from public, anon;
+grant execute on function public.team_removal_job_names(uuid[]) to authenticated;
