@@ -2,6 +2,7 @@
 // out once so the Duplicate page, the copy's note, the publish window, and the emails say them the same way. Pure,
 // so the browser can use it too.
 
+import { jobHref } from "./volunteer-links";
 import { formatDate, utcToZonedDate } from "@/lib/time";
 import { words } from "@/lib/kind-words";
 
@@ -202,7 +203,7 @@ export function newDateSpotLabel(s: NewDateSpot, kind: string | null = null) {
  * Where each "[new date]" is filled in. #new-date-[what] opens whatever the field is folded in (More options, Edit
  * shift) and puts the cursor on the marker (NewDateScroll).
  */
-export function newDateSpotHref(base: string, s: NewDateSpot) {
+export function newDateSpotHref(base: string, s: NewDateSpot, eventType?: string | null) {
   const path =
     s.step === "details"
       ? `${base}/edit`
@@ -214,8 +215,19 @@ export function newDateSpotHref(base: string, s: NewDateSpot) {
             ? `${base}/rooms`
             : s.what === "zone"
               ? `${base}/booths${s.detail ? `?zone=${encodeURIComponent(s.detail)}` : ""}`
-              : `${base}/volunteering${s.station_id ? `?station=${s.station_id}` : ""}`;
+              : null;
   const spot = s.what === "document" ? "file" : s.what;
+  // A job's or list's place and instructions: through the one helper for job links (a volunteer event's own pages).
+  if (path === null) {
+    const target = spot === "location" ? "new-date-location" : spot === "instructions" ? "new-date-instructions" : spot === "shift" ? "shift" : null;
+    const ev = { id: base.split("/").pop() ?? "", event_type: eventType ?? null };
+    // An item is on an Items to bring list; a list's own place or instructions reach its card from the job page.
+    const st = s.station_id ? { id: s.station_id, items: s.what === "item" } : null;
+    if (!st) return `${base}/volunteering#new-date-${spot}`;
+    if (s.what === "item" && eventType === "volunteer") return jobHref(ev, st, "job");
+    if (target) return jobHref(ev, st, target);
+    return `${jobHref(ev, st, "job")}#new-date-${spot}`;
+  }
   return `${path}#new-date-${spot}`;
 }
 

@@ -11,6 +11,7 @@ import { loadNotifyRecipients } from "@/lib/notify-recipients";
 import { saveMyDigestPrefs } from "../../../notify-actions";
 import { DigestCard } from "./digest-card";
 import { getEventAccess, getOrigin } from "@/lib/data";
+import { rosterPhone } from "@/lib/roster-phone";
 import { missing } from "@/lib/schema-check";
 import { isUnpublishedCopy, loadCopyCoordinators, loadNewDatePlaces } from "@/lib/duplicate-event";
 import { newDateSpotHref } from "@/lib/duplicate-words";
@@ -31,6 +32,7 @@ import { StationTabs, UnsavedChangesProvider } from "./station-steps";
 import { NewDatesElsewhere } from "@/components/new-date-note";
 import {
   eventToday,
+  jobsBadge,
   signupBadge,
   signupDayHint,
   signupLastDay,
@@ -54,6 +56,7 @@ import { sponsorsEnabled } from "@/lib/sponsors-data";
 import { JobsStep, type StepJob } from "./jobs-step";
 import { toMinutes } from "@/lib/volunteer-setup";
 import { words } from "@/lib/kind-words";
+import { jobHref, oldStationRedirect } from "@/lib/volunteer-links";
 
 export async function generateMetadata({ params }: PageProps<"/dashboard/events/[eventId]/volunteering">): Promise<Metadata> {
   const { eventId } = await params;
@@ -78,7 +81,7 @@ const HOST_LABEL = { owner: "Host", admin: "Co-host" } as const;
 /** Volunteer sign-up and one tab per station (section) with its own shift schedule. */
 export default async function VolunteeringPage({ params, searchParams }: PageProps<"/dashboard/events/[eventId]/volunteering">) {
   const { eventId } = await params;
-  const { station: tab, more } = await searchParams;
+  const { station: tab, more, job: jobParam } = await searchParams;
   const access = await getEventAccess(eventId);
   if (!access.canManage) redirect(`/dashboard/events/${eventId}`);
   const user = await requireUser();
@@ -94,9 +97,18 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
   if (!event) missing();
   // A volunteer event's Jobs and shifts (round 2, 2026-12-06): the jobs list, each job's page, and the setup drawers,
   // before and after publishing (a live event's Edit shift saves with Save and says who gets an updated invite). A
-  // job's More options (?station=) keeps today's page; items to bring have their own step.
+  // job's More options is its own page (volunteering/more); items to bring have their own step.
   if (event.event_type === "volunteer" && typeof tab !== "string" && typeof more !== "string") {
-    return <JobsStepPage eventId={eventId} event={event} />;
+    return <JobsStepPage eventId={eventId} event={event} openJob={typeof jobParam === "string" ? jobParam : null} />;
+  }
+  // An old `?station=` or `?more=` link for a volunteer event (a bookmark, an emailed link): the new pages (spec
+  // 2026-12-08, section 13, S10). Its More options goes to the job's own More options page.
+  if (event.event_type === "volunteer") {
+    const id = typeof tab === "string" ? tab : undefined;
+    const { data: st } =
+      id && /^[0-9a-f-]{36}$/i.test(id) ? await supabase.from("stations").select("id, signup_kind, checkpoint_kind").eq("id", id).eq("event_id", eventId).maybeSingle() : { data: null };
+    if (st && !st.checkpoint_kind && st.signup_kind !== "items" && typeof more === "string") redirect(jobHref(event, st, "more"));
+    redirect(oldStationRedirect(eventId, id, st && !st.checkpoint_kind ? st.signup_kind === "items" : null));
   }
   // Only packages with volunteer tracking keep the 2-year history (20270125000000_volunteer_history_addon_only.sql).
   const accountPlan = await loadAccountPlan(supabase, event.organization_id);
@@ -250,12 +262,15 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
       email: string | null;
       contact_email?: string | null;
       phone: string | null;
+      minor?: boolean;
+      contact?: { full_name: string; phone: string | null } | null;
     } | null;
   };
   const loadItemSignups = async (withContact: boolean) =>
     supabase
       .from("item_signups")
-      .select(`id, item_id, note, volunteers(full_name, email, ${withContact ? "contact_email, " : ""}phone)`)
+      // An under-18's own number is never shown (B2, E14): their adult's (whoever signed them up) is, through rosterPhone.
+      .select(`id, item_id, note, volunteers(full_name, email, ${withContact ? "contact_email, " : ""}phone, minor, contact:volunteers!contact_id(full_name, phone))`)
       .in(
         "item_id",
         currentItems.map((i) => i.id),
@@ -273,7 +288,15 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
     note: r.note,
     volunteer_name: r.volunteers?.full_name ?? "A volunteer",
     email: r.volunteers?.email ?? r.volunteers?.contact_email ?? null,
-    phone: r.volunteers?.phone ?? null,
+    ...(() => {
+      const p = rosterPhone({
+        minor: r.volunteers?.minor,
+        phone: r.volunteers?.phone ?? null,
+        adult_name: r.volunteers?.contact?.full_name ?? null,
+        adult_phone: r.volunteers?.contact?.phone ?? null,
+      });
+      return { phone: p.tel, phone_whose: p.whose };
+    })(),
   }));
   // Who's signed up, for organizers and the sign-up's own leads.
   const roster =
@@ -942,8 +965,11 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
 async function JobsStepPage({
   eventId,
   event,
+  openJob,
 }: {
   eventId: string;
+  /** ?job=: an Items to bring list's id (a "[new date]" link to its place or instructions) goes to its card. */
+  openJob: string | null;
   event: {
     organization_id: string;
     slug: string;
@@ -977,6 +1003,8 @@ async function JobsStepPage({
     loadVolunteerSetup(supabase, eventId),
   ]);
   if (error) missing();
+  const list = openJob ? (stationData ?? []).find((st) => st.id === openJob && st.signup_kind === "items") : null;
+  if (list) redirect(jobHref({ id: eventId, event_type: "volunteer" }, list, "new-date-instructions"));
   const minutes = (iso: string) => toMinutes(utcToZonedTime(iso, tz).slice(0, 5)) ?? 0;
   const dayCount = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
   type Row = {
@@ -1002,6 +1030,10 @@ async function JobsStepPage({
       instructions: string | null;
       signup_kind?: string | null;
       checkpoint_kind?: string | null;
+      location?: string | null;
+      location_checked_at?: string | null;
+      adults_only?: boolean | null;
+      min_adults?: number | null;
     }[]
   )
     // Items to bring are their own step: this list is the jobs with shifts.
@@ -1016,6 +1048,10 @@ async function JobsStepPage({
         itemCount: own.length,
         itemsNeeded: own.reduce((n, i) => n + (i.needed ?? 0), 0),
         newDates: places.filter((p) => p.station_id === st.id).reduce((n, p) => n + p.count, 0),
+        location: st.location ?? "",
+        locationChecked: Boolean(st.location_checked_at),
+        adultsOnly: Boolean(st.adults_only),
+        minAdults: st.min_adults ?? null,
         shifts: shifts
           .filter((sh) => sh.station_id === st.id)
           .map((sh) => {
@@ -1040,6 +1076,47 @@ async function JobsStepPage({
   // shift changes save with Save and tell the people signed up.
   const signedUp = shifts.reduce((n, sh) => n + sh.registered_count, 0) + items.reduce((n, i) => n + (i.claimed_count ?? 0), 0);
   const live = event.status === "published" || signedUp > 0;
+  // The check-in desk's days (volunteers/page.tsx): the day before through the event.
+  const at = new Date();
+  const today = utcToZonedDate(at.toISOString(), tz);
+  const deskOpen = event.status === "published" && today >= new Date(Date.parse(`${event.starts_on}T00:00:00Z`) - 864e5).toISOString().slice(0, 10) && today <= event.ends_on;
+  // Who's here on the desk's days, per job (C8): check-ins, and adults on the shifts going on now.
+  const { data: inData } = deskOpen
+    ? await supabase
+        .from("volunteer_assignments")
+        .select("shift_id, checked_in_at, volunteers(minor)")
+        .in(
+          "shift_id",
+          shifts.map((sh) => sh.id),
+        )
+        .not("checked_in_at", "is", null)
+    : { data: [] };
+  const checkedIn = (inData ?? []) as unknown as { shift_id: string; volunteers: { minor: boolean } | null }[];
+  const nowMs = at.getTime();
+  const hereFor = (st: { id: string; adults_only?: boolean | null; min_adults?: number | null }) => {
+    if (!deskOpen) return null;
+    const own = shifts.filter((sh) => sh.station_id === st.id);
+    const ins = checkedIn.filter((c) => own.some((sh) => sh.id === c.shift_id));
+    const need = st.adults_only ? 0 : (st.min_adults ?? 0);
+    const noAdult =
+      need > 0 &&
+      own.some(
+        (sh) =>
+          Date.parse(sh.starts_at) <= nowMs &&
+          Date.parse(sh.ends_at) > nowMs &&
+          ins.filter((c) => c.shift_id === sh.id && !c.volunteers?.minor).length < need,
+      );
+    return { count: ins.length, noAdult };
+  };
+  for (const j of jobs) j.here = hereFor({ id: j.id, adults_only: j.adultsOnly, min_adults: j.minAdults });
+  // "Email the N volunteers" about a change: only on a published event (built check), counting addresses the way the
+  // send does (job_email_reach).
+  if (event.status === "published" && jobs.length) {
+    const { data: reach, error: reachError } = await supabase.rpc("job_email_reach", { p_event: eventId });
+    if (reachError) console.error("Counting the jobs' email addresses failed", reachError);
+    const by = new Map(((reach ?? []) as { job: string; emails: number }[]).map((r) => [r.job, r.emails]));
+    for (const j of jobs) j.emails = by.get(j.id) ?? 0;
+  }
   const coordinators = Object.fromEntries(setup.jobs.filter((j) => j.leads.length).map((j) => [j.id, j.leads.map((l) => l.name).join(", ")]));
   const days = eachDate(event.starts_on, event.ends_on).map((iso) => ({
     iso,
@@ -1062,9 +1139,11 @@ async function JobsStepPage({
         days,
         hours,
         published: live,
-        badge: event.status === "published" ? signupBadge(event) : null,
+        // "Event day · Today" on the event's days, in its own time zone (mock-up 37, built check).
+        badge: jobsBadge(event, at),
         previewHref: `/e/${event.slug}/volunteer`,
         timezone: tz,
+        deskOpen,
       }}
       jobs={jobs}
       pastJobs={pastJobs}

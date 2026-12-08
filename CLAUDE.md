@@ -18,6 +18,12 @@
 - Date and time fields use `DateField` and `TimeField` (src/components/date-field.tsx, time-field.tsx), never
   `<input type="date">`, `"time"`, or `"datetime-local"`. End times pass their start as `after`.
 - Work people see moves Design → Build → Launch (see the design-review skill; owner approves each step).
+- Keep to the owner's ask (owner, 2026-12-08): write the scope in one line at the top of the spec ("More options works
+  on a phone") and measure every question and finding against it. Anything outside it becomes a GitHub issue with
+  its priority (docs/priority-rating.md: Harm, Reach, Mistakes, Blocking; Now / Next / Later) for the owner to pick
+  from, unless the owner says "now". Size the review to the change (design-review
+  skill, section 1), and a builder builds what was approved: any difference from the mock-up goes to the owner as a
+  question.
 - Designs go through the design-review skill (.claude/skills/design-review): mock-ups before
   building, screenshots before a PR goes out. Severity 3–4 findings block until the owner decides,
   and decisions are logged in docs/design-decisions/.

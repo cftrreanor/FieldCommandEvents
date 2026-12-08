@@ -116,7 +116,7 @@ export function NewDateList({
   if (!spots.length) return null;
   const item = (s: NewDateSpot, i: number) => (
     <li key={`${s.step}-${s.what}-${s.station_id ?? s.job ?? ""}-${s.detail ?? i}`} className="[overflow-wrap:anywhere]">
-      <Link href={newDateSpotHref(base, s)} className={LINK}>
+      <Link href={newDateSpotHref(base, s, kind)} className={LINK}>
         {newDateSpotLabel(s, kind)}
       </Link>
       {s.what === "item" && s.job && !/^(items|things) to bring$/i.test(s.job) ? <span className="text-muted"> · {s.job}</span> : null}
@@ -259,7 +259,7 @@ export async function CopiedNote({ facts: f, place = "event" }: { facts: CopyFac
                 <span aria-hidden className="text-warning">
                   ◆{" "}
                 </span>
-                <Link href={newDateSpotHref(base, s)} className={LINK}>
+                <Link href={newDateSpotHref(base, s, event.event_type)} className={LINK}>
                   {s.unmarked ? "Change the old dates in " : "Add the new date in "}
                   {lowerFirst(newDateSpotLabel({ ...s, unmarked: false }, event.event_type))}
                 </Link>

@@ -11,6 +11,7 @@ import { isValidTimezone, zonedToUtc } from "@/lib/time";
 import { loadCalendarEntries, sendShiftUpdates } from "@/lib/volunteer-emails";
 import { MAX_PASTED_JOBS, toClock } from "@/lib/volunteer-setup";
 import { volunteerLive } from "@/lib/volunteer-setup-data";
+import { saveJobOptions } from "@/app/dashboard/volunteer-options-actions";
 
 // Volunteer event setup, steps 1 and 2 (docs/design-specs/2026-12-06-volunteer-setup.md). Every action re-checks
 // who is signed in; the database (20270217000000_volunteer_setup_part1.sql and Row Level Security) decides the rest.
@@ -346,18 +347,13 @@ export async function reorderJobs(eventId: string, ids: string[]): Promise<{ ok:
   return { ok: true };
 }
 
-/** What a job's volunteers do, from its page's drawer. Its name is fixed with Edit beside it (renameJob, spec 2026-12-08 B2). */
-export async function saveJobDuties(eventId: string, jobId: string, duties: string): Promise<{ ok: true } | Fail> {
-  await requireUser();
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("stations")
-    .update({ instructions: duties.trim() || null })
-    .eq("id", jobId)
-    .eq("event_id", eventId)
-    .select("id");
-  if (error) return fail(error);
-  if (!data?.length) return fail("You don't have permission to do that.");
-  revalidatePath(`/dashboard/events/${eventId}`, "layout");
-  return { ok: true };
+/**
+ * What a job's volunteers do, from its page's drawer. Its name is fixed with Edit beside it (renameJob, spec 2026-12-08
+ * B2). Through save_job_options since More options (B5, S1): only the instructions are written, 2,000 characters at
+ * most, and once published the people signed up can be told (P1).
+ */
+export async function saveJobDuties(eventId: string, jobId: string, duties: string, notify = false, request?: string): Promise<{ ok: true; emailed: number } | Fail> {
+  const r = await saveJobOptions(eventId, jobId, { instructions: duties }, notify, request);
+  if (!r.ok) return fail(r.error);
+  return { ok: true, emailed: r.emailed };
 }

@@ -45,7 +45,9 @@ function VolunteerSetupSteps({ eventId, kind, facts, preview = false }: StepsPro
   const query = useSearchParams();
   // The same rule as the page: any section asked for, by ?section= or an old ?step= link.
   const settings = query.has("section") || query.has("step");
-  const here = preview ? 0 : settings ? -1 : steps.findIndex((s) => pathname === `${base}${s.path}`);
+  // A volunteer job's More options and Import volunteers are pages inside Jobs and shifts (spec 2026-12-08, section 3, 12d).
+  const inside = (path: string) => pathname === `${base}${path}` || (path === "/volunteering" && /\/volunteering\/(more|import)$/.test(pathname));
+  const here = preview ? 0 : settings ? -1 : steps.findIndex((s) => inside(s.path));
   // A duplicated draft's copied steps: "Copied: check it" until opened; opening one checks it off ("Done").
   const [openedNow, setOpenedNow] = useState<string[]>([]);
   const [all, setAll] = useState(false);

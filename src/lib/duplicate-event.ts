@@ -191,13 +191,16 @@ export async function loadCopySteps(eventId: string): Promise<{
   const supabase = await createClient();
   const { data, error } = await supabase.from("event_copy_steps").select("step, opened_at").eq("event_id", eventId);
   if (error || !data?.length) return { copied: {}, newDates: {}, newDateHrefs: {} };
-  const { data: spots } = await supabase.rpc("copy_new_date_spots", { p_event: eventId });
+  const [{ data: spots }, { data: ev }] = await Promise.all([
+    supabase.rpc("copy_new_date_spots", { p_event: eventId }),
+    supabase.from("events").select("event_type").eq("id", eventId).maybeSingle(),
+  ]);
   const newDates: Partial<Record<string, number>> = {};
   // Each step's link lands on its first marker (the right job, its field open, the cursor on "[new date]").
   const newDateHrefs: Partial<Record<string, string>> = {};
   for (const s of (spots ?? []) as NewDateSpot[]) {
     newDates[s.step] = (newDates[s.step] ?? 0) + s.count;
-    newDateHrefs[s.step] ??= newDateSpotHref(`/dashboard/events/${eventId}`, s);
+    newDateHrefs[s.step] ??= newDateSpotHref(`/dashboard/events/${eventId}`, s, ev?.event_type);
   }
   return { copied: Object.fromEntries(data.map((s) => [s.step, s.opened_at ? "opened" : "copied"])), newDates, newDateHrefs };
 }

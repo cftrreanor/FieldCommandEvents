@@ -81,12 +81,27 @@ export const signupDay = (d: string) => formatDate(d, { year: undefined });
 export const signupDayShort = (d: string) => formatDate(d, { weekday: undefined, year: undefined });
 
 /** The badge every organizer screen shows for volunteer sign-up. */
-export function signupBadge(e: SignupWindow): { tone: "live" | "neutral"; text: string } {
-  const s = signupState(e);
+export function signupBadge(e: SignupWindow, now: Date = new Date()): { tone: "live" | "neutral"; text: string } {
+  const s = signupState(e, now);
   if (s === "draft") return { tone: "neutral", text: "Event not published" };
   if (s === "open") return { tone: "live", text: "Sign-up open" };
   if (s === "later") return { tone: "neutral", text: `Sign-up opens ${signupWhen(e, { short: true })}` };
   return { tone: "neutral", text: "Sign-up closed" };
+}
+
+/**
+ * The Jobs and shifts header's badge (mock-up 37, built check): "Event day" with "Today" beside it on any of a
+ * published event's days, in the event's own time zone; otherwise the sign-up badge, with no line (the page says how
+ * it's filling).
+ */
+export function jobsBadge(
+  e: SignupWindow & { starts_on: string; ends_on: string },
+  now: Date = new Date(),
+): { tone: "live" | "neutral"; text: string; line?: string } | null {
+  if (e.status !== "published") return null;
+  const today = utcToZonedDate(now.toISOString(), e.timezone);
+  if (today >= e.starts_on && today <= e.ends_on) return { tone: "live", text: "Event day", line: "Today" };
+  return signupBadge(e, now);
 }
 
 /** "7:00 PM Central Time", or "12:00 AM Central Time" with no time: when sign-up opens on its day, in the event's zone. */

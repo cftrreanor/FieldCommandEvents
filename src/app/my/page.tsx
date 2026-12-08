@@ -12,6 +12,7 @@ import { Card } from "@/components/ui";
 import { getUser } from "@/lib/auth";
 import { getOrigin } from "@/lib/data";
 import { googleCalendarUrl } from "@/lib/ics";
+import { yourLeadLabel } from "@/lib/kind-words";
 import { formatPhone } from "@/lib/phone";
 import { isSchemaError } from "@/lib/schema-check";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
@@ -156,6 +157,16 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
       if (e.event_type === "volunteer" && (!e.uses_shifts || e.shifts_signup_closed)) shiftsShut.add(e.id);
   }
   const switchable = switchableAll.filter((r) => !shiftsShut.has(r.event_id));
+  // "Coordinator:" on a volunteer event's shift, "Your lead:" on every other kind (owner BC3, kind-words.ts).
+  const kinds = new Map<string, string>();
+  if (upcoming.length) {
+    const { data: evs, error: kindsError } = await createAdminClient()
+      .from("events")
+      .select("id, event_type")
+      .in("id", [...new Set(upcoming.map((r) => r.event_id))]);
+    if (kindsError) console.error("Reading the events' kinds failed", kindsError);
+    for (const e of (evs ?? []) as { id: string; event_type: string }[]) kinds.set(e.id, e.event_type);
+  }
   const switchTo = new Map<string, { id: string; label: string }[]>();
   if (switchable.length) {
     const admin = createAdminClient();
@@ -311,9 +322,13 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
                         <li key={r.signup_id} className="flex items-center justify-between gap-3 px-4 py-3">
                           <div className="min-w-0">
                             <p className="font-medium">{r.item_name}</p>
-                            <p className="text-sm text-muted">
-                              {[r.station_name, r.note, r.station_location && `Drop off: ${r.station_location}`].filter(Boolean).join(" · ")}
-                            </p>
+                            <p className="text-sm text-muted">{[r.station_name, r.note].filter(Boolean).join(" · ")}</p>
+                            {/* One block in one order, as the sign-up page and the email (12e, C10). */}
+                            {r.station_location && (
+                              <p className="mt-1 text-sm">
+                                <span className="font-medium">Drop-off:</span> {r.station_location}
+                              </p>
+                            )}
                             {r.instructions && <p className="mt-1 text-sm leading-6 text-muted">{r.instructions}</p>}
                           </div>
                           <CancelItemButton action={cancelMyItem.bind(null, r.signup_id)} label={r.item_name} />
@@ -329,7 +344,7 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
                   <ul className="mt-2 space-y-3">
                     {shifts.map((r) => (
                       <li key={r.assignment_id}>
-                        <ShiftCard row={r} origin={origin} switchTo={switchTo.get(r.assignment_id)} openSwitch={go === "change"} />
+                        <ShiftCard row={r} kind={kinds.get(r.event_id)} origin={origin} switchTo={switchTo.get(r.assignment_id)} openSwitch={go === "change"} />
                       </li>
                     ))}
                   </ul>
@@ -365,11 +380,14 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
 
 function ShiftCard({
   row: r,
+  kind,
   origin,
   switchTo,
   openSwitch,
 }: {
   row: AgendaRow;
+  /** The event's kind, for "Coordinator:" or "Your lead:". */
+  kind?: string;
   origin: string;
   /** Shifts they could switch to instead. */
   switchTo?: { id: string; label: string }[];
@@ -392,8 +410,13 @@ function ShiftCard({
       <p className="mt-0.5 font-medium">
         {r.station_name} · {r.shift_title}
       </p>
-      {r.station_location && (
+      {(r.venue_name || r.venue_address) && (
         <p className="mt-2 text-sm">
+          <span className="font-medium">Where:</span> {[r.venue_name, r.venue_address].filter(Boolean).join(", ")}
+        </p>
+      )}
+      {r.station_location && (
+        <p className="mt-1 text-sm">
           <span className="font-medium">Report to:</span> {r.station_location}
         </p>
       )}
@@ -405,7 +428,7 @@ function ShiftCard({
       {r.lead_name && (
         <div className="mt-3 rounded-lg bg-background px-3 py-2 text-sm">
           <p>
-            <span className="font-medium">Your lead:</span> {r.lead_name}
+            <span className="font-medium">{yourLeadLabel(kind)}</span> {r.lead_name}
           </p>
           <p className="mt-0.5 flex flex-wrap gap-x-4">
             {r.lead_phone && (

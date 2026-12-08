@@ -1,5 +1,6 @@
 "use server";
 
+import { jobHref } from "@/lib/volunteer-links";
 import { revalidatePath } from "next/cache";
 import { eventTypeLabel, hasConferences, isEventType } from "@/lib/event-types";
 import { redirect } from "next/navigation";
@@ -540,7 +541,7 @@ export async function createStation(eventId: string, _prev: ActionState, formDat
       // Items to bring (a potluck's desserts) instead of time slots. Only plain sign-ups can be.
       ...(formData.get("signupKind") === "items" && !kind ? { signup_kind: "items" } : {}),
     })
-    .select("id")
+    .select("id, signup_kind")
     .single();
   if (error) return { error: friendlyDbError(error) };
   for (const userId of leadIds.data) {
@@ -548,12 +549,13 @@ export async function createStation(eventId: string, _prev: ActionState, formDat
     if (addError) return { error: friendlyDbError(addError) };
   }
 
+  const { data: ev } = formData.get("openTab") ? await supabase.from("events").select("event_type").eq("id", eventId).maybeSingle() : { data: null };
   revalidatePath(`/dashboard/events/${eventId}`, "layout");
   return {
     ok: true,
     message: `Added “${v.name}”.`,
     // Volunteer Setup's "+ Add sign-up" tab: straight on to the new sign-up's own tab, without jumping to the top.
-    ...(formData.get("openTab") ? { goTo: `/dashboard/events/${eventId}/volunteering?station=${data.id}` } : {}),
+    ...(formData.get("openTab") ? { goTo: jobHref({ id: eventId, event_type: ev?.event_type }, data, "job") } : {}),
   };
 }
 

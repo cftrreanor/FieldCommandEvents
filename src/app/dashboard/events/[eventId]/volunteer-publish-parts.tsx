@@ -10,13 +10,26 @@ const FILLED = "inline-flex min-h-11 items-center justify-center rounded-md bg-b
 const OUTLINE = "inline-flex min-h-11 items-center justify-center rounded-md border-[1.5px] border-field-border bg-surface px-4 text-sm font-semibold hover:border-brand";
 
 /** One line, with the rest behind an ⓘ that opens in place (aria-expanded). */
-export function Info({ name, line, children, className = "" }: { name: string; line: ReactNode; children: ReactNode; className?: string }) {
+export function Info({
+  name,
+  line,
+  children,
+  className = "",
+  lineClassName = "text-sm",
+}: {
+  name: string;
+  line: ReactNode;
+  children: ReactNode;
+  className?: string;
+  /** The line's size and color (default: 14 px). */
+  lineClassName?: string;
+}) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
     <div className={className}>
       {/* The ⓘ sits at the end of its sentence, on the same line (built check), never alone at the edge. */}
-      <p className="text-sm">
+      <p className={lineClassName}>
         {line}
         <button
           type="button"

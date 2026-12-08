@@ -20,7 +20,16 @@ export async function volunteerLive(supabase: Supabase, eventId: string): Promis
 
 
 export type SetupThing = { id: string; name: string; needed: number; claimed: number; note: string | null };
-export type SetupList = { id: string; name: string; instructions: string | null; things: SetupThing[] };
+export type SetupList = {
+  id: string;
+  name: string;
+  instructions: string | null;
+  things: SetupThing[];
+  /** Its details (spec 2026-12-08, 12a): where to drop off, Adults only, any Coordinator from before (N2: Remove only). */
+  location?: string | null;
+  adultsOnly?: boolean;
+  leads?: SetupLead[];
+};
 export type SetupLead = { name: string; userId: string | null; invitationId: string | null; email: string | null; state: "on" | "invited" | "held" };
 export type SetupJob = { id: string; name: string; shifts: number; spots: number; filled: number; leads: SetupLead[] };
 
@@ -31,7 +40,7 @@ export type SetupJob = { id: string; name: string; shifts: number; spots: number
  */
 export async function loadVolunteerSetup(supabase: Supabase, eventId: string): Promise<{ jobs: SetupJob[]; lists: SetupList[] }> {
   const [{ data: stations }, { data: shifts }, { data: items }, { data: leads }, { data: invites, error: inviteError }] = await Promise.all([
-    supabase.from("stations").select("id, name, instructions, signup_kind, sort_order, created_at").eq("event_id", eventId).order("sort_order").order("created_at"),
+    supabase.from("stations").select("*").eq("event_id", eventId).order("sort_order").order("created_at"),
     supabase.from("shifts").select("station_id, max_capacity, registered_count").eq("event_id", eventId),
     supabase.from("station_items").select("id, station_id, name, needed, claimed_count, host_note, sort_order, created_at").eq("event_id", eventId).order("sort_order").order("created_at"),
     supabase.from("station_leads").select("station_id, user_id, profiles(full_name, email)").eq("event_id", eventId),
@@ -84,6 +93,9 @@ export async function loadVolunteerSetup(supabase: Supabase, eventId: string): P
       id: s.id as string,
       name: s.name as string,
       instructions: (s.instructions as string | null) ?? null,
+      location: (s.location as string | null) ?? null,
+      adultsOnly: Boolean(s.adults_only),
+      leads: leadsFor(s.id as string),
       things: (items ?? [])
         .filter((i) => i.station_id === s.id)
         .map((i) => ({ id: i.id as string, name: i.name as string, needed: i.needed as number, claimed: i.claimed_count as number, note: (i.host_note as string | null) ?? null })),

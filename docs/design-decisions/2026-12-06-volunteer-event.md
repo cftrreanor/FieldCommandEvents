@@ -183,3 +183,141 @@ docs/design-reviews/2026-12-08-volunteer-fixes-built/.
 | VB24 | A second Back while "Save the new name?" shows keeps the question up and is otherwise ignored | The person is already being asked; going back twice would skip a page | Yes (owner, 2026-12-08) |
 | VB25 | When "Save the new name?" appears with its box scrolled away, the page centers the question; the box's label can sit above the top edge | The question and its three choices are what needs answering | Yes (owner, 2026-12-08) |
 
+
+### A job's More options, phone first (owner, 2026-12-08)
+
+The owner reported that a volunteer job's "More options" opened the old job page, not built for phones. Mock-ups round 1:
+docs/design-reviews/2026-12-08-more-options-mockups/, spec docs/design-specs/2026-12-08-volunteer-more-options.md.
+
+| # | Question | Decision | Owner |
+|---|----------|----------|-------|
+| MO1 | Where instructions for volunteers are typed | Job page only: one box, "What they do", several lines, help "What to do, wear, and bring". Not on More options | Yes (owner, 2026-12-08) |
+| MO2 | Where volunteers see "Where volunteers report" | Everywhere, one rule: the sign-up page, the confirmation email, and My sign-ups | Yes (owner, 2026-12-08) |
+| MO3 | What only the old page has for volunteer events (Items to bring lists' settings, a job's Who's signed up, the daily summary setting, Import volunteers) | Move them all now, in this piece of work, so a volunteer event no longer needs the old page | Yes (owner, 2026-12-08) |
+| MO4 | Saving on More options | As drawn: saves as you go before publishing; once published, "Save changes" appears after a change (as Edit shift). The bar's button says "Back to Face painting", not "Next up" (a logged departure from the setup pattern) | Yes (owner, 2026-12-08) |
+
+Round 2 questions (mock-ups 24–48):
+
+| # | Question | Decision | Owner |
+|---|----------|----------|-------|
+| N1 | "What they do" on the sign-up page for shift jobs (today only items lists show it) | Show it for shift jobs too | Yes (owner, 2026-12-08) |
+| N2 | Coordinators for Items to bring lists (only the old page offered them) | Stop offering them; any existing ones show with Remove | Yes (owner, 2026-12-08) |
+| N3 | Home of your own daily summary switch | "Emails to you" on the event's main page, for every organizer of the event; hosts still choose who gets it in Event settings | Yes (owner, 2026-12-08, after asking what it meant) |
+| N4 | Where Import volunteers is reached | From Jobs and shifts | Yes (owner, 2026-12-08) |
+| N5 | Adults only and adults needed on Items to bring lists | Drop them for lists. They never applied to items (teens 13–17 can sign up to bring; an adult signs up anyone under 13), so nothing changes for families | Yes (owner, 2026-12-08, after asking how a minor signing up would work) |
+| N6 | Who's signed up, long shifts | 8 people per shift, then "Show all" | Yes (owner, 2026-12-08) |
+
+Mock-up panel (docs/design-reviews/2026-12-08-more-options-mockups.md):
+
+| # | Question | Decision | Owner |
+|---|----------|----------|-------|
+| N5 (changed) | Adults only on Items to bring lists, after the correction that the sign-up page does enforce it (S8) | Keep it, working properly: "Adults only (18+)" in the list's Details drawer, shown on the list on the sign-up page, and enforced by the database too. Replaces N5 above, which was answered on Claude's wrong explanation. Adults needed per shift stays dropped for lists | Yes (owner, 2026-12-08) |
+| P1 | Telling volunteers about a change after they signed up (S2): place, drop-off spot, or instructions | Offer "Email the 6 volunteers about this change", checked by default; unchecked saves without emailing. Name fixes still never email (VF1) | Yes (owner, 2026-12-08) |
+| P2 | Phone numbers for someone under 18 on Who's signed up (S9) | Show the adult who signed them up ("Call Grace Lin"), never the teen's own number. Who sees numbers and when stays as today (Hosts and Volunteer Leads any day, Coordinators on event day), and the help line says so | Yes (owner, 2026-12-08) |
+| P3 | Old "report to" places from before the redesign (S7) | An organizer checks first: an old place shows to volunteers only once saved on the new More options page; until then More options shows it with "Check this place". Count them during the build | Yes (owner, 2026-12-08) |
+| P4 | Event day on Who's signed up (S6) | Who's signed up first on event day, with a Check in button on each row now (not left to the event-day piece) | Yes (owner, 2026-12-08) |
+| P5 | Undo an import (S5) | Later (roadmap); this piece checks age rules, lists skipped rows with a download, sends no emails before publishing, and reaches import after publishing | Yes (owner, 2026-12-08) |
+| P6 | Everything else the panel raised (S1, S3, S4, S5's rest, S10, S11, and the severity 2 and below) | Fix as the panel suggested, redraw, then a quick check by the consultant. UI's −/+ steppers not taken (NumberInput rule) | Yes (owner, 2026-12-08) |
+
+Round 3 questions (mock-ups 49–61, commit d6a4d1d4):
+
+| # | Question | Decision | Owner |
+|---|----------|----------|-------|
+| N7 | A teen 13–17 who signs up alone leaves no adult's number | Yes, as its own small piece after this one: ask for a parent or guardian's name and cell phone when someone under 18 signs up alone, deleted with their details 10 days after the event, with a privacy-wording check. Until then the row reads "Signed up on their own · no adult's number" | Yes (owner, 2026-12-08) |
+| N8 | Telling a teen whose spot is released after Adults only | Always email them, no checkbox | Yes (owner, 2026-12-08) |
+
+Correction: Claude told the owner a teen's details are deleted 30 days after the event; it's 10 days (PHONE_DAYS).
+
+Round 3 light check (docs/design-reviews/2026-12-08-more-options-mockups.md, C1–C10):
+
+| # | Question | Decision | Owner |
+|---|----------|----------|-------|
+| C1 | Imported under-18 rows and phone numbers | Two optional import columns, "Parent or guardian name" and "Parent or guardian phone"; a teen's own number is never kept; with no adult's number the row says "Added from a spreadsheet · no adult's number" | Yes (owner, 2026-12-08) |
+| C2 | Release spot | Ask first: "Release Ava L.'s spot? We'll email Grace Lin that Ava isn't on this shift anymore" (Release spot / Keep Ava), then "Spot released · Grace Lin was emailed" | Yes (owner, 2026-12-08) |
+| C3–C10 | The smaller items | Fixed during the build as the consultant suggested (Coordinators see only the controls they can use), checked at the built-page check; no redraw | Yes (owner, 2026-12-08) |
+
+## Builder choices, More options (2026-12-08)
+Built from docs/design-specs/2026-12-08-volunteer-more-options.md with the light check C1–C10. Screenshots:
+docs/design-reviews/2026-12-08-more-options-built/ (real components with made-up people; no database in this checkout).
+
+| # | Choice | Why | Owner |
+|---|--------|-----|-------|
+| MB1 | On a draft, a place saved before this update shows "Use this place" beside "Check this place" (a live event saves it with Save changes) | A draft saves as you type, so there's no Save changes to confirm it with | Keep as built (owner, 2026-12-08) |
+| MB2 | A copied event's jobs don't carry over "checked" for their place: the copy asks to check it again | A copy's place may be for a different day or building | Changed by owner (BC2) |
+| MB3 | People the organizer adds (desk walk-ups, imports) are now held to Adults needed per shift too, not only people signing up themselves | One rule wherever someone lands on a shift | Keep as built (owner, 2026-12-08) |
+| MB4 | Coordinators keep their own view of a job on the event page; the new job page with Who's signed up is for Hosts and Volunteer Leads (C9) | Coordinators see only the controls they can use | Keep as built (owner, 2026-12-08) |
+| MB5 | Release spot is offered on shift jobs only; on a list made Adults only, under-18s already bringing something keep their items (the drawer says so) | An item has no spot to free up for an adult | Keep as built (owner, 2026-12-08) |
+| MB6 | Who's signed up says "Signed up before Adults needed per shift" for a teen kept on a shift whose adult spots are now short | The same words the organizer set (L42) | Keep as built (owner, 2026-12-08) |
+| MB7 | The published Items to bring header is left as it was ("← event name", badge line) | Not in the spec; no change asked | Keep as built (owner, 2026-12-08) |
+| MB8 | Import volunteers has its own pinned bar: "N sign-ups ready" with "Import N sign-ups", "Pick a column for Under 18" while one's missing, and "Back to Jobs and shifts" after | One filled button, in the bar, as every setup page (L13, L18) | Keep as built (owner, 2026-12-08) |
+| MB9 | The volunteers table still lets the event's managers read the phone column directly; the phone rule is enforced in the roster function the new page reads | Narrowing the table read would break older pages that still use it; planned with the event-day piece | Keep as built (owner, 2026-12-08) |
+| MB10 | When the Under 18 column is missing, its words sit under the picker ("Pick the column that says who's under 18, or No one in this file is under 18") and leave the general "Pick a column for…" line | Says the fix where it's made (built check) | Keep as built (owner, 2026-12-08) |
+| MB11 | The confirmation email's shift block lists when, Where, Report to, what they do, and Coordinator on separate lines, for every kind of event; the calendar invite says "Coordinator:" (was "Lead:") and My sign-ups "Coordinator:" (was "Your lead:") | One block in one order (12e); one name for the role (L5) | Kept, "Coordinator:" for volunteer events only (owner, BC3) |
+
+## Built-page check decisions (2026-12-08)
+
+Findings: `docs/design-reviews/2026-12-08-more-options-mockups.md`, "Built-page check".
+
+| # | Question | Owner's answer |
+|---|----------|----------------|
+| BC1 | Import: does every row need an email? (B4) | Optional, as approved: rows without an email are added without a confirmation, and the result says how many had none |
+| BC2 | A copied event's "Report to" places (MB2) | Show them as copied, except a place with "[new date]", which still asks to be checked |
+| BC3 | Builder choices MB1, MB3–MB11 | Keep as built; "Coordinator:" for volunteer events only, so band contests keep "Lead"; the direct read of the volunteers table's phone column (MB9) closes with the event-day piece |
+| BC4 | Fix the rest (B1–B3 and the severity 2s and below), then re-check? | "Show me first", then (BC5) |
+| BC5 | One pass, or split the import cleanup out? | Split it: "there are way too many human errors for us to fix". The import cleanup (BC1 email optional, B3 parent and teen as two people, sideways tables, the "Add a shift first" dead end, retaken result shots, import wording and layout) becomes its own piece. Until then, the import page skips a row whose email is already used by another row or by someone already signed up, and says why, so no parent and teen are mixed up. Everything else is fixed now, then re-checked |
+| BC6 | Re-check the fixes with the panel? | Owner overrides the panel for this round: no re-check ("I just wanted to add the more options section to mobile"). The fixes go to the owner with screenshots, after the automatic checks (security tests included) pass |
+| BC7 | Ended shifts collapse; Find someone link (owner, 2026-12-08) | On the check-in desk and Who's signed up, a shift that's over folds to one line ("9:00 – 10:00 AM · Ended · 4 of 4 checked in", a button that opens it; search still finds its people). On event day, Who's signed up links "Find someone by name or phone" to the desk with its search box focused, for people who can use the desk |
+
+## Builder choices in the built-check fixes (2026-12-08)
+
+Screenshots: `docs/design-reviews/2026-12-08-more-options-built/` (62–67 and `phone-rows-*` are new states with no mock-up).
+
+| # | Choice | Why | Owner |
+|---|--------|-----|-------|
+| MF1 | Published Items to bring keeps Add an item, past-event chips, Need ideas, each item's Edit, the −/+ count ("How many needed", on its own line under "3 of 4"), and Add note; mock-up 33 shows only the rows | Organizers still add and change items after publishing; the −/+ count beside the number is allowed by the mobile standards (coordinator's correction) | To confirm |
+| MF2 | The published Items to bring header still says "← event name" and the page's own line, not mock-up 33's badge and "Bake sale: 7 of 9 signed up" (the card has "3 items · 7 of 9 signed up") | MB7 kept the header as it was | To confirm |
+| MF3 | Release spot when only the teen gets the email: "We'll email Ava that they aren't on this shift anymore" | We don't know anyone's pronouns | To confirm |
+| MF4 | Release spot with no address on file: "No email on file for Ava, so no one will be emailed. Tell them yourself" | Says what the organizer has to do instead | To confirm |
+| MF5 | The import stopgap skips only a different person on the same email (the first one in the file is kept); the same name on several rows is one person on several shifts | Skipping every repeat would stop anyone importing someone on two shifts | To confirm |
+| MF6 | The database's list message uses double quotes: "Bake sale" is for adults (18+) only… | Every other database message quotes names with double quotes | To confirm |
+| MF7 | "Saved · Emailing 9 volunteers about the change" wraps to three lines in the pinned bar at 390 px (62) | The full sentence is the point; shortening it hides who was emailed | To confirm |
+| MF8 | The confirmation email's calendar-copy line reads "Add to another calendar (it won't change if the shift does):" | Plain words for "no updates" | To confirm |
+| MF9 | A Coordinator's panel shows "Booked by Grace Lin" and "Grace Lin, parent or guardian: (555) 201-0457", so the adult's name appears twice, and the "Guardian confirmed" tag is cut short at 390 px | The phone label says whose number it is wherever it shows; the tag and "Booked by" line are from before this work | To confirm |
+| MF10 | The built More options shots still have no step bar (16): the screenshot setup can't load it. It shows on the real page | Screenshot setup limit, not the page | To confirm |
+
+## Check-in desk on a phone (2026-12-08)
+
+Scope (owner): the check-in desk works on a phone. Spec: docs/design-specs/2026-12-08-checkin-desk.md. Light check:
+docs/design-reviews/2026-12-08-checkin-desk-mockups.md.
+
+| # | Question | Owner's answer |
+|---|----------|----------------|
+| CD1 | Redesign the desk in the More options PR, or add it to issue 394? | Redesign it now (Option 2) |
+| CD2 | Fold the light check's D1–D6 into the build? | Yes, all six: "Not here yet" above the jobs list on phones, a one-line intro, rows say who's late, a 44 px "← All jobs" and phone Back to all jobs, steady search rows, "Clear search", and the screen-reader notes |
+| CD3 | One job only: open straight on its shifts? | As drawn (designer and consultant agreed; owner didn't object) |
+| CD4 | Breadcrumbs | ← All jobs replaces the event link at the top when a job is open; removed from the pinned bar (owner, 2026-12-08). On phones and tablets the top link reads "← All jobs" (screen-reader name "Back to all jobs") while a job is open; otherwise, and always at 1440, it's "← Maple Street Fall Festival", written like the job page, More options, and Items to bring. The phone's Back still returns to all jobs, with focus on the job's row |
+| CD5 | A job row's lead once its shifts have started and no one is late (replaces CB3) | "Everyone checked in so far · next shift 2:00 PM" (event's time zone) while a later shift hasn't begun; "Everyone has checked in" when every shift is over or complete and everyone came; "Shifts are over, 4 of 5 checked in" when every shift is over and some never came (the job's totals, no ⚠). "⚠ N not here yet" and "Starts 3:00 PM" stay. A lead that says who checked in drops the "4 of 5 here" after it (owner, 2026-12-08; the first lead reworded from "Everyone has checked in · next shift" the same day) |
+
+## Builder choices, check-in desk (2026-12-08)
+
+Screenshots: `docs/design-reviews/2026-12-08-checkin-desk-built/` (`mock-vs-built-02` to `-08`; 09–12 are states with no
+mock-up: the Needs work filter on, the intro ⓘ open, before event day, a job scrolled under the pinned bar). Differences
+that come from D1–D6 and CD1–CD3 (Not here yet above the jobs, the one-line intro, the row leads, "← All jobs",
+"All jobs" at 1440, the search rows, Clear search) aren't repeated here.
+
+| # | Choice | Why | Owner |
+|---|--------|-----|-------|
+| CB1 | A job row keeps "5 of 7 here" between its lead and its open spots ("⚠ 1 not here yet · 4 of 5 here · 1 open spot"), and the job's heading shows the same line | The approved rows and heading had "5 of 7 here"; D1 adds the lead in front of it (L1: row and heading say the same) | To confirm |
+| CB2 | "Needs work" means someone on a started shift isn't here yet, or a shift happening now has an open spot (the Not here yet and Need help now rules). It's two buttons, "All · 6" and "Needs work · 3", above the list on phones and at 1440; at 1440 the open job stays in the list while filtered out | Open spots on later shifts don't need anyone at the desk right now; with them, every sample job "needs work" and the filter does nothing | To confirm |
+| CB3 | ~~A job whose shifts are all over says "Shifts ended"; a job whose started shifts are all here and that has a later shift says "Everyone's here"~~ | Replaced by CD5 | Replaced |
+| CB4 | Before event day every job's lead is "Starts 9:00 AM" (its first shift; "Starts Sat, Oct 17 · 9:00 AM" on a multi-day event) | Same rule as D1: no shift has started | To confirm |
+| CB5 | Search rows' "Starts 11:00 AM" shows on event day only; before then the row shows the time alone | Before the day every shift "starts", and the line would repeat the time | To confirm |
+| CB6 | Search rows on phones put Check in (or ✓ Here with Undo) first, at the left edge, with Release spot after it; on wider screens the main one sits at the right edge. Shift cards and Not here yet keep Release spot first, as drawn | D4: the main action in the same place on every row, whether or not Release spot shows | To confirm |
+| CB7 | The search box's label is for screen readers only ("Find a volunteer by name, phone, or email"); the visible words stay the placeholder | A visible label adds a line to the pinned bar on every screen (L21, L40) | To confirm |
+| CB8 | The ✕ in the search box shows whenever something is typed, not only with no match, and the browser's own ✕ is hidden | One way to clear, always in the same place | To confirm |
+| CB9 | On a computer, choosing one job after another doesn't add a Back step for each: Back goes to All jobs. Tapping "All jobs" at 1440 leaves focus on that row; on phones going back (Back, or the top "← All jobs" since CD4) puts focus on the job's row | Back goes back one view, not through every job looked at (L24) | To confirm |
+| CB10 | A page that's refreshed while a job is open stays on that job and doesn't move focus; arriving from "Find someone by name or phone" puts the pinned bar at the top with the box focused, Not here yet under it (07) | Focus moves only when someone moves; 07's layout as drawn, with D2's order | To confirm |
+| CB11 | Not here yet rows still cut a long job name and time to one line; Need help now rows too | Out of scope item O1 | To confirm |
+| CB13 | With CD4, opening a job on a phone or tablet scrolls to the top of the page, so "← All jobs" is in view with the job's heading under the pinned bar (focus on the heading); at 1440 the page only scrolls up if it was past the desk. Scrolled down a long job, the pinned bar no longer has a way back; the top link and the phone's Back do (12) | The breadcrumb is the way back now; landing with it out of sight would hide it | To confirm |
+| CB14 | Two cases CD5 doesn't name: someone never came to a shift that's over while a later shift is still to come reads "Next shift 2:00 PM" (not "Everyone checked in so far"); and a no-show on an ended shift beside a full current shift shows no lead, just "4 of 5 here · 1 open spot" | Saying everyone checked in would be untrue in both | To confirm |
+| CB12 | Mock-up 04 had all six jobs on the first screen; built, Not here yet comes first (D2), so the jobs list starts about 1,030 px down at 390 (04, 02) | The owner's CD2 | To confirm |
