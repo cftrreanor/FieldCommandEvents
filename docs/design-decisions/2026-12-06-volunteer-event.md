@@ -266,3 +266,20 @@ Findings: `docs/design-reviews/2026-12-08-more-options-mockups.md`, "Built-page 
 | BC4 | Fix the rest (B1–B3 and the severity 2s and below), then re-check? | "Show me first", then (BC5) |
 | BC5 | One pass, or split the import cleanup out? | Split it: "there are way too many human errors for us to fix". The import cleanup (BC1 email optional, B3 parent and teen as two people, sideways tables, the "Add a shift first" dead end, retaken result shots, import wording and layout) becomes its own piece. Until then, the import page skips a row whose email is already used by another row or by someone already signed up, and says why, so no parent and teen are mixed up. Everything else is fixed now, then re-checked |
 | BC6 | Re-check the fixes with the panel? | Owner overrides the panel for this round: no re-check ("I just wanted to add the more options section to mobile"). The fixes go to the owner with screenshots, after the automatic checks (security tests included) pass |
+
+## Builder choices in the built-check fixes (2026-12-08)
+
+Screenshots: `docs/design-reviews/2026-12-08-more-options-built/` (62–67 and `phone-rows-*` are new states with no mock-up).
+
+| # | Choice | Why | Owner |
+|---|--------|-----|-------|
+| MF1 | Published Items to bring keeps Add an item, past-event chips, Need ideas, each item's Edit, the −/+ count ("How many needed", on its own line under "3 of 4"), and Add note; mock-up 33 shows only the rows | Organizers still add and change items after publishing; the −/+ count beside the number is allowed by the mobile standards (coordinator's correction) | To confirm |
+| MF2 | The published Items to bring header still says "← event name" and the page's own line, not mock-up 33's badge and "Bake sale: 7 of 9 signed up" (the card has "3 items · 7 of 9 signed up") | MB7 kept the header as it was | To confirm |
+| MF3 | Release spot when only the teen gets the email: "We'll email Ava that they aren't on this shift anymore" | We don't know anyone's pronouns | To confirm |
+| MF4 | Release spot with no address on file: "No email on file for Ava, so no one will be emailed. Tell them yourself" | Says what the organizer has to do instead | To confirm |
+| MF5 | The import stopgap skips only a different person on the same email (the first one in the file is kept); the same name on several rows is one person on several shifts | Skipping every repeat would stop anyone importing someone on two shifts | To confirm |
+| MF6 | The database's list message uses double quotes: "Bake sale" is for adults (18+) only… | Every other database message quotes names with double quotes | To confirm |
+| MF7 | "Saved · Emailing 9 volunteers about the change" wraps to three lines in the pinned bar at 390 px (62) | The full sentence is the point; shortening it hides who was emailed | To confirm |
+| MF8 | The confirmation email's calendar-copy line reads "Add to another calendar (it won't change if the shift does):" | Plain words for "no updates" | To confirm |
+| MF9 | A Coordinator's panel shows "Booked by Grace Lin" and "Grace Lin, parent or guardian: (555) 201-0457", so the adult's name appears twice, and the "Guardian confirmed" tag is cut short at 390 px | The phone label says whose number it is wherever it shows; the tag and "Booked by" line are from before this work | To confirm |
+| MF10 | The built More options shots still have no step bar (16): the screenshot setup can't load it. It shows on the real page | Screenshot setup limit, not the page | To confirm |
