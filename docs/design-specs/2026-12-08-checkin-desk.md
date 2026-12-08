@@ -168,7 +168,10 @@ The scores below use Reach 2 (some events) for the owner to correct.
 ## 11. Built (2026-12-08)
 
 Built with the light check's D1–D6 and owner decisions CD1–CD3. Screenshots and mock-vs-built pairs:
-`docs/design-reviews/2026-12-08-checkin-desk-built/`. Builder choices CB1–CB12 are in
+`docs/design-reviews/2026-12-08-checkin-desk-built/`. Owner follow-ups CD4 (the top link is the breadcrumb: "← All jobs"
+while a job is open on phones and tablets, "← <event name>" otherwise; nothing in the pinned bar) and CD5 (the leads "Everyone
+checked in so far · next shift 2:00 PM", "Everyone has checked in", "Shifts are over, 4 of 5 checked in"). Builder choices
+CB1–CB14 are in
 `docs/design-decisions/2026-12-06-volunteer-event.md` for the owner to confirm. No database change.
 
 Self-check (`docs/design-lessons.md`) on the built screens, light and dark, 390, 820, and 1440:
@@ -176,11 +179,11 @@ Self-check (`docs/design-lessons.md`) on the built screens, light and dark, 390,
   here yet · 4", and 17 / 31 agree.
 - **L10** Pass: no match offers Clear search and the Need help now rows; a filtered list with nothing left says so with
   "Show all jobs".
-- **L12** Pass: "← All jobs", Clear search, the ✕, and the filter buttons are 44 px; status in words with an icon;
+- **L12** Pass: the top "← All jobs" and event links, Clear search, the ✕, and the filter buttons are 44 px; status in words with an icon;
   nothing sideways; names wrap; "1 open spot" and a time range never split.
 - **L21** Pass: scroll padding follows the pinned bar's measured height; a row focused just under the bar stops below
-  it (bar bottom 109 px, row top 142 px).
-- **L24** Pass: the phone's Back and "← All jobs" return to all jobs, with focus on the job's row; Forward reopens it.
+  it (bar bottom 109 px, row top 117 px).
+- **L24** Pass: the phone's Back and the top "← All jobs" return to all jobs, with focus on the job's row; Forward reopens it.
 - **L37** Pass: the intro is one line at 390 with the walk-up note behind "About walk-ups" ⓘ.
 - **L40** Pass: `#find` with a 300 px keyboard over 390 × 844: the box, its count, and Not here yet show above it.
 - **L44** Pass: every pair opened; each difference is a D/CD decision or a CB row.
