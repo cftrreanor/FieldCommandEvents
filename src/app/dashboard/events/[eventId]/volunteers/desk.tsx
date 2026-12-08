@@ -1,6 +1,7 @@
 "use client";
 
-import { startTransition, useMemo, useOptimistic, useState } from "react";
+import { startTransition, useEffect, useMemo, useOptimistic, useState } from "react";
+import { EndedLine } from "@/components/ended-shift";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Button, Input } from "@/components/ui";
@@ -130,6 +131,11 @@ export function Desk({
     [optimistic, q],
   );
 
+  // "Find someone by name or phone" on Who's signed up links here with #find (owner BC7): the search box takes focus.
+  useEffect(() => {
+    if (window.location.hash === "#find") document.getElementById("find")?.focus();
+  }, []);
+
   const current = optimistic.find((s) => s.id === tab);
   const rowProps = { onToggle, release, eventDay, open };
 
@@ -142,6 +148,7 @@ export function Desk({
             <span className="text-muted"> / {everyone.length} checked in</span>
           </p>
           <Input
+            id="find"
             type="search"
             placeholder="Find someone by name or phone"
             value={query}
@@ -323,9 +330,15 @@ function ShiftCard({
   ...rowProps
 }: { shift: DeskShift; adultsOnly: boolean; addWalkUp: AddWalkUp } & RowProps) {
   const [adding, setAdding] = useState(false);
+  // An ended shift folds to one line (owner BC7); tap to open its rows. Search still finds its people.
+  const [opened, setOpened] = useState(false);
   const here = shift.volunteers.filter((v) => v.checkedIn).length;
   const gaps = shift.capacity - shift.volunteers.length;
   const full = gaps <= 0;
+  if (shift.over && !opened)
+    return (
+      <EndedLine time={shift.time} checkedIn={here} total={shift.volunteers.length} label={`${shift.title}, ${shift.time}`} onOpen={() => setOpened(true)} />
+    );
   return (
     <section
       aria-label={`${shift.title}, ${shift.time}`}
@@ -341,6 +354,11 @@ function ShiftCard({
           </p>
           <p className="truncate text-xs text-muted">{shift.title}</p>
         </div>
+        {shift.over && (
+          <button type="button" aria-expanded onClick={() => setOpened(false)} className={`${LINK} min-h-11 text-sm`}>
+            Hide
+          </button>
+        )}
         <p className="text-sm tabular-nums text-muted">
           {here} of {shift.volunteers.length} here · {shift.volunteers.length}/{shift.capacity} filled
         </p>

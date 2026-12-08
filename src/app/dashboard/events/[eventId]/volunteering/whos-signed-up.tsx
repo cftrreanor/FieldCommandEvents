@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { confirmDialog } from "@/components/confirm-dialog";
+import { EndedLine } from "@/components/ended-shift";
 import { OUTLINE } from "@/components/setup-parts";
 import { VolunteerTags } from "@/components/volunteer-tags";
 import { newRequestId } from "@/lib/request-id";
@@ -30,6 +32,8 @@ export function WhosSignedUp({ eventId, jobId, jobName, first }: { eventId: stri
   const [said, setSaid] = useState("");
   const [done, setDone] = useState<string | null>(null);
   const [all, setAll] = useState<Record<string, boolean>>({});
+  // Ended shifts opened by a tap (owner BC7): the rest stay folded to one line.
+  const [openEnded, setOpenEnded] = useState<Record<string, boolean>>({});
   // Check-ins sent but not back yet: the row shows what was tapped (optimistic, as the desk).
   const [here, setHere] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState<Record<string, boolean>>({});
@@ -145,6 +149,9 @@ export function WhosSignedUp({ eventId, jobId, jobName, first }: { eventId: stri
   const day = Boolean(roster?.deskOpen && roster.manage);
   const now = roster ? Date.parse(roster.now) : 0;
   const isHere = (p: RosterPerson) => here[p.assignmentId] ?? p.checkedIn;
+  // Today is one of the event's days, in the event's own time zone (owner BC7: the Find someone link).
+  const dayOf = (iso: string | number) => (roster ? new Date(iso).toLocaleDateString("en-CA", { timeZone: roster.timezone }) : "");
+  const eventDay = Boolean(roster && day && roster.shifts.some((s) => dayOf(s.startsAt) === dayOf(roster.now)));
   const clock = roster ? new Date(roster.now).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: roster.timezone }) : "";
 
   const adultLine = (s: RosterShift) => {
@@ -246,6 +253,12 @@ export function WhosSignedUp({ eventId, jobId, jobName, first }: { eventId: stri
         <p className="mt-1 text-sm text-muted">No one has signed up yet. People who sign up show here</p>
       ) : (
         <>
+          {eventDay && (
+            // To the check-in desk with its search box focused; only for people who can use the desk (owner BC7).
+            <Link href={`/dashboard/events/${eventId}/volunteers#find`} className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-brand underline underline-offset-4 hover:text-brand-hover">
+              Find someone by name or phone
+            </Link>
+          )}
           {day ? (
             <p className="mt-1 text-sm text-muted">{`Today · ${clock}. Tap Check in as people arrive`}</p>
           ) : roster.phones ? (
@@ -283,11 +296,32 @@ export function WhosSignedUp({ eventId, jobId, jobName, first }: { eventId: stri
             .map((s) => {
               const shown = all[s.id] ? s.list : s.list.slice(0, SHOWN);
               const hereCount = s.list.filter(isHere).length;
+              const ended = Date.parse(s.endsAt) <= now;
+              if (ended && !openEnded[s.id])
+                return (
+                  <div key={s.id} className="mt-4">
+                    <EndedLine
+                      time={s.time}
+                      checkedIn={hereCount}
+                      total={s.list.length}
+                      label={`${jobName}, ${s.time}`}
+                      onOpen={() => setOpenEnded((o) => ({ ...o, [s.id]: true }))}
+                    />
+                  </div>
+                );
               return (
                 <div key={s.id} className="mt-4">
-                  <h3 className="text-sm font-semibold tabular-nums">
-                    {s.time} · {day ? `${hereCount} of ${s.list.length} here` : `${s.list.length} of ${s.people}`}
-                  </h3>
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-sm font-semibold tabular-nums">
+                      {s.time} · {ended ? "Ended · " : ""}
+                      {day || ended ? `${hereCount} of ${s.list.length} ${ended ? "checked in" : "here"}` : `${s.list.length} of ${s.people}`}
+                    </h3>
+                    {ended && (
+                      <button type="button" aria-expanded onClick={() => setOpenEnded((o) => ({ ...o, [s.id]: false }))} className="inline-flex min-h-11 items-center text-sm text-brand underline underline-offset-4">
+                        Hide
+                      </button>
+                    )}
+                  </div>
                   {day && adultLine(s)}
                   <ul className="mt-1 divide-y divide-border rounded-lg border border-border" aria-label={`${jobName}, ${s.time}`}>
                     {shown.map(row)}
