@@ -11,7 +11,7 @@ import { useEffect, useId, useRef, useState, useTransition, type ReactNode } fro
 import { SetupDrawer } from "@/components/setup-drawer";
 import { CopyLink } from "@/components/copy-link";
 import { EmailLink } from "@/components/email-words";
-import { Field, Input } from "@/components/ui";
+import { Field, FieldError, Input } from "@/components/ui";
 import { toast } from "@/components/toaster";
 import type { ActionState } from "@/lib/action-state";
 import { formatPhone } from "@/lib/phone";
@@ -2440,6 +2440,11 @@ function InviteForm({
   const why = ready || !missingParts.length ? null : `${missingParts.join(" and ").replace(/^./, (c) => c.toUpperCase())} to send this invitation`;
   // Cleared for a moment on each Send that isn't ready, so a screen reader reads the hint again (re-check R3).
   const [quiet, setQuiet] = useState(false);
+  // After a Send with something missing, a short line under each missing part, tied to it (re-check 2, T2): it sits
+  // above the phone keyboard with the field focus went to, and a screen reader reads it there.
+  const missEmail = tried && !email.trim() && !emailError;
+  const missRole = tried && !onlyOne && !folded && (!r || r.closed);
+  const missEvent = tried && !!r?.oneEvent && !r.closed && !eventId && !eventError;
   const ev = events.find((e) => e.id === eventId);
   const gapJob = start?.gap ? jobs[eventId]?.find((j) => j.id === start.job) : undefined;
   const fixedEv = fixedEvent ?? (start?.gap ? eventId : undefined);
@@ -2515,9 +2520,14 @@ function InviteForm({
             setEmailError(null);
             setWaitingId(null);
           }}
-          aria-invalid={emailError ? true : undefined}
-          aria-describedby={emailError ? errId : undefined}
+          aria-invalid={emailError || missEmail ? true : undefined}
+          aria-describedby={emailError ? errId : missEmail ? `${errId}-email-miss` : undefined}
         />
+        {missEmail && (
+          <p className="mt-1.5">
+            <FieldError id={`${errId}-email-miss`}>Add their email</FieldError>
+          </p>
+        )}
         {/* Always there, so a new error is read out (build notes: email errors are announced). */}
         <div aria-live="polite">
           {emailError && (
@@ -2545,6 +2555,11 @@ function InviteForm({
       {!onlyOne && !folded && (
         <fieldset className="space-y-1">
           <legend className="mb-1 text-sm font-semibold">What will they do?</legend>
+          {missRole && (
+            <p className="mb-1">
+              <FieldError id={`${errId}-role-miss`}>Choose a role</FieldError>
+            </p>
+          )}
           {roles.map((x) => (
             <label key={x.key} className={`${RADIO} ${x.closed ? "cursor-not-allowed" : ""}`}>
               <input
@@ -2553,6 +2568,8 @@ function InviteForm({
                 value={x.key}
                 checked={role === x.key}
                 aria-disabled={x.closed || undefined}
+                aria-invalid={missRole && !x.closed ? true : undefined}
+                aria-describedby={missRole && !x.closed ? `${errId}-role-miss` : undefined}
                 onChange={() => !x.closed && setRole(x.key)}
                 className="team-radio mt-0.5"
               />
@@ -2571,7 +2588,7 @@ function InviteForm({
             <span className="font-medium">Event:</span> {fixed.name} · {when(fixed.starts_on)}
           </p>
         ) : (
-          <Field label="Event" error={eventError ?? undefined} errorId={`${errId}-ev`}>
+          <Field label="Event" error={eventError ?? (missEvent ? "Choose an event" : undefined)} errorId={`${errId}-ev`}>
             <select
               id={`${errId}-event`}
               value={eventId}
@@ -2580,8 +2597,8 @@ function InviteForm({
                 setJob("");
                 setEventError(null);
               }}
-              aria-invalid={eventError ? true : undefined}
-              aria-describedby={eventError ? `${errId}-ev` : undefined}
+              aria-invalid={eventError || missEvent ? true : undefined}
+              aria-describedby={eventError || missEvent ? `${errId}-ev` : undefined}
               className="min-h-11 w-full rounded-sm border border-field-border bg-surface px-3 text-base"
             >
               <option value="" disabled>

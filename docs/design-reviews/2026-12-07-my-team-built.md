@@ -74,3 +74,9 @@ migration runs after 20270226 and shares nothing with it.
 | T5 | The invite hint is announced while typing, before Send is pressed | Engineer | 1/1/1/1 | 4 Later |
 
 Also noted (unscored): after Done, two Undo buttons (top note and in-place line) for one removal.
+
+T2 fixed 2026-12-08 (owner approved): after a Send with something missing, a red line sits under each missing part
+("Add their email", "Choose a role", "Choose an event"), and that field has `aria-invalid` and `aria-describedby`
+pointing at it. The bottom hint and R3's focus move are unchanged. `fix-T2-before-after-390.png` (keyboard covering
+300 px) was shot on a throwaway page with made-up data, no database; the role and event lines were checked there too.
+Builder row G8 in `docs/design-decisions/2026-12-06-my-team.md`.
