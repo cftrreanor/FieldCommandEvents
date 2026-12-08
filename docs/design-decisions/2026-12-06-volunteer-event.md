@@ -120,4 +120,15 @@ matched to the pixel: `docs/design-reviews/2026-12-07-volunteer-needs-built-2/ba
   volunteer item list.
 - **Left as is**: links in emails for job instructions and item notes (main links nothing), and changes only volunteer
   events reach (their own pages, drawers, and pinned bar).
+- **Copy feedback** (2026-12-08): "when someone clicks 'copy' or 'copy link' give them feedback that something is
+  copied - build that in the volunteer fix PR."
 
+## Volunteer fixes mock-ups, owner answers (2026-12-08)
+Spec: docs/design-specs/2026-12-08-volunteer-fixes.md.
+
+| # | Question | Recommended | Owner |
+|---|----------|-------------|-------|
+| VF1 | Renaming an item volunteers already signed up to bring: are they told? | Offer an unchecked "Email them the new name" | Never email. The new name just shows on their page and reminders |
+| VF2 | Fixing a Coordinator's mistyped email: the link sent to the wrong address | Stops working; a fresh invitation goes to the right address; no Edit after accepting | As recommended |
+| VF3 | After "Save and add another job": "✓ Saved …" with Open it and Undo (Undo until someone signs up) | As drawn | As drawn |
+| VF4 | The new "✓ Copied" copy button in other event kinds too? | Everywhere | Volunteer events only for now; log it for when the next event type or function gets its turn |
