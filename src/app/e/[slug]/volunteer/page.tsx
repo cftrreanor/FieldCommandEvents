@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui";
 import { missing } from "@/lib/schema-check";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
+import { reportTo } from "@/lib/report-to";
 import { formatDate, formatDateRange, formatTimeRange, utcToZonedDate, zoneName } from "@/lib/time";
 import { signupDay, signupIsOpen, signupOpensAt, signupOpensClock, signupState, signupWhen } from "@/lib/volunteer-signup";
 import { RefreshAt } from "@/components/auto-refresh";
@@ -125,10 +126,14 @@ export default async function VolunteerSignupPage({
       // Only what the form shows (the query reads every column).
       id: st.id,
       name: st.name,
-      // A volunteer event's jobs meet at the event's address: a place saved before that changed stays out of sight.
-      location: event.event_type === "volunteer" ? null : st.location,
+      // A volunteer event's place: "Report to" for a job once it's checked on More options, "Drop-off" for a list (one
+      // rule, reportTo: B4, P3); other kinds show theirs as today.
+      location: event.event_type === "volunteer" ? (reportTo(st, event.event_type)?.text ?? null) : st.location,
+      placeLabel: event.event_type === "volunteer" ? (reportTo(st, event.event_type)?.label ?? null) : null,
       instructions: st.instructions,
       adults_only: st.adults_only,
+      // "1 spot per shift kept for an adult (18+)" under a job (C3); lists have no adults needed (N5 changed).
+      minAdults: event.event_type === "volunteer" && st.signup_kind !== "items" && !st.adults_only ? (st.min_adults ?? null) : null,
       // An items station takes items to bring, never time slots.
       shifts: (st.signup_kind === "items" ? [] : (shifts ?? []))
         .filter((s) => s.station_id === st.id)

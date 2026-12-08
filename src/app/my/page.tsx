@@ -311,9 +311,13 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
                         <li key={r.signup_id} className="flex items-center justify-between gap-3 px-4 py-3">
                           <div className="min-w-0">
                             <p className="font-medium">{r.item_name}</p>
-                            <p className="text-sm text-muted">
-                              {[r.station_name, r.note, r.station_location && `Drop off: ${r.station_location}`].filter(Boolean).join(" · ")}
-                            </p>
+                            <p className="text-sm text-muted">{[r.station_name, r.note].filter(Boolean).join(" · ")}</p>
+                            {/* One block in one order, as the sign-up page and the email (12e, C10). */}
+                            {r.station_location && (
+                              <p className="mt-1 text-sm">
+                                <span className="font-medium">Drop-off:</span> {r.station_location}
+                              </p>
+                            )}
                             {r.instructions && <p className="mt-1 text-sm leading-6 text-muted">{r.instructions}</p>}
                           </div>
                           <CancelItemButton action={cancelMyItem.bind(null, r.signup_id)} label={r.item_name} />
@@ -392,8 +396,13 @@ function ShiftCard({
       <p className="mt-0.5 font-medium">
         {r.station_name} · {r.shift_title}
       </p>
-      {r.station_location && (
+      {(r.venue_name || r.venue_address) && (
         <p className="mt-2 text-sm">
+          <span className="font-medium">Where:</span> {[r.venue_name, r.venue_address].filter(Boolean).join(", ")}
+        </p>
+      )}
+      {r.station_location && (
+        <p className="mt-1 text-sm">
           <span className="font-medium">Report to:</span> {r.station_location}
         </p>
       )}

@@ -110,11 +110,19 @@ function shiftRow(e: CalendarEntry, tz: string, origin: string, multiDay: boolea
 }
 
 /** Something they signed up to bring (no time, so no calendar invite). */
-export type ItemLine = { name: string; station: string; note: string | null; /** The organizer's note on the thing (links tappable in the HTML mail). */ hostNote?: string | null };
+export type ItemLine = {
+  name: string;
+  station: string;
+  note: string | null;
+  /** The organizer's note on the thing (links tappable in the HTML mail). */
+  hostNote?: string | null;
+  /** Where to drop it off (the list's place, More options 12e). */
+  dropOff?: string | null;
+};
 
 const itemRow = (it: ItemLine) => ({
   title: `Bringing: ${it.name}`,
-  detail: [it.station, it.note].filter(Boolean).join(" · "),
+  detail: [it.station, it.dropOff ? `Drop-off: ${it.dropOff}` : null, it.note].filter(Boolean).join(" · "),
   // The organizer's note can hold a link (owner row 12); the volunteer's own note never becomes one.
   hostNote: it.hostNote ?? null,
 });

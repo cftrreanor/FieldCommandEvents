@@ -273,7 +273,7 @@ async function saveSignup(
     items.length
       ? admin
           .from("item_signups")
-          .select("id, item_id, note, manage_token, station_items(name, host_note, stations(name))")
+          .select("id, item_id, note, manage_token, station_items(name, host_note, stations(name, location))")
           .eq("volunteer_id", volunteerId)
           .in("item_id", items.map((p) => p.item))
       : Promise.resolve({ data: [] }),
@@ -288,7 +288,7 @@ async function saveSignup(
     item_id: string;
     note: string | null;
     manage_token: string;
-    station_items: { name: string; host_note?: string | null; stations: { name: string } | null } | null;
+    station_items: { name: string; host_note?: string | null; stations: { name: string; location?: string | null } | null } | null;
   }[];
   const freshItems = brought.filter((b) => !itemsHad.has(b.id));
   const itemLines: ItemLine[] = freshItems.map((b) => ({
@@ -296,6 +296,8 @@ async function saveSignup(
     station: b.station_items?.stations?.name ?? "",
     note: b.note,
     hostNote: b.station_items?.host_note ?? null,
+    // A volunteer event's lists carry their drop-off place into the email (12e); other kinds' email is as before.
+    dropOff: ev?.event_type === "volunteer" ? b.station_items?.stations?.location?.trim() || null : null,
   }));
   const booked = (assignments ?? []) as { id: string; shift_id: string; manage_token: string }[];
   const fresh = booked.filter((a) => isNew(a.id));
