@@ -123,7 +123,8 @@ function VolunteerSetupSteps({ eventId, kind, facts, preview = false }: StepsPro
             {steps.map((s, i) => {
               const now = i === here;
               // A required middle step that still needs something: amber, saying what. An optional one stays neutral.
-              const needs = needsWork.includes(s);
+              // The step you're on with something not saved is marked the same way (◆, amber) on every step (built check B16).
+              const needs = needsWork.includes(s) || (now && unsaved && !preview);
               const copied = copiedState(s.key);
               // One wording for the copied state everywhere: "Copied: check it" (after "Optional · " too).
               const copiedNote = copied === "copied" ? "Copied: check it" : null;
@@ -187,9 +188,10 @@ function VolunteerSetupSteps({ eventId, kind, facts, preview = false }: StepsPro
     if (s.optional) return (s.key === "volunteers" ? facts.volunteersNote : facts.notes?.[s.key]) ?? "Optional";
     return i === last && facts.publishNote ? `Not yet · ${facts.publishNote}` : "Not yet";
   };
-  const mark = (s: (typeof steps)[number], i: number) => (!preview && done[i] && i !== here ? "✓ " : needsWork.includes(s) ? "◆ " : "");
+  const mark = (s: (typeof steps)[number], i: number) =>
+    !preview && done[i] && i !== here ? "✓ " : needsWork.includes(s) || (!preview && i === here && unsaved) ? "◆ " : "";
   const tone = (s: (typeof steps)[number], i: number) =>
-    !preview && done[i] && i !== here ? "text-success" : needsWork.includes(s) ? "font-medium text-warning" : copiedState(s.key) === "copied" ? "font-medium" : "text-muted";
+    !preview && done[i] && i !== here ? "text-success" : needsWork.includes(s) || (!preview && i === here && unsaved) ? "font-medium text-warning" : copiedState(s.key) === "copied" ? "font-medium" : "text-muted";
   const hrefFor = (s: (typeof steps)[number], i: number) => (!deadlineFirst(s.key, i) && facts.newDateHrefs?.[s.key]) || `${base}${s.path}`;
   const settingsLink = (className: string) =>
     !preview && here < last ? (

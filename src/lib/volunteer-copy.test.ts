@@ -28,9 +28,16 @@ test("CopyLink (every other kind) still toasts", () => {
 
 test("the event page picks the button by kind, and a band contest's Get the word out keeps CopyLink", () => {
   const page = src("app/dashboard/events/[eventId]/page.tsx");
-  assert.match(page, /volunteerCopy: copyStyle\(event\.event_type\) === "button"/);
+  assert.match(page, /volunteerCopy: copyStyle\(event\.event_type\) === "button" \? SIGNUP_COPY : undefined/);
+  // The Everyone row on the same card says it copied too (built check B8).
+  assert.match(page, /who: "Everyone",\n\s+what: "Event page: date, place, and maps",[\s\S]{0,300}\{ label: "Copy link", said: "Event page link copied", box: "Event page link" \}/);
   const share = page.slice(page.indexOf("function GetTheWordOut"), page.indexOf("function ShareLinks"));
   assert.ok(share.length > 0);
   assert.doesNotMatch(share, /VolunteerCopyButton/);
   assert.match(share, /<CopyLink /);
+});
+
+test("the blocked box selects the whole link on iPhones too (B13)", () => {
+  const button = src("components/volunteer-copy-button.tsx");
+  assert.match(button, /setSelectionRange\(0, el\.value\.length\)/);
 });

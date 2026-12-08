@@ -6,12 +6,14 @@
 --      Trimmed; 1 to 100 characters; refused when another item on the same list has it (any letter case, ignoring
 --      spaces at the ends); nothing happens when it's unchanged. Nobody is emailed (owner VF1). Whoever can change the
 --      event's items today (can_manage_volunteers: the event's hosts and co-hosts, and Volunteer Leads) can rename one.
---   2. rename_job(p_job, p_name): a job's name, the same way: 1 to 80 characters, one name per event among jobs of the
+--   2. rename_job(p_job, p_name): a job's name, the same way: 1 to 120 characters (as when adding one, owner VB5), one name per event among jobs of the
 --      same kind (a list of items called "Teacher lunch" doesn't block a job called that), the same permission.
 --   3. Grants: an item's name now changes only through rename_thing (the direct column grant is taken back; the older
 --      items editor, updateItem, calls the function too). A job's name keeps its direct grant: band contests' check-in
 --      stations, fairs, the older job editor (updateStation), and lists of items (renameThingList) still save it
 --      directly. A volunteer event's job pages go through rename_job.
+--   4. Either one, when the item or job was removed while it waited its turn, says so (hint 'gone') rather than
+--      reporting a rename that didn't happen (built check B10).
 --
 -- Both are new (no earlier version to redefine).
 
@@ -40,6 +42,9 @@ begin
   -- One rename on a list at a time, so two people can't give two items the same name at once (E7).
   perform 1 from stations where id = it.station_id for no key update;
   select i.name into cur from station_items i where i.id = p_thing for no key update;
+  if not found then
+    raise exception 'It was removed a moment ago. Reload the page' using errcode = 'P0001', hint = 'gone';
+  end if;
   if cur = nm then
     return nm;
   end if;
@@ -73,12 +78,15 @@ begin
   if nm = '' then
     raise exception 'Add the job''s name' using errcode = 'P0001', hint = 'empty';
   end if;
-  if char_length(nm) > 80 then
-    raise exception 'Keep it to 80 characters' using errcode = 'P0001', hint = 'long';
+  if char_length(nm) > 120 then
+    raise exception 'Keep it to 120 characters' using errcode = 'P0001', hint = 'long';
   end if;
   -- One rename in an event at a time (the event's row), so two jobs can't take the same name at once (E7).
   perform 1 from events where id = j.event_id for no key update;
   select s.name into cur from stations s where s.id = p_job for no key update;
+  if not found then
+    raise exception 'It was removed a moment ago. Reload the page' using errcode = 'P0001', hint = 'gone';
+  end if;
   if cur = nm then
     return nm;
   end if;

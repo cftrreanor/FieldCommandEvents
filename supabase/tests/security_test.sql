@@ -17839,10 +17839,27 @@ do $$ declare ok boolean := false; n text; begin
   assert ok, 'rename: a blank job name is refused';
   ok := false;
   begin
-    perform public.rename_job('af000000-0000-0000-0000-00000000f9b3', repeat('y', 81));
+    perform public.rename_job('af000000-0000-0000-0000-00000000f9b3', repeat('y', 121));
   exception when sqlstate 'P0001' then ok := true;
   end;
-  assert ok, 'rename: a job name over 80 characters is refused';
+  assert ok, 'rename: a job name over 120 characters is refused';
+  assert public.rename_job('af000000-0000-0000-0000-00000000f9b3', repeat('y', 120)) = repeat('y', 120),
+         'rename: 120 characters is fine, the same as adding a job (owner VB5)';
+  perform public.rename_job('af000000-0000-0000-0000-00000000f9b3', 'Ticket table');
+end $$;
+
+-- Something removed before the rename: refused, never reported as renamed (B10; the at-the-same-moment case is in
+-- supabase/tests/rename_race_test.sh).
+insert into public.station_items (id, station_id, event_id, name, needed, sort_order) values
+  ('af000000-0000-0000-0000-00000000f9c9', 'af000000-0000-0000-0000-00000000f9b1', 'af000000-0000-0000-0000-0000000000e9', 'Napkins', 1, 9);
+delete from public.station_items where id = 'af000000-0000-0000-0000-00000000f9c9';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.rename_thing('af000000-0000-0000-0000-00000000f9c9', 'Napkins (pack)');
+  exception when insufficient_privilege or sqlstate 'P0001' then ok := true;
+  end;
+  assert ok, 'rename: a removed item can''t be renamed';
+  assert not exists (select 1 from public.station_items where id = 'af000000-0000-0000-0000-00000000f9c9'), 'rename: and it stays removed';
 end $$;
 
 -- A co-host of the event and its Volunteer Lead can (the same rule as editing items and jobs today).

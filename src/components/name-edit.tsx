@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { keepInView } from "@/components/keyboard-inset";
 import { setPending } from "@/components/pending-edits";
 import { Input } from "@/components/ui";
 
@@ -16,20 +17,31 @@ import { Input } from "@/components/ui";
 //   - while setting up, an open, changed name is saved if it passes the same checks as Save; if it can't be, the page
 //     stays, the field says why, and the bar says "Fix the name first" (or "Try again above" after a dropped
 //     connection);
-//   - on a published event, it asks first, inside the box: "Save the new name?" with Save name and Don't save.
+//   - on a published event, it asks first, inside the box: "Save the new name?" with Save name, Don't save, and Keep
+//     editing (Escape keeps editing too; built check B6, lesson L3).
 // An open box whose name hasn't changed just closes.
+//
+// The box, its error, its help, and its buttons are kept above the pinned bar and the keyboard: when it opens, when an
+// error or the question shows, and when the keyboard moves (built check B1, lesson L40).
 
 import { hasOpenNames, leaveOpenNames, nameNextWords, openNames, useOpenNames, type NameHint } from "@/components/open-names";
 
 export { hasOpenNames, leaveOpenNames, nameNextWords, useOpenNames, type NameHint };
 
-type Why = "empty" | "long" | "duplicate" | "denied";
+type Why = "empty" | "long" | "duplicate" | "gone" | "denied";
 export type RenameResult = { ok: true; name: string } | { ok: false; error: string; why: Why };
 type Problem = { head: string; sub: string; retry?: boolean };
 
 const LINK = "inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground";
 const FILLED = "inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand-hover";
 const QUIET = "inline-flex min-h-11 items-center px-2 text-sm font-semibold text-muted underline underline-offset-4";
+
+/** The box and its parts above the pinned bar and keyboard, once the page has laid them out (B1). */
+function keepClear(box: { current: HTMLElement | null }) {
+  requestAnimationFrame(() => {
+    if (box.current) keepInView(box.current);
+  });
+}
 
 export function NameEdit({
   id,
@@ -71,24 +83,34 @@ export function NameEdit({
   below?: ReactNode;
   /** Registers its own "not saved" line for the step bar and the closing-tab check (a page without its own). */
   ownPending?: boolean;
-  /** The name as it shows when it isn't open, given the Edit link and the "✓ Renamed from …" line to place. */
-  view: (edit: ReactNode, renamed: ReactNode) => ReactNode;
+  /**
+   * The name as it shows when it isn't open, given the Edit link and the "✓ Renamed from …" line to place, and the name
+   * to show (the new one straight after a save, before the page's refresh brings it; built check B12).
+   */
+  view: (edit: ReactNode, renamed: ReactNode, shown: string) => ReactNode;
 }) {
   const uid = useId();
   const boxId = `${uid}-box`;
   const errId = `${uid}-err`;
+  const helpId = `${uid}-help`;
   const [value, setValue] = useState(name);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [saving, setSaving] = useState(false);
   const [asking, setAsking] = useState(false);
   const [renamedFrom, setRenamedFrom] = useState<string | null>(null);
   const [said, setSaid] = useState("");
+  // The name just saved, shown until the page's own copy of it catches up (B12).
+  const [saved, setSaved] = useState<string | null>(null);
+  // Each refused try (Save, Enter, or a way out) shows the error afresh, so it's said again and seen to happen (B16).
+  const [tries, setTries] = useState(0);
+  const shownName = saved !== null && name === renamedFrom ? saved : name;
   const box = useRef<HTMLInputElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const question = useRef<HTMLDivElement>(null);
   const answer = useRef<((go: boolean) => void) | null>(null);
   const backToEdit = useRef(false);
+  const inFlight = useRef<Promise<boolean> | null>(null);
   const saveRef = useRef(save);
   useEffect(() => {
     saveRef.current = save;
@@ -113,7 +135,7 @@ export function NameEdit({
       if (el) {
         el.focus({ preventScroll: true });
         el.setSelectionRange(el.value.length, el.value.length);
-        form.current?.scrollIntoView({ block: "nearest" });
+        keepClear(box);
       }
     }
     if (!editing && wasEditing.current && backToEdit.current) {
@@ -122,6 +144,27 @@ export function NameEdit({
     }
     wasEditing.current = editing;
   }, [editing]);
+
+  // While open: the keyboard coming up or going down (or the window changing size) keeps it clear again, with room under
+  // the page for the keyboard (globals.css, `data-name-open`) so the last row of a long list can get there (B1).
+  useEffect(() => {
+    if (!editing) return;
+    const root = document.documentElement;
+    root.dataset.nameOpen = "";
+    const vv = window.visualViewport;
+    const again = () => keepClear(box);
+    vv?.addEventListener("resize", again);
+    window.addEventListener("resize", again);
+    return () => {
+      if (!hasOpenNames()) delete root.dataset.nameOpen;
+      vv?.removeEventListener("resize", again);
+      window.removeEventListener("resize", again);
+    };
+  }, [editing]);
+  // An error, or the question, takes room under the box: keep that clear too.
+  useEffect(() => {
+    if (editing && (problem || asking)) keepClear(box);
+  }, [editing, problem, asking, tries]);
 
   const check = (v: string): Problem | null => {
     const t = v.trim();
@@ -147,7 +190,22 @@ export function NameEdit({
   );
 
   /** Save, Enter, or a way out while setting up: true once it's saved (or nothing changed). */
-  const trySave = async (): Promise<boolean> => {
+  const trySave = (): Promise<boolean> => {
+    // A save already on its way: a way out waits for it rather than being ignored (B11).
+    if (inFlight.current) return inFlight.current;
+    const p = saveNow().finally(() => {
+      inFlight.current = null;
+    });
+    inFlight.current = p;
+    return p;
+  };
+  const refuse = (p: Problem, hint: NameHint) => {
+    setProblem(p);
+    setTries((n) => n + 1);
+    setHint(hint);
+    box.current?.focus();
+  };
+  const saveNow = async (): Promise<boolean> => {
     const t = value.trim();
     if (t === name.trim()) {
       close();
@@ -155,13 +213,11 @@ export function NameEdit({
     }
     const p = check(value);
     if (p) {
-      setProblem(p);
-      setHint("fix");
-      box.current?.focus();
+      refuse(p, "fix");
       return false;
     }
-    if (saving) return false;
-    setHint("open");
+    // The bar says "Saving…" with the button (B4).
+    setHint("saving");
     setSaving(true);
     let r: RenameResult | null = null;
     try {
@@ -171,27 +227,23 @@ export function NameEdit({
     }
     setSaving(false);
     if (!r) {
-      setProblem({
-        head: "Couldn't save: the connection dropped",
-        sub: "Your change is still here",
-        retry: true,
-      });
-      setHint("retry");
-      box.current?.focus();
+      refuse({ head: "Couldn't save: the connection dropped", sub: "Your change is still here", retry: true }, "retry");
       return false;
     }
     if (!r.ok) {
-      setProblem(
+      refuse(
         r.why === "duplicate"
           ? { head: sameWords[0], sub: sameWords[1] }
           : r.why === "empty" || r.why === "long"
             ? (check(r.why === "empty" ? "" : "x".repeat(maxLength + 1)) as Problem)
-            : { head: "Couldn't save", sub: r.error.replace(/\.$/, "") },
+            : r.why === "gone"
+              ? { head: `Couldn't save: this ${noun} was just removed`, sub: "Reload the page" }
+              : { head: "Couldn't save", sub: r.error.replace(/\.$/, "") },
+        "fix",
       );
-      setHint("fix");
-      box.current?.focus();
       return false;
     }
+    setSaved(r.name);
     setRenamedFrom(name);
     setSaid(`Renamed from ${name}`);
     close();
@@ -208,6 +260,13 @@ export function NameEdit({
     answer.current = null;
     close();
   };
+  /** The question's third way: stay, with the box as it was (B6). */
+  const keepEditing = () => {
+    setAsking(false);
+    answer.current?.(false);
+    answer.current = null;
+    box.current?.focus();
+  };
 
   /** A way out: save, or on a published event ask first. */
   const leave = useCallback(async (): Promise<boolean> => {
@@ -218,10 +277,7 @@ export function NameEdit({
     }
     if (!live) return trySaveRef.current();
     setAsking(true);
-    requestAnimationFrame(() => {
-      question.current?.scrollIntoView({ block: "nearest" });
-      question.current?.focus();
-    });
+    requestAnimationFrame(() => question.current?.focus({ preventScroll: true }));
     return new Promise<boolean>((resolve) => {
       answer.current = resolve;
     });
@@ -230,8 +286,8 @@ export function NameEdit({
   useEffect(() => {
     if (!editing) return;
     openNames.add(id, label, leave);
-    if (ownPending) setPending(`name-${id}`, { kind: "unadded", line: `${label} not saved` });
-  }, [editing, id, label, leave, ownPending]);
+    if (ownPending) setPending(`name-${id}`, saving ? { kind: "saving" } : { kind: "unadded", line: `${label} not saved` });
+  }, [editing, id, label, leave, ownPending, saving]);
   useEffect(
     () => () => {
       openNames.remove(id);
@@ -247,9 +303,10 @@ export function NameEdit({
       type="button"
       aria-label={editLabel}
       onClick={() => {
-        setValue(name);
+        setValue(shownName);
         setProblem(null);
         setRenamedFrom(null);
+        setSaved(null);
         setSaid("");
         onEditing(true);
       }}
@@ -272,7 +329,7 @@ export function NameEdit({
   // One live line for both states, so "Renamed from …" is said as the box closes (C3).
   return (
     <>
-      {editing ? panel() : view(edit, renamed)}
+      {editing ? panel() : view(edit, renamed, shownName)}
       {announcer}
     </>
   );
@@ -296,21 +353,27 @@ export function NameEdit({
           id={boxId}
           value={value}
           maxLength={maxLength}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => {
+            setValue(e.target.value);
+            // A new try: the bar stops saying "Fix the name first" until it's tried again (B12).
+            if (problem && !saving) setHint("open");
+          }}
           onKeyDown={(e) => {
             if (e.key === "Escape") {
               e.preventDefault();
-              cancel();
+              if (asking) keepEditing();
+              else cancel();
             }
           }}
           aria-invalid={problem ? true : undefined}
-          aria-describedby={problem ? errId : undefined}
+          // The help under the box is always read with it, and the error first when there is one (B7).
+          aria-describedby={[problem ? errId : "", below ? helpId : ""].filter(Boolean).join(" ") || undefined}
           autoComplete="off"
           enterKeyHint="done"
           className={problem ? "border-danger! focus:border-danger!" : undefined}
         />
         {problem && (
-          <p id={errId} role="alert" className="text-sm leading-5 text-danger">
+          <p key={tries} id={errId} role="alert" className="text-sm leading-5 text-danger">
             <span className="block font-semibold">
               <span aria-hidden>▲ </span>
               {problem.head}
@@ -318,9 +381,25 @@ export function NameEdit({
             <span className="block">{problem.sub}</span>
           </p>
         )}
-        {below}
+        {below && (
+          <div id={helpId} className="grid gap-1.5">
+            {below}
+          </div>
+        )}
         {asking ? (
-          <div ref={question} tabIndex={-1} role="group" aria-labelledby={`${uid}-ask`} className="mt-1 grid gap-2 outline-none">
+          <div
+            ref={question}
+            tabIndex={-1}
+            role="group"
+            aria-labelledby={`${uid}-ask`}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                keepEditing();
+              }
+            }}
+            className="mt-1 grid gap-2 outline-none"
+          >
             <p id={`${uid}-ask`} className="text-sm font-semibold">
               Save the new name?
             </p>
@@ -340,12 +419,15 @@ export function NameEdit({
               <button type="button" onClick={cancel} className={QUIET}>
                 Don&apos;t save
               </button>
+              <button type="button" onClick={keepEditing} className={QUIET}>
+                Keep editing
+              </button>
             </div>
           </div>
         ) : (
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
             {/* The one filled button while the box is open (L13); "Saving…" stays focusable (L33). */}
-            <button type="submit" aria-disabled={saving || undefined} className={`${FILLED} min-w-20`}>
+            <button type="submit" aria-disabled={saving || undefined} className={`${FILLED} min-w-20 aria-disabled:opacity-70`}>
               {saving ? "Saving…" : problem?.retry ? "Try again" : "Save"}
             </button>
             <button type="button" onClick={cancel} aria-label={`Cancel editing ${name}`} className={QUIET}>

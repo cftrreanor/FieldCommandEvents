@@ -158,3 +158,19 @@ docs/design-reviews/2026-12-08-volunteer-fixes-built/.
 | VB10 | The older all-items editor and the older station editor rename through the same database rule for volunteer events | One rule for renaming, whichever page it's done from | Yes (owner, 2026-12-08) |
 | VB11 | The keyboard mock-up page (git-ignored) was moved out of the project, not deleted, because it broke lint | The brief allowed removing it; moving keeps a copy | Yes (owner, 2026-12-08) |
 | VF7 | Fix the built-page check findings B1–B16 (docs/design-reviews/2026-12-08-volunteer-fixes-built.md), then a quick look | Fix all | Fix all |
+
+### Builder choices while fixing B1–B16 (2026-12-08)
+
+| # | Choice | Why | Owner |
+|---|--------|-----|-------|
+| VB12 | The "For spelling fixes. For a different item, add a new one" line is dropped, not put behind an ⓘ. A live item's box says "The 3 signed up see the new name. Nobody is emailed", then "4 needed · 3 signed up" | Two lines (L37); an ⓘ would add a third tap target for a line people rarely need | To confirm |
+| VB13 | Edit drops under the name when both don't fit on a line on the job page's heading too, not only on Items to bring | The same rule in both places (VB1 as changed) | To confirm |
+| VB14 | Renaming something another organizer removed a moment before says "Couldn't save: this item was just removed / Reload the page" | Plainer than "no permission", which isn't what happened | To confirm |
+| VB15 | The step bar marks the step you're on with ◆ in amber whenever something on it isn't saved (volunteer events' step bar only) | Items and Jobs looked different only because Jobs also needed work (B16) | To confirm |
+| VB16 | Back is held with one extra history entry while a name is open on Items to bring; once the name closes, the next Back steps over it. Leaving by Next takes its place | One Back is still one step; nothing needs the browser to allow more | To confirm |
+| VB17 | While a name is open, the page gets the keyboard's height of room under it, so the last row of a long list can rise above an iPhone keyboard | Without it the end of the page can't scroll clear of the keyboard (B1) | To confirm |
+| VB18 | When an older editor saved the new name but not the rest, its error starts "The new name is saved. The rest wasn't:" | Says what happened, so a retry isn't a surprise (B9) | To confirm |
+| VB19 | A blocked Next shows the name's error again (said again, box focused and scrolled clear); the bar gets no extra flash | The box is where the fix is; one sign is enough (B16) | To confirm |
+| VB20 | In Links to share on a volunteer event, Copy link, QR code, and Close sign-up go under the link when they don't fit beside it, at every width | The link stays readable at 1440 (B16); other kinds keep one line | To confirm |
+| VB21 | Jobs with pasted names waiting and a job name open: the bar says "2 jobs not added · Job name not saved" and "Next saves the name and adds them" | Says both things Next does (B3) | To confirm |
+

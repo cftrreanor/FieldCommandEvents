@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { setPending, useLeaveGuard } from "@/components/pending-edits";
 import { NameEdit, leaveOpenNames, nameNextWords, useOpenNames } from "@/components/name-edit";
+import { useBackHold } from "@/components/open-names";
 import { DoneNote, Ideas, FILLED, LINK, OUTLINE, SetupBar, Stepper, useOnline, type BarStatus } from "@/components/setup-parts";
 import { newRequestId } from "@/lib/request-id";
 import { Linkified } from "@/components/linkified";
@@ -65,6 +66,8 @@ export function ThingsStep({
     if (had !== Boolean(edit)) setOpenEdits([...edits.current.values()].map((e) => e.what));
   }, []);
   const names = useOpenNames();
+  // The phone's Back with a name open saves it (or asks first), as on a job's page (B2).
+  const leavingHold = useBackHold(Boolean(names));
   const itemsLine = waiting ? `${plural(waiting, "item")} not added` : null;
   const editCount = openEdits.length + (names?.count ?? 0);
   const editsLine = editCount
@@ -81,9 +84,11 @@ export function ThingsStep({
   const pendingLine = [itemsLine, editsLine].filter(Boolean).join(" · ");
   useLeaveGuard("Your items to bring");
   useEffect(() => {
-    setPending("things-step", pendingLine ? { kind: "unadded", line: pendingLine } : busy ? { kind: "saving" } : null);
+    // A name on its way to the database is "Saving…", not "not saved", on the step bar too (B4).
+    const nameSaving = names?.hint === "saving" && editCount === 1 && !waiting;
+    setPending("things-step", pendingLine && !nameSaving ? { kind: "unadded", line: pendingLine } : busy || nameSaving ? { kind: "saving" } : null);
     return () => setPending("things-step", null);
-  }, [pendingLine, busy]);
+  }, [pendingLine, busy, names?.hint, editCount, waiting]);
 
   /** Runs a save; a failure keeps what was typed and says why. */
   const run = async <T extends { ok: boolean; error?: string }>(save: () => Promise<T>, retry?: () => void): Promise<T | null> => {
@@ -123,14 +128,17 @@ export function ThingsStep({
     setTyped({});
     setPending("things-step", null);
     const to = next?.href ?? event?.href;
-    if (to) router.push(to);
+    if (!to) return;
+    // On the entry Back was held with: go on in its place, so Back from the next page comes straight here.
+    if (leavingHold()) router.replace(to);
+    else router.push(to);
   };
 
   const status: BarStatus = !online
     ? { kind: "offline" }
     : problem
       ? { kind: "failed", retry: problem.retry, message: problem.message.startsWith("Couldn't save") ? undefined : `Couldn't save. ${problem.message}` }
-      : busy
+      : busy || names?.hint === "saving"
         ? { kind: "saving" }
         : pendingLine
           ? {
@@ -610,20 +618,26 @@ function ThingRow({
         below={
           <>
             {/* Someone already signed up: a rename is for spelling, and nobody is emailed (owner VF1; C1). */}
-            {thing.claimed > 0 && <p className="text-sm">For spelling fixes. They&apos;ll see the new name, and nobody is emailed. For a different item, add a new one</p>}
+            {/* Who sees it first, in one line (B5; the "for spelling fixes" line is dropped, VB12). */}
+            {thing.claimed > 0 && (
+              <p className="text-sm">
+                {thing.claimed === 1 ? "The 1 signed up sees the new name" : `The ${thing.claimed} signed up see the new name`}. Nobody is emailed
+              </p>
+            )}
             {/* The count, tucked away while the name is open, kept as it was (spec section 1; C8). */}
             <p className="text-sm text-muted tabular-nums">
               {neededNow} needed{thing.claimed > 0 ? ` · ${thing.claimed} signed up` : ""}
             </p>
           </>
         }
-        view={(edit, renamed) => (
+        view={(edit, renamed, shown) => (
           <div className="flex items-start justify-between gap-x-4">
             <div className="min-w-0 flex-1 text-sm">
-              {/* Edit sits beside the name, always in the same place: to its right, at the top (C7). */}
-              <div className="flex items-start">
-                <span className="min-w-0 py-3 leading-5 font-semibold [overflow-wrap:anywhere]">{thing.name}</span>
-                {edit}
+              {/* Edit sits right after the name; when both don't fit on one line it drops under the name, as drawn
+                  (owner VB1, B16). */}
+              <div className="flex flex-wrap items-start">
+                <span className="mr-2 max-w-full min-w-0 py-3 leading-5 font-semibold [overflow-wrap:anywhere]">{shown}</span>
+                <span className="-ml-2 flex">{edit}</span>
               </div>
               {renamed}
               {thing.note && !noteOpen && (

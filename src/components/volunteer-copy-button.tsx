@@ -22,6 +22,7 @@ export function VolunteerCopyButton({
   copiedWords = "Sign-up link copied",
   className,
   boxSlot,
+  boxLabel = "Sign-up link",
   onCopied,
 }: {
   url: string;
@@ -31,6 +32,8 @@ export function VolunteerCopyButton({
   className?: string;
   /** The id of an element to open the blocked box in (a row's own slot), when the button sits in a tight row. */
   boxSlot?: string;
+  /** The blocked box's spoken name ("Sign-up link", "Event page link"). */
+  boxLabel?: string;
   /** After a copy that worked (a page's own follow-up line). */
   onCopied?: () => void;
 }) {
@@ -78,6 +81,8 @@ export function VolunteerCopyButton({
     el.style.height = `${el.scrollHeight + 2}px`;
     el.focus({ preventScroll: true });
     el.select();
+    // iPhones often ignore select() on a read-only box; a range selects it there (built check B13).
+    el.setSelectionRange(0, el.value.length);
     el.scrollIntoView({ block: "nearest" });
   }, [blocked, slot]);
 
@@ -97,9 +102,9 @@ export function VolunteerCopyButton({
         readOnly
         rows={1}
         value={url}
-        aria-label="Sign-up link"
+        aria-label={boxLabel}
         aria-describedby={`${uid}-head ${uid}-how`}
-        onFocus={(e) => e.currentTarget.select()}
+        onFocus={(e) => e.currentTarget.setSelectionRange(0, e.currentTarget.value.length)}
         className="mt-2 block w-full resize-none overflow-hidden rounded-md border-[1.5px] border-field-border bg-background px-3 py-2 font-mono text-[13px] leading-5 break-all"
       />
       <button type="button" onClick={hide} className={`${LINK} mt-1`}>

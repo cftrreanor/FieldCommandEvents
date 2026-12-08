@@ -15,6 +15,17 @@ test("the bar's words for an open name", () => {
   assert.equal(nameNextWords("fix", false), "Fix the name first");
   assert.equal(nameNextWords("fix", true), "Fix the name first");
   assert.equal(nameNextWords("retry", false), "Try again above");
+  assert.equal(nameNextWords("saving", false), "", "while saving the bar says Saving… on its own (B4)");
+});
+
+test("the bar shows the most pressing hint, and saving shows as saving", () => {
+  openNames.add("x", "Item name", async () => true);
+  openNames.hint("x", "saving");
+  const things = src("app/dashboard/events/[eventId]/things/things-step.tsx");
+  const jobs = src("app/dashboard/events/[eventId]/volunteering/jobs-step.tsx");
+  assert.match(things, /busy \|\| names\?\.hint === "saving"\n\s+\? \{ kind: "saving" \}/);
+  assert.match(jobs, /busy \|\| openNames\?\.hint === "saving"\n\s+\? \{ kind: "saving" \}/);
+  openNames.remove("x");
 });
 
 test("leaving saves every open name, and stays when one can't be saved", async () => {
@@ -42,4 +53,31 @@ test("every way out runs the helper", () => {
   assert.match(jobs, /const openJob = async \(id: string \| null\) => \{\n\s+if \(!\(await leaveOpenNames\(\)\)\) return;/, "a job: another job in the list");
   assert.match(jobs, /onBack=\{async \(\) => \{[\s\S]{0,200}if \(!\(await leaveOpenNames\(\)\)\) return;/, "a job: ← All jobs");
   assert.match(jobs, /if \(hasOpenNames\(\)\) \{[\s\S]{0,400}leaveOpenNames\(\)\.then/, "a job: the phone's Back");
+  // Next with pasted job names waiting saves the open name first (B3).
+  assert.match(jobs, /onNext=\{\n\s+names\.length && next\n\s+\? async \(\) => \{\n(\s+\/\/.*\n)?\s+if \(!\(await leaveOpenNames\(\)\)\) return;\n\s+await addPasted\(next\.href\);/, "a job: Next with pasted names");
+  // Items to bring: the phone's Back is held while a name is open (B2), and Next goes on in the held entry's place.
+  assert.match(things, /useBackHold\(Boolean\(names\)\)/, "Items to bring: the phone's Back");
+  assert.match(things, /if \(leavingHold\(\)\) router\.replace\(to\);/);
+  const hold = src("components/open-names.ts");
+  assert.match(hold, /if \(hasOpenNames\(\)\) \{\n\s+window\.history\.pushState\(\{ \[HOLD\]: true \}[\s\S]{0,200}leaveOpenNames\(\)\.then/);
+});
+
+test("a leave question always offers Keep editing, and Escape keeps editing (B6)", () => {
+  const edit = src("components/name-edit.tsx");
+  assert.match(edit, /Keep editing\n\s+<\/button>/);
+  assert.match(edit, /if \(e\.key === "Escape"\) \{\n\s+e\.preventDefault\(\);\n\s+keepEditing\(\);/);
+  assert.match(edit, /if \(asking\) keepEditing\(\);/);
+});
+
+test("the older editors and the list namer use the database's rename rules (B14, B15)", () => {
+  const actions = src("app/dashboard/actions.ts");
+  const station = actions.slice(actions.indexOf("export async function updateStation"));
+  assert.match(station.slice(0, 4000), /if \(renamed\) \{\n\s+const \{ error: nameError \} = await supabase\.rpc\("rename_job"/, "the older job editor renames a volunteer job through rename_job");
+  assert.match(station.slice(0, 5000), /\.\.\.\(volunteerJob \? \{\} : \{ name: v\.name \}\)/, "and never saves a volunteer job's name directly");
+  const item = actions.slice(actions.indexOf("export async function updateItem"));
+  assert.match(item.slice(0, 2000), /supabase\.rpc\("rename_thing"/, "the older items editor renames through rename_thing");
+  const steps = src("app/dashboard/volunteer-steps-actions.ts");
+  const list = steps.slice(steps.indexOf("export async function renameThingList"));
+  assert.match(list.slice(0, 1200), /\.eq\("signup_kind", "items"\)/, "naming a list can't rename a job");
+  assert.match(steps, /rename\("rename_job", eventId, jobId, name, JOB_NAME_MAX\)/, "a job's rename allows what adding allows (VB5)");
 });

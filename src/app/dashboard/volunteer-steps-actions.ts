@@ -10,6 +10,7 @@ import { isUnpublishedCopy } from "@/lib/duplicate-event";
 import { sendInvitation } from "@/lib/send-invitation";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { utcToZonedDate } from "@/lib/time";
+import { JOB_NAME_MAX } from "@/lib/volunteer-setup";
 import { signupLastDay, signupRangeMessage } from "@/lib/volunteer-signup";
 import { publishCopy } from "@/app/dashboard/duplicate-actions";
 
@@ -49,7 +50,8 @@ export async function renameThingList(eventId: string, listId: string, name: str
   const clean = name.trim().slice(0, 80);
   if (!clean) return fail("Add the list's name");
   const supabase = await createClient();
-  const { data, error } = await supabase.from("stations").update({ name: clean }).eq("id", listId).eq("event_id", eventId).select("id");
+  // Lists of items only: a job's name goes through rename_job and its one-name-per-event check (built check B14).
+  const { data, error } = await supabase.from("stations").update({ name: clean }).eq("id", listId).eq("event_id", eventId).eq("signup_kind", "items").select("id");
   if (error) return fail(error);
   if (!data?.length) return fail(NOT_ALLOWED);
   done(eventId);
@@ -112,7 +114,7 @@ export async function saveThingNote(eventId: string, itemId: string, note: strin
 }
 
 /** Why a rename was refused, for the field's own words: blank, too long, or a name already used there. */
-export type RenameWhy = "empty" | "long" | "duplicate" | "denied";
+export type RenameWhy = "empty" | "long" | "duplicate" | "gone" | "denied";
 type RenameResult = { ok: true; name: string } | { ok: false; error: string; why: RenameWhy };
 
 async function rename(fn: "rename_thing" | "rename_job", eventId: string, id: string, name: string, max: number): Promise<RenameResult> {
@@ -126,7 +128,7 @@ async function rename(fn: "rename_thing" | "rename_job", eventId: string, id: st
   const { data, error } = await supabase.rpc(fn, args);
   if (error) {
     const hint = (error as { hint?: string }).hint;
-    if (error.code === "P0001" && (hint === "empty" || hint === "long" || hint === "duplicate")) return { ok: false, error: error.message, why: hint };
+    if (error.code === "P0001" && (hint === "empty" || hint === "long" || hint === "duplicate" || hint === "gone")) return { ok: false, error: error.message, why: hint };
     if (error.code !== "42501") console.error(`${fn} failed`, error);
     return { ok: false, error: error.code === "42501" ? NOT_ALLOWED : friendlyDbError(error), why: "denied" };
   }
@@ -142,9 +144,12 @@ export async function renameThing(eventId: string, thingId: string, name: string
   return rename("rename_thing", eventId, thingId, name, 100);
 }
 
-/** A job's name, fixed where it shows (spec 2026-12-08 B2): only the name changes; one name per job in the event. */
+/**
+ * A job's name, fixed where it shows (spec 2026-12-08 B2): only the name changes; one name per job in the event; up to
+ * 120 characters, the same as adding one (owner VB5).
+ */
 export async function renameJob(eventId: string, jobId: string, name: string): Promise<RenameResult> {
-  return rename("rename_job", eventId, jobId, name, 80);
+  return rename("rename_job", eventId, jobId, name, JOB_NAME_MAX);
 }
 
 /** Removes an item nobody has signed up to bring. The database refuses one with sign-ups (signups_block_delete). */

@@ -47,6 +47,7 @@ import {
   jobsTotal,
   moved,
   nextNeeding,
+  JOB_NAME_MAX,
   notAddedLine,
   pastChoices,
   pastedNames,
@@ -327,13 +328,14 @@ export function JobsStep({
             retry: problem.retry,
             message: problem.message ? `Couldn't save. ${problem.message}` : undefined,
           }
-        : busy
+        : busy || openNames?.hint === "saving"
           ? { kind: "saving" }
           : names.length
             ? {
                 kind: "unadded",
-                line: notAddedLine(names.length),
-                next: "Next adds them",
+                line: openNames ? `${notAddedLine(names.length)} · ${openNames.what} not saved` : notAddedLine(names.length),
+                // Next saves the open name first, then adds them (B3); a name that can't be saved holds Next.
+                next: openNames ? (openNames.hint === "open" ? "Next saves the name and adds them" : nameNextWords(openNames.hint, !next)) : "Next adds them",
               }
             : openNames
               ? {
@@ -651,7 +653,15 @@ export function JobsStep({
         status={status}
         next={next ?? undefined}
         quiet={openNeedsShift || jobs.length === 0 || names.length > 0 || Boolean(openNames)}
-        onNext={names.length && next ? () => void addPasted(next.href) : undefined}
+        onNext={
+          names.length && next
+            ? async () => {
+                // An open job name is saved (or asked about) before the pasted names are added and the page moves on (B3).
+                if (!(await leaveOpenNames())) return;
+                await addPasted(next.href);
+              }
+            : undefined
+        }
         nextBusy={busy && names.length > 0}
       />
       <AddJobFlow
@@ -743,7 +753,7 @@ function JobPanel({
             label="Job name"
             noun="job"
             editLabel={`Edit job name: ${job.name}`}
-            maxLength={80}
+            maxLength={JOB_NAME_MAX}
             others={jobs.filter((j) => j.id !== job.id && !j.items).map((j) => j.name)}
             sameWords={["Already a job here", "Use a different name"]}
             live={event.published}
@@ -751,12 +761,13 @@ function JobPanel({
             onEditing={setRenaming}
             save={saveName}
             ownPending
-            view={(edit, renamed) => (
+            view={(edit, renamed, shown) => (
               <>
                 <div className="flex flex-wrap items-start justify-between gap-x-3">
-                  <div className="flex min-w-0 items-start">
-                    <h2 className="min-w-0 py-1.5 text-xl leading-8 font-semibold [overflow-wrap:anywhere]">{job.name}</h2>
-                    {edit}
+                  {/* Edit right after the name; under it when both don't fit on one line (owner VB1, B16). */}
+                  <div className="flex min-w-0 flex-wrap items-start">
+                    <h2 className="mr-2 max-w-full min-w-0 py-1.5 text-xl leading-8 font-semibold [overflow-wrap:anywhere]">{shown}</h2>
+                    <span className="-ml-2 flex">{edit}</span>
                   </div>
                   <p className={`py-3 text-sm leading-5 tabular-nums ${status.warn ? "font-medium text-warning" : "text-muted"}`}>
                     {status.warn && <span aria-hidden>◆ </span>}
