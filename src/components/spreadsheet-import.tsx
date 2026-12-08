@@ -125,6 +125,8 @@ export function SpreadsheetImport({
 
   const records = useMemo(() => toRecords(rows, columns, choiceMaps), [rows, columns, choiceMaps]);
   const missing = fields.filter((f) => f.required && columns[f.key] == null);
+  // A required field with its own words for a missing answer says them under its picker, once Import is tried (12d).
+  const shout = (f: ImportField) => Boolean(tried && f.missing && f.required && columns[f.key] == null);
   const basePlan = useMemo(() => {
     if (missing.length) return null;
     if (kind === "bands") return planBands(records, { chaperoneLimit });
@@ -276,7 +278,7 @@ export function SpreadsheetImport({
                     value={columns[f.key] ?? ""}
                     onChange={(e) => setColumn(f.key, e.target.value === "" ? null : Number(e.target.value))}
                     aria-invalid={f.required && columns[f.key] == null && (tried || !f.noneLabel) ? true : undefined}
-                    aria-describedby={f.hint ? `${id}-${f.key}-hint` : undefined}
+                    aria-describedby={[shout(f) ? `${id}-${f.key}-missing` : "", f.hint ? `${id}-${f.key}-hint` : ""].filter(Boolean).join(" ") || undefined}
                   >
                     {/* A required column with a "none" answer starts at "Pick one", never red until Import is tried (L22). */}
                     <option value="">{f.noneLabel ? "— Pick one —" : "— Not in my spreadsheet —"}</option>
@@ -287,6 +289,12 @@ export function SpreadsheetImport({
                       </option>
                     ))}
                   </Select>
+                  {shout(f) && (
+                    <span id={`${id}-${f.key}-missing`} className="flex items-start gap-1.5 text-sm font-semibold text-danger">
+                      <span aria-hidden>▲</span>
+                      <span>{f.missing}</span>
+                    </span>
+                  )}
                   {f.hint && (
                     <span id={`${id}-${f.key}-hint`} className="text-sm text-muted">
                       {f.hint}
@@ -295,9 +303,9 @@ export function SpreadsheetImport({
                 </label>
               ))}
             </div>
-            {missing.length > 0 && (tried || !missing.every((f) => f.noneLabel)) && (
+            {missing.some((f) => !shout(f)) && (tried || !missing.every((f) => f.noneLabel)) && (
               <p role="alert" className="mt-3 text-sm font-semibold text-danger">
-                Pick a column for {missing.map((f) => f.label).join(", ")}.
+                Pick a column for {missing.filter((f) => !shout(f)).map((f) => f.label).join(", ")}.
               </p>
             )}
           </fieldset>

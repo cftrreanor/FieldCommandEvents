@@ -122,7 +122,7 @@ export function WhosSignedUp({ eventId, jobId, jobName, first }: { eventId: stri
   const day = Boolean(roster?.deskOpen && roster.manage);
   const now = roster ? Date.parse(roster.now) : 0;
   const isHere = (p: RosterPerson) => here[p.assignmentId] ?? p.checkedIn;
-  const clock = roster ? new Date(roster.now).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+  const clock = roster ? new Date(roster.now).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: roster.timezone }) : "";
 
   const adultLine = (s: RosterShift) => {
     if (!s.adultsNeeded) return null;

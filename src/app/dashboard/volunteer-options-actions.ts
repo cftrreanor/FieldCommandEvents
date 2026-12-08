@@ -114,6 +114,8 @@ export type JobRoster = {
   /** "Sat, Oct 17": the event's first day, for the phone rule's line. */
   firstDay: string;
   now: string;
+  /** The event's time zone: the desk's clock reads in it, wherever the phone is. */
+  timezone: string;
 };
 
 /** A job's Who's signed up (12b): the roster with the phone rule applied in the database (`station_roster`, B25). */
@@ -194,6 +196,7 @@ export async function loadJobRoster(eventId: string, jobId: string): Promise<{ o
       deskOpen: today >= dayBefore && today <= ev.ends_on,
       firstDay: formatDate(ev.starts_on, { year: undefined }),
       now: now.toISOString(),
+      timezone: tz,
     },
   };
 }

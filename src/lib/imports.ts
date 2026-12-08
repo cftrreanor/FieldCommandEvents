@@ -25,6 +25,8 @@ export type ImportField = {
   noneLabel?: string;
   /** Under its picker: what the column is for ("Checked against each job's age rules"). */
   hint?: string;
+  /** Said under its picker when Import is tried with no answer (a field with a `noneLabel`). */
+  missing?: string;
 };
 
 /** The column picker's value for a field's `noneLabel`: every row reads blank. */
@@ -91,6 +93,7 @@ const volunteerEventFields: ImportField[] = [
     aliases: ["under 18?", "under 18", "minor", "student", "is minor", "child"],
     example: "No",
     noneLabel: "No one in this file is under 18",
+    missing: "Pick the column that says who's under 18, or No one in this file is under 18",
     hint: "Checked against each job's age rules",
   },
   { key: "guardianName", label: "Parent or guardian name", aliases: ["parent name", "guardian name", "parent", "guardian", "parent or guardian"], example: "" },

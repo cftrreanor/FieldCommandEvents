@@ -190,7 +190,9 @@ export function MoreOptions({
     timer.current = undefined;
     setTyping(false);
     const text = placeRef.current?.value ?? "";
-    if (placeProblem(text)) return;
+    // Too long: say so once typing stops, not only when the box is left (built check); nothing saves until it's fixed.
+    const pp = placeProblem(text);
+    if (pp) return setProblems((p) => ({ ...p, location: pp }));
     void saveField("location", text.trim());
   }, [live, saveField]);
 
