@@ -3,6 +3,10 @@
 Each step ends with something you can show a real school, PTO, or booster club.
 Last updated October 2026.
 
+**Open work now lives in GitHub issues** (owner, 2026-12-08), labeled `priority: now`, `priority: next`, or
+`priority: later` by docs/priority-rating.md. Issues 390–413 were made from the Next, Before the pilot ends, and Later
+lists below; new out-of-scope work goes straight to an issue.
+
 ## Built
 
 **Foundation**
