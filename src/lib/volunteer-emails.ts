@@ -55,7 +55,7 @@ export const manageUrl = (origin: string, e: { access_token: string }) => `${ori
 export const icsDownloadUrl = (origin: string, manageToken: string) => `${origin}/cal/${manageToken}`;
 
 export function toIcsEvent(e: CalendarEntry, origin: string): IcsEvent {
-  const lead = e.lead_name ? `Lead: ${e.lead_name}${e.lead_phone ? `, ${formatPhone(e.lead_phone)}` : ""}` : null;
+  const lead = e.lead_name ? `Coordinator: ${e.lead_name}${e.lead_phone ? `, ${formatPhone(e.lead_phone)}` : ""}` : null;
   return {
     uid: `${e.assignment_id}@fieldcommandevents.com`,
     timezone: e.timezone,
@@ -93,13 +93,16 @@ const CALENDAR_TIP = "The calendar invite in this email keeps your calendar up t
 function shiftRow(e: CalendarEntry, tz: string, origin: string, multiDay: boolean) {
   return {
     title: jobAndShift(e.station_name, e.shift_title),
+    // One block in one order, as the sign-up page and My sign-ups (12e): when, Where, Report to, what they do, Coordinator.
     detail: [
-      multiDay ? formatDate(utcToZonedDate(e.starts_at, tz), { year: undefined }) : formatDate(utcToZonedDate(e.starts_at, tz)),
-      formatTimeRange(e.starts_at, e.ends_at, tz),
+      `${multiDay ? formatDate(utcToZonedDate(e.starts_at, tz), { year: undefined }) : formatDate(utcToZonedDate(e.starts_at, tz))} · ${formatTimeRange(e.starts_at, e.ends_at, tz)}`,
+      e.venue_name || e.venue_address ? `Where: ${[e.venue_name, e.venue_address].filter(Boolean).join(", ")}` : null,
       e.station_location ? `Report to: ${e.station_location}` : null,
+      [e.shift_description, e.instructions].filter(Boolean).join(" ") || null,
+      e.lead_name ? `Coordinator: ${e.lead_name}` : null,
     ]
       .filter(Boolean)
-      .join(" · "),
+      .join("\n"),
     // Copies, for other calendars: they don't update, so they stay quiet.
     linksLabel: "Other calendars (no updates):",
     links: [

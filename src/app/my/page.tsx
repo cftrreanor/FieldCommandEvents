@@ -414,7 +414,7 @@ function ShiftCard({
       {r.lead_name && (
         <div className="mt-3 rounded-lg bg-background px-3 py-2 text-sm">
           <p>
-            <span className="font-medium">Your lead:</span> {r.lead_name}
+            <span className="font-medium">Coordinator:</span> {r.lead_name}
           </p>
           <p className="mt-0.5 flex flex-wrap gap-x-4">
             {r.lead_phone && (
