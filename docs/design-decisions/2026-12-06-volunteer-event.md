@@ -183,3 +183,15 @@ docs/design-reviews/2026-12-08-volunteer-fixes-built/.
 | VB24 | A second Back while "Save the new name?" shows keeps the question up and is otherwise ignored | The person is already being asked; going back twice would skip a page | Yes (owner, 2026-12-08) |
 | VB25 | When "Save the new name?" appears with its box scrolled away, the page centers the question; the box's label can sit above the top edge | The question and its three choices are what needs answering | Yes (owner, 2026-12-08) |
 
+
+### A job's More options, phone first (owner, 2026-12-08)
+
+The owner reported that a volunteer job's "More options" opened the old job page, not built for phones. Mock-ups round 1:
+docs/design-reviews/2026-12-08-more-options-mockups/, spec docs/design-specs/2026-12-08-volunteer-more-options.md.
+
+| # | Question | Decision | Owner |
+|---|----------|----------|-------|
+| MO1 | Where instructions for volunteers are typed | Job page only: one box, "What they do", several lines, help "What to do, wear, and bring". Not on More options | Yes (owner, 2026-12-08) |
+| MO2 | Where volunteers see "Where volunteers report" | Everywhere, one rule: the sign-up page, the confirmation email, and My sign-ups | Yes (owner, 2026-12-08) |
+| MO3 | What only the old page has for volunteer events (Items to bring lists' settings, a job's Who's signed up, the daily summary setting, Import volunteers) | Move them all now, in this piece of work, so a volunteer event no longer needs the old page | Yes (owner, 2026-12-08) |
+| MO4 | Saving on More options | As drawn: saves as you go before publishing; once published, "Save changes" appears after a change (as Edit shift). The bar's button says "Back to Face painting", not "Next up" (a logged departure from the setup pattern) | Yes (owner, 2026-12-08) |
