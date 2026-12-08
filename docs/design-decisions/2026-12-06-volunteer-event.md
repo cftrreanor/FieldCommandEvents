@@ -174,3 +174,12 @@ docs/design-reviews/2026-12-08-volunteer-fixes-built/.
 | VB20 | In Links to share on a volunteer event, Copy link, QR code, and Close sign-up go under the link when they don't fit beside it, at every width | The link stays readable at 1440 (B16); other kinds keep one line | To confirm |
 | VB21 | Jobs with pasted names waiting and a job name open: the bar says "2 jobs not added · Job name not saved" and "Next saves the name and adds them" | Says both things Next does (B3) | To confirm |
 
+### Builder choices while fixing the re-check, R1–R8 (2026-12-08)
+
+| # | Choice | Why | Owner |
+|---|--------|-----|-------|
+| VB22 | The Publish card, the volunteering page, and the Published screen keep "Copy sign-up link" as their words; only the two Links to share rows say "Copy link" | Those places have no row heading saying which link it is | To confirm |
+| VB23 | Something that isn't there (removed earlier or meanwhile) says "It was removed a moment ago. Reload the page" even when it was removed long ago | One message for both; the reload shows what's there now | To confirm |
+| VB24 | A second Back while "Save the new name?" shows keeps the question up and is otherwise ignored | The person is already being asked; going back twice would skip a page | To confirm |
+| VB25 | When "Save the new name?" appears with its box scrolled away, the page centers the question; the box's label can sit above the top edge | The question and its three choices are what needs answering | To confirm |
+

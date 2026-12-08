@@ -59,7 +59,10 @@ test("every way out runs the helper", () => {
   assert.match(things, /useBackHold\(Boolean\(names\)\)/, "Items to bring: the phone's Back");
   assert.match(things, /if \(leavingHold\(\)\) router\.replace\(to\);/);
   const hold = src("components/open-names.ts");
-  assert.match(hold, /if \(hasOpenNames\(\)\) \{\n\s+window\.history\.pushState\(\{ \[HOLD\]: true \}[\s\S]{0,200}leaveOpenNames\(\)\.then/);
+  assert.match(hold, /if \(hasOpenNames\(\)\) \{\n\s+leaving = true;\n\s+window\.history\.pushState\(\{ \[HOLD\]: true \}[\s\S]{0,200}leaveOpenNames\(\)\n\s+\.then/);
+  // A second Back while one leave runs is held again and ignored, so the page never goes back twice (re-check R1).
+  assert.match(hold, /if \(leaving\) \{\n\s+window\.history\.pushState\(\{ \[HOLD\]: true \}, "", window\.location\.href\);\n\s+return;/);
+  assert.match(hold, /\.finally\(\(\) => \{\n\s+leaving = false;/);
 });
 
 test("a leave question always offers Keep editing, and Escape keeps editing (B6)", () => {
@@ -80,4 +83,10 @@ test("the older editors and the list namer use the database's rename rules (B14,
   const list = steps.slice(steps.indexOf("export async function renameThingList"));
   assert.match(list.slice(0, 1200), /\.eq\("signup_kind", "items"\)/, "naming a list can't rename a job");
   assert.match(steps, /rename\("rename_job", eventId, jobId, name, JOB_NAME_MAX\)/, "a job's rename allows what adding allows (VB5)");
+});
+
+test("Cancel and Escape wait while a name saves (re-check R3)", () => {
+  const edit = src("components/name-edit.tsx");
+  assert.match(edit, /const cancel = \(\) => \{\n(\s+\/\/.*\n)?\s+if \(saving\) return;/);
+  assert.match(edit, /onClick=\{cancel\} aria-disabled=\{saving \|\| undefined\}/);
 });

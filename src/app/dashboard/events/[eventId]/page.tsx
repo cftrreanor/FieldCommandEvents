@@ -442,7 +442,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
               url: publicUrl,
               on: true,
               // A volunteer event's copy buttons all say they copied, the same on the whole card (built check B8).
-              volunteerCopy: copyStyle(event.event_type) === "button" ? { label: "Copy link", said: "Event page link copied", box: "Event page link" } : undefined,
+              volunteerCopy: copyStyle(event.event_type) === "button" ? { label: "Copy link", spoken: "Copy event page link", said: "Event page link copied", box: "Event page link" } : undefined,
             },
     ...(groupsHere
       ? [
@@ -2116,9 +2116,10 @@ type ShareRow = {
    * A volunteer event's links: a copy button that says it copied (spec 2026-12-08 B5; built check B8), with its words,
    * what it says once copied, and the blocked box's label. Others keep CopyLink.
    */
-  volunteerCopy?: { label: string; said: string; box: string };
+  volunteerCopy?: { label: string; spoken: string; said: string; box: string };
 };
-const SIGNUP_COPY = { label: COPY_SIGNUP_LABEL, said: "Sign-up link copied", box: "Sign-up link" };
+// Both rows say "Copy link" (each has its own heading); their spoken names and lines say which link (re-check R7).
+const SIGNUP_COPY = { label: "Copy link", spoken: COPY_SIGNUP_LABEL, said: "Sign-up link copied", box: "Sign-up link" };
 
 /**
  * Links to share, at the top of a live event: every public page it has, one
@@ -2159,6 +2160,7 @@ function ShareLinks({ rows, qrs, slug, canFix }: { rows: ShareRow[]; qrs: (strin
                     <VolunteerCopyButton
                       url={r.url}
                       label={r.volunteerCopy.label}
+                      spoken={r.volunteerCopy.spoken}
                       copiedWords={r.volunteerCopy.said}
                       boxLabel={r.volunteerCopy.box}
                       className={linkClass}

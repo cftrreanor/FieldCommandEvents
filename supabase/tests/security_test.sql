@@ -17853,12 +17853,18 @@ end $$;
 insert into public.station_items (id, station_id, event_id, name, needed, sort_order) values
   ('af000000-0000-0000-0000-00000000f9c9', 'af000000-0000-0000-0000-00000000f9b1', 'af000000-0000-0000-0000-0000000000e9', 'Napkins', 1, 9);
 delete from public.station_items where id = 'af000000-0000-0000-0000-00000000f9c9';
-do $$ declare ok boolean := false; begin
+do $$ declare ok boolean := false; h text; begin
   begin
     perform public.rename_thing('af000000-0000-0000-0000-00000000f9c9', 'Napkins (pack)');
-  exception when insufficient_privilege or sqlstate 'P0001' then ok := true;
+  exception when sqlstate 'P0001' then get stacked diagnostics h = pg_exception_hint; ok := h = 'gone';
   end;
-  assert ok, 'rename: a removed item can''t be renamed';
+  assert ok, 'rename: a removed item says it was removed (not "no permission")';
+  ok := false;
+  begin
+    perform public.rename_job('af000000-0000-0000-0000-00000000f9cf', 'Gone job');
+  exception when sqlstate 'P0001' then get stacked diagnostics h = pg_exception_hint; ok := h = 'gone';
+  end;
+  assert ok, 'rename: a job that isn''t there says it was removed';
   assert not exists (select 1 from public.station_items where id = 'af000000-0000-0000-0000-00000000f9c9'), 'rename: and it stays removed';
 end $$;
 

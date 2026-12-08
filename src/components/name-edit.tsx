@@ -103,7 +103,10 @@ export function NameEdit({
   const [saved, setSaved] = useState<string | null>(null);
   // Each refused try (Save, Enter, or a way out) shows the error afresh, so it's said again and seen to happen (B16).
   const [tries, setTries] = useState(0);
-  const shownName = saved !== null && name === renamedFrom ? saved : name;
+  // The page's name when that save was made: the saved one is the name (shown, and checked against) until the page's
+  // own copy changes (built check B12; re-check R8).
+  const [savedOver, setSavedOver] = useState<string | null>(null);
+  const shownName = saved !== null && name === savedOver ? saved : name;
   const box = useRef<HTMLInputElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -171,14 +174,14 @@ export function NameEdit({
     if (!t)
       return {
         head: `Add the ${noun}'s name`,
-        sub: `Use Cancel to keep ${name}`,
+        sub: `Use Cancel to keep ${shownName}`,
       };
     if (t.length > maxLength)
       return {
         head: `Keep it to ${maxLength} characters`,
-        sub: `Use Cancel to keep ${name}`,
+        sub: `Use Cancel to keep ${shownName}`,
       };
-    if (t !== name.trim() && others.some((o) => o.trim().toLowerCase() === t.toLowerCase())) return { head: sameWords[0], sub: sameWords[1] };
+    if (t !== shownName.trim() && others.some((o) => o.trim().toLowerCase() === t.toLowerCase())) return { head: sameWords[0], sub: sameWords[1] };
     return null;
   };
 
@@ -207,7 +210,7 @@ export function NameEdit({
   };
   const saveNow = async (): Promise<boolean> => {
     const t = value.trim();
-    if (t === name.trim()) {
+    if (t === shownName.trim()) {
       close();
       return true;
     }
@@ -244,8 +247,9 @@ export function NameEdit({
       return false;
     }
     setSaved(r.name);
-    setRenamedFrom(name);
-    setSaid(`Renamed from ${name}`);
+    setSavedOver(name);
+    setRenamedFrom(shownName);
+    setSaid(`Renamed from ${shownName}`);
     close();
     return true;
   };
@@ -255,7 +259,9 @@ export function NameEdit({
   });
 
   const cancel = () => {
-    setValue(name);
+    // Not while saving: the save would land anyway (re-check R3).
+    if (saving) return;
+    setValue(shownName);
     answer.current?.(true);
     answer.current = null;
     close();
@@ -270,18 +276,31 @@ export function NameEdit({
 
   /** A way out: save, or on a published event ask first. */
   const leave = useCallback(async (): Promise<boolean> => {
-    const changed = (box.current?.value ?? "").trim() !== name.trim();
+    const changed = (box.current?.value ?? "").trim() !== shownName.trim();
     if (!changed) {
       close();
       return true;
     }
     if (!live) return trySaveRef.current();
     setAsking(true);
-    requestAnimationFrame(() => question.current?.focus({ preventScroll: true }));
+    // The question takes focus and is scrolled into view, clear of the bar and keyboard, even when the box had been
+    // scrolled off screen before Back (re-check R2).
+    requestAnimationFrame(() => {
+      const q = question.current;
+      if (!q) return;
+      q.focus({ preventScroll: true });
+      const r = q.getBoundingClientRect();
+      const vv = window.visualViewport;
+      const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+      if (r.top < 0 || r.bottom > bottom) q.scrollIntoView({ block: "center" });
+      keepClear(question);
+    });
+    // Asked again (a second Back while the question shows): the earlier ask ends as "stay" (re-check R1).
+    answer.current?.(false);
     return new Promise<boolean>((resolve) => {
       answer.current = resolve;
     });
-  }, [close, live, name]);
+  }, [close, live, shownName]);
 
   useEffect(() => {
     if (!editing) return;
@@ -306,7 +325,6 @@ export function NameEdit({
         setValue(shownName);
         setProblem(null);
         setRenamedFrom(null);
-        setSaved(null);
         setSaid("");
         onEditing(true);
       }}
@@ -362,7 +380,7 @@ export function NameEdit({
             if (e.key === "Escape") {
               e.preventDefault();
               if (asking) keepEditing();
-              else cancel();
+              else cancel(); // does nothing while saving (R3)
             }
           }}
           aria-invalid={problem ? true : undefined}
@@ -430,7 +448,7 @@ export function NameEdit({
             <button type="submit" aria-disabled={saving || undefined} className={`${FILLED} min-w-20 aria-disabled:opacity-70`}>
               {saving ? "Saving…" : problem?.retry ? "Try again" : "Save"}
             </button>
-            <button type="button" onClick={cancel} aria-label={`Cancel editing ${name}`} className={QUIET}>
+            <button type="button" onClick={cancel} aria-disabled={saving || undefined} aria-label={`Cancel editing ${shownName}`} className={`${QUIET} aria-disabled:opacity-70`}>
               Cancel
             </button>
           </div>

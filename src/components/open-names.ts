@@ -86,15 +86,27 @@ export function useBackHold(open: boolean) {
   const held = useRef(false);
   useEffect(() => {
     if (onHold()) held.current = true;
+    // One leave at a time: a second Back while the first is saving or asking is held again and ignored, so the page
+    // never goes back twice (re-check R1).
+    let leaving = false;
     const onPop = () => {
       if (!held.current || onHold()) return;
-      if (hasOpenNames()) {
+      if (leaving) {
         window.history.pushState({ [HOLD]: true }, "", window.location.href);
-        void leaveOpenNames().then((ok) => {
-          if (!ok) return;
-          held.current = false;
-          window.history.go(-2);
-        });
+        return;
+      }
+      if (hasOpenNames()) {
+        leaving = true;
+        window.history.pushState({ [HOLD]: true }, "", window.location.href);
+        void leaveOpenNames()
+          .then((ok) => {
+            if (!ok) return;
+            held.current = false;
+            window.history.go(-2);
+          })
+          .finally(() => {
+            leaving = false;
+          });
         return;
       }
       held.current = false;

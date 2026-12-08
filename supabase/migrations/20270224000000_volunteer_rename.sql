@@ -12,8 +12,10 @@
 --      items editor, updateItem, calls the function too). A job's name keeps its direct grant: band contests' check-in
 --      stations, fairs, the older job editor (updateStation), and lists of items (renameThingList) still save it
 --      directly. A volunteer event's job pages go through rename_job.
---   4. Either one, when the item or job was removed while it waited its turn, says so (hint 'gone') rather than
---      reporting a rename that didn't happen (built check B10).
+--   4. Either one, when the item or job isn't there (removed earlier, or while it waited its turn), says so (hint
+--      'gone') rather than "no permission" or a rename that didn't happen (built check B10, re-check R4). The
+--      permission error is only for something that exists and the person can't manage. Nothing private is told: an id
+--      that isn't there says only that.
 --
 -- Both are new (no earlier version to redefine).
 
@@ -30,7 +32,10 @@ declare
   cur text;
 begin
   select i.id, i.event_id, i.station_id, i.name into it from station_items i where i.id = p_thing;
-  if not found or not public.can_manage_volunteers(it.event_id) then
+  if not found then
+    raise exception 'It was removed a moment ago. Reload the page' using errcode = 'P0001', hint = 'gone';
+  end if;
+  if not public.can_manage_volunteers(it.event_id) then
     raise exception 'You don''t have permission to do that.' using errcode = '42501';
   end if;
   if nm = '' then
@@ -72,7 +77,10 @@ declare
   cur text;
 begin
   select s.id, s.event_id, s.name, s.signup_kind into j from stations s where s.id = p_job;
-  if not found or not public.can_manage_volunteers(j.event_id) then
+  if not found then
+    raise exception 'It was removed a moment ago. Reload the page' using errcode = 'P0001', hint = 'gone';
+  end if;
+  if not public.can_manage_volunteers(j.event_id) then
     raise exception 'You don''t have permission to do that.' using errcode = '42501';
   end if;
   if nm = '' then

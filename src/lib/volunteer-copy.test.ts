@@ -30,7 +30,7 @@ test("the event page picks the button by kind, and a band contest's Get the word
   const page = src("app/dashboard/events/[eventId]/page.tsx");
   assert.match(page, /volunteerCopy: copyStyle\(event\.event_type\) === "button" \? SIGNUP_COPY : undefined/);
   // The Everyone row on the same card says it copied too (built check B8).
-  assert.match(page, /who: "Everyone",\n\s+what: "Event page: date, place, and maps",[\s\S]{0,300}\{ label: "Copy link", said: "Event page link copied", box: "Event page link" \}/);
+  assert.match(page, /who: "Everyone",\n\s+what: "Event page: date, place, and maps",[\s\S]{0,300}\{ label: "Copy link", spoken: "Copy event page link", said: "Event page link copied", box: "Event page link" \}/);
   const share = page.slice(page.indexOf("function GetTheWordOut"), page.indexOf("function ShareLinks"));
   assert.ok(share.length > 0);
   assert.doesNotMatch(share, /VolunteerCopyButton/);
@@ -40,4 +40,10 @@ test("the event page picks the button by kind, and a band contest's Get the word
 test("the blocked box selects the whole link on iPhones too (B13)", () => {
   const button = src("components/volunteer-copy-button.tsx");
   assert.match(button, /setSelectionRange\(0, el\.value\.length\)/);
+});
+
+test("both Links to share rows read Copy link, and each is named for its link (re-check R7)", () => {
+  const page = src("app/dashboard/events/[eventId]/page.tsx");
+  assert.match(page, /const SIGNUP_COPY = \{ label: "Copy link", spoken: COPY_SIGNUP_LABEL, said: "Sign-up link copied", box: "Sign-up link" \};/);
+  assert.match(src("components/volunteer-copy-button.tsx"), /aria-label=\{spoken \?\? label\}/);
 });

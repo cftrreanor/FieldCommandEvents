@@ -621,7 +621,7 @@ function ThingRow({
             {/* Who sees it first, in one line (B5; the "for spelling fixes" line is dropped, VB12). */}
             {thing.claimed > 0 && (
               <p className="text-sm">
-                {thing.claimed === 1 ? "The 1 signed up sees the new name" : `The ${thing.claimed} signed up see the new name`}. Nobody is emailed
+                {thing.claimed === 1 ? "The volunteer who signed up sees the new name" : `The ${thing.claimed} volunteers who signed up see the new name`}. Nobody is emailed
               </p>
             )}
             {/* The count, tucked away while the name is open, kept as it was (spec section 1; C8). */}

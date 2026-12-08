@@ -19,6 +19,7 @@ const LINK = "inline-flex min-h-11 min-w-11 items-center justify-center px-1 tex
 export function VolunteerCopyButton({
   url,
   label = COPY_SIGNUP_LABEL,
+  spoken,
   copiedWords = "Sign-up link copied",
   className,
   boxSlot,
@@ -27,6 +28,8 @@ export function VolunteerCopyButton({
 }: {
   url: string;
   label?: string;
+  /** The button's spoken name when its words are shorter than what it copies ("Copy link" read as "Copy sign-up link"). */
+  spoken?: string;
   /** What the live line says once it's copied. */
   copiedWords?: string;
   className?: string;
@@ -115,7 +118,7 @@ export function VolunteerCopyButton({
 
   return (
     <>
-      <button ref={button} type="button" onClick={() => void copy()} aria-label={label} className={className}>
+      <button ref={button} type="button" onClick={() => void copy()} aria-label={spoken ?? label} className={className}>
         {/* Both words in one cell: the button keeps the width of the longer, so the row never shifts (C4). */}
         <span className="inline-grid justify-items-center">
           <span className={`[grid-area:1/1] ${copied ? "invisible" : ""}`}>{label}</span>

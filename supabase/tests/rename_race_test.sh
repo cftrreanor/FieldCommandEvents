@@ -40,26 +40,40 @@ SQL
 
 fail() { echo "FAIL: rename race: $1" >&2; exit 1; }
 
+# Waits until the first session holds its row locks and sits in pg_sleep (re-check R5): no guessing at timing.
+held() {
+  for _ in $(seq 1 100); do
+    n=$(q -At -c "select count(*) from pg_stat_activity a
+                  where a.application_name = 'rename_race_first' and a.wait_event = 'PgSleep'
+                    and exists (select 1 from pg_locks l where l.pid = a.pid and l.granted
+                                  and l.mode in ('RowShareLock', 'RowExclusiveLock'));")
+    [ "$n" -gt 0 ] && return 0
+    sleep 0.1
+  done
+  fail "the first session never took its lock"
+}
+first() { PGAPPNAME=rename_race_first q -c "$1" >/dev/null & }
+
 # 1. Two items, one name, at once.
-q -c "$HOST begin; select public.rename_thing('$(ID c1)', 'Lemonade'); select pg_sleep(2); commit;" >/dev/null &
+first "$HOST begin; select public.rename_thing('$(ID c1)', 'Lemonade'); select pg_sleep(2); commit;"
 first=$!
-sleep 0.7
+held
 if out=$(q -c "$HOST select public.rename_thing('$(ID c2)', 'LEMONADE');" 2>&1); then fail "two items took the same name at once"; fi
 grep -q "already on this list" <<<"$out" || fail "the second item rename gave: $out"
 wait "$first"
 
 # 2. Two jobs, one name, at once.
-q -c "$HOST begin; select public.rename_job('$(ID b2)', 'Snack bar'); select pg_sleep(2); commit;" >/dev/null &
+first "$HOST begin; select public.rename_job('$(ID b2)', 'Snack bar'); select pg_sleep(2); commit;"
 first=$!
-sleep 0.7
+held
 if out=$(q -c "$HOST select public.rename_job('$(ID b3)', 'snack bar');" 2>&1); then fail "two jobs took the same name at once"; fi
 grep -q "already a job here" <<<"$out" || fail "the second job rename gave: $out"
 wait "$first"
 
 # 3. An item removed while its rename waits.
-q -c "begin; delete from public.station_items where id = '$(ID c3)'; select pg_sleep(2); commit;" >/dev/null &
+first "begin; delete from public.station_items where id = '$(ID c3)'; select pg_sleep(2); commit;"
 first=$!
-sleep 0.7
+held
 if out=$(q -c "$HOST select public.rename_thing('$(ID c3)', 'Ice (bag)');" 2>&1); then fail "a removed item read as renamed"; fi
 grep -q "removed a moment ago" <<<"$out" || fail "the removed item's rename gave: $out"
 wait "$first"
