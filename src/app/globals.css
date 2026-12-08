@@ -565,6 +565,13 @@ html:has(.sticky[class*="bottom-[var(--pin-bottom"]) {
   }
 }
 
+/* A name open for editing in place (src/components/name-edit.tsx, volunteer events): room for the keyboard under the
+   page too, so the last row of a long list can scroll above the pinned bar and an iPhone's keyboard, which covers the
+   page without shrinking it (built check B1, lesson L40). `--kb` is 0 where the page shrinks for the keyboard. */
+html[data-name-open][data-keyboard="up"] body {
+  padding-bottom: calc(5.5rem + var(--kb, 0px));
+}
+
 /* My team's windows: in dark mode a raised color with a visible edge, over a darker page, so a
    waiting decision stands out (design review 2026-11-05). */
 .team-window {

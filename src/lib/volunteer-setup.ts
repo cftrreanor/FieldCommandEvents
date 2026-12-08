@@ -103,6 +103,9 @@ export function daysFor(choice: string | null, days: string[]): string[] {
 // ---------------------------------------------------------------------------------------------------------------
 
 export type FlowWhen = "whole" | "part" | "around";
+/** The most characters in a job's name, when adding one and when renaming it (owner VB5). */
+export const JOB_NAME_MAX = 120;
+
 export type FlowSplit = "one" | "60" | "120" | "custom";
 export type FlowAnswers = {
   name: string;

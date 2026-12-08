@@ -120,6 +120,68 @@ matched to the pixel: `docs/design-reviews/2026-12-07-volunteer-needs-built-2/ba
   volunteer item list.
 - **Left as is**: links in emails for job instructions and item notes (main links nothing), and changes only volunteer
   events reach (their own pages, drawers, and pinned bar).
+- **Copy feedback** (2026-12-08): "when someone clicks 'copy' or 'copy link' give them feedback that something is
+  copied - build that in the volunteer fix PR."
+
+## Volunteer fixes mock-ups, owner answers (2026-12-08)
+Spec: docs/design-specs/2026-12-08-volunteer-fixes.md.
+
+| # | Question | Recommended | Owner |
+|---|----------|-------------|-------|
+| VF1 | Renaming an item volunteers already signed up to bring: are they told? | Offer an unchecked "Email them the new name" | Never email. The new name just shows on their page and reminders |
+| VF2 | Fixing a Coordinator's mistyped email: the link sent to the wrong address | Stops working; a fresh invitation goes to the right address; no Edit after accepting | As recommended |
+| VF3 | After "Save and add another job": "✓ Saved …" with Open it and Undo (Undo until someone signs up) | As drawn | As drawn |
+| VF4 | The new "✓ Copied" copy button in other event kinds too? | Everywhere | Volunteer events only for now; log it for when the next event type or function gets its turn |
+| VF5 | Scope after the mock-up panel: keep it simple? | Edit for item and job names, plus copy feedback; the extras wait | Simple: Edit for names, plus copy. Asked "Why can't we just have an 'edit' button that allows them to re-type the job or item name?" |
+| VF6 | The button's word | "Edit" | Edit |
+
+Dropped for now (to docs/ROADMAP.md): fixing a Coordinator's mistyped email, Undo after "Save and add another job",
+the pasted-names preview, and duties on shift rows and when adding shifts. The panel's severity 3 findings S1, S4, S5,
+and S7 were about these and go with them. S2 (copy for screen readers), S3 (a database rule for renaming an item), and
+S6 (one rule for an open box on every way out) stay, fixed as the panel suggested; the owner was told 2026-12-08.
+
+## Builder choices, volunteer fixes (2026-12-08)
+Built from docs/design-specs/2026-12-08-volunteer-fixes.md with light check C1–C10. Screenshots:
+docs/design-reviews/2026-12-08-volunteer-fixes-built/.
+
+| # | Choice | Why | Owner |
+|---|--------|-----|-------|
+| VB1 | "Edit" sits just right of the name, top-aligned, 8 px from "Edit note" below it; a long name wraps beside it | One place on every row (C7), and the name never pushes Edit off a phone | Changed (owner, 2026-12-08): when the name and Edit don't fit on one line, Edit drops under the name, as drawn |
+| VB2 | On a published event, the bar's second line reads "Going back asks first" while a name is open | The spec's "Next saves it" isn't true there: leaving asks "Save the new name?" | Yes (owner, 2026-12-08) |
+| VB3 | The bar says "Item name not saved" (or "Job name not saved"), not "1 change not saved" | Says which box, matching the mock-ups | Yes (owner, 2026-12-08) |
+| VB4 | A job can't be renamed to another job's name in the same event; an item list's name doesn't count | Item lists live in the same table as jobs but are a different thing to people | Yes (owner, 2026-12-08) |
+| VB5 | Job names can be up to 120 characters when added but 80 when renamed | 80 is the box's limit in the spec; older names stay as they are until edited | Changed (owner, 2026-12-08): renaming allows 120 characters, the same as adding |
+| VB6 | The "What they do" drawer now holds the duties only, titled "What Ticket table volunteers do" | The name has its own Edit now, so two places to rename would be one too many | Yes (owner, 2026-12-08) |
+| VB7 | The parent's copy button on the volunteer sign-up page says "Link copied", then "Send it to your parent or guardian." shows under it | The next step appears once it applies | Yes (owner, 2026-12-08) |
+| VB8 | The phone's Back button on Items to bring (a real page change) can't be held to ask first; closing the tab still asks | Browsers don't allow holding it there; on a job page it's held | Changed (owner, 2026-12-08): the phone's Back on Items to bring saves or asks, the same as the job page |
+| VB9 | Opening a drawer (a note, duties) while a name is open isn't treated as leaving | The name box stays open behind it and nothing is lost | Yes (owner, 2026-12-08) |
+| VB10 | The older all-items editor and the older station editor rename through the same database rule for volunteer events | One rule for renaming, whichever page it's done from | Yes (owner, 2026-12-08) |
+| VB11 | The keyboard mock-up page (git-ignored) was moved out of the project, not deleted, because it broke lint | The brief allowed removing it; moving keeps a copy | Yes (owner, 2026-12-08) |
+| VF7 | Fix the built-page check findings B1–B16 (docs/design-reviews/2026-12-08-volunteer-fixes-built.md), then a quick look | Fix all | Fix all |
+
+### Builder choices while fixing B1–B16 (2026-12-08)
+
+| # | Choice | Why | Owner |
+|---|--------|-----|-------|
+| VB12 | The "For spelling fixes. For a different item, add a new one" line is dropped, not put behind an ⓘ. A live item's box says "The 3 signed up see the new name. Nobody is emailed", then "4 needed · 3 signed up" | Two lines (L37); an ⓘ would add a third tap target for a line people rarely need | Yes (owner, 2026-12-08) |
+| VB13 | Edit drops under the name when both don't fit on a line on the job page's heading too, not only on Items to bring | The same rule in both places (VB1 as changed) | Yes (owner, 2026-12-08) |
+| VB14 | Renaming something another organizer removed a moment before says "Couldn't save: this item was just removed / Reload the page" | Plainer than "no permission", which isn't what happened | Yes (owner, 2026-12-08) |
+| VB15 | The step bar marks the step you're on with ◆ in amber whenever something on it isn't saved (volunteer events' step bar only) | Items and Jobs looked different only because Jobs also needed work (B16) | Yes (owner, 2026-12-08) |
+| VB16 | Back is held with one extra history entry while a name is open on Items to bring; once the name closes, the next Back steps over it. Leaving by Next takes its place | One Back is still one step; nothing needs the browser to allow more | Yes (owner, 2026-12-08) |
+| VB17 | While a name is open, the page gets the keyboard's height of room under it, so the last row of a long list can rise above an iPhone keyboard | Without it the end of the page can't scroll clear of the keyboard (B1) | Yes (owner, 2026-12-08) |
+| VB18 | When an older editor saved the new name but not the rest, its error starts "The new name is saved. The rest wasn't:" | Says what happened, so a retry isn't a surprise (B9) | Yes (owner, 2026-12-08) |
+| VB19 | A blocked Next shows the name's error again (said again, box focused and scrolled clear); the bar gets no extra flash | The box is where the fix is; one sign is enough (B16) | Yes (owner, 2026-12-08) |
+| VB20 | In Links to share on a volunteer event, Copy link, QR code, and Close sign-up go under the link when they don't fit beside it, at every width | The link stays readable at 1440 (B16); other kinds keep one line | Yes (owner, 2026-12-08) |
+| VB21 | Jobs with pasted names waiting and a job name open: the bar says "2 jobs not added · Job name not saved" and "Next saves the name and adds them" | Says both things Next does (B3) | Yes (owner, 2026-12-08) |
+
+### Builder choices while fixing the re-check, R1–R8 (2026-12-08)
+
+| # | Choice | Why | Owner |
+|---|--------|-----|-------|
+| VB22 | The Publish card, the volunteering page, and the Published screen keep "Copy sign-up link" as their words; only the two Links to share rows say "Copy link" | Those places have no row heading saying which link it is | Yes (owner, 2026-12-08) |
+| VB23 | Something that isn't there (removed earlier or meanwhile) says "It was removed a moment ago. Reload the page" even when it was removed long ago | One message for both; the reload shows what's there now | Yes (owner, 2026-12-08) |
+| VB24 | A second Back while "Save the new name?" shows keeps the question up and is otherwise ignored | The person is already being asked; going back twice would skip a page | Yes (owner, 2026-12-08) |
+| VB25 | When "Save the new name?" appears with its box scrolled away, the page centers the question; the box's label can sit above the top edge | The question and its three choices are what needs answering | Yes (owner, 2026-12-08) |
 
 ## Owner request, 2026-12-08
 - **Edit on the spot**: "if they're building a job or something to bring, and maybe they might have mistyped

@@ -85,7 +85,7 @@ test("the ended lines", () => {
   assert.equal(endedShortLine({ kind: "lapsed", packageName: "Event Command", day: null }), "Your Event Command package ended.");
 });
 
-// The same cases as team_can_add's security tests (20270224000000_my_team.sql), so the page and the database agree (E6).
+// The same cases as team_can_add's security tests (20270225000000_my_team.sql), so the page and the database agree (E6).
 test("canAddNow follows team_can_add", () => {
   const eventCommand = { used: 9, max: null, plan: "Event Command", eventStaff: true };
   const free = { used: 1, max: 2, plan: "Free", eventStaff: false };

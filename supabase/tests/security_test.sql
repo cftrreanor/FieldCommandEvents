@@ -10275,7 +10275,7 @@ begin
       where user_id = '0000007e-0000-0000-0000-000000000004' and event_id = '7d000000-0000-0000-0000-0000000000e1'));
   exception when sqlstate 'P0001' then ok := sqlerrm like 'Your team is full: %';
   end;
-  -- It says team_add_reason's own sentence (20270224000000_my_team.sql, part 5).
+  -- It says team_add_reason's own sentence (20270225000000_my_team.sql, part 5).
   assert ok, 'Undo can''t go over the plan''s licenses, and says why in the database''s words';
 end $$;
 reset role;
@@ -12714,8 +12714,8 @@ drop function if exists public.volunteer_part_signups(uuid, text);
 \ir ../migrations/20270223000000_volunteer_needs_recheck_fixes.sql
 \ir ../migrations/20270223000000_volunteer_needs_recheck_fixes.sql
 -- (My team redefines Free's team_add_reason with its make-room words. Run twice: safe to run again.)
-\ir ../migrations/20270224000000_my_team.sql
-\ir ../migrations/20270224000000_my_team.sql
+\ir ../migrations/20270225000000_my_team.sql
+\ir ../migrations/20270225000000_my_team.sql
 do $$
 declare sm jsonb := (select summary from public.event_copies where event_id = current_setting('dup.cp')::uuid);
 begin
@@ -15449,7 +15449,7 @@ do $$ begin
   assert (select name from public.pilot_requests where email = 'areyes@cedar.example.org') = 'Ana Reyes', 'offer: names are tidied';
 end $$;
 -- After the last day (Central): still saved, not in time.
-update public.campaigns set offer_ends_on = current_date - 1 where key = 'tmea-2027';
+update public.campaigns set offer_ends_on = (now() at time zone 'America/Chicago')::date - 1 where key = 'tmea-2027';
 set role service_role;
 do $$
 declare r jsonb;
@@ -15716,7 +15716,7 @@ insert into public.invitations (organization_id, event_id, email, role, station_
   ('f7000000-0000-0000-0000-0000000000a1', 'f7000000-0000-0000-0000-0000000000e1', 'flinvcoord@example.com', 'section_lead',
    'f7000000-0000-0000-0000-0000000000b1', 'f7000000-0000-0000-0000-000000000001');
 -- The free period ended yesterday; the trial too; the paid package was cancelled.
-update public.organizations set free_until = current_date - 1 where id in ('f7000000-0000-0000-0000-0000000000a1', 'f7000000-0000-0000-0000-0000000000a2');
+update public.organizations set free_until = (now() at time zone 'America/Chicago')::date - 1 where id in ('f7000000-0000-0000-0000-0000000000a1', 'f7000000-0000-0000-0000-0000000000a2');
 update public.organizations set subscription_status = 'canceled' where id = 'f7000000-0000-0000-0000-0000000000a3';
 create temp table fl_before as
   select (select count(*) from public.organization_members where organization_id = 'f7000000-0000-0000-0000-0000000000a1') as members,
@@ -16007,7 +16007,8 @@ insert into public.organization_members (organization_id, user_id, role) values
 -- e2: another draft on the same account (for jobs from two events in one call).
 insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on, window_start, window_end, venue_address) values
   ('af000000-0000-0000-0000-0000000000e2', 'af000000-0000-0000-0000-0000000000a1', 'Spring Swap', 'vs-spring-swap', 'draft', 'volunteer', 'America/Chicago',
-   current_date + 40, current_date + 40, now() + interval '40 days', now() + interval '40 days 4 hours', '1 School Rd');
+   (now() at time zone 'America/Chicago')::date + 40, (now() at time zone 'America/Chicago')::date + 40,
+   now() + interval '40 days', now() + interval '40 days 4 hours', '1 School Rd');
 insert into public.stations (id, event_id, name) values
   ('af000000-0000-0000-0000-0000000000b9', 'af000000-0000-0000-0000-0000000000e2', 'Swap table');
 set session_replication_role = origin;
@@ -17728,13 +17729,223 @@ do $$ begin
 end $$;
 delete from public.admin_log where action = 'signup_change_emails_gave_up';
 
+-- ---------------------------------------------------------------------------
+-- Volunteer fixes: Edit an item's or a job's name (20270224000000_volunteer_rename.sql, build notes B1 and B2)
+-- ---------------------------------------------------------------------------
+set session_replication_role = replica;
+insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on, window_start, window_end, venue_address, uses_shifts, uses_items) values
+  ('af000000-0000-0000-0000-0000000000e9', 'af000000-0000-0000-0000-0000000000a1', 'Maple Street Fall Festival', 'vs-maple-street', 'published', 'volunteer',
+   'America/Chicago', current_date + 30, current_date + 30, now() + interval '30 days', now() + interval '30 days 4 hours', '1 Maple St', true, true);
+insert into public.event_staff (event_id, user_id, role) values
+  ('af000000-0000-0000-0000-0000000000e9', 'af000000-0000-0000-0000-000000000002', 'co_host'),
+  ('af000000-0000-0000-0000-0000000000e9', 'af000000-0000-0000-0000-000000000003', 'section_lead'),
+  ('af000000-0000-0000-0000-0000000000e9', 'af000000-0000-0000-0000-000000000005', 'volunteer_director');
+insert into public.stations (id, event_id, name, signup_kind, sort_order) values
+  ('af000000-0000-0000-0000-00000000f9b1', 'af000000-0000-0000-0000-0000000000e9', 'Items to bring', 'items', 0),
+  ('af000000-0000-0000-0000-00000000f9b2', 'af000000-0000-0000-0000-0000000000e9', 'Teacher lunch', 'items', 1),
+  ('af000000-0000-0000-0000-00000000f9b3', 'af000000-0000-0000-0000-0000000000e9', 'Ticket tabel', 'shifts', 2),
+  ('af000000-0000-0000-0000-00000000f9b4', 'af000000-0000-0000-0000-0000000000e9', 'Bake sale table', 'shifts', 3);
+insert into public.station_items (id, station_id, event_id, name, needed, sort_order) values
+  ('af000000-0000-0000-0000-00000000f9c1', 'af000000-0000-0000-0000-00000000f9b1', 'af000000-0000-0000-0000-0000000000e9', 'Casarole (1 pan)', 4, 0),
+  ('af000000-0000-0000-0000-00000000f9c2', 'af000000-0000-0000-0000-00000000f9b1', 'af000000-0000-0000-0000-0000000000e9', 'Salad (1 bowl)', 3, 1),
+  ('af000000-0000-0000-0000-00000000f9c3', 'af000000-0000-0000-0000-00000000f9b2', 'af000000-0000-0000-0000-0000000000e9', 'Cookies', 2, 0);
+insert into public.shifts (id, station_id, event_id, title, starts_at, ends_at, max_capacity) values
+  ('af000000-0000-0000-0000-00000000f9d1', 'af000000-0000-0000-0000-00000000f9b3', 'af000000-0000-0000-0000-0000000000e9', '9:00 AM',
+   now() + interval '30 days', now() + interval '30 days 2 hours', 3);
+insert into public.volunteers (id, event_id, full_name, email, phone) values
+  ('af000000-0000-0000-0000-00000000f9e1', 'af000000-0000-0000-0000-0000000000e9', 'Jo Baker', 'jo.baker@example.com', '+15125550101');
+set session_replication_role = origin;
+insert into public.item_signups (item_id, event_id, volunteer_id) values
+  ('af000000-0000-0000-0000-00000000f9c1', 'af000000-0000-0000-0000-0000000000e9', 'af000000-0000-0000-0000-00000000f9e1');
+insert into public.volunteer_assignments (shift_id, volunteer_id) values
+  ('af000000-0000-0000-0000-00000000f9d1', 'af000000-0000-0000-0000-00000000f9e1');
+
+do $$ begin
+  assert not has_column_privilege('authenticated', 'public.station_items', 'name', 'update'),
+         'rename: an item''s name can''t be updated directly by signed-in people';
+  assert has_column_privilege('authenticated', 'public.station_items', 'needed', 'update'),
+         'rename: an item''s count still saves directly';
+  assert not has_function_privilege('anon', 'public.rename_thing(uuid, text)', 'execute')
+     and not has_function_privilege('anon', 'public.rename_job(uuid, text)', 'execute'),
+         'rename: anon can''t call either rename';
+end $$;
+
+-- A host renames an item: only its name changes; its count, note, and sign-up stay.
+update public.station_items set host_note = 'Any recipe works' where id = 'af000000-0000-0000-0000-00000000f9c1';
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ declare ok boolean := false; n text; begin
+  n := public.rename_thing('af000000-0000-0000-0000-00000000f9c1', '  Casserole (1 pan) ');
+  assert n = 'Casserole (1 pan)', 'rename: a host renames an item (trimmed)';
+  assert (select name = 'Casserole (1 pan)' and needed = 4 and host_note = 'Any recipe works' and claimed_count = 1
+            from public.station_items where id = 'af000000-0000-0000-0000-00000000f9c1'),
+         'rename: only the name changes (count, note, and sign-up count stay)';
+  assert (select count(*) from public.item_signups where item_id = 'af000000-0000-0000-0000-00000000f9c1') = 1,
+         'rename: the item''s sign-ups stay attached';
+  -- The same name again: nothing happens.
+  assert public.rename_thing('af000000-0000-0000-0000-00000000f9c1', 'Casserole (1 pan)') = 'Casserole (1 pan)',
+         'rename: an unchanged name is a no-op';
+  -- Another item's name on the same list, in any case: refused.
+  begin
+    perform public.rename_thing('af000000-0000-0000-0000-00000000f9c2', ' casserole (1 PAN) ');
+  exception when sqlstate 'P0001' then ok := true;
+  end;
+  assert ok, 'rename: an item can''t take a name already on its list';
+  -- The same name on another list: allowed.
+  assert public.rename_thing('af000000-0000-0000-0000-00000000f9c3', 'Salad (1 bowl)') = 'Salad (1 bowl)',
+         'rename: the same name on another list is fine';
+  ok := false;
+  begin
+    perform public.rename_thing('af000000-0000-0000-0000-00000000f9c2', '   ');
+  exception when sqlstate 'P0001' then ok := true;
+  end;
+  assert ok, 'rename: a blank item name is refused';
+  ok := false;
+  begin
+    perform public.rename_thing('af000000-0000-0000-0000-00000000f9c2', repeat('x', 101));
+  exception when sqlstate 'P0001' then ok := true;
+  end;
+  assert ok, 'rename: an item name over 100 characters is refused';
+  assert public.rename_thing('af000000-0000-0000-0000-00000000f9c2', repeat('x', 100)) = repeat('x', 100),
+         'rename: 100 characters is fine';
+  perform public.rename_thing('af000000-0000-0000-0000-00000000f9c2', 'Salad (1 bowl)');
+  -- A direct update of the name is refused (E8); the count still saves directly.
+  ok := false;
+  begin
+    update public.station_items set name = 'Sneaky' where id = 'af000000-0000-0000-0000-00000000f9c2';
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'rename: a direct update of an item''s name is refused';
+  update public.station_items set needed = 5 where id = 'af000000-0000-0000-0000-00000000f9c2';
+  assert (select needed from public.station_items where id = 'af000000-0000-0000-0000-00000000f9c2') = 5,
+         'rename: a host still changes an item''s count directly';
+
+  -- Jobs: the same shape.
+  assert public.rename_job('af000000-0000-0000-0000-00000000f9b3', ' Ticket table ') = 'Ticket table', 'rename: a host renames a job';
+  assert (select count(*) from public.shifts where station_id = 'af000000-0000-0000-0000-00000000f9b3') = 1
+     and (select count(*) from public.volunteer_assignments where shift_id = 'af000000-0000-0000-0000-00000000f9d1') = 1,
+         'rename: the job''s shifts and sign-ups stay attached';
+  ok := false;
+  begin
+    perform public.rename_job('af000000-0000-0000-0000-00000000f9b3', 'BAKE SALE TABLE');
+  exception when sqlstate 'P0001' then ok := true;
+  end;
+  assert ok, 'rename: a job can''t take another job''s name in the same event';
+  assert public.rename_job('af000000-0000-0000-0000-00000000f9b4', 'Swap table') = 'Swap table',
+         'rename: a job can take a name used by a job in another event';
+  assert public.rename_job('af000000-0000-0000-0000-00000000f9b4', 'Teacher lunch') = 'Teacher lunch',
+         'rename: a job can share a name with a list of items';
+  perform public.rename_job('af000000-0000-0000-0000-00000000f9b4', 'Bake sale table');
+  ok := false;
+  begin
+    perform public.rename_job('af000000-0000-0000-0000-00000000f9b3', '');
+  exception when sqlstate 'P0001' then ok := true;
+  end;
+  assert ok, 'rename: a blank job name is refused';
+  ok := false;
+  begin
+    perform public.rename_job('af000000-0000-0000-0000-00000000f9b3', repeat('y', 121));
+  exception when sqlstate 'P0001' then ok := true;
+  end;
+  assert ok, 'rename: a job name over 120 characters is refused';
+  assert public.rename_job('af000000-0000-0000-0000-00000000f9b3', repeat('y', 120)) = repeat('y', 120),
+         'rename: 120 characters is fine, the same as adding a job (owner VB5)';
+  perform public.rename_job('af000000-0000-0000-0000-00000000f9b3', 'Ticket table');
+end $$;
+
+-- Something removed before the rename: refused, never reported as renamed (B10; the at-the-same-moment case is in
+-- supabase/tests/rename_race_test.sh).
+insert into public.station_items (id, station_id, event_id, name, needed, sort_order) values
+  ('af000000-0000-0000-0000-00000000f9c9', 'af000000-0000-0000-0000-00000000f9b1', 'af000000-0000-0000-0000-0000000000e9', 'Napkins', 1, 9);
+delete from public.station_items where id = 'af000000-0000-0000-0000-00000000f9c9';
+do $$ declare ok boolean := false; h text; begin
+  begin
+    perform public.rename_thing('af000000-0000-0000-0000-00000000f9c9', 'Napkins (pack)');
+  exception when sqlstate 'P0001' then get stacked diagnostics h = pg_exception_hint; ok := h = 'gone';
+  end;
+  assert ok, 'rename: a removed item says it was removed (not "no permission")';
+  ok := false;
+  begin
+    perform public.rename_job('af000000-0000-0000-0000-00000000f9cf', 'Gone job');
+  exception when sqlstate 'P0001' then get stacked diagnostics h = pg_exception_hint; ok := h = 'gone';
+  end;
+  assert ok, 'rename: a job that isn''t there says it was removed';
+  assert not exists (select 1 from public.station_items where id = 'af000000-0000-0000-0000-00000000f9c9'), 'rename: and it stays removed';
+end $$;
+
+-- A co-host of the event and its Volunteer Lead can (the same rule as editing items and jobs today).
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000002","email":"vscohost@example.com"}';
+do $$ begin
+  assert public.rename_thing('af000000-0000-0000-0000-00000000f9c3', 'Cookies (dozen)') = 'Cookies (dozen)', 'rename: a co-host of the event renames an item';
+  assert public.rename_job('af000000-0000-0000-0000-00000000f9b3', 'Ticket table, front') = 'Ticket table, front', 'rename: a co-host of the event renames a job';
+end $$;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000005","email":"vslead@example.com"}';
+do $$ begin
+  assert public.rename_job('af000000-0000-0000-0000-00000000f9b3', 'Ticket table') = 'Ticket table', 'rename: a Volunteer Lead renames a job';
+end $$;
+-- A Coordinator (on the event's team, without volunteer rights) and another account's host can't.
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000003","email":"vscoord@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.rename_thing('af000000-0000-0000-0000-00000000f9c1', 'Coordinator name');
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'rename: a Coordinator can''t rename an item';
+  ok := false;
+  begin
+    perform public.rename_job('af000000-0000-0000-0000-00000000f9b3', 'Coordinator name');
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'rename: a Coordinator can''t rename a job';
+end $$;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000004","email":"vsother@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.rename_thing('af000000-0000-0000-0000-00000000f9c1', 'Outsider name');
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'rename: another account''s host can''t rename an item';
+  ok := false;
+  begin
+    perform public.rename_job('af000000-0000-0000-0000-00000000f9b3', 'Outsider name');
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'rename: another account''s host can''t rename a job';
+end $$;
+reset role;
+set role anon;
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.rename_thing('af000000-0000-0000-0000-00000000f9c1', 'Anon name');
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'rename: anon can''t rename an item';
+end $$;
+reset role;
+do $$ begin
+  assert (select name from public.station_items where id = 'af000000-0000-0000-0000-00000000f9c1') = 'Casserole (1 pan)'
+     and (select name from public.stations where id = 'af000000-0000-0000-0000-00000000f9b3') = 'Ticket table',
+         'rename: the refused renames changed nothing';
+end $$;
+-- The older items editor's rename and a co-host's count change at the same moment: each saves only its own field.
+set role authenticated;
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000002","email":"vscohost@example.com"}';
+update public.station_items set needed = 6 where id = 'af000000-0000-0000-0000-00000000f9c1';
+set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
+do $$ begin perform public.rename_thing('af000000-0000-0000-0000-00000000f9c1', 'Casserole (one pan)'); end $$;
+reset role;
+do $$ begin
+  assert (select name = 'Casserole (one pan)' and needed = 6 from public.station_items where id = 'af000000-0000-0000-0000-00000000f9c1'),
+         'rename: a count changed by a co-host survives a rename';
+end $$;
+
 delete from public.events where organization_id in ('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-0000000000a2');
 delete from public.organization_members where organization_id in ('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-0000000000a2');
 delete from public.organizations where id in ('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-0000000000a2');
 delete from auth.users where id::text like 'af000000-0000-0000-0000-00000000000_';
 
 -- ---------------------------------------------------------------------------
--- My team, phone first (20270224000000_my_team.sql, owner decisions 2026-12-06 rows 10, 13, 17):
+-- My team, phone first (20270225000000_my_team.sql, owner decisions 2026-12-06 rows 10, 13, 17):
 -- team_can_add says only yes or no, and account_contacts answers up to 10 days after an event.
 -- ---------------------------------------------------------------------------
 reset role;

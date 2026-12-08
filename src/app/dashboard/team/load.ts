@@ -511,7 +511,7 @@ async function loadHostView(org: { id: string; name: string; timezone: string },
       .gte("removed_at", removedSince())
       .order("removed_at", { ascending: false }),
     supabase.rpc("team_spots", { p_org: org.id }),
-    // Whether someone could be added now (20270224000000_my_team.sql): Invite again, the cancel confirm, Undo.
+    // Whether someone could be added now (20270225000000_my_team.sql): Invite again, the cancel confirm, Undo.
     supabase.rpc("team_can_add", { p_org: org.id, p_staff: true }),
     supabase.rpc("team_can_add", { p_org: org.id, p_staff: false }),
     // Offers of the Account Host role from the last few weeks: the open one, and how the last one ended.
@@ -700,7 +700,7 @@ async function loadHostView(org: { id: string; name: string; timezone: string },
  * Who to ask about an account, for the people on its event teams (who can't read the account
  * itself): its name, its Account Host's name and email, and whether its package includes Volunteer Leads and
  * Coordinators. The database limits this to accounts where one of your events is at most 10 days over
- * (account_contacts(), 20270224000000_my_team.sql).
+ * (account_contacts(), 20270225000000_my_team.sql).
  */
 async function accountContacts(orgIds: string[]) {
   const hosts = new Map<string, { name: string; email: string }>();

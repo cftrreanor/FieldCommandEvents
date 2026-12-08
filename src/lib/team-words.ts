@@ -146,7 +146,7 @@ export function endedShortLine(o: { kind: EndedKind; packageName: string; day: s
 export type SpotsNow = { used: number; max: number | null; plan: string; eventStaff: boolean };
 
 /**
- * Could someone be added now: the page's copy of team_can_add (20270224000000_my_team.sql), for removals worked out
+ * Could someone be added now: the page's copy of team_can_add (20270225000000_my_team.sql), for removals worked out
  * before they happen. `leaving`: the person being removed counts as gone. The database answers the same (E6, tested).
  */
 export function canAddNow(s: SpotsNow, staff: boolean, leaving = false) {
