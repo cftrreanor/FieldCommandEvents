@@ -164,3 +164,29 @@ The scores below use Reach 2 (some events) for the owner to correct.
 - **L40** Pass: `#find` checked with a 300 px keyboard over 390 × 844.
 - L4, L8, L9, L11, L16, L17, L19, L20, L22, L23, L25, L27–L32, L34–L36, L39, L42–L44: not touched by this change.
 - `npm run lint` passes on the mock-up pages.
+
+## 11. Built (2026-12-08)
+
+Built with the light check's D1–D6 and owner decisions CD1–CD3. Screenshots and mock-vs-built pairs:
+`docs/design-reviews/2026-12-08-checkin-desk-built/`. Builder choices CB1–CB12 are in
+`docs/design-decisions/2026-12-06-volunteer-event.md` for the owner to confirm. No database change.
+
+Self-check (`docs/design-lessons.md`) on the built screens, light and dark, 390, 820, and 1440:
+- **L1, L26** Pass: a job's row and heading share one line; Not here yet (4), "Needs work · 3", "All jobs · Who's not
+  here yet · 4", and 17 / 31 agree.
+- **L10** Pass: no match offers Clear search and the Need help now rows; a filtered list with nothing left says so with
+  "Show all jobs".
+- **L12** Pass: "← All jobs", Clear search, the ✕, and the filter buttons are 44 px; status in words with an icon;
+  nothing sideways; names wrap; "1 open spot" and a time range never split.
+- **L21** Pass: scroll padding follows the pinned bar's measured height; a row focused just under the bar stops below
+  it (bar bottom 109 px, row top 142 px).
+- **L24** Pass: the phone's Back and "← All jobs" return to all jobs, with focus on the job's row; Forward reopens it.
+- **L37** Pass: the intro is one line at 390 with the walk-up note behind "About walk-ups" ⓘ.
+- **L40** Pass: `#find` with a 300 px keyboard over 390 × 844: the box, its count, and Not here yet show above it.
+- **L44** Pass: every pair opened; each difference is a D/CD decision or a CB row.
+- L6, L7, L13, L14, L15: pass (dark 02, 03, 08; one filled button per row; line icons).
+
+Engineering self-check (`docs/engineering-lessons.md`): E6 the leads use the desk's own Not here yet rule, from the
+page's `started`/`over` worked out in the event's time zone; E10 only the hash moves (`pushState` on the same route), so
+the auto refresh keeps the same page; E9 the bar's ResizeObserver sets a style, never state, and the address store changes only on a pick or Back, not while typing; E14 no new reader of phones (rows still come from `station_roster`). E1–E5,
+E7–E8, E12–E13, E15: no database or save change.

@@ -295,3 +295,25 @@ docs/design-reviews/2026-12-08-checkin-desk-mockups.md.
 | CD1 | Redesign the desk in the More options PR, or add it to issue 394? | Redesign it now (Option 2) |
 | CD2 | Fold the light check's D1–D6 into the build? | Yes, all six: "Not here yet" above the jobs list on phones, a one-line intro, rows say who's late, a 44 px "← All jobs" and phone Back to all jobs, steady search rows, "Clear search", and the screen-reader notes |
 | CD3 | One job only: open straight on its shifts? | As drawn (designer and consultant agreed; owner didn't object) |
+
+## Builder choices, check-in desk (2026-12-08)
+
+Screenshots: `docs/design-reviews/2026-12-08-checkin-desk-built/` (`mock-vs-built-02` to `-08`; 09–12 are states with no
+mock-up: the Needs work filter on, the intro ⓘ open, before event day, a job scrolled under the pinned bar). Differences
+that come from D1–D6 and CD1–CD3 (Not here yet above the jobs, the one-line intro, the row leads, "← All jobs",
+"All jobs" at 1440, the search rows, Clear search) aren't repeated here.
+
+| # | Choice | Why | Owner |
+|---|--------|-----|-------|
+| CB1 | A job row keeps "5 of 7 here" between its lead and its open spots ("⚠ 1 not here yet · 4 of 5 here · 1 open spot"), and the job's heading shows the same line | The approved rows and heading had "5 of 7 here"; D1 adds the lead in front of it (L1: row and heading say the same) | To confirm |
+| CB2 | "Needs work" means someone on a started shift isn't here yet, or a shift happening now has an open spot (the Not here yet and Need help now rules). It's two buttons, "All · 6" and "Needs work · 3", above the list on phones and at 1440; at 1440 the open job stays in the list while filtered out | Open spots on later shifts don't need anyone at the desk right now; with them, every sample job "needs work" and the filter does nothing | To confirm |
+| CB3 | A job whose shifts are all over says "Shifts ended"; a job whose started shifts are all here and that has a later shift says "Everyone's here" | D1 names three leads; these two cases fit none exactly | To confirm |
+| CB4 | Before event day every job's lead is "Starts 9:00 AM" (its first shift; "Starts Sat, Oct 17 · 9:00 AM" on a multi-day event) | Same rule as D1: no shift has started | To confirm |
+| CB5 | Search rows' "Starts 11:00 AM" shows on event day only; before then the row shows the time alone | Before the day every shift "starts", and the line would repeat the time | To confirm |
+| CB6 | Search rows on phones put Check in (or ✓ Here with Undo) first, at the left edge, with Release spot after it; on wider screens the main one sits at the right edge. Shift cards and Not here yet keep Release spot first, as drawn | D4: the main action in the same place on every row, whether or not Release spot shows | To confirm |
+| CB7 | The search box's label is for screen readers only ("Find a volunteer by name, phone, or email"); the visible words stay the placeholder | A visible label adds a line to the pinned bar on every screen (L21, L40) | To confirm |
+| CB8 | The ✕ in the search box shows whenever something is typed, not only with no match, and the browser's own ✕ is hidden | One way to clear, always in the same place | To confirm |
+| CB9 | On a computer, choosing one job after another doesn't add a Back step for each: Back goes to All jobs. Tapping "All jobs" at 1440 leaves focus on that row; on phones going back puts focus on the job's row | Back goes back one view, not through every job looked at (L24) | To confirm |
+| CB10 | A page that's refreshed while a job is open stays on that job and doesn't move focus; arriving from "Find someone by name or phone" puts the pinned bar at the top with the box focused, Not here yet under it (07) | Focus moves only when someone moves; 07's layout as drawn, with D2's order | To confirm |
+| CB11 | Not here yet rows still cut a long job name and time to one line; Need help now rows too | Out of scope item O1 | To confirm |
+| CB12 | Mock-up 04 had all six jobs on the first screen; built, Not here yet comes first (D2), so the jobs list starts about 1,030 px down at 390 (04, 02) | The owner's CD2 | To confirm |
