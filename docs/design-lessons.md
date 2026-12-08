@@ -60,6 +60,9 @@ itself, not only the bar. Save one field at a time, so two co-hosts don't undo e
   in from another contest replaced typed times and venue without asking; now asks, naming each field), /tmea
   built check 2026-12-06 (a request waiting for signal was lost when the tab closed, severity 3; now kept on the
   device until sent, and re-sent only after a fresh bot check).
+- **Again in:** My team built, 2026-12-08 (tapping outside the Invite drawer, or the phone's Back, threw away a typed
+  email and role without asking; consultant). **Sharper rule:** a drawer with anything typed or chosen asks "Discard
+  this …?" inside the same drawer, with "Keep editing" first, before tap-outside, Back, or Close closes it.
 - **Sharper rules:** the failed box stays red *while it has focus* (`aria-invalid` plus an
   important border). Offer Retry only when trying again can work (a dropped connection), and name
   the connection. Check a value's format before saving; say what's wrong when the person leaves the
@@ -498,6 +501,10 @@ filled"); a count of kinds of thing says so in its own line ("4 items still need
 - **Seen in:** the needs-question mock-ups (Items card mixed items and amounts; Content, UI, consultant) and the light
   check ("17 of 25 signed up to bring" read as 17 of 25 people; consultant).
 - **Check:** every number on a card can be read aloud with the same noun after it.
+- **Again in:** My team built, 2026-12-08 ("so 4 more to go" beside 5 used and 2 included, read as 3; "Past events · 5"
+  counted people beside "5 events"; "spot" and "license" for the same thing; Content, consultant). **Sharper rule:** a
+  number that tells people what to do says what it's for ("remove 4 more to make room for someone new"), and one
+  thing has one word.
 
 ## L39. Links show the site once and never break mid-word
 A link in a note or instruction shows a short label and the site name once ("Recipe (allrecipes.com)"), breaks only
@@ -531,6 +538,22 @@ through the boxes in screen order and the last box does the main action. See doc
   bar and keyboard; the job page passed only because its box sits at the top; consultant, severity 3). **Sharper rule:**
   any box that opens in place scrolls itself, its error, and its buttons above the pinned bar and keyboard; check it on
   the last row of the longest list, not the first.
+
+## L41. A result shows where the person is looking
+After an action, its result and its way back (Undo, Copy link, Try again) show where the person's eyes and focus
+already are: in the message that confirms the action, or the drawer they're in. A note elsewhere on the page is the
+record, not the way back. A title that follows a failure names the failure, never the part that worked.
+- **Why:** someone who removed the wrong person can't find Undo, and someone who reads "Invitation saved" walks away
+  thinking the email went out.
+- **Seen in:** My team part 3 built (rows said "Undo is at the top of the page") and My team built, 2026-12-08 (after a
+  removal halfway down a big team, Undo sat off screen at the top and the message didn't mention it; the failed-email
+  drawer was titled "Invitation saved"; consultant, Content).
+- **Check:** do each action halfway down the longest page at 390 px; the result and its way back are on screen, and
+  focus or a screen-reader announcement reaches them.
+- **Again in:** My team re-check, 2026-12-08 (after Done, Undo was a long scroll away with no sign on the card; the
+  reason Send was grey wasn't announced, and the keyboard's Send dropped focus to the page; consultant). **Sharper
+  rule:** a result or reason stays in view after the drawer closes (a line where the row was), a reason is announced
+  from an area that is always live, and a blocked action moves focus to the first missing box.
 
 ## L42. A rule shows to the people it limits, before they choose
 An age rule, a spot kept for an adult, or any limit on who can take something is shown on the thing itself where
@@ -566,7 +589,7 @@ before the panel sees it.
 
 - [ ] **L1** Every number agrees with every other number, on this screen and the others
 - [ ] **L2** Empty, first-time, failed, already-done, closed, and blocked states exist
-- [ ] **L3** Saving shows its states; nothing typed can be lost by leaving
+- [ ] **L3** Saving shows its states; nothing typed can be lost by leaving, tapping outside a drawer, or Back
 - [ ] **L4** Every "can't" on screen has a database rule and a security test (or is planned)
 - [ ] **L5** No word means two things; no thing has two names (in emails too: "closed" never means canceled)
 - [ ] **L6** Dark mode: greyed-out looks greyed out, empty looks empty, red buttons readable
@@ -598,9 +621,10 @@ before the panel sees it.
 - [ ] **L35** Focus ring solid and offset everywhere; a refused form's problem list is at the top and takes focus
 - [ ] **L36** After anything ends, the account sees the package it's on now, once, calmly, in the offer's own words
 - [ ] **L25** Every screenshot matches its words, is seen as its people see it, and is cropped on white space
-- [ ] **L38** Every number on a card has the same noun after it; totals say "spots"
+- [ ] **L38** Every number on a card has the same noun after it; totals say "spots"; a number that asks for action says what it's for
 - [ ] **L39** Links use the shared helper: short label, site once, no mid-word break, new-tab warning
 - [ ] **L40** Keyboard checked as a 300 px cover over a 390 × 844 page (not a shorter window): the focused box, its label, and the main button all show above it; a multi-screen drawer keeps its question; Next goes through the boxes in order; on its side (844 × 390) too; a laptop's Enter unchanged
+- [ ] **L41** After each action, the result and its Undo or next step show where the person is looking; a failure's title names the failure
 - [ ] **L42** Every rule shows where the people it limits choose, in the same words the organizer set
 - [ ] **L43** Every change after publishing says who already signed up and whether they're told; rules that leave old sign-ups in place stay visible until dealt with
 - [ ] **L44** Every mock-up-vs-built pair compared; each difference fixed or logged as a builder choice for the owner

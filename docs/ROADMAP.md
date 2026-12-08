@@ -76,7 +76,7 @@ lists below; new out-of-scope work goes straight to an issue.
    (docs/design-reviews/2026-10-30-setup-redesign-mockup.md, finding 1).
 1. **Privacy policy and terms of service pages**, once the attorney's review is done; swap the
    attorney's wording into the school-records reminders (src/lib/records.ts)
-2. **Volunteer fixes** (owner, 2026-12-08), one PR:
+2. **Volunteer fixes** (owner, 2026-12-08): done in PR 389 (edit names in place, copy feedback); the Later list stays open:
    - **Fix a typo right where you made it.** While building a job or an item to bring, anything just typed or added can
      be edited right then and there, in place, without deleting it and starting over.
    - **Later (owner VF5, 2026-12-08):** fix a Coordinator's mistyped email (sends to the right address, old link stops

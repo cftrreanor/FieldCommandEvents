@@ -20,6 +20,7 @@ export function SetupDrawer({
   open,
   title,
   sub,
+  above,
   onClose,
   children,
   foot,
@@ -31,6 +32,8 @@ export function SetupDrawer({
   open: boolean;
   title: string;
   sub?: ReactNode;
+  /** A line above the title, such as a confirm's way back ("← Lena Okafor", My team). Only pages that pass it change. */
+  above?: ReactNode;
   onClose: () => void;
   children: ReactNode;
   foot?: ReactNode;
@@ -179,6 +182,7 @@ export function SetupDrawer({
         <div aria-hidden data-drawer-handle className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-field-border min-[820px]:hidden" />
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 py-2">
+            {above && <div className="-mt-2">{above}</div>}
             <h2 id={id} ref={heading} tabIndex={-1} className="text-lg leading-7 font-semibold outline-none [overflow-wrap:anywhere]">
               {title}
             </h2>

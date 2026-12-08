@@ -32,6 +32,10 @@ does so only when a row was newly inserted, never because the action ran.
   false conflict) and part 2 (Coordinator save emailed every time; lists and items had no request id).
 - **Build with:** `src/lib/request-id.ts` and the `setup_requests` table. Use `.select()` on an upsert to learn
   whether the row is new.
+- **Again in:** My team built, 2026-12-08 (resend's 30-second guard said "Sent again." and sent nothing; two taps at
+  the same moment both read "not delivered yet" and both sent). **Sharper rule:** claim the send in one statement
+  (`update … set sending_at = now() where … is null or older than 30 seconds returning …`) and send only if a row came
+  back; a guard that skips a send never says it sent.
 
 ## E3. Emails go out from a stored list
 An action that emails people writes one row per email first (a unique key, the name, email, and text copied in, and a
@@ -88,6 +92,10 @@ helper the database matches, with a test that the two agree, including time zone
   page ignored the sign-up opening time), and the needs-question light check ("live" meant published, not "has
   sign-ups").
 - **Build with:** `src/lib/volunteer-signup.ts` and its test.
+- **Again in:** My team built, 2026-12-08 (the removal email read "today" in UTC while the page and database used each
+  event's time zone; `team_can_add` had the 10-day window with no test of it). **Sharper rule:** every access window
+  has a test on each side of the line (5 days in, 20 days out) for every function that uses it, and emails read dates
+  the same way the page does.
 - **Again in:** More options mock-up panel, 2026-12-08 (an items list's Adults only is enforced by the sign-up page but
   not by `sign_up_volunteer`, and `import_volunteer` checks no age rule at all). **Sharper rule:** every age rule is
   checked in the database for every way in (sign-up, group, import), and the page reads the same rule.
@@ -145,6 +153,16 @@ the one on screen: the form remounts and loses what's typed, mid-sentence. Such 
   emptying the place box and the boxes typed into since).
 - **Check:** on a new event, save once, then check a box and type: a Profiler mount count stays the same.
 
+## E11. A function is redefined from its latest version, found by searching every migration
+Before `create or replace function`, search all of `supabase/migrations/` for that function's name and copy the newest
+file's text; change only what the job needs, and diff the result against that text.
+- **Why:** copying an older version silently undoes every rule added since, and the old tests still pass.
+- **Seen in:** My team re-check, 2026-12-08 (severity 4: `undo_team_removals` was copied from 20270120, not 20270214,
+  and Undo turned a co-host of one event into a co-host of every event). A standing project rule, broken once and
+  caught only by review.
+- **Check:** `grep -l "function public.<name>" supabase/migrations/*` and diff the new body against the last hit; a
+  security test for each rule the newest version added (here: undoing a one-event co-host restores only that event).
+
 ## E12. A save writes only the fields its screen shows
 A screen that edits part of a row saves through a function that changes only those fields (and only the one that
 changed, for save-as-you-go), never a whole-row update that also writes fields the screen doesn't hold.
@@ -187,14 +205,15 @@ adult.
 ## Self-check before handing back a build
 
 - [ ] **E1** Every new column: grants checked for anon and authenticated, and a test reads it as the right and wrong person
-- [ ] **E2** Every add takes a request id or unique key; every email fires only on a new row
+- [ ] **E2** Every add takes a request id or unique key; every email fires only on a new row or a send claimed in one statement
 - [ ] **E3** Every email comes from a stored row with a status and a retry; "who was emailed" is read from those rows; a batch and the sweep both finish in one go; out-of-tries rows are flagged; people with no email are named first and after
 - [ ] **E4** Every new check or trigger names its event type; the migration ran locally against every event type; a backfill ran as a report first; kind-specific words come from one helper with a test for other kinds; one-kind pages redirect the rest
 - [ ] **E5** Every Supabase call checks `error`; nothing raw reaches a screen or email
-- [ ] **E6** Every state shown on the page matches the database's rule, with a test that they agree
+- [ ] **E6** Every state shown on the page matches the database's rule, with a test that they agree; every access window tested on both sides
 - [ ] **E7** No read-then-act across two calls; a lock or one statement whose own `where` re-checks the condition, compared with what the person saw
 - [ ] **E8** Changes that need a confirm or an email can't be made with a plain update; a test proves it
 - [ ] **E9** No native listener or observer sets state while a controlled box is typed in; stores notify only on a real change
+- [ ] **E11** Each redefined function diffed against its newest earlier version (grep every migration)
 - [ ] **E10** A page that moved its address bar with `replaceState` makes no server call that refreshes it
 - [ ] **E12** Every partial save changes only its own fields; a test proves the others survive
 - [ ] **E13** A field shown in a new place: old rows counted and planned for

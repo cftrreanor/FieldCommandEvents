@@ -103,7 +103,7 @@ const onConnectionChange = (fn: () => void) => {
   };
 };
 /** Online, as far as the browser knows (always true on the server: the page can't load from scratch offline). */
-function useOnline() {
+export function useOnline() {
   return useSyncExternalStore(onConnectionChange, () => navigator.onLine, () => true);
 }
 

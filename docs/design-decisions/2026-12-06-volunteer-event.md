@@ -183,7 +183,6 @@ docs/design-reviews/2026-12-08-volunteer-fixes-built/.
 | VB24 | A second Back while "Save the new name?" shows keeps the question up and is otherwise ignored | The person is already being asked; going back twice would skip a page | Yes (owner, 2026-12-08) |
 | VB25 | When "Save the new name?" appears with its box scrolled away, the page centers the question; the box's label can sit above the top edge | The question and its three choices are what needs answering | Yes (owner, 2026-12-08) |
 
-
 ### A job's More options, phone first (owner, 2026-12-08)
 
 The owner reported that a volunteer job's "More options" opened the old job page, not built for phones. Mock-ups round 1:
@@ -321,3 +320,8 @@ that come from D1–D6 and CD1–CD3 (Not here yet above the jobs, the one-line 
 | CB13 | With CD4, opening a job on a phone or tablet scrolls to the top of the page, so "← All jobs" is in view with the job's heading under the pinned bar (focus on the heading); at 1440 the page only scrolls up if it was past the desk. Scrolled down a long job, the pinned bar no longer has a way back; the top link and the phone's Back do (12) | The breadcrumb is the way back now; landing with it out of sight would hide it | To confirm |
 | CB14 | Two cases CD5 doesn't name: someone never came to a shift that's over while a later shift is still to come reads "Next shift 2:00 PM" (not "Everyone checked in so far"); and a no-show on an ended shift beside a full current shift shows no lead, just "4 of 5 here · 1 open spot" | Saying everyone checked in would be untrue in both | To confirm |
 | CB12 | Mock-up 04 had all six jobs on the first screen; built, Not here yet comes first (D2), so the jobs list starts about 1,030 px down at 390 (04, 02) | The owner's CD2 | To confirm |
+
+## Owner request, 2026-12-08
+- **Edit on the spot**: "if they're building a job or something to bring, and maybe they might have mistyped
+  something, they need to be able to edit it right then and there." Logged in docs/ROADMAP.md (Next, item 2) for a
+  design pass; not built yet.

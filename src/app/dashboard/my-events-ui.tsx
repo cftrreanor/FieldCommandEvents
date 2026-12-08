@@ -39,11 +39,11 @@ export function DateTile({ date, look }: { date: string | null; look: "today" | 
 }
 
 /** How full, as a bar under the count (the count is always said in words too). */
-export function Bar({ filled, cap }: { filled: number; cap: number }) {
+export function Bar({ filled, cap, amberWhenFull = false }: { filled: number; cap: number; /** Amber at 100% and over (My team's licenses). */ amberWhenFull?: boolean }) {
   const pct = cap ? Math.min(100, Math.round((filled / cap) * 100)) : 0;
   return (
     <span aria-hidden className="mt-1.5 block h-2 w-full max-w-60 overflow-hidden rounded-full border border-field-border bg-background">
-      <span className="block h-full rounded-full bg-success" style={{ width: `${pct}%` }} />
+      <span className={`block h-full rounded-full ${amberWhenFull && pct >= 100 ? "bg-warning" : "bg-success"}`} style={{ width: `${pct}%` }} />
     </span>
   );
 }
