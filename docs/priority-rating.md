@@ -21,6 +21,9 @@ whether it's fixed now, soon, or left on the list.
 
 **Safety rule:** Harm 3 never drops below Next, however rare.
 
+**The owner's call wins.** Work the owner has paused on purpose is labeled Later whatever it scores, with a comment
+saying why (issue 400, Stripe, 2026-12-08). The safety rule is advice to the owner, not a lock.
+
 Score Reach from `docs/feature-usage.md`, not by guessing. When a feature isn't listed, say so and ask the owner.
 
 ## Where things go
