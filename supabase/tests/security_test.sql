@@ -18422,8 +18422,12 @@ do $$ declare ok boolean := false; begin
 end $$;
 set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000001","email":"mohost@example.com"}';
 do $$ declare r jsonb; begin
+  -- The roster names who the release would email (the confirm says them, L11): Ava is reached through Grace only.
+  assert (select release_to = array['Grace Lin'] from public.station_roster('ad0e0000-0000-0000-0000-0000000000b1') where volunteer_name = 'Ava L.'),
+         'more options: the roster says Release spot for Ava emails Grace Lin';
   r := public.release_minor_spot('ad0e0000-0000-0000-0000-000000000ab2', 'ad0e0000-0000-0000-0000-0000000e0002');
-  assert (r ->> 'emailed')::int = 1 and r ->> 'to_name' = 'Grace Lin', 'more options: releasing Ava emails Grace (got ' || r::text || ')';
+  assert (r ->> 'emailed')::int = 1 and r -> 'to_names' = '["Grace Lin"]'::jsonb and r ->> 'who' = 'Ava L.',
+         'more options: releasing Ava emails Grace, and says so (got ' || r::text || ')';
   r := public.release_minor_spot('ad0e0000-0000-0000-0000-000000000ab2', 'ad0e0000-0000-0000-0000-0000000e0002');
   assert (r ->> 'already')::boolean and (r ->> 'emailed')::int = 0, 'more options: a second tap sends nothing new';
 end $$;
@@ -18437,6 +18441,167 @@ do $$ begin
             from public.signup_change_emails where kind = 'spot_released'),
          'more options: one release email, to the adult';
 end $$;
+
+-- Built-check fixes (B1–B3 and the severity 2s, owner BC2–BC5).
+-- Release spot names who's emailed, from the same rule that sends: a teen with their own email, signed up by an adult,
+-- tells both; a teen on their own with no address tells no one, and says so.
+set session_replication_role = replica;
+insert into public.volunteers (id, event_id, full_name, email, phone, minor, contact_id, added_on_form) values
+  ('ad0e0000-0000-0000-0000-0000000007a5', 'ad0e0000-0000-0000-0000-0000000000e1', 'Dana Park', 'dana.park@example.com', '+15552013398', false, null, false),
+  ('ad0e0000-0000-0000-0000-0000000007a6', 'ad0e0000-0000-0000-0000-0000000000e1', 'Leo P.', 'leo.own@example.com', '+15552014400', true, 'ad0e0000-0000-0000-0000-0000000007a5', true),
+  ('ad0e0000-0000-0000-0000-0000000007a7', 'ad0e0000-0000-0000-0000-0000000000e1', 'Rio S.', null, '+15552014411', true, null, false);
+insert into public.volunteer_assignments (id, shift_id, volunteer_id) values
+  ('ad0e0000-0000-0000-0000-000000000ab6', 'ad0e0000-0000-0000-0000-0000000005f2', 'ad0e0000-0000-0000-0000-0000000007a6'),
+  ('ad0e0000-0000-0000-0000-000000000ab7', 'ad0e0000-0000-0000-0000-0000000005f2', 'ad0e0000-0000-0000-0000-0000000007a7');
+set session_replication_role = origin;
+reset role;
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000001","email":"mohost@example.com"}';
+do $$ declare r jsonb; begin
+  assert (select release_to @> array['Leo P.', 'Dana Park'] and cardinality(release_to) = 2
+            from public.station_roster('ad0e0000-0000-0000-0000-0000000000b1') where volunteer_name = 'Leo P.'),
+         'more options: the roster says Release spot for Leo emails Leo and Dana';
+  r := public.release_minor_spot('ad0e0000-0000-0000-0000-000000000ab6', 'ad0e0000-0000-0000-0000-0000000e0006');
+  assert (r ->> 'emailed')::int = 2 and r -> 'to_names' @> '["Leo P.", "Dana Park"]'::jsonb, 'more options: releasing Leo emails both (got ' || r::text || ')';
+  assert (select release_to = '{}'::text[] from public.station_roster('ad0e0000-0000-0000-0000-0000000000b1') where volunteer_name = 'Rio S.'),
+         'more options: no address, no one to email, and the roster says so';
+  r := public.release_minor_spot('ad0e0000-0000-0000-0000-000000000ab7', 'ad0e0000-0000-0000-0000-0000000e0007');
+  assert (r ->> 'emailed')::int = 0 and r -> 'to_names' = '[]'::jsonb and r ->> 'who' = 'Rio S.', 'more options: released, and nobody was emailed (got ' || r::text || ')';
+end $$;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000003","email":"mocoord@example.com"}';
+do $$ begin
+  assert (select bool_and(release_to is null) from public.station_roster('ad0e0000-0000-0000-0000-0000000000b1')),
+         'more options: a Coordinator''s roster has no release names';
+end $$;
+-- Release spot on a draft is refused by the database (the page never offers it).
+reset role;
+set session_replication_role = replica;
+insert into public.volunteers (id, event_id, full_name, email, minor) values
+  ('ad0e0000-0000-0000-0000-0000000007b1', 'ad0e0000-0000-0000-0000-0000000000e2', 'Kit D.', 'kit.d@example.com', true);
+insert into public.shifts (id, station_id, event_id, title, starts_at, ends_at, max_capacity, registered_count, adults_only) values
+  ('ad0e0000-0000-0000-0000-0000000005f9', 'ad0e0000-0000-0000-0000-0000000000b4', 'ad0e0000-0000-0000-0000-0000000000e2', 'Swap table',
+   now() + interval '60 days', now() + interval '60 days 2 hours', 3, 1, true);
+insert into public.volunteer_assignments (id, shift_id, volunteer_id) values
+  ('ad0e0000-0000-0000-0000-000000000ab9', 'ad0e0000-0000-0000-0000-0000000005f9', 'ad0e0000-0000-0000-0000-0000000007b1');
+set session_replication_role = origin;
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000001","email":"mohost@example.com"}';
+do $$ declare ok boolean := false; msg text; begin
+  begin
+    perform public.release_minor_spot('ad0e0000-0000-0000-0000-000000000ab9', 'ad0e0000-0000-0000-0000-0000000e0009');
+  exception when sqlstate 'P0001' then ok := true; msg := sqlerrm;
+  end;
+  assert ok and msg = 'Release spot is for a published event.', 'more options: Release spot on a draft is refused (got ' || coalesce(msg, 'nothing') || ')';
+end $$;
+reset role;
+do $$ begin
+  assert exists (select 1 from public.volunteer_assignments where id = 'ad0e0000-0000-0000-0000-000000000ab9'), 'more options: the draft''s sign-up stays';
+end $$;
+
+-- "Email the N volunteers" counts addresses the way the send does: one per address, and people with none apart.
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000001","email":"mohost@example.com"}';
+do $$ declare n int; none int; r jsonb; begin
+  select emails, no_email into n, none from public.job_email_reach('ad0e0000-0000-0000-0000-0000000000e1') where job = 'ad0e0000-0000-0000-0000-0000000000b1';
+  -- Face painting now: Grace (shift 1) and Maya (shift 2).
+  r := public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'location',
+                              to_jsonb('Craft tent, by the gate'::text), true, 'ad0e0000-0000-0000-0000-0000000e0010');
+  assert (r ->> 'emailed')::int = n and (r ->> 'no_email')::int = none,
+         'more options: the count offered (' || n || ', ' || none || ' with none) is what the save queued (got ' || r::text || ')';
+  -- A save whose answer was lost, retried with a new request after another edit, still sends the second change.
+  r := public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'location',
+                              to_jsonb('Craft tent, by the north gate'::text), true, 'ad0e0000-0000-0000-0000-0000000e0011');
+  assert (r ->> 'emailed')::int = n, 'more options: a second change with a new request id emails again (got ' || r::text || ')';
+end $$;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000004","email":"moother@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform * from public.job_email_reach('ad0e0000-0000-0000-0000-0000000000e1');
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'more options: another account''s host can''t count an event''s addresses';
+end $$;
+reset role;
+do $$ begin
+  assert not has_function_privilege('anon', 'public.job_email_reach(uuid)', 'execute')
+     and not has_function_privilege('authenticated', 'public.job_change_recipients(uuid)', 'execute')
+     and not has_function_privilege('authenticated', 'public.release_recipients(uuid)', 'execute'),
+         'more options: the recipient lists are the database''s own; signed-in people see only counts and names';
+end $$;
+
+-- The database's age messages name the job and the hours, and say what to do (built check, Content).
+do $$ declare msg text; begin
+  -- Face painting shift 2 (3 spots): adults needed 3 keeps every open spot for an adult.
+  set session_replication_role = replica;
+  update public.stations set adults_only = false, min_adults = 3 where id = 'ad0e0000-0000-0000-0000-0000000000b1';
+  set session_replication_role = origin;
+  begin
+    perform public.sign_up_volunteer('ad0e0000-0000-0000-0000-0000000000e1', 'Teo Q.', 'teo.q@example.com', '+15552019900',
+                                     array['ad0e0000-0000-0000-0000-0000000005f2']::uuid[], true, '[]', '[]', 15);
+  exception when sqlstate 'P0005' then msg := sqlerrm;
+  end;
+  assert msg = 'The spots left in Face painting, ' || public.shift_hours(now() + interval '20 days 3 hours', now() + interval '20 days 5 hours', 'America/Chicago')
+               || ', are kept for adults (18+). Pick another shift.',
+         'more options: a held spot''s message names the job and its hours (got ' || coalesce(msg, 'nothing') || ')';
+  set session_replication_role = replica;
+  update public.stations set min_adults = null where id = 'ad0e0000-0000-0000-0000-0000000000b1';
+  set session_replication_role = origin;
+  msg := null;
+  begin
+    perform public.sign_up_volunteer('ad0e0000-0000-0000-0000-0000000000e1', 'Teo Q.', 'teo.q@example.com', '+15552019900', null, true, '[]',
+                                     '[{"item": "ad0e0000-0000-0000-0000-0000000001c1"}]', 15);
+  exception when sqlstate 'P0005' then msg := sqlerrm;
+  end;
+  assert msg = '"Bake sale" is for adults (18+) only. Ask a parent or guardian to sign up to bring it.',
+         'more options: an adults-only list''s message says what to do (got ' || coalesce(msg, 'nothing') || ')';
+  assert public.shift_hours('2027-10-17 17:00:00+00', '2027-10-17 19:00:00+00', 'America/Chicago') = '12:00 – 2:00 PM'
+     and public.shift_hours('2027-10-17 15:00:00+00', '2027-10-17 17:00:00+00', 'America/Chicago') = '10:00 AM – 12:00 PM',
+         'more options: shift hours read as the app writes them, in the event''s time zone';
+end $$;
+
+-- Import stopgap (owner BC5, E15): a teen written down with a parent's email who already signed up is never merged
+-- with the parent, and the parent isn't booked on the teen's shift.
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000001","email":"mohost@example.com"}';
+do $$ declare ok boolean := false; msg text; before int; begin
+  before := (select count(*) from public.volunteer_assignments where volunteer_id = 'ad0e0000-0000-0000-0000-0000000007a5');
+  begin
+    perform public.import_volunteer('ad0e0000-0000-0000-0000-0000000000e1', 'Leo Park', 'dana.park@example.com', null, true, '[]',
+                                    array['ad0e0000-0000-0000-0000-0000000005f3']::uuid[], 'Dana Park', '(555) 201-3398');
+  exception when sqlstate 'P0001' then ok := true; msg := sqlerrm;
+  end;
+  assert ok and msg = 'Leo P. uses the same email as Dana Park. Add them one at a time for now',
+         'more options: import refuses a different person on an email already signed up (got ' || coalesce(msg, 'nothing') || ')';
+  assert (select count(*) from public.volunteer_assignments where volunteer_id = 'ad0e0000-0000-0000-0000-0000000007a5') = before
+     and not exists (select 1 from public.volunteer_assignments where shift_id = 'ad0e0000-0000-0000-0000-0000000005f3'
+                       and volunteer_id = 'ad0e0000-0000-0000-0000-0000000007a5'),
+         'more options: Dana isn''t booked on the teen''s shift';
+  -- The same person (same name) can still be added to another shift.
+  perform public.import_volunteer('ad0e0000-0000-0000-0000-0000000000e1', 'Dana Park', 'dana.park@example.com', '(555) 201-3398', false, '[]',
+                                  array['ad0e0000-0000-0000-0000-0000000005f3']::uuid[]);
+  assert exists (select 1 from public.volunteer_assignments where shift_id = 'ad0e0000-0000-0000-0000-0000000005f3'
+                   and volunteer_id = 'ad0e0000-0000-0000-0000-0000000007a5'),
+         'more options: the same person on the sheet is still added to their shift';
+end $$;
+
+-- BC2: a copy keeps a checked place, except one holding "[new date]", which still asks to be checked.
+reset role;
+set session_replication_role = replica;
+update public.stations set location = 'Gym lot [new date]', location_checked_at = now() where id = 'ad0e0000-0000-0000-0000-0000000000b3';
+update public.stations set location = 'Craft tent, by the north gate', location_checked_at = now() where id = 'ad0e0000-0000-0000-0000-0000000000b1';
+set session_replication_role = origin;
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000001","email":"mohost@example.com"}';
+do $$ declare copy uuid; begin
+  copy := (public.duplicate_event('ad0e0000-0000-0000-0000-0000000000e1', (now() at time zone 'America/Chicago')::date + 400, 'Maple Street Fall Festival 2', 'ad0e0000-0000-0000-0000-0000000c0001') ->> 'event_id')::uuid;
+  assert (select location_checked_at is not null from public.stations where event_id = copy and name = 'Face painting'),
+         'more options: a copied place that was checked shows as copied';
+  assert (select location_checked_at is null from public.stations where event_id = copy and name = 'Parking'),
+         'more options: a copied place with "[new date]" still asks to be checked';
+  assert public.shown_location((select id from public.stations where event_id = copy and name = 'Face painting')) = 'Craft tent, by the north gate',
+         'more options: volunteers see the copied place';
+end $$;
+reset role;
 
 delete from public.events where organization_id in ('ad0e0000-0000-0000-0000-0000000000a1', 'ad0e0000-0000-0000-0000-0000000000a2');
 delete from public.organization_members where organization_id in ('ad0e0000-0000-0000-0000-0000000000a1', 'ad0e0000-0000-0000-0000-0000000000a2');

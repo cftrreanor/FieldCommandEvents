@@ -18,7 +18,11 @@
 --   7. station_roster(): an under-18's own number is never returned; the adult who signed them up (or, imported, the
 --      parent or guardian on the sheet) is (P2, B25).
 --   8. Age rules for every way in (E6, B21, B24): book_group holds adults' spots for imports and walk-ups too;
---      sign_up_volunteer refuses an under-18 on an adults-only list; import_volunteer keeps no teen's own number (C1).
+--      sign_up_volunteer refuses an under-18 on an adults-only list; import_volunteer keeps no teen's own number (C1),
+--      and never merges someone else with the same email (E15, BC5).
+--   9. A copy keeps a checked place unless it holds "[new date]" (BC2).
+-- Built check fixes: job_change_recipients / job_email_reach (the email count is the send's), release_recipients (the
+-- confirm names who's emailed), Release spot only on a published event, and the database's age messages.
 -- Safe to run twice.
 
 -- ---------------------------------------------------------------------------------------------------------------
@@ -100,6 +104,55 @@ alter table public.signup_change_emails add constraint signup_change_emails_kind
 -- Still the sender's table only: nobody signed in reads or writes it.
 revoke all on public.signup_change_emails from anon, authenticated;
 grant all on public.signup_change_emails to service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 3b. Who a "what changed" email reaches (L11, built check): one rule for the count the page offers and the send
+-- ---------------------------------------------------------------------------------------------------------------
+-- One row per person signed up for the job (or bringing from the list): the address they're reached at (their own,
+-- or whoever signed them up) and who it greets. to_email is blank for someone with no address at all.
+create or replace function public.job_change_recipients(p_job uuid)
+returns table (volunteer_id uuid, to_email citext, greet text)
+language sql stable security definer set search_path = public
+as $$
+  with kind as (
+    select signup_kind = 'items' as items from stations where id = p_job
+  ), people as (
+    select distinct va.volunteer_id as id from volunteer_assignments va join shifts s on s.id = va.shift_id
+     where s.station_id = p_job and not coalesce((select items from kind), false)
+    union
+    select distinct x.volunteer_id from item_signups x join station_items i on i.id = x.item_id
+     where i.station_id = p_job and coalesce((select items from kind), false)
+  )
+  select v.id,
+         coalesce(v.email, v.contact_email, b.email, b.contact_email),
+         split_part(btrim(case when v.email is null and v.contact_email is null and b.id is not null then b.full_name else v.full_name end), ' ', 1)
+    from people p join volunteers v on v.id = p.id left join volunteers b on b.id = v.contact_id;
+$$;
+revoke execute on function public.job_change_recipients(uuid) from public, anon, authenticated;
+grant execute on function public.job_change_recipients(uuid) to service_role;
+
+-- "Email the N volunteers": per job of the event, how many addresses the send would reach (one email per address, as
+-- save_job_options sends) and how many people have none. Hosts, co-hosts, and Volunteer Leads.
+create or replace function public.job_email_reach(p_event uuid)
+returns table (job uuid, emails int, no_email int)
+language plpgsql stable security definer set search_path = public
+as $$
+begin
+  if not public.can_manage_volunteers(p_event) then
+    raise exception 'You don''t have permission to do that.' using errcode = '42501';
+  end if;
+  return query
+    select s.id,
+           (count(distinct lower(btrim(r.to_email::text))) filter (where coalesce(btrim(r.to_email::text), '') <> ''))::int,
+           (count(r.volunteer_id) filter (where coalesce(btrim(r.to_email::text), '') = ''))::int
+      from stations s
+      left join lateral public.job_change_recipients(s.id) r on true
+     where s.event_id = p_event
+     group by s.id;
+end;
+$$;
+revoke execute on function public.job_email_reach(uuid) from public, anon;
+grant execute on function public.job_email_reach(uuid) to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- 4. Saving a job's or list's options, one field at a time
@@ -239,18 +292,9 @@ begin
   -- P1: tell the people signed up what changed. Only on a published event, only when asked, only the place and the
   -- instructions (name fixes and age rules never email).
   if coalesce(p_notify, false) and ev.status::text = 'published' and jsonb_array_length(told) > 0 then
-    with people as (
-      select distinct v.id from volunteer_assignments va
-        join shifts s on s.id = va.shift_id join volunteers v on v.id = va.volunteer_id
-       where s.station_id = p_job and not items
-      union
-      select distinct v.id from item_signups x
-        join station_items i on i.id = x.item_id join volunteers v on v.id = x.volunteer_id
-       where i.station_id = p_job and items
-    ), addr as (
-      select coalesce(v.email, v.contact_email, b.email, b.contact_email) as to_email,
-             split_part(btrim(case when v.email is null and v.contact_email is null and b.id is not null then b.full_name else v.full_name end), ' ', 1) as greet
-        from people p join volunteers v on v.id = p.id left join volunteers b on b.id = v.contact_id
+    -- The same people and addresses job_email_reach counted for the page (3b).
+    with addr as (
+      select r.to_email, r.greet from public.job_change_recipients(p_job) r
     ), counted as (
       select count(*) filter (where coalesce(btrim(to_email::text), '') = '') as none from addr
     ), ins as (
@@ -354,10 +398,29 @@ create trigger stations_volunteer_options_guard before update of location, instr
 -- ---------------------------------------------------------------------------------------------------------------
 -- 6. Release spot for an under-18 who signed up before an age rule (S3, N8, C2)
 -- ---------------------------------------------------------------------------------------------------------------
--- Takes them off the shift and always queues one email to whoever they're reached at (their adult, or themselves).
--- Only an under-18 on a job that's now adults only, or on a shift with more under-18s than adults needed leaves room
--- for. A second tap (the same request) finds them gone and sends nothing new. Returns {released, batch, to_name,
--- emailed}.
+-- Who a released spot is told (L11, built check): the under-18 at their own address (email, or the address they share
+-- with a parent: contact_email), and the adult who signed them up, if any. One email per address; when both are the
+-- same address, it greets the adult. to_name is null for no one in particular. The roster shows these names in the
+-- confirm, and release_minor_spot sends to exactly these rows.
+create or replace function public.release_recipients(p_volunteer uuid)
+returns table (to_email citext, to_name text, greet text)
+language sql stable security definer set search_path = public
+as $$
+  select distinct on (lower(x.e::text)) x.e, x.nm, nullif(split_part(btrim(coalesce(x.nm, '')), ' ', 1), '')
+    from volunteers v
+    left join volunteers b on b.id = v.contact_id
+    cross join lateral (values (coalesce(b.email, b.contact_email), b.full_name, 1),
+                               (coalesce(v.email, v.contact_email), v.full_name, 2)) x(e, nm, ord)
+   where v.id = p_volunteer and coalesce(btrim(x.e::text), '') <> ''
+   order by lower(x.e::text), x.ord;
+$$;
+revoke execute on function public.release_recipients(uuid) from public, anon, authenticated;
+grant execute on function public.release_recipients(uuid) to service_role;
+
+-- Takes them off the shift and queues one email to each release_recipients row (N8: always told, when there's an
+-- address). Only an under-18 on a published event's job that's now adults only, or on a shift with more under-18s than
+-- adults needed leaves room for. A second tap (the same request) finds them gone and sends nothing new. Returns
+-- {released, batch, emailed, to_names: [names queued], who}.
 create or replace function public.release_minor_spot(p_assignment uuid, p_request uuid default null)
 returns jsonb
 language plpgsql security definer set search_path = public
@@ -366,25 +429,23 @@ declare
   a       record;
   ev      events;
   bid     uuid := coalesce(p_request, gen_random_uuid());
-  to_addr citext;
-  to_nm   text;
   n_mail  int := 0;
+  names   jsonb := '[]';
   line    text;
 begin
   select va.id, va.shift_id, va.volunteer_id, s.station_id, s.event_id, s.starts_at, s.max_capacity, s.adults_only as shift_adults,
-         st.name as job, st.adults_only, st.min_adults, v.full_name, v.minor, v.email, v.contact_email,
-         b.full_name as adult_name, b.email as adult_email, b.contact_email as adult_contact
+         st.name as job, st.adults_only, st.min_adults, v.full_name, v.minor
     into a
     from volunteer_assignments va
     join shifts s on s.id = va.shift_id
     join stations st on st.id = s.station_id
     join volunteers v on v.id = va.volunteer_id
-    left join volunteers b on b.id = v.contact_id
    where va.id = p_assignment;
   if not found then
-    -- Already released (a second tap or another organizer): nothing new happens.
+    -- Already released (a second tap or another organizer): nothing new happens; the first answer's emails stand.
     if exists (select 1 from signup_change_emails where batch = bid) then
-      return jsonb_build_object('released', true, 'batch', null, 'emailed', 0, 'already', true);
+      return jsonb_build_object('released', true, 'batch', null, 'emailed', 0, 'already', true,
+                                'to_names', coalesce((select jsonb_agg(coalesce(nullif(greet_name, ''), to_email::text)) from signup_change_emails where batch = bid), '[]'));
     end if;
     raise exception 'It was removed a moment ago. Reload the page' using errcode = 'P0001', hint = 'gone';
   end if;
@@ -394,6 +455,10 @@ begin
   select * into ev from events where id = a.event_id;
   if ev.event_type::text <> 'volunteer' or not a.minor then
     raise exception 'Something went wrong. Reload the page and try again.' using errcode = 'P0001';
+  end if;
+  -- A draft has nobody to release: Release spot is for a published event (built check).
+  if ev.status::text <> 'published' then
+    raise exception 'Release spot is for a published event.' using errcode = 'P0001';
   end if;
   if not (a.adults_only or a.shift_adults
           or (a.min_adults is not null and (select count(*) from volunteer_assignments x join volunteers y on y.id = x.volunteer_id
@@ -408,19 +473,22 @@ begin
   end if;
   update shifts set registered_count = greatest(registered_count - 1, 0) where id = a.shift_id;
 
-  to_addr := coalesce(a.email, a.contact_email, a.adult_email, a.adult_contact);
-  to_nm := case when a.email is null and a.contact_email is null and a.adult_name is not null then a.adult_name else a.full_name end;
   line := a.job || ', ' || to_char(a.starts_at at time zone ev.timezone, 'Dy, Mon FMDD, FMHH12:MI AM');
-  if coalesce(btrim(to_addr::text), '') <> '' then
+  with ins as (
     insert into signup_change_emails (event_id, batch, kind, to_email, greet_name, what_changed, job_name, changes, created_by)
-    values (a.event_id, bid, 'spot_released', to_addr, split_part(btrim(to_nm), ' ', 1), left(line, 2000), left(a.job, 200),
-            jsonb_build_array(jsonb_build_object('label', 'who', 'text', a.full_name),
-                              jsonb_build_object('label', 'why', 'text', case when a.adults_only or a.shift_adults then 'adults_only' else 'adults_needed' end)),
-            auth.uid())
-    on conflict (batch, to_email, kind) do nothing;
-    get diagnostics n_mail = row_count;
-  end if;
-  return jsonb_build_object('released', true, 'batch', case when n_mail > 0 then bid end, 'emailed', n_mail, 'to_name', to_nm);
+    select a.event_id, bid, 'spot_released', r.to_email, r.greet, left(line, 2000), left(a.job, 200),
+           jsonb_build_array(jsonb_build_object('label', 'who', 'text', a.full_name),
+                             jsonb_build_object('label', 'why', 'text', case when a.adults_only or a.shift_adults then 'adults_only' else 'adults_needed' end)),
+           auth.uid()
+      from public.release_recipients(a.volunteer_id) r
+    on conflict (batch, to_email, kind) do nothing
+    returning to_email
+  )
+  select count(*), coalesce(jsonb_agg(coalesce(r.to_name, '')), '[]')
+    into n_mail, names
+    from ins join public.release_recipients(a.volunteer_id) r on r.to_email = ins.to_email;
+  return jsonb_build_object('released', true, 'batch', case when n_mail > 0 then bid end, 'emailed', n_mail,
+                            'to_names', names, 'who', a.full_name);
 end;
 $$;
 revoke execute on function public.release_minor_spot(uuid, uuid) from public, anon;
@@ -431,7 +499,7 @@ grant execute on function public.release_minor_spot(uuid, uuid) to authenticated
 -- ---------------------------------------------------------------------------------------------------------------
 -- Latest version: 20270212000000_privacy_live_fixes.sql. Changes: `phone` is null for every under-18; new columns
 -- `adult_name` and `adult_phone` (whoever signed them up on the form, or the parent or guardian from a spreadsheet),
--- `imported`, and `adults_only` (the job's rule, for "Signed up before Adults only"). Who sees numbers and when is
+-- `imported`, `walk_up`, and `release_to` (who Release spot would email). Who sees numbers and when is
 -- unchanged (hosts, co-hosts, and Volunteer Leads any day; a job's Coordinator on event day). New columns, so it's
 -- made again.
 drop function if exists public.station_roster(uuid);
@@ -453,7 +521,8 @@ returns table (
   adult_name          text,
   adult_phone         text,
   imported            boolean,
-  walk_up             boolean
+  walk_up             boolean,
+  release_to          text[]
 )
 language plpgsql stable security definer set search_path = public
 as $$
@@ -486,7 +555,11 @@ begin
            case when v.minor then coalesce(c.full_name, v.guardian_name) end,
            case when show_pii and v.minor then coalesce(c.phone, v.guardian_phone) end,
            v.imported,
-           v.walk_up
+           v.walk_up,
+           -- Who Release spot would email (its confirm names them, L11): managers only, under-18s only. A null name is
+           -- an address with no one in particular.
+           case when show_pii and v.minor and public.can_manage_volunteers(ev_id)
+                then array(select coalesce(r.to_name, '') from public.release_recipients(v.id) r) end
       from shifts s
       join volunteer_assignments va on va.shift_id = s.id
       join volunteers v on v.id = va.volunteer_id
@@ -501,9 +574,22 @@ grant execute on function public.station_roster(uuid) to authenticated, service_
 -- ---------------------------------------------------------------------------------------------------------------
 -- 8. Age rules for every way in
 -- ---------------------------------------------------------------------------------------------------------------
--- Latest version: 20270110000000_held_adult_spots.sql. One change: the spots held for adults are held for imports and
+-- Latest version: 20270110000000_held_adult_spots.sql. Changes: the spots held for adults are held for imports and
 -- walk-ups too (p_over_capacity no longer skips the check), so a spreadsheet or the desk can't put an under-18 into a
--- spot kept for an adult (E6, B21).
+-- spot kept for an adult (E6, B21); its message names the job and the hours and says what to do next.
+-- "12:00 – 2:00 PM", "10:00 AM – 12:00 PM": a shift's hours in the event's time zone, as the app writes them
+-- (formatTimeRange), for the database's own messages.
+create or replace function public.shift_hours(p_starts timestamptz, p_ends timestamptz, p_tz text)
+returns text
+language sql stable set search_path = public
+as $$
+  select case when to_char(p_starts at time zone p_tz, 'AM') = to_char(p_ends at time zone p_tz, 'AM')
+              then to_char(p_starts at time zone p_tz, 'FMHH12:MI')
+              else to_char(p_starts at time zone p_tz, 'FMHH12:MI AM') end
+         || ' – ' || to_char(p_ends at time zone p_tz, 'FMHH12:MI AM');
+$$;
+grant execute on function public.shift_hours(timestamptz, timestamptz, text) to anon, authenticated, service_role;
+
 create or replace function public.book_group(p_event_id uuid, p_people uuid[], p_shift_ids uuid[], p_check_in boolean, p_over_capacity boolean)
 returns void
 language plpgsql security definer set search_path = public
@@ -558,7 +644,11 @@ begin
       if is_minor then
         select count(*) into taken from volunteer_assignments where shift_id = sh.id;
         if sh.max_capacity - taken <= public.adults_still_needed(sh.id) then
-          raise exception 'The spots left in "%" are for adults (18+). % can''t sign up for it.', sh.title, who using errcode = 'P0005';
+          -- The job and the shift's hours, and what to do next (built check, Content).
+          raise exception 'The spots left in %, %, are kept for adults (18+). Pick another shift.',
+            (select st.name from stations st where st.id = sh.station_id),
+            public.shift_hours(sh.starts_at, sh.ends_at, (select e.timezone from events e where e.id = sh.event_id))
+            using errcode = 'P0005';
         end if;
       end if;
       if exists (
@@ -663,7 +753,7 @@ begin
       if vol.minor then
         select st.name into v_list from stations st where st.id = it.station_id and st.adults_only;
         if v_list is not null then
-          raise exception '"%" is for adults only (18+). You can''t sign up to bring from it.', v_list using errcode = 'P0005';
+          raise exception '"%" is for adults (18+) only. Ask a parent or guardian to sign up to bring it.', v_list using errcode = 'P0005';
         end if;
       end if;
       if it.claimed_count >= it.needed then
@@ -679,8 +769,9 @@ revoke execute on function public.sign_up_volunteer(uuid, text, text, text, uuid
 grant execute on function public.sign_up_volunteer(uuid, text, text, text, uuid[], boolean, jsonb, jsonb, int) to service_role;
 
 -- Latest version: 20261118000000_spreadsheet_imports.sql. Changes (C1, B21): an under-18's own phone number is never
--- kept; the sheet's parent or guardian name and phone are, on their row; the row is marked imported; and the age rules
--- are checked by book_group as for every other way in. New arguments, so the old one is dropped.
+-- kept; the sheet's parent or guardian name and phone are, on their row; the row is marked imported; the age rules
+-- are checked by book_group as for every other way in; and someone else already on the event with the same email is
+-- never merged with the row (E15, BC5). New arguments, so the old one is dropped.
 drop function if exists public.import_volunteer(uuid, text, text, text, boolean, jsonb, uuid[]);
 create or replace function public.import_volunteer(
   p_event           uuid,
@@ -700,6 +791,7 @@ declare
   nm      text;
   vol_id  uuid;
   ph      text;
+  other   text;
   g_nm    text := nullif(left(regexp_replace(btrim(coalesce(p_guardian_name, '')), '\s+', ' ', 'g'), 200), '');
   g_ph    text := nullif(left(btrim(coalesce(p_guardian_phone, '')), 40), '');
 begin
@@ -715,6 +807,18 @@ begin
   end if;
   if coalesce(trim(p_email), '') !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
     raise exception 'Email isn''t valid.' using errcode = 'P0001';
+  end if;
+  -- An email address isn't a person (E15, owner BC5's stopgap until the import cleanup): someone else already on the
+  -- event with this address (their own, or one they share with a parent) is never merged with this row, or booked on
+  -- its shifts. The same person (the same name) can still be added to more shifts.
+  select v.full_name into other
+    from volunteers v
+   where v.event_id = p_event and (v.email = lower(trim(p_email)) or v.contact_email = lower(trim(p_email)))
+     and lower(v.full_name) <> lower(nm)
+   order by v.created_at
+   limit 1;
+  if other is not null then
+    raise exception '% uses the same email as %. Add them one at a time for now', nm, other using errcode = 'P0001', hint = 'same_email';
   end if;
 
   insert into volunteers (event_id, full_name, email, phone, minor, imported, guardian_name, guardian_phone)
@@ -766,3 +870,63 @@ end;
 $$;
 revoke execute on function public.import_age_problem(uuid, boolean) from public, anon;
 grant execute on function public.import_age_problem(uuid, boolean) to authenticated, service_role;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 9. A copy keeps a checked place (owner BC2)
+-- ---------------------------------------------------------------------------------------------------------------
+-- Latest version: 20270220000000_volunteer_needs.sql. One addition: a volunteer job's place that was checked on the
+-- event copied, and came over unchanged (no "[new date]" in it), is checked on the copy too, so volunteers see it
+-- without saving it again. A place holding "[new date]" still asks to be checked (and publishing waits for it).
+create or replace function public.event_copies_keep_extras()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+declare
+  src public.events;
+  dst public.events;
+begin
+  select * into src from events where id = new.source_event_id;
+  select * into dst from events where id = new.event_id;
+  if src.id is null or dst.id is null then
+    return null;
+  end if;
+  if src.event_type::text = 'volunteer' and dst.event_type::text = 'volunteer' then
+    perform set_config('app.needs_change', 'on', true);
+    update events set uses_shifts = src.uses_shifts, uses_items = src.uses_items,
+                      shifts_signup_closed = false, items_signup_closed = false
+     where id = dst.id;
+    perform set_config('app.needs_change', '', true);
+    -- BC2: the same job (by its place and kind), the same words, no "[new date]".
+    update stations ds
+       set location_checked_at = now()
+      from stations ss
+     where ss.event_id = src.id and ds.event_id = dst.id
+       and ds.sort_order = ss.sort_order and ds.signup_kind is not distinct from ss.signup_kind
+       and ss.location_checked_at is not null and ds.location_checked_at is null
+       and ds.location is not null and ds.location = ss.location
+       and position('[new date]' in ds.location) = 0;
+  end if;
+  if src.volunteer_signup_opens_at is not null and dst.volunteer_signup_opens_on is not null
+     and dst.volunteer_signup_opens_on = src.volunteer_signup_opens_on + new.days_moved then
+    begin
+      update events set volunteer_signup_opens_at = src.volunteer_signup_opens_at where id = dst.id;
+    exception when sqlstate 'P0001' then
+      update events set volunteer_signup_open = false, volunteer_signup_opens_on = null, volunteer_signup_opens_at = null where id = dst.id;
+    end;
+  end if;
+  -- Item notes: the same list (by its place and kind) and the same item (by its place and name).
+  update station_items di
+     set host_note = si.host_note
+    from station_items si
+    join stations ss on ss.id = si.station_id
+    join stations ds on ds.event_id = dst.id and ds.sort_order = ss.sort_order and ds.signup_kind is not distinct from ss.signup_kind
+   where ss.event_id = src.id and si.host_note is not null
+     and di.station_id = ds.id and di.sort_order = si.sort_order and di.name = si.name and di.host_note is null;
+  return null;
+end;
+$$;
+revoke execute on function public.event_copies_keep_extras() from public, anon, authenticated;
+drop trigger if exists event_copies_keep_extras on public.event_copies;
+create trigger event_copies_keep_extras
+  after insert on public.event_copies
+  for each row execute function public.event_copies_keep_extras();
