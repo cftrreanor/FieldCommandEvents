@@ -79,6 +79,12 @@ Last updated October 2026.
      working), Undo after "Save and add another job", a preview of pasted job names, and duties on shift rows. Mock-ups
      and panel findings: docs/design-reviews/2026-12-08-volunteer-fixes-mockups(.md). Also later (owner P5, 2026-12-08):
      Undo an import of volunteers from a spreadsheet (docs/design-reviews/2026-12-08-more-options-mockups.md, S5).
+   - **Import volunteers cleanup** (owner BC5, 2026-12-08), next after More options: a parent and a teen on one email
+     stay two people (E15), Email optional with a count of rows without one (BC1), stacked rows instead of sideways tables
+     on phones, an "Add shifts on Jobs and shifts" button when there are no shifts, the approved help text, a real
+     "Choose file" button, "Cell phone" and "Full name", row messages that quote the sheet, the skipped-rows box below the
+     success box, and result screenshots from the real page (docs/design-reviews/2026-12-08-more-options-mockups.md,
+     built-page check). Until then, rows sharing an email are skipped with a reason.
    - **A parent or guardian for teens who sign up alone** (owner N7, 2026-12-08): when someone 13–17 signs up on their own, ask for a parent or guardian's name and cell phone, deleted with their details 10 days after the event; its own short design and privacy-wording check, after More options.
    - **Say when something is copied.** Every "Copy" and "Copy link" gives clear feedback that it worked, where the
      person is looking.

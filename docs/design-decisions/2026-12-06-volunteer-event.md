@@ -263,5 +263,5 @@ Findings: `docs/design-reviews/2026-12-08-more-options-mockups.md`, "Built-page 
 | BC1 | Import: does every row need an email? (B4) | Optional, as approved: rows without an email are added without a confirmation, and the result says how many had none |
 | BC2 | A copied event's "Report to" places (MB2) | Show them as copied, except a place with "[new date]", which still asks to be checked |
 | BC3 | Builder choices MB1, MB3–MB11 | Keep as built; "Coordinator:" for volunteer events only, so band contests keep "Lead"; the direct read of the volunteers table's phone column (MB9) closes with the event-day piece |
-| BC4 | Fix the rest (B1–B3 and the severity 2s and below), then re-check? | "Show me first": the owner sees the full list before fixing |
-
+| BC4 | Fix the rest (B1–B3 and the severity 2s and below), then re-check? | "Show me first", then (BC5) |
+| BC5 | One pass, or split the import cleanup out? | Split it: "there are way too many human errors for us to fix". The import cleanup (BC1 email optional, B3 parent and teen as two people, sideways tables, the "Add a shift first" dead end, retaken result shots, import wording and layout) becomes its own piece. Until then, the import page skips a row whose email is already used by another row or by someone already signed up, and says why, so no parent and teen are mixed up. Everything else is fixed now, then re-checked |
