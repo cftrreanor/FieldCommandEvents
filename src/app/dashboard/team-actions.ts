@@ -271,6 +271,15 @@ export async function inviteCoHostAgain(eventId: string, email: string): Promise
 
 export async function resendTeamInvitation(invitationId: string): Promise<ActionState> {
   await requireUser();
+  // Safe to tap twice (E2): an email that went out from this invitation in the last 30 seconds is that tap's, so a
+  // second tap or a retry after a dropped signal doesn't send another.
+  const supabase = await createClient();
+  const { data: inv, error } = await supabase.from("invitations").select("delivered_at").eq("id", invitationId).maybeSingle();
+  if (error) {
+    console.error("Reading the invitation before resending failed", error.message);
+    return { error: "We couldn't resend that invitation. Try again in a moment." };
+  }
+  if (inv?.delivered_at && Date.now() - new Date(inv.delivered_at).getTime() < 30_000) return { ok: true, message: "Sent again." };
   const sent = await sendInvitation(invitationId);
   revalidatePath("/dashboard", "layout");
   if (typeof sent === "string") return { error: sent };
@@ -993,22 +1002,24 @@ export async function inviteToTeam(orgId: string, _prev: TeamInviteState, formDa
   if (error) {
     if (error.code !== "23505") return { error: teamDbError(error) };
     // Already waiting. If it's the one you saved a moment ago (a second tap, or a retry after a dropped signal), it's done.
+    // The same key the database refused on: one open invitation per address for every event, or per event and role.
     let q = supabase
       .from("invitations")
-      .select("id, token, expires_at, sent_at, created_at, invited_by, role, as_host")
+      .select("id, token, expires_at, sent_at, delivered_at, created_at, invited_by, role, as_host")
       .eq("email", email)
       .is("accepted_at", null);
-    q = role === "every" ? q.eq("organization_id", orgId).eq("as_host", true) : q.eq("event_id", eventId!);
-    const { data: waiting } = await q.order("created_at", { ascending: false }).limit(1).maybeSingle();
-    const same =
-      waiting &&
-      waiting.invited_by === user.id &&
-      Date.now() - new Date(waiting.created_at).getTime() < 2 * 60_000 &&
-      (role === "every" ? waiting.as_host : waiting.role === TEAM_ROLES[role]);
+    q = role === "every" ? q.eq("organization_id", orgId).eq("as_host", true) : q.eq("event_id", eventId!).eq("role", TEAM_ROLES[role]).eq("as_host", false);
+    const { data: waiting, error: waitingError } = await q.order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (waitingError) {
+      console.error("Looking up the waiting invitation failed", waitingError.message);
+      return { error: "We couldn't check that invitation. Try again in a moment." };
+    }
+    const same = waiting && waiting.invited_by === user.id && Date.now() - new Date(waiting.created_at).getTime() < 2 * 60_000;
     if (same) {
+      // Sent only once the email service took it (delivered_at, set by sendInvitation), not because it was started.
       return {
         ok: true,
-        invited: { id: waiting.id, email, link: waiting.token ? `${await getOrigin()}/invite/${waiting.token}` : null, sent: !!waiting.sent_at, expiresAt: waiting.expires_at },
+        invited: { id: waiting.id, email, link: waiting.token ? `${await getOrigin()}/invite/${waiting.token}` : null, sent: !!waiting.delivered_at, expiresAt: waiting.expires_at },
       };
     }
     const words = `${email} already has an invitation waiting. Use Resend on their invitation.`;

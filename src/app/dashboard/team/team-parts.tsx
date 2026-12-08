@@ -323,7 +323,13 @@ export function Points({ items }: { items: ReactNode[] }) {
 
 /** A drawer's buttons: stacked, the main one on top (as drawn). */
 export function Foot({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col-reverse gap-2 [&>*]:w-full">{children}</div>;
+  // Stacked, main button on top, at every width (round 4). With little room (a phone on its side with the keyboard up,
+  // data-room="short"), side by side with the main button on the right, so the box being typed in keeps its label (L40).
+  return (
+    <div className="flex flex-col-reverse gap-2 [&>*]:w-full [:root[data-room=short]_&]:flex-row [:root[data-room=short]_&>*]:w-auto [:root[data-room=short]_&>*]:flex-1">
+      {children}
+    </div>
+  );
 }
 
 /** Back inside a drawer, to the drawer it came from. */

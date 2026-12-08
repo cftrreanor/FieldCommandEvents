@@ -78,10 +78,10 @@ import {
 const ROLE: Record<StaffRole, string> = { volunteer_director: "Volunteer Lead", section_lead: "Coordinator", co_host: "Co-host" };
 const ORDER: Record<StaffRole, number> = { co_host: 0, volunteer_director: 1, section_lead: 2 };
 const LINK_DAYS = 30;
-/** "Sat, Dec 12" (an event's day). */
-const when = (date: string) => formatDate(date, { year: undefined });
-/** "Dec 12" (when something happened). */
-const day = (date: string) => formatDate(date, { weekday: undefined, year: undefined });
+/** "Sat, Dec 12", with the year when it isn't this year ("Tue, Jan 5, 2027"), as the approved screens write every date. */
+const when = (date: string) => formatDate(date, { year: date.slice(0, 4) === String(new Date().getFullYear()) ? undefined : "numeric" });
+/** The same, for when something happened or ends ("Invited Mon, Nov 30", "until Tue, Dec 8"). */
+const day = when;
 const dayOf = (iso: string, tz: string) => day(utcToZonedDate(iso, tz));
 const nameOf = (p: { full_name: string; email: string }) => p.full_name || p.email || "Team member";
 const ACCOUNT_PAGE = (
@@ -307,14 +307,19 @@ function HostPage({ view, me, becameHost }: { view: HostView; me: string; became
               {offerOutcome(view.lastOffer, isAccountHost)}
             </p>
           )}
-          <JustRemoved removed={view.removed} tz={tz} spots={s} />
+          <JustRemoved
+            removed={view.removed}
+            tz={tz}
+            spots={s}
+            onTeam={(email) => [...view.people.map((p) => p.profile.email), ...view.hosts.map((h) => h.profile.email)].some((e) => e.toLowerCase() === email.toLowerCase())}
+          />
           {canceled && (
             <p role="status" className={CALM_NOTE}>
               Invitation to {canceled} canceled.
               {over || (spots.ended && s.max !== null && s.used >= s.max - 1) ? (
                 <>
                   {" "}
-                  <strong className="font-semibold">{removeN > 0 ? `${removeN} more to go` : "You have room for 1 more"}</strong>
+                  <strong className="whitespace-nowrap font-semibold">{removeN > 0 ? `${removeN} more to go` : "You have room for 1 more"}</strong>
                 </>
               ) : null}
             </p>
@@ -581,9 +586,37 @@ function Licenses({ s, invited }: { s: SpotsNow; invited: number }) {
 }
 
 /** Right after removing someone: what was removed, and Undo until it's too late (undo_team_removals). */
-function JustRemoved({ removed, tz, spots, canUndo = true }: { removed: Removal[]; tz: string; spots: SpotsNow | null; canUndo?: boolean }) {
+function JustRemoved({
+  removed,
+  tz,
+  spots,
+  canUndo = true,
+  onTeam,
+}: {
+  removed: Removal[];
+  tz: string;
+  spots: SpotsNow | null;
+  canUndo?: boolean;
+  /** Still on the team another way (another event): putting them back needs no license, as undo_team_removals rules. */
+  onTeam?: (email: string) => boolean;
+}) {
   const { pending, run } = useRun();
-  const mine = removed.filter((r) => r.undoUntil);
+  // Each note leaves when its 10 minutes end (build note): the time it was last checked, moved on by a timer at the
+  // next end. Before the page has loaded, every note the server sent shows.
+  const [now, setNow] = useState<number | null>(null);
+  const ends = removed.map((r) => r.undoUntil).filter((u): u is string => !!u);
+  const nextEnd = ends.map((u) => new Date(u).getTime()).filter((t) => now === null || t > now).sort((a, b) => a - b)[0];
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    if (now === null) {
+      const t = setTimeout(tick, 0);
+      return () => clearTimeout(t);
+    }
+    if (nextEnd === undefined) return;
+    const t = setTimeout(tick, Math.max(0, nextEnd - Date.now()) + 50);
+    return () => clearTimeout(t);
+  }, [now, nextEnd]);
+  const mine = removed.filter((r) => r.undoUntil && (now === null || new Date(r.undoUntil).getTime() > now));
   if (!mine.length) return null;
   // One note per removal: the same person's roles removed together (within a few seconds).
   const groups: Removal[][] = [];
@@ -599,7 +632,7 @@ function JustRemoved({ removed, tz, spots, canUndo = true }: { removed: Removal[
         const what = rs.map((r) => (r.event ? r.event.name : "every event"));
         // Undo needs a spot when the team is at its limit, and a package with Volunteer Leads and Coordinators for them.
         const staff = rs.some((r) => r.role !== "co_host");
-        const can = spots ? canAddNow(spots, staff) : canUndo;
+        const can = spots ? (staff && !spots.eventStaff ? false : !!onTeam?.(rs[0].email) || canAddNow(spots, staff)) : canUndo;
         return (
           <div key={rs[0].id} role="group" aria-label={`Just removed ${rs[0].name}`} className={`${CALM_NOTE} flex items-center justify-between gap-3`}>
             <div>
@@ -913,7 +946,7 @@ function OfferToMe({ offer, orgName }: { offer: NonNullable<HostView["offerToMe"
 // The host page's drawers
 // ---------------------------------------------------------------------------------------------
 
-type DrawerView = { title: string; top?: ReactNode; body: ReactNode; foot?: ReactNode };
+type DrawerView = { title: string; top?: ReactNode; body: ReactNode; foot?: ReactNode; /** The form the keyboard's Send key submits (L40). */ form?: string };
 
 /** The one drawer: its words come from what's open. Its heading takes focus when what's in it changes. */
 function TeamDrawer({ d, view, onClose }: { d: D | null; view: DrawerView | null; onClose: () => void }) {
@@ -923,11 +956,28 @@ function TeamDrawer({ d, view, onClose }: { d: D | null; view: DrawerView | null
     document.querySelector<HTMLElement>("dialog[data-setup-drawer][open] h2")?.focus();
   }, [key]);
   return (
-    <SetupDrawer open={!!d && !!view} title={view?.title ?? ""} onClose={onClose} foot={view?.foot}>
+    <SetupDrawer
+      open={!!d && !!view}
+      title={view?.title ?? ""}
+      onClose={onClose}
+      foot={view?.foot}
+      // The phone keyboard's Send key in the last box (the email) sends, as the drawer's button does (L40). When Send
+      // isn't ready yet (no role chosen), the keyboard closes instead, so the choice and its reason are in view.
+      onEnter={view?.form ? () => submitForm(view.form!) : undefined}
+      enterHint="send"
+    >
       {view?.top}
       {view?.body}
     </SetupDrawer>
   );
+}
+
+function submitForm(formId: string) {
+  const form = document.getElementById(formId);
+  if (!(form instanceof HTMLFormElement)) return;
+  const main = document.querySelector<HTMLButtonElement>(`button[type=submit][form="${formId}"]`);
+  form.requestSubmit();
+  if (main?.getAttribute("aria-disabled") === "true" && document.activeElement instanceof HTMLElement) document.activeElement.blur();
 }
 
 const contact = (email: string, phone?: string | null): [string, ReactNode][] => [
@@ -1858,6 +1908,7 @@ function inviteView(o: {
   const formId = "team-invite-form";
   return {
     title: o.title,
+    form: formId,
     body: <InviteForm {...o} key={o.key} formId={formId} />,
     foot: <FormFootButtons formId={formId} foot={o.foot} label="Send invitation" onCancel={o.onCancel} />,
   };
@@ -1918,6 +1969,7 @@ function InviteForm({
   const ev = events.find((e) => e.id === eventId);
   const gapJob = start?.gap ? jobs[eventId]?.find((j) => j.id === start.job) : undefined;
   const fixedEv = fixedEvent ?? (start?.gap ? eventId : undefined);
+  const fixed = events.find((e) => e.id === fixedEv);
   const jobChoices = (jobs[eventId] ?? []).slice().sort((a, b) => Number(a.led) - Number(b.led));
 
   // The send button sits in the drawer's foot: tell it where things stand.
@@ -1976,16 +2028,19 @@ function InviteForm({
           aria-invalid={emailError ? true : undefined}
           aria-describedby={emailError ? errId : undefined}
         />
-        {emailError && (
-          <p id={errId} className="mt-1.5 text-sm leading-6 font-medium text-danger">
-            {emailError}{" "}
-            {waitingId && (
-              <button type="button" onClick={() => onOpenInvite(waitingId)} className={`${LINK} inline-flex min-h-11 items-center`}>
-                Open their invitation
-              </button>
-            )}
-          </p>
-        )}
+        {/* Always there, so a new error is read out (build notes: email errors are announced). */}
+        <div aria-live="polite">
+          {emailError && (
+            <p id={errId} className="mt-1.5 text-sm leading-6 font-medium text-danger">
+              {emailError}{" "}
+              {waitingId && (
+                <button type="button" onClick={() => onOpenInvite(waitingId)} className={`${LINK} inline-flex min-h-11 items-center`}>
+                  Open their invitation
+                </button>
+              )}
+            </p>
+          )}
+        </div>
       </div>
       {!onlyOne && folded && r && (
         <p className="flex min-h-11 flex-wrap items-center gap-x-3 text-sm leading-6">
@@ -2021,9 +2076,9 @@ function InviteForm({
         </fieldset>
       )}
       {r?.oneEvent &&
-        (fixedEv ? (
+        (fixedEv && fixed ? (
           <p className="text-sm leading-6">
-            <span className="font-medium">Event:</span> {events.find((e) => e.id === fixedEv)?.name}
+            <span className="font-medium">Event:</span> {fixed.name} · {when(fixed.starts_on)}
           </p>
         ) : (
           <Field label="Event" error={eventError ?? undefined} errorId={`${errId}-ev`}>

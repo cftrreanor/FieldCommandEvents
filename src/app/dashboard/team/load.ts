@@ -714,5 +714,7 @@ export async function hasTeamPage(userId: string) {
       .eq("user_id", userId)
       .gte("events.ends_on", new Date(Date.now() - (ACCESS_DAYS + 1) * 86_400_000).toISOString().slice(0, 10)),
   ]);
+  // A failed count is logged (E5); the menu then leaves My team out rather than guess.
+  for (const r of [members, staff]) if (r.error) console.error("Checking for My team failed", r.error.message);
   return (members.count ?? 0) + (staff.count ?? 0) > 0;
 }
