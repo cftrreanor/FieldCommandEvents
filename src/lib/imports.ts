@@ -1,5 +1,6 @@
 import { toCsv } from "@/lib/csv";
 import { GRADES } from "@/lib/grades";
+import { splitSharedEmail } from "@/lib/import-same-email";
 import { normalizePhone } from "@/lib/phone";
 
 /**
@@ -347,20 +348,13 @@ export function planVolunteers(records: ImportRecord[], ctx: { shiftExample?: st
   }
 
   const items: ImportPlan<VolunteerImport>["items"] = [];
-  for (const [email, rows] of groups) {
-    const people = new Map<string, { name: string; minor: boolean }>();
-    for (const r of rows) {
-      const name = r.values.name.trim().replace(/\s+/g, " ");
-      if (!people.has(name.toLowerCase())) people.set(name.toLowerCase(), { name, minor: yes(r.values.minor ?? "") });
-    }
-    const everyone = [...people.values()];
-    const contact = everyone.find((p) => !p.minor) ?? everyone[0];
-    const companions = everyone.filter((p) => p !== contact);
+  for (const [email, all] of groups) {
+    // An email isn't a person (E15, owner BC5's stopgap): someone else on the same email is skipped, not merged.
+    const { keep: rows, skipped } = splitSharedEmail(all.map((r) => ({ ...r, name: r.values.name })));
+    problems.push(...skipped);
+    const contact = { name: rows[0].values.name.trim().replace(/\s+/g, " "), minor: rows.some((r) => yes(r.values.minor ?? "")) };
+    const companions: { name: string; minor: boolean }[] = [];
     const rowNumbers = rows.map((r) => r.row);
-    if (companions.length > 4) {
-      problems.push({ rows: rowNumbers, message: `${everyone.length} people share ${email}; up to 5 can sign up together.` });
-      continue;
-    }
     // A teen's own number is never kept (P2, C1): the adult's is.
     const phone = contact.minor ? null : (rows.map((r) => (r.values.phone ? normalizePhone(r.values.phone) : null)).find(Boolean) ?? null);
     const guardianName = contact.minor ? (rows.map((r) => (r.values.guardianName ?? "").trim()).find(Boolean) ?? null) : null;
