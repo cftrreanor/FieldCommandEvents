@@ -33,3 +33,20 @@ the weak spots are failure and leave-midway states, screen-reader feedback, and 
 
 Plus severity 0–1 polish in the reports (old-link page wording, "3 volunteers signed up", "Items to bring" card heading,
 paste cap of 50, a Share button on phones, contrast check on grey labels).
+
+## Owner cut the scope (VF5, VF6), then round 2 and a light check (consultant), commit c45312a9
+
+Verdict: build after fixes. No severity 3 or 4. All folded into the build:
+
+| # | Finding | Sev |
+|---|---------|-----|
+| C1 | Renaming a live item to a different thing changes what 3 people promised to bring; helper: "For spelling fixes. They'll see the new name, and nobody is emailed. For a different item, add a new one" | 2 |
+| C2 | Leaving with a half-typed name saves it; on a live event leaving asks "Save the new name?" (Save name, Don't save); in setup Next saves only if it passes Save's checks; after a failed save the bar says "Try again above" | 2 |
+| C3 | Identical "Edit" links to screen readers; spoken names with the row's name, focus to the box and back to Edit | 2 |
+| C4 | "Copied" announced, shown at least 3 seconds, no width change | 2 |
+| C5 | The blocked-copy box cuts the link off; show the whole link (3 lines at 390) and one-idea wording | 2 |
+| C6 | "Copy sign-up link" wraps on Publish; stack full width on phones | 1 |
+| C7 | "Edit" jumps beside/under the name and is small; one place, 44 px | 1 |
+| C8 | The sign-up count said twice in the live edit box; "3 signed up" on rows | 1 |
+| C9 | Error lines mix a period and none; two lines without periods | 1 |
+| C10 | The pinned bar can cover the row being edited at 1440 | 1 |
