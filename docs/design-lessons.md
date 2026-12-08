@@ -190,6 +190,10 @@ tap", "directions", "in one step", "the order is filled in", "add a plan", "last
   "only the event team sees these details" next to a download for the school's own system). **Sharper rule:** a
   status names what the app saw ("Not checked in"), never what it infers; any new way data leaves the app updates
   every promise about who sees it, on the form and the privacy page, in the same change.
+- **Again in:** More options mock-up panel, 2026-12-08 ("Phone numbers show on event day" was true only for
+  Coordinators; and Claude told the owner an items list's Adults only "never did anything", checking only the database,
+  while the sign-up page enforced it). **Sharper rule:** before telling the owner how something works today, check the
+  page and the database both.
 
 ## L9. Warnings are earned
 Amber and warning icons only for things that are due soon or block the current step. Anything
@@ -514,6 +518,24 @@ through the boxes in screen order and the last box does the main action. See doc
   any box that opens in place scrolls itself, its error, and its buttons above the pinned bar and keyboard; check it on
   the last row of the longest list, not the first.
 
+## L42. A rule shows to the people it limits, before they choose
+An age rule, a spot kept for an adult, or any limit on who can take something is shown on the thing itself where
+people pick it ("Adults only (18+)", "1 spot left · for an adult"), not discovered after they fill in the form. The
+organizer's side says it in the same words.
+- **Why:** a teen who picks a shift and is turned away later feels tricked, and the organizer gets the messages.
+- **Seen in:** More options mock-up panel, 2026-12-08 (the sign-up page never mentioned Adults only or adults needed;
+  consultant, UX, and Content, severity 3).
+- **Check:** for every rule an organizer can set, find where the person it limits sees it before choosing.
+
+## L43. A change after people signed up says who it reaches, and how
+When something people signed up for changes after publishing (a place, instructions, an age rule), the screen says how
+many are signed up, whether they're told, and offers to tell them; a rule that newcomers must follow but existing
+sign-ups don't stays visible ("3 under 18 signed up before this rule · See who") until it's dealt with.
+- **Why:** volunteers keep the confirmation email, not the app; a quiet change sends them to the old spot.
+- **Seen in:** More options mock-up panel, 2026-12-08 (a new report-to place reached nobody; Adults only said
+  "everyone is 18 or older" with 3 teens still on the job, and the warning vanished after saving; severity 3).
+- **Check:** for each editable field on a published page, write down who already has the old value and how they hear.
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails
@@ -556,6 +578,8 @@ before the panel sees it.
 - [ ] **L38** Every number on a card has the same noun after it; totals say "spots"
 - [ ] **L39** Links use the shared helper: short label, site once, no mid-word break, new-tab warning
 - [ ] **L40** Keyboard checked as a 300 px cover over a 390 × 844 page (not a shorter window): the focused box, its label, and the main button all show above it; a multi-screen drawer keeps its question; Next goes through the boxes in order; on its side (844 × 390) too; a laptop's Enter unchanged
+- [ ] **L42** Every rule shows where the people it limits choose, in the same words the organizer set
+- [ ] **L43** Every change after publishing says who already signed up and whether they're told; rules that leave old sign-ups in place stay visible until dealt with
 - [ ] `npm run lint` passes (includes the automatic checks)
 
 ## L22. Nothing is red until someone has had a go

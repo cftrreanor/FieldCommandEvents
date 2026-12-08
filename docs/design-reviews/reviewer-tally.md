@@ -20,3 +20,4 @@ owner for dropping from that kind of check (owner, 2026-12-06: `docs/design-deci
 | 2026-12-08 | Volunteer fixes light check (round 2) | — | — | — | — | 5 (5) | — |
 | 2026-12-08 | Volunteer fixes built-page check | — | — | — | 2 (2) | 6 (6) | — |
 | 2026-12-08 | Volunteer fixes re-check (after built-check fixes) | — | — | — | 2 (2) | 1 (1) | — |
+| 2026-12-08 | More options mock-up panel (rounds 1 and 2) | 2 (13) | 4 (13) | 4 (12) | 9 (13) | 1 (10) | — |

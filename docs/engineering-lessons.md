@@ -84,6 +84,9 @@ helper the database matches, with a test that the two agree, including time zone
   page ignored the sign-up opening time), and the needs-question light check ("live" meant published, not "has
   sign-ups").
 - **Build with:** `src/lib/volunteer-signup.ts` and its test.
+- **Again in:** More options mock-up panel, 2026-12-08 (an items list's Adults only is enforced by the sign-up page but
+  not by `sign_up_volunteer`, and `import_volunteer` checks no age rule at all). **Sharper rule:** every age rule is
+  checked in the database for every way in (sign-up, group, import), and the page reads the same rule.
 
 ## E7. Check-then-act happens in one step
 Don't read a count, then act on it in a second call. Lock the row (`for update`), or do it in one statement
@@ -135,6 +138,24 @@ the one on screen: the form remounts and loses what's typed, mid-sentence. Such 
   emptying the place box and the boxes typed into since).
 - **Check:** on a new event, save once, then check a box and type: a Profiler mount count stays the same.
 
+## E12. A save writes only the fields its screen shows
+A screen that edits part of a row saves through a function that changes only those fields (and only the one that
+changed, for save-as-you-go), never a whole-row update that also writes fields the screen doesn't hold.
+- **Why:** a whole-row save from a page without the instructions box erases the instructions, and two organizers on
+  two screens overwrite each other.
+- **Seen in:** More options mock-up panel, 2026-12-08 (`updateStation` writes the instructions and Adults only on every
+  save; severity 4).
+- **Check:** a test saves each field alone and checks every other field is unchanged.
+
+## E13. Before showing a stored field somewhere new, look at what old rows hold
+Turning on a field in a new place (a sign-up page, an email) shows every value already stored, including ones from
+before a redesign and ones carried by copies. Count them first, and plan for them (clear, flag, or show only once
+re-saved) before release.
+- **Why:** old values appear on live pages at once, before any organizer looks.
+- **Seen in:** More options mock-up panel, 2026-12-08 (old "report to" places on volunteer jobs, hidden on the sign-up
+  page on purpose, would have appeared on published events; severity 3).
+- **Check:** a read-only count of rows with the field set, by event status, before the build is merged.
+
 ## Self-check before handing back a build
 
 - [ ] **E1** Every new column: grants checked for anon and authenticated, and a test reads it as the right and wrong person
@@ -147,6 +168,8 @@ the one on screen: the form remounts and loses what's typed, mid-sentence. Such 
 - [ ] **E8** Changes that need a confirm or an email can't be made with a plain update; a test proves it
 - [ ] **E9** No native listener or observer sets state while a controlled box is typed in; stores notify only on a real change
 - [ ] **E10** A page that moved its address bar with `replaceState` makes no server call that refreshes it
+- [ ] **E12** Every partial save changes only its own fields; a test proves the others survive
+- [ ] **E13** A field shown in a new place: old rows counted and planned for
 - [ ] The project rules: grants in the same migration file, safe to run twice, functions redefined from their latest version, a security test for every RLS and security-definer change
 - [ ] `npm run lint && npm run typecheck && npm test && npm run test:db && npm run build` pass
 
