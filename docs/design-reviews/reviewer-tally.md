@@ -18,3 +18,4 @@ owner for dropping from that kind of check (owner, 2026-12-06: `docs/design-deci
 | 2026-12-07 | Keyboard fix quick check (built) | — | — | — | 2 (2) | 5 (5) | — |
 | 2026-12-08 | Volunteer fixes mock-up panel | 1 (7) | 2 (6) | 4 (11) | 5 (8) | 0 (9) | — |
 | 2026-12-08 | Volunteer fixes light check (round 2) | — | — | — | — | 5 (5) | — |
+| 2026-12-08 | Volunteer fixes built-page check | — | — | — | 2 (2) | 6 (6) | — |

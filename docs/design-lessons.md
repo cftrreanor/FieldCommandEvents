@@ -73,6 +73,10 @@ itself, not only the bar. Save one field at a time, so two co-hosts don't undo e
   "Next saves it" on a duplicate name that can't save; See all steps and ← All jobs not covered; 4 of 5). **Sharper
   rule:** every way out (Next, the step links, Back, the phone's Back) does the same thing with an open box, in the same
   words; when it can't save, the bar says why ("Fix the name first").
+- **Again in:** volunteer fixes built, 2026-12-08 (the phone's Back dropped an open name on Items to bring; Next with
+  pasted jobs skipped it on Jobs; "Save the new name?" had no way to stay; Engineer, consultant). **Sharper rule:** list
+  every way out, including the phone's Back and every Next branch, and test each; a leave question always offers
+  "Keep editing", and Escape keeps editing.
 
 ## L4. The screen's rules are the database's rules
 Anything the page says can't happen ("publishing needs a deadline", "can't delete a job with
@@ -505,6 +509,10 @@ through the boxes in screen order and the last box does the main action. See doc
   phones runs only on touch screens (`pointer: coarse`), checked at 1024 px against main; when the main action isn't
   ready, Enter goes to the first missing box, and the key's word says what it will do. Check a phone on its side too
   (844 × 390 with the keyboard up leaves under 200 px).
+- **Again in:** volunteer fixes built, 2026-12-08 (an in-place name box lower in Items to bring stayed under the pinned
+  bar and keyboard; the job page passed only because its box sits at the top; consultant, severity 3). **Sharper rule:**
+  any box that opens in place scrolls itself, its error, and its buttons above the pinned bar and keyboard; check it on
+  the last row of the longest list, not the first.
 
 ## Self-check before a review
 
