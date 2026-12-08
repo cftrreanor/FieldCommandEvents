@@ -195,3 +195,14 @@ docs/design-reviews/2026-12-08-more-options-mockups/, spec docs/design-specs/202
 | MO2 | Where volunteers see "Where volunteers report" | Everywhere, one rule: the sign-up page, the confirmation email, and My sign-ups | Yes (owner, 2026-12-08) |
 | MO3 | What only the old page has for volunteer events (Items to bring lists' settings, a job's Who's signed up, the daily summary setting, Import volunteers) | Move them all now, in this piece of work, so a volunteer event no longer needs the old page | Yes (owner, 2026-12-08) |
 | MO4 | Saving on More options | As drawn: saves as you go before publishing; once published, "Save changes" appears after a change (as Edit shift). The bar's button says "Back to Face painting", not "Next up" (a logged departure from the setup pattern) | Yes (owner, 2026-12-08) |
+
+Round 2 questions (mock-ups 24–48):
+
+| # | Question | Decision | Owner |
+|---|----------|----------|-------|
+| N1 | "What they do" on the sign-up page for shift jobs (today only items lists show it) | Show it for shift jobs too | Yes (owner, 2026-12-08) |
+| N2 | Coordinators for Items to bring lists (only the old page offered them) | Stop offering them; any existing ones show with Remove | Yes (owner, 2026-12-08) |
+| N3 | Home of your own daily summary switch | "Emails to you" on the event's main page, for every organizer of the event; hosts still choose who gets it in Event settings | Yes (owner, 2026-12-08, after asking what it meant) |
+| N4 | Where Import volunteers is reached | From Jobs and shifts | Yes (owner, 2026-12-08) |
+| N5 | Adults only and adults needed on Items to bring lists | Drop them for lists. They never applied to items (teens 13–17 can sign up to bring; an adult signs up anyone under 13), so nothing changes for families | Yes (owner, 2026-12-08, after asking how a minor signing up would work) |
+| N6 | Who's signed up, long shifts | 8 people per shift, then "Show all" | Yes (owner, 2026-12-08) |

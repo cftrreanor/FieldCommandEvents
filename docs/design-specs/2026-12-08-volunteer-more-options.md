@@ -353,7 +353,7 @@ theirs, with a test that they do).
 | N2 | Items lists can have Coordinators today, set only on the old page, and an items-only event has no Coordinators step | **Stop offering them for lists.** A list that already has one shows "Coordinator: Dana Whitfield · Remove" on its card, so it can be cleared; nothing new is added |
 | N3 | The daily summary's home | **The published event page's "Emails to you"** for everyone who manages the event (an event's co-hosts can't open Event settings); hosts keep choosing who gets it in Event settings |
 | N4 | Import volunteers' home | **Jobs and shifts** (works before and after publishing, next to the shifts it fills), not the event page |
-| N5 | Adults only and adults needed saved on an items list | **Drop them** for lists (items are picked by adults; the sign-up page already says so); saved values are ignored |
+| N5 | Adults only and adults needed saved on an items list | **Drop them** for lists. They never applied to items: anyone 13 to 17 can sign up to bring items (an adult signs up anyone under 13), whatever the list's setting; saved values are ignored |
 | N6 | Long shifts in Who's signed up | **Show 8 per shift, then "Show all 14"** |
 
 ## 15. Self-check, round 2 (`docs/design-lessons.md`), run on screens 21–48
