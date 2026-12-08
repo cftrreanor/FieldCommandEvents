@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { eventPhase, kindLabel, sortStations, type CheckpointKind } from "@/lib/contest-day";
 import { getEventAccess } from "@/lib/data";
-import { formatPhone } from "@/lib/phone";
+import { rosterPhone } from "@/lib/roster-phone";
 import { missing } from "@/lib/schema-check";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatTimeRange, utcToZonedDate } from "@/lib/time";
@@ -15,19 +15,20 @@ export const metadata: Metadata = { title: "Volunteer check-in" };
 
 type StationRow = { id: string; name: string; checkpoint_kind: CheckpointKind | null; checkpoint_order: number | null; adults_only: boolean };
 type ShiftRow = { id: string; station_id: string; title: string; starts_at: string; ends_at: string; max_capacity: number };
+/** A station_roster row (20270226000000): the phone rule is the database's (never an under-18's own number). */
 type Row = {
-  id: string;
+  assignment_id: string;
   shift_id: string;
+  volunteer_name: string;
+  email: string | null;
+  phone: string | null;
   checked_in_at: string | null;
-  volunteers: {
-    id: string;
-    full_name: string;
-    email: string | null;
-    phone: string | null;
-    walk_up: boolean;
-    minor: boolean;
-    contact: { full_name: string } | null;
-  } | null;
+  minor: boolean;
+  signed_up_by: string | null;
+  guardian_confirmed: boolean;
+  adult_name?: string | null;
+  adult_phone?: string | null;
+  walk_up?: boolean | null;
 };
 
 /** The volunteer desk on the day of the event: a tab per station, check-in, walk-ups and no-shows. */
@@ -44,7 +45,7 @@ export default async function VolunteersPage({ params }: PageProps<"/dashboard/e
     .maybeSingle();
   if (!event) missing();
 
-  const [{ data: stationData }, { data: shiftData }, { data: rowData }, { data: consentData }, { data: contactData }] = await Promise.all([
+  const [{ data: stationData }, { data: shiftData }] = await Promise.all([
     supabase
       .from("stations")
       // Every column: showing arrives with the 20270105000000 update.
@@ -53,19 +54,15 @@ export default async function VolunteersPage({ params }: PageProps<"/dashboard/e
       .order("sort_order")
       .order("created_at"),
     supabase.from("shifts").select("id, station_id, title, starts_at, ends_at, max_capacity").eq("event_id", eventId).order("starts_at"),
-    supabase
-      .from("volunteer_assignments")
-      .select("id, shift_id, checked_in_at, volunteers(id, full_name, email, phone, walk_up, minor, contact:volunteers!contact_id(full_name)), shifts!inner(event_id)")
-      .eq("shifts.event_id", eventId),
-    // Minors whose parent or guardian confirmed at sign-up (none before the 20270102000000 update).
-    supabase.from("minor_consents").select("volunteer_id").eq("event_id", eventId),
-    // A teen's own record reached at a parent's email (none before the 20270212000000 update, when this asks for a
-    // column that isn't there yet and simply comes back empty).
-    supabase.from("volunteers").select("id, contact_email").eq("event_id", eventId).not("contact_email", "is", null),
   ]);
-  const confirmed = new Set((consentData ?? []).map((c) => c.volunteer_id as string));
-  const contactEmail = new Map(((contactData ?? []) as { id: string; contact_email: string }[]).map((c) => [c.id, c.contact_email]));
-
+  // Who's on each shift, through station_roster: phones by the roster's rule (B1, E14), never read from the table.
+  const withShifts = ((stationData ?? []) as { id: string }[]).filter((st) => ((shiftData ?? []) as ShiftRow[]).some((sh) => sh.station_id === st.id));
+  const rosters = await Promise.all(withShifts.map((st) => supabase.rpc("station_roster", { p_station_id: st.id })));
+  const failed = rosters.find((r) => r.error);
+  if (failed?.error) {
+    console.error("Loading the check-in desk's roster failed", failed.error);
+    missing();
+  }
   const tz = event.timezone;
   const multiDay = event.starts_on !== event.ends_on;
   const now = new Date();
@@ -74,7 +71,7 @@ export default async function VolunteersPage({ params }: PageProps<"/dashboard/e
   const today = utcToZonedDate(now.toISOString(), event.timezone);
   const dayBefore = new Date(Date.parse(`${event.starts_on}T00:00:00Z`) - 864e5).toISOString().slice(0, 10);
   const open = today >= dayBefore && today <= event.ends_on;
-  const rows = (rowData ?? []) as unknown as Row[];
+  const rows = rosters.flatMap((r) => (r.data ?? []) as Row[]);
   const shifts = (shiftData ?? []) as ShiftRow[];
 
   // Same station order as everywhere else: the bands' check-in path first.
@@ -101,19 +98,23 @@ export default async function VolunteersPage({ params }: PageProps<"/dashboard/e
           now: started && !over,
           over,
           volunteers: rows
-            .filter((r) => r.shift_id === sh.id && r.volunteers)
-            .map((r) => ({
-              assignmentId: r.id,
-              name: r.volunteers!.full_name,
-              phone: r.volunteers!.phone,
-              phoneDisplay: r.volunteers!.phone ? formatPhone(r.volunteers!.phone) : null,
-              email: r.volunteers!.email ?? contactEmail.get(r.volunteers!.id) ?? null,
-              walkUp: r.volunteers!.walk_up,
-              minor: r.volunteers!.minor,
-              signedUpBy: r.volunteers!.contact?.full_name ?? null,
-              guardianConfirmed: confirmed.has(r.volunteers!.id),
-              checkedIn: Boolean(r.checked_in_at),
-            }))
+            .filter((r) => r.shift_id === sh.id)
+            .map((r) => {
+              const p = rosterPhone(r);
+              return {
+                assignmentId: r.assignment_id,
+                name: r.volunteer_name,
+                phone: p.tel,
+                phoneDisplay: p.display,
+                phoneWhose: p.whose,
+                email: r.email,
+                walkUp: Boolean(r.walk_up),
+                minor: r.minor,
+                signedUpBy: r.signed_up_by,
+                guardianConfirmed: r.guardian_confirmed,
+                checkedIn: Boolean(r.checked_in_at),
+              };
+            })
             .sort((a, b) => a.name.localeCompare(b.name)),
         };
       }),

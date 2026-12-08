@@ -1,6 +1,6 @@
 import "server-only";
 import { kindLabel, eventPhase, type CheckpointKind } from "@/lib/contest-day";
-import { formatPhone } from "@/lib/phone";
+import { rosterPhone } from "@/lib/roster-phone";
 import type { createClient } from "@/lib/supabase/server";
 import { formatDate, formatTimeRange, utcToZonedDate } from "@/lib/time";
 import type { LeadStation } from "./lead-stations";
@@ -65,16 +65,21 @@ export async function loadLeadStations(
         volunteers: rosters[i]
           .filter((v) => v.shift_id === sh.id)
           .sort((a, b) => a.volunteer_name.localeCompare(b.volunteer_name))
-          .map((v) => ({
+          .map((v) => {
+            // The roster's phone rule (B2, E14): an under-18's adult, labeled, never their own number.
+            const p = rosterPhone(v);
+            return {
             assignmentId: v.assignment_id,
             name: v.volunteer_name,
-            phone: v.phone,
-            phoneDisplay: v.phone ? formatPhone(v.phone) : null,
+            phone: p.tel,
+            phoneDisplay: p.display,
+            phoneWhose: p.whose,
             checkedIn: Boolean(v.checked_in_at),
             minor: Boolean(v.minor),
             signedUpBy: v.signed_up_by ?? null,
             guardianConfirmed: Boolean(v.guardian_confirmed),
-          })),
+            };
+          }),
       })),
   }));
 }

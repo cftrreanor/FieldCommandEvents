@@ -7,10 +7,13 @@ import { folderTab, folderTabNote, folderTabRow } from "@/components/folder-tabs
 export type LeadVolunteer = {
   assignmentId: string;
   name: string;
+  /** An adult's own number, or for an under-18 the adult's who signed them up (never their own, B2). */
   phone: string | null;
   phoneDisplay: string | null;
+  /** Whose number it is, for an under-18 ("Grace Lin, parent or guardian"). */
+  phoneWhose?: string | null;
   checkedIn: boolean;
-  /** Under 18 / a student: their phone is a guardian's. */
+  /** Under 18. */
   minor: boolean;
   /** Who signed them up, if someone else did. */
   signedUpBy: string | null;
@@ -153,9 +156,9 @@ export function LeadStations({
                         </p>
                         {v.signedUpBy && <p className="truncate text-xs text-muted">Booked by {v.signedUpBy}</p>}
                         {v.phone && (
-                          <p className="text-sm">
-                            {v.minor && <span className="text-muted">Guardian: </span>}
-                            <a href={`tel:${v.phone}`} className="font-medium text-brand hover:underline">
+                          <p className="text-sm [overflow-wrap:anywhere]">
+                            {v.phoneWhose && <span className="text-muted">{v.phoneWhose}: </span>}
+                            <a href={`tel:${v.phone}`} className="font-medium whitespace-nowrap text-brand hover:underline">
                               {v.phoneDisplay}
                             </a>
                           </p>

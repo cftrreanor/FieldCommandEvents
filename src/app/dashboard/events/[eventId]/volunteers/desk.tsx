@@ -21,11 +21,14 @@ const ROW_DELETE = `${BASE} px-1.5 text-danger underline-offset-4 hover:underlin
 export type DeskVolunteer = {
   assignmentId: string;
   name: string;
+  /** The number to dial: an adult's own, or for an under-18 the adult's who signed them up (never their own, B1). */
   phone: string | null;
   phoneDisplay: string | null;
+  /** Whose number it is, for an under-18 ("Grace Lin, parent or guardian"); null for an adult's own. */
+  phoneWhose?: string | null;
   email: string | null;
   walkUp: boolean;
-  /** Under 18 / a student: their phone is a guardian's. */
+  /** Under 18. */
   minor: boolean;
   /** Who signed them up, if someone else did. */
   signedUpBy: string | null;
@@ -487,11 +490,11 @@ function VolunteerRow({
         </p>
         {v.signedUpBy && <p className="truncate text-xs text-muted">Booked by {v.signedUpBy}</p>}
         {detail && <p className="truncate text-sm text-muted">{detail}</p>}
-        <p className="truncate text-sm text-muted">
+        <p className="text-sm text-muted [overflow-wrap:anywhere]">
           {v.phone && (
             <>
-              {v.minor && "Guardian: "}
-              <a href={`tel:${v.phone}`} className="font-medium text-brand hover:underline">
+              {v.phoneWhose && `${v.phoneWhose}: `}
+              <a href={`tel:${v.phone}`} className="font-medium whitespace-nowrap text-brand hover:underline">
                 {v.phoneDisplay}
               </a>
             </>
