@@ -21,6 +21,8 @@
 --      sign_up_volunteer refuses an under-18 on an adults-only list; import_volunteer keeps no teen's own number (C1),
 --      and never merges someone else with the same email (E15, BC5).
 --   9. A copy keeps a checked place unless it holds "[new date]" (BC2).
+--  10. volunteer_part_signups (the "couldn't email" list) never returns an under-18's own number (E14).
+--  11. calendar_entries returns the event's kind, for "Coordinator:" or "Lead:" in shift emails (BC3).
 -- Built check fixes: job_change_recipients / job_email_reach (the email count is the send's), release_recipients (the
 -- confirm names who's emailed), Release spot only on a published event, and the database's age messages.
 -- Safe to run twice.
@@ -930,3 +932,101 @@ drop trigger if exists event_copies_keep_extras on public.event_copies;
 create trigger event_copies_keep_extras
   after insert on public.event_copies
   for each row execute function public.event_copies_keep_extras();
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- 10. The "couldn't email" list never shows an under-18's own number (E14, built check B1)
+-- ---------------------------------------------------------------------------------------------------------------
+-- Latest version: 20270223000000_volunteer_needs_recheck_fixes.sql. One change: `phone` is null for an under-18.
+create or replace function public.volunteer_part_signups(p_event uuid, p_part text)
+returns table (signup_id uuid, volunteer_id uuid, to_email text, greet text, for_name text, stays boolean,
+               full_name text, phone text, shift_id uuid)
+language plpgsql stable security definer set search_path = public
+as $$
+begin
+  if p_event is null or not public.is_event_admin(p_event) then
+    raise exception 'Only the event''s hosts can change what you need help with.' using errcode = '42501';
+  end if;
+  return query
+  with s as (
+    select si.id, si.volunteer_id, false as stays, null::uuid as shift_id
+      from item_signups si
+      join station_items i on i.id = si.item_id
+      join stations st on st.id = i.station_id
+     where p_part = 'items' and st.event_id = p_event and st.signup_kind = 'items'
+    union all
+    select va.id, va.volunteer_id, (sh.starts_at <= now() or va.checked_in_at is not null), sh.id
+      from volunteer_assignments va
+      join shifts sh on sh.id = va.shift_id
+      join stations st on st.id = sh.station_id
+     where p_part = 'shifts' and st.event_id = p_event and st.signup_kind = 'shifts'
+  )
+  select s.id, s.volunteer_id,
+         nullif(btrim(coalesce(v.email, v.contact_email, b.email, b.contact_email)::text), ''),
+         split_part(btrim(case when v.email is null and v.contact_email is null and b.id is not null then b.full_name else v.full_name end), ' ', 1),
+         case when v.email is null and v.contact_email is null and b.id is not null then v.full_name end,
+         s.stays,
+         v.full_name,
+         -- Never an under-18's own number (E14): only someone with no address at all is listed with a phone, and an
+         -- under-18 with no address has no adult on file, so none is shown.
+         case when v.minor then null else coalesce(nullif(btrim(v.phone), ''), nullif(btrim(b.phone), '')) end,
+         s.shift_id
+    from s
+    join volunteers v on v.id = s.volunteer_id
+    left join volunteers b on b.id = v.contact_id;
+end;
+$$;
+revoke execute on function public.volunteer_part_signups(uuid, text) from public, anon;
+grant execute on function public.volunteer_part_signups(uuid, text) to authenticated, service_role;
+
+-- 11. "Coordinator:" on volunteer events only, "Lead:" on every other kind (owner BC3, E4): a volunteer's shift emails
+-- and invites read the event's kind from calendar_entries. Redefined from 20270212000000 (with section 2's shown_location) and one more column; the
+-- return type changes, so it's dropped first (nothing else depends on it). Service role only, as before.
+drop function if exists public.calendar_entries(uuid[], boolean);
+create function public.calendar_entries(p_assignment_ids uuid[], p_bump boolean default false)
+returns table (
+  assignment_id     uuid,
+  manage_token      uuid,
+  access_token      uuid,
+  calendar_sequence int,
+  volunteer_name    text,
+  volunteer_email   text,
+  event_name        text,
+  timezone          text,
+  venue_name        text,
+  venue_address     text,
+  station_name      text,
+  station_location  text,
+  instructions      text,
+  shift_title       text,
+  shift_description text,
+  starts_at         timestamptz,
+  ends_at           timestamptz,
+  lead_name         text,
+  lead_phone        text,
+  event_id          uuid,
+  event_type        text
+)
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if p_bump then
+    update volunteer_assignments va set calendar_sequence = va.calendar_sequence + 1
+     where va.id = any (p_assignment_ids);
+  end if;
+  return query
+    select va.id, va.manage_token, v.access_token, va.calendar_sequence, v.full_name, coalesce(v.email, v.contact_email)::text,
+           e.name, e.timezone, e.venue_name, e.venue_address, st.name, public.shown_location(st.id), st.instructions,
+           s.title, s.description, s.starts_at, s.ends_at, p.full_name, p.phone, e.id, e.event_type::text
+      from volunteer_assignments va
+      join volunteers v on v.id = va.volunteer_id
+      join shifts s on s.id = va.shift_id
+      join stations st on st.id = s.station_id
+      join events e on e.id = v.event_id
+      left join profiles p on p.id = st.lead_user_id
+     where va.id = any (p_assignment_ids)
+     order by s.starts_at;
+end;
+$$;
+revoke execute on function public.calendar_entries(uuid[], boolean) from public, anon, authenticated;
+grant execute on function public.calendar_entries(uuid[], boolean) to service_role;
+

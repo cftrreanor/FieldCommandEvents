@@ -18252,6 +18252,16 @@ do $$ begin
   assert public.shown_location('ad0e0000-0000-0000-0000-0000000000b1') = 'Craft tent, next to the playground', 'more options: a checked place is shown';
   assert (select station_location = 'Craft tent, next to the playground' from public.calendar_entries(array['ad0e0000-0000-0000-0000-000000000ab1']::uuid[])),
          'more options: the confirmation email has a checked place';
+  -- BC3: the shift emails read the event's kind ("Coordinator:" on volunteer events, "Lead:" elsewhere).
+  assert (select event_type = 'volunteer' from public.calendar_entries(array['ad0e0000-0000-0000-0000-000000000ab1']::uuid[])),
+         'more options: calendar_entries says a volunteer event is one';
+  assert (select bool_and(c.event_type = e.event_type::text)
+            from public.calendar_entries((select array_agg(va.id) from public.volunteer_assignments va)) c
+            join public.events e on e.id = c.event_id),
+         'more options: calendar_entries carries every event''s own kind';
+  assert exists (select 1 from public.calendar_entries((select array_agg(va.id) from public.volunteer_assignments va)) c
+                  where c.event_type <> 'volunteer'),
+         'more options: calendar_entries has other kinds too';
   assert public.shown_location('ad0e0000-0000-0000-0000-0000000000b2') = 'Bake sale table, by the front doors', 'more options: a list''s drop-off shows';
   assert public.shown_location('ad0e0000-0000-0000-0000-0000000000b5') = 'South gate', 'more options: a band contest''s place shows as before';
 end $$;
@@ -18583,6 +18593,17 @@ do $$ declare ok boolean := false; msg text; before int; begin
                    and volunteer_id = 'ad0e0000-0000-0000-0000-0000000007a5'),
          'more options: the same person on the sheet is still added to their shift';
 end $$;
+
+-- E14: the "couldn't email" list (unchecking a part) never returns an under-18's own number; an adult's stays.
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000001","email":"mohost@example.com"}';
+do $$ begin
+  assert (select phone is null from public.volunteer_part_signups('ad0e0000-0000-0000-0000-0000000000e1', 'shifts') where full_name = 'Maya C.'),
+         'more options: an under-18''s own number isn''t in the couldn''t-email list';
+  assert (select bool_or(phone = '+15552010457') from public.volunteer_part_signups('ad0e0000-0000-0000-0000-0000000000e1', 'shifts') where full_name = 'Grace Lin'),
+         'more options: an adult''s own number still is';
+end $$;
+reset role;
 
 -- BC2: a copy keeps a checked place, except one holding "[new date]", which still asks to be checked.
 reset role;
