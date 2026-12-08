@@ -58,3 +58,19 @@ Fixed 2026-12-08 (owner row 21). Before and after at 390: `fix-R2`, `-R3`, `-R7`
 (`-before-after-390.png`), and `fix-R6-before-after-844-side.png`. R1, R4, and R5 have no screen: R1 and R4 are covered by
 security tests, R4 also by `src/lib/team-words.test.ts`. Builder choices G1–G7 are in
 `docs/design-decisions/2026-12-06-my-team.md`.
+
+## Re-check 2 after R1–R10 (2026-12-08, commit 1451018b)
+
+Engineer and consultant, cold, rated with docs/priority-rating.md (Reach 1: My team isn't in docs/feature-usage.md).
+Both: ready for the owner. R1 (undo brings a one-event co-host back to that event only) is correct and tested; the
+migration runs after 20270226 and shares nothing with it.
+
+| # | Finding | Who | H/R/M/B | Total |
+|---|---------|-----|---------|-------|
+| T1 | After Undo from the removed line, focus drops to the top of the page | Consultant | 1/1/1/2 | 5 Later |
+| T2 | After an empty Send on a phone, the reason sits under the keyboard; the focused field isn't tied to it | Consultant | 1/1/1/1 | 4 Later |
+| T3 | The undo message repeats "back" and the name: "We've emailed Colin and Lena Okafor." | Consultant | 1/1/1/1 | 4 Later |
+| T4 | Removing a past event's only helper hides the card, so R9's line has nowhere to show | Engineer | 1/1/1/1 | 4 Later |
+| T5 | The invite hint is announced while typing, before Send is pressed | Engineer | 1/1/1/1 | 4 Later |
+
+Also noted (unscored): after Done, two Undo buttons (top note and in-place line) for one removal.
