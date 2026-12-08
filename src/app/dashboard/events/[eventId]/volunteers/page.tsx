@@ -7,7 +7,8 @@ import { getEventAccess } from "@/lib/data";
 import { rosterPhone } from "@/lib/roster-phone";
 import { missing } from "@/lib/schema-check";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, formatTimeRange, utcToZonedDate } from "@/lib/time";
+import { formatDate, formatTime, formatTimeRange, utcToZonedDate } from "@/lib/time";
+import { Info } from "../volunteer-publish-parts";
 import { addWalkUp, releaseSpot, setCheckedIn } from "./actions";
 import { Desk, type DeskStation } from "./desk";
 
@@ -31,7 +32,7 @@ type Row = {
   walk_up?: boolean | null;
 };
 
-/** The volunteer desk on the day of the event: a tab per station, check-in, walk-ups and no-shows. */
+/** The volunteer desk on the day of the event: a list of jobs, check-in, walk-ups and no-shows. */
 export default async function VolunteersPage({ params }: PageProps<"/dashboard/events/[eventId]/volunteers">) {
   const { eventId } = await params;
   const access = await getEventAccess(eventId);
@@ -93,6 +94,7 @@ export default async function VolunteersPage({ params }: PageProps<"/dashboard/e
           id: sh.id,
           title: sh.title,
           time: `${multiDay ? `${formatDate(utcToZonedDate(sh.starts_at, tz), { year: undefined })} · ` : ""}${formatTimeRange(sh.starts_at, sh.ends_at, tz)}`,
+          starts: `${multiDay ? `${formatDate(utcToZonedDate(sh.starts_at, tz), { year: undefined })} · ` : ""}${formatTime(sh.starts_at, tz)}`,
           capacity: sh.max_capacity,
           started,
           now: started && !over,
@@ -126,10 +128,19 @@ export default async function VolunteersPage({ params }: PageProps<"/dashboard/e
         ← Back to {event.name}
       </Link>
       <h1 className="mt-3 text-3xl font-medium tracking-tight sm:text-4xl">Volunteer check-in</h1>
-      <p className="mt-1 mb-6 text-muted">
-        Tap <strong className="text-foreground">Check in</strong> as people arrive at the volunteer desk. Someone new
-        wants to help? Add them as a walk-up on a shift with open spots.
-      </p>
+      {/* One line on a phone (light check D2); the walk-up note sits behind the ⓘ (L37). */}
+      <Info
+        className="mt-1 mb-6"
+        lineClassName="text-muted"
+        name="About walk-ups"
+        line={
+          <>
+            Tap <strong className="text-foreground">Check in</strong> as people arrive
+          </>
+        }
+      >
+        <p>Someone new wants to help? Add them as a walk-up on a shift with open spots.</p>
+      </Info>
       <AutoRefresh seconds={10} status className="-mt-4 mb-6" />
       <Desk
         stations={stations}
