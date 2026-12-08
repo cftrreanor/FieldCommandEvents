@@ -9537,9 +9537,15 @@ begin
   exception when sqlstate 'P0005' then ok := true;
   end;
   assert ok, 'the last spot stays held for an adult';
-  -- An organizer adding over capacity (a walk-up) isn't held back.
-  perform public.book_group('10000000-0000-0000-0000-00000000000a', array[t2], array[sh], true, true);
-  assert exists (select 1 from public.volunteer_assignments where shift_id = sh and volunteer_id = t2), 'an organizer can still add an under-18';
+  -- An organizer adding over capacity (a walk-up or a spreadsheet) is held to the same rule (More options, E6 again-in):
+  -- the shift grows, and the new spot is still kept for the adult it needs.
+  ok := false;
+  begin
+    perform public.book_group('10000000-0000-0000-0000-00000000000a', array[t2], array[sh], true, true);
+  exception when sqlstate 'P0005' then ok := true;
+  end;
+  assert ok and not exists (select 1 from public.volunteer_assignments where shift_id = sh and volunteer_id = t2),
+         'an organizer can''t add an under-18 into a spot kept for an adult';
 
   -- A parent and teen signing up together: the adult goes first, so both fit in the order given teen-first.
   perform public.book_group('10000000-0000-0000-0000-00000000000a', array[t3, ad2], array[sh2], false, false);
