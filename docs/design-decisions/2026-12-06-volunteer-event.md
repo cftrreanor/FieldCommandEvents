@@ -163,23 +163,23 @@ docs/design-reviews/2026-12-08-volunteer-fixes-built/.
 
 | # | Choice | Why | Owner |
 |---|--------|-----|-------|
-| VB12 | The "For spelling fixes. For a different item, add a new one" line is dropped, not put behind an ⓘ. A live item's box says "The 3 signed up see the new name. Nobody is emailed", then "4 needed · 3 signed up" | Two lines (L37); an ⓘ would add a third tap target for a line people rarely need | To confirm |
-| VB13 | Edit drops under the name when both don't fit on a line on the job page's heading too, not only on Items to bring | The same rule in both places (VB1 as changed) | To confirm |
-| VB14 | Renaming something another organizer removed a moment before says "Couldn't save: this item was just removed / Reload the page" | Plainer than "no permission", which isn't what happened | To confirm |
-| VB15 | The step bar marks the step you're on with ◆ in amber whenever something on it isn't saved (volunteer events' step bar only) | Items and Jobs looked different only because Jobs also needed work (B16) | To confirm |
-| VB16 | Back is held with one extra history entry while a name is open on Items to bring; once the name closes, the next Back steps over it. Leaving by Next takes its place | One Back is still one step; nothing needs the browser to allow more | To confirm |
-| VB17 | While a name is open, the page gets the keyboard's height of room under it, so the last row of a long list can rise above an iPhone keyboard | Without it the end of the page can't scroll clear of the keyboard (B1) | To confirm |
-| VB18 | When an older editor saved the new name but not the rest, its error starts "The new name is saved. The rest wasn't:" | Says what happened, so a retry isn't a surprise (B9) | To confirm |
-| VB19 | A blocked Next shows the name's error again (said again, box focused and scrolled clear); the bar gets no extra flash | The box is where the fix is; one sign is enough (B16) | To confirm |
-| VB20 | In Links to share on a volunteer event, Copy link, QR code, and Close sign-up go under the link when they don't fit beside it, at every width | The link stays readable at 1440 (B16); other kinds keep one line | To confirm |
-| VB21 | Jobs with pasted names waiting and a job name open: the bar says "2 jobs not added · Job name not saved" and "Next saves the name and adds them" | Says both things Next does (B3) | To confirm |
+| VB12 | The "For spelling fixes. For a different item, add a new one" line is dropped, not put behind an ⓘ. A live item's box says "The 3 signed up see the new name. Nobody is emailed", then "4 needed · 3 signed up" | Two lines (L37); an ⓘ would add a third tap target for a line people rarely need | Yes (owner, 2026-12-08) |
+| VB13 | Edit drops under the name when both don't fit on a line on the job page's heading too, not only on Items to bring | The same rule in both places (VB1 as changed) | Yes (owner, 2026-12-08) |
+| VB14 | Renaming something another organizer removed a moment before says "Couldn't save: this item was just removed / Reload the page" | Plainer than "no permission", which isn't what happened | Yes (owner, 2026-12-08) |
+| VB15 | The step bar marks the step you're on with ◆ in amber whenever something on it isn't saved (volunteer events' step bar only) | Items and Jobs looked different only because Jobs also needed work (B16) | Yes (owner, 2026-12-08) |
+| VB16 | Back is held with one extra history entry while a name is open on Items to bring; once the name closes, the next Back steps over it. Leaving by Next takes its place | One Back is still one step; nothing needs the browser to allow more | Yes (owner, 2026-12-08) |
+| VB17 | While a name is open, the page gets the keyboard's height of room under it, so the last row of a long list can rise above an iPhone keyboard | Without it the end of the page can't scroll clear of the keyboard (B1) | Yes (owner, 2026-12-08) |
+| VB18 | When an older editor saved the new name but not the rest, its error starts "The new name is saved. The rest wasn't:" | Says what happened, so a retry isn't a surprise (B9) | Yes (owner, 2026-12-08) |
+| VB19 | A blocked Next shows the name's error again (said again, box focused and scrolled clear); the bar gets no extra flash | The box is where the fix is; one sign is enough (B16) | Yes (owner, 2026-12-08) |
+| VB20 | In Links to share on a volunteer event, Copy link, QR code, and Close sign-up go under the link when they don't fit beside it, at every width | The link stays readable at 1440 (B16); other kinds keep one line | Yes (owner, 2026-12-08) |
+| VB21 | Jobs with pasted names waiting and a job name open: the bar says "2 jobs not added · Job name not saved" and "Next saves the name and adds them" | Says both things Next does (B3) | Yes (owner, 2026-12-08) |
 
 ### Builder choices while fixing the re-check, R1–R8 (2026-12-08)
 
 | # | Choice | Why | Owner |
 |---|--------|-----|-------|
-| VB22 | The Publish card, the volunteering page, and the Published screen keep "Copy sign-up link" as their words; only the two Links to share rows say "Copy link" | Those places have no row heading saying which link it is | To confirm |
-| VB23 | Something that isn't there (removed earlier or meanwhile) says "It was removed a moment ago. Reload the page" even when it was removed long ago | One message for both; the reload shows what's there now | To confirm |
-| VB24 | A second Back while "Save the new name?" shows keeps the question up and is otherwise ignored | The person is already being asked; going back twice would skip a page | To confirm |
-| VB25 | When "Save the new name?" appears with its box scrolled away, the page centers the question; the box's label can sit above the top edge | The question and its three choices are what needs answering | To confirm |
+| VB22 | The Publish card, the volunteering page, and the Published screen keep "Copy sign-up link" as their words; only the two Links to share rows say "Copy link" | Those places have no row heading saying which link it is | Yes (owner, 2026-12-08) |
+| VB23 | Something that isn't there (removed earlier or meanwhile) says "It was removed a moment ago. Reload the page" even when it was removed long ago | One message for both; the reload shows what's there now | Yes (owner, 2026-12-08) |
+| VB24 | A second Back while "Save the new name?" shows keeps the question up and is otherwise ignored | The person is already being asked; going back twice would skip a page | Yes (owner, 2026-12-08) |
+| VB25 | When "Save the new name?" appears with its box scrolled away, the page centers the question; the box's label can sit above the top edge | The question and its three choices are what needs answering | Yes (owner, 2026-12-08) |
 
