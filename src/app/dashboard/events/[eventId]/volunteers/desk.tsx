@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useEffect, useMemo, useOptimistic, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { EndedLine } from "@/components/ended-shift";
 import { ActionForm } from "@/components/action-form";
 import { LineIcon } from "@/components/line-icon";
@@ -80,6 +81,8 @@ function subscribeHash(onChange: () => void) {
   };
 }
 const readHash = () => window.location.hash;
+/** The breadcrumb's "← All jobs" asks the desk to go back (the desk knows which entry it pushed). */
+const ALL_JOBS_EVENT = "desk-all-jobs";
 const noHash = () => "";
 const jobHash = (id: string) => `#job-${encodeURIComponent(id)}`;
 
@@ -220,6 +223,15 @@ export function Desk({
       window.dispatchEvent(new Event(HASH_EVENT));
     }
   }
+  const pickRef = useRef(pick);
+  useEffect(() => {
+    pickRef.current = pick;
+  });
+  useEffect(() => {
+    const all = () => pickRef.current(null);
+    window.addEventListener(ALL_JOBS_EVENT, all);
+    return () => window.removeEventListener(ALL_JOBS_EVENT, all);
+  }, []);
   // The phone's Back (or Forward) leaves the entry this desk pushed.
   useEffect(() => {
     if (pushed.current && hash !== jobHash(pushed.current)) pushed.current = null;
@@ -243,9 +255,11 @@ export function Desk({
     if (from === shown) return;
     if (shown) {
       const desk = deskRef.current;
-      if (desk) {
+      // Phones and tablets: the page's top, with "← All jobs" in view (CD4). 1440: the desk's top if scrolled past it.
+      if (window.matchMedia("(max-width: 1023px)").matches) window.scrollTo({ top: 0 });
+      else if (desk) {
         const top = desk.getBoundingClientRect().top + window.scrollY;
-        if (window.scrollY > top || window.matchMedia("(max-width: 1023px)").matches) window.scrollTo({ top });
+        if (window.scrollY > top) window.scrollTo({ top });
       }
       headingRef.current?.focus({ preventScroll: true });
     } else if (from && !document.activeElement?.closest("nav")) {
@@ -278,12 +292,6 @@ export function Desk({
               <span className="text-2xl font-semibold tabular-nums">{here}</span>
               <span className="text-muted"> / {everyone.length} checked in</span>
             </p>
-            {/* The way back, always in reach on a phone: the pinned bar keeps it while a long job scrolls (D3). */}
-            {current && !only && !q && (
-              <button type="button" onClick={() => pick(null)} aria-label="Back to all jobs" className={`${OUTLINE} px-3 lg:hidden`}>
-                ← All jobs
-              </button>
-            )}
           </div>
           <div className="relative w-full sm:max-w-xs">
             <label htmlFor="find" className="sr-only">
@@ -380,6 +388,32 @@ export function Desk({
   );
 }
 
+const CRUMB = "mb-3 inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4 [overflow-wrap:anywhere] dark:text-foreground";
+
+/**
+ * The page's breadcrumb (owner CD4): "← <event name>" on Overview, and "← All jobs" in its place while a job is open
+ * on phones and tablets. At 1440 the list's "All jobs" row does that, so the link stays the event's.
+ */
+export function DeskBreadcrumb({ eventHref, eventName, jobIds }: { eventHref: string; eventName: string; jobIds: string[] }) {
+  const hash = useSyncExternalStore(subscribeHash, readHash, noHash);
+  const open = jobIds.length > 1 && jobIds.some((id) => jobHash(id) === hash);
+  const event = (
+    <Link href={eventHref} className={`${CRUMB} ${open ? "max-lg:hidden" : ""}`}>
+      ← {eventName}
+    </Link>
+  );
+  return (
+    <div>
+      {open && (
+        <button type="button" aria-label="Back to all jobs" onClick={() => window.dispatchEvent(new Event(ALL_JOBS_EVENT))} className={`${CRUMB} lg:hidden`}>
+          ← All jobs
+        </button>
+      )}
+      {event}
+    </div>
+  );
+}
+
 /** "5 of 7 here · 1 open spot": here of signed up, and open spots on shifts not over. */
 function jobCounts(st: DeskStation): string[] {
   const people = st.shifts.flatMap((sh) => sh.volunteers);
@@ -390,35 +424,52 @@ function jobCounts(st: DeskStation): string[] {
 }
 
 /**
- * What to act on first (D1): "1 not here yet" while someone on a started shift hasn't checked in, "Starts 2:00 PM"
- * before any shift has, "Everyone's here" once everyone due is. Null for a job with no one signed up.
+ * What to act on first (D1, owner CD5): "1 not here yet" while someone on a started shift hasn't checked in,
+ * "Starts 3:00 PM" before any shift has, "Everyone checked in so far · next shift 2:00 PM" while a later shift is still to
+ * come, "Everyone has checked in" once every shift has begun and everyone is in, and "Shifts are over, 4 of 5 checked
+ * in" when they're all over and someone never came. `own` drops the "4 of 5 here" count it would repeat. Null for a job
+ * with no one signed up, or when none of these is true (CB14).
  */
-function jobLead(st: DeskStation): { late: boolean; words: string } | null {
-  if (!st.shifts.some((sh) => sh.volunteers.length)) return null;
+function jobLead(st: DeskStation): { late: boolean; words: string; own?: boolean } | null {
+  const people = st.shifts.flatMap((sh) => sh.volunteers);
+  if (!people.length) return null;
   const late = st.shifts.reduce((n, sh) => n + lateIn(sh).length, 0);
   if (late) return { late: true, words: `${late} not here yet` };
-  const first = st.shifts.find((sh) => !sh.started);
-  if (first && !st.shifts.some((sh) => sh.started)) return { late: false, words: `Starts ${first.starts}` };
-  if (st.shifts.every((sh) => sh.over)) return { late: false, words: "Shifts ended" };
-  return { late: false, words: "Everyone's here" };
+  const next = st.shifts.find((sh) => !sh.started);
+  if (next && !st.shifts.some((sh) => sh.started)) return { late: false, words: `Starts ${next.starts}` };
+  const startedIn = st.shifts.filter((sh) => sh.started).every((sh) => sh.volunteers.every((v) => v.checkedIn));
+  if (next) return { late: false, words: startedIn ? `Everyone checked in so far · next shift ${next.starts}` : `Next shift ${next.starts}` };
+  const arrived = people.filter((v) => v.checkedIn).length;
+  if (arrived === people.length) return { late: false, words: "Everyone has checked in", own: true };
+  if (st.shifts.every((sh) => sh.over)) return { late: false, words: `Shifts are over, ${arrived} of ${people.length} checked in`, own: true };
+  return null;
 }
 
 /** A job's status line, the same on its row and under its heading (L1). */
 function JobLine({ station }: { station: DeskStation }) {
   const lead = jobLead(station);
+  // A lead that already says who checked in drops the "4 of 5 here" it would repeat (CD5).
+  const counts = lead?.own ? jobCounts(station).slice(1) : jobCounts(station);
   return (
     <span className="block text-sm text-muted tabular-nums">
       {lead && (
         <>
-          <span className={`whitespace-nowrap ${lead.late ? "font-semibold text-warning" : "font-medium text-foreground"}`}>
-            {lead.late && <LineIcon name="warning" inline />}
-            {lead.words}
+          <span className={lead.late ? "font-semibold text-warning" : "font-medium text-foreground"}>
+            {lead.words.split(" · ").map((part, i) => (
+              <span key={part}>
+                {i > 0 && " · "}
+                <span className="whitespace-nowrap">
+                  {lead.late && i === 0 && <LineIcon name="warning" inline />}
+                  {part}
+                </span>
+              </span>
+            ))}
           </span>
-          {" · "}
+          {counts.length > 0 && " · "}
         </>
       )}
       {/* Each fact wraps whole ("1 open spot", never "1 / open spot"). */}
-      {jobCounts(station).map((part, i) => (
+      {counts.map((part, i) => (
         <span key={part}>
           {i > 0 && " · "}
           <span className="whitespace-nowrap">{part}</span>

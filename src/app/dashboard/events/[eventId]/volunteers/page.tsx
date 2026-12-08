@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { eventPhase, kindLabel, sortStations, type CheckpointKind } from "@/lib/contest-day";
@@ -10,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatTime, formatTimeRange, utcToZonedDate } from "@/lib/time";
 import { Info } from "../volunteer-publish-parts";
 import { addWalkUp, releaseSpot, setCheckedIn } from "./actions";
-import { Desk, type DeskStation } from "./desk";
+import { Desk, DeskBreadcrumb, type DeskStation } from "./desk";
 
 export const metadata: Metadata = { title: "Volunteer check-in" };
 
@@ -124,10 +123,13 @@ export default async function VolunteersPage({ params }: PageProps<"/dashboard/e
 
   return (
     <div>
-      <Link href={`/dashboard/events/${eventId}`} className="text-sm text-muted hover:text-foreground">
-        ← Back to {event.name}
-      </Link>
-      <h1 className="mt-3 text-3xl font-medium tracking-tight sm:text-4xl">Volunteer check-in</h1>
+      {/* "← <event name>", like the other volunteer pages; "← All jobs" in its place while a job is open (owner CD4). */}
+      <DeskBreadcrumb
+        eventHref={`/dashboard/events/${eventId}`}
+        eventName={event.name}
+        jobIds={stations.length > 1 ? stations.map((st) => st.id) : []}
+      />
+      <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">Volunteer check-in</h1>
       {/* One line on a phone (light check D2); the walk-up note sits behind the ⓘ (L37). */}
       <Info
         className="mt-1 mb-6"
