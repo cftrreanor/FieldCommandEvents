@@ -1,4 +1,5 @@
 import { VolunteerPublishStep, VolunteerPublished } from "./volunteer-publish";
+import { jobHref } from "@/lib/volunteer-links";
 import { AddedJobsNote } from "./added-jobs-note";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -1046,7 +1047,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
           {liveEmpty.map((j) => (
             <li key={j.id}>
               {j.name} needs a shift.{" "}
-              <Link href={`/dashboard/events/${eventId}/volunteering?station=${j.id}`} className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4">
+              <Link href={jobHref(event, j, "add-shifts")} className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4">
                 Add a shift
               </Link>
             </li>
@@ -1186,7 +1187,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
                   <li key={j.id}>
                     {j.name} needs {j.items ? kindWords(event.event_type).aBring : "a shift"}.{" "}
                     <Link
-                      href={`/dashboard/events/${eventId}/volunteering?station=${j.id}`}
+                      href={jobHref(event, j, j.items ? "job" : "add-shifts")}
                       className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4"
                     >
                       Add {j.items ? "one" : "a shift"}
@@ -1627,7 +1628,7 @@ function PublishPanel({
   const needsJob = jobsHere && (facts.readyJobs ?? 1) === 0;
   // Jobs with nothing to sign up for yet never reach the sign-up page: name them, with the way to fix each.
   const empty = jobsHere ? (facts.emptyJobs ?? []) : [];
-  const jobsHref = (id?: string) => `/dashboard/events/${facts.eventId}/volunteering${id ? `?station=${id}` : ""}`;
+  const jobsHref = (id?: string, items?: boolean) => jobHref({ id: facts.eventId, event_type: facts.eventType }, id ? { id, items } : null, id && !items ? "add-shifts" : "job");
   // A band contest needs a deadline and a classification before it can publish (the database checks too).
   const bandsHere = facts.eventType === "band_contest";
   const bandMissing = bandsHere ? bandRegistrationMissing(facts) : null;
@@ -1673,7 +1674,7 @@ function PublishPanel({
             {facts.stations > 0 ? "Add a shift or an item to bring to a job first" : "Add a job before you publish"}
           </p>
           <p className="mt-1">Publishing needs at least one job with a shift or an item to bring.</p>
-          <Link href={jobsHref(empty[0]?.id)} className={`${BTN} mt-3`}>
+          <Link href={jobsHref(empty[0]?.id, empty[0]?.items)} className={`${BTN} mt-3`}>
             {empty[0] ? `Add ${empty[0].items ? "items to bring" : "shifts"} to ${empty[0].name}` : "Go to jobs and shifts"}
           </Link>
         </div>
@@ -1760,7 +1761,7 @@ function PublishPanel({
             {empty.map((j) => (
               <li key={j.id}>
                 {j.name} needs {j.items ? "an item to bring" : "a shift"}.{" "}
-                <Link href={jobsHref(j.id)} className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4">
+                <Link href={jobsHref(j.id, j.items)} className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4">
                   Add {j.items ? "one" : "a shift"}
                 </Link>
               </li>

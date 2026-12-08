@@ -1,4 +1,5 @@
 import { groupWords, hasBooths, hasConferences, hasEnsembles, hasParents, hasRooms, isMeeting } from "@/lib/event-types";
+import { jobHref } from "./volunteer-links";
 import { formatDate } from "@/lib/time";
 import { signupOpensClock, signupWhen } from "@/lib/volunteer-signup";
 import { NOBODY_EMAILED_SHOWN } from "@/lib/org-page-words";
@@ -151,7 +152,8 @@ function jobsStep(f: SetupFacts, base: string): SetupStep {
     id: "shifts",
     label: "Add volunteer jobs and shifts",
     hint: "What volunteers sign up for.",
-    href: `${base}/volunteering${empty.length ? `?station=${empty[0].id}` : ""}`,
+    // The first job that needs a shift opens on its own page with Add shifts (a volunteer event), or today's tab.
+    href: jobHref({ id: base.split("/").pop() ?? "", event_type: f.eventType }, empty[0] ?? null, empty[0] && !empty[0].items ? "add-shifts" : "job"),
     done: ready > 0 && empty.length === 0,
     required: true,
     partial: f.stations > 0 && (ready === 0 || empty.length > 0) ? { fraction: 0.5, note: emptyJobsNote(empty, f.eventType === "volunteer") } : undefined,

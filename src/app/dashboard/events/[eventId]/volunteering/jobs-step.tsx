@@ -25,6 +25,8 @@ import {
 import { TimeField } from "@/components/time-field";
 import { Badge, Field, Input, Textarea } from "@/components/ui";
 import { utcToZonedTime } from "@/lib/time";
+import { jobHref } from "@/lib/volunteer-links";
+import { moreOptionsLine, NEW_DATE } from "@/lib/report-to";
 import { newRequestId } from "@/lib/request-id";
 import { setPending, useLeaveGuard } from "@/components/pending-edits";
 import { NameEdit, hasOpenNames, leaveOpenNames, nameNextWords, useOpenNames } from "@/components/name-edit";
@@ -97,6 +99,11 @@ export type StepJob = {
   itemsNeeded: number;
   shifts: StepShift[];
   newDates: number;
+  /** More options (spec 2026-12-08): where volunteers report (shown to them once checked), and the age rules. */
+  location: string;
+  locationChecked: boolean;
+  adultsOnly: boolean;
+  minAdults: number | null;
 };
 export type StepEvent = {
   id: string;
@@ -499,9 +506,9 @@ export function JobsStep({
                   </div>
                 ) : (
                   <a
-                    href={j.items ? `?station=${j.id}` : `?job=${j.id}`}
+                    href={j.items ? jobHref({ id: event.id, event_type: "volunteer" }, j, "job") : `?job=${j.id}`}
                     onClick={(e) => {
-                      // Items to bring keep today's page until their own step (part 2).
+                      // Items to bring have their own step (the list's card there).
                       if (j.items) return;
                       e.preventDefault();
                       void openJob(j.id);
@@ -640,7 +647,7 @@ export function JobsStep({
                 <div className="rounded-lg border border-border bg-surface p-4 text-sm shadow-card sm:p-6">
                   <h2 className="text-xl font-semibold">{shown.name}</h2>
                   <p className="mt-1 text-muted">Volunteers bring items for this job.</p>
-                  <Link href={`?station=${shown.id}`} className={`${OUTLINE} mt-3`}>
+                  <Link href={jobHref({ id: event.id, event_type: "volunteer" }, shown, "job")} className={`${OUTLINE} mt-3`}>
                     Open its items to bring
                   </Link>
                 </div>
@@ -735,6 +742,18 @@ function JobPanel({
   const editing = job.shifts.find((s) => s.id === editId) ?? null;
   const shiftWords = (s: StepShift) => `${multiDay ? `${dayLabel(s.day)} · ` : ""}${rangeWords(s.start, s.end)}`;
   const signedUp = job.shifts.reduce((n, s) => n + s.signedUp, 0);
+  const options = moreOptionsLine(job);
+  // A link to a part of this job (spec 2026-12-08, section 13): "[new date]" in What they do opens its drawer, and
+  // "+ Add shifts" its own; an old link to the place goes to More options.
+  useEffect(() => {
+    const hash = window.location.hash;
+    // Read once, on arrival (the hash can't be read on the server).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (hash === "#new-date-instructions") setDrawer("text");
+    else if (hash === "#add-shifts") setDrawer("add");
+    else if (hash === "#new-date-location") router.replace(jobHref({ id: event.id, event_type: "volunteer" }, job, "new-date-location"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <div>
       <button
@@ -779,13 +798,24 @@ function JobPanel({
             )}
           />
         </div>
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-sm">
-          <p className="min-w-0 text-muted [overflow-wrap:anywhere]">{job.duties ? `What they do: ${job.duties}` : "What they do: not added yet"}</p>
+        <div className="mt-1 flex items-start justify-between gap-x-3 text-sm">
+          <div className="min-w-0 py-3">
+            {/* Two lines, then "…" (B5); the drawer has it all. */}
+            <p className="line-clamp-2 whitespace-pre-line text-muted [overflow-wrap:anywhere]">What they do: {job.duties || "not added yet"}</p>
+            {job.duties.includes(NEW_DATE) && (
+              <p data-new-date="instructions" className="mt-1 flex gap-1.5 font-medium text-warning">
+                <span aria-hidden>◆</span>
+                <span>
+                  Type the new date over <span className="whitespace-nowrap">&ldquo;{NEW_DATE}&rdquo;</span>
+                </span>
+              </p>
+            )}
+          </div>
           <button
             type="button"
             aria-label={job.duties ? `Change what ${job.name} volunteers do` : `Add what ${job.name} volunteers do`}
             onClick={() => setDrawer("text")}
-            className={`${LINK} inline-flex min-h-11 items-center`}
+            className={`${LINK} inline-flex min-h-11 shrink-0 items-center`}
           >
             {job.duties ? "Change" : "Add"}
           </button>
@@ -849,13 +879,22 @@ function JobPanel({
         <button type="button" onClick={() => setDrawer("add")} className={`${empty ? FILLED : OUTLINE} mt-3`}>
           + Add shifts
         </button>
+        {/* What's set, or what needs doing (B7, section 3): the place wraps, never cut mid-word. */}
         <Link
-          href={`?station=${job.id}`}
-          className="mt-4 flex min-h-12 items-center justify-between rounded-lg border border-border px-3 text-sm hover:bg-brand-soft"
+          href={jobHref({ id: event.id, event_type: "volunteer" }, job, "more")}
+          className="mt-4 flex min-h-12 items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm hover:bg-brand-soft"
         >
-          <span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">
             <span className="font-semibold text-brand underline underline-offset-4 dark:text-foreground">More options</span>
-            <span className="text-muted"> · instructions, place, age rules</span>
+            {options.warn ? (
+              <span className="font-medium text-warning">
+                {" "}
+                · <span aria-hidden>◆ </span>
+                {options.text}
+              </span>
+            ) : (
+              <span className={options.text === "where volunteers report and age rules" ? "text-muted" : "text-foreground"}> · {options.text}</span>
+            )}
           </span>
           <span aria-hidden className="text-xl text-muted">
             ›
@@ -945,22 +984,42 @@ function JobPanel({
   );
 }
 
-/** What a job's volunteers do, changed in a drawer. The job's name has its own Edit beside it (spec 2026-12-08 B2). */
+/**
+ * What a job's volunteers do, changed in a drawer (B5, MO1): several lines, up to 2,000 characters. Published with
+ * people signed up, it offers to email them about the change (P1). Closing with a change asks first, in the foot.
+ */
 function JobTextDrawer({ open, onClose, event, job, run }: { open: boolean; onClose: () => void; event: StepEvent; job: StepJob; run: Run }) {
   const [duties, setDuties] = useState(job.duties);
-  const close = () => {
+  const [problem, setProblem] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [notify, setNotify] = useState(true);
+  const request = useRef<string | null>(null);
+  const people = job.shifts.reduce((n, s) => n + s.signedUp, 0);
+  const changed = duties.trim() !== job.duties.trim();
+  const shut = () => {
     setDuties(job.duties);
+    setProblem(null);
+    setAsking(false);
+    setNotify(true);
+    request.current = null;
     onClose();
   };
-  // One save at a time, from the button or the keyboard (quick check E5).
+  const close = () => (changed ? setAsking(true) : shut());
+  // One save at a time, from the button (quick check E5); a second tap or a retry emails once (E2).
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
   const saveText = async () => {
     if (busy.current) return;
+    const text = duties.trim();
+    if (text.length > 2000) return setProblem(`${text.length.toLocaleString("en-US")} characters. Keep it to 2,000 or fewer`);
+    setProblem(null);
+    if (!changed) return shut();
     busy.current = true;
     setSaving(true);
+    request.current ??= newRequestId();
+    const req = request.current;
     try {
-      if (await run(() => saveJobDuties(event.id, job.id, duties))) onClose();
+      if (await run(() => saveJobDuties(event.id, job.id, text, event.published && people > 0 && notify, req))) shut();
     } finally {
       busy.current = false;
       setSaving(false);
@@ -969,9 +1028,26 @@ function JobTextDrawer({ open, onClose, event, job, run }: { open: boolean; onCl
   return (
     <SetupDrawer
       open={open}
-      title={`What ${job.name} volunteers do`}
+      title="What they do"
+      sub={job.name}
       onClose={close}
-      onEnter={saveText}
+      asking={
+        asking ? (
+          <div className="space-y-3">
+            <p className="text-sm">
+              <span className="font-semibold">Discard your changes to What they do?</span> They aren&apos;t saved
+            </p>
+            <div className="flex gap-3 [&>*]:flex-1">
+              <button type="button" onClick={shut} className={OUTLINE}>
+                Discard
+              </button>
+              <button type="button" onClick={() => setAsking(false)} className={FILLED}>
+                Keep editing
+              </button>
+            </div>
+          </div>
+        ) : undefined
+      }
       foot={
         <DrawerFoot>
           <button type="button" onClick={close} className={OUTLINE}>
@@ -983,9 +1059,51 @@ function JobTextDrawer({ open, onClose, event, job, run }: { open: boolean; onCl
         </DrawerFoot>
       }
     >
-      <Field label="What will they do? (optional)">
-        <Input value={duties} onChange={(e) => setDuties(e.target.value)} autoComplete="off" enterKeyHint="go" />
-      </Field>
+      <div className="grid gap-1.5">
+        <label htmlFor={`duties-${job.id}`} className="text-sm font-semibold">
+          What they do (optional)
+        </label>
+        <Textarea
+          id={`duties-${job.id}`}
+          rows={4}
+          value={duties}
+          onChange={(e) => {
+            setDuties(e.target.value);
+            setAsking(false);
+            if (problem && e.target.value.trim().length <= 2000) setProblem(null);
+          }}
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? `duties-problem-${job.id} duties-hint-${job.id}` : `duties-hint-${job.id}`}
+        />
+        {problem && (
+          <p id={`duties-problem-${job.id}`} className="flex items-start gap-1.5 text-sm font-semibold text-danger">
+            <span aria-hidden>▲</span>
+            <span>{problem}</span>
+          </p>
+        )}
+        <p id={`duties-hint-${job.id}`} className="text-sm text-muted">
+          What to do, wear, and bring. On the sign-up page and in their email
+        </p>
+        {event.published && people > 0 && changed && (
+          <div className="grid gap-1">
+            <label className="flex min-h-11 items-start gap-3 py-1 text-sm">
+              <input
+                type="checkbox"
+                checked={notify}
+                onChange={(e) => setNotify(e.target.checked)}
+                className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--brand)]"
+                aria-describedby={`duties-email-${job.id}`}
+              />
+              <span className="font-medium">
+                Email the {people} {people === 1 ? "volunteer" : "volunteers"} about this change
+              </span>
+            </label>
+            <p id={`duties-email-${job.id}`} className="pl-8 text-sm text-muted">
+              Unchecked, they see it on My sign-ups but aren&apos;t told
+            </p>
+          </div>
+        )}
+      </div>
     </SetupDrawer>
   );
 }
@@ -1953,7 +2071,7 @@ function AddJobFlow({
               </div>
             ))}
           </dl>
-          <p className="text-sm text-muted">Instructions, place, and age rules are in the job&apos;s More options, now or later</p>
+          <p className="text-sm text-muted">Where volunteers report and age rules are in the job&apos;s More options, now or later</p>
         </div>
       )}
     </SetupDrawer>

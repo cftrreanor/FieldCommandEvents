@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { jobHref } from "@/lib/volunteer-links";
 import type { ReactNode } from "react";
 import { SetupTabs } from "../../_components/setup-tabs";
 import { Badge, Card } from "@/components/ui";
@@ -767,7 +768,7 @@ export async function TeamRoles({
                       {unled.map((s, i) => (
                         <span key={s.id}>
                           {i > 0 && ", "}
-                          <Link href={`/dashboard/events/${eventId}/volunteering?station=${s.id}`} className="text-brand underline-offset-4 hover:underline">
+                          <Link href={jobHref(event, s, "coordinators")} className="text-brand underline-offset-4 hover:underline">
                             {s.name}
                           </Link>
                         </span>

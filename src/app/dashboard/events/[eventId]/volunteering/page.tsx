@@ -54,6 +54,7 @@ import { sponsorsEnabled } from "@/lib/sponsors-data";
 import { JobsStep, type StepJob } from "./jobs-step";
 import { toMinutes } from "@/lib/volunteer-setup";
 import { words } from "@/lib/kind-words";
+import { jobHref, oldStationRedirect } from "@/lib/volunteer-links";
 
 export async function generateMetadata({ params }: PageProps<"/dashboard/events/[eventId]/volunteering">): Promise<Metadata> {
   const { eventId } = await params;
@@ -78,7 +79,7 @@ const HOST_LABEL = { owner: "Host", admin: "Co-host" } as const;
 /** Volunteer sign-up and one tab per station (section) with its own shift schedule. */
 export default async function VolunteeringPage({ params, searchParams }: PageProps<"/dashboard/events/[eventId]/volunteering">) {
   const { eventId } = await params;
-  const { station: tab, more } = await searchParams;
+  const { station: tab, more, job: jobParam } = await searchParams;
   const access = await getEventAccess(eventId);
   if (!access.canManage) redirect(`/dashboard/events/${eventId}`);
   const user = await requireUser();
@@ -94,9 +95,18 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
   if (!event) missing();
   // A volunteer event's Jobs and shifts (round 2, 2026-12-06): the jobs list, each job's page, and the setup drawers,
   // before and after publishing (a live event's Edit shift saves with Save and says who gets an updated invite). A
-  // job's More options (?station=) keeps today's page; items to bring have their own step.
+  // job's More options is its own page (volunteering/more); items to bring have their own step.
   if (event.event_type === "volunteer" && typeof tab !== "string" && typeof more !== "string") {
-    return <JobsStepPage eventId={eventId} event={event} />;
+    return <JobsStepPage eventId={eventId} event={event} openJob={typeof jobParam === "string" ? jobParam : null} />;
+  }
+  // An old `?station=` or `?more=` link for a volunteer event (a bookmark, an emailed link): the new pages (spec
+  // 2026-12-08, section 13, S10). Its More options goes to the job's own More options page.
+  if (event.event_type === "volunteer") {
+    const id = typeof tab === "string" ? tab : undefined;
+    const { data: st } =
+      id && /^[0-9a-f-]{36}$/i.test(id) ? await supabase.from("stations").select("id, signup_kind, checkpoint_kind").eq("id", id).eq("event_id", eventId).maybeSingle() : { data: null };
+    if (st && !st.checkpoint_kind && st.signup_kind !== "items" && typeof more === "string") redirect(jobHref(event, st, "more"));
+    redirect(oldStationRedirect(eventId, id, st && !st.checkpoint_kind ? st.signup_kind === "items" : null));
   }
   // Only packages with volunteer tracking keep the 2-year history (20270125000000_volunteer_history_addon_only.sql).
   const accountPlan = await loadAccountPlan(supabase, event.organization_id);
@@ -942,8 +952,11 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
 async function JobsStepPage({
   eventId,
   event,
+  openJob,
 }: {
   eventId: string;
+  /** ?job=: an Items to bring list's id (a "[new date]" link to its place or instructions) goes to its card. */
+  openJob: string | null;
   event: {
     organization_id: string;
     slug: string;
@@ -977,6 +990,8 @@ async function JobsStepPage({
     loadVolunteerSetup(supabase, eventId),
   ]);
   if (error) missing();
+  const list = openJob ? (stationData ?? []).find((st) => st.id === openJob && st.signup_kind === "items") : null;
+  if (list) redirect(jobHref({ id: eventId, event_type: "volunteer" }, list, "new-date-instructions"));
   const minutes = (iso: string) => toMinutes(utcToZonedTime(iso, tz).slice(0, 5)) ?? 0;
   const dayCount = (from: string, to: string) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
   type Row = {
@@ -1002,6 +1017,10 @@ async function JobsStepPage({
       instructions: string | null;
       signup_kind?: string | null;
       checkpoint_kind?: string | null;
+      location?: string | null;
+      location_checked_at?: string | null;
+      adults_only?: boolean | null;
+      min_adults?: number | null;
     }[]
   )
     // Items to bring are their own step: this list is the jobs with shifts.
@@ -1016,6 +1035,10 @@ async function JobsStepPage({
         itemCount: own.length,
         itemsNeeded: own.reduce((n, i) => n + (i.needed ?? 0), 0),
         newDates: places.filter((p) => p.station_id === st.id).reduce((n, p) => n + p.count, 0),
+        location: st.location ?? "",
+        locationChecked: Boolean(st.location_checked_at),
+        adultsOnly: Boolean(st.adults_only),
+        minAdults: st.min_adults ?? null,
         shifts: shifts
           .filter((sh) => sh.station_id === st.id)
           .map((sh) => {
