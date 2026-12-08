@@ -15445,7 +15445,7 @@ do $$ begin
   assert (select name from public.pilot_requests where email = 'areyes@cedar.example.org') = 'Ana Reyes', 'offer: names are tidied';
 end $$;
 -- After the last day (Central): still saved, not in time.
-update public.campaigns set offer_ends_on = current_date - 1 where key = 'tmea-2027';
+update public.campaigns set offer_ends_on = (now() at time zone 'America/Chicago')::date - 1 where key = 'tmea-2027';
 set role service_role;
 do $$
 declare r jsonb;
@@ -15712,7 +15712,7 @@ insert into public.invitations (organization_id, event_id, email, role, station_
   ('f7000000-0000-0000-0000-0000000000a1', 'f7000000-0000-0000-0000-0000000000e1', 'flinvcoord@example.com', 'section_lead',
    'f7000000-0000-0000-0000-0000000000b1', 'f7000000-0000-0000-0000-000000000001');
 -- The free period ended yesterday; the trial too; the paid package was cancelled.
-update public.organizations set free_until = current_date - 1 where id in ('f7000000-0000-0000-0000-0000000000a1', 'f7000000-0000-0000-0000-0000000000a2');
+update public.organizations set free_until = (now() at time zone 'America/Chicago')::date - 1 where id in ('f7000000-0000-0000-0000-0000000000a1', 'f7000000-0000-0000-0000-0000000000a2');
 update public.organizations set subscription_status = 'canceled' where id = 'f7000000-0000-0000-0000-0000000000a3';
 create temp table fl_before as
   select (select count(*) from public.organization_members where organization_id = 'f7000000-0000-0000-0000-0000000000a1') as members,
@@ -16003,7 +16003,8 @@ insert into public.organization_members (organization_id, user_id, role) values
 -- e2: another draft on the same account (for jobs from two events in one call).
 insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on, window_start, window_end, venue_address) values
   ('af000000-0000-0000-0000-0000000000e2', 'af000000-0000-0000-0000-0000000000a1', 'Spring Swap', 'vs-spring-swap', 'draft', 'volunteer', 'America/Chicago',
-   current_date + 40, current_date + 40, now() + interval '40 days', now() + interval '40 days 4 hours', '1 School Rd');
+   (now() at time zone 'America/Chicago')::date + 40, (now() at time zone 'America/Chicago')::date + 40,
+   now() + interval '40 days', now() + interval '40 days 4 hours', '1 School Rd');
 insert into public.stations (id, event_id, name) values
   ('af000000-0000-0000-0000-0000000000b9', 'af000000-0000-0000-0000-0000000000e2', 'Swap table');
 set session_replication_role = origin;
