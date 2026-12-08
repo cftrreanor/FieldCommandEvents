@@ -44,6 +44,9 @@ done (invited, registered), full, closed and reopened, ended or past, and the bl
   has its own expired look: its own badge word, and only the actions that still work.
 - **Again in:** visitor check-in report mock-ups, 2026-11-14 (event-day page, print layout, multi-day, and after
   deletion not drawn, 3 of 8). A record people print needs its **print** state drawn too.
+- **Again in:** volunteer fixes mock-ups, 2026-12-08 (a fixed Coordinator email that failed to send went back to
+  "invited" once the drawer closed; 3 of 5). **Sharper rule:** a half-done state (saved but not sent) is drawn where
+  people look again, the list row, and stays until it's done ("invitation not sent · Send again").
 
 ## L3. Saving never loses work
 Automatic saving shows **Saving…, Saved, Couldn't save (Retry)**, and **typed but not added**.
@@ -66,6 +69,10 @@ itself, not only the bar. Save one field at a time, so two co-hosts don't undo e
 - **Again in:** volunteer setup built, part 2 (2026-12-07): a note, list name, or rename was thrown away by Next while
   the bar said "Saved" (consultant, severity 3). **Sharper rule:** every open box (a note, a rename, a new list) counts
   as unsaved. The bar says what's waiting ("Note not saved"), and Next saves it before moving on.
+- **Again in:** volunteer fixes mock-ups, 2026-12-08 ("Next saves it" on one rename, "Save it first" on another, and
+  "Next saves it" on a duplicate name that can't save; See all steps and ← All jobs not covered; 4 of 5). **Sharper
+  rule:** every way out (Next, the step links, Back, the phone's Back) does the same thing with an open box, in the same
+  words; when it can't save, the bar says why ("Fix the name first").
 
 ## L4. The screen's rules are the database's rules
 Anything the page says can't happen ("publishing needs a deadline", "can't delete a job with
@@ -82,6 +89,10 @@ sign-ups", "can't remove a classification with bands") is refused by the databas
   said past helpers "can't see those events" while the database still let them in).
   **Sharper rule:** every path that gives something back (resend, re-invite, undo) runs the same
   check as the first time, with its own test.
+- **Again in:** volunteer fixes mock-ups, 2026-12-08 (item rename had no duplicate or length rule in the database;
+  fixing a Coordinator's email needs the old link changed in the same step; Engineer, severity 3). **Sharper rule:**
+  every new "fix it" action goes through one database function that checks what the screen checks, saves only the
+  field changed, and has a security test.
 
 ## L5. One word per thing, one thing per word
 Pick one name and use it everywhere: in buttons, headings, emails, and the website. Never reuse
@@ -231,6 +242,10 @@ sideways scrolling; long words and links wrap cleanly; tab rows don't wrap into 
   A long page of people or events puts what needs someone at the top ("Needs you · 2", shown only when something
   waits); a folded card says "· 1 needs you". Seen again in My team mock-ups 2026-12-06 (an expired invitation and an
   empty job about 2,400 px down, 3 of 5).
+- **Again in:** volunteer fixes mock-ups, 2026-12-08 (text links about 20 px tall, "Undo" 40 px from "Open it";
+  "Rename, Rename, Rename" and five "Change" links to a screen reader; UI, UX, consultant). **Sharper rule:** every
+  row link has a 44 px tap area, and a link that repeats down a list has a spoken name with its row's name
+  ("Rename Casserole (1 pan)").
 
 ## L13. One main action; keep destructive actions apart
 One filled button per view. Delete and close sit away from it, in red, with a confirmation that
