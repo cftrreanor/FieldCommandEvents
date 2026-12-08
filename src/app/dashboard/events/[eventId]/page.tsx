@@ -1,4 +1,8 @@
 import { VolunteerPublishStep, VolunteerPublished } from "./volunteer-publish";
+import { jobHref } from "@/lib/volunteer-links";
+import { EmailsToYou } from "./emails-to-you";
+import { loadNotifyRecipients } from "@/lib/notify-recipients";
+import { ALL_DIGEST, type DigestPrefs } from "@/lib/notify-kinds";
 import { AddedJobsNote } from "./added-jobs-note";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -1046,7 +1050,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
           {liveEmpty.map((j) => (
             <li key={j.id}>
               {j.name} needs a shift.{" "}
-              <Link href={`/dashboard/events/${eventId}/volunteering?station=${j.id}`} className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4">
+              <Link href={jobHref(event, j, "add-shifts")} className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4">
                 Add a shift
               </Link>
             </li>
@@ -1186,7 +1190,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
                   <li key={j.id}>
                     {j.name} needs {j.items ? kindWords(event.event_type).aBring : "a shift"}.{" "}
                     <Link
-                      href={`/dashboard/events/${eventId}/volunteering?station=${j.id}`}
+                      href={jobHref(event, j, j.items ? "job" : "add-shifts")}
                       className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4"
                     >
                       Add {j.items ? "one" : "a shift"}
@@ -1247,6 +1251,23 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
         </Card>
       </PageSection>
     ) : null);
+
+  // A published volunteer event: your own daily summary, for anyone who manages it (spec 2026-12-08, 12c, N3).
+  const digest =
+    published && event.event_type === "volunteer" && access.canManage
+      ? await Promise.all([
+          loadNotifyRecipients(eventId).then((m) => m.get("volunteer_digest")),
+          supabase.from("volunteer_digest_prefs").select("new_bookings, changes, cancellations").eq("event_id", eventId).eq("user_id", user.id).maybeSingle(),
+        ])
+      : null;
+  const emailsBlock = digest ? (
+    <EmailsToYou
+      eventId={eventId}
+      receiving={Boolean(digest[0]?.memberIds.includes(user.id))}
+      prefs={(digest[1].data as DigestPrefs | null) ?? ALL_DIGEST}
+      hostsLink={access.isHost ? `/dashboard/events/${eventId}/edit?section=emails#notifications` : undefined}
+    />
+  ) : null;
 
   // Hosts add and manage files in event settings; the rest of the team sees what's shared with them.
   const filesBlock =
@@ -1361,7 +1382,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
         areas: published ? <FestivalCards f={fest} dayFirst={dayFirst} /> : <FestivalDraftCards f={fest} />,
         files: filesBlock,
       }
-    : { next, publish, attention: attentionBlock, day, signups, schedule, volunteers, sponsors: sponsorsBlock, files: filesBlock };
+    : { next, publish, attention: attentionBlock, day, signups, schedule, volunteers, sponsors: sponsorsBlock, files: filesBlock, emails: emailsBlock };
   // Setting up: the next step, the areas, then publishing. Live: what needs doing, then the areas.
   // On the day (and after): the day first.
   const order = fest
@@ -1369,9 +1390,9 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
       ? ["next", "attention", "areas", "sponsors", "files"]
       : ["publish", "attention", "areas", "sponsors", "files"]
     : dayFirst
-    ? ["day", "attention", "signups", "schedule", "volunteers", "sponsors", "files"]
+    ? ["day", "attention", "signups", "schedule", "volunteers", "sponsors", "files", "emails"]
     : published
-      ? ["attention", "signups", "schedule", "volunteers", "day", "sponsors", "files"]
+      ? ["attention", "signups", "schedule", "volunteers", "day", "sponsors", "files", "emails"]
       : event.event_type === "volunteer"
         ? // A volunteer event's last step is publishing: it leads the page (it names what's still needed).
           // With no job volunteers can sign up for yet, there's no event day to plan, so its card waits.
@@ -1627,7 +1648,7 @@ function PublishPanel({
   const needsJob = jobsHere && (facts.readyJobs ?? 1) === 0;
   // Jobs with nothing to sign up for yet never reach the sign-up page: name them, with the way to fix each.
   const empty = jobsHere ? (facts.emptyJobs ?? []) : [];
-  const jobsHref = (id?: string) => `/dashboard/events/${facts.eventId}/volunteering${id ? `?station=${id}` : ""}`;
+  const jobsHref = (id?: string, items?: boolean) => jobHref({ id: facts.eventId, event_type: facts.eventType }, id ? { id, items } : null, id && !items ? "add-shifts" : "job");
   // A band contest needs a deadline and a classification before it can publish (the database checks too).
   const bandsHere = facts.eventType === "band_contest";
   const bandMissing = bandsHere ? bandRegistrationMissing(facts) : null;
@@ -1673,7 +1694,7 @@ function PublishPanel({
             {facts.stations > 0 ? "Add a shift or an item to bring to a job first" : "Add a job before you publish"}
           </p>
           <p className="mt-1">Publishing needs at least one job with a shift or an item to bring.</p>
-          <Link href={jobsHref(empty[0]?.id)} className={`${BTN} mt-3`}>
+          <Link href={jobsHref(empty[0]?.id, empty[0]?.items)} className={`${BTN} mt-3`}>
             {empty[0] ? `Add ${empty[0].items ? "items to bring" : "shifts"} to ${empty[0].name}` : "Go to jobs and shifts"}
           </Link>
         </div>
@@ -1760,7 +1781,7 @@ function PublishPanel({
             {empty.map((j) => (
               <li key={j.id}>
                 {j.name} needs {j.items ? "an item to bring" : "a shift"}.{" "}
-                <Link href={jobsHref(j.id)} className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4">
+                <Link href={jobsHref(j.id, j.items)} className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4">
                   Add {j.items ? "one" : "a shift"}
                 </Link>
               </li>

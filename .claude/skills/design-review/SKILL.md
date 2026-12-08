@@ -46,6 +46,25 @@ Reference files in this folder:
 
 Decisions are logged in `docs/design-decisions/` (see its README).
 
+## Scope first (owner, 2026-12-08)
+
+The owner asked for More options on a phone and got two hours of rounds while the work grew to import, emails, phone
+rules, and check-in. To keep to the ask:
+
+1. **Scope in one line, up front.** Write what the owner asked for in one line at the top of the spec ("More options
+   works on a phone"). Every question, finding, and fix is measured against it.
+2. **Rate when, not just how bad.** Every finding gets the priority rating in `docs/priority-rating.md` (Harm, Reach,
+   Mistakes, Blocking, each 1–3; 10–12 Now, 7–9 Next, 4–6 Later; Harm 3 never below Next). Score Reach from
+   `docs/feature-usage.md`. This replaces the 0–4 severity for deciding what's fixed before launch (owner trial,
+   2026-12-08).
+3. **Out-of-scope work becomes a GitHub issue.** Anything outside the scope, and any in-scope Later, becomes an issue
+   labeled `priority: now`, `priority: next`, or `priority: later`, with the scores and a link back. The owner picks
+   from that list.
+4. **Size the review to the change.** A small change to screens gets mock-ups, one check, and the owner's OK. The full
+   sequence (mock-up panel, light check, built check, re-check) is for big or risky pieces (section 1).
+5. **Builders build what was approved.** Every difference from an approved mock-up is fixed or brought to the owner as
+   a question before the built check (design lesson L44).
+
 ## 0. Kickoff, before anything is drawn (new features)
 
 The owner decided (2026-11-20) that new features start with a kickoff, to shorten the review loops: most mock-up
@@ -78,7 +97,8 @@ before starting, for example: "Light check: wording only. Content Manager + Mark
   Product Manager, Product Owner, and Marketing Manager otherwise join only for website pages and
   pricing (owner, 2026-12-06: `docs/design-decisions/2026-12-06-panel-size.md`).
 - After every check, add a row to `docs/design-reviews/reviewer-tally.md` (see `routing.md`).
-- If you aren't sure, go one size up.
+- If you aren't sure, go one size up, unless the change fits a one-line scope that touches one page; then pick the
+  smaller size (Scope first, rule 4).
 - A light check moves up to a mock-up panel if any reviewer rates a finding 3 or higher, or if the
   change turns out to touch more than one page's flow.
 
@@ -194,7 +214,8 @@ Add a decision log entry in `docs/design-decisions/` (see its README). Findings 
 can't be built or shipped until they have a decision. Don't make these decisions for the owner.
 
 After fixes, run a **light check** on just the changed parts, using the roles that raised the
-findings.
+findings. The owner may skip it (as on 2026-12-08, BC6): then the automatic checks, security tests included, must pass
+before the owner sees screenshots.
 
 ## 7. Update the lessons
 

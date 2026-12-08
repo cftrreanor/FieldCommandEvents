@@ -132,7 +132,9 @@ export function useUnadded() {
  * and a link to another page waits for pending saves, then goes. If a save failed, or something is
  * typed but not added, it asks first, naming what would be lost.
  */
-export function useLeaveGuard(what = "A change") {
+export function useLeaveGuard(what = "A change", words?: { keep?: string; unsavedTitle?: string }) {
+  const keep = words?.keep ?? "Stay here";
+  const unsavedTitle = words?.unsavedTitle ?? "Leave without saving it?";
   const router = useRouter();
   const counts = usePendingCounts();
   const unsaved = counts.saving + counts.failed + counts.unadded + counts.incomplete > 0;
@@ -188,8 +190,8 @@ export function useLeaveGuard(what = "A change") {
           (saved && !pendingCounts().unadded && !pendingCounts().incomplete) ||
           (await confirmDialog(
             saved
-              ? { title: "Leave without saving it?", message: "Something you typed isn't added or saved yet.", confirmLabel: "Leave anyway", cancelLabel: "Stay here" }
-              : { title: "Leave before it saves?", message: `${what} isn't saved.`, confirmLabel: "Leave anyway", cancelLabel: "Stay here" },
+              ? { title: unsavedTitle, message: "Something you typed isn't added or saved yet.", confirmLabel: "Leave anyway", cancelLabel: keep }
+              : { title: "Leave before it saves?", message: `${what} isn't saved.`, confirmLabel: "Leave anyway", cancelLabel: keep },
           ));
         leaving.current = false;
         if (go) router.push(href, { scroll: new URL(href, location.href).pathname !== location.pathname });
@@ -197,7 +199,7 @@ export function useLeaveGuard(what = "A change") {
     };
     document.addEventListener("click", guard, true);
     return () => document.removeEventListener("click", guard, true);
-  }, [router, what]);
+  }, [router, what, keep, unsavedTitle]);
 
   return counts;
 }

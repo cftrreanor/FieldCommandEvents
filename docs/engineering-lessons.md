@@ -55,6 +55,8 @@ rows, never from the page, the web address, or memory.
   that failed three times were dropped silently. **Sharper rule:** the sweep loops pages like the batch does, and
   an email that runs out of tries is flagged so the organizer is told.
 - **Build with:** `room_schedule_emails` (migration 20270130) and `signup_change_emails`.
+- **Again in:** More options built check, 2026-12-08 (Release spot showed "was emailed" without reading whether a row
+  was queued, and named a different person than the one the function emails; severity 2).
 
 ## E4. A rule on a shared table is scoped and tested against the rows already there
 `events` and other tables hold every kind of event. A new check, trigger, or default names the event type it's for,
@@ -71,6 +73,8 @@ functions update columns in. A backfill runs as a report first and changes no pu
   unit test asserts other kinds keep their words, and every new page for one kind redirects the others.
 - **Check:** run the migration on the local database, which has every event type, and add a security test that a
   published event of another kind still saves.
+- **Again in:** More options built check, 2026-12-08 ("Lead:" became "Coordinator:" in every kind's email and
+  calendar, while band contests still say "Lead" in the app; Content, severity 2).
 
 ## E5. No error is ignored, and no raw error is shown
 Every Supabase call checks `error`. A failed read logs it and shows the page's normal failure state; a failed write
@@ -92,6 +96,12 @@ helper the database matches, with a test that the two agree, including time zone
   event's time zone; `team_can_add` had the 10-day window with no test of it). **Sharper rule:** every access window
   has a test on each side of the line (5 days in, 20 days out) for every function that uses it, and emails read dates
   the same way the page does.
+- **Again in:** More options mock-up panel, 2026-12-08 (an items list's Adults only is enforced by the sign-up page but
+  not by `sign_up_volunteer`, and `import_volunteer` checks no age rule at all). **Sharper rule:** every age rule is
+  checked in the database for every way in (sign-up, group, import), and the page reads the same rule.
+- **Again in:** More options light check, 2026-12-08 (import kept a teen's own phone number, breaking "never the teen's
+  number" that the roster keeps). **Sharper rule:** every privacy rule about under-18s is listed with every way data
+  comes in (sign-up, group, import, organizer adds) and has a test for each.
 
 ## E7. Check-then-act happens in one step
 Don't read a count, then act on it in a second call. Lock the row (`for update`), or do it in one statement
@@ -153,6 +163,45 @@ file's text; change only what the job needs, and diff the result against that te
 - **Check:** `grep -l "function public.<name>" supabase/migrations/*` and diff the new body against the last hit; a
   security test for each rule the newest version added (here: undoing a one-event co-host restores only that event).
 
+## E12. A save writes only the fields its screen shows
+A screen that edits part of a row saves through a function that changes only those fields (and only the one that
+changed, for save-as-you-go), never a whole-row update that also writes fields the screen doesn't hold.
+- **Why:** a whole-row save from a page without the instructions box erases the instructions, and two organizers on
+  two screens overwrite each other.
+- **Seen in:** More options mock-up panel, 2026-12-08 (`updateStation` writes the instructions and Adults only on every
+  save; severity 4).
+- **Check:** a test saves each field alone and checks every other field is unchanged.
+
+## E13. Before showing a stored field somewhere new, look at what old rows hold
+Turning on a field in a new place (a sign-up page, an email) shows every value already stored, including ones from
+before a redesign and ones carried by copies. Count them first, and plan for them (clear, flag, or show only once
+re-saved) before release.
+- **Why:** old values appear on live pages at once, before any organizer looks.
+- **Seen in:** More options mock-up panel, 2026-12-08 (old "report to" places on volunteer jobs, hidden on the sign-up
+  page on purpose, would have appeared on published events; severity 3).
+- **Check:** a read-only count of rows with the field set, by event status, before the build is merged.
+
+## E14. When a rule changes what a function returns, every reader follows it
+Tightening who sees a field (a phone number, an under-18's details) covers every page that reads it: other functions,
+direct table reads, and older pages that read the old field. Grep for every read of the table and the field, not only
+the new page's.
+- **Why:** a rule kept in one function leaks through the pages that read around it, or breaks the ones that read the
+  old field.
+- **Seen in:** More options built check, 2026-12-08 (the roster hid a teen's own phone, but the check-in desk read the
+  volunteers table directly and showed it as a guardian's; a Coordinator's panel and the band contest page read the old
+  field and lost the adult's number; Engineer, severity 3).
+- **Check:** grep the column and the function's old field across `src/`; a test for each reader as the people the rule
+  limits.
+
+## E15. An email address isn't a person
+Rows or sign-ups that share an email can be different people (a parent and a teen). Nothing merges people, their
+shifts, or their details by email alone; an under-18 using an adult's email is their own person reached through that
+adult.
+- **Why:** merging by email puts a parent on a teen's shift, drops the teen, and still reports success.
+- **Seen in:** More options built check, 2026-12-08 (import grouped rows by email and `import_volunteer` matched on
+  `(event_id, email)`; Consultant and Engineer, severity 3).
+- **Check:** a test imports a parent and a teen with one email on different shifts.
+
 ## Self-check before handing back a build
 
 - [ ] **E1** Every new column: grants checked for anon and authenticated, and a test reads it as the right and wrong person
@@ -166,6 +215,10 @@ file's text; change only what the job needs, and diff the result against that te
 - [ ] **E9** No native listener or observer sets state while a controlled box is typed in; stores notify only on a real change
 - [ ] **E11** Each redefined function diffed against its newest earlier version (grep every migration)
 - [ ] **E10** A page that moved its address bar with `replaceState` makes no server call that refreshes it
+- [ ] **E12** Every partial save changes only its own fields; a test proves the others survive
+- [ ] **E13** A field shown in a new place: old rows counted and planned for
+- [ ] **E14** A rule on who sees a field holds in every reader: other functions, direct table reads, old fields
+- [ ] **E15** Nothing merges people by email alone; a parent and a teen on one email stay two people
 - [ ] The project rules: grants in the same migration file, safe to run twice, functions redefined from their latest version, a security test for every RLS and security-definer change
 - [ ] `npm run lint && npm run typecheck && npm test && npm run test:db && npm run build` pass
 

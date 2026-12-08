@@ -193,6 +193,10 @@ tap", "directions", "in one step", "the order is filled in", "add a plan", "last
   "only the event team sees these details" next to a download for the school's own system). **Sharper rule:** a
   status names what the app saw ("Not checked in"), never what it infers; any new way data leaves the app updates
   every promise about who sees it, on the form and the privacy page, in the same change.
+- **Again in:** More options mock-up panel, 2026-12-08 ("Phone numbers show on event day" was true only for
+  Coordinators; and Claude told the owner an items list's Adults only "never did anything", checking only the database,
+  while the sign-up page enforced it). **Sharper rule:** before telling the owner how something works today, check the
+  page and the database both.
 
 ## L9. Warnings are earned
 Amber and warning icons only for things that are due soon or block the current step. Anything
@@ -222,6 +226,9 @@ the one missing thing and gives one button to fix it.
 - **Again in:** volunteer needs built (a closed items-only sign-up page offered "See the shifts"; the Coordinators page
   of an items-only event had no step bar or way on). **Check:** a part that's unchecked never appears by name on any
   page.
+- **Again in:** More options built check, 2026-12-08 (import "Add a shift first" with no way to Jobs and shifts; Content, severity 2).
+- **Again in:** check-in desk light check, 2026-12-08 (no-match search said "clear the search and pick their job" with no
+  Clear button or walk-up rows).
 
 ## L11. Show who gets emailed before anything is sent
 Before an email goes out, the sender can see and untick every recipient. Mark people already
@@ -236,6 +243,10 @@ breaks the link in an earlier email.
   message after confirming dropped their names, and their sign-ups were gone; 2 of 2 reviewers, severity 3).
   **Sharper rule:** anyone the app can't email stays named, with their phone if there is one, in the message
   that stays until dismissed. The person must never have to remember a name from a drawer that closed.
+- **Again in:** More options built check, 2026-12-08 (Release spot named the adult but emailed the teen, and said "was
+  emailed" when nothing went; "Email the N volunteers" offered before publishing; after saving, only screen readers heard
+  who was emailed; severity 2). **Sharper rule:** the name and count shown come from the same query that sends, and the
+  result line says what was actually queued.
 
 ## L12. Phone basics
 Buttons and links people tap are 44 px tall with 14 px words. **Checked automatically**
@@ -253,6 +264,8 @@ sideways scrolling; long words and links wrap cleanly; tab rows don't wrap into 
   "Rename, Rename, Rename" and five "Change" links to a screen reader; UI, UX, consultant). **Sharper rule:** every
   row link has a 44 px tap area, and a link that repeats down a list has a spoken name with its row's name
   ("Rename Casserole (1 pan)").
+- **Again in:** More options built check, 2026-12-08 (the import preview and problem tables scrolled sideways at 390;
+  severity 2).
 
 ## L13. One main action; keep destructive actions apart
 One filled button per view. Delete and close sit away from it, in red, with a confirmation that
@@ -273,6 +286,9 @@ says what happens to the people involved (and offers the way back, like "You can
 - **Again in:** volunteer needs built (2026-12-07): the sign-up page's "Review and confirm" was gray like the button
   beside it; the can't-publish bar's filled button opened another event; no filled button while a note was open.
   **Check:** on each screen, name the one filled button and say what it fixes; if it leaves the page, it's wrong.
+- **Again in:** More options light check, 2026-12-08 ("Release spot" took a teen off a shift and emailed, in one tap,
+  on a phone roster; severity 3). **Sharper rule:** anything that removes a person or sends an email asks in place
+  first and names both ("Release Ava L.'s spot? We'll email Grace Lin…").
 
 ## L14. Line icons, not emoji
 Use `LineIcon` and `IconTile` (src/components/line-icon.tsx). **Checked automatically** (emoji).
@@ -475,6 +491,8 @@ Budget: no paragraph of explaining text over two lines on a 390 px screen, and a
 line under it. Every fact and rule still exists, just one tap away. Count lines before and after in the spec.
 - **Seen in:** My team round 1, 2026-12-06 (the owner: "there is a lot of text explaining things"). Round 2 cut the
   over-the-limit screen from 34 lines of explaining text to 6 and moved its main action into the top half.
+- **Again in:** check-in desk light check, 2026-12-08 (a three-line intro pushed the first Check in below the first
+  screen).
 
 ## L38. A count uses one unit, and totals say "spots"
 A card's headline and its tiles count the same kind of thing. Totals of places to fill are "spots" ("17 of 25 spots
@@ -537,6 +555,33 @@ record, not the way back. A title that follows a failure names the failure, neve
   rule:** a result or reason stays in view after the drawer closes (a line where the row was), a reason is announced
   from an area that is always live, and a blocked action moves focus to the first missing box.
 
+## L42. A rule shows to the people it limits, before they choose
+An age rule, a spot kept for an adult, or any limit on who can take something is shown on the thing itself where
+people pick it ("Adults only (18+)", "1 spot left · for an adult"), not discovered after they fill in the form. The
+organizer's side says it in the same words.
+- **Why:** a teen who picks a shift and is turned away later feels tricked, and the organizer gets the messages.
+- **Seen in:** More options mock-up panel, 2026-12-08 (the sign-up page never mentioned Adults only or adults needed;
+  consultant, UX, and Content, severity 3).
+- **Check:** for every rule an organizer can set, find where the person it limits sees it before choosing.
+
+## L43. A change after people signed up says who it reaches, and how
+When something people signed up for changes after publishing (a place, instructions, an age rule), the screen says how
+many are signed up, whether they're told, and offers to tell them; a rule that newcomers must follow but existing
+sign-ups don't stays visible ("3 under 18 signed up before this rule · See who") until it's dealt with.
+- **Why:** volunteers keep the confirmation email, not the app; a quiet change sends them to the old spot.
+- **Seen in:** More options mock-up panel, 2026-12-08 (a new report-to place reached nobody; Adults only said
+  "everyone is 18 or older" with 3 teens still on the job, and the warning vanished after saving; severity 3).
+- **Check:** for each editable field on a published page, write down who already has the old value and how they hear.
+
+## L44. Built matches approved, or the difference is the owner's
+Every state of an approved mock-up is built as drawn. A builder who can't or won't build it that way logs the
+difference as a choice for the owner; nothing approved is quietly dropped or changed (a field made required, a button
+left out, a published view never built).
+- **Why:** the owner approves pictures; a built page that differs undoes a decision without asking.
+- **Seen in:** More options built check, 2026-12-08 (import made Email required; the published Items to bring view,
+  the "Add shifts" button, and the pick-file words weren't built; Consultant and Content, severity 2–3).
+- **Check:** open every `mock-vs-built` pair and list each difference; each is fixed or logged as a builder choice.
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails
@@ -580,6 +625,9 @@ before the panel sees it.
 - [ ] **L39** Links use the shared helper: short label, site once, no mid-word break, new-tab warning
 - [ ] **L40** Keyboard checked as a 300 px cover over a 390 × 844 page (not a shorter window): the focused box, its label, and the main button all show above it; a multi-screen drawer keeps its question; Next goes through the boxes in order; on its side (844 × 390) too; a laptop's Enter unchanged
 - [ ] **L41** After each action, the result and its Undo or next step show where the person is looking; a failure's title names the failure
+- [ ] **L42** Every rule shows where the people it limits choose, in the same words the organizer set
+- [ ] **L43** Every change after publishing says who already signed up and whether they're told; rules that leave old sign-ups in place stay visible until dealt with
+- [ ] **L44** Every mock-up-vs-built pair compared; each difference fixed or logged as a builder choice for the owner
 - [ ] `npm run lint` passes (includes the automatic checks)
 
 ## L22. Nothing is red until someone has had a go

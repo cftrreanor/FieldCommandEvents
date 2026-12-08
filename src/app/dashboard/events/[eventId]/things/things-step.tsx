@@ -13,6 +13,7 @@ import { Input, Textarea } from "@/components/ui";
 import { IDEAS_KEY, THING_IDEAS, pastChoices, plural } from "@/lib/volunteer-setup";
 import { addThing, addThingList, removeThing, renameThing, renameThingList, saveThingNote, setThingNeeded } from "@/app/dashboard/volunteer-steps-actions";
 import type { SetupList } from "@/lib/volunteer-setup-data";
+import { ListDetails, type DetailsEdit } from "./list-details";
 
 // A volunteer event's Items to bring (never Optional: it's a step because the organizer checked Items to bring, spec
 // 2026-12-07; spec R2.2b screens 15, 37, 56–58). The Add box comes first,
@@ -25,7 +26,7 @@ import type { SetupList } from "@/lib/volunteer-setup-data";
 
 type Problem = { message: string; retry?: () => void } | null;
 /** An open note, list name, or new list: what it is, and how to save it (true when saved, or nothing changed). */
-type OpenEdit = { what: "note" | "list name" | "list"; save: () => Promise<boolean> };
+type OpenEdit = { what: "note" | "list name" | "list" | "details"; save: () => Promise<boolean> };
 type Track = (key: string, edit: OpenEdit | null) => void;
 /** The first list's name before it's renamed; a list with this name isn't shown as a second heading. */
 const DEFAULT_LIST = /^(items|things) to bring$/i;
@@ -37,9 +38,12 @@ export function ThingsStep({
   next,
   event,
   added,
+  bringing = {},
 }: {
   eventId: string;
   lists: SetupList[];
+  /** Per list: how many people are bringing, and how many of them are under 18 (the email offer and the age note). */
+  bringing?: Record<string, { people: number; minors: number; emails?: number }>;
   /** The account's past items, most recent first. */
   past: string[];
   next: { href: string; label: string } | null;
@@ -79,7 +83,9 @@ export function ThingsStep({
         ? "Note not saved"
         : openEdits[0] === "list"
           ? "New list not added"
-          : "List name not saved"
+          : openEdits[0] === "details"
+            ? "List details not saved"
+            : "List name not saved"
     : null;
   const pendingLine = [itemsLine, editsLine].filter(Boolean).join(" · ");
   useLeaveGuard("Your items to bring");
@@ -201,6 +207,7 @@ export function ThingsStep({
             track={track}
             titled={titled}
             live={Boolean(event)}
+            bringing={bringing[list.id]}
             keepWords={next ? `Next: ${next.label}` : "Back to event"}
           />
         ))}
@@ -293,9 +300,11 @@ function ThingList({
   titled,
   live,
   keepWords,
+  bringing,
 }: {
   eventId: string;
   list: SetupList;
+  bringing?: { people: number; minors: number; emails?: number };
   typed: string;
   onType: (t: string) => void;
   past: string[];
@@ -318,6 +327,7 @@ function ThingList({
   const [allPast, setAllPast] = useState(false);
   const adding = useRef(false);
   const needed = list.things.reduce((n, t) => n + t.needed, 0);
+  const claimed = list.things.reduce((n, t) => n + t.claimed, 0);
   const listed = new Set(list.things.map((t) => t.name.toLowerCase()));
   const chips = pastChoices(past, everything, "", allPast);
   // Phones: one row of past items, as many of the first 3 as fit whole, then "Show all N". 820 px and up: 6.
@@ -390,15 +400,17 @@ function ThingList({
     </button>
   );
   const boxId = `new-thing-${list.id || "first"}`;
+  const onDetails = useCallback((edit: DetailsEdit) => track(`details-${list.id}`, edit ? { what: "details", save: edit.save } : null), [track, list.id]);
   return (
-    <section aria-labelledby={`${boxId}-title`} className="rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6">
+    <section id={list.id ? `list-${list.id}` : undefined} aria-labelledby={`${boxId}-title`} className="scroll-mt-4 rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6">
       <div className="flex items-baseline justify-between gap-3">
         {renaming === null ? (
           <h2 id={`${boxId}-title`} className="min-w-0 text-xl font-semibold [overflow-wrap:anywhere]">
             <span className={titled ? undefined : "sr-only"}>{list.name}</span>
             {list.things.length > 0 && (
               <span className={`block text-sm text-muted tabular-nums ${titled ? "font-normal" : "font-semibold"}`}>
-                {plural(list.things.length, "item")} · {needed} spots
+                {/* Published: how it's filling (mock-up 33); a draft: how many spots it asks for. */}
+                {plural(list.things.length, "item")} · {live ? `${claimed} of ${needed} signed up` : `${needed} spots`}
               </span>
             )}
           </h2>
@@ -434,6 +446,7 @@ function ThingList({
           </button>
         )}
       </div>
+      {list.id && <ListDetails eventId={eventId} list={list} live={live} people={bringing?.emails ?? 0} minors={bringing?.minors ?? 0} onEdit={onDetails} />}
       <form
         className="mt-2 grid gap-2"
         onSubmit={(e) => {
@@ -483,7 +496,7 @@ function ThingList({
         <>
           <p className="mt-4 flex justify-between border-b border-border pb-1 text-sm font-semibold">
             <span>Item</span>
-            <span>How many needed</span>
+            <span>{live ? "Signed up" : "How many needed"}</span>
           </p>
           <ul className="divide-y divide-border">
             {(() => {
@@ -533,6 +546,11 @@ function ThingList({
         </>
       ) : (
         <p className="mt-4 text-sm text-muted">No items yet</p>
+      )}
+      {live && list.things.length > 0 && (
+        <Link href={`/dashboard/events/${eventId}/things/bringing`} className={`${OUTLINE} mt-3`}>
+          See who&apos;s bringing what
+        </Link>
       )}
     </section>
   );
@@ -645,12 +663,27 @@ function ThingRow({
                   <Linkified text={thing.note} />
                 </span>
               )}
-              {thing.claimed > 0 && <span className="mt-0.5 block text-muted tabular-nums">{thing.claimed} signed up</span>}
+              {!live && thing.claimed > 0 && <span className="mt-0.5 block text-muted tabular-nums">{thing.claimed} signed up</span>}
             </div>
-            <Stepper srLabel label={`${thing.name}: how many needed`} noun={`${thing.name} needed`} min={Math.max(1, thing.claimed)} value={count} onChange={change} autoFocus={fresh} />
+            {live ? (
+              // Published (mock-up 33): how it's filling, in the Signed up column.
+              <span className="shrink-0 py-3 text-sm leading-5 text-muted tabular-nums">
+                {thing.claimed} of {neededNow}
+              </span>
+            ) : (
+              <Stepper srLabel label={`${thing.name}: how many needed`} noun={`${thing.name} needed`} min={Math.max(1, thing.claimed)} value={count} onChange={change} autoFocus={fresh} />
+            )}
           </div>
         )}
       />
+      {/* Published: the count still changes here, on its own line under the item (the −/+ stepper around a
+          NumberInput, mobile standards 1). */}
+      {live && !renaming && (
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <span className="text-sm text-muted">How many needed</span>
+          <Stepper srLabel label={`${thing.name}: how many needed`} noun={`${thing.name} needed`} min={Math.max(1, thing.claimed)} value={count} onChange={change} autoFocus={fresh} />
+        </div>
+      )}
       {/* "Add note" or "Edit note" at the left, "Remove" at the right, both navy (R2, Sev 3 #6), 8 px under the name's
           Edit (C7). Hidden while the name is open: one thing at a time. */}
       {!renaming && (

@@ -1,5 +1,6 @@
 "use client";
 
+import { adultsKeptLine } from "@/lib/report-to";
 import { Linkified } from "@/components/linkified";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -95,6 +96,10 @@ export type PublicStation = {
   id: string;
   name: string;
   location: string | null;
+  /** A volunteer event: "Report to" or "Drop-off", said before the place (12e). Other kinds show the place alone. */
+  placeLabel?: "Report to" | "Drop-off" | null;
+  /** A volunteer event's job: spots per shift kept for adults (C3). */
+  minAdults?: number | null;
   instructions: string | null;
   /** No one under 18 on this sign-up's shifts. */
   adults_only: boolean;
@@ -1073,7 +1078,7 @@ function BookerStep({
                     {hasItems && "Pick something to bring. Everyone can see what's still needed."}
                   </>
                 ) : hasShifts && hasItems
-                  ? "Pick any shifts that don't overlap. You can also bring something; everyone sees what's still needed"
+                  ? "Pick any shifts that don't overlap, and items to bring"
                   : hasShifts
                     ? "Choose as many shifts as you like, as long as the times don't overlap."
                     : "Everyone sees what's still needed"}
@@ -1124,12 +1129,21 @@ function BookerStep({
                 <span className="ml-2 rounded-full bg-background px-2 py-0.5 text-xs font-semibold ring-1 ring-border">Adults only (18+)</span>
               )}
             </h3>
-            {st.location && <p className="text-sm text-muted">{st.location}</p>}
-            {st.instructions && (
-              <p className="mt-2 text-sm leading-6 text-muted">
-                {vol ? <Linkified text={st.instructions} /> : st.instructions}
-              </p>
-            )}
+            {vol && st.minAdults ? <p className="text-sm text-muted">{adultsKeptLine(st.minAdults)}</p> : null}
+            {st.location &&
+              (vol && st.placeLabel ? (
+                <p className="mt-1 text-sm">
+                  <span className="font-semibold">{st.placeLabel}:</span> {st.location}
+                </p>
+              ) : (
+                <p className="text-sm text-muted">{st.location}</p>
+              ))}
+            {st.instructions &&
+              (vol ? (
+                <Clamped text={st.instructions} />
+              ) : (
+                <p className="mt-2 text-sm leading-6 text-muted">{st.instructions}</p>
+              ))}
             {st.items.length > 0 && (
               <ul className="mt-3 space-y-2">
                 {st.items.map((it) => {
@@ -1188,6 +1202,7 @@ function BookerStep({
                 disabled={disabled}
                 readOnly={Boolean(waiting)}
                 fullNoteOn={firstFull}
+                vol={vol}
               />
             )}
           </Card>
@@ -1383,7 +1398,10 @@ function ShiftChoices({
   disabled,
   readOnly = false,
   fullNoteOn,
+  vol = false,
 }: {
+  /** A volunteer event: "1 spot left · for an adult" when the open spots are all kept for adults (L42). */
+  vol?: boolean;
   shifts: PublicShift[];
   chosen: string[];
   onToggle: (id: string) => void;
@@ -1407,7 +1425,7 @@ function ShiftChoices({
                 {s.description ? ` · ${s.description}` : ""}
               </span>
             </span>
-            <span className="shrink-0 text-sm font-medium">{s.spotsLeft <= 0 ? "Full" : `${s.spotsLeft} left`}</span>
+            <span className="shrink-0 text-sm font-medium">{s.spotsLeft <= 0 ? "Full" : vol ? `${s.spotsLeft} ${s.spotsLeft === 1 ? "spot" : "spots"} left` : `${s.spotsLeft} left`}</span>
           </li>
         ))}
       </ul>
@@ -1441,13 +1459,19 @@ function ShiftChoices({
                   {s.description ? ` · ${s.description}` : ""}
                 </span>
                 {reason && <span className="block text-sm font-semibold">{reason}</span>}
-                {!reason && s.adultsNeeded > 0 && left > 0 && (
+                {!reason && s.adultsNeeded > 0 && left > 0 && !(vol && left <= s.adultsNeeded) && (
                   <span className="block text-sm font-medium">
                     {Math.min(s.adultsNeeded, left)} of these saved for adults (18+)
                   </span>
                 )}
               </span>
-              <span className="shrink-0 text-sm font-medium">{left <= 0 && !isChosen ? "Full" : `${Math.max(left, 0)} left`}</span>
+              <span className="shrink-0 text-right text-sm font-medium">
+                {left <= 0 && !isChosen
+                  ? "Full"
+                  : vol && left > 0 && left <= s.adultsNeeded
+                    ? `${left} ${left === 1 ? "spot" : "spots"} left · for ${left === 1 ? "an adult" : "adults"}`
+                    : vol ? `${Math.max(left, 0)} ${Math.max(left, 0) === 1 ? "spot" : "spots"} left` : `${Math.max(left, 0)} left`}
+              </span>
             </label>
             {s.id === fullNoteOn && (
               <p className="mt-1 px-1 text-sm">
@@ -1461,6 +1485,29 @@ function ShiftChoices({
         );
       })}
     </ul>
+  );
+}
+
+/** A volunteer event's instructions: three lines, then Show more, which opens the rest in place (12e). */
+function Clamped({ text }: { text: string }) {
+  const [all, setAll] = useState(false);
+  const long = text.length > 180 || text.split("\n").length > 3;
+  return (
+    <div className="mt-1">
+      <p className={`text-sm leading-6 whitespace-pre-line text-muted ${all || !long ? "" : "line-clamp-3"}`}>
+        <Linkified text={text} />
+      </p>
+      {long && (
+        <button
+          type="button"
+          aria-expanded={all}
+          onClick={() => setAll(!all)}
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground"
+        >
+          {all ? "Show less" : "Show more"}
+        </button>
+      )}
+    </div>
   );
 }
 

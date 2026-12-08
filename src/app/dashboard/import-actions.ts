@@ -78,7 +78,13 @@ export async function importVolunteers(eventId: string, records: unknown, sendEm
   const { records: rows, error } = readRecords(records);
   if (!rows) return { error };
   const supabase = await createClient();
-  const { data: shifts } = await supabase.from("shifts").select("id").eq("event_id", eventId);
+  const [{ data: shifts }, { data: ev }] = await Promise.all([
+    supabase.from("shifts").select("id, station_id").eq("event_id", eventId),
+    supabase.from("events").select("status, event_type").eq("id", eventId).maybeSingle(),
+  ]);
+  // Before publishing, no emails: the links in them don't work yet (P5, C5). Import again after publishing to email.
+  if (sendEmails && ev?.event_type === "volunteer" && ev.status !== "published")
+    return { error: "No emails before you publish: their links don't work yet. Import after publishing to email them" };
   const shiftIds = new Set((shifts ?? []).map((s) => s.id));
   for (const r of rows) if (r.values.shift && !shiftIds.has(r.values.shift)) r.values.shift = "";
   const plan = planVolunteers(rows);
@@ -95,6 +101,8 @@ export async function importVolunteers(eventId: string, records: unknown, sendEm
       p_minor: item.minor,
       p_companions: item.companions,
       p_shift_ids: item.shiftIds,
+      // A volunteer event's import: an under-18's parent or guardian (C1). Older kinds send none.
+      ...(item.guardianName || item.guardianPhone ? { p_guardian_name: item.guardianName ?? null, p_guardian_phone: item.guardianPhone ?? null } : {}),
     });
     if (importError?.code === "42501") return { error: "Only the event's hosts and Volunteer Leads can import volunteers." };
     if (importError) skipped.push({ rows: item.rows, message: friendlyDbError(importError) });
@@ -118,11 +126,50 @@ export async function importVolunteers(eventId: string, records: unknown, sendEm
   }
   revalidatePath(`/dashboard/events/${eventId}`, "layout");
   const people = added.reduce((n, v) => n + 1 + v.others.length, 0);
+  if (ev?.event_type === "volunteer") {
+    // "Added 10 sign-ups to 4 jobs" (12d), and whether anyone was emailed.
+    const jobOf = new Map((shifts ?? []).map((s) => [s.id as string, s.station_id as string]));
+    const jobs = new Set(added.flatMap((v) => v.shiftIds.map((id) => jobOf.get(id))));
+    const signups = added.reduce((n, v) => n + (1 + v.others.length) * v.shiftIds.length, 0);
+    return {
+      ok: true,
+      message: `Added ${plural(signups, "sign-up", "sign-ups")} to ${plural(jobs.size, "job", "jobs")}`,
+      emailed:
+        ev.status !== "published"
+          ? "No one was emailed: the event isn't published yet"
+          : trial
+            ? TRIAL_NO_EMAIL
+            : sendEmails
+              ? `Emailing ${plural(added.length, "volunteer", "volunteers")} their shifts now`
+              : "No one was emailed",
+      skipped,
+    };
+  }
   return {
     ok: true,
     message: `Added ${plural(people, "volunteer", "volunteers")} to their shifts${trial ? `. ${TRIAL_NO_EMAIL}` : sendEmails ? ", and emailing each a confirmation now" : ""}.`,
     skipped,
   };
+}
+
+/**
+ * The age rules' check before importing (B21): for each shift an under-18 is on in the file, why they can't take it
+ * ("Parking is adults only"), in the database's own words (`import_age_problem`, the rule `book_group` uses).
+ */
+export async function checkImportAges(eventId: string, shiftIds: string[]): Promise<Record<string, string>> {
+  await requireUser();
+  const ids = [...new Set(shiftIds)].filter((id) => /^[0-9a-f-]{36}$/i.test(id)).slice(0, 200);
+  if (!ids.length) return {};
+  const supabase = await createClient();
+  const { data: own } = await supabase.from("shifts").select("id").eq("event_id", eventId).in("id", ids);
+  const out: Record<string, string> = {};
+  await Promise.all(
+    (own ?? []).map(async (s) => {
+      const { data } = await supabase.rpc("import_age_problem", { p_shift: s.id, p_minor: true });
+      if (typeof data === "string" && data) out[s.id as string] = data;
+    }),
+  );
+  return out;
 }
 
 /** School visit families, one registration per email. */

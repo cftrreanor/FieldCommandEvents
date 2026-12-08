@@ -4,6 +4,7 @@ import { VolunteerTags } from "@/components/volunteer-tags";
 import { kindLabel, type CheckpointKind } from "@/lib/contest-day";
 import { hasBands, leadWords } from "@/lib/event-types";
 import { formatPhone } from "@/lib/phone";
+import { rosterPhone } from "@/lib/roster-phone";
 import { formatDate, formatDateRange, formatTime, formatTimeRange, utcToZonedDate, utcToZonedTime } from "@/lib/time";
 import {
   createItem,
@@ -64,7 +65,17 @@ export type Station = {
 export type StationItem = { id: string; station_id: string; name: string; needed: number; claimed_count: number };
 
 /** Who's bringing what, for the event's volunteer managers. */
-export type ItemSignup = { id: string; item_id: string; note: string | null; volunteer_name: string; email: string | null; phone: string | null };
+export type ItemSignup = {
+  id: string;
+  item_id: string;
+  note: string | null;
+  volunteer_name: string;
+  email: string | null;
+  /** An adult's own number, or an under-18's adult's (never their own, E14). */
+  phone: string | null;
+  /** Whose number it is, for an under-18. */
+  phone_whose?: string | null;
+};
 
 export type RosterEntry = {
   assignment_id: string;
@@ -74,12 +85,15 @@ export type RosterEntry = {
   phone: string | null;
   checked_in_at: string | null;
   contact_locked: boolean;
-  /** Under 18 / a student: their phone is a guardian's. */
+  /** Under 18: `phone` is always null; their adult's is in adult_phone (rosterPhone). */
   minor?: boolean;
   /** Who signed them up, if someone else did. */
   signed_up_by?: string | null;
   /** A minor whose parent or guardian confirmed at sign-up (after the 20270102000000 update). */
   guardian_confirmed?: boolean;
+  /** An under-18's adult (20270226000000): whoever signed them up, or the parent or guardian from a spreadsheet. */
+  adult_name?: string | null;
+  adult_phone?: string | null;
 };
 
 /**
@@ -375,11 +389,20 @@ function RosterList({
                         </p>
                         {shift && <p className="truncate text-sm text-muted">{formatTimeRange(shift.starts_at, shift.ends_at, tz)}</p>}
                         {v.signed_up_by && <p className="truncate text-sm text-muted">Booked by {v.signed_up_by}</p>}
-                        {v.phone && (
-                          <a href={`tel:${v.phone}`} className="text-sm font-medium text-brand hover:underline">
-                            {formatPhone(v.phone)}
-                          </a>
-                        )}
+                        {(() => {
+                          // The roster's phone rule (B2, E14): an under-18's adult, labeled, never their own number.
+                          const p = rosterPhone(v);
+                          return (
+                            p.tel && (
+                              <p className="text-sm [overflow-wrap:anywhere]">
+                                {p.whose && <span className="text-muted">{p.whose}: </span>}
+                                <a href={`tel:${p.tel}`} className="font-medium whitespace-nowrap text-brand hover:underline">
+                                  {p.display}
+                                </a>
+                              </p>
+                            )
+                          );
+                        })()}
                       </div>
                       <span className="shrink-0 text-sm">
                         {v.checked_in_at ? "✓ Arrived" : <span className="text-muted">Not checked in</span>}
@@ -582,7 +605,7 @@ function ItemsBoard({
                           <span className="font-medium">{p.volunteer_name}</span>
                           {p.note && <span className="text-muted"> · {p.note}</span>}
                           {(p.email || p.phone) && (
-                            <span className="block text-muted">{[p.email, formatPhone(p.phone)].filter(Boolean).join(" · ")}</span>
+                            <span className="block text-muted">{[p.email, p.phone ? `${p.phone_whose ? `${p.phone_whose}: ` : ""}${formatPhone(p.phone)}` : null].filter(Boolean).join(" · ")}</span>
                           )}
                         </span>
                         {canManage && (
