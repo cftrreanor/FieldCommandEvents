@@ -11,6 +11,7 @@ import { loadNotifyRecipients } from "@/lib/notify-recipients";
 import { saveMyDigestPrefs } from "../../../notify-actions";
 import { DigestCard } from "./digest-card";
 import { getEventAccess, getOrigin } from "@/lib/data";
+import { rosterPhone } from "@/lib/roster-phone";
 import { missing } from "@/lib/schema-check";
 import { isUnpublishedCopy, loadCopyCoordinators, loadNewDatePlaces } from "@/lib/duplicate-event";
 import { newDateSpotHref } from "@/lib/duplicate-words";
@@ -31,6 +32,7 @@ import { StationTabs, UnsavedChangesProvider } from "./station-steps";
 import { NewDatesElsewhere } from "@/components/new-date-note";
 import {
   eventToday,
+  jobsBadge,
   signupBadge,
   signupDayHint,
   signupLastDay,
@@ -260,12 +262,15 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
       email: string | null;
       contact_email?: string | null;
       phone: string | null;
+      minor?: boolean;
+      contact?: { full_name: string; phone: string | null } | null;
     } | null;
   };
   const loadItemSignups = async (withContact: boolean) =>
     supabase
       .from("item_signups")
-      .select(`id, item_id, note, volunteers(full_name, email, ${withContact ? "contact_email, " : ""}phone)`)
+      // An under-18's own number is never shown (B2, E14): their adult's (whoever signed them up) is, through rosterPhone.
+      .select(`id, item_id, note, volunteers(full_name, email, ${withContact ? "contact_email, " : ""}phone, minor, contact:volunteers!contact_id(full_name, phone))`)
       .in(
         "item_id",
         currentItems.map((i) => i.id),
@@ -283,7 +288,15 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
     note: r.note,
     volunteer_name: r.volunteers?.full_name ?? "A volunteer",
     email: r.volunteers?.email ?? r.volunteers?.contact_email ?? null,
-    phone: r.volunteers?.phone ?? null,
+    ...(() => {
+      const p = rosterPhone({
+        minor: r.volunteers?.minor,
+        phone: r.volunteers?.phone ?? null,
+        adult_name: r.volunteers?.contact?.full_name ?? null,
+        adult_phone: r.volunteers?.contact?.phone ?? null,
+      });
+      return { phone: p.tel, phone_whose: p.whose };
+    })(),
   }));
   // Who's signed up, for organizers and the sign-up's own leads.
   const roster =
@@ -1096,6 +1109,14 @@ async function JobsStepPage({
     return { count: ins.length, noAdult };
   };
   for (const j of jobs) j.here = hereFor({ id: j.id, adults_only: j.adultsOnly, min_adults: j.minAdults });
+  // "Email the N volunteers" about a change: only on a published event (built check), counting addresses the way the
+  // send does (job_email_reach).
+  if (event.status === "published" && jobs.length) {
+    const { data: reach, error: reachError } = await supabase.rpc("job_email_reach", { p_event: eventId });
+    if (reachError) console.error("Counting the jobs' email addresses failed", reachError);
+    const by = new Map(((reach ?? []) as { job: string; emails: number }[]).map((r) => [r.job, r.emails]));
+    for (const j of jobs) j.emails = by.get(j.id) ?? 0;
+  }
   const coordinators = Object.fromEntries(setup.jobs.filter((j) => j.leads.length).map((j) => [j.id, j.leads.map((l) => l.name).join(", ")]));
   const days = eachDate(event.starts_on, event.ends_on).map((iso) => ({
     iso,
@@ -1118,7 +1139,8 @@ async function JobsStepPage({
         days,
         hours,
         published: live,
-        badge: event.status === "published" ? signupBadge(event) : null,
+        // "Event day · Today" on the event's days, in its own time zone (mock-up 37, built check).
+        badge: jobsBadge(event, at),
         previewHref: `/e/${event.slug}/volunteer`,
         timezone: tz,
         deskOpen,

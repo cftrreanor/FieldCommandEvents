@@ -28,6 +28,7 @@ import { utcToZonedTime } from "@/lib/time";
 import { jobHref } from "@/lib/volunteer-links";
 import { moreOptionsLine, NEW_DATE } from "@/lib/report-to";
 import { WhosSignedUp } from "./whos-signed-up";
+import { requestFor, savedEmailLine } from "@/lib/change-email";
 import { newRequestId } from "@/lib/request-id";
 import { setPending, useLeaveGuard } from "@/components/pending-edits";
 import { NameEdit, hasOpenNames, leaveOpenNames, nameNextWords, useOpenNames } from "@/components/name-edit";
@@ -107,6 +108,8 @@ export type StepJob = {
   minAdults: number | null;
   /** On the desk's days: how many are checked in, and whether a started shift is still missing its adult (C8). */
   here?: { count: number; noAdult: boolean } | null;
+  /** Published only: the addresses a "what changed" email reaches (job_email_reach, the send's own count). */
+  emails?: number;
 };
 export type StepEvent = {
   id: string;
@@ -118,7 +121,7 @@ export type StepEvent = {
   hours: Piece | null;
   published: boolean;
   /** A published event's sign-up badge ("Sign-up open"): the page then leads back to the event and says how it's filling. */
-  badge?: { tone: "live" | "neutral"; text: string } | null;
+  badge?: { tone: "live" | "neutral"; text: string; line?: string } | null;
   previewHref: string;
   timezone: string;
   /** The check-in desk's days (the day before through the event): Who's signed up comes first, with Check in (P4). */
@@ -592,7 +595,7 @@ export function JobsStep({
       {event.badge ? (
         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted tabular-nums">
           <Badge tone={event.badge.tone}>{event.badge.text}</Badge>
-          {rows.reduce((n, r) => n + r.filled, 0)} of {rows.reduce((n, r) => n + (r.items ? 0 : r.spots), 0)} spots filled
+          {event.badge.line ?? `${rows.reduce((n, r) => n + r.filled, 0)} of ${rows.reduce((n, r) => n + (r.items ? 0 : r.spots), 0)} spots filled`}
         </p>
       ) : (
         <p className="mt-1 text-sm text-muted">
@@ -747,6 +750,7 @@ function JobPanel({
   onDeleted: (name: string) => void;
 }) {
   const [drawer, setDrawer] = useState<"add" | "edit" | "delete" | "text" | null>(null);
+  const [textSaved, setTextSaved] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
   const router = useRouter();
@@ -826,6 +830,17 @@ function JobPanel({
           <div className="min-w-0 py-3">
             {/* Two lines, then "…" (B5); the drawer has it all. */}
             <p className="line-clamp-2 whitespace-pre-line text-muted [overflow-wrap:anywhere]">What they do: {job.duties || "not added yet"}</p>
+            {/* After a save that offered the email: what was actually queued (built check, Content 1). */}
+            <p role="status" className={textSaved ? "mt-1 font-medium" : "sr-only"}>
+              {textSaved && (
+                <>
+                  <span aria-hidden className="text-success">
+                    ✓{" "}
+                  </span>
+                  {textSaved}
+                </>
+              )}
+            </p>
             {job.duties.includes(NEW_DATE) && (
               <p data-new-date="instructions" className="mt-1 flex gap-1.5 font-medium text-warning">
                 <span aria-hidden>◆</span>
@@ -953,7 +968,7 @@ function JobPanel({
         run={run}
         onPending={onPending}
       />
-      <JobTextDrawer open={drawer === "text"} onClose={() => setDrawer(null)} event={event} job={job} run={run} />
+      <JobTextDrawer open={drawer === "text"} onClose={() => setDrawer(null)} event={event} job={job} run={run} onSaved={setTextSaved} />
       {/* Delete job: the confirm sits in its own drawer, never a window on top of another. */}
       <SetupDrawer
         open={drawer === "delete"}
@@ -1013,13 +1028,30 @@ function JobPanel({
  * What a job's volunteers do, changed in a drawer (B5, MO1): several lines, up to 2,000 characters. Published with
  * people signed up, it offers to email them about the change (P1). Closing with a change asks first, in the foot.
  */
-function JobTextDrawer({ open, onClose, event, job, run }: { open: boolean; onClose: () => void; event: StepEvent; job: StepJob; run: Run }) {
+function JobTextDrawer({
+  open,
+  onClose,
+  event,
+  job,
+  run,
+  onSaved,
+}: {
+  open: boolean;
+  onClose: () => void;
+  event: StepEvent;
+  job: StepJob;
+  run: Run;
+  /** After a save that offered the email: what was actually queued, shown under the row (built check, Content 1). */
+  onSaved: (line: string | null) => void;
+}) {
   const [duties, setDuties] = useState(job.duties);
   const [problem, setProblem] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [notify, setNotify] = useState(true);
-  const request = useRef<string | null>(null);
-  const people = job.shifts.reduce((n, s) => n + s.signedUp, 0);
+  // One request id per exact save (E2): a retry of the same text emails once; different text gets its own.
+  const request = useRef<{ key: string; id: string } | null>(null);
+  // Only a published event offers the email, counted the way the send counts (built check).
+  const people = job.emails ?? 0;
   const changed = duties.trim() !== job.duties.trim();
   const shut = () => {
     setDuties(job.duties);
@@ -1041,10 +1073,22 @@ function JobTextDrawer({ open, onClose, event, job, run }: { open: boolean; onCl
     if (!changed) return shut();
     busy.current = true;
     setSaving(true);
-    request.current ??= newRequestId();
-    const req = request.current;
+    const offered = people > 0;
+    const asked = offered && notify;
+    const key = JSON.stringify([text, asked]);
+    request.current = requestFor(request.current, key, newRequestId);
+    const req = request.current.id;
+    let emailed = 0;
     try {
-      if (await run(() => saveJobDuties(event.id, job.id, text, event.published && people > 0 && notify, req))) shut();
+      const ok = await run(async () => {
+        const r = await saveJobDuties(event.id, job.id, text, asked, req);
+        if (r.ok) emailed = r.emailed;
+        return r;
+      });
+      if (ok) {
+        onSaved(savedEmailLine({ offered, asked, emailed }));
+        shut();
+      }
     } finally {
       busy.current = false;
       setSaving(false);
@@ -1109,7 +1153,7 @@ function JobTextDrawer({ open, onClose, event, job, run }: { open: boolean; onCl
         <p id={`duties-hint-${job.id}`} className="text-sm text-muted">
           What to do, wear, and bring. On the sign-up page and in their email
         </p>
-        {event.published && people > 0 && changed && (
+        {people > 0 && changed && (
           <div className="grid gap-1">
             <label className="flex min-h-11 items-start gap-3 py-1 text-sm">
               <input

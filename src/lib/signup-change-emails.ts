@@ -52,13 +52,19 @@ export function composeSignupChange(
     const who = row.changes?.find((c) => c.label === "who")?.text ?? "";
     const why = row.changes?.find((c) => c.label === "why")?.text;
     const first = who.split(" ")[0] || "You";
+    // The email can go to the person released (their own address) and to the adult who signed them up (built check).
+    const toThem = !who || (row.greet_name ?? "").trim().toLowerCase() === first.toLowerCase();
     const reason = why === "adults_needed" ? `the spots on ${job} are now kept for adults (18+)` : `${job} is now adults only (18+)`;
-    const heading = `${first}'s spot on ${job} was released`;
+    const heading = toThem ? `Your spot on ${job} was released` : `${first}'s spot on ${job} was released`;
     return {
       subject: `${heading}: ${eventName}`,
       ...emailLayout({
         heading,
-        paragraphs: [...hi, `The organizer of ${eventName} changed the age rules: ${reason}, so ${first} isn't on this shift anymore. Other sign-ups stay as they are.`, ...ask],
+        paragraphs: [
+          ...hi,
+          `The organizer of ${eventName} changed the age rules: ${reason}, so ${toThem ? "you aren't" : `${first} isn't`} on this shift anymore. Other sign-ups stay as they are.`,
+          ...ask,
+        ],
         rows: [{ title: "Released", detail: what || job, plain: true }],
         footer: `You're receiving this because you signed up through ${brand.name}.`,
       }),

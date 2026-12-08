@@ -9,6 +9,7 @@ import { flushPending, pendingCounts, setPending, settled, useLeaveGuard } from 
 import { FILLED, LINK, OUTLINE, SetupBar, useOnline, type BarStatus } from "@/components/setup-parts";
 import { Badge, Textarea } from "@/components/ui";
 import { NEW_DATE } from "@/lib/report-to";
+import { requestFor, savedEmailLine } from "@/lib/change-email";
 import { newRequestId } from "@/lib/request-id";
 import { saveJobOption, saveJobOptions, type OptionChanges, type OptionResult } from "@/app/dashboard/volunteer-options-actions";
 
@@ -34,7 +35,7 @@ const toNumber = (s: string) => (s.trim() === "" || Number(s) === 0 ? null : Num
 
 function FieldProblem({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <p id={id} className="flex items-start gap-1.5 text-sm font-semibold text-danger">
+    <p id={id} role="alert" className="flex items-start gap-1.5 text-sm font-semibold text-danger">
       <span aria-hidden>▲</span>
       <span>{children}</span>
     </p>
@@ -55,6 +56,7 @@ export function MoreOptions({
   job,
   shifts,
   live,
+  emails,
   badge,
   spots,
   minors: serverMinors,
@@ -67,6 +69,8 @@ export function MoreOptions({
   shifts: Shift[];
   /** Published, or people have signed up: changes save with Save changes. */
   live: boolean;
+  /** Published only: the addresses a "what changed" email reaches (job_email_reach, the send's own count). */
+  emails: number;
   badge: { tone: "live" | "neutral"; text: string } | null;
   spots: { filled: number; total: number };
   /** Under-18s signed up for the job, and shifts with more of them than Adults needed leaves room for. */
@@ -95,6 +99,8 @@ export function MoreOptions({
   const [justSaved, setJustSaved] = useState(false);
   const [notify, setNotify] = useState(true);
   const [said, setSaid] = useState("");
+  // After a save that offered the email: what was actually queued, shown in the bar (built check, Content 1).
+  const [emailLine, setEmailLine] = useState<string | null>(null);
   // Each field's newest save: an older answer that comes back late is ignored (E12).
   const seq = useRef<Record<Field, number>>({ location: 0, adults_only: 0, min_adults: 0 });
   // Changes made while offline wait here, the newest per field, and go once back online.
@@ -102,9 +108,20 @@ export function MoreOptions({
   const [queued, setQueued] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [typing, setTyping] = useState(false);
-  const request = useRef<string | null>(null);
+  // One request id per exact save (E2): a retry of the same change sends its email once; another change gets its own.
+  const request = useRef<{ key: string; id: string } | null>(null);
   const placeRef = useRef<HTMLTextAreaElement>(null);
   const adultsRef = useRef<HTMLInputElement>(null);
+
+  // A copy's place holding "[new date]": on open, the box takes focus with the marker selected, so typing replaces it
+  // (screen 16, built check), whether or not the link carried #new-date-location.
+  useEffect(() => {
+    const box = placeRef.current;
+    const at = job.location.indexOf(NEW_DATE);
+    if (!box || at < 0) return;
+    box.focus({ preventScroll: true });
+    box.setSelectionRange(at, at + NEW_DATE.length);
+  }, [job.location]);
 
   const placeProblem = (text: string) => (text.length > PLACE_MAX ? `${text.length.toLocaleString("en-US")} characters. Keep it to 200 or fewer` : null);
   const adultsProblem = (text: string) => {
@@ -133,6 +150,7 @@ export function MoreOptions({
       }
       setInflight((c) => c + 1);
       setJustSaved(false);
+      setEmailLine(null);
       let r: OptionResult;
       try {
         r = await saveJobOption(eventId, job.id, field, value);
@@ -273,10 +291,14 @@ export function MoreOptions({
     if (!Object.keys(send).length) return;
     busy.current = true;
     setSaving(true);
-    request.current ??= newRequestId();
+    const offered = emailCount > 0;
+    const asked = offered && notify && changes.location !== undefined;
+    const key = JSON.stringify([send, asked]);
+    const retried = request.current?.key === key;
+    request.current = requestFor(request.current, key, newRequestId);
     let r: OptionResult;
     try {
-      r = await saveJobOptions(eventId, job.id, send, Boolean(emailCount && notify && changes.location !== undefined), request.current);
+      r = await saveJobOptions(eventId, job.id, send, asked, request.current.id);
     } catch {
       r = { ok: false, error: "Couldn't save. Check your connection", offline: true };
     }
@@ -289,7 +311,9 @@ export function MoreOptions({
       setPlace(place.trim());
       setChecked(true);
       afterSave(r);
-      setSaid(r.emailed ? `Saved. Emailing ${r.emailed} ${plural(r.emailed, "volunteer")} about the change` : "Saved");
+      const line = savedEmailLine({ offered, asked, emailed: r.emailed, retried: retried && !r.changed.length });
+      setEmailLine(line);
+      setSaid(line ?? "Saved");
       router.refresh();
       return;
     }
@@ -312,7 +336,8 @@ export function MoreOptions({
         : (saved.adultsOnly && adultsOnly && kept.minors > 0) || (!saved.adultsOnly && !adultsOnly && changes.min_adults === undefined && kept.over > 0)
           ? "kept"
           : null;
-  const emailCount = live && changes.location !== undefined && saved.location.trim() ? spots.filled : 0;
+  // Only a published event emails anyone (built check): a draft with imported people doesn't offer it.
+  const emailCount = changes.location !== undefined && saved.location.trim() ? emails : 0;
 
   const status: BarStatus = gone
     ? { kind: "held", head: "This job was deleted", sub: "Back to all jobs", warn: true }
@@ -329,7 +354,7 @@ export function MoreOptions({
               : live && checkPlace
                 ? { kind: "unadded", line: "Place not checked", next: "Volunteers see it once you save" }
                 : justSaved
-                  ? { kind: "saved" }
+                  ? { kind: "saved", line: emailLine ?? undefined }
                   : { kind: "ready", line: live ? "" : "Saves as you go" };
   const back = (filled: boolean) => (
     <Link href={gone ? jobHref.replace(/\?job=.*$/, "") : jobHref} className={`${filled ? FILLED : OUTLINE} shrink-0`}>
@@ -424,7 +449,7 @@ export function MoreOptions({
               <div id="place-check" className="flex gap-1.5 text-sm font-medium text-warning">
                 <span aria-hidden>◆</span>
                 <span>
-                  Check this place. It was saved before this page, and volunteers don&apos;t see it until you save it here
+                  Check this place. Volunteers see it only after you save it here
                   {!live && (
                     <>
                       {" · "}
@@ -484,6 +509,8 @@ export function MoreOptions({
                 <span className="block text-muted">No one under 18 can sign up or be added as a walk-up</span>
               </span>
             </label>
+            {/* Always on the page, so a note that appears is announced (built check). */}
+            <div aria-live="polite">
             {ageNote === "only" && (
               <Notice id="age-note" className="mt-1">
                 <span className="font-semibold">
@@ -508,6 +535,7 @@ export function MoreOptions({
                 </Link>
               </Notice>
             )}
+            </div>
             <div className="mt-4 grid gap-1.5">
               <label htmlFor="adults" className="text-sm font-semibold">
                 Adults needed per shift (optional)

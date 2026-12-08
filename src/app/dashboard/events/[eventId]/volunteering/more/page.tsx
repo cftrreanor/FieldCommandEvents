@@ -53,10 +53,16 @@ export default async function MoreOptionsPage({ params, searchParams }: PageProp
   }
   if (!("location_checked_at" in job)) missing();
 
-  const [{ data: shiftData }, { data: counts }] = await Promise.all([
+  const published = event.status === "published";
+  const [{ data: shiftData }, { data: counts }, { data: reach, error: reachError }] = await Promise.all([
     supabase.from("shifts").select("id, max_capacity, registered_count, adults_only").eq("station_id", job.id),
     supabase.rpc("job_age_counts", { p_job: job.id }),
+    // "Email the N volunteers" counts addresses the way the send does (job_email_reach, built check). Only published
+    // events email anyone, so a draft doesn't ask.
+    published ? supabase.rpc("job_email_reach", { p_event: eventId }) : Promise.resolve({ data: null, error: null }),
   ]);
+  if (reachError) console.error("Counting a job's email addresses failed", reachError);
+  const emails = ((reach ?? []) as { job: string; emails: number }[]).find((r) => r.job === job.id)?.emails ?? 0;
   const shifts = (shiftData ?? []) as { id: string; max_capacity: number; registered_count: number; adults_only: boolean | null }[];
   // Under-18s on each shift (counts only): what a new "Adults needed" would leave over, before it's saved (14).
   const { data: minorRows } = shifts.length
@@ -91,7 +97,8 @@ export default async function MoreOptionsPage({ params, searchParams }: PageProp
         }}
         shifts={shifts.map((s) => ({ people: s.max_capacity, minors: minorsBy.get(s.id) ?? 0, adultsOnly: Boolean(s.adults_only) }))}
         live={live}
-        badge={event.status === "published" ? signupBadge(event) : null}
+        emails={published ? emails : 0}
+        badge={published ? signupBadge(event) : null}
         spots={{ filled: signedUp, total: shifts.reduce((n, s) => n + s.max_capacity, 0) }}
         minors={c.minors ?? 0}
         shiftsOver={c.shifts_over ?? 0}

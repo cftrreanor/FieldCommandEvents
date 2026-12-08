@@ -7,6 +7,7 @@ import { VolunteerTags } from "@/components/volunteer-tags";
 import { newRequestId } from "@/lib/request-id";
 import { loadJobRoster, releaseMinorSpot, type JobRoster, type RosterPerson, type RosterShift } from "@/app/dashboard/volunteer-options-actions";
 import { setCheckedIn } from "../volunteers/actions";
+import { Info } from "../volunteer-publish-parts";
 
 // A job's Who's signed up on the published job page (spec 2026-12-08, 12b, round 3; screens 35–37, 54–56). Phones follow
 // the database's rule (P2): an under-18's row calls the adult who signed them up, never the teen. On the desk's days
@@ -17,6 +18,11 @@ const ROWLINK = "inline-flex min-h-11 items-center text-sm font-semibold text-br
 const SHOWN = 8;
 const firstName = (name: string) => name.split(/\s+/)[0] ?? name;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** "Grace Lin", "Ava and Grace Lin": the person released by first name, anyone else by full name. */
+const names = (list: string[], person: string) => {
+  const said = list.map((n) => (n === person ? firstName(person) : n || `${firstName(person)}'s parent or guardian`));
+  return said.length > 1 ? `${said.slice(0, -1).join(", ")} and ${said[said.length - 1]}` : (said[0] ?? "");
+};
 
 export function WhosSignedUp({ eventId, jobId, jobName, first }: { eventId: string; jobId: string; jobName: string; first: boolean }) {
   const [roster, setRoster] = useState<JobRoster | null>(null);
@@ -28,6 +34,8 @@ export function WhosSignedUp({ eventId, jobId, jobName, first }: { eventId: stri
   const [here, setHere] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const focusNext = useRef<string | null>(null);
+  // One request id per row until its release goes through (E2): a retry after a lost answer is the same release.
+  const requests = useRef<Record<string, string>>({});
 
   const load = useCallback(async () => {
     const r = await loadJobRoster(eventId, jobId).catch(() => ({ ok: false as const, error: "Couldn't load who's signed up. Check your connection" }));
@@ -95,25 +103,40 @@ export function WhosSignedUp({ eventId, jobId, jobName, first }: { eventId: stri
   };
 
   const release = async (p: RosterPerson) => {
-    const who = p.callName ?? p.name;
+    if (busy[p.assignmentId]) return;
+    // Who's emailed comes from the database's rule, the same rows the release sends to (L11).
+    const to = p.releaseTo ?? [];
+    const first = firstName(p.name);
+    const onlyThem = to.length === 1 && to[0] === p.name;
     const ok = await confirmDialog({
       title: `Release ${p.name}'s spot?`,
-      message: `We'll email ${who} that ${firstName(p.name)} isn't on this shift anymore`,
+      message: !to.length
+        ? `No email on file for ${first}, so no one will be emailed. Tell them yourself`
+        : onlyThem
+          ? `We'll email ${first} that they aren't on this shift anymore`
+          : `We'll email ${names(to, p.name)} that ${first} isn't on this shift anymore`,
       confirmLabel: "Release spot",
-      cancelLabel: `Keep ${firstName(p.name)}`,
+      cancelLabel: `Keep ${first}`,
+      danger: true,
     });
     if (!ok) return;
     setBusy((b) => ({ ...b, [p.assignmentId]: true }));
-    const r = await releaseMinorSpot(eventId, p.assignmentId, newRequestId()).catch(() => ({ ok: false as const, error: "Couldn't save. Check your connection" }));
+    const request = (requests.current[p.assignmentId] ??= newRequestId());
+    const r = await releaseMinorSpot(eventId, p.assignmentId, request).catch(() => ({ ok: false as const, error: "Couldn't save. Check your connection" }));
     setBusy((b) => ({ ...b, [p.assignmentId]: false }));
     if (!r.ok) {
       setProblem(r.error);
       setSaid(r.error);
       return;
     }
-    const words = `Spot released · ${r.toName ?? who} was emailed`;
+    delete requests.current[p.assignmentId];
+    // What was actually queued, from the function's answer.
+    const words = r.emailed.length
+      ? `Spot released · ${names(r.emailed, p.name)} ${r.emailed.length > 1 ? "were" : "was"} emailed`
+      : `Spot released · No email on file for ${first}, so no one was emailed`;
     setDone(words);
     setSaid(words);
+    setProblem(null);
     await load();
   };
 
@@ -129,15 +152,17 @@ export function WhosSignedUp({ eventId, jobId, jobName, first }: { eventId: stri
     const adults = s.list.filter((p) => !p.minor && isHere(p)).length;
     const started = now >= Date.parse(s.startsAt);
     if (!started) return <p className="text-sm text-muted">Starts later · {plural(s.adultsNeeded, "adult")} needed</p>;
-    if (adults >= s.adultsNeeded)
+    if (adults >= s.adultsNeeded) {
+      const shownAdults = Math.min(adults, s.adultsNeeded);
       return (
         <p className="text-sm text-muted">
           <span aria-hidden className="text-success">
             ✓{" "}
           </span>
-          {s.adultsNeeded === 1 ? "Its adult is here" : "Its adults are here"}
+          {`${shownAdults} of ${s.adultsNeeded} ${s.adultsNeeded === 1 ? "adult" : "adults"} here`}
         </p>
       );
+    }
     return (
       <p className="text-sm font-medium text-warning">
         <span aria-hidden>◆ </span>
@@ -197,7 +222,7 @@ export function WhosSignedUp({ eventId, jobId, jobName, first }: { eventId: stri
             type="button"
             onClick={() => void release(p)}
             aria-disabled={busy[p.assignmentId] || undefined}
-            aria-label={`Release ${p.name}'s spot`}
+            aria-label={`Release spot for ${p.name}`}
             className={`${ROWLINK} shrink-0 text-danger!`}
           >
             Release spot
@@ -221,18 +246,19 @@ export function WhosSignedUp({ eventId, jobId, jobName, first }: { eventId: stri
         <p className="mt-1 text-sm text-muted">No one has signed up yet. People who sign up show here</p>
       ) : (
         <>
-          <p className="mt-1 text-sm text-muted">
-            {day ? (
-              <>{`Today · ${clock}. Tap Check in as people arrive`}</>
-            ) : roster.phones ? (
-              <>
-                Hosts and Volunteer Leads see phone numbers any day; Coordinators on event day ({roster.firstDay}). An under-18&apos;s number is their
-                adult&apos;s
-              </>
-            ) : (
-              <>Coordinators see phone numbers on event day ({roster.firstDay})</>
-            )}
-          </p>
+          {day ? (
+            <p className="mt-1 text-sm text-muted">{`Today · ${clock}. Tap Check in as people arrive`}</p>
+          ) : roster.phones ? (
+            // One short line; the whole rule behind the ⓘ, opened in place (L37, built check).
+            <Info name="Who sees phone numbers" line={<span className="text-muted">Who sees phone numbers</span>} className="mt-1">
+              <p>
+                Hosts and Volunteer Leads see phone numbers any day, Coordinators on event day ({roster.firstDay}). For under-18s, you see their
+                adult&apos;s number
+              </p>
+            </Info>
+          ) : (
+            <p className="mt-1 text-sm text-muted">Coordinators see phone numbers on event day ({roster.firstDay})</p>
+          )}
           {problem && (
             <p role="alert" className="mt-2 text-sm font-semibold text-danger">
               <span aria-hidden>▲ </span>

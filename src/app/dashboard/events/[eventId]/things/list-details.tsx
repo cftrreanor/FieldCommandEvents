@@ -6,6 +6,7 @@ import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { FILLED, LINK, OUTLINE } from "@/components/setup-parts";
 import { Textarea } from "@/components/ui";
 import { NEW_DATE } from "@/lib/report-to";
+import { requestFor, savedEmailLine } from "@/lib/change-email";
 import { newRequestId } from "@/lib/request-id";
 import type { SetupList } from "@/lib/volunteer-setup-data";
 import { saveJobOptions, type OptionChanges } from "@/app/dashboard/volunteer-options-actions";
@@ -32,7 +33,7 @@ export function ListDetails({
   list: SetupList;
   /** Published: a change can email the people bringing. */
   live: boolean;
-  /** How many people are bringing from this list, and how many of them are under 18. */
+  /** The addresses a "what changed" email reaches (job_email_reach, the send's own count), and under-18s bringing. */
   people: number;
   minors: number;
   /** The drawer open with a change: the page's bar says "List details not saved", and Next saves them. */
@@ -49,7 +50,10 @@ export function ListDetails({
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const busy = useRef(false);
-  const request = useRef<string | null>(null);
+  // One request id per exact save (E2): a retry of the same change emails once; another change gets its own.
+  const request = useRef<{ key: string; id: string } | null>(null);
+  // After a save that offered the email: what was actually queued (built check, Content 1).
+  const [result, setResult] = useState<string | null>(null);
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const placeRef = useRef<HTMLTextAreaElement>(null);
 
@@ -61,6 +65,7 @@ export function ListDetails({
   const told = live && people > 0 && (changes.instructions !== undefined || changes.location !== undefined);
 
   const reset = () => {
+    setResult(null);
     setNote(list.instructions ?? "");
     setPlace(list.location ?? "");
     setAdultsOnly(Boolean(list.adultsOnly));
@@ -98,8 +103,11 @@ export function ListDetails({
     }
     busy.current = true;
     setSaving(true);
-    request.current ??= newRequestId();
-    const r = await saveJobOptions(eventId, list.id, changes, told && notify, request.current).catch(() => ({
+    const asked = told && notify;
+    const key = JSON.stringify([changes, asked]);
+    const retried = request.current?.key === key;
+    request.current = requestFor(request.current, key, newRequestId);
+    const r = await saveJobOptions(eventId, list.id, changes, asked, request.current.id).catch(() => ({
       ok: false as const,
       error: "Couldn't save. Check your connection",
       field: undefined,
@@ -113,6 +121,7 @@ export function ListDetails({
     setOpen(false);
     setAsking(false);
     request.current = null;
+    setResult(savedEmailLine({ offered: told, asked, emailed: r.emailed, retried: retried && !r.changed.length }));
     router.refresh();
     return true;
   };
@@ -132,11 +141,14 @@ export function ListDetails({
   }, [list.id]);
 
   const act = (has: boolean) => (has ? "Change" : "Add");
+  // Two lines, then "…": the padding sits on the wrapper, so no half of a third line shows (built check).
   const row = (label: string, value: string | null, action: string, aria: string, clamp = false) => (
     <div className="flex items-start justify-between gap-x-3 text-sm">
-      <p className={`min-w-0 py-3 text-muted [overflow-wrap:anywhere] ${clamp ? "line-clamp-2" : ""}`}>
-        {label}: {value || "not added yet"}
-      </p>
+      <div className="min-w-0 py-3">
+        <p className={`text-muted [overflow-wrap:anywhere] ${clamp ? "line-clamp-2" : ""}`}>
+          {label}: {value || "not added yet"}
+        </p>
+      </div>
       <button type="button" onClick={() => setOpen(true)} aria-label={aria} className={`${LINK} inline-flex min-h-11 shrink-0 items-center`}>
         {action}
       </button>
@@ -146,6 +158,16 @@ export function ListDetails({
   const newDate = (list.instructions ?? "").includes(NEW_DATE) || (list.location ?? "").includes(NEW_DATE);
   return (
     <div className="mt-1">
+      <p role="status" className={result ? "mb-1 rounded-md bg-brand-soft px-3 py-2 text-sm" : "sr-only"}>
+        {result && (
+          <>
+            <span aria-hidden className="text-success">
+              ✓{" "}
+            </span>
+            {result}
+          </>
+        )}
+      </p>
       {row("Instructions", list.instructions, act(Boolean(list.instructions)), `${act(Boolean(list.instructions))} instructions for ${name}`, true)}
       {newDate && (
         <p data-new-date={`instructions-${list.id}`} className="-mt-2 mb-1 flex gap-1.5 text-sm font-medium text-warning">

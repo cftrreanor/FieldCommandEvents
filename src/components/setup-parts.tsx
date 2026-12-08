@@ -274,7 +274,8 @@ export function DoneNote({
 export type BarStatus =
   | { kind: "idle" }
   | { kind: "saving" }
-  | { kind: "saved" }
+  /** `line`: what else happened ("Saved · Emailing 6 volunteers about the change"), said in place of "Saved". */
+  | { kind: "saved"; line?: string }
   | { kind: "draft-saved" }
   | { kind: "todo"; line: string }
   | { kind: "unadded"; line: string; next: string }
@@ -328,7 +329,7 @@ export function SetupBar({
         <span aria-hidden className="text-success">
           ✓{" "}
         </span>
-        Saved
+        {status.line ?? "Saved"}
       </span>
     ) : status.kind === "draft-saved" ? (
       two(

@@ -6,7 +6,7 @@ import { friendlyDbError } from "@/lib/action-state";
 import { requireUser } from "@/lib/auth";
 import { sendSignupChangeEmails } from "@/lib/signup-change-emails";
 import { createClient } from "@/lib/supabase/server";
-import { formatPhone } from "@/lib/phone";
+import { rosterPhone } from "@/lib/roster-phone";
 import { formatDate, formatTimeRange, utcToZonedDate } from "@/lib/time";
 
 // A volunteer job's More options, a list's details, What they do, and Release spot (More options spec 2026-12-08,
@@ -62,29 +62,33 @@ export async function saveJobOption(eventId: string, jobId: string, field: Optio
   return saveJobOptions(eventId, jobId, { [field]: value } as OptionChanges, notify, request);
 }
 
-/** Release spot for an under-18 who signed up before an age rule: always emails whoever they're reached at (N8, C2). */
+/**
+ * Release spot for an under-18 who signed up before an age rule (N8, C2). The database emails exactly the people the
+ * roster named in the confirm (release_recipients) and says who was queued: `emailed` holds their names (empty when
+ * nobody has an address), read from the function's answer, never assumed (L11, E3).
+ */
 export async function releaseMinorSpot(
   eventId: string,
   assignmentId: string,
   request: string,
-): Promise<{ ok: true; emailed: boolean; toName: string | null } | { ok: false; error: string }> {
+): Promise<{ ok: true; emailed: string[]; who: string | null } | { ok: false; error: string }> {
   await requireUser();
   if (!UUID.test(assignmentId) || !UUID.test(request)) return { ok: false, error: "Something went wrong. Reload the page and try again" };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("release_minor_spot", { p_assignment: assignmentId, p_request: request });
   if (error) {
-    if (error.code === "P0001") return { ok: false, error: error.message };
+    if (error.code === "P0001") return { ok: false, error: error.message.replace(/\.$/, "") };
     if (error.code === "42501") return { ok: false, error: "Only the event's hosts and Volunteer Leads can release a spot" };
     console.error("Releasing a spot failed", error);
     return { ok: false, error: friendlyDbError(error) };
   }
-  const r = data as { batch: string | null; emailed: number; to_name?: string | null; already?: boolean };
+  const r = data as { batch: string | null; emailed: number; to_names?: string[] | null; who?: string | null };
   if (r.batch) {
     const batch = r.batch;
     after(() => sendSignupChangeEmails(batch).catch((e) => console.error("Sending the released-spot email failed", e)));
   }
   revalidatePath(`/dashboard/events/${eventId}`, "layout");
-  return { ok: true, emailed: (r.emailed ?? 0) > 0 || Boolean(r.already), toName: r.to_name ?? null };
+  return { ok: true, emailed: (r.to_names ?? []).filter((n) => typeof n === "string"), who: r.who ?? null };
 }
 
 export type RosterPerson = {
@@ -101,6 +105,8 @@ export type RosterPerson = {
   checkedIn: boolean;
   /** Signed up before an age rule that would now turn them away: Release spot (S3, N8). */
   beforeRule: "adults_only" | "adults_needed" | null;
+  /** Who Release spot would email, from the database's rule (an empty name: an address with no one in particular). */
+  releaseTo: string[] | null;
 };
 export type RosterShift = { id: string; time: string; startsAt: string; endsAt: string; people: number; adultsNeeded: number; list: RosterPerson[] };
 export type JobRoster = {
@@ -150,6 +156,7 @@ export async function loadJobRoster(eventId: string, jobId: string): Promise<{ o
     adult_name: string | null;
     adult_phone: string | null;
     imported: boolean | null;
+    release_to?: string[] | null;
   };
   const all = (rows ?? []) as Row[];
   const min = st.adults_only ? 0 : (st.min_adults ?? 0);
@@ -167,13 +174,15 @@ export async function loadJobRoster(eventId: string, jobId: string): Promise<{ o
       adultsNeeded: st.adults_only || s.adults_only ? 0 : min,
       list: people.map((r) => {
         const adult = r.minor ? (r.adult_name ?? r.signed_up_by) : null;
+        // The roster's phone rule, through the one helper every reader uses (E14).
+        const ph = rosterPhone(r);
         return {
           assignmentId: r.assignment_id,
           name: r.volunteer_name,
           minor: r.minor,
-          callName: r.minor ? adult : null,
-          phone: formatPhone(r.minor ? r.adult_phone : r.phone) || null,
-          tel: (r.minor ? r.adult_phone : r.phone) ?? null,
+          callName: r.minor ? ph.adult : null,
+          phone: ph.display,
+          tel: ph.tel,
           adultLine: !r.minor
             ? null
             : adult
@@ -183,6 +192,7 @@ export async function loadJobRoster(eventId: string, jobId: string): Promise<{ o
                 : "Signed up on their own · no adult's number",
           checkedIn: Boolean(r.checked_in_at),
           beforeRule: r.minor && (st.adults_only || s.adults_only) ? "adults_only" : r.minor && over ? "adults_needed" : null,
+          releaseTo: r.release_to ?? null,
         };
       }),
     };

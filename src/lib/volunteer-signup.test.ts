@@ -4,7 +4,7 @@
 // ("the page's rule and the database's agree").
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { signupBadge, signupClock, signupOpensLaterOn, signupState, signupWhen, type SignupWindow } from "./volunteer-signup.ts";
+import { jobsBadge, signupBadge, signupClock, signupOpensLaterOn, signupState, signupWhen, type SignupWindow } from "./volunteer-signup.ts";
 
 const ev = (over: Partial<SignupWindow>): SignupWindow => ({
   status: "published",
@@ -94,4 +94,15 @@ test("midnight is the start of the day, not a time", () => {
 test("the badge says the time too", () => {
   const e = ev({ volunteer_signup_opens_on: "2099-04-19", volunteer_signup_opens_at: "19:00" });
   assert.match(signupBadge(e).text, /Apr 19 at 7:00 PM/);
+});
+
+test("Jobs and shifts says Event day on the event's days, in the event's own time zone", () => {
+  const e = { status: "published", timezone: "America/Chicago", volunteer_signup_open: true, starts_on: "2027-10-17", ends_on: "2027-10-17" };
+  // 11:30 PM Central on Oct 16 is already Oct 17 in UTC: still the day before, so not Event day yet.
+  assert.equal(jobsBadge(e, new Date("2027-10-17T04:30:00Z"))?.text, "Sign-up open");
+  assert.deepEqual(jobsBadge(e, new Date("2027-10-17T15:40:00Z")), { tone: "live", text: "Event day", line: "Today" });
+  // 11:30 PM Central on Oct 17 (Oct 18 in UTC): still Event day.
+  assert.equal(jobsBadge(e, new Date("2027-10-18T04:30:00Z"))?.text, "Event day");
+  assert.equal(jobsBadge(e, new Date("2027-10-18T06:00:00Z"))?.text, "Sign-up open");
+  assert.equal(jobsBadge({ ...e, status: "draft" }, new Date("2027-10-17T15:40:00Z")), null);
 });
