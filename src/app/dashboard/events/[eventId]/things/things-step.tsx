@@ -13,6 +13,7 @@ import { Input, Textarea } from "@/components/ui";
 import { IDEAS_KEY, THING_IDEAS, pastChoices, plural } from "@/lib/volunteer-setup";
 import { addThing, addThingList, removeThing, renameThing, renameThingList, saveThingNote, setThingNeeded } from "@/app/dashboard/volunteer-steps-actions";
 import type { SetupList } from "@/lib/volunteer-setup-data";
+import { ListDetails, type DetailsEdit } from "./list-details";
 
 // A volunteer event's Items to bring (never Optional: it's a step because the organizer checked Items to bring, spec
 // 2026-12-07; spec R2.2b screens 15, 37, 56–58). The Add box comes first,
@@ -25,7 +26,7 @@ import type { SetupList } from "@/lib/volunteer-setup-data";
 
 type Problem = { message: string; retry?: () => void } | null;
 /** An open note, list name, or new list: what it is, and how to save it (true when saved, or nothing changed). */
-type OpenEdit = { what: "note" | "list name" | "list"; save: () => Promise<boolean> };
+type OpenEdit = { what: "note" | "list name" | "list" | "details"; save: () => Promise<boolean> };
 type Track = (key: string, edit: OpenEdit | null) => void;
 /** The first list's name before it's renamed; a list with this name isn't shown as a second heading. */
 const DEFAULT_LIST = /^(items|things) to bring$/i;
@@ -37,9 +38,12 @@ export function ThingsStep({
   next,
   event,
   added,
+  bringing = {},
 }: {
   eventId: string;
   lists: SetupList[];
+  /** Per list: how many people are bringing, and how many of them are under 18 (the email offer and the age note). */
+  bringing?: Record<string, { people: number; minors: number }>;
   /** The account's past items, most recent first. */
   past: string[];
   next: { href: string; label: string } | null;
@@ -79,7 +83,9 @@ export function ThingsStep({
         ? "Note not saved"
         : openEdits[0] === "list"
           ? "New list not added"
-          : "List name not saved"
+          : openEdits[0] === "details"
+            ? "List details not saved"
+            : "List name not saved"
     : null;
   const pendingLine = [itemsLine, editsLine].filter(Boolean).join(" · ");
   useLeaveGuard("Your items to bring");
@@ -201,6 +207,7 @@ export function ThingsStep({
             track={track}
             titled={titled}
             live={Boolean(event)}
+            bringing={bringing[list.id]}
             keepWords={next ? `Next: ${next.label}` : "Back to event"}
           />
         ))}
@@ -293,9 +300,11 @@ function ThingList({
   titled,
   live,
   keepWords,
+  bringing,
 }: {
   eventId: string;
   list: SetupList;
+  bringing?: { people: number; minors: number };
   typed: string;
   onType: (t: string) => void;
   past: string[];
@@ -390,8 +399,9 @@ function ThingList({
     </button>
   );
   const boxId = `new-thing-${list.id || "first"}`;
+  const onDetails = useCallback((edit: DetailsEdit) => track(`details-${list.id}`, edit ? { what: "details", save: edit.save } : null), [track, list.id]);
   return (
-    <section aria-labelledby={`${boxId}-title`} className="rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6">
+    <section id={list.id ? `list-${list.id}` : undefined} aria-labelledby={`${boxId}-title`} className="scroll-mt-4 rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6">
       <div className="flex items-baseline justify-between gap-3">
         {renaming === null ? (
           <h2 id={`${boxId}-title`} className="min-w-0 text-xl font-semibold [overflow-wrap:anywhere]">
@@ -434,6 +444,7 @@ function ThingList({
           </button>
         )}
       </div>
+      {list.id && <ListDetails eventId={eventId} list={list} live={live} people={bringing?.people ?? 0} minors={bringing?.minors ?? 0} onEdit={onDetails} />}
       <form
         className="mt-2 grid gap-2"
         onSubmit={(e) => {
