@@ -146,15 +146,15 @@ docs/design-reviews/2026-12-08-volunteer-fixes-built/.
 
 | # | Choice | Why | Owner |
 |---|--------|-----|-------|
-| VB1 | "Edit" sits just right of the name, top-aligned, 8 px from "Edit note" below it; a long name wraps beside it | One place on every row (C7), and the name never pushes Edit off a phone | To confirm |
-| VB2 | On a published event, the bar's second line reads "Going back asks first" while a name is open | The spec's "Next saves it" isn't true there: leaving asks "Save the new name?" | To confirm |
-| VB3 | The bar says "Item name not saved" (or "Job name not saved"), not "1 change not saved" | Says which box, matching the mock-ups | To confirm |
-| VB4 | A job can't be renamed to another job's name in the same event; an item list's name doesn't count | Item lists live in the same table as jobs but are a different thing to people | To confirm |
-| VB5 | Job names can be up to 120 characters when added but 80 when renamed | 80 is the box's limit in the spec; older names stay as they are until edited | To confirm |
-| VB6 | The "What they do" drawer now holds the duties only, titled "What Ticket table volunteers do" | The name has its own Edit now, so two places to rename would be one too many | To confirm |
-| VB7 | The parent's copy button on the volunteer sign-up page says "Link copied", then "Send it to your parent or guardian." shows under it | The next step appears once it applies | To confirm |
-| VB8 | The phone's Back button on Items to bring (a real page change) can't be held to ask first; closing the tab still asks | Browsers don't allow holding it there; on a job page it's held | To confirm |
-| VB9 | Opening a drawer (a note, duties) while a name is open isn't treated as leaving | The name box stays open behind it and nothing is lost | To confirm |
-| VB10 | The older all-items editor and the older station editor rename through the same database rule for volunteer events | One rule for renaming, whichever page it's done from | To confirm |
-| VB11 | The keyboard mock-up page (git-ignored) was moved out of the project, not deleted, because it broke lint | The brief allowed removing it; moving keeps a copy | To confirm |
-
+| VB1 | "Edit" sits just right of the name, top-aligned, 8 px from "Edit note" below it; a long name wraps beside it | One place on every row (C7), and the name never pushes Edit off a phone | Changed (owner, 2026-12-08): when the name and Edit don't fit on one line, Edit drops under the name, as drawn |
+| VB2 | On a published event, the bar's second line reads "Going back asks first" while a name is open | The spec's "Next saves it" isn't true there: leaving asks "Save the new name?" | Yes (owner, 2026-12-08) |
+| VB3 | The bar says "Item name not saved" (or "Job name not saved"), not "1 change not saved" | Says which box, matching the mock-ups | Yes (owner, 2026-12-08) |
+| VB4 | A job can't be renamed to another job's name in the same event; an item list's name doesn't count | Item lists live in the same table as jobs but are a different thing to people | Yes (owner, 2026-12-08) |
+| VB5 | Job names can be up to 120 characters when added but 80 when renamed | 80 is the box's limit in the spec; older names stay as they are until edited | Changed (owner, 2026-12-08): renaming allows 120 characters, the same as adding |
+| VB6 | The "What they do" drawer now holds the duties only, titled "What Ticket table volunteers do" | The name has its own Edit now, so two places to rename would be one too many | Yes (owner, 2026-12-08) |
+| VB7 | The parent's copy button on the volunteer sign-up page says "Link copied", then "Send it to your parent or guardian." shows under it | The next step appears once it applies | Yes (owner, 2026-12-08) |
+| VB8 | The phone's Back button on Items to bring (a real page change) can't be held to ask first; closing the tab still asks | Browsers don't allow holding it there; on a job page it's held | Changed (owner, 2026-12-08): the phone's Back on Items to bring saves or asks, the same as the job page |
+| VB9 | Opening a drawer (a note, duties) while a name is open isn't treated as leaving | The name box stays open behind it and nothing is lost | Yes (owner, 2026-12-08) |
+| VB10 | The older all-items editor and the older station editor rename through the same database rule for volunteer events | One rule for renaming, whichever page it's done from | Yes (owner, 2026-12-08) |
+| VB11 | The keyboard mock-up page (git-ignored) was moved out of the project, not deleted, because it broke lint | The brief allowed removing it; moving keeps a copy | Yes (owner, 2026-12-08) |
+| VF7 | Fix the built-page check findings B1–B16 (docs/design-reviews/2026-12-08-volunteer-fixes-built.md), then a quick look | Fix all | Fix all |
