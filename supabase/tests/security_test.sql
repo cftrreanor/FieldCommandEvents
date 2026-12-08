@@ -12718,6 +12718,9 @@ drop function if exists public.volunteer_part_signups(uuid, text);
 \ir ../migrations/20270221000000_volunteer_needs_fixes.sql
 \ir ../migrations/20270223000000_volunteer_needs_recheck_fixes.sql
 \ir ../migrations/20270223000000_volunteer_needs_recheck_fixes.sql
+-- (And More options redefines the needs' sign-up: adults-only lists. Run twice: safe to run again.)
+\ir ../migrations/20270226000000_volunteer_more_options.sql
+\ir ../migrations/20270226000000_volunteer_more_options.sql
 do $$
 declare sm jsonb := (select summary from public.event_copies where event_id = current_setting('dup.cp')::uuid);
 begin
@@ -17405,10 +17408,11 @@ do $$ declare n int; begin
   assert n = 0, 'needs: and can''t change it';
 end $$;
 set request.jwt.claims = '{"sub":"af000000-0000-0000-0000-000000000001","email":"vshost@example.com"}';
-do $$ declare n int; begin
-  update public.stations set instructions = 'Bring a whistle' where id = 'af000000-0000-0000-0000-00000000ae11';
-  get diagnostics n = row_count;
-  assert n = 1, 'needs: a host can still update a hidden job';
+do $$ begin
+  -- Through its guarded save since More options (20270226000000): a plain update of the instructions is refused.
+  perform public.save_job_option('af000000-0000-0000-0000-00000000ae01', 'af000000-0000-0000-0000-00000000ae11', 'instructions', to_jsonb('Bring a whistle'::text));
+  assert (select instructions = 'Bring a whistle' from public.stations where id = 'af000000-0000-0000-0000-00000000ae11'),
+         'needs: a host can still update a hidden job';
 end $$;
 reset role;
 set role service_role;
@@ -17945,5 +17949,498 @@ delete from public.events where organization_id in ('af000000-0000-0000-0000-000
 delete from public.organization_members where organization_id in ('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-0000000000a2');
 delete from public.organizations where id in ('af000000-0000-0000-0000-0000000000a1', 'af000000-0000-0000-0000-0000000000a2');
 delete from auth.users where id::text like 'af000000-0000-0000-0000-00000000000_';
+
+-- ---------------------------------------------------------------------------
+-- A volunteer job's More options (20270226000000_volunteer_more_options.sql, build notes B3, B6, B18–B25)
+-- ---------------------------------------------------------------------------
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('ad0e0000-0000-0000-0000-000000000001', 'mohost@example.com',   '{"full_name":"Mo Host"}'),
+  ('ad0e0000-0000-0000-0000-000000000002', 'mocohost@example.com', '{"full_name":"Mo Cohost"}'),
+  ('ad0e0000-0000-0000-0000-000000000003', 'mocoord@example.com',  '{"full_name":"Mo Coord"}'),
+  ('ad0e0000-0000-0000-0000-000000000004', 'moother@example.com',  '{"full_name":"Mo Other"}'),
+  ('ad0e0000-0000-0000-0000-000000000005', 'molead@example.com',   '{"full_name":"Mo Lead"}');
+set session_replication_role = replica;
+insert into public.organizations (id, name, slug, subscription_status, free_until) values
+  ('ad0e0000-0000-0000-0000-0000000000a1', 'Maple Boosters', 'mo-boosters', 'comped', current_date + 200),
+  ('ad0e0000-0000-0000-0000-0000000000a2', 'Other Boosters', 'mo-others', 'comped', current_date + 200);
+insert into public.organization_members (organization_id, user_id, role) values
+  ('ad0e0000-0000-0000-0000-0000000000a1', 'ad0e0000-0000-0000-0000-000000000001', 'owner'),
+  ('ad0e0000-0000-0000-0000-0000000000a2', 'ad0e0000-0000-0000-0000-000000000004', 'owner');
+-- e1: a published volunteer event 20 days out (its own time zone's date, never current_date). e2: a draft on the same
+-- account. e3: a published band contest (other kinds keep their editor's direct update, E4).
+insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on, window_start, window_end,
+                           venue_address, volunteer_signup_open, uses_shifts, uses_items) values
+  ('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000a1', 'Maple Street Fall Festival', 'mo-fall-fest', 'published', 'volunteer',
+   'America/Chicago', (now() at time zone 'America/Chicago')::date + 20, (now() at time zone 'America/Chicago')::date + 20,
+   now() + interval '20 days', now() + interval '20 days 6 hours', '100 Maple St', true, true, true),
+  ('ad0e0000-0000-0000-0000-0000000000e2', 'ad0e0000-0000-0000-0000-0000000000a1', 'Spring Fair Draft', 'mo-spring-draft', 'draft', 'volunteer',
+   'America/Chicago', (now() at time zone 'America/Chicago')::date + 60, (now() at time zone 'America/Chicago')::date + 60,
+   now() + interval '60 days', now() + interval '60 days 4 hours', '100 Maple St', false, true, true),
+  ('ad0e0000-0000-0000-0000-0000000000e3', 'ad0e0000-0000-0000-0000-0000000000a1', 'Marching Contest', 'mo-band', 'published', 'band_contest',
+   'America/Chicago', (now() at time zone 'America/Chicago')::date + 30, (now() at time zone 'America/Chicago')::date + 30,
+   now() + interval '30 days', now() + interval '30 days 8 hours', '1 Stadium Rd', true, true, true);
+insert into public.event_staff (event_id, user_id, role) values
+  ('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-000000000002', 'co_host'),
+  ('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-000000000005', 'volunteer_director'),
+  ('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-000000000003', 'section_lead');
+insert into public.stations (id, event_id, name, location, instructions, signup_kind, adults_only, min_adults) values
+  ('ad0e0000-0000-0000-0000-0000000000b1', 'ad0e0000-0000-0000-0000-0000000000e1', 'Face painting', 'Old tent', 'Paint faces', 'shifts', false, null),
+  ('ad0e0000-0000-0000-0000-0000000000b2', 'ad0e0000-0000-0000-0000-0000000000e1', 'Bake sale', null, null, 'items', false, null),
+  ('ad0e0000-0000-0000-0000-0000000000b3', 'ad0e0000-0000-0000-0000-0000000000e1', 'Parking', 'By the gym', null, 'shifts', false, null),
+  ('ad0e0000-0000-0000-0000-0000000000b4', 'ad0e0000-0000-0000-0000-0000000000e2', 'Swap table', null, null, 'shifts', false, null),
+  ('ad0e0000-0000-0000-0000-0000000000b5', 'ad0e0000-0000-0000-0000-0000000000e3', 'Gate', 'North gate', 'Check bands in', 'shifts', false, null);
+insert into public.station_leads (station_id, user_id, event_id) values
+  ('ad0e0000-0000-0000-0000-0000000000b1', 'ad0e0000-0000-0000-0000-000000000003', 'ad0e0000-0000-0000-0000-0000000000e1');
+insert into public.shifts (id, station_id, event_id, title, starts_at, ends_at, max_capacity, registered_count) values
+  ('ad0e0000-0000-0000-0000-0000000005f1', 'ad0e0000-0000-0000-0000-0000000000b1', 'ad0e0000-0000-0000-0000-0000000000e1', 'Face painting',
+   now() + interval '20 days', now() + interval '20 days 2 hours', 4, 2),
+  ('ad0e0000-0000-0000-0000-0000000005f2', 'ad0e0000-0000-0000-0000-0000000000b1', 'ad0e0000-0000-0000-0000-0000000000e1', 'Face painting',
+   now() + interval '20 days 3 hours', now() + interval '20 days 5 hours', 3, 1),
+  ('ad0e0000-0000-0000-0000-0000000005f3', 'ad0e0000-0000-0000-0000-0000000000b3', 'ad0e0000-0000-0000-0000-0000000000e1', 'Parking',
+   now() + interval '20 days', now() + interval '20 days 2 hours', 4, 1),
+  ('ad0e0000-0000-0000-0000-0000000005f4', 'ad0e0000-0000-0000-0000-0000000000b5', 'ad0e0000-0000-0000-0000-0000000000e3', 'Gate',
+   now() + interval '30 days', now() + interval '30 days 2 hours', 4, 0);
+insert into public.station_items (id, station_id, event_id, name, needed, claimed_count) values
+  ('ad0e0000-0000-0000-0000-0000000001c1', 'ad0e0000-0000-0000-0000-0000000000b2', 'ad0e0000-0000-0000-0000-0000000000e1', 'Cookies (2 dozen)', 4, 1);
+-- Grace Lin (an adult) signed up herself and Ava L. (under 18, on her form, reached through Grace); Maya C. (16) signed
+-- up on her own, with her own number; Pat Park (an adult) brings cookies.
+insert into public.volunteers (id, event_id, full_name, email, phone, minor, contact_id, added_on_form) values
+  ('ad0e0000-0000-0000-0000-0000000007a1', 'ad0e0000-0000-0000-0000-0000000000e1', 'Grace Lin', 'grace.lin@example.com', '+15552010457', false, null, false),
+  ('ad0e0000-0000-0000-0000-0000000007a2', 'ad0e0000-0000-0000-0000-0000000000e1', 'Ava L.', null, '+15552010457', true, 'ad0e0000-0000-0000-0000-0000000007a1', true),
+  ('ad0e0000-0000-0000-0000-0000000007a3', 'ad0e0000-0000-0000-0000-0000000000e1', 'Maya C.', 'maya.c@example.com', '+15552019999', true, null, false),
+  ('ad0e0000-0000-0000-0000-0000000007a4', 'ad0e0000-0000-0000-0000-0000000000e1', 'Pat Park', 'pat.park@example.com', '+15552017720', false, null, false);
+insert into public.volunteer_assignments (id, shift_id, volunteer_id) values
+  ('ad0e0000-0000-0000-0000-000000000ab1', 'ad0e0000-0000-0000-0000-0000000005f1', 'ad0e0000-0000-0000-0000-0000000007a1'),
+  ('ad0e0000-0000-0000-0000-000000000ab2', 'ad0e0000-0000-0000-0000-0000000005f1', 'ad0e0000-0000-0000-0000-0000000007a2'),
+  ('ad0e0000-0000-0000-0000-000000000ab3', 'ad0e0000-0000-0000-0000-0000000005f2', 'ad0e0000-0000-0000-0000-0000000007a3'),
+  ('ad0e0000-0000-0000-0000-000000000ab4', 'ad0e0000-0000-0000-0000-0000000005f3', 'ad0e0000-0000-0000-0000-0000000007a1');
+insert into public.item_signups (item_id, event_id, volunteer_id) values
+  ('ad0e0000-0000-0000-0000-0000000001c1', 'ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000007a4');
+set session_replication_role = origin;
+
+-- Grants (E1): who can run the new functions, and who reads the new columns.
+do $$ begin
+  assert not has_function_privilege('anon', 'public.save_job_options(uuid, uuid, jsonb, boolean, uuid)', 'execute')
+     and not has_function_privilege('anon', 'public.save_job_option(uuid, uuid, text, jsonb, boolean, uuid)', 'execute')
+     and not has_function_privilege('anon', 'public.release_minor_spot(uuid, uuid)', 'execute')
+     and not has_function_privilege('anon', 'public.job_age_counts(uuid)', 'execute')
+     and not has_function_privilege('anon', 'public.import_age_problem(uuid, boolean)', 'execute')
+     and has_function_privilege('authenticated', 'public.save_job_option(uuid, uuid, text, jsonb, boolean, uuid)', 'execute')
+     and has_function_privilege('authenticated', 'public.release_minor_spot(uuid, uuid)', 'execute'),
+         'more options: anon runs none of the new functions; signed-in people can (the function checks who)';
+  assert has_column_privilege('anon', 'public.stations', 'location_checked_at', 'select')
+     and not has_column_privilege('authenticated', 'public.stations', 'location_checked_at', 'update')
+     and not has_column_privilege('authenticated', 'public.volunteers', 'guardian_phone', 'select')
+     and not has_column_privilege('authenticated', 'public.volunteers', 'guardian_name', 'select')
+     and not has_column_privilege('anon', 'public.volunteers', 'guardian_phone', 'select'),
+         'more options: anyone reads whether a place is checked; nobody signed in reads a guardian''s phone directly';
+end $$;
+
+-- S1, E12: each field saves alone; the other three are unchanged.
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000001","email":"mohost@example.com"}';
+do $$ declare r jsonb; begin
+  r := public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'location', to_jsonb('Craft tent, next to the playground'::text));
+  assert (select location = 'Craft tent, next to the playground' and location_checked_at is not null
+                 and instructions = 'Paint faces' and not adults_only and min_adults is null
+            from public.stations where id = 'ad0e0000-0000-0000-0000-0000000000b1'),
+         'more options: saving the place keeps the instructions and the age rules';
+  assert r -> 'changed' = '["location"]'::jsonb and (r ->> 'emailed')::int = 0, 'more options: the place save says what changed and emails nobody unasked';
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'instructions', to_jsonb('Paint faces and wash brushes'::text));
+  assert (select location = 'Craft tent, next to the playground' and instructions = 'Paint faces and wash brushes' and not adults_only and min_adults is null
+            from public.stations where id = 'ad0e0000-0000-0000-0000-0000000000b1'),
+         'more options: saving what they do keeps the place and the age rules';
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'min_adults', '1'::jsonb);
+  assert (select location = 'Craft tent, next to the playground' and instructions = 'Paint faces and wash brushes' and not adults_only and min_adults = 1
+            from public.stations where id = 'ad0e0000-0000-0000-0000-0000000000b1'),
+         'more options: saving adults needed keeps the place, the instructions, and Adults only';
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'adults_only', 'true'::jsonb);
+  assert (select location = 'Craft tent, next to the playground' and instructions = 'Paint faces and wash brushes' and adults_only and min_adults = 1
+            from public.stations where id = 'ad0e0000-0000-0000-0000-0000000000b1'),
+         'more options: checking Adults only keeps the place, the instructions, and adults needed (its number stays)';
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'adults_only', 'false'::jsonb);
+  -- 0 or blank is no rule.
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'min_adults', '0'::jsonb);
+  assert (select min_adults is null from public.stations where id = 'ad0e0000-0000-0000-0000-0000000000b1'), 'more options: adults needed 0 is no rule';
+end $$;
+
+-- Two saves of different fields answered out of order: whichever lands last, both fields are kept (each writes its
+-- own column), so an older reply can't undo the other field.
+do $$ begin
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'adults_only', 'true'::jsonb);
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'location', to_jsonb('Craft tent'::text));
+  assert (select adults_only and location = 'Craft tent' from public.stations where id = 'ad0e0000-0000-0000-0000-0000000000b1'),
+         'more options: a later place save doesn''t undo an earlier Adults only save';
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'adults_only', 'false'::jsonb);
+end $$;
+
+-- What the screen refuses, the database refuses (L4): 201 characters, adults needed past the biggest shift or 50,
+-- 2,001 characters of instructions, another event's job, and adults needed on an items list.
+do $$ declare msg text; begin
+  begin
+    perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'location', to_jsonb(repeat('x', 201)));
+    raise exception 'FAIL: a 201-character place was saved';
+  exception when sqlstate 'P0001' then msg := sqlerrm;
+  end;
+  assert msg = '201 characters. Keep it to 200 or fewer', 'more options: 201 characters refused in the screen''s words (got: ' || msg || ')';
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b3', 'location', to_jsonb(repeat('y', 200)));
+  begin
+    perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'min_adults', '5'::jsonb);
+    raise exception 'FAIL: adults needed past the biggest shift was saved';
+  exception when sqlstate 'P0001' then msg := sqlerrm;
+  end;
+  assert msg = 'Face painting''s biggest shift has 4 spots. Use 4 or fewer', 'more options: adults needed past the biggest shift refused (got: ' || msg || ')';
+  begin
+    perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'min_adults', '51'::jsonb);
+    raise exception 'FAIL: adults needed 51 was saved';
+  exception when sqlstate 'P0001' then null;
+  end;
+  begin
+    perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'instructions', to_jsonb(repeat('z', 2001)));
+    raise exception 'FAIL: 2,001 characters of instructions were saved';
+  exception when sqlstate 'P0001' then msg := sqlerrm;
+  end;
+  assert msg = '2,001 characters. Keep it to 2,000 or fewer', 'more options: 2,001 characters of what they do refused (got: ' || msg || ')';
+  begin
+    perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b4', 'location', to_jsonb('Elsewhere'::text));
+    raise exception 'FAIL: another event''s job was saved through this event';
+  exception when sqlstate 'P0001' then null;
+  end;
+  begin
+    perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b2', 'min_adults', '1'::jsonb);
+    raise exception 'FAIL: adults needed was saved on an items list';
+  exception when sqlstate 'P0001' then null;
+  end;
+  begin
+    perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e3', 'ad0e0000-0000-0000-0000-0000000000b5', 'location', to_jsonb('South gate'::text));
+    raise exception 'FAIL: save_job_option saved a band contest''s job';
+  exception when sqlstate 'P0001' then null;
+  end;
+  assert (select location = 'Craft tent' and instructions = 'Paint faces and wash brushes' and min_adults is null
+            from public.stations where id = 'ad0e0000-0000-0000-0000-0000000000b1'),
+         'more options: the refused saves changed nothing';
+end $$;
+
+-- E8: a plain update of a volunteer job's place, instructions, or age rules is refused (it would skip the checks and
+-- the email); a band contest's editor still updates its own job directly (E4).
+do $$ declare ok boolean; begin
+  ok := false;
+  begin
+    update public.stations set instructions = 'Sneaky' where id = 'ad0e0000-0000-0000-0000-0000000000b1';
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'more options: a host''s plain update of a volunteer job''s instructions is refused';
+  ok := false;
+  begin
+    update public.stations set location = 'Sneaky' where id = 'ad0e0000-0000-0000-0000-0000000000b1';
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'more options: a host''s plain update of a volunteer job''s place is refused';
+  ok := false;
+  begin
+    update public.stations set adults_only = true where id = 'ad0e0000-0000-0000-0000-0000000000b1';
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'more options: a host''s plain update of a volunteer job''s Adults only is refused';
+  update public.stations set location = 'South gate', instructions = 'Wave bands through', adults_only = true where id = 'ad0e0000-0000-0000-0000-0000000000b5';
+  assert (select location = 'South gate' and adults_only from public.stations where id = 'ad0e0000-0000-0000-0000-0000000000b5'),
+         'more options: a band contest''s job still saves with its editor''s update';
+end $$;
+
+-- A co-host saves (B3); a Volunteer Lead too.
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000002","email":"mocohost@example.com"}';
+do $$ begin
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b3', 'location', to_jsonb('Gym lot'::text));
+  assert (select location = 'Gym lot' from public.stations where id = 'ad0e0000-0000-0000-0000-0000000000b3'), 'more options: a co-host saves the place';
+end $$;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000005","email":"molead@example.com"}';
+do $$ begin
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b3', 'location', to_jsonb('Gym lot, east side'::text));
+end $$;
+-- A Coordinator and another account's host can't.
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000003","email":"mocoord@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'location', to_jsonb('Coordinator tent'::text));
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'more options: a Coordinator can''t change the place';
+end $$;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000004","email":"moother@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'adults_only', 'true'::jsonb);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'more options: another account''s host can''t change the age rules';
+end $$;
+reset role;
+set role anon;
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'location', to_jsonb('Anon tent'::text));
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'more options: anon can''t save';
+end $$;
+reset role;
+do $$ begin
+  assert (select location = 'Craft tent' and not adults_only from public.stations where id = 'ad0e0000-0000-0000-0000-0000000000b1'),
+         'more options: the refused people changed nothing';
+end $$;
+
+-- P1, B19: a change after publishing emails the people signed up only when asked, once per address, saying only what
+-- changed; a retry with the same request sends nothing new; age rules, name fixes, and drafts never email.
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000001","email":"mohost@example.com"}';
+do $$ declare r jsonb; begin
+  r := public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'location', to_jsonb('Craft tent, by the swings'::text), false);
+  assert (r ->> 'emailed')::int = 0, 'more options: unchecked, nobody is emailed';
+  r := public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'location', to_jsonb('Craft tent, next to the playground'::text),
+                              true, 'ad0e0000-0000-0000-0000-0000000e0001');
+  -- Grace (also reached for Ava) and Maya: two addresses.
+  assert (r ->> 'emailed')::int = 2 and (r ->> 'batch')::uuid = 'ad0e0000-0000-0000-0000-0000000e0001', 'more options: checked, one email per address (got ' || r::text || ')';
+  r := public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'location', to_jsonb('Craft tent, next to the playground'::text),
+                              true, 'ad0e0000-0000-0000-0000-0000000e0001');
+  assert (r ->> 'emailed')::int = 0, 'more options: the same save again (a retry) sends nothing new';
+  r := public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'adults_only', 'true'::jsonb, true);
+  assert (r ->> 'emailed')::int = 0 and (r ->> 'minors')::int = 2, 'more options: an age rule never emails, and says 2 under 18 are signed up';
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'adults_only', 'false'::jsonb);
+  perform public.rename_job('ad0e0000-0000-0000-0000-0000000000b1', 'Face painting booth');
+  perform public.rename_job('ad0e0000-0000-0000-0000-0000000000b1', 'Face painting');
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from public.signup_change_emails where event_id = 'ad0e0000-0000-0000-0000-0000000000e1') = 2,
+         'more options: only the asked-for place change queued emails (no name fix, age rule, or retry)';
+  assert (select bool_and(kind = 'details_changed' and job_name = 'Face painting'
+                          and changes = '[{"label": "Report to", "text": "Craft tent, next to the playground"}]'::jsonb)
+            from public.signup_change_emails where event_id = 'ad0e0000-0000-0000-0000-0000000000e1'),
+         'more options: the email says only what changed';
+  assert exists (select 1 from public.signup_change_emails where to_email = 'grace.lin@example.com')
+     and exists (select 1 from public.signup_change_emails where to_email = 'maya.c@example.com'),
+         'more options: an under-18 on someone''s form is reached through that adult';
+end $$;
+-- A draft's change emails nobody, even asked.
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000001","email":"mohost@example.com"}';
+do $$ declare r jsonb; begin
+  r := public.save_job_option('ad0e0000-0000-0000-0000-0000000000e2', 'ad0e0000-0000-0000-0000-0000000000b4', 'location', to_jsonb('Front office'::text), true);
+  assert (r ->> 'emailed')::int = 0, 'more options: a draft''s change emails nobody';
+  -- A list's details: drop-off and instructions in one call, one email to the person bringing.
+  r := public.save_job_options('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b2',
+                               '{"location": "Bake sale table, by the front doors", "instructions": "Bring them by 9:30 AM", "adults_only": true}'::jsonb, true);
+  assert (r ->> 'emailed')::int = 1 and r -> 'changed' = '["location", "instructions", "adults_only"]'::jsonb,
+         'more options: a list''s details save together and email the one person bringing (got ' || r::text || ')';
+end $$;
+reset role;
+do $$ begin
+  assert (select changes = '[{"label": "Drop-off", "text": "Bake sale table, by the front doors"}, {"label": "Instructions", "text": "Bring them by 9:30 AM"}]'::jsonb
+            from public.signup_change_emails where to_email = 'pat.park@example.com'),
+         'more options: a list''s email names the drop-off and the instructions';
+end $$;
+
+-- P3, B23: a volunteer job's old place shows to volunteers only once saved on More options; a list's drop-off and other
+-- kinds' places always show.
+do $$ begin
+  set session_replication_role = replica;
+  update public.stations set location = 'Behind the old shed', location_checked_at = null where id = 'ad0e0000-0000-0000-0000-0000000000b3';
+  set session_replication_role = origin;
+  assert public.shown_location('ad0e0000-0000-0000-0000-0000000000b3') is null, 'more options: an unchecked old place isn''t shown to volunteers';
+  assert (select station_location is null from public.calendar_entries(array['ad0e0000-0000-0000-0000-000000000ab4']::uuid[])),
+         'more options: the confirmation email leaves out an unchecked old place';
+  assert public.shown_location('ad0e0000-0000-0000-0000-0000000000b1') = 'Craft tent, next to the playground', 'more options: a checked place is shown';
+  assert (select station_location = 'Craft tent, next to the playground' from public.calendar_entries(array['ad0e0000-0000-0000-0000-000000000ab1']::uuid[])),
+         'more options: the confirmation email has a checked place';
+  assert public.shown_location('ad0e0000-0000-0000-0000-0000000000b2') = 'Bake sale table, by the front doors', 'more options: a list''s drop-off shows';
+  assert public.shown_location('ad0e0000-0000-0000-0000-0000000000b5') = 'South gate', 'more options: a band contest''s place shows as before';
+end $$;
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000001","email":"mohost@example.com"}';
+do $$ declare r jsonb; begin
+  -- Saving the same place on More options checks it, and emails nobody (nothing changed for volunteers to act on).
+  r := public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b3', 'location', to_jsonb('Behind the old shed'::text), true);
+  assert r -> 'changed' = '["location_checked"]'::jsonb and (r ->> 'emailed')::int = 0, 'more options: saving an old place checks it (got ' || r::text || ')';
+  assert public.shown_location('ad0e0000-0000-0000-0000-0000000000b3') = 'Behind the old shed', 'more options: a checked old place now shows';
+end $$;
+
+-- B6: under-18 counts (counts only) for the published notes; a Coordinator of the job reads them, a stranger can't.
+do $$ declare c jsonb; begin
+  c := public.job_age_counts('ad0e0000-0000-0000-0000-0000000000b1');
+  assert (c ->> 'minors')::int = 2 and (c ->> 'signed_up')::int = 3, 'more options: 2 under 18 of 3 signed up on Face painting (got ' || c::text || ')';
+  -- Adults needed 3 on shifts of 4 and 3: the first (1 under-18, room for 1) is fine; the second (Maya, room for 0) is over.
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'min_adults', '3'::jsonb);
+  c := public.job_age_counts('ad0e0000-0000-0000-0000-0000000000b1');
+  assert (c ->> 'shifts_over')::int = 1, 'more options: one shift already has more under-18s than adults needed allows (got ' || c::text || ')';
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'min_adults', 'null'::jsonb);
+end $$;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000003","email":"mocoord@example.com"}';
+do $$ begin
+  assert (public.job_age_counts('ad0e0000-0000-0000-0000-0000000000b1') ->> 'minors')::int = 2, 'more options: the job''s Coordinator reads the counts';
+end $$;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000004","email":"moother@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.job_age_counts('ad0e0000-0000-0000-0000-0000000000b1');
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'more options: another account''s host can''t read the counts';
+end $$;
+
+-- P2, B25: the roster never returns an under-18's own number. Ava's row calls Grace; Maya (on her own) has no number at
+-- all; Grace's own number shows to a host any day.
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000001","email":"mohost@example.com"}';
+do $$ begin
+  assert (select phone is null and adult_name = 'Grace Lin' and adult_phone = '+15552010457'
+            from public.station_roster('ad0e0000-0000-0000-0000-0000000000b1') where volunteer_name = 'Ava L.'),
+         'more options: an under-18''s row gives the adult who signed them up, never their own number';
+  assert (select phone is null and adult_name is null and adult_phone is null
+            from public.station_roster('ad0e0000-0000-0000-0000-0000000000b1') where volunteer_name = 'Maya C.'),
+         'more options: a teen on their own: no number at all (never their own)';
+  assert (select phone = '+15552010457' and adult_phone is null
+            from public.station_roster('ad0e0000-0000-0000-0000-0000000000b1') where volunteer_name = 'Grace Lin'),
+         'more options: an adult''s own number shows to a host';
+end $$;
+-- A Volunteer Lead sees numbers any day; the job's Coordinator, 20 days before the event, sees names and no numbers.
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000005","email":"molead@example.com"}';
+do $$ begin
+  assert (select adult_phone = '+15552010457' from public.station_roster('ad0e0000-0000-0000-0000-0000000000b1') where volunteer_name = 'Ava L.'),
+         'more options: a Volunteer Lead sees the adult''s number any day';
+end $$;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000003","email":"mocoord@example.com"}';
+do $$ begin
+  assert (select count(*) = 3 and bool_and(phone is null and adult_phone is null and email is null)
+            from public.station_roster('ad0e0000-0000-0000-0000-0000000000b1')),
+         'more options: a Coordinator before event day sees names and no numbers, not even an adult''s';
+end $$;
+reset role;
+
+-- Age rules for every way in (E6, B21, B24).
+-- Single sign-up: an under-18 can't pick from an adults-only list; an adult can.
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.sign_up_volunteer('ad0e0000-0000-0000-0000-0000000000e1', 'Leo P.', 'leo.p@example.com', '+15552014444', null, true, '[]',
+                                     '[{"item": "ad0e0000-0000-0000-0000-0000000001c1"}]', 15);
+  exception when sqlstate 'P0005' then ok := true;
+  end;
+  assert ok and not exists (select 1 from public.volunteers where email = 'leo.p@example.com'),
+         'more options: an under-18 can''t sign up to bring from an adults-only list';
+  perform public.sign_up_volunteer('ad0e0000-0000-0000-0000-0000000000e1', 'Rae Adult', 'rae.adult@example.com', '+15552015555', null, false, '[]',
+                                   '[{"item": "ad0e0000-0000-0000-0000-0000000001c1"}]', null);
+  assert exists (select 1 from public.item_signups s join public.volunteers v on v.id = s.volunteer_id where v.email = 'rae.adult@example.com'),
+         'more options: an adult signs up to bring from an adults-only list';
+end $$;
+-- Group sign-up: an under-18 booker's items go through the same check.
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.sign_up_group('ad0e0000-0000-0000-0000-0000000000e1', 'Sam T.', 'sam.t@example.com', '+15552016666',
+      null, true, 16, '[{"item": "ad0e0000-0000-0000-0000-0000000001c1"}]', '[]', 'I have my parent''s permission to sign up.');
+  exception when sqlstate 'P0005' then ok := true;
+  end;
+  assert ok and not exists (select 1 from public.volunteers where email = 'sam.t@example.com'),
+         'more options: a group sign-up can''t put an under-18 on an adults-only list';
+end $$;
+-- Import: an adults-only job, and a spot kept for an adult, refuse an under-18; an imported under-18 keeps no number of
+-- their own, and their parent or guardian's name and number are kept for the roster (C1).
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000001","email":"mohost@example.com"}';
+do $$ declare ok boolean := false; v uuid; begin
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b3', 'adults_only', 'true'::jsonb);
+  assert public.import_age_problem('ad0e0000-0000-0000-0000-0000000005f3', true) = 'Parking is adults only',
+         'more options: the importer''s check names the rule (got ' || coalesce(public.import_age_problem('ad0e0000-0000-0000-0000-0000000005f3', true), 'null') || ')';
+  begin
+    perform public.import_volunteer('ad0e0000-0000-0000-0000-0000000000e1', 'Leo Park', 'leo.park@example.com', '+15552017777', true, '[]',
+                                    array['ad0e0000-0000-0000-0000-0000000005f3']::uuid[], 'Kim Park', '(555) 201-8888');
+  exception when sqlstate 'P0005' then ok := true;
+  end;
+  assert ok, 'more options: import refuses an under-18 on an adults-only job';
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b3', 'adults_only', 'false'::jsonb);
+  -- Parking: 4 spots, Grace on it, adults needed 3: 2 adults still needed, 3 open. One teen fits; a second doesn't.
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b3', 'min_adults', '3'::jsonb);
+  v := public.import_volunteer('ad0e0000-0000-0000-0000-0000000000e1', 'Leo Park', 'leo.park@example.com', '+15552017777', true, '[]',
+                               array['ad0e0000-0000-0000-0000-0000000005f3']::uuid[], 'Kim Park', '(555) 201-8888');
+  ok := false;
+  begin
+    perform public.import_volunteer('ad0e0000-0000-0000-0000-0000000000e1', 'Jo Kim', 'jo.kim@example.com', null, true, '[]',
+                                    array['ad0e0000-0000-0000-0000-0000000005f3']::uuid[]);
+  exception when sqlstate 'P0005' then ok := true;
+  end;
+  assert ok, 'more options: import refuses an under-18 a spot kept for an adult';
+  assert public.import_age_problem('ad0e0000-0000-0000-0000-0000000005f3', true) like '%kept for adults%', 'more options: the importer''s check says so too';
+  assert public.import_age_problem('ad0e0000-0000-0000-0000-0000000005f3', false) is null, 'more options: an adult fits';
+  -- Adults needed on a shift the spreadsheet makes bigger: the extra spot is still kept for the adult.
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b3', 'min_adults', 'null'::jsonb);
+end $$;
+reset role;
+do $$ begin
+  assert (select phone is null and minor and imported and guardian_name = 'Kim Park' and guardian_phone = '(555) 201-8888'
+            from public.volunteers where email = 'leo.park@example.com'),
+         'more options: an imported under-18 keeps no number of their own; the parent or guardian''s is kept';
+end $$;
+set role authenticated;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000001","email":"mohost@example.com"}';
+do $$ begin
+  assert (select phone is null and adult_name = 'Kim Park' and adult_phone = '(555) 201-8888' and imported
+            from public.station_roster('ad0e0000-0000-0000-0000-0000000000b3') where volunteer_name like 'Leo%'),
+         'more options: an imported under-18''s row calls the parent or guardian from the sheet';
+end $$;
+-- Organizer adds (the desk's walk-up): an under-18 can't be added to an adults-only job.
+do $$ declare ok boolean := false; begin
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b3', 'adults_only', 'true'::jsonb);
+  begin
+    perform public.add_walk_up('ad0e0000-0000-0000-0000-0000000005f3', 'Walk Up Teen', null, true, true, '[]');
+  exception when sqlstate 'P0005' then ok := true;
+  end;
+  assert ok, 'more options: a walk-up under 18 can''t be added to an adults-only job';
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b3', 'adults_only', 'false'::jsonb);
+end $$;
+
+-- S3, N8, C2: Release spot for an under-18 who signed up before Adults only: gone from the shift, one email to the
+-- adult they're reached through, and a second tap sends nothing new. An adult's spot, a Coordinator, and a job with
+-- no age rule are refused.
+do $$ declare r jsonb; ok boolean := false; begin
+  begin
+    perform public.release_minor_spot('ad0e0000-0000-0000-0000-000000000ab2', 'ad0e0000-0000-0000-0000-0000000e0002');
+  exception when sqlstate 'P0001' then ok := true;
+  end;
+  assert ok, 'more options: no age rule, no release here';
+  perform public.save_job_option('ad0e0000-0000-0000-0000-0000000000e1', 'ad0e0000-0000-0000-0000-0000000000b1', 'adults_only', 'true'::jsonb);
+  ok := false;
+  begin
+    perform public.release_minor_spot('ad0e0000-0000-0000-0000-000000000ab1', 'ad0e0000-0000-0000-0000-0000000e0003');
+  exception when sqlstate 'P0001' then ok := true;
+  end;
+  assert ok, 'more options: an adult''s spot isn''t released here';
+end $$;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000003","email":"mocoord@example.com"}';
+do $$ declare ok boolean := false; begin
+  begin
+    perform public.release_minor_spot('ad0e0000-0000-0000-0000-000000000ab2', 'ad0e0000-0000-0000-0000-0000000e0002');
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'more options: a Coordinator can''t release a spot';
+end $$;
+set request.jwt.claims = '{"sub":"ad0e0000-0000-0000-0000-000000000001","email":"mohost@example.com"}';
+do $$ declare r jsonb; begin
+  r := public.release_minor_spot('ad0e0000-0000-0000-0000-000000000ab2', 'ad0e0000-0000-0000-0000-0000000e0002');
+  assert (r ->> 'emailed')::int = 1 and r ->> 'to_name' = 'Grace Lin', 'more options: releasing Ava emails Grace (got ' || r::text || ')';
+  r := public.release_minor_spot('ad0e0000-0000-0000-0000-000000000ab2', 'ad0e0000-0000-0000-0000-0000000e0002');
+  assert (r ->> 'already')::boolean and (r ->> 'emailed')::int = 0, 'more options: a second tap sends nothing new';
+end $$;
+reset role;
+do $$ begin
+  assert not exists (select 1 from public.volunteer_assignments where id = 'ad0e0000-0000-0000-0000-000000000ab2')
+     and (select registered_count from public.shifts where id = 'ad0e0000-0000-0000-0000-0000000005f1') = 1,
+         'more options: the released spot is open again';
+  assert (select count(*) from public.signup_change_emails where kind = 'spot_released') = 1
+     and (select to_email = 'grace.lin@example.com' and greet_name = 'Grace' and job_name = 'Face painting'
+            from public.signup_change_emails where kind = 'spot_released'),
+         'more options: one release email, to the adult';
+end $$;
+
+delete from public.events where organization_id in ('ad0e0000-0000-0000-0000-0000000000a1', 'ad0e0000-0000-0000-0000-0000000000a2');
+delete from public.organization_members where organization_id in ('ad0e0000-0000-0000-0000-0000000000a1', 'ad0e0000-0000-0000-0000-0000000000a2');
+delete from public.organizations where id in ('ad0e0000-0000-0000-0000-0000000000a1', 'ad0e0000-0000-0000-0000-0000000000a2');
+delete from auth.users where id::text like 'ad0e0000-0000-0000-0000-00000000000_';
 
 \echo 'All database security tests passed.'

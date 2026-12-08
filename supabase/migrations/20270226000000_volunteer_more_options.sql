@@ -110,7 +110,7 @@ grant all on public.signup_change_emails to service_role;
 -- changed, one email per person signed up for the job or list (their own address, or whoever signed them up), saying
 -- only what changed (P1). p_request: the email batch, so a retry or a second tap sends nothing new (E2).
 -- Returns {changed: [fields], minors, shifts_over, batch, emailed, no_email}.
-create or replace function public.save_job_options(p_job uuid, p_changes jsonb, p_notify boolean default false, p_request uuid default null)
+create or replace function public.save_job_options(p_event uuid, p_job uuid, p_changes jsonb, p_notify boolean default false, p_request uuid default null)
 returns jsonb
 language plpgsql security definer set search_path = public
 as $$
@@ -140,6 +140,10 @@ begin
   end if;
   if not public.can_manage_volunteers(j.event_id) then
     raise exception 'You don''t have permission to do that.' using errcode = '42501';
+  end if;
+  -- The job the page holds belongs to the event the page is for (a stale or edited link is refused).
+  if p_event is distinct from j.event_id then
+    raise exception 'Something went wrong. Reload the page and try again.' using errcode = 'P0001';
   end if;
   select * into ev from events where id = j.event_id;
   if ev.event_type::text <> 'volunteer' or j.checkpoint_kind is not null then
@@ -267,11 +271,11 @@ end;
 $$;
 
 -- One field (B3, B18): the same checks and the same single-column update.
-create or replace function public.save_job_option(p_job uuid, p_field text, p_value jsonb, p_notify boolean default false, p_request uuid default null)
+create or replace function public.save_job_option(p_event uuid, p_job uuid, p_field text, p_value jsonb, p_notify boolean default false, p_request uuid default null)
 returns jsonb
 language sql security definer set search_path = public
 as $$
-  select public.save_job_options(p_job, jsonb_build_object(coalesce(p_field, ''), p_value), p_notify, p_request);
+  select public.save_job_options(p_event, p_job, jsonb_build_object(coalesce(p_field, ''), p_value), p_notify, p_request);
 $$;
 
 -- Under-18s on a job and its shifts, as counts (B6): how many are signed up when the job is adults only (or would be),
@@ -317,18 +321,20 @@ begin
 end;
 $$;
 
-revoke execute on function public.save_job_options(uuid, jsonb, boolean, uuid) from public, anon;
-grant execute on function public.save_job_options(uuid, jsonb, boolean, uuid) to authenticated, service_role;
-revoke execute on function public.save_job_option(uuid, text, jsonb, boolean, uuid) from public, anon;
-grant execute on function public.save_job_option(uuid, text, jsonb, boolean, uuid) to authenticated, service_role;
+revoke execute on function public.save_job_options(uuid, uuid, jsonb, boolean, uuid) from public, anon;
+grant execute on function public.save_job_options(uuid, uuid, jsonb, boolean, uuid) to authenticated, service_role;
+revoke execute on function public.save_job_option(uuid, uuid, text, jsonb, boolean, uuid) from public, anon;
+grant execute on function public.save_job_option(uuid, uuid, text, jsonb, boolean, uuid) to authenticated, service_role;
 revoke execute on function public.job_age_counts(uuid) from public, anon;
 grant execute on function public.job_age_counts(uuid) to authenticated, service_role;
 
 -- A volunteer event's place, instructions, and age rules change only through save_job_options (E8): a plain update from
 -- an old page or a second tab would skip the checks and the email. Other kinds of event keep their editor's update.
+-- Runs as the person updating (not security definer), so current_user is who they are; the functions above run as
+-- their owner and pass.
 create or replace function public.stations_volunteer_options_guard()
 returns trigger
-language plpgsql security definer set search_path = public
+language plpgsql set search_path = public
 as $$
 begin
   if current_user in ('authenticated', 'anon')
