@@ -448,7 +448,7 @@ function ClosedShifts({ stations, vol }: { stations: PublicStation[]; vol: boole
                     <span className="block font-medium">{s.when}</span>
                     <span className="block text-sm text-muted">{s.title}</span>
                   </span>
-                  <span className="shrink-0 text-sm font-medium">{s.spotsLeft <= 0 ? "Full" : `${s.spotsLeft} left`}</span>
+                  <span className="shrink-0 text-sm font-medium">{s.spotsLeft <= 0 ? "Full" : vol ? `${s.spotsLeft} ${s.spotsLeft === 1 ? "spot" : "spots"} left` : `${s.spotsLeft} left`}</span>
                 </li>
               ))}
               {st.items.map((it) => (

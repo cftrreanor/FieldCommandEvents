@@ -3,6 +3,7 @@ import { brand } from "@/lib/brand";
 import { emailLayout, pause, sendEmail, withLinks, type CalendarInvite } from "@/lib/email";
 import { buildIcs, googleCalendarUrl, type IcsEvent } from "@/lib/ics";
 import { firstNames } from "@/lib/group-signup";
+import { words } from "@/lib/kind-words";
 import { formatPhone } from "@/lib/phone";
 import { createAdminClient } from "@/lib/supabase/server";
 import { customWords, loadSystemEmail } from "@/lib/system-email-overrides";
@@ -31,6 +32,8 @@ export type CalendarEntry = {
   lead_phone: string | null;
   /** Missing before the 20261212000000 database update. */
   event_id?: string;
+  /** The event's kind, for "Coordinator:" or "Lead:" (BC3). Missing before the 20270226000000 database update. */
+  event_type?: string | null;
 };
 
 /**
@@ -55,7 +58,7 @@ export const manageUrl = (origin: string, e: { access_token: string }) => `${ori
 export const icsDownloadUrl = (origin: string, manageToken: string) => `${origin}/cal/${manageToken}`;
 
 export function toIcsEvent(e: CalendarEntry, origin: string): IcsEvent {
-  const lead = e.lead_name ? `Coordinator: ${e.lead_name}${e.lead_phone ? `, ${formatPhone(e.lead_phone)}` : ""}` : null;
+  const lead = e.lead_name ? `${words(e.event_type).leadLabel} ${e.lead_name}${e.lead_phone ? `, ${formatPhone(e.lead_phone)}` : ""}` : null;
   return {
     uid: `${e.assignment_id}@fieldcommandevents.com`,
     timezone: e.timezone,
@@ -99,12 +102,12 @@ function shiftRow(e: CalendarEntry, tz: string, origin: string, multiDay: boolea
       e.venue_name || e.venue_address ? `Where: ${[e.venue_name, e.venue_address].filter(Boolean).join(", ")}` : null,
       e.station_location ? `Report to: ${e.station_location}` : null,
       [e.shift_description, e.instructions].filter(Boolean).join(" ") || null,
-      e.lead_name ? `Coordinator: ${e.lead_name}` : null,
+      e.lead_name ? `${words(e.event_type).leadLabel} ${e.lead_name}` : null,
     ]
       .filter(Boolean)
       .join("\n"),
-    // Copies, for other calendars: they don't update, so they stay quiet.
-    linksLabel: "Other calendars (no updates):",
+    // Copies, for other calendars: they don't update, so they say so plainly (built check).
+    linksLabel: "Add to another calendar (it won't change if the shift does):",
     links: [
       { label: "Google", url: googleCalendarUrl(toIcsEvent(e, origin)) },
       { label: "Apple or Outlook", url: icsDownloadUrl(origin, e.manage_token) },
@@ -252,7 +255,10 @@ export async function sendSignupConfirmation(
     heading: custom?.heading || `You're signed up for ${first.event_name}`,
     paragraphs: [
       ...(custom?.paragraphs ?? [
-        `Thanks, ${first.volunteer_name.split(" ")[0]}. Here ${single ? "is your shift" : "are your shifts"}${first.venue_name ? ` at ${first.venue_name}` : ""}.`,
+        // With items to bring too, it's more than shifts (built check).
+        items.length
+          ? `Thanks, ${first.volunteer_name.split(" ")[0]}. Here's what you signed up for${first.venue_name ? ` at ${first.venue_name}` : ""}.`
+          : `Thanks, ${first.volunteer_name.split(" ")[0]}. Here ${single ? "is your shift" : "are your shifts"}${first.venue_name ? ` at ${first.venue_name}` : ""}.`,
       ]),
       ...(others.length ? [`Also signed up for ${single ? "this shift" : "these shifts"}: ${others.join(", ")}.`] : []),
       ...groupParagraph(group),
@@ -261,8 +267,8 @@ export async function sendSignupConfirmation(
         : "Each shift gets its own email with a calendar invite, which keeps your calendar up to date if anything changes.",
     ],
     rows: [...entries.map((e) => shiftRow(e, tz, origin, multiDay)), ...items.map(itemRow), ...groupRows(group, tz, origin, multiDay)],
-    button: { label: custom?.button || "View or cancel my shifts", url: manageUrl(origin, first) },
-    footer: `You're receiving this because you signed up to volunteer through ${brand.name}. This link is just for you; anyone you forward it to can view and cancel your shifts.`,
+    button: { label: custom?.button || (items.length ? "View or cancel my sign-up" : "View or cancel my shifts"), url: manageUrl(origin, first) },
+    footer: `You're receiving this because you signed up to volunteer through ${brand.name}. This link is just for you; anyone you forward it to can view and cancel your ${items.length ? "sign-up" : "shifts"}.`,
   });
   const sent = await sendEmail({
     to: first.volunteer_email,
@@ -403,7 +409,9 @@ export async function sendShiftReminder(entries: CalendarEntry[], tz: string, or
         ]
       : []),
     ...everyone.filter((e) => e.instructions).map((e) => withLinks(`${e.station_name}: ${e.instructions}`)),
-    ...(leads.length ? [`Questions on the day? ${theirs.length ? "The" : "Your"} ${leads.length === 1 ? "lead is" : "leads are"} ${leads.join(" and ")}.`] : []),
+    ...(leads.length
+      ? [`Questions on the day? ${theirs.length ? "The" : "Your"} ${leads.length === 1 ? words(first.event_type).leadIs : words(first.event_type).leadsAre} ${leads.join(" and ")}.`]
+      : []),
   ];
   const custom = customWords("volunteer_reminder", await loadSystemEmail("volunteer_reminder"), volunteerVars(first));
   const { html, text } = emailLayout({
@@ -451,7 +459,9 @@ export async function sendContactReminder(
     paragraphs: [
       `Hi ${contact.name.split(" ")[0]}, a reminder that ${who} ${names.length === 1 ? "is" : "are"} volunteering tomorrow${first.venue_name ? ` at ${first.venue_name}` : ""}. Here ${entries.length === 1 ? "is the shift" : "are the shifts"}.`,
       ...entries.filter((e) => e.instructions).map((e) => withLinks(`${e.station_name}: ${e.instructions}`)),
-      ...(leads.length ? [`Questions on the day? The ${leads.length === 1 ? "lead is" : "leads are"} ${leads.join(" and ")}.`] : []),
+      ...(leads.length
+        ? [`Questions on the day? The ${leads.length === 1 ? words(first.event_type).leadIs : words(first.event_type).leadsAre} ${leads.join(" and ")}.`]
+        : []),
       "Can't make it anymore? Please cancel below so someone else can take the spot.",
     ],
     rows: entries.map((e) => ({ ...shiftRow(e, tz, origin, false), title: `${e.volunteer_name} · ${jobAndShift(e.station_name, e.shift_title)}` })),

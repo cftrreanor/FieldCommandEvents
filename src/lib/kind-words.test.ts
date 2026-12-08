@@ -3,7 +3,7 @@
 // every other kind keeps main's words (owner row 46) until it moves to the same steps.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { volWords, words } from "./kind-words.ts";
+import { volWords, words, yourLeadLabel } from "./kind-words.ts";
 import { confirmAgeProblem } from "./confirm-age.ts";
 import { volunteerTotals } from "./volunteer-totals.ts";
 
@@ -60,4 +60,16 @@ test("pages that use the words keep main's for other kinds", () => {
   const it = [{ station_id: "a", claimed_count: 1, needed: 3 }];
   assert.equal(volunteerTotals(st, [], it, false).sentence, "1 of 3 things to bring covered");
   assert.equal(volunteerTotals(st, [], it, true).sentence, "1 of 3 items to bring covered");
+});
+
+test("the person in charge: Coordinator on volunteer events only, Lead and Your lead everywhere else (BC3)", () => {
+  assert.equal(words("volunteer").leadLabel, "Coordinator:");
+  assert.equal(words("volunteer").leadIs, "Coordinator is");
+  assert.equal(yourLeadLabel("volunteer"), "Coordinator:");
+  for (const kind of [...OTHERS, null, undefined]) {
+    assert.equal(words(kind).leadLabel, "Lead:", String(kind));
+    assert.equal(words(kind).leadIs, "lead is", String(kind));
+    assert.equal(words(kind).leadsAre, "leads are", String(kind));
+    assert.equal(yourLeadLabel(kind), "Your lead:", String(kind));
+  }
 });

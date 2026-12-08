@@ -1078,7 +1078,7 @@ function BookerStep({
                     {hasItems && "Pick something to bring. Everyone can see what's still needed."}
                   </>
                 ) : hasShifts && hasItems
-                  ? "Pick any shifts that don't overlap. You can also bring something; everyone sees what's still needed"
+                  ? "Pick any shifts that don't overlap, and items to bring"
                   : hasShifts
                     ? "Choose as many shifts as you like, as long as the times don't overlap."
                     : "Everyone sees what's still needed"}
@@ -1425,7 +1425,7 @@ function ShiftChoices({
                 {s.description ? ` · ${s.description}` : ""}
               </span>
             </span>
-            <span className="shrink-0 text-sm font-medium">{s.spotsLeft <= 0 ? "Full" : `${s.spotsLeft} left`}</span>
+            <span className="shrink-0 text-sm font-medium">{s.spotsLeft <= 0 ? "Full" : vol ? `${s.spotsLeft} ${s.spotsLeft === 1 ? "spot" : "spots"} left` : `${s.spotsLeft} left`}</span>
           </li>
         ))}
       </ul>
@@ -1470,7 +1470,7 @@ function ShiftChoices({
                   ? "Full"
                   : vol && left > 0 && left <= s.adultsNeeded
                     ? `${left} ${left === 1 ? "spot" : "spots"} left · for ${left === 1 ? "an adult" : "adults"}`
-                    : `${Math.max(left, 0)} left`}
+                    : vol ? `${Math.max(left, 0)} ${Math.max(left, 0) === 1 ? "spot" : "spots"} left` : `${Math.max(left, 0)} left`}
               </span>
             </label>
             {s.id === fullNoteOn && (

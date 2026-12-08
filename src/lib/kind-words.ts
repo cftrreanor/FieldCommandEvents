@@ -47,6 +47,11 @@ const VOLUNTEER = {
   plan: "package",
   /** American spelling on volunteer pages. */
   canceling: "Canceling…",
+  /** The person in charge of a job, before their name in a volunteer's email, invite, and My sign-ups (owner BC3). */
+  leadLabel: "Coordinator:",
+  /** The volunteer reminder: "Questions on the day? Your Coordinator is …". */
+  leadIs: "Coordinator is",
+  leadsAre: "Coordinators are",
 } as const;
 
 const MAIN: { [K in keyof typeof VOLUNTEER]: K extends "copy" ? { [C in keyof typeof VOLUNTEER.copy]: string } : string } = {
@@ -76,6 +81,9 @@ const MAIN: { [K in keyof typeof VOLUNTEER]: K extends "copy" ? { [C in keyof ty
   emailsTab: "Email settings",
   plan: "plan",
   canceling: "Cancelling…",
+  leadLabel: "Lead:",
+  leadIs: "lead is",
+  leadsAre: "leads are",
 };
 
 export type KindWords = typeof MAIN;
@@ -86,4 +94,7 @@ export function words(kind: string | null | undefined): KindWords {
 }
 
 /** The same, where a page only knows whether it's a volunteer event. */
+/** "Your lead:" before the name on My sign-ups (main's words; volunteer events say "Coordinator:" there too). */
+export const yourLeadLabel = (kind: string | null | undefined) => (kind === "volunteer" ? VOLUNTEER.leadLabel : "Your lead:");
+
 export const volWords = (vol: boolean | null | undefined): KindWords => (vol ? VOLUNTEER : MAIN);

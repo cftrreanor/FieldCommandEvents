@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { FILLED, LINK, OUTLINE } from "@/components/setup-parts";
 import { digestLine, digestParts, type DigestPrefs } from "@/lib/notify-kinds";
@@ -70,38 +70,35 @@ export function EmailsToYou({
   };
 
   return (
-    <section id="emails" aria-labelledby="emails-heading" className="mt-10 scroll-mt-6">
-      <h2 id="emails-heading" className="text-xl font-semibold">
+    // A card titled "Emails to you" like the others on the page (built check): what you get on the left, the one link
+    // on the right, with no hanging "·" between them.
+    <section id="emails" aria-labelledby="emails-heading" className="mt-8 scroll-mt-6 rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6">
+      <h2 id="emails-heading" className="font-semibold">
         Emails to you
       </h2>
-      <div className="mt-2 rounded-lg border border-border bg-surface px-4 py-1 text-sm">
-        {!receiving ? (
-          hostsLink ? (
-            <p className="py-2.5">
-              You don&apos;t get the daily summary ·{" "}
-              <Link href={hostsLink} className={`${LINK} inline-flex min-h-11 items-center`}>
-                Choose who gets it
-              </Link>
-            </p>
-          ) : (
-            <p className="py-3">You don&apos;t get the daily summary. A Host can add you in Event settings, under Emails and reminders</p>
-          )
-        ) : off ? (
-          <p className="py-2.5">
-            Daily summary: off ·{" "}
-            <button type="button" onClick={() => start(ON)} aria-label="Turn on your daily summary" className={`${LINK} inline-flex min-h-11 items-center`}>
-              Turn on
-            </button>
-          </p>
+      {!receiving ? (
+        hostsLink ? (
+          <Row text="You don't get the daily summary">
+            <Link href={hostsLink} className={`${LINK} inline-flex min-h-11 items-center`}>
+              Choose who gets it
+            </Link>
+          </Row>
         ) : (
-          <p className="py-2.5">
-            Daily summary: {digestLine("volunteer", prefs)} ·{" "}
-            <button type="button" onClick={() => start(prefs)} aria-label="Change your daily summary" className={`${LINK} inline-flex min-h-11 items-center`}>
-              Change
-            </button>
-          </p>
-        )}
-      </div>
+          <p className="mt-2 text-sm leading-6 text-muted">You don&apos;t get the daily summary. A Host can add you in Event settings, under Emails and reminders</p>
+        )
+      ) : off ? (
+        <Row text="Daily summary: off">
+          <button type="button" onClick={() => start(ON)} aria-label="Turn on your daily summary" className={`${LINK} inline-flex min-h-11 items-center`}>
+            Turn on
+          </button>
+        </Row>
+      ) : (
+        <Row text={`Daily summary: ${digestLine("volunteer", prefs)}`}>
+          <button type="button" onClick={() => start(prefs)} aria-label="Change your daily summary" className={`${LINK} inline-flex min-h-11 items-center`}>
+            Change
+          </button>
+        </Row>
+      )}
       <SetupDrawer
         open={open}
         title="Your daily summary"
@@ -179,5 +176,15 @@ export function EmailsToYou({
         </fieldset>
       </SetupDrawer>
     </section>
+  );
+}
+
+/** The status on the left, its link on the right (top-aligned when the status wraps). */
+function Row({ text, children }: { text: string; children: ReactNode }) {
+  return (
+    <div className="mt-1 flex items-start justify-between gap-4 text-sm">
+      <p className="py-2.5 leading-6 text-muted">{text}</p>
+      <div className="shrink-0">{children}</div>
+    </div>
   );
 }
