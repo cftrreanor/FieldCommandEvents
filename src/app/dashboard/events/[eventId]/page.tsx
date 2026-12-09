@@ -1486,12 +1486,13 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
       {/* Meetings set up in steps: the step bar is the one tracker, so no second checklist beside it (decisions 2026-11-08). */}
       {dayActions ? <DayRail day={dayActions} /> : checklist && !(steppedSetup && !published) && !fest && <SetupGuide checklist={checklist} />}
       <div className="min-w-0">
-        <Link href="/dashboard" className="text-sm text-muted hover:text-foreground">
+        {/* A volunteer event: a 44 px link (easy to tap), whose own air is its gap to the name. */}
+        <Link href="/dashboard" className={sp1 ? "inline-flex min-h-11 items-center text-sm text-muted hover:text-foreground" : "text-sm text-muted hover:text-foreground"}>
           ← My events
         </Link>
 
         {/* Name and details on the left; Event settings top right (unpublishing, demo, and deleting live there too). */}
-        <div className={`mt-3 flex flex-col sm:flex-row sm:items-start sm:justify-between ${sp1 ? "gap-3 sm:gap-4" : "gap-4"}`}>
+        <div className={`${sp1 ? "" : "mt-3 "}flex flex-col sm:flex-row sm:items-start sm:justify-between ${sp1 ? "gap-3 sm:gap-4" : "gap-4"}`}>
           <div className="min-w-0 flex-1">
             <h1 className="text-4xl font-medium tracking-tight sm:text-5xl">{event.name}</h1>
             <div className={`flex flex-wrap items-center ${sp1 ? "mt-2 gap-2" : "mt-3 gap-3"}`}>

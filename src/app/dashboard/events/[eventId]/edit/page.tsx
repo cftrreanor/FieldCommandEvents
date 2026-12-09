@@ -464,7 +464,10 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
         <>
           {/* The Details step has no "Back to" link (it would jump ahead to Publish); Event settings opened during setup goes back to the steps. */}
           {!stepOnly && (
-            <Link href={`/dashboard/events/${eventId}`} className="mb-3 inline-block text-sm text-muted hover:text-foreground">
+            <Link
+              href={`/dashboard/events/${eventId}`}
+              className={sp1 ? "inline-flex min-h-11 items-center self-start text-sm text-muted hover:text-foreground [overflow-wrap:anywhere]" : "mb-3 inline-block text-sm text-muted hover:text-foreground"}
+            >
               ← {!published && steppedSetup ? "Back to setup" : `Back to ${event.name}`}
             </Link>
           )}

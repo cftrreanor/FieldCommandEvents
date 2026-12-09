@@ -99,10 +99,13 @@ export default async function BadgesPage({ params, searchParams }: PageProps<"/d
       `}</style>
 
       <div className="print:hidden">
-        <Link href={`/dashboard/events/${eventId}/volunteering`} className="text-sm text-muted hover:text-foreground">
+        <Link
+          href={`/dashboard/events/${eventId}/volunteering`}
+          className={event.event_type === "volunteer" ? "inline-flex min-h-11 items-center text-sm text-muted hover:text-foreground [overflow-wrap:anywhere]" : "text-sm text-muted hover:text-foreground"}
+        >
           ← Back to {volunteerAreaName(event.event_type)}
         </Link>
-        <h1 className="mt-3 text-3xl font-medium tracking-tight sm:text-4xl">Volunteer badges</h1>
+        <h1 className={`${event.event_type === "volunteer" ? "" : "mt-3 "}text-3xl font-medium tracking-tight sm:text-4xl`}>Volunteer badges</h1>
         <p className="mt-2 max-w-2xl text-muted">
           Create and print out badges for lanyard holders, with each volunteer&apos;s schedule. Under-18 volunteers show a first name and
           last initial only.

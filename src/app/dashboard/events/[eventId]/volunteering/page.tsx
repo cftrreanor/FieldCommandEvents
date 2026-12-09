@@ -469,7 +469,10 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
         </Link>
       )}
       {!(jobsHere && !published) && (
-        <Link href={`/dashboard/events/${eventId}`} className="mb-3 inline-block text-sm text-muted hover:text-foreground">
+        <Link
+          href={`/dashboard/events/${eventId}`}
+          className={event.event_type === "volunteer" ? "inline-flex min-h-11 items-center self-start text-sm text-muted hover:text-foreground [overflow-wrap:anywhere]" : "mb-3 inline-block text-sm text-muted hover:text-foreground"}
+        >
           ← Back to {event.name}
         </Link>
       )}

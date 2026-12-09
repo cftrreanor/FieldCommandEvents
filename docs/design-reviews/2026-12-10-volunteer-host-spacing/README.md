@@ -35,4 +35,8 @@ Shots: `NN-page-390.png` is before and `NN-page-390-after.png` is after (also `-
 ## Needs more than spacing (not done)
 
 - On phones, the Event settings tab pills wrap to three rows; fixing it is a layout change
-- "← My events", "← Back to …", and the To-do links are shorter than 44 px; making them taller changes the header's layout
+- The To-do card's links are shorter than 44 px
+
+## Back links made easier to tap (owner request, 2026-12-09)
+
+"← My events" and "← Back to …" on the event page (published and event day), Event settings, the Coordinator view, announcements, the older jobs page, and volunteer badges are now 44 px tall, like the back links already on the setup steps, the check-in desk, and just published. The link's own air is its gap to the title, so each page grows only 8 px (page heights above are from before this). `18-back-links-tap-area.png` outlines the tap area. Volunteer events only; other kinds keep their links as they were
