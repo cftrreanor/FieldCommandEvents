@@ -10,3 +10,5 @@ Owner's goal: "Make signing up to help easier."
 **Rule for this piece:** change how the path looks and is laid out, never what it does. Wording and screen-reader fixes
 are interface and stay in. The conference booking page and Your meetings piece is paused (designer stopped before any
 commit) and comes back after this one.
+
+| VS3 | Issues 426–428 (open spots on the public page, a card when sign-up is switched off, organizer messages on My volunteering on the day) | "I want to build in 426-428 those would be helpful." In this piece, as owner-approved new behavior; 425 stays an issue |
