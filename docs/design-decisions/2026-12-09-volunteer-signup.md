@@ -12,3 +12,4 @@ are interface and stay in. The conference booking page and Your meetings piece i
 commit) and comes back after this one.
 
 | VS3 | Issues 426–428 (open spots on the public page, a card when sign-up is switched off, organizer messages on My volunteering on the day) | "I want to build in 426-428 those would be helpful." In this piece, as owner-approved new behavior; 425 stays an issue |
+| VS4 | Job tabs on wider screens | "Yes" (drop them): one layout at every width and either way a device is turned |
