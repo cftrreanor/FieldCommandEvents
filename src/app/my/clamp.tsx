@@ -8,7 +8,7 @@ export function ClampText({ text }: { text: string }) {
   const long = text.length > 110 || text.split("\n").length > 2;
   return (
     <div className="mt-1">
-      <p className={`text-sm leading-6 whitespace-pre-line text-muted ${all || !long ? "" : "line-clamp-2"}`}>{text}</p>
+      <p className={`text-sm whitespace-pre-line text-muted ${all || !long ? "" : "line-clamp-2"}`}>{text}</p>
       {long && (
         <button
           type="button"

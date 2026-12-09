@@ -3,7 +3,7 @@
 // The volunteer sign-up sheet's step-through (spec docs/design-specs/2026-12-09-volunteer-signup.md, owner VS4-VS10):
 // the pinned bar, the "How would you like to help?" choice, the job list's rows, and the quiet tags. Only how the
 // sheet looks; the picks, rules, and saves stay in signup-form.tsx, as before.
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { LineIcon } from "@/components/line-icon";
 import { formatTime, utcToZonedDate, formatDate } from "@/lib/time";
 import type { PublicShift, PublicStation } from "./signup-form";
@@ -64,7 +64,7 @@ export function Tag({ children }: { children: ReactNode }) {
 /** "‹ All jobs": a step's way back, 44 px tall. */
 export function BackLink({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <p className="mt-3">
+    <p>
       <button type="button" onClick={onClick} className={LINK}>
         <span aria-hidden className="mr-1">
           ‹
@@ -78,7 +78,7 @@ export function BackLink({ onClick, children }: { onClick: () => void; children:
 /**
  * The pinned bar at the bottom of the sign-up sheet's steps: what's picked, in words, and the step's one filled button
  * (L13). A job's page adds "Save and pick more" (an outline). With the keyboard up it keeps its buttons and drops the
- * status line (L40); the page leaves room under it (L21, globals.css [data-step-bar]).
+ * status line (L40); the page leaves room under it (L21, globals.css [data-sheet-bar]).
  */
 export function StepBar({
   status,
@@ -109,9 +109,26 @@ export function StepBar({
         {shortStatus && <span className="kb-only">{shortStatus}</span>}
       </p>
     ) : null;
+  // The page leaves the bar's own height under everything (spacing standard 2026-12-09), measured as it changes: a status
+  // line, the keyboard, or a wrapped button makes it taller.
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const set = () => root.style.setProperty("--sheet-bar", `${Math.ceil(el.getBoundingClientRect().height)}px`);
+    set();
+    const watch = new ResizeObserver(set);
+    watch.observe(el);
+    return () => {
+      watch.disconnect();
+      root.style.removeProperty("--sheet-bar");
+    };
+  }, []);
   return (
     <div
-      data-step-bar
+      ref={bar}
+      data-sheet-bar
       className="fixed inset-x-0 bottom-[var(--pin-bottom,0px)] z-20 border-t-2 border-border bg-surface shadow-[0_-6px_16px_rgb(0_0_0/0.10)]"
     >
       <div className="mx-auto max-w-2xl px-4 py-3">
@@ -246,7 +263,7 @@ export function JobRow({
         aria-label={label}
         aria-disabled={ruledOut ? true : undefined}
         onClick={ruledOut ? undefined : onOpen}
-        className={`flex min-h-16 w-full items-center gap-3 rounded-lg border px-4 py-3 text-left ${
+        className={`flex min-h-11 w-full items-center gap-3 rounded-lg border px-4 py-2 text-left ${
           ruledOut
             ? "cursor-not-allowed border-border bg-background aria-disabled:opacity-60"
             : `bg-surface hover:border-brand ${mine ? "border-2 border-brand" : "border-field-border"}`
@@ -280,7 +297,7 @@ export function JobRow({
 /** Jobs with no open spots fold to the bottom of the list (VS5), still readable and openable (L7). */
 export function FullJobs({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <details className="group mt-3">
+    <details className="group mt-1">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-1 text-sm font-semibold [&::-webkit-details-marker]:hidden">
         <svg aria-hidden viewBox="0 0 20 20" className="size-4 shrink-0 group-open:rotate-90" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M8 5l5 5-5 5" strokeLinecap="round" strokeLinejoin="round" />

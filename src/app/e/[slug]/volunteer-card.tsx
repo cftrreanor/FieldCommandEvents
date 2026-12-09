@@ -11,6 +11,8 @@ const FILLED =
 const OUTLINE =
   "inline-flex min-h-11 w-full items-center justify-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold hover:border-brand";
 const LINK = "inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground";
+// A link inside a sentence: inline, so it never stretches its line; py-3 still gives it a 44 px tap area.
+const INLINE_LINK = "py-3 font-semibold text-brand underline underline-offset-4 dark:text-foreground";
 
 export type VolunteerCardState =
   /** Sign-up is open. `counts`: "32 open spots · 6 items still needed" (New, owner VS3, issue 426). */
@@ -45,9 +47,9 @@ export function VolunteerCard({
 }) {
   const sheet = `/e/${slug}/volunteer`;
   const already = (
-    <p className="mt-1 text-center text-sm">
+    <p className="mt-3 text-center text-sm">
       Already signed up?{" "}
-      <Link href="/my" className={LINK}>
+      <Link href="/my" className={INLINE_LINK}>
         {today ? "See your shift" : "Go to My volunteering"}
       </Link>
     </p>
@@ -56,7 +58,7 @@ export function VolunteerCard({
     <section aria-labelledby="volunteer-card" className="mt-6">
       {state.kind === "open" ? (
         <Card className="border-2 border-brand">
-          <h2 id="volunteer-card" className="text-lg font-semibold">
+          <h2 id="volunteer-card" className="text-lg leading-tight font-semibold">
             Volunteers needed
           </h2>
           {state.counts && <p className="mt-1 font-semibold tabular-nums">{state.counts}</p>}
@@ -71,7 +73,7 @@ export function VolunteerCard({
         </Card>
       ) : state.kind === "later" ? (
         <Card className="border-2 border-brand">
-          <h2 id="volunteer-card" className="flex items-start gap-2 text-lg font-semibold">
+          <h2 id="volunteer-card" className="flex items-start gap-2 text-lg leading-tight font-semibold">
             <LineIcon name="calendar" className="mt-0.5 size-5 shrink-0" />
             <span>
               {itemsOnly ? "Sign-up" : "Volunteer sign-up"} opens {state.when}
@@ -81,7 +83,7 @@ export function VolunteerCard({
           <Link href={sheet} className={`${OUTLINE} mt-4`}>
             {seeWhat}
           </Link>
-          <p className="mt-1 text-center">
+          <p className="-mb-3 text-center">
             {/* A calendar file for the opening day, linking back to the sign-up page (nothing is emailed). */}
             <a href={`${sheet}/opens`} className={LINK}>
               Add a reminder to my calendar
@@ -91,7 +93,7 @@ export function VolunteerCard({
         </Card>
       ) : state.kind === "closed" ? (
         <Card>
-          <h2 id="volunteer-card" className="text-lg font-semibold">
+          <h2 id="volunteer-card" className="text-lg leading-tight font-semibold">
             {itemsOnly ? "Item sign-up is closed" : "Volunteer sign-up is closed"}
           </h2>
           <Link href={sheet} className={`${OUTLINE} mt-4`}>
@@ -101,7 +103,7 @@ export function VolunteerCard({
         </Card>
       ) : state.kind === "mine" ? (
         <Card className="border-2 border-brand">
-          <h2 id="volunteer-card" className="text-lg font-semibold">
+          <h2 id="volunteer-card" className="text-lg leading-tight font-semibold">
             {itemsOnly ? "Your sign-up" : "Your volunteer shifts"}
           </h2>
           <p className="mt-1 text-sm text-muted">
@@ -111,7 +113,7 @@ export function VolunteerCard({
             Go to My volunteering
           </Link>
           {state.more && (
-            <p className="mt-1 text-center">
+            <p className="-mb-3 text-center">
               <Link href={sheet} className={LINK}>
                 Sign up for more
               </Link>
@@ -125,9 +127,9 @@ export function VolunteerCard({
             {itemsOnly ? "Sign-up isn't open" : "Volunteer sign-up isn't open"}
           </h2>
           {state.contact && (
-            <p className="mt-1 text-sm leading-6 text-muted">
+            <p className="mt-1 text-sm text-muted">
               Questions? Email the organizer at{" "}
-              <a href={`mailto:${state.contact}`} className={`${LINK} [overflow-wrap:anywhere]`}>
+              <a href={`mailto:${state.contact}`} className={`${INLINE_LINK} [overflow-wrap:anywhere]`}>
                 {state.contact}
               </a>
             </p>

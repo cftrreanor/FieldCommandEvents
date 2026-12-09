@@ -221,7 +221,7 @@ export default async function EventPublicPage({ params }: Params) {
             rel="noreferrer"
             className={
               vol
-                ? "inline-flex min-h-11 items-center font-medium text-brand underline underline-offset-4 dark:text-foreground"
+                ? "py-3 font-medium text-brand underline underline-offset-4 dark:text-foreground"
                 : "font-medium text-brand underline-offset-4 hover:underline"
             }
           >
@@ -229,7 +229,7 @@ export default async function EventPublicPage({ params }: Params) {
           </a>
         </p>
       )}
-      {event.public_notes && <p className="mt-4 leading-7">{event.public_notes}</p>}
+      {event.public_notes && <p className={vol ? "mt-3" : "mt-4 leading-7"}>{event.public_notes}</p>}
     </EventHeading>
   );
 
@@ -370,14 +370,15 @@ export default async function EventPublicPage({ params }: Params) {
     <EventHeaderBar slug={slug} />
     {band && heading}
     {(bandsHere || roomsHere) && event.status === "published" && <ScheduleUpdateBanner slug={slug} version={event.schedule_updated_at} />}
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12">
+    {/* A volunteer event follows the spacing standard (2026-12-09): header bar to first line py-4 sm:py-8. */}
+    <main className={`mx-auto w-full max-w-2xl flex-1 px-4 ${vol ? "py-4 sm:py-8" : "py-8 sm:py-12"}`}>
       {event.status !== "published" && (
         <Card className="mt-6 bg-brand-soft">
           <p className="text-sm">Preview: this page isn&apos;t public yet. Only your team can see it.</p>
         </Card>
       )}
 
-      {!band && heading}
+      {!band && (vol && event.status === "published" ? <div className="[&>header]:mt-0">{heading}</div> : heading)}
 
       <EventBannerSlot eventId={event.id} audience="public" tz={tz} className="mt-6" />
 

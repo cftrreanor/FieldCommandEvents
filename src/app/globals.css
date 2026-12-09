@@ -570,12 +570,19 @@ html:has(.sticky[class*="bottom-[var(--pin-bottom"]) {
 }
 
 /* The volunteer sign-up sheet's pinned bar (spec 2026-12-09): room under everything after it, the footer included, and
-   keyboard focus stops above it and the keyboard (L21). Its tallest form (a job's page) is about 7.5rem at 390 px. */
-html:has([data-step-bar]) {
-  scroll-padding-bottom: calc(9rem + var(--kb, 0px));
+   keyboard focus stops above it and the keyboard (L21). The bar measures itself into --sheet-bar (step-parts.tsx); the
+   room is its height + 16 px (spacing standard 2026-12-09), 9rem until it has measured. Below xl the page ends in the
+   feedback line, whose own 24 px of bottom padding counts toward the 16. */
+html:has([data-sheet-bar]) {
+  scroll-padding-bottom: calc(var(--sheet-bar, 9rem) + 16px + var(--kb, 0px));
 }
-html:has([data-step-bar]) body {
-  padding-bottom: 9rem;
+html:has([data-sheet-bar]) body {
+  padding-bottom: calc(var(--sheet-bar, 9rem) + 16px);
+}
+@media (max-width: 1279.98px) {
+  html:has([data-sheet-bar]) body {
+    padding-bottom: calc(var(--sheet-bar, 9rem) - 8px);
+  }
 }
 
 /* Phones and tablets: the setup bar is pinned along the bottom, so keyboard focus and links to a

@@ -792,13 +792,13 @@ export function SignupForm({
     };
     const lower = (r: string) => r.charAt(0).toLowerCase() + r.slice(1);
     const heading = (text: ReactNode, size = "text-xl") => (
-      <h2 data-step-heading tabIndex={-1} className={`${size} font-semibold outline-none`}>
+      <h2 data-step-heading tabIndex={-1} className={`${size} font-semibold leading-tight outline-none`}>
         {text}
       </h2>
     );
     const signingLine =
       signing && asks && people.length === 0 ? (
-        <p className="mt-2 flex flex-wrap items-center gap-x-3 text-sm">
+        <p className="flex flex-wrap items-center gap-x-3 text-sm">
           <span>
             Signing up: <span className="font-semibold">{SIGNING_LABEL[signing]}</span>
           </span>
@@ -1042,7 +1042,7 @@ export function SignupForm({
         part === "items" ? `${full.length} ${full.length === 1 ? "list" : "lists"} all covered` : `${full.length} full ${full.length === 1 ? "job" : "jobs"}`;
       const list = (
         <>
-          <ul className="mt-3 space-y-2">{open.map((r) => r.el)}</ul>
+          <ul className="mt-2 space-y-2">{open.map((r) => r.el)}</ul>
           {full.length > 0 && <FullJobs label={foldLabel}>{full.map((r) => r.el)}</FullJobs>}
         </>
       );
@@ -1134,7 +1134,7 @@ export function SignupForm({
         <>
           {signingLine}
           {both && <BackLink onClick={() => goBack({ kind: "help" })}>How would you like to help?</BackLink>}
-          <section className="mt-4">
+          <section className="mt-3">
             {heading(part === "items" ? "Pick something to bring" : "Pick a job")}
             {part === "shifts" && (
               <p className="mt-1 text-sm text-muted">Open one to see its shifts.{zone ? ` All times are ${zone}.` : ""}</p>
@@ -1168,8 +1168,8 @@ export function SignupForm({
             <BackLink onClick={() => goBack({ kind: "list", i, part: isItems ? "items" : "shifts" })}>
               {i !== BOOKER ? `${firstName(i)}'s jobs` : isItems ? "Things to bring" : "All jobs"}
             </BackLink>
-            <Card className="mt-1 p-4 sm:p-5">
-              <h2 data-step-heading tabIndex={-1} className="text-2xl font-semibold outline-none">
+            <Card className="p-4 sm:p-6">
+              <h2 data-step-heading tabIndex={-1} className="text-2xl font-semibold leading-tight outline-none">
                 {st.name}
                 {tags.map((t) => (
                   <span key={t} className="ml-2 align-middle">
@@ -1184,7 +1184,7 @@ export function SignupForm({
                 </p>
               )}
               {st.instructions && (
-                <p className="mt-1 text-sm leading-6 whitespace-pre-line text-muted">
+                <p className="mt-1 text-sm whitespace-pre-line text-muted">
                   <Linkified text={st.instructions} />
                 </p>
               )}
@@ -1214,7 +1214,7 @@ export function SignupForm({
                           </span>
                         </label>
                         {it.note && (
-                          <p className="pl-8 text-sm leading-6 text-muted">
+                          <p className="pl-8 text-sm text-muted">
                             <Linkified text={it.note} />
                           </p>
                         )}
@@ -1483,7 +1483,7 @@ export function SignupForm({
       const p = who === BOOKER ? null : people[who];
       const theirFlags = flags.get(who) ?? [];
       return (
-        <li key={p?.key ?? "me"} id={`row-${p?.key ?? "me"}`} className="scroll-mt-4 space-y-1 px-4 py-3">
+        <li key={p?.key ?? "me"} id={`row-${p?.key ?? "me"}`} className="scroll-mt-4 space-y-1 px-4 pt-3 pb-0">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3">
             <p className="font-semibold">
               {who === BOOKER ? `${me.name} (you)` : p!.name}
@@ -1523,7 +1523,7 @@ export function SignupForm({
                 : `${shiftById.get(id)?.station.name} (${shortWhen(shiftById.get(id)?.when ?? "")}) just filled up. Pick another shift for ${firstName(who)}.`}
             </p>
           ))}
-          <p className="flex flex-wrap gap-x-5">
+          <p className="!mt-0 flex flex-wrap gap-x-5">
             {/* The step-through keeps picks and details on separate steps, so each has its own link (the parent's too). */}
             {!(who === BOOKER && childOnly && !theirFlags.length) && (
               <button type="button" className={LINK} onClick={() => setStep({ kind: "pick", i: who })}>
@@ -1540,7 +1540,7 @@ export function SignupForm({
             )}
           </p>
           {who !== BOOKER && (
-            <p className="border-t border-border pt-1 text-right">
+            <p className="!mt-0 border-t border-border text-right">
               <button type="button" className={QUIET_DANGER} onClick={() => removePerson(who)}>
                 Remove {firstName(who)}
               </button>
@@ -1568,7 +1568,7 @@ export function SignupForm({
                 Website <input name="website" tabIndex={-1} autoComplete="off" />
               </label>
             </div>
-            <div className="space-y-5">
+            <div className="space-y-3">
               {groupLine}
               <div>
                 {heading(childOnly ? "3. Check and confirm" : people.length ? "Last step: check everyone and confirm" : "Last step: check and confirm")}
@@ -1613,7 +1613,7 @@ export function SignupForm({
               )}
               <BotCheck />
               <FormMessage error={state.error} />
-              <p className="text-sm leading-6 text-muted">
+              <p className="text-sm text-muted">
                 Contact details are shared only with the event team.
                 {pickedItems.size > 0 ? " If you bring something, others see your first name (never for anyone under 18) and what you're bringing." : ""}{" "}
                 {retentionLine(keepsHistory, anyMinor)}
@@ -1961,7 +1961,7 @@ export function SignupForm({
           ) : anyMinor && !consent ? (
             <p className="text-center text-sm text-muted">{volWords(vol).Tick} the box above to confirm.</p>
           ) : null}
-          <p className="text-sm leading-6 text-muted">
+          <p className="text-sm text-muted">
             Contact details are shared only with the event team.
             {pickedItems.size > 0 ? " If you bring something, others see your first name (never for anyone under 18) and what you're bringing." : ""}{" "}
             {retentionLine(keepsHistory, anyMinor)}
@@ -2187,7 +2187,7 @@ function BookerStep({
   const firstFull = moreBelow && !waiting ? stations.flatMap((st) => st.shifts).find((sh) => spotsFor(sh.id) <= 0 && !mine.includes(sh.id))?.id : undefined;
 
   return (
-    <form onSubmit={onSubmit} {...ENTER} className="space-y-8">
+    <form onSubmit={onSubmit} {...ENTER} className={vol ? "space-y-6 sm:space-y-8" : "space-y-8"}>
       {signing && onChangeSigning ? (
         <p className="flex flex-wrap items-center gap-x-3 text-sm">
           <span>
@@ -2331,7 +2331,7 @@ function BookerStep({
                       </label>
                       )}
                       {vol && it.note && (
-                        <p className="pl-8 text-sm leading-6 text-muted">
+                        <p className="pl-8 text-sm text-muted">
                           <Linkified text={it.note} />
                         </p>
                       )}
@@ -2462,7 +2462,7 @@ function DetailsFields({
   return (
     <>
       {prefill && (
-        <p className="text-sm leading-6">
+        <p className={`text-sm ${vol ? "" : "leading-6"}`}>
           <span className="font-semibold">Signing up as {prefill.name}.</span>{" "}
           <span className="text-muted">Filled in from your sign-up on this device.</span>{" "}
           <Link href={prefill.differentHref} className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4">
@@ -2513,7 +2513,7 @@ function DetailsFields({
         // Not a <label>: the button inside would take every tap on the words.
         <div className="flex flex-col gap-1.5">
           <span className="text-sm font-semibold">Cell phone</span>
-          <p className="flex flex-wrap items-center gap-x-3 leading-7">
+          <p className={`flex flex-wrap items-center gap-x-3 ${vol ? "" : "leading-7"}`}>
             <span>Phone ending {prefill?.phoneEnding}</span>
             <button type="button" onClick={onTypePhone} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">
               Use a different number
@@ -2557,7 +2557,7 @@ function AskAnAdult({ pageLink, vol }: { pageLink: string; vol?: boolean }) {
   return (
     <div role="status" className="rounded-lg border border-brand/25 bg-brand-soft p-4">
       <p className="font-semibold">A parent or guardian needs to sign you up</p>
-      <p className="mt-1 text-sm leading-6">
+      <p className={`mt-1 text-sm ${vol ? "" : "leading-6"}`}>
         Ask them to open this link and choose &ldquo;Only my child or children.&rdquo; They don&apos;t need a shift of their own. Shifts can fill up,
         so ask soon. Nothing was saved.
       </p>
@@ -2634,9 +2634,9 @@ function ShiftChoices({
 }) {
   if (readOnly)
     return (
-      <ul className="mt-3 space-y-2">
+      <ul className="mt-2 space-y-2">
         {shifts.map((s) => (
-          <li key={s.id} className="flex min-h-14 items-center gap-3 rounded-lg border border-border px-3 py-2.5">
+          <li key={s.id} className="flex min-h-11 items-center gap-3 rounded-lg border border-border px-3 py-2">
             <span className="min-w-0 flex-1">
               <span className="block font-medium">{s.when}</span>
               <span className="block text-sm text-muted">
@@ -2660,7 +2660,7 @@ function ShiftChoices({
         return (
           <li key={s.id}>
             <label
-              className={`flex min-h-14 items-center gap-3 rounded-lg border px-3 py-2.5 transition ${
+              className={`flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2 transition ${
                 off
                   ? "cursor-not-allowed border-border bg-background opacity-60"
                   : isChosen
@@ -2736,7 +2736,7 @@ function Clamped({ text }: { text: string }) {
   const long = text.length > 180 || text.split("\n").length > 3;
   return (
     <div className="mt-1">
-      <p className={`text-sm leading-6 whitespace-pre-line text-muted ${all || !long ? "" : "line-clamp-3"}`}>
+      <p className={`text-sm whitespace-pre-line text-muted ${all || !long ? "" : "line-clamp-3"}`}>
         <Linkified text={text} />
       </p>
       {long && (
@@ -2842,7 +2842,7 @@ export function Confirmed({
             </span>
             {title}
           </h2>
-          <p className="mt-2 leading-7 text-muted">
+          <p className={`mt-2 text-muted ${vol ? "" : "leading-7"}`}>
             {c.emailSent ? (
               <>
                 We emailed a confirmation{c.shifts.length ? " with calendar invites" : ""} to{" "}
@@ -2893,7 +2893,7 @@ export function Confirmed({
             {c.alreadySignedUp === 1 ? "it" : "them"} as is.
           </p>
         )}
-        <p className="text-sm leading-6 text-muted">
+        <p className={`text-sm text-muted ${vol ? "" : "leading-6"}`}>
           {onlyOthers && theirs.length
             ? `This device will remember ${firstNames(theirs.map((p) => p.name))}'s shifts, so you can come back to change or cancel them. No login needed.`
             : "This device will remember your sign-up, so you can come back to view or cancel it. No login needed."}
@@ -2978,7 +2978,7 @@ export function Confirmed({
           {c.alreadySignedUp === 1 ? "it" : "them"} as is.
         </p>
       )}
-      <p className="leading-7 text-muted">
+      <p className={`text-muted ${vol ? "" : "leading-7"}`}>
         {c.emailSent ? (
           <>
             We emailed a confirmation{c.shifts.length ? " with calendar invites" : ""} to <strong className="text-foreground">{c.email}</strong>.

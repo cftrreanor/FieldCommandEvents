@@ -112,7 +112,7 @@ export function ConfirmStep({
       <Card className="space-y-4 p-4 sm:space-y-5 sm:p-6">
         <h2 className="text-xl font-semibold">Sign up for this shift?</h2>
         {filled && (
-          <div role="alert" className="rounded-md border border-danger/30 bg-danger/5 px-3 py-3 text-sm leading-6">
+          <div role="alert" className={`rounded-md border border-danger/30 bg-danger/5 px-3 py-3 text-sm ${vol ? "" : "leading-6"}`}>
             <p className="font-semibold text-danger">
               {filled.job} at {filled.at} just filled up.
             </p>
@@ -149,7 +149,7 @@ export function ConfirmStep({
               {remembered && (
                 <div>
                   <p className="text-sm font-semibold">Signing up as</p>
-                  <p className="mt-1 leading-7 [overflow-wrap:anywhere]">
+                  <p className={`mt-1 ${vol ? "" : "leading-7"} [overflow-wrap:anywhere]`}>
                     {remembered.name} · {remembered.email}
                     {remembered.phoneEnding ? ` · Phone ending ${remembered.phoneEnding}` : ""}
                   </p>

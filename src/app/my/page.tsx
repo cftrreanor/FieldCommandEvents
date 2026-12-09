@@ -20,7 +20,7 @@ import { hasPass, readPass } from "@/lib/volunteer-pass";
 import { ineligibleReason } from "@/lib/group-signup";
 import { cancelMyItem, cancelMyShift, swapMyShift } from "./actions";
 import { EmailMyLinkForm, ForgetDeviceButton } from "./forms";
-import { BringingList, FILLED, LINK, OUTLINE, ShiftCard } from "./parts";
+import { BringingList, FILLED, INLINE_LINK, OUTLINE, ShiftCard } from "./parts";
 
 export const metadata: Metadata = { title: "My volunteering" };
 
@@ -237,7 +237,7 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
         )}
       </HeaderBar>
 
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-4 sm:py-8">
         <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">My volunteering</h1>
         {emails.length > 0 && <p className="mt-1 text-sm text-muted">{emails.join(", ")}</p>}
         {shiftToday && <AutoRefresh status className="mt-1" />}
@@ -266,7 +266,7 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
         {mismatch && (
           <Card className="mt-6 bg-brand-soft">
             <p className="font-medium">You signed up as {mismatch}</p>
-            <p className="mt-1 text-sm leading-6 text-muted">
+            <p className="mt-1 text-sm text-muted">
               To see those sign-ups here too, open the confirmation email we sent to {mismatch} and tap its “View or
               cancel my sign-ups” button. You stay signed in as {user!.email}.
             </p>
@@ -274,9 +274,9 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
         )}
 
         {eventsWithoutShifts.map(([id, ev]) => (
-          <Card key={id} className="mt-8">
-            <h2 className="text-lg font-semibold">{ev.name}</h2>
-            <p className="mt-1 text-sm leading-6 text-muted">
+          <Card key={id} className="mt-6 sm:mt-8">
+            <h2 className="text-lg leading-tight font-semibold">{ev.name}</h2>
+            <p className="mt-1 text-sm text-muted">
               {sections.length === 0 && rows.length === 0
                 ? "You don't have anything signed up right now. Volunteer sign-up is still open."
                 : "Volunteer sign-up is still open for this event."}
@@ -286,11 +286,11 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
         ))}
 
         {sections.length === 0 && eventsWithoutShifts.length === 0 && (
-          <Card className="mt-8">
-            <h2 className="text-lg font-semibold">
+          <Card className="mt-6 sm:mt-8">
+            <h2 className="text-lg leading-tight font-semibold">
               {rows.length || user || hasPass(pass) ? "Nothing coming up here" : "Find your sign-ups"}
             </h2>
-            <p className="mt-1 mb-4 text-sm leading-6 text-muted">
+            <p className="mt-1 mb-4 text-sm text-muted">
               Enter the email you signed up with and we&apos;ll send you a private link. Tap it on this device and
               we&apos;ll remember you here. No password needed.
             </p>
@@ -305,14 +305,14 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
           const tz = head.timezone;
           const days = groupBy(shiftRows, (r) => utcToZonedDate(r.starts_at, tz));
           return (
-            <section key={eventId} className="mt-8">
-              <h2 className="text-xl font-semibold">{head.event_name}</h2>
-              <p className="text-sm text-muted">
+            <section key={eventId} className="mt-6 sm:mt-8">
+              <h2 className="text-xl leading-tight font-semibold">{head.event_name}</h2>
+              <p className="mt-1 text-sm text-muted">
                 {[head.venue_name, head.venue_address].filter(Boolean).join(" · ")}
                 {head.venue_address && (
                   <>
                     {" · "}
-                    <a href={directionsUrl(head.venue_address)} target="_blank" rel="noreferrer" className={LINK}>
+                    <a href={directionsUrl(head.venue_address)} target="_blank" rel="noreferrer" className={INLINE_LINK}>
                       Directions
                     </a>
                   </>
@@ -363,13 +363,13 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
         })}
 
         {past.length > 0 && (
-          <p className="mt-10 text-sm text-muted">
+          <p className="mt-6 sm:mt-8 text-sm text-muted">
             Plus {past.length} past shift{past.length === 1 ? "" : "s"}. Thank you for helping.
           </p>
         )}
 
         {hasPass(pass) && rows.length + items.length > 0 && (
-          <div className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm text-muted">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-2 border-t border-border pt-1 text-sm text-muted sm:mt-6">
             <span>This device remembers your sign-ups.</span>
             <ForgetDeviceButton />
           </div>
@@ -398,7 +398,7 @@ function directionsUrl(address: string) {
 
 function SignUpMoreLink({ slug, primary = false }: { slug: string; primary?: boolean }) {
   return (
-    <Link href={`/e/${slug}/volunteer`} className={primary ? `${FILLED} mt-4 w-full` : `${OUTLINE} mt-4`}>
+    <Link href={`/e/${slug}/volunteer`} className={primary ? `${FILLED} mt-3 w-full sm:mt-4` : `${OUTLINE} mt-3 sm:mt-4`}>
       Sign up for more
     </Link>
   );

@@ -16,6 +16,8 @@ export const OUTLINE =
 export const FILLED =
   "inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand-hover";
 export const LINK = "inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground";
+// A link inside a sentence: inline, so it never stretches its line; py-3 still gives it a 44 px tap area.
+export const INLINE_LINK = "py-3 font-semibold text-brand underline underline-offset-4 dark:text-foreground";
 
 export type ShiftCardRow = {
   timezone: string;
@@ -81,14 +83,14 @@ export function ShiftCard({
     r.lead_email ? { word: "Email", href: `mailto:${r.lead_email}`, icon: "note" as const } : null,
   ].filter((c) => c !== null);
   return (
-    <Card className="p-4 sm:p-5">
+    <Card className="p-4 sm:p-6">
       {/* A shift for someone this person signed up with no email of their own (a parent's child). */}
       {r.for_someone && r.volunteer_name && (
         <p className="mb-1">
           <Badge tone="info">For {r.volunteer_name}</Badge>
         </p>
       )}
-      <p className="text-lg font-semibold tabular-nums">{formatTimeRange(r.starts_at, r.ends_at, tz)}</p>
+      <p className="text-lg leading-tight font-semibold tabular-nums">{formatTimeRange(r.starts_at, r.ends_at, tz)}</p>
       <p className="font-medium">
         {r.station_name} <span className="font-normal text-muted">· {r.shift_title}</span>
       </p>
@@ -99,7 +101,7 @@ export function ShiftCard({
       )}
       {about && <ClampText text={about} />}
       {r.lead_name && (
-        <div className="mt-2 rounded-lg bg-background px-3 py-2.5 text-sm">
+        <div className={`${about.length > 110 ? "mt-0" : "mt-3"} rounded-lg bg-background p-3 text-sm`}>
           <p>
             <span className="font-medium">{yourLeadLabel(kind)}</span> {r.lead_name}
             {r.lead_phone && (
@@ -122,7 +124,7 @@ export function ShiftCard({
       )}
       {/* Calendar buttons on every card, checked in or not. Someone they signed up with no email gets no invite of
           their own, so there's none to keep up to date, and no ⓘ. */}
-      <div className="mt-2">
+      <div className="mt-3">
         {r.for_someone ? (
           <p className="text-sm text-muted">Add to calendar</p>
         ) : (
@@ -133,10 +135,10 @@ export function ShiftCard({
         <CalendarButtons googleUrl={googleUrl} icsUrl={icsUrl} job={r.station_name} />
       </div>
       {r.checked_in_at ? (
-        <p className="mt-2 flex min-h-11 items-center border-t border-border pt-1 text-sm font-semibold">✓ Checked in</p>
+        <p className="mt-3 -mb-3 flex min-h-11 items-center border-t border-border text-sm font-semibold">✓ Checked in</p>
       ) : (
         // Switch first, then the quieter Cancel, set apart at the other end. Opening Switch takes the whole row.
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 border-t border-border pt-1 [&:has(details[open])>form]:hidden">
+        <div className="mt-3 -mb-3 flex flex-wrap items-center justify-between gap-x-4 border-t border-border [&:has(details[open])>form]:hidden">
           {switchTo && swap && <SwitchShiftForm action={swap} options={switchTo} open={openSwitch} className="open:basis-full" />}
           <CancelShiftButton
             action={cancel}
@@ -155,7 +157,7 @@ export type BringingRow = { signup_id: string; item_name: string; station_name: 
 /** "What you're bringing", before the shifts as today, with a 44 px Cancel. */
 export function BringingList({ rows, cancel }: { rows: BringingRow[]; cancel: (signupId: string) => () => Promise<ActionState> }) {
   return (
-    <Card className="mt-2 p-0">
+    <div className="mt-2 rounded-lg border border-border bg-surface shadow-card">
       <ul className="divide-y divide-border">
         {rows.map((r) => (
           <li key={r.signup_id} className="flex items-center justify-between gap-3 px-4 py-3">
@@ -168,12 +170,12 @@ export function BringingList({ rows, cancel }: { rows: BringingRow[]; cancel: (s
                   <span className="font-medium">Drop-off:</span> {r.station_location}
                 </p>
               )}
-              {r.instructions && <p className="mt-1 text-sm leading-6 text-muted">{r.instructions}</p>}
+              {r.instructions && <p className="mt-1 text-sm text-muted">{r.instructions}</p>}
             </div>
             <CancelItemButton action={cancel(r.signup_id)} label={r.item_name} />
           </li>
         ))}
       </ul>
-    </Card>
+    </div>
   );
 }

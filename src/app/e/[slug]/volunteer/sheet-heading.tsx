@@ -36,7 +36,7 @@ export function ClampedNotes({ text }: { text: string }) {
   const long = text.length > 110 || text.split("\n").length > 2;
   return (
     <div className="mt-2">
-      <p className={`leading-7 whitespace-pre-line ${all || !long ? "" : "line-clamp-2"}`}>{text}</p>
+      <p className={`whitespace-pre-line ${all || !long ? "" : "line-clamp-2"}`}>{text}</p>
       {long && (
         <button
           type="button"
