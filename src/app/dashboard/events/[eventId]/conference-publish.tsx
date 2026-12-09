@@ -8,6 +8,7 @@ import { brand } from "@/lib/brand";
 import { asksChildName, loadConferenceSettings } from "@/lib/conference-settings";
 import { meetingStarts, meetingSummary, modesLabel, modesOf, weeklyMeetingCount, weeklySummary, type ConferenceSettings } from "@/lib/conferences";
 import { getOrigin } from "@/lib/data";
+import { conferenceBookedCount } from "@/lib/conference-access";
 import { loadSetupFacts } from "@/lib/setup-facts";
 import type { createClient } from "@/lib/supabase/server";
 import { formatDate, formatTimeRange, utcToZonedTime } from "@/lib/time";
@@ -45,11 +46,14 @@ const ROW = "flex min-h-14 items-center justify-between gap-3 px-4 py-2 text-sm 
 
 const day = (d: string) => formatDate(d, { year: undefined });
 
-/** "Thu, Feb 11 · 3:00 PM – 7:00 PM · Cedar Ridge Elementary": the same line as the volunteer Publish step. */
-function sub(e: ConferenceEvent, placeMissing: boolean) {
+/**
+ * "Thu, Feb 11 · Cedar Ridge Elementary". The hours show only before times are saved: once they are, the card below
+ * says the times families can book, and two different ranges would read as a mismatch.
+ */
+function sub(e: ConferenceEvent, placeMissing: boolean, timesSaved: boolean) {
   return [
     e.starts_on === e.ends_on ? day(e.starts_on) : `${day(e.starts_on)} – ${formatDate(e.ends_on)}`,
-    e.starts_on === e.ends_on && e.window_start && e.window_end ? formatTimeRange(e.window_start, e.window_end, e.timezone, { zone: false }) : null,
+    !timesSaved && e.starts_on === e.ends_on && e.window_start && e.window_end ? formatTimeRange(e.window_start, e.window_end, e.timezone, { zone: false }) : null,
     placeMissing ? "Place not added yet" : e.venue_name || e.venue_address,
   ]
     .filter(Boolean)
@@ -72,17 +76,34 @@ const Chevron = () => (
   </span>
 );
 
+/** "Your meetings", with how many are booked when any are: the way to the teacher's meetings page. */
+function MeetingsRow({ eventId, booked }: { eventId: string; booked: number }) {
+  return (
+    <Link
+      href={`/dashboard/events/${eventId}/conferences/meetings`}
+      className="flex min-h-14 items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3 shadow-card hover:bg-brand-soft"
+    >
+      <span>
+        <span className="block text-lg font-semibold">Your meetings</span>
+        {booked > 0 && <span className="block text-sm text-muted tabular-nums">{booked} booked</span>}
+      </span>
+      <Chevron />
+    </Link>
+  );
+}
+
 /**
  * A conference draft's Publish step (spec 2026-12-08, screens 50–54): the first thing missing, the one-at-a-time
  * limit, or the booking page with its optional contact email and what publishing does. The one filled button is in
  * the pinned bar, and publishing does what today's Publish event button does (publishAndOpen).
  */
 export async function ConferencePublishStep({ supabase, event }: { supabase: Supabase; event: ConferenceEvent }) {
-  const [facts, { saved }, child, limit] = await Promise.all([
+  const [facts, { saved }, child, limit, booked] = await Promise.all([
     loadSetupFacts(event.id),
     loadConferenceSettings(supabase, event.id),
     asksChildName(supabase, event.id),
     oneAtATime(supabase, event.id, event.organization_id, event.event_type),
+    conferenceBookedCount(supabase, event.id),
   ]);
   const base = `/dashboard/events/${event.id}`;
   const timesMissing = facts?.conferenceTimesMissing ?? null;
@@ -101,6 +122,7 @@ export async function ConferencePublishStep({ supabase, event }: { supabase: Sup
       planBlock={first ? null : (facts?.planBlock ?? null)}
       limit={limit}
       child={child}
+      booked={booked}
       publishButton={
         <ActionButton action={publishAndOpen.bind(null, event.id)} pendingText="Publishing…" className="shrink-0">
           Publish and open booking
@@ -120,6 +142,7 @@ export function ConferencePublishView({
   planBlock,
   limit,
   child,
+  booked = 0,
   publishButton,
   contact,
 }: {
@@ -130,6 +153,8 @@ export function ConferencePublishView({
   planBlock: { reason: string; other?: { id: string; name: string } | null } | null;
   limit: { pkg: string | null; other: { id: string; name: string; endsOn: string } } | null;
   child: boolean;
+  /** Families still booked on an unpublished conference: their meetings stay one tap away (as the old page had). */
+  booked?: number;
   publishButton: ReactNode;
   contact: ReactNode;
 }) {
@@ -158,7 +183,7 @@ export function ConferencePublishView({
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-5xl flex-col">
       <h1 className="text-3xl font-medium tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{event.name}</h1>
-      <p className="mt-1 text-sm text-muted">{sub(event, placeMissing) || "Add your day and hours in Meeting times"}</p>
+      <p className="mt-1 text-sm text-muted">{sub(event, placeMissing, Boolean(saved?.times_saved_at)) || "Add your day and hours in Meeting times"}</p>
       <div className="mt-4 mb-6 flex-1">
         {first ? (
           <div className={`${CARD} space-y-4`}>
@@ -258,6 +283,11 @@ export function ConferencePublishView({
             </Info>
           </div>
         )}
+        {booked > 0 && (
+          <div className="mt-4">
+            <MeetingsRow eventId={event.id} booked={booked} />
+          </div>
+        )}
       </div>
       {bar}
     </div>
@@ -269,17 +299,31 @@ export function ConferencePublishView({
  * and the step pages to change times or place. The event's full page is the usual page from then on.
  */
 export async function ConferencePublished({ supabase, event }: { supabase: Supabase; event: ConferenceEvent }) {
-  const { saved } = await loadConferenceSettings(supabase, event.id);
+  const [{ saved }, booked] = await Promise.all([loadConferenceSettings(supabase, event.id), conferenceBookedCount(supabase, event.id)]);
   const url = `${await getOrigin()}/e/${event.slug}/book`;
   const [qrSvg, qrPng] = await Promise.all([
     QRCode.toString(url, { type: "svg", margin: 1, width: 160 }),
     QRCode.toDataURL(url, { margin: 2, width: 1024 }),
   ]);
-  return <ConferencePublishedView event={event} saved={saved} url={url} qrSvg={qrSvg} qrPng={qrPng} />;
+  return <ConferencePublishedView event={event} saved={saved} url={url} qrSvg={qrSvg} qrPng={qrPng} booked={booked} />;
 }
 
 /** The published moment from its facts (also drawn with made-up data for the built check). */
-export function ConferencePublishedView({ event, saved, url, qrSvg, qrPng }: { event: ConferenceEvent; saved: ConferenceSettings | null; url: string; qrSvg: string; qrPng: string }) {
+export function ConferencePublishedView({
+  event,
+  saved,
+  url,
+  qrSvg,
+  qrPng,
+  booked = 0,
+}: {
+  event: ConferenceEvent;
+  saved: ConferenceSettings | null;
+  url: string;
+  qrSvg: string;
+  qrPng: string;
+  booked?: number;
+}) {
   const base = `/dashboard/events/${event.id}`;
   const weekly = saved?.schedule === "weekly";
   const shown = url.replace(/^https?:\/\//, "");
@@ -296,7 +340,7 @@ export function ConferencePublishedView({ event, saved, url, qrSvg, qrPng }: { e
           ← My events
         </Link>
         <h1 className="text-3xl font-medium tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{event.name}</h1>
-        <p className="mt-1 text-sm text-muted">{sub(event, false)}</p>
+        <p className="mt-1 text-sm text-muted">{sub(event, false, Boolean(saved?.times_saved_at))}</p>
       </div>
       <div role="status" className="rounded-lg border border-success/40 bg-success/10 px-4 py-3 text-sm">
         <p className="font-semibold">
@@ -335,10 +379,7 @@ export function ConferencePublishedView({ event, saved, url, qrSvg, qrPng }: { e
           ))}
         </p>
       </div>
-      <Link href={`${base}/conferences/meetings`} className="flex min-h-14 items-center justify-between rounded-lg border border-border bg-surface px-4 py-3 shadow-card hover:bg-brand-soft">
-        <span className="text-lg font-semibold">Your meetings</span>
-        <Chevron />
-      </Link>
+      <MeetingsRow eventId={event.id} booked={booked} />
       <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
         {rows.map((r) => (
           <li key={r.title}>

@@ -44,7 +44,7 @@ export function StepPage({
  */
 export function ConferenceStepPage({ eventId, title, back, children }: { eventId: string; title: string; back?: { href: string; label: string }; children: ReactNode }) {
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-5xl flex-col" data-required-marks>
+    <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-5xl flex-col" data-required-marks data-bar-says-missing>
       {back && (
         <Link href={back.href} className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground">
           <span aria-hidden>←&nbsp;</span>

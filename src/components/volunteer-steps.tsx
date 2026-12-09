@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { markCopyStep } from "@/app/dashboard/duplicate-actions";
+import { useStepStatus } from "@/components/step-status";
 import { usePendingCounts } from "@/components/pending-edits";
 import { listAnd } from "@/lib/duplicate-words";
 import { useNeedsNow } from "@/components/needs-store";
@@ -37,6 +38,7 @@ function VolunteerSetupSteps({ eventId, kind, facts, preview = false, conference
   const pathname = usePathname();
   // Something on this page isn't saved: the step it's on doesn't say ready.
   const pending = usePendingCounts();
+  const barSays = useStepStatus();
   const unsaved = pending.failed + pending.incomplete + pending.unadded > 0;
   const base = `/dashboard/events/${eventId}`;
   // A volunteer event's steps follow its checks on Details, as Details has them right now (owner rows 22, 25).
@@ -211,8 +213,9 @@ function VolunteerSetupSteps({ eventId, kind, facts, preview = false, conference
     if (preview) return <span className="text-muted"> · Now</span>;
     const s = steps[here];
     const saving = !unsaved && pending.saving > 0;
-    const warn = !saving && (needsWork.includes(s) || unsaved);
-    const said = saving ? "Saving…" : words(s, here).replace(/^Now · /, "");
+    // The page's pinned bar has a warning ("Not saved", "Check the room"): the header says the same.
+    const warn = !saving && (needsWork.includes(s) || unsaved || Boolean(barSays));
+    const said = saving ? "Saving…" : (barSays ?? words(s, here).replace(/^Now · /, ""));
     return (
       <span className={warn ? "font-medium text-warning" : "text-muted"}>
         {" "}

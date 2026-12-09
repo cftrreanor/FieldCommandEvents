@@ -184,7 +184,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
   // "Conference details", and Next saves it (createEvent), as today's "Save and continue" did.
   if (type === "conference") {
     return (
-      <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-5xl flex-col" data-required-marks>
+      <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-5xl flex-col" data-required-marks data-bar-says-missing>
         <SetupSteps eventId="" kind="meeting" facts={{ middleDone: false, middleNote: null, count: null, skip: ["options"] }} preview conference />
         <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">Conference details</h1>
         <p className="mt-1 text-sm text-muted">{changeKind}</p>

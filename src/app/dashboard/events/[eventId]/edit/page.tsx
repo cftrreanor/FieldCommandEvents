@@ -161,7 +161,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
   if (stepOnly && event.event_type === "conference") {
     const [askChild, one] = await Promise.all([asksChildName(supabase, eventId), oneAtATime(supabase, eventId, event.organization_id, event.event_type)]);
     return (
-      <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-5xl flex-col" data-required-marks>
+      <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-5xl flex-col" data-required-marks data-bar-says-missing>
         <h1 className="text-3xl font-medium tracking-tight [overflow-wrap:anywhere] sm:text-4xl">Conference details</h1>
         <SavedBy eventId={eventId} area={["details", "files"]} className="mt-1" />
         <ConferenceDetailsForm

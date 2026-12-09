@@ -329,7 +329,11 @@ export async function saveMeetingPlace(eventId: string, _prev: ActionState, form
   if (video) {
     if (!linkOk && !(partial && !link)) fieldErrors.videoLink = "Paste your meeting link. It starts with https://";
     if (passcode.length > 50 || /\s/.test(passcode)) fieldErrors.videoPasscode = "Enter just the passcode, with no spaces.";
-    if (!waitingRoom && !partial) fieldErrors.waitingRoom = "Set up your meeting with a waiting room, then check this.";
+    if (!waitingRoom && !partial) {
+      // Conferences say "check"; meetings keep their word until their own redesign (as placeMissing does).
+      const { data: kind } = await supabase.from("events").select("event_type").eq("id", eventId).maybeSingle();
+      fieldErrors.waitingRoom = `Set up your meeting with a waiting room, then ${kind && isMeeting(kind.event_type) ? "tick" : "check"} this.`;
+    }
   }
   if (partial) {
     // A missing address or room doesn't stop the rest saving in the setup step (the step says what's missing).

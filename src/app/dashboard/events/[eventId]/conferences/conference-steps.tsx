@@ -10,13 +10,14 @@
 // Segments, Info (ⓘ), DateField, TimeField, and NumberInput.
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type ComponentProps, type ReactNode } from "react";
 import { ActionForm } from "@/components/action-form";
 import { useAutosaveForm, type AutoStatus } from "@/components/autosave";
 import { DateField } from "@/components/date-field";
 import { LineIcon } from "@/components/line-icon";
 import { NumberInput } from "@/components/number-input";
 import { setPending } from "@/components/pending-edits";
+import { setStepStatus } from "@/components/step-status";
 import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { DANGER_OUTLINE, FILLED, LINK, OFF, OUTLINE, Segments, SetupBar, type BarStatus } from "@/components/setup-parts";
 import { SubmitButton } from "@/components/submit-button";
@@ -81,10 +82,25 @@ function FieldProblem({ id, children }: { id?: string; children: ReactNode }) {
  * A label, its box, the box's problem right under it, then its hint. An empty required box says "▲ Fill this in" under
  * itself once it's left or Next is pressed (RequiredFields and globals.css), never before (L22).
  */
-function Box({ label, hint, problem, problemId, children, className = "" }: { label: string; hint?: ReactNode; problem?: string | null; problemId?: string; children: ReactNode; className?: string }) {
+function Box({
+  label,
+  hint,
+  problem,
+  problemId,
+  children,
+  className = "",
+}: {
+  label: string;
+  hint?: ReactNode;
+  problem?: string | null;
+  problemId?: string;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <div data-box className={`grid content-start gap-1.5 ${className}`}>
-      <label className="flex flex-col gap-1.5">
+      {/* data-own-problem: this box's own words say what's wrong, so the shared "Check this answer" stays off. */}
+      <label className="flex flex-col gap-1.5" data-own-problem={problem ? "" : undefined}>
         <span data-field-label className="text-sm font-semibold">
           {label}
         </span>
@@ -125,6 +141,15 @@ function DraftBar({
 }) {
   const line = failedWhat ? `${failedWhat} not saved` : "Not saved";
   const go = useRef<HTMLAnchorElement>(null);
+  // The step bar's header says what this bar warns about, in the same words.
+  const failedLine = status.kind === "failed" ? line : null;
+  const warnLine =
+    failedLine ??
+    (fix || status.kind === "incomplete" ? "Not saved" : status.kind === "saving" || status.kind === "waiting" || status.kind === "saved" ? null : (todo ?? null));
+  useEffect(() => {
+    setStepStatus(warnLine);
+  }, [warnLine]);
+  useEffect(() => () => setStepStatus(null), []);
   let bar: ReactNode;
   if (status.kind === "failed" && status.retry) {
     bar = (
@@ -182,6 +207,7 @@ function LiveBar({
   label = "Save changes",
   problem,
   disabled,
+  onCancel,
 }: {
   editing: boolean;
   justSaved: boolean;
@@ -189,12 +215,25 @@ function LiveBar({
   label?: string;
   problem?: string | null;
   disabled?: boolean;
+  /** Today's Cancel (SaveCancel): puts the form back as it was saved. */
+  onCancel?: () => void;
 }) {
-  const button = (
+  const save = (
     <SubmitButton disabled={disabled} pendingText="Saving…" className="shrink-0">
       {label}
     </SubmitButton>
   );
+  const button =
+    editing && onCancel ? (
+      <span className="flex shrink-0 flex-wrap justify-end gap-2">
+        <button type="button" onClick={onCancel} className={OUTLINE}>
+          Cancel
+        </button>
+        {save}
+      </span>
+    ) : (
+      save
+    );
   if (problem) return <SetupBar status={{ kind: "unadded", line: problem, next: "Choose above" }} action={button} />;
   if (editing || !saved) return <SetupBar status={{ kind: "unadded", line: "Not saved yet", next: "People who booked see no change until you save" }} action={button} />;
   if (justSaved) return <SetupBar status={{ kind: "saved", line: "All changes saved" }} />;
@@ -424,7 +463,13 @@ const DAY_LETTERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
  * families can book in their own card (beside the form on a laptop).
  */
 export function ConferenceTimesForm(props: TimesProps) {
-  const { action, initial, date, endDate, start, end, booked, weeklyIncluded, planName, zone, draft, copyAction, bookedTimes = [] } = props;
+  // Cancel starts the form again from what's saved, as today's setVersion did.
+  const [version, setVersion] = useState(0);
+  return <TimesInner key={version} {...props} onCancel={() => setVersion((v) => v + 1)} />;
+}
+
+function TimesInner(props: TimesProps & { onCancel: () => void }) {
+  const { onCancel, action, initial, date, endDate, start, end, booked, weeklyIncluded, planName, zone, draft, copyAction, bookedTimes = [] } = props;
   const autosave = Boolean(draft);
   const auto = useAutosaveForm(autosave, "A change to your meeting times");
   const [editing, setEditingNow] = useState(false);
@@ -874,6 +919,7 @@ export function ConferenceTimesForm(props: TimesProps) {
             saved={Boolean(initial.times_saved_at)}
             problem={outside.length ? `${outside.length} don't fit` : null}
             label={outside.length ? (picked === "email" ? `Save and email ${people(outside.length)}` : `Save, I'll contact ${people(outside.length)}`) : "Save changes"}
+            onCancel={onCancel}
           />
         )}
       </ActionForm>
@@ -922,7 +968,6 @@ export function ConferenceTimesForm(props: TimesProps) {
                   value={drawer.start}
                   aria-invalid={drawerTried && Boolean(drawerProblems.start)}
                   aria-describedby={drawerTried && drawerProblems.start ? `${drawerKey}-start` : undefined}
-                  className={bad(drawerTried && drawerProblems.start)}
                   onChange={(e) => setDrawer({ ...drawer, start: e.target.value })}
                 />
               </Box>
@@ -1010,7 +1055,13 @@ const WAYS: { value: Mode; label: string; sub: string }[] = [
  * Where you'll meet. Today's PlaceForm fields and saves (a draft saves what's there with `partial`; live saves all or
  * nothing, and emails nobody), with the explaining text behind ⓘ and each way to meet in its own section.
  */
-export function ConferencePlaceForm({
+export function ConferencePlaceForm(props: Omit<ComponentProps<typeof PlaceInner>, "onCancel">) {
+  const [version, setVersion] = useState(0);
+  return <PlaceInner key={version} {...props} onCancel={() => setVersion((v) => v + 1)} />;
+}
+
+function PlaceInner({
+  onCancel,
   action,
   initial,
   hours,
@@ -1033,6 +1084,7 @@ export function ConferencePlaceForm({
   lastRoomFrom?: string | null;
   saved: boolean;
   draft?: { next: Next };
+  onCancel: () => void;
 }) {
   const autosave = Boolean(draft);
   const auto = useAutosaveForm(autosave, "A change to where you'll meet");
@@ -1125,12 +1177,14 @@ export function ConferencePlaceForm({
           {inPerson && (
             <section className="space-y-4 border-t border-border pt-4">
               <h2 className="text-base font-semibold">In person</h2>
-              <VenuePicker required={!autosave} searchEnabled={venueSearchEnabled} initial={venue} timezone={timezone} kind="School" example="For example, Cedar Ridge Elementary" />
+              <VenuePicker required={!autosave} markRequired searchEnabled={venueSearchEnabled} initial={venue} timezone={timezone} kind="School" example="For example, Cedar Ridge Elementary" />
               <div className="grid gap-1.5">
                 <Box label="Room and directions" problem={problems.room} problemId={`${id}-room`} hint={fromLast ? undefined : "In each family's confirmation and reminder"}>
                   <Textarea
                     name="room"
                     required={!autosave}
+                    // A draft saves without it (the partial save), but it's still needed to publish: its asterisk shows.
+                    data-mark-required
                     rows={1}
                     maxLength={200}
                     value={room}
@@ -1169,6 +1223,7 @@ export function ConferencePlaceForm({
                   type={autosave ? "text" : "url"}
                   inputMode="url"
                   required={!autosave}
+                  data-mark-required
                   maxLength={500}
                   value={link}
                   enterKeyHint="next"
@@ -1275,7 +1330,7 @@ export function ConferencePlaceForm({
           }}
         />
       ) : (
-        <LiveBar editing={editing} justSaved={justSaved} saved={saved} disabled={!modes.length} />
+        <LiveBar editing={editing} justSaved={justSaved} saved={saved} disabled={!modes.length} onCancel={onCancel} />
       )}
     </ActionForm>
   );
@@ -1319,6 +1374,7 @@ export function ConferenceOptions({
   live?: boolean;
 }) {
   const offAuto = useAutosaveForm(!live, "A change to your days off");
+  const [offVersion, setOffVersion] = useState(0);
   const windowAuto = useAutosaveForm(!live, "A change to how far ahead families book");
   const contactAuto = useAutosaveForm(true, "A change to your contact email");
   const parts = [
@@ -1345,7 +1401,7 @@ export function ConferenceOptions({
     <div className={COLUMN}>
       {!live ? <p className="-mt-1 mb-4 text-sm text-muted">All optional, now or later</p> : <div className="mb-2" />}
       <div className="mb-6 flex-1 space-y-4">
-        {weekly && <DaysOffCard action={daysOff} closedDates={closedDates} auto={live ? null : offAuto} />}
+        {weekly && <DaysOffCard key={offVersion} action={daysOff} closedDates={closedDates} auto={live ? null : offAuto} onCancel={() => setOffVersion((v) => v + 1)} />}
         {!live && (
           <ActionForm action={times} resetOnSuccess={false} className={CARD} onEdit={windowAuto.edited} onSuccess={windowAuto.saved} onError={windowAuto.failed} quiet noToast>
             <input type="hidden" name="part" value="extras" />
@@ -1386,7 +1442,7 @@ export function ConferenceOptions({
 }
 
 /** Days off as rows with Edit, and a drawer to add or change one (the break drawer's shape). */
-function DaysOffCard({ action, closedDates, auto }: { action: Action; closedDates: string[]; auto: ReturnType<typeof useAutosaveForm> | null }) {
+function DaysOffCard({ action, closedDates, auto, onCancel }: { action: Action; closedDates: string[]; auto: ReturnType<typeof useAutosaveForm> | null; onCancel?: () => void }) {
   const [rows, setRows] = useState<DayOff[]>(() => dateRuns(closedDates).map((r, i) => ({ key: i, ...r })));
   const [nextKey, setNextKey] = useState(100);
   const [drawer, setDrawer] = useState<{ key: number | null; from: string; to: string } | null>(null);
@@ -1470,7 +1526,7 @@ function DaysOffCard({ action, closedDates, auto }: { action: Action; closedDate
         >
           + Add a day off
         </button>
-        {!auto && <LiveBar editing={editing} justSaved={justSaved} />}
+        {!auto && <LiveBar editing={editing} justSaved={justSaved} onCancel={onCancel} />}
       </ActionForm>
       <SetupDrawer
         open={Boolean(drawer)}
