@@ -88,9 +88,23 @@ const MAIN: { [K in keyof typeof VOLUNTEER]: K extends "copy" ? { [C in keyof ty
 
 export type KindWords = typeof MAIN;
 
+/**
+ * Parent-teacher conferences, moved to the volunteer steps (spec docs/design-specs/2026-12-08-conference-setup.md):
+ * main's words, with the brand voice's "check" and "package" (E9, CS3). Meetings keep main's words (E4).
+ */
+const CONFERENCE: KindWords = {
+  ...MAIN,
+  tick: "check",
+  Tick: "Check",
+  ticked: "checked",
+  NotTicked: "Not checked",
+  plan: "package",
+  canceling: "Canceling…",
+};
+
 /** The words for a kind of event ("volunteer", "band_contest", "fair", "group_event", …). */
 export function words(kind: string | null | undefined): KindWords {
-  return kind === "volunteer" ? VOLUNTEER : MAIN;
+  return kind === "volunteer" ? VOLUNTEER : kind === "conference" ? CONFERENCE : MAIN;
 }
 
 /** The same, where a page only knows whether it's a volunteer event. */

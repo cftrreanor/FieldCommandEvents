@@ -4,8 +4,9 @@ import { redirect } from "next/navigation";
 import { Card } from "@/components/ui";
 import { saveDaysOff, saveMeetingContact, saveMeetingTimes } from "../actions";
 import { DaysOffForm, MeetingContactForm, MeetingTimesForm } from "../conference-forms";
+import { ConferenceOptions } from "../conference-steps";
 import { loadMeetingSetup } from "../load";
-import { StepPage } from "../step-page";
+import { ConferenceStepPage, StepPage } from "../step-page";
 
 export const metadata: Metadata = { title: "More options" };
 
@@ -18,6 +19,28 @@ export const metadata: Metadata = { title: "More options" };
 export default async function MeetingOptionsStep({ params }: PageProps<"/dashboard/events/[eventId]/conferences/options">) {
   const { eventId } = await params;
   const s = await loadMeetingSetup(eventId);
+  // Parent-teacher conferences (spec 2026-12-08-conference-setup.md). A draft with weekly hours: three cards that save
+  // themselves under one bar. Published (or booked): today's Days off tab (Save) and contact email (saves itself);
+  // the booking window saves with Meeting times, as on today's Meeting setup.
+  if (!s.meeting) {
+    const live = s.published || s.booked > 0;
+    if (!live && !s.weekly) redirect(`/dashboard/events/${eventId}#publish`);
+    return (
+      <ConferenceStepPage eventId={eventId} title="More options" back={s.published ? { href: `/dashboard/events/${eventId}`, label: s.event.name } : undefined}>
+        <ConferenceOptions
+          daysOff={saveDaysOff.bind(null, eventId)}
+          times={saveMeetingTimes.bind(null, eventId)}
+          contact={saveMeetingContact.bind(null, eventId)}
+          initial={s.settings}
+          closedDates={s.settings.closed_dates}
+          contactEmail={s.settings.contact_email ?? null}
+          next={{ href: `/dashboard/events/${eventId}#publish`, label: "Publish" }}
+          live={live}
+          weekly={s.weekly}
+        />
+      </ConferenceStepPage>
+    );
+  }
   // Published, or unpublished with people still booked: changes wait for Save, on Meeting setup.
   if (s.published || s.booked > 0) redirect(`${s.base}?tab=times`);
   // One day: no More options step; its contact email is on Publish (owner, 2026-11-09).

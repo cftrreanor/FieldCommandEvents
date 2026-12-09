@@ -46,6 +46,8 @@ import { asksChildName, loadConferenceSettings } from "@/lib/conference-settings
 import { weeklySummary } from "@/lib/conferences";
 import { displayTime } from "@/lib/schedule";
 import { EventForm } from "../../_components/event-form";
+import { ConferenceDetailsForm } from "../conferences/conference-steps";
+import { oneAtATime } from "../conferences/load";
 import { SETUP_STEPS, SetupFooter, SetupHeader, setupHref } from "../../_components/setup-steps";
 import { ActionForm } from "@/components/action-form";
 import { SubmitButton } from "@/components/submit-button";
@@ -150,6 +152,41 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
           more={isAdmin ? <SetupLogo eventId={eventId} logo={logo.logo} color={logo.color} /> : undefined}
           from={from}
           copiedLine={copiedLine}
+        />
+      </div>
+    );
+  }
+  // A parent-teacher conference's Details step, phone first (spec 2026-12-08-conference-setup.md): the name, time zone,
+  // and child's name, saving as you go through updateEvent as today's form did. Its description stays in Event settings.
+  if (stepOnly && event.event_type === "conference") {
+    const [askChild, one] = await Promise.all([asksChildName(supabase, eventId), oneAtATime(supabase, eventId, event.organization_id, event.event_type)]);
+    return (
+      <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-5xl flex-col" data-required-marks>
+        <h1 className="text-3xl font-medium tracking-tight [overflow-wrap:anywhere] sm:text-4xl">Conference details</h1>
+        <SavedBy eventId={eventId} area={["details", "files"]} className="mt-1" />
+        <ConferenceDetailsForm
+          action={updateEvent.bind(null, eventId)}
+          organizationId={event.organization_id}
+          eventType={event.event_type}
+          autosave
+          initial={{
+            name: event.name,
+            timezone: event.timezone,
+            askChildName: askChild,
+            startsOn: event.starts_on,
+            endsOn: event.ends_on,
+            startTime: event.window_start ? utcToZonedTime(event.window_start, event.timezone) : "",
+            endTime: event.window_end ? utcToZonedTime(event.window_end, event.timezone) : "",
+          }}
+          next={{ href: `/dashboard/events/${eventId}/conferences/times`, label: "Meeting times" }}
+          oneAtATime={
+            one
+              ? {
+                  line: `${one.pkg ? `Your ${one.pkg} package` : "Your package"} publishes one conference at a time. ${one.other.name} is published until it ends ${formatDate(one.other.endsOn, { weekday: undefined, year: undefined })}`,
+                  other: one.other.name,
+                }
+              : null
+          }
         />
       </div>
     );

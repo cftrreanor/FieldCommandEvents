@@ -1,0 +1,357 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import QRCode from "qrcode";
+import { Badge } from "@/components/ui";
+import { SetupBar } from "@/components/setup-parts";
+import { VolunteerCopyButton } from "@/components/volunteer-copy-button";
+import { brand } from "@/lib/brand";
+import { asksChildName, loadConferenceSettings } from "@/lib/conference-settings";
+import { meetingStarts, meetingSummary, modesLabel, modesOf, weeklyMeetingCount, weeklySummary, type ConferenceSettings } from "@/lib/conferences";
+import { getOrigin } from "@/lib/data";
+import { loadSetupFacts } from "@/lib/setup-facts";
+import type { createClient } from "@/lib/supabase/server";
+import { formatDate, formatTimeRange, utcToZonedTime } from "@/lib/time";
+import { publishAndOpen } from "../../actions";
+import { ActionButton } from "./forms";
+import { Info } from "./volunteer-publish-parts";
+import { saveMeetingContact } from "./conferences/actions";
+import { PublishContactEmail } from "./conferences/conference-steps";
+import { oneAtATime } from "./conferences/load";
+
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+export type ConferenceEvent = {
+  id: string;
+  organization_id: string;
+  slug: string;
+  name: string;
+  event_type: string;
+  timezone: string;
+  starts_on: string;
+  ends_on: string;
+  window_start: string | null;
+  window_end: string | null;
+  venue_name: string | null;
+  venue_address: string | null;
+};
+
+// Copies of setup-parts' classes: a server component can't read a client module's strings.
+const FILLED = "inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand-hover";
+const OUTLINE =
+  "inline-flex min-h-11 items-center justify-center rounded-md border-[1.5px] border-field-border bg-surface px-4 text-sm font-semibold hover:border-brand";
+const CARD = "rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6";
+const AMBER = "rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm leading-6";
+const CALM = "rounded-lg border border-brand/40 bg-brand-soft px-4 py-3 text-sm leading-6";
+const ROW = "flex min-h-14 items-center justify-between gap-3 px-4 py-2 text-sm hover:bg-brand-soft";
+
+const day = (d: string) => formatDate(d, { year: undefined });
+
+/** "Thu, Feb 11 · 3:00 PM – 7:00 PM · Cedar Ridge Elementary": the same line as the volunteer Publish step. */
+function sub(e: ConferenceEvent, placeMissing: boolean) {
+  return [
+    e.starts_on === e.ends_on ? day(e.starts_on) : `${day(e.starts_on)} – ${formatDate(e.ends_on)}`,
+    e.starts_on === e.ends_on && e.window_start && e.window_end ? formatTimeRange(e.window_start, e.window_end, e.timezone, { zone: false }) : null,
+    placeMissing ? "Place not added yet" : e.venue_name || e.venue_address,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** "10 times · 3:00 PM – 6:45 PM · Thu, Feb 11", or the weekly hours, from today's saved settings. */
+function summary(e: ConferenceEvent, s: ConferenceSettings | null, dateFirst = false) {
+  if (!s) return null;
+  if (s.schedule === "weekly") return `${weeklyMeetingCount(s.weekly_hours, s)} times each week · ${weeklySummary(s.weekly_hours)}`;
+  if (!e.window_start || !e.window_end) return null;
+  const starts = meetingStarts(utcToZonedTime(e.window_start, e.timezone), utcToZonedTime(e.window_end, e.timezone), s);
+  const times = meetingSummary(starts, s.meeting_minutes);
+  return dateFirst ? `${day(e.starts_on)} · ${times}` : `${times} · ${day(e.starts_on)}`;
+}
+
+const Chevron = () => (
+  <span aria-hidden className="text-xl text-muted">
+    ›
+  </span>
+);
+
+/**
+ * A conference draft's Publish step (spec 2026-12-08, screens 50–54): the first thing missing, the one-at-a-time
+ * limit, or the booking page with its optional contact email and what publishing does. The one filled button is in
+ * the pinned bar, and publishing does what today's Publish event button does (publishAndOpen).
+ */
+export async function ConferencePublishStep({ supabase, event }: { supabase: Supabase; event: ConferenceEvent }) {
+  const [facts, { saved }, child, limit] = await Promise.all([
+    loadSetupFacts(event.id),
+    loadConferenceSettings(supabase, event.id),
+    asksChildName(supabase, event.id),
+    oneAtATime(supabase, event.id, event.organization_id, event.event_type),
+  ]);
+  const base = `/dashboard/events/${event.id}`;
+  const timesMissing = facts?.conferenceTimesMissing ?? null;
+  const placeMissing = facts?.conferencePlaceMissing ?? null;
+  const first = timesMissing
+    ? { label: timesMissing.replace(/\.$/, ""), href: `${base}/conferences/times` }
+    : placeMissing
+      ? { label: placeMissing.replace(/\.$/, ""), href: `${base}/conferences/place` }
+      : null;
+  return (
+    <ConferencePublishView
+      event={event}
+      saved={saved}
+      first={first}
+      placeMissing={Boolean(placeMissing)}
+      planBlock={first ? null : (facts?.planBlock ?? null)}
+      limit={limit}
+      child={child}
+      publishButton={
+        <ActionButton action={publishAndOpen.bind(null, event.id)} pendingText="Publishing…" className="shrink-0">
+          Publish and open booking
+        </ActionButton>
+      }
+      contact={<PublishContactEmail action={saveMeetingContact.bind(null, event.id)} initial={saved?.contact_email ?? null} />}
+    />
+  );
+}
+
+/** The Publish step from its facts (also drawn with made-up data for the built check). */
+export function ConferencePublishView({
+  event,
+  saved,
+  first,
+  placeMissing,
+  planBlock,
+  limit,
+  child,
+  publishButton,
+  contact,
+}: {
+  event: ConferenceEvent;
+  saved: ConferenceSettings | null;
+  first: { label: string; href: string } | null;
+  placeMissing: boolean;
+  planBlock: { reason: string; other?: { id: string; name: string } | null } | null;
+  limit: { pkg: string | null; other: { id: string; name: string; endsOn: string } } | null;
+  child: boolean;
+  publishButton: ReactNode;
+  contact: ReactNode;
+}) {
+  const line = summary(event, saved);
+  const modes = modesLabel(modesOf(saved));
+  const weekly = saved?.schedule === "weekly";
+
+  const bar = first ? (
+    <SetupBar
+      status={{ kind: "held", head: "Not ready yet", sub: "Families can't see it yet", warn: true }}
+      action={
+        <Link href={first.href} className={`${FILLED} shrink-0`}>
+          {first.label}
+        </Link>
+      }
+    />
+  ) : planBlock ? (
+    <SetupBar status={{ kind: "held", head: "Can't publish yet", sub: "Your draft is saved" }} />
+  ) : (
+    <SetupBar
+      status={{ kind: "ready", line: "Ready to publish" }}
+      action={publishButton}
+    />
+  );
+
+  return (
+    <div className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-5xl flex-col">
+      <h1 className="text-3xl font-medium tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{event.name}</h1>
+      <p className="mt-1 text-sm text-muted">{sub(event, placeMissing) || "Add your day and hours in Meeting times"}</p>
+      <div className="mt-4 mb-6 flex-1">
+        {first ? (
+          <div className={`${CARD} space-y-4`}>
+            <div className={AMBER} role="status">
+              <p className="font-semibold">
+                <span aria-hidden className="text-warning">
+                  ◆{" "}
+                </span>
+                {first.label}
+              </p>
+              <p>Everything else can wait</p>
+            </div>
+            {line && <p className="text-sm tabular-nums">{line}</p>}
+          </div>
+        ) : planBlock ? (
+          <div className={`${CARD} space-y-4`}>
+            {limit ? (
+              <>
+                <h2 className="text-lg font-semibold">One conference at a time</h2>
+                <Info
+                  name="About one conference at a time"
+                  className={CALM}
+                  line={
+                    <>
+                      Your {limit.pkg ?? "current"} package publishes one at a time. Publish this one after {limit.other.name} ends{" "}
+                      {formatDate(limit.other.endsOn, { weekday: undefined, year: undefined })}
+                    </>
+                  }
+                >
+                  <p>Your draft is saved, and you can keep setting it up.</p>
+                  <p>
+                    Need two at once? Write to us at{" "}
+                    <a href={`mailto:${brand.supportEmail}`} className="font-semibold underline underline-offset-4">
+                      {brand.supportEmail}
+                    </a>
+                  </p>
+                </Info>
+                <Link href={`/dashboard/events/${limit.other.id}`} className={OUTLINE}>
+                  Open {limit.other.name}
+                </Link>
+              </>
+            ) : (
+              <>
+                <h2 className="text-lg font-semibold">Can&apos;t publish yet</h2>
+                {/* Any other limit, in the database's own words (org_publish_reason). */}
+                <div className={CALM}>
+                  <p>{planBlock.reason}</p>
+                  <p className="mt-1">
+                    Write to us at{" "}
+                    <a href={`mailto:${brand.supportEmail}`} className="font-semibold underline underline-offset-4">
+                      {brand.supportEmail}
+                    </a>
+                  </p>
+                </div>
+                {planBlock.other && (
+                  <Link href={`/dashboard/events/${planBlock.other.id}`} className={OUTLINE}>
+                    Open {planBlock.other.name}
+                  </Link>
+                )}
+              </>
+            )}
+          </div>
+        ) : (
+          <div className={`${CARD} space-y-4`}>
+            <div>
+              <h2 className="text-lg font-semibold">Your booking page</h2>
+              <p className="mt-1 text-sm tabular-nums">{[line, modes].filter(Boolean).join(" · ")}</p>
+            </div>
+            <a
+              href={`/e/${event.slug}/book`}
+              target="_blank"
+              className="flex min-h-11 items-center justify-between rounded-lg border border-border px-3 text-sm font-semibold hover:bg-brand-soft"
+            >
+              <span>
+                Preview the booking page<span className="sr-only"> (opens in a new tab)</span>
+              </span>
+              <span aria-hidden className="text-xl font-normal text-muted">
+                ›
+              </span>
+            </a>
+            {/* One day only, as today: a weekly conference keeps its contact email in More options. */}
+            {!weekly && contact}
+            <Info
+              name="About publishing"
+              line={
+                <>
+                  <span className="font-semibold">When you publish,</span> your booking page goes online. Nobody is emailed, and you can unpublish later
+                </>
+              }
+            >
+              <ul className="list-disc pl-5">
+                <li>Anyone with the link can book. It isn&apos;t listed anywhere</li>
+                <li>{child ? "One meeting per child, and families see only open times" : "Families see only open times"}</li>
+                <li>Each family gets a confirmation with the room or video link, and a reminder the day before</li>
+                <li>You can keep editing everything. Unpublish is in Event settings</li>
+              </ul>
+            </Info>
+          </div>
+        )}
+      </div>
+      {bar}
+    </div>
+  );
+}
+
+/**
+ * Right after publishing (spec screens 55–56): what happened, the booking link to copy, its QR code, the meetings,
+ * and the step pages to change times or place. The event's full page is the usual page from then on.
+ */
+export async function ConferencePublished({ supabase, event }: { supabase: Supabase; event: ConferenceEvent }) {
+  const { saved } = await loadConferenceSettings(supabase, event.id);
+  const url = `${await getOrigin()}/e/${event.slug}/book`;
+  const [qrSvg, qrPng] = await Promise.all([
+    QRCode.toString(url, { type: "svg", margin: 1, width: 160 }),
+    QRCode.toDataURL(url, { margin: 2, width: 1024 }),
+  ]);
+  return <ConferencePublishedView event={event} saved={saved} url={url} qrSvg={qrSvg} qrPng={qrPng} />;
+}
+
+/** The published moment from its facts (also drawn with made-up data for the built check). */
+export function ConferencePublishedView({ event, saved, url, qrSvg, qrPng }: { event: ConferenceEvent; saved: ConferenceSettings | null; url: string; qrSvg: string; qrPng: string }) {
+  const base = `/dashboard/events/${event.id}`;
+  const weekly = saved?.schedule === "weekly";
+  const shown = url.replace(/^https?:\/\//, "");
+  const rows = [
+    { href: `${base}/conferences/times`, title: "Meeting times", sub: weekly ? weeklySummary(saved?.weekly_hours ?? []) : summary(event, saved, true) },
+    { href: `${base}/conferences/place`, title: "Where you'll meet", sub: modesLabel(modesOf(saved)) },
+    { href: `${base}/conferences/options`, title: "More options", sub: weekly ? "Days off and contact email" : "Contact email" },
+    { href: `${base}/edit?section=details`, title: "Event settings", sub: "Co-hosts, emails, and more" },
+  ];
+  return (
+    <div className="mx-auto flex max-w-5xl flex-col space-y-4 pb-10">
+      <div>
+        <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm text-muted">
+          ← My events
+        </Link>
+        <h1 className="text-3xl font-medium tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{event.name}</h1>
+        <p className="mt-1 text-sm text-muted">{sub(event, false)}</p>
+      </div>
+      <div role="status" className="rounded-lg border border-success/40 bg-success/10 px-4 py-3 text-sm">
+        <p className="font-semibold">
+          <span aria-hidden className="text-success">
+            ✓{" "}
+          </span>
+          Published. Families can book now
+        </p>
+        <p className="text-muted">Nobody was emailed. Share your link when you&apos;re ready</p>
+      </div>
+      <div className="rounded-lg border border-border bg-surface px-4 py-3 shadow-card">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <Badge tone="live">Booking open</Badge>
+          <span className="font-semibold">Your booking page</span>
+        </p>
+        <div className="mt-2">
+          <VolunteerCopyButton url={url} label="Copy booking link" copiedWords="Booking link copied" boxLabel="Booking link" className={`${FILLED} w-full`} />
+        </div>
+        {/* Tucked away as today, to show or download the code. */}
+        <details className="group mt-2">
+          <summary className={`${OUTLINE} w-full cursor-pointer list-none`}>QR code</summary>
+          <div className="mt-2 flex flex-col items-start gap-2">
+            <div className="rounded-lg border border-border bg-white p-2" aria-label="QR code for the booking link" role="img" dangerouslySetInnerHTML={{ __html: qrSvg }} />
+            <a href={qrPng} download={`${event.slug}-booking-qr.png`} className="inline-flex min-h-11 items-center text-sm font-medium text-brand underline underline-offset-4 dark:text-foreground">
+              Download QR code
+            </a>
+          </div>
+        </details>
+        <p className="mt-2 text-sm break-words text-muted">
+          {shown.split("/").map((p, i) => (
+            <span key={i}>
+              {i > 0 && "/"}
+              <wbr />
+              {p}
+            </span>
+          ))}
+        </p>
+      </div>
+      <Link href={`${base}/conferences/meetings`} className="flex min-h-14 items-center justify-between rounded-lg border border-border bg-surface px-4 py-3 shadow-card hover:bg-brand-soft">
+        <span className="text-lg font-semibold">Your meetings</span>
+        <Chevron />
+      </Link>
+      <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+        {rows.map((r) => (
+          <li key={r.title}>
+            <Link href={r.href} className={ROW}>
+              <span>
+                <span className="block font-semibold">{r.title}</span>
+                {r.sub && <span className="text-muted tabular-nums">{r.sub}</span>}
+              </span>
+              <Chevron />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
