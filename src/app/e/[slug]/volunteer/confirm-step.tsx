@@ -53,6 +53,7 @@ export function ConfirmStep({
   backHref,
   startsFull,
   more,
+  vol = false,
 }: {
   action: (prev: ConfirmState, formData: FormData) => Promise<ConfirmState>;
   forget: (formData: FormData) => Promise<void>;
@@ -79,6 +80,8 @@ export function ConfirmStep({
   /** The shift was already full when the page opened. */
   startsFull: boolean;
   more?: ReactNode;
+  /** A volunteer event: its confirmation's layout (spec 2026-12-09, screens 40-41). */
+  vol?: boolean;
 }) {
   const pathname = usePathname();
   const [state, formAction, pending] = useActionState(action, {});
@@ -98,7 +101,7 @@ export function ConfirmStep({
   if (state.confirmed) {
     return (
       <>
-        <Confirmed confirmed={state.confirmed} pathname={pathname} />
+        <Confirmed confirmed={state.confirmed} pathname={pathname} vol={vol} bookerName={remembered?.name} />
         <SignedUpContext value={{ confirmed: true, booked: state.confirmed.booked, carries: state.confirmed.carriesOver }}>{more}</SignedUpContext>
       </>
     );

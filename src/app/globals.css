@@ -448,6 +448,13 @@ select:has(> option[value=""][disabled]:checked) option {
 :root[data-keyboard="up"] .kb-one-line {
   flex-wrap: nowrap;
 }
+/* A short status shown only while typing ("2 picked"), in place of the longer one (volunteer sign-up sheet, L40). */
+.kb-only {
+  display: none;
+}
+:root[data-keyboard="up"] .kb-only {
+  display: inline;
+}
 :root[data-keyboard="up"] .kb-one-line > * {
   flex-basis: auto;
   min-width: 0;
@@ -560,6 +567,15 @@ select:has(> option[value=""][disabled]:checked) option {
    2.4.11, light check, 2026-11-08). */
 html:has(.sticky[class*="bottom-[var(--pin-bottom"]) {
   scroll-padding-bottom: calc(7rem + var(--kb, 0px));
+}
+
+/* The volunteer sign-up sheet's pinned bar (spec 2026-12-09): room under everything after it, the footer included, and
+   keyboard focus stops above it and the keyboard (L21). Its tallest form (a job's page) is about 7.5rem at 390 px. */
+html:has([data-step-bar]) {
+  scroll-padding-bottom: calc(9rem + var(--kb, 0px));
+}
+html:has([data-step-bar]) body {
+  padding-bottom: 9rem;
 }
 
 /* Phones and tablets: the setup bar is pinned along the bottom, so keyboard focus and links to a

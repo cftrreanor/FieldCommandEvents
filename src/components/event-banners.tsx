@@ -103,7 +103,7 @@ export function EventBanners({ banners }: { banners: EventBannerItem[] }) {
       ))}
       {older.length > 0 && (
         <div>
-          <button type="button" onClick={() => setShowOld((v) => !v)} className="text-sm font-medium text-brand underline-offset-4 hover:underline">
+          <button type="button" onClick={() => setShowOld((v) => !v)} className="inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline">
             {showOld ? "Hide" : "Show"} recent announcements ({older.length})
           </button>
           {showOld && (

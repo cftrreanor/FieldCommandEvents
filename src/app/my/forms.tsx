@@ -4,19 +4,31 @@ import { ActionForm } from "@/components/action-form";
 import { BotCheck } from "@/components/bot-check";
 import { SubmitButton } from "@/components/submit-button";
 import { Field, Input, Select } from "@/components/ui";
+import { useRef } from "react";
 import type { ActionState } from "@/lib/action-state";
 import { emailMyLink, forgetThisDevice } from "./actions";
 
-/** `whose`: the first name of someone this person signed up ("Maya"), for a shift that isn't their own. */
-export function CancelShiftButton({ action, label, whose }: { action: () => Promise<ActionState>; label: string; whose?: string }) {
+// Quieter than Switch in both themes: underlined words, never a filled button (screens 50-58).
+const QUIET_DANGER = "min-h-11 px-0 text-sm font-medium text-danger underline underline-offset-4 hover:bg-transparent";
+
+/**
+ * `whose`: the first name of someone this person signed up ("Maya"), for a shift that isn't their own. `when`: "4:00 – 5:30 PM on
+ * Sat, Feb 6", so the question says which shift. The buttons say what they do: "Cancel shift" and "Keep my shift".
+ */
+export function CancelShiftButton({ action, label, whose, when }: { action: () => Promise<ActionState>; label: string; whose?: string; when?: string }) {
+  const at = when ? `${when}. ` : "";
   return (
     <ActionForm
       action={action}
-      confirmMessage={whose ? `Cancel ${whose}'s ${label} shift? The spot will open up for someone else.` : `Cancel your ${label} shift? Your spot will open up for someone else.`}
+      confirmMessage={
+        whose
+          ? `Cancel ${whose}'s ${label} shift? ${at}The spot will open up for someone else.`
+          : `Cancel your ${label} shift? ${at}Your spot will open up for someone else.`
+      }
+      confirmLabel="Cancel shift"
+      cancelLabel="Keep my shift"
     >
-      {/* Quieter than "Switch to another time" in both themes: lighter words, underlined, never a filled button. Dark mode
-          has no grey text (muted is white there), so it takes the link color at a normal weight instead of white. */}
-      <SubmitButton variant="ghost" pendingText="Canceling…" className="min-h-11 px-0 text-sm font-normal underline underline-offset-4 dark:text-brand">
+      <SubmitButton variant="ghost" pendingText="Canceling…" aria-label={`Cancel ${whose ? `${whose}'s` : "your"} ${label} shift`} className={QUIET_DANGER}>
         Cancel this shift
       </SubmitButton>
     </ActionForm>
@@ -25,8 +37,14 @@ export function CancelShiftButton({ action, label, whose }: { action: () => Prom
 
 export function CancelItemButton({ action, label }: { action: () => Promise<ActionState>; label: string }) {
   return (
-    <ActionForm action={action} confirmMessage={`Cancel bringing ${label}? Someone else can sign up for it.`}>
-      <SubmitButton variant="ghost" pendingText="Canceling…" className="min-h-9 px-2 text-sm">
+    <ActionForm
+      action={action}
+      confirmMessage={`Cancel bringing ${label}? Someone else can sign up for it.`}
+      confirmLabel="Cancel item"
+      cancelLabel="Keep bringing it"
+      className="shrink-0"
+    >
+      <SubmitButton variant="ghost" pendingText="Canceling…" aria-label={`Cancel bringing ${label}`} className={`${QUIET_DANGER} px-2`}>
         Cancel
       </SubmitButton>
     </ActionForm>
@@ -51,14 +69,14 @@ export function ForgetDeviceButton() {
       action={forgetThisDevice}
       confirmMessage="Forget this device? You'll need the link in your email to see your sign-ups here again."
     >
-      <SubmitButton variant="ghost" pendingText="Forgetting…" className="min-h-9 px-2 text-sm">
+      <SubmitButton variant="ghost" pendingText="Forgetting…" className="min-h-11 px-2 text-sm font-medium underline underline-offset-4">
         Forget this device
       </SubmitButton>
     </ActionForm>
   );
 }
 
-/** "Switch to another time": the open shifts this person can take instead, and a Switch button. */
+/** "Switch to another time": the open shifts this person can take instead, a full-width Switch, and "Keep this time" to close it. */
 export function SwitchShiftForm({
   action,
   options,
@@ -71,13 +89,14 @@ export function SwitchShiftForm({
   open?: boolean;
   className?: string;
 }) {
+  const box = useRef<HTMLDetailsElement>(null);
   return (
-    <details className={`group ${className}`} open={startOpen}>
-      <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-brand underline-offset-4 hover:underline">
+    <details ref={box} className={`group ${className}`} open={startOpen}>
+      <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-brand underline underline-offset-4 group-open:no-underline group-open:text-foreground dark:text-foreground">
         Switch to another time
       </summary>
-      <ActionForm action={action} className="mt-2 flex flex-wrap items-end gap-2" resetOnSuccess={false}>
-        <Field label="Switch to" className="min-w-0 flex-1">
+      <ActionForm action={action} className="space-y-3 pb-2" resetOnSuccess={false}>
+        <Field label="Switch to">
           <Select name="shiftId" required defaultValue="">
             <option value="" disabled>
               Pick a shift
@@ -89,7 +108,18 @@ export function SwitchShiftForm({
             ))}
           </Select>
         </Field>
-        <SubmitButton pendingText="Switching…">Switch</SubmitButton>
+        <SubmitButton pendingText="Switching…" className="w-full">
+          Switch
+        </SubmitButton>
+        <p className="text-center">
+          <button
+            type="button"
+            onClick={() => box.current?.removeAttribute("open")}
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground"
+          >
+            Keep this time
+          </button>
+        </p>
       </ActionForm>
     </details>
   );

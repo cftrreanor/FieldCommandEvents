@@ -22,6 +22,7 @@ import { ConfirmStep, type ConfirmShift } from "./confirm-step";
 import { MoreWays } from "./more-ways";
 import type { MoreMode } from "./more-ways-block";
 import { loadRemembered, maskEmail, phoneEnding } from "./remembered";
+import { ClampedNotes, SheetHeading } from "./sheet-heading";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -145,6 +146,7 @@ export default async function VolunteerSignupPage({
           startsAt: s.starts_at,
           endsAt: s.ends_at,
           spotsLeft: s.max_capacity - s.registered_count,
+          capacity: s.max_capacity,
           adultsOnly: st.adults_only || Boolean((s as { adults_only?: boolean }).adults_only),
           minAge: (s as { min_age?: number | null }).min_age ?? null,
           adultsNeeded: adultsNeeded.get(s.id) ?? 0,
@@ -227,12 +229,51 @@ export default async function VolunteerSignupPage({
   // With the account's color, the event name sits on a full-width band of it. The confirm step's band is short, so
   // its button shows without scrolling on a phone.
   const band = !!(await loadEventBrand(slug)).color;
+  // A volunteer event's open sheet is a step-through (spec 2026-12-09): its heading is in full on the first screens and
+  // short after, and the event's notes show two lines with Show more (L37).
+  const stepped = vol && mode === "open" && !opensOn && publicStations.length > 0;
+  const dayLine = (
+    <>
+      {/* The day and the event's hours, with the zone (built check); without hours yet, the zone alone. */}
+      {formatDateRange(event.starts_on, event.ends_on)} ·{" "}
+      {vol && event.window_start && event.window_end ? formatTimeRange(event.window_start, event.window_end, tz) : `All times ${zoneName(tz)}`}
+    </>
+  );
+  const volHeading = (
+    <EventHeading band={band} eyebrow={itemsOnly ? "Sign-up" : "Volunteer sign-up"} title={event.name}>
+      <p className="mt-1 text-muted">{dayLine}</p>
+      <p className="text-muted">
+        {[event.venue_name, event.venue_address].filter(Boolean).join(" · ")} ·{" "}
+        <a
+          href={mapUrl}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="Map, opens in a new tab"
+          className="inline-flex min-h-11 items-center font-medium text-brand underline underline-offset-4 dark:text-foreground"
+        >
+          Map
+        </a>
+      </p>
+      {event.public_notes && <ClampedNotes text={event.public_notes} />}
+    </EventHeading>
+  );
   const heading = confirmStep ? (
     <EventHeading band={band} title={event.name} compact>
       <p className="mt-1 text-sm text-muted">
         {formatDateRange(event.starts_on, event.ends_on)} · {[event.venue_name, event.venue_address].filter(Boolean).join(" · ")}
       </p>
     </EventHeading>
+  ) : stepped ? (
+    <SheetHeading
+      full={volHeading}
+      short={
+        <EventHeading band={band} eyebrow={itemsOnly ? "Sign-up" : "Volunteer sign-up"} title={event.name} compact>
+          <p className="mt-1 text-muted">{dayLine}</p>
+        </EventHeading>
+      }
+    />
+  ) : vol ? (
+    volHeading
   ) : (
     <EventHeading band={band} eyebrow={itemsOnly ? "Sign-up" : "Volunteer sign-up"} title={event.name}>
       <p className="mt-2 text-muted">
@@ -251,9 +292,16 @@ export default async function VolunteerSignupPage({
   );
 
   const alreadySigned = (
-    <p className="mt-10 text-center text-sm text-muted">
+    <p className={vol ? "mt-8 text-center text-sm" : "mt-10 text-center text-sm text-muted"}>
       Already signed up?{" "}
-      <Link href="/my" className="font-medium text-brand underline-offset-4 hover:underline">
+      <Link
+        href="/my"
+        className={
+          vol
+            ? "inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4 dark:text-foreground"
+            : "font-medium text-brand underline-offset-4 hover:underline"
+        }
+      >
         Go to My volunteering
       </Link>
     </p>
@@ -293,6 +341,7 @@ export default async function VolunteerSignupPage({
               backHref={stepHref({})}
               startsFull={wanted.spotsLeft <= 0}
               more={more}
+              vol={vol}
             />
           </div>
         </main>
@@ -379,7 +428,7 @@ export default async function VolunteerSignupPage({
           {publicStations.length > 0 && <ClosedShifts vol={vol} stations={publicStations} />}
         </>
       ) : (
-        <div className="mt-8">
+        <div className={stepped ? "mt-6" : "mt-8"}>
           {publicStations.length === 0 ? (
             <>
               <Card>
@@ -414,6 +463,8 @@ export default async function VolunteerSignupPage({
               }
               startMinor={fullForm && query.minor === "1"}
               footer={alreadySigned}
+              tz={tz}
+              zone={zoneName(tz)}
             />
           )}
         </div>
