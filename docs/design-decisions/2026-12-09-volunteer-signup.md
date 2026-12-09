@@ -15,3 +15,5 @@ commit) and comes back after this one.
 | VS4 | Job tabs on wider screens | "Yes" (drop them): one layout at every width and either way a device is turned |
 | VS5 | Make the sheet a step-through instead of one long list | "Yes": Shifts or items (only when both) → a one-line-per-job list (name, hours, open spots; full jobs fold to the bottom) → the job's page with "Save and pick more" and "Next: your details" → details → review → confirmation. A pinned bar shows what's picked. Items to bring work the same way. Same questions and rules |
 | VS6 | A "Needs people" tag | "Yes": jobs less than half full get a small "Needs people" tag; the organizer's job order stays |
+| VS7 | "9 open" or "9 open spots" on the list | "Open spots" |
+| VS8 | Where "Save and pick more" goes | Event with only shifts or only items, or the other part has nothing open: back to the list. Both parts with openings: back to "How would you like to help?", which shows what's picked on each side, so someone can decorate tables and also bring cookies |
