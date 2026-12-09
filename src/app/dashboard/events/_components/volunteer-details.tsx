@@ -303,7 +303,7 @@ export function VolunteerDetails({
           />
           Runs more than one day
         </label>
-        {limit && <div className="rounded-lg border border-brand/40 bg-brand-soft px-4 py-3 text-sm leading-6 sm:col-span-2">{limit}</div>}
+        {limit && <div className="rounded-lg border border-brand/40 bg-brand-soft px-4 py-3 text-sm sm:col-span-2">{limit}</div>}
         <NeedBoxes
           ref={firstBox}
           eventId={id}
@@ -395,7 +395,7 @@ export function VolunteerDetails({
             </span>
           </button>
           {moreOpen && (
-            <div className="mt-4 space-y-5">
+            <div className="mt-4 space-y-4">
               <Field label="Description (optional)" hint="Shown on your event page, under the name">
                 <Textarea name="description" rows={4} value={v.description} onChange={(e) => set("description", e.target.value)} />
               </Field>
@@ -404,7 +404,7 @@ export function VolunteerDetails({
           )}
         </div>
       </div>
-      <div className="mt-6 flex-1" />
+      <div className="mt-4 flex-1" />
       <SetupBar
         status={barStatus}
         next={id && answered ? next : undefined}

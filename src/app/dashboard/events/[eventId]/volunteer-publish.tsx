@@ -139,7 +139,7 @@ export async function VolunteerPublishStep({ supabase, event, viewerId }: { supa
       : "Everything else can wait.";
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-5xl flex-col">
+    <div className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-5xl flex-col" data-sp1>
       <h1 className="text-3xl font-medium tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{event.name}</h1>
       <p className="mt-1 text-sm text-muted">
         {sub(event) || "Add the date and place in Details"}
@@ -205,7 +205,7 @@ export async function VolunteerPublishStep({ supabase, event, viewerId }: { supa
         after={
           <Link
             href={`${base}/edit?section=details`}
-            className="mt-4 mb-6 flex min-h-14 items-center justify-between rounded-lg border border-border bg-surface px-4 text-sm hover:bg-brand-soft"
+            className="mt-3 mb-4 flex min-h-14 items-center justify-between rounded-lg border border-border bg-surface px-4 text-sm hover:bg-brand-soft sm:mt-4"
           >
             <span>
               <span className="block font-semibold">Event settings</span>
@@ -323,7 +323,7 @@ export async function VolunteerPublishStep({ supabase, event, viewerId }: { supa
             )}
             {/* Every line here is built from the event (finding 4): who was emailed already, and that nobody is now. */}
             <Info
-              className="mt-4"
+              className="mt-3 sm:mt-4"
               name="About publishing"
               line={
                 <>
@@ -392,7 +392,7 @@ export async function VolunteerPublished({ supabase, event }: { supabase: Supaba
   const base = `/dashboard/events/${event.id}`;
   const percent = t.spots ? Math.round((t.filled / t.spots) * 100) : 0;
   return (
-    <div className="mx-auto flex max-w-5xl flex-col pb-10">
+    <div className="mx-auto flex max-w-5xl flex-col" data-sp1>
       <Link href="/dashboard" className="inline-flex min-h-11 items-center self-start text-sm text-muted">
         ← My events
       </Link>
@@ -413,7 +413,7 @@ export async function VolunteerPublished({ supabase, event }: { supabase: Supaba
       </div>
       <PublishedCard path={`/e/${event.slug}/volunteer`} open={!later} shareHref={`${base}#share`} />
       {usesShifts && (
-      <Link href={`${base}/volunteering`} className="mt-4 block rounded-lg border border-border bg-surface px-4 py-3 shadow-card hover:bg-brand-soft">
+      <Link href={`${base}/volunteering`} className="mt-3 block rounded-lg border border-border bg-surface px-4 py-3 shadow-card hover:bg-brand-soft sm:mt-4">
         <span className="flex items-center justify-between">
           <span className="text-lg font-semibold">Jobs</span>
           <span aria-hidden className="text-xl text-muted">
@@ -429,11 +429,11 @@ export async function VolunteerPublished({ supabase, event }: { supabase: Supaba
       </Link>
       )}
       {usesItems && (
-        <section aria-labelledby="items-h" className="mt-6">
-          <h2 id="items-h" className="text-xl font-semibold">
+        <section aria-labelledby="items-h" className="mt-6 sm:mt-8">
+          <h2 id="items-h" className="text-xl leading-tight font-semibold">
             Items
           </h2>
-          <div className="mt-4">
+          <div className="mt-2 sm:mt-3">
             <ItemsCard
               eventId={event.id}
               items={things.length}
@@ -448,10 +448,11 @@ export async function VolunteerPublished({ supabase, event }: { supabase: Supaba
           </div>
         </section>
       )}
-      <a href={`/e/${event.slug}`} target="_blank" className={`${LINK} mt-3 inline-flex min-h-11 items-center self-start text-sm`}>
+      {/* Links on their own lines: each 44 px link's own air is the gap (spacing standard). */}
+      <a href={`/e/${event.slug}`} target="_blank" className={`${LINK} inline-flex min-h-11 items-center self-start text-sm`}>
         See the public event page
       </a>
-      <Link href={base} className={`${LINK} mt-3 inline-flex min-h-11 items-center self-start text-sm`}>
+      <Link href={base} className={`${LINK} inline-flex min-h-11 items-center self-start text-sm`}>
         Manage this event
       </Link>
     </div>

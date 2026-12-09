@@ -451,9 +451,11 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
   const booking = bookingWords(event.event_type);
   const signupDayNote = signupDayToast(signupday, event);
 
+  // A volunteer event's Event settings follow the spacing standard (2026-12-09, SP1); other kinds keep theirs for now.
+  const sp1 = event.event_type === "volunteer";
   return (
     // data-required-marks: a small asterisk on each box that has to be filled in (globals.css).
-    <div className="mx-auto max-w-5xl" data-required-marks>
+    <div className="mx-auto max-w-5xl" data-required-marks data-sp1={sp1 || undefined}>
       {/* New dates moved or cleared volunteer sign-up's opening day: said once, after Save. */}
       {signupDayNote && <SuccessToast message={signupDayNote} />}
       {guided ? (
@@ -462,7 +464,10 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
         <>
           {/* The Details step has no "Back to" link (it would jump ahead to Publish); Event settings opened during setup goes back to the steps. */}
           {!stepOnly && (
-            <Link href={`/dashboard/events/${eventId}`} className="mb-3 inline-block text-sm text-muted hover:text-foreground">
+            <Link
+              href={`/dashboard/events/${eventId}`}
+              className={sp1 ? "inline-flex min-h-11 items-center self-start text-sm text-muted hover:text-foreground [overflow-wrap:anywhere]" : "mb-3 inline-block text-sm text-muted hover:text-foreground"}
+            >
               ← {!published && steppedSetup ? "Back to setup" : `Back to ${event.name}`}
             </Link>
           )}
@@ -474,12 +479,13 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
         </>
       )}
       {/* A meetings draft's Details step: the step bar is the one menu, so no second one beside it (decisions 2026-11-08). */}
-      <div className={guided || stepOnly ? "mt-6" : "mt-6 lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8"}>
-        {!guided && !stepOnly && <SettingsNav sections={sections} current={section} base={base} />}
-        <div id="settings-panel" className="min-w-0 space-y-6">
+      <div className={`${sp1 ? "mt-2 sm:mt-3" : "mt-6"}${guided || stepOnly ? "" : " lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8"}`}>
+        {!guided && !stepOnly && <SettingsNav sections={sections} current={section} base={base} tight={sp1} />}
+        <div id="settings-panel" className={`min-w-0 ${sp1 ? "space-y-3 sm:space-y-4" : "space-y-6"}`}>
           {section === "details" && (
             <>
               <Panel
+                tight={sp1}
                 title="Event details"
                 intro={
                   when
@@ -546,7 +552,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
 
               {/* In the guided setup, the logo sits in the details step's own box, above Save and continue. */}
               {badgesHere && !guided && (
-                <Panel id="logo" title="Logo and color">
+                <Panel tight={sp1} id="logo" title="Logo and color">
                   <p className="text-sm text-muted">
                     {/* Each kind hears where its logo shows first (light check, 2026-11-08). */}
                     {event.event_type === "band_contest"
@@ -566,7 +572,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
               )}
               {/* Conferences don't set the logo here, but can switch off the one the account has. */}
               {!badgesHere && hasBrand && !guided && (
-                <Panel id="logo" title="Your account's logo and color" intro="Set on your account's other events. You can leave them off this one.">
+                <Panel tight={sp1} id="logo" title="Your account's logo and color" intro="Set on your account's other events. You can leave them off this one.">
                   {brandSwitch}
                 </Panel>
               )}
@@ -576,6 +582,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
 
           {section === "files" && (
             <Panel
+                tight={sp1}
               title="Maps and documents"
               intro={
                 groupsHere
@@ -618,6 +625,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
           {section === "emails" && (
             <EmailStep setup={guided} action={saveEmailSetup.bind(null, eventId, nextStep ?? `/dashboard/events/${eventId}`)} back={prevStep} skip={nextStep}>
               <Panel
+                tight={sp1}
                 title="Who emails come from"
                 intro="Everyone who gets an email about this event sees this name. Pick who it's from, and whether people can reply."
               >
@@ -647,6 +655,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
               </Panel>
 
               <Panel
+                tight={sp1}
                 id="notifications"
                 title="Who gets notifications"
                 intro="Pick who gets each kind of email about this event. Volunteers, families, and directors get their own emails either way."
@@ -687,6 +696,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
               {/* Near the top, well away from Delete. */}
               {!guided && <DuplicatePanel event={{ id: eventId, name: event.name, event_type: event.event_type, organization_id: event.organization_id }} />}
               <Panel
+                tight={sp1}
                 title="Publishing"
                 intro={
                   published
@@ -761,6 +771,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
 
               {orgPage && (
                 <Panel
+                tight={sp1}
                   id="organization-page"
                   title="Organization page"
                   intro={`${possessive(orgPage.orgName)} public page of volunteer events and fairs, and the “More ways to help” on other events’ sign-up pages.`}
@@ -793,7 +804,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
 
               {/* A live festival closes (and reopens) registration here, away from its event page (owner, 2026-11-11). */}
               {published && hasRooms(event.event_type) && (
-                <Panel id="registration" title="Group registration" intro={festivalRegistration.intro}>
+                <Panel tight={sp1} id="registration" title="Group registration" intro={festivalRegistration.intro}>
                   <div className="flex flex-wrap items-center gap-2">
                     {festivalRegistration.state === "open" ? (
                       <ActionButton
@@ -823,7 +834,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
                 </Panel>
               )}
 
-              <Panel id="kind" title="Kind of event" intro="What the event is for decides which pages and tools it has.">
+              <Panel tight={sp1} id="kind" title="Kind of event" intro="What the event is for decides which pages and tools it has.">
                 <div className="space-y-3">
                   <p>
                     This is {isMeeting(event.event_type) ? "for " : "a "}<strong>{event.event_type === "conference" ? "parent-teacher conference" : event.event_type === "volunteer" ? "volunteer event" : eventTypeLabel(event.event_type).toLowerCase()}</strong>.{" "}
@@ -862,7 +873,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
               </Panel>
 
               {demo && !guided && (
-                <Panel title="Try it as someone else">
+                <Panel tight={sp1} title="Try it as someone else">
                   <div className="space-y-3">
                   <p className="text-sm leading-6 text-muted">
                     {conferenceHere
@@ -923,7 +934,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
               {guided ? (
                 stepFooter
               ) : !isAccountHost ? null : (
-                <Panel title="Delete this event" intro={`${deleteWhat ?? "Removes the event and everything in it."} This can't be undone.`}>
+                <Panel tight={sp1} title="Delete this event" intro={`${deleteWhat ?? "Removes the event and everything in it."} This can't be undone.`}>
                   <DeleteEventButton name={event.name} action={deleteEvent.bind(null, eventId)} />
                 </Panel>
               )}
@@ -936,12 +947,13 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
 }
 
 /** One titled card in a settings section. */
-function Panel({ id, title, intro, children }: { id?: string; title: string; intro?: string; children: React.ReactNode }) {
+function Panel({ id, title, intro, tight = false, children }: { id?: string; title: string; intro?: string; tight?: boolean; children: React.ReactNode }) {
+  // tight: a volunteer event (spacing standard 2026-12-09, SP1): heading 1.25 line height, 8 (12) to the boxes.
   return (
     <Card id={id} className="scroll-mt-6">
-      <h2 className="text-lg font-semibold">{title}</h2>
+      <h2 className={`text-lg font-semibold${tight ? " leading-tight" : ""}`}>{title}</h2>
       {intro && <p className="mt-1 text-sm text-muted">{intro}</p>}
-      <div className="mt-4">{children}</div>
+      <div className={tight ? "mt-2 sm:mt-3" : "mt-4"}>{children}</div>
     </Card>
   );
 }

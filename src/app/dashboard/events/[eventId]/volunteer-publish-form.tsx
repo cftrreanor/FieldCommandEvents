@@ -108,7 +108,7 @@ export function VolunteerPublishForm({
   };
   return (
     <>
-      <div className="mt-4 rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6">
+      <div className="mt-2 rounded-lg border border-border bg-surface p-4 shadow-card sm:mt-3 sm:p-6">
         {children}
         {ready && people.length > 0 && (
           <fieldset className="mt-4">

@@ -40,7 +40,7 @@ export default async function VolunteersPage({ params }: PageProps<"/dashboard/e
   const supabase = await createClient();
   const { data: event } = await supabase
     .from("events")
-    .select("id, name, timezone, starts_on, ends_on")
+    .select("id, name, timezone, starts_on, ends_on, event_type")
     .eq("id", eventId)
     .maybeSingle();
   if (!event) missing();
@@ -121,18 +121,21 @@ export default async function VolunteersPage({ params }: PageProps<"/dashboard/e
       }),
   }));
 
+  // A volunteer event follows the spacing standard (2026-12-09, SP1); other kinds keep their spacing for now.
+  const sp1 = event.event_type === "volunteer";
   return (
-    <div>
+    <div data-sp1={sp1 || undefined}>
       {/* "← <event name>", like the other volunteer pages; "← All jobs" in its place while a job is open (owner CD4). */}
       <DeskBreadcrumb
         eventHref={`/dashboard/events/${eventId}`}
         eventName={event.name}
         jobIds={stations.length > 1 ? stations.map((st) => st.id) : []}
+        tight={sp1}
       />
       <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">Volunteer check-in</h1>
       {/* One line on a phone (light check D2); the walk-up note sits behind the ⓘ (L37). */}
       <Info
-        className="mt-1 mb-6"
+        className={sp1 ? "mt-1 mb-2" : "mt-1 mb-6"}
         lineClassName="text-muted"
         name="About walk-ups"
         line={
@@ -143,7 +146,7 @@ export default async function VolunteersPage({ params }: PageProps<"/dashboard/e
       >
         <p>Someone new wants to help? Add them as a walk-up on a shift with open spots.</p>
       </Info>
-      <AutoRefresh seconds={10} status className="-mt-4 mb-6" />
+      <AutoRefresh seconds={10} status className={sp1 ? "mb-3 sm:mb-4" : "-mt-4 mb-6"} />
       <Desk
         stations={stations}
         eventDay={eventDay}
@@ -152,6 +155,7 @@ export default async function VolunteersPage({ params }: PageProps<"/dashboard/e
         toggle={setCheckedIn.bind(null, eventId)}
         addWalkUp={addWalkUp.bind(null, eventId)}
         release={releaseSpot.bind(null, eventId)}
+        tight={sp1}
       />
     </div>
   );

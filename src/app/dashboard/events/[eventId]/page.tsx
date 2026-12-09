@@ -153,6 +153,9 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   const steppedSetup = conferenceHere || event.event_type === "volunteer" || event.event_type === "band_contest" || roomsHere;
   const booking = bookingWords(event.event_type);
   const words = groupWords(event.event_type);
+  // A volunteer event's organizer pages follow the spacing standard (docs/design-specs/2026-12-09-spacing-standard.md,
+  // owner SP1, issue 429); other kinds keep their spacing for now.
+  const sp1 = event.event_type === "volunteer";
 
   const access = await getEventAccess(eventId);
   // Only the event's hosts and team: anyone else (even signed in) goes back to their own dashboard.
@@ -586,7 +589,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
     (!bandsHere && !conferenceHere && (access.canManage || myStations.length > 0) && !(needsRow && !needsRow.uses_shifts));
 
   const day = showDay ? (
-    <PageSection id="day" title={dayTitle}>
+    <PageSection tight={sp1} id="day" title={dayTitle}>
       {bandsHere ? (
         <Card className={`space-y-4 ${isEventDay ? "border-brand" : ""}`}>
           {access.canManage && bands.length > 0 ? (
@@ -699,8 +702,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
           )}
           {(access.canManage || myStations.length > 0) && (
             <Card className={isEventDay && !(roomsHere && groupStatus) ? "border-brand" : ""}>
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="space-y-1 text-sm leading-6">
+              <div className={`flex flex-wrap items-center justify-between ${sp1 ? "gap-3 sm:gap-4" : "gap-4"}`}>
+                <div className={`space-y-1 text-sm ${sp1 ? "" : "leading-6"}`}>
                   {access.canManage ? (
                     <p>
                       {isEventDay ? (
@@ -757,7 +760,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   const conferenceReady = !!conference?.times_saved_at && (published || conferenceBooked > 0);
   const signups = conferenceHere ? (
     access.isHost ? (
-      <PageSection id="signups" title={booking.child ? "Conferences" : "Meetings"}>
+      <PageSection tight={sp1} id="signups" title={booking.child ? "Conferences" : "Meetings"}>
         <Card className={isEventDay ? "border-brand" : ""}>
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between [&>*:last-child]:shrink-0">
             <div className="space-y-1 text-sm leading-6">
@@ -857,7 +860,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
       </PageSection>
     ) : null
   ) : parentsHere ? (
-    <PageSection id="signups" title={access.isHost ? "Parent registration" : "Parent check-in"}>
+    <PageSection tight={sp1} id="signups" title={access.isHost ? "Parent registration" : "Parent check-in"}>
       <Card className={isEventDay ? "border-brand" : ""}>
         {isEventDay && <AutoRefresh seconds={30} />}
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between [&>*:last-child]:shrink-0">
@@ -921,7 +924,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
       </Card>
     </PageSection>
   ) : groupsHere ? (
-    <PageSection id="signups" title={access.isHost ? `${words.One} registration` : words.Many}>
+    <PageSection tight={sp1} id="signups" title={access.isHost ? `${words.One} registration` : words.Many}>
       <Card className="space-y-5">
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between [&>*:last-child]:shrink-0">
           <p className="text-sm leading-6">
@@ -1020,7 +1023,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
       </Card>
     </PageSection>
   ) : hasBooths(event.event_type) ? (
-    <PageSection id="signups" title="Booths and partners">
+    <PageSection tight={sp1} id="signups" title="Booths and partners">
       <BoothsCard eventId={eventId} isDay={isEventDay} />
     </PageSection>
   ) : null;
@@ -1028,7 +1031,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
 
   const schedule =
     groupsHere && access.isHost ? (
-      <PageSection id="schedule" title={roomsHere ? "Rooms and schedule" : "Performance schedule"}>
+      <PageSection tight={sp1} id="schedule" title={roomsHere ? "Rooms and schedule" : "Performance schedule"}>
         <Card className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between [&>*:last-child]:shrink-0">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={event.performance_order_published ? "success" : "neutral"}>
@@ -1116,7 +1119,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
     return (
       <>
         {needsRow.uses_shifts ? (
-          <PageSection id="volunteers" title="Jobs">
+          <PageSection tight={sp1} id="volunteers" title="Jobs">
             <JobsCard
               eventId={eventId}
               jobs={showingJobs.length}
@@ -1141,7 +1144,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
           <HiddenLine eventId={eventId} part="shifts" count={shiftJobs.length} needs={needsNow} />
         ) : null}
         {needsRow.uses_items ? (
-          <PageSection id="items" title="Items">
+          <PageSection tight={sp1} id="items" title="Items">
             <ItemsCard
               eventId={eventId}
               items={totals.liveItems.length}
@@ -1163,7 +1166,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   const volunteers = needsBlock ??
     (access.canManage && !conferenceHere ? (
       // Named like its step where there is one ("Jobs and shifts").
-      <PageSection id="volunteers" title={usesJobs(event.event_type) ? "Jobs and shifts" : "Volunteers"}>
+      <PageSection tight={sp1} id="volunteers" title={usesJobs(event.event_type) ? "Jobs and shifts" : "Volunteers"}>
         <Card className="space-y-5">
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between [&>*:last-child]:shrink-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -1294,7 +1297,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   // Hosts add and manage files in event settings; the rest of the team sees what's shared with them.
   const filesBlock =
     !conferenceHere && !access.isHost && files.length > 0 ? (
-      <PageSection id="files" title="Maps and documents">
+      <PageSection tight={sp1} id="files" title="Maps and documents">
         <Card className="space-y-5">
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between [&>*:last-child]:shrink-0">
             <p className="text-sm leading-6 text-muted">
@@ -1359,14 +1362,14 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
 
   const attentionBlock =
     attention.length > 0 ? (
-      <section id="attention" aria-labelledby="attention-heading" className="mt-6 scroll-mt-6 rounded-lg border border-warning/40 bg-warning-soft p-4 sm:px-6">
+      <section id="attention" aria-labelledby="attention-heading" className={`${sp1 ? "mt-6 sm:mt-8" : "mt-6"} scroll-mt-6 rounded-lg border border-warning/40 bg-warning-soft p-4 sm:px-6`}>
         {/* "To do", not "Needs attention": the Contest day card already uses that for late bands. */}
         <h2 id="attention-heading" className="font-semibold">
           To do
         </h2>
         <ul className="mt-2 space-y-1">
           {attention.map((a) => (
-            <li key={a.text} className="flex gap-2 text-sm leading-6">
+            <li key={a.text} className={`flex gap-2 text-sm ${sp1 ? "" : "leading-6"}`}>
               <span aria-hidden className="text-danger">
                 ●
               </span>
@@ -1461,6 +1464,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   return (
     <div
       className={dayActions || (checklist && !(steppedSetup && !published) && !fest) ? "lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8" : undefined}
+      data-sp1={sp1 || undefined}
     >
       {addedJobs.length > 0 && <AddedJobsNote eventId={eventId} ids={addedJobs} />}
       {justPublished && !contestLive && query.copy !== "1" && (
@@ -1482,15 +1486,16 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
       {/* Meetings set up in steps: the step bar is the one tracker, so no second checklist beside it (decisions 2026-11-08). */}
       {dayActions ? <DayRail day={dayActions} /> : checklist && !(steppedSetup && !published) && !fest && <SetupGuide checklist={checklist} />}
       <div className="min-w-0">
-        <Link href="/dashboard" className="text-sm text-muted hover:text-foreground">
+        {/* A volunteer event: a 44 px link (easy to tap), whose own air is its gap to the name. */}
+        <Link href="/dashboard" className={sp1 ? "inline-flex min-h-11 items-center text-sm text-muted hover:text-foreground" : "text-sm text-muted hover:text-foreground"}>
           ← My events
         </Link>
 
         {/* Name and details on the left; Event settings top right (unpublishing, demo, and deleting live there too). */}
-        <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className={`${sp1 ? "" : "mt-3 "}flex flex-col sm:flex-row sm:items-start sm:justify-between ${sp1 ? "gap-3 sm:gap-4" : "gap-4"}`}>
           <div className="min-w-0 flex-1">
             <h1 className="text-4xl font-medium tracking-tight sm:text-5xl">{event.name}</h1>
-            <div className="mt-3 flex flex-wrap items-center gap-3">
+            <div className={`flex flex-wrap items-center ${sp1 ? "mt-2 gap-2" : "mt-3 gap-3"}`}>
               <Badge tone={published ? "live" : "neutral"}>{published ? "Published" : "Draft: only your team can see this"}</Badge>
               {/* Volunteer sign-up waiting for its day: the same short badge as every organizer screen. */}
               {signupLater && <Badge tone="neutral">Sign-up opens {signupWhen(event, { short: true })}</Badge>}
@@ -1502,7 +1507,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
               )}
               <Badge tone="info">{eventTypeLabel(event.event_type)}</Badge>
             </div>
-            <p className="mt-3 text-muted">
+            <p className={`${sp1 ? "mt-2" : "mt-3"} text-muted`}>
               {/* A meetings draft with no day or hours picked: its stored dates are placeholders. */}
               {conferenceHere && !conference?.times_saved_at ? "Day and hours not set yet" : `${formatDateRange(event.starts_on, event.ends_on)} · ${windowLabel}`}
             </p>
@@ -1516,7 +1521,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
                   href={mapsUrl(event.venue_address, event.venue_place_id)}
                   target="_blank"
                   rel="noreferrer"
-                  className="font-medium text-brand underline-offset-4 hover:underline"
+                  // In a sentence: inline, with a 44 px tap area from py-3 that doesn't stretch the line (spacing standard).
+                  className={`font-medium text-brand underline-offset-4 hover:underline${sp1 ? " py-3" : ""}`}
                 >
                   Map
                 </a>
@@ -1555,7 +1561,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
         ) : (
           published &&
           access.canManage &&
-          !(fest && (fest.regOpen || !fest.posted)) && <ShareLinks rows={shareRows} qrs={shareQrs} slug={event.slug} canFix={access.isHost} />
+          !(fest && (fest.regOpen || !fest.posted)) && <ShareLinks rows={shareRows} qrs={shareQrs} slug={event.slug} canFix={access.isHost} tight={sp1} />
         )}
 
         {/* A published copy: anyone not emailed, below Links to share, until each is sent or removed. */}
@@ -1621,14 +1627,15 @@ const BTN = "inline-flex min-h-11 items-center rounded-md bg-brand px-4 text-sm 
 const BTN_OUTLINE = "inline-flex min-h-11 items-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold hover:border-brand";
 
 /** One section of the event page: a heading anyone can jump to, then its card. */
-function PageSection({ id, title, saved, children }: { id: string; title: string; saved?: ReactNode; children: ReactNode }) {
+function PageSection({ id, title, saved, tight = false, children }: { id: string; title: string; saved?: ReactNode; tight?: boolean; children: ReactNode }) {
+  // tight: the spacing standard (a volunteer event): section to section 24 (32 from sm), heading to its card 8 (12).
   return (
-    <section id={id} className="mt-10 scroll-mt-6" aria-labelledby={`${id}-heading`}>
-      <h2 id={`${id}-heading`} className="text-xl font-semibold">
+    <section id={id} className={`${tight ? "mt-6 sm:mt-8" : "mt-10"} scroll-mt-6`} aria-labelledby={`${id}-heading`}>
+      <h2 id={`${id}-heading`} className={`text-xl font-semibold${tight ? " leading-tight" : ""}`}>
         {title}
       </h2>
       {saved && <div className="mt-1">{saved}</div>}
-      <div className="mt-4">{children}</div>
+      <div className={tight ? "mt-2 sm:mt-3" : "mt-4"}>{children}</div>
     </section>
   );
 }
@@ -2169,10 +2176,10 @@ const SIGNUP_COPY = { label: "Copy link", spoken: COPY_SIGNUP_LABEL, said: "Sign
  * row per kind of person (spectators, directors, parents, volunteers), each
  * with its link, Copy link, and a QR code to download.
  */
-function ShareLinks({ rows, qrs, slug, canFix }: { rows: ShareRow[]; qrs: (string | null)[]; slug: string; canFix: boolean }) {
+function ShareLinks({ rows, qrs, slug, canFix, tight = false }: { rows: ShareRow[]; qrs: (string | null)[]; slug: string; canFix: boolean; tight?: boolean }) {
   const linkClass = "inline-flex min-h-11 items-center font-medium text-brand underline-offset-4 hover:underline";
   return (
-    <section id="share" aria-labelledby="share-heading" className="mt-6 scroll-mt-6 rounded-lg border border-border bg-surface">
+    <section id="share" aria-labelledby="share-heading" className={`${tight ? "mt-6 sm:mt-8" : "mt-6"} scroll-mt-6 rounded-lg border border-border bg-surface`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border px-4 py-3">
         <h2 id="share-heading" className="text-sm font-semibold">
           Links to share
@@ -2181,7 +2188,8 @@ function ShareLinks({ rows, qrs, slug, canFix }: { rows: ShareRow[]; qrs: (strin
       </div>
       <ul className="divide-y divide-border">
         {rows.map((r, i) => (
-          <li key={r.who} className="grid gap-x-4 gap-y-1 px-4 py-2.5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-center">
+          // tight (spacing standard): a row ending in its links lets their 12 px of air stand in for its bottom padding.
+          <li key={r.who} className={`grid gap-x-4 gap-y-1 px-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-center ${tight && r.on ? "pt-2 sm:py-1" : "py-2.5"}`}>
             <p className="text-sm leading-5">
               <span className="block font-semibold">{r.who}</span>
               <span className="block text-xs text-muted">{r.what}</span>

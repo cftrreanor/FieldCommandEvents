@@ -43,7 +43,7 @@ function ShortList({ title, rows, more }: { title: string; rows: ShortRow[]; mor
   return (
     <div>
       <h3 className="text-sm font-semibold">{title}</h3>
-      <ul className="mt-2 space-y-1.5">
+      <ul className="mt-2 space-y-2">
         {rows.map((n) => (
           <li key={n.id} className="flex items-center justify-between gap-3 text-sm">
             <span className="min-w-0">
@@ -57,7 +57,8 @@ function ShortList({ title, rows, more }: { title: string; rows: ShortRow[]; mor
         ))}
       </ul>
       {more && (
-        <Link href={more.href} className={`${LINK} mt-1 inline-flex min-h-11 items-center text-sm`}>
+        // The card's last line: the link's own 12 px of air stands in for the card's bottom padding (spacing standard).
+        <Link href={more.href} className={`${LINK} -mb-3 inline-flex min-h-11 items-center text-sm`}>
           {more.label}
         </Link>
       )}
@@ -133,7 +134,7 @@ export function JobsCard({
   warning?: ReactNode;
 }) {
   return (
-    <Card className="space-y-5">
+    <Card className="space-y-3 sm:space-y-4">
       <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between [&>*:last-child]:shrink-0">
         <p className="text-lg font-semibold tabular-nums">
           {plural(jobs, "job")} · {filled} of {spots} spots filled
@@ -184,7 +185,7 @@ export function ItemsCard({
   canChange: boolean;
 }) {
   return (
-    <Card className="space-y-5">
+    <Card className="space-y-3 sm:space-y-4">
       <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-lg font-semibold tabular-nums">
           {plural(items, "item")} · {claimed} of {needed} spots filled
@@ -220,7 +221,7 @@ export function HiddenLine({ eventId, part, count, needs }: { eventId: string; p
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <div className="mt-6 text-sm">
+    <div className="mt-6 text-sm sm:mt-8">
       <p>
         <span className="text-muted">
           {part === "items" ? plural(count, "item is", "items are") : plural(count, "job is", "jobs are")} hidden, not deleted ·{" "}
@@ -235,7 +236,8 @@ export function HiddenLine({ eventId, part, count, needs }: { eventId: string; p
             if (r.ok) router.refresh();
             else setError(r.error);
           }}
-          className={`${LINK} inline-flex min-h-11 items-center disabled:opacity-60`}
+          // In a sentence: a 44 px tap area that doesn't stretch the line (its -12 px margins give back the air).
+          className={`${LINK} -my-3 inline-flex min-h-11 items-center disabled:opacity-60`}
         >
           {busy ? "Showing them…" : "Show them again"}
         </button>

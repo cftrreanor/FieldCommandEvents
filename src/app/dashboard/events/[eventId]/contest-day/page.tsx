@@ -121,16 +121,17 @@ export default async function ContestDayPage({ params, searchParams }: PageProps
   const tabClass = folderTab;
   const header = (
     <>
-      <Link href={`/dashboard/events/${eventId}`} className="text-sm text-muted hover:text-foreground">
+      <Link href={`/dashboard/events/${eventId}`} className={event.event_type === "volunteer" ? "inline-flex min-h-11 items-center text-sm text-muted hover:text-foreground [overflow-wrap:anywhere]" : "text-sm text-muted hover:text-foreground"}>
         ← Back to {event.name}
       </Link>
-      <h1 className="mt-3 text-3xl font-medium tracking-tight sm:text-4xl">{dayLabel(event.event_type)}</h1>
+      <h1 className={`${event.event_type === "volunteer" ? "" : "mt-3 "}text-3xl font-medium tracking-tight sm:text-4xl`}>{dayLabel(event.event_type)}</h1>
       <p className="mt-1 text-sm text-muted">Tap a button once; it saves right away.</p>
       <AutoRefresh seconds={10} status className="mt-1" />
       <EventBannerSlot eventId={eventId} audience="section_leads" tz={event.timezone} className="mt-4" />
       {access.canManage && (
         <p className="mt-2 text-sm">
-          <Link href={`/dashboard/events/${eventId}/announcements`} className="font-medium text-brand underline-offset-4 hover:underline">
+          {/* A volunteer event (spacing standard): inline in the sentence, a 44 px tap area from py-3 that doesn't stretch it. */}
+          <Link href={`/dashboard/events/${eventId}/announcements`} className={`font-medium text-brand underline-offset-4 hover:underline${bandsHere ? "" : " py-3"}`}>
             Broadcast message
           </Link>{" "}
           <span className="text-muted">({bandsHere ? "a band switch" : "a location change"}, a delay, an emergency)</span>
@@ -201,11 +202,13 @@ export default async function ContestDayPage({ params, searchParams }: PageProps
   if (volunteersView || !station) {
     const leadStations = volunteersView ? await loadLeadStations(supabase, [volunteersView], event) : [];
     return (
-      <div>
+      // A volunteer event's Coordinator view follows the spacing standard (2026-12-09, SP1); band contests keep theirs.
+      <div data-sp1={!bandsHere || undefined}>
         {header}
         {viewSwitch("volunteers")}
-        <div className="mt-4">
+        <div className={bandsHere ? "mt-4" : "mt-3 sm:mt-4"}>
           <LeadStations
+            tight={!bandsHere}
             stations={leadStations}
             eventDay={eventPhase(event, new Date()) === "day"}
             unlockLabel={formatDate(event.starts_on, { year: undefined })}

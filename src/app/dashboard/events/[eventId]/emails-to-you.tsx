@@ -72,7 +72,7 @@ export function EmailsToYou({
   return (
     // A card titled "Emails to you" like the others on the page (built check): what you get on the left, the one link
     // on the right, with no hanging "·" between them.
-    <section id="emails" aria-labelledby="emails-heading" className="mt-8 scroll-mt-6 rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6">
+    <section id="emails" aria-labelledby="emails-heading" className="mt-6 scroll-mt-6 rounded-lg border border-border bg-surface p-4 shadow-card sm:mt-8 sm:p-6">
       <h2 id="emails-heading" className="font-semibold">
         Emails to you
       </h2>
@@ -84,7 +84,7 @@ export function EmailsToYou({
             </Link>
           </Row>
         ) : (
-          <p className="mt-2 text-sm leading-6 text-muted">You don&apos;t get the daily summary. A Host can add you in Event settings, under Emails and reminders</p>
+          <p className="mt-1 text-sm text-muted">You don&apos;t get the daily summary. A Host can add you in Event settings, under Emails and reminders</p>
         )
       ) : off ? (
         <Row text="Daily summary: off">
@@ -182,8 +182,10 @@ export function EmailsToYou({
 /** The status on the left, its link on the right (top-aligned when the status wraps). */
 function Row({ text, children }: { text: string; children: ReactNode }) {
   return (
-    <div className="mt-1 flex items-start justify-between gap-4 text-sm">
-      <p className="py-2.5 leading-6 text-muted">{text}</p>
+    // The text sits 4 px under the heading and 16 px above the card's edge: the 44 px link's own 12 px of air counts
+    // toward both (spacing standard), and the text's py-3 keeps it level with the link's words.
+    <div className="-mt-2 -mb-3 flex items-start justify-between gap-4 text-sm">
+      <p className="py-3 text-muted">{text}</p>
       <div className="shrink-0">{children}</div>
     </div>
   );

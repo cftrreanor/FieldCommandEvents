@@ -527,7 +527,7 @@ export function JobsStep({
                       void openJob(j.id);
                     }}
                     aria-current={shown?.id === j.id ? "page" : undefined}
-                    className={`flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-brand-soft ${shown?.id === j.id ? "lg:bg-brand-soft lg:shadow-[inset_4px_0_0_var(--color-brand)]" : ""}`}
+                    className={`flex min-h-11 items-center gap-3 px-4 py-2 hover:bg-brand-soft ${shown?.id === j.id ? "lg:bg-brand-soft lg:shadow-[inset_4px_0_0_var(--color-brand)]" : ""}`}
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold [overflow-wrap:anywhere]">{j.name}</span>
@@ -584,9 +584,9 @@ export function JobsStep({
   );
 
   return (
-    <div className="flex min-h-[calc(100dvh-12rem)] flex-col">
+    <div className="flex min-h-[calc(100dvh-12rem)] flex-col" data-sp1>
       {event.badge && (
-        <Link href={`/dashboard/events/${event.id}`} className={`${LINK} mb-2 inline-flex min-h-11 items-center self-start text-sm [overflow-wrap:anywhere]`}>
+        <Link href={`/dashboard/events/${event.id}`} className={`${LINK} inline-flex min-h-11 items-center self-start text-sm [overflow-wrap:anywhere]`}>
           <span aria-hidden>←&nbsp;</span>
           {event.name}
         </Link>
@@ -619,7 +619,7 @@ export function JobsStep({
           {done.words}
         </DoneNote>
       )}
-      <div className="mt-4 mb-6 flex-1">
+      <div className="mt-2 mb-4 flex-1 sm:mt-3">
         {jobs.length === 0 ? (
           pasting ? (
             pasteBox
@@ -869,7 +869,8 @@ function JobPanel({
             {coordinator ? "Change" : "Add"}
           </Link>
         </div>
-        <h3 className="mt-4 text-sm font-semibold">Shifts</h3>
+        {/* 16 px under the row above: its 44 px link already has 12 px of air under its words (spacing standard). */}
+        <h3 className="mt-1 text-sm font-semibold">Shifts</h3>
         {empty ? (
           <p className="mt-1 text-sm text-muted">No shifts yet. Volunteers can&apos;t see this job until it has one.</p>
         ) : (
@@ -921,7 +922,7 @@ function JobPanel({
         {/* What's set, or what needs doing (B7, section 3): the place wraps, never cut mid-word. */}
         <Link
           href={jobHref({ id: event.id, event_type: "volunteer" }, job, "more")}
-          className="mt-4 flex min-h-12 items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm hover:bg-brand-soft"
+          className="mt-3 flex min-h-12 items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm hover:bg-brand-soft sm:mt-4"
         >
           <span className="min-w-0 [overflow-wrap:anywhere]">
             <span className="font-semibold text-brand underline underline-offset-4 dark:text-foreground">More options</span>
@@ -944,7 +945,8 @@ function JobPanel({
             <span>Next job that needs work: {nextJob.name}</span> <span aria-hidden>→</span>
           </button>
         )}
-        <div className="mt-5 border-t border-border pt-3">
+        {/* 16 + rule + 16 to the words, and 16 under them to the card's edge: the link's own air counts (spacing standard). */}
+        <div className="mt-4 -mb-3 border-t border-border pt-1">
           <button
             type="button"
             onClick={() => setDrawer("delete")}
@@ -1004,12 +1006,12 @@ function JobPanel({
         }
       >
         {signedUp > 0 ? (
-          <p className="text-sm leading-6">
+          <p className="text-sm">
             <span className="font-semibold">Can&apos;t delete: {plural(signedUp, "person", "people")} signed up</span>
             <span className="block text-muted">Change its shifts or volunteers instead</span>
           </p>
         ) : (
-          <ul className="list-disc space-y-1 pl-5 text-sm leading-6">
+          <ul className="list-disc space-y-1 pl-5 text-sm">
             {job.shifts.length > 0 && (
               <li>
                 Its {plural(job.shifts.length, "shift")} {job.shifts.length === 1 ? "goes" : "go"} too

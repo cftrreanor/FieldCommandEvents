@@ -108,6 +108,7 @@ export function Desk({
   toggle,
   addWalkUp,
   release,
+  tight = false,
 }: {
   stations: DeskStation[];
   eventDay: boolean;
@@ -118,6 +119,8 @@ export function Desk({
   toggle: (assignmentId: string, checkedIn: boolean) => Promise<ActionState>;
   addWalkUp: AddWalkUp;
   release: (assignmentId: string) => Promise<ActionState>;
+  /** A volunteer event: the spacing standard (2026-12-09, SP1). Other kinds keep their spacing for now. */
+  tight?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [needsOnly, setNeedsOnly] = useState(false);
@@ -364,9 +367,9 @@ export function Desk({
           )}
         </section>
       ) : only ? (
-        <JobView station={only} headingRef={headingRef} addWalkUp={addWalkUp} {...rowProps} />
+        <JobView station={only} headingRef={headingRef} addWalkUp={addWalkUp} tight={tight} {...rowProps} />
       ) : (
-        <div className="mt-5 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+        <div className={`${tight ? "mt-3 sm:mt-4" : "mt-5"} lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-6`}>
           {/* 1440: the list stays on the left with the view beside it, like Jobs and shifts. */}
           <nav aria-label="All jobs" className="hidden lg:sticky lg:top-24 lg:block">
             <JobList
@@ -377,7 +380,7 @@ export function Desk({
           </nav>
           <div className="min-w-0">
             {current ? (
-              <JobView station={current} headingRef={headingRef} addWalkUp={addWalkUp} {...rowProps} />
+              <JobView station={current} headingRef={headingRef} addWalkUp={addWalkUp} tight={tight} {...rowProps} />
             ) : (
               <Overview list={list} notHereCount={notHereCount} {...rowProps} />
             )}
@@ -394,18 +397,20 @@ const CRUMB = "mb-3 inline-flex min-h-11 items-center text-sm font-semibold text
  * The page's breadcrumb (owner CD4): "← <event name>" on Overview, and "← All jobs" in its place while a job is open
  * on phones and tablets. At 1440 the list's "All jobs" row does that, so the link stays the event's.
  */
-export function DeskBreadcrumb({ eventHref, eventName, jobIds }: { eventHref: string; eventName: string; jobIds: string[] }) {
+export function DeskBreadcrumb({ eventHref, eventName, jobIds, tight = false }: { eventHref: string; eventName: string; jobIds: string[]; tight?: boolean }) {
   const hash = useSyncExternalStore(subscribeHash, readHash, noHash);
   const open = jobIds.length > 1 && jobIds.some((id) => jobHash(id) === hash);
+  // tight (a volunteer event, spacing standard): the 44 px link's own air is its gap to the title, so no margin.
+  const crumb = tight ? CRUMB.replace("mb-3 ", "") : CRUMB;
   const event = (
-    <Link href={eventHref} className={`${CRUMB} ${open ? "max-lg:hidden" : ""}`}>
+    <Link href={eventHref} className={`${crumb} ${open ? "max-lg:hidden" : ""}`}>
       ← {eventName}
     </Link>
   );
   return (
     <div>
       {open && (
-        <button type="button" aria-label="Back to all jobs" onClick={() => window.dispatchEvent(new Event(ALL_JOBS_EVENT))} className={`${CRUMB} lg:hidden`}>
+        <button type="button" aria-label="Back to all jobs" onClick={() => window.dispatchEvent(new Event(ALL_JOBS_EVENT))} className={`${crumb} lg:hidden`}>
           ← All jobs
         </button>
       )}
@@ -585,12 +590,13 @@ function JobView({
   station,
   headingRef,
   addWalkUp,
+  tight = false,
   ...rowProps
-}: { station: DeskStation; headingRef: React.RefObject<HTMLHeadingElement | null>; addWalkUp: AddWalkUp } & RowProps) {
+}: { station: DeskStation; headingRef: React.RefObject<HTMLHeadingElement | null>; addWalkUp: AddWalkUp; tight?: boolean } & RowProps) {
   return (
-    <div className="mt-4 space-y-4 lg:mt-0">
+    <div className={tight ? "mt-3 space-y-3 sm:mt-4 sm:space-y-4 lg:mt-0" : "mt-4 space-y-4 lg:mt-0"}>
       <div>
-        <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold [overflow-wrap:anywhere]">
+        <h2 ref={headingRef} tabIndex={-1} className={`text-xl font-semibold [overflow-wrap:anywhere]${tight ? " leading-tight" : ""}`}>
           {station.name}
         </h2>
         <JobLine station={station} />

@@ -61,12 +61,13 @@ export default async function AnnouncementsPage({ params }: PageProps<"/dashboar
   const time = (iso: string) => `${utcToZonedDate(iso, tz) === utcToZonedDate(new Date(now).toISOString(), tz) ? "" : `${utcToZonedDate(iso, tz).slice(5)} `}${formatTime(iso, tz)}`;
 
   return (
-    <div className="space-y-6">
+    // data-sp1: a volunteer event's pages follow the spacing standard (2026-12-09, SP1): 16 px under the header bar.
+    <div className="space-y-6" data-sp1={event.event_type === "volunteer" || undefined}>
       <div>
-        <Link href={`/dashboard/events/${eventId}`} className="text-sm text-muted hover:text-foreground">
+        <Link href={`/dashboard/events/${eventId}`} className={event.event_type === "volunteer" ? "inline-flex min-h-11 items-center text-sm text-muted hover:text-foreground [overflow-wrap:anywhere]" : "text-sm text-muted hover:text-foreground"}>
           ← Back to {event.name}
         </Link>
-        <h1 className="mt-3 text-3xl font-medium tracking-tight sm:text-4xl">Broadcast messages</h1>
+        <h1 className={`${event.event_type === "volunteer" ? "" : "mt-3 "}text-3xl font-medium tracking-tight sm:text-4xl`}>Broadcast messages</h1>
         <SavedBy eventId={eventId} area="announcements" className="mt-2" />
         <p className="mt-1 text-muted">
           Post a quick message, like {hasBands(event.event_type) ? "a band switch" : "a room change"} or a delay, and it shows at the top of the pages of the people it&apos;s for, as soon as

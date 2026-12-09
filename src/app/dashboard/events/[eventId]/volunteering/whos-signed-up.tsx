@@ -240,8 +240,8 @@ export function WhosSignedUp({ eventId, jobId, jobName, first }: { eventId: stri
   };
 
   return (
-    <section id="whos-signed-up" aria-labelledby={`who-${jobId}`} className={`scroll-mt-4 rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6 ${first ? "mb-4" : "mt-4"}`}>
-      <h2 id={`who-${jobId}`} className="text-lg font-semibold">
+    <section id="whos-signed-up" aria-labelledby={`who-${jobId}`} className={`scroll-mt-4 rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6 ${first ? "mb-3 sm:mb-4" : "mt-3 sm:mt-4"}`}>
+      <h2 id={`who-${jobId}`} className="text-lg leading-tight font-semibold">
         Who&apos;s signed up{roster && total ? ` · ${total}` : ""}
       </h2>
       <p aria-live="polite" className="sr-only">
@@ -334,7 +334,7 @@ export function WhosSignedUp({ eventId, jobId, jobName, first }: { eventId: stri
                 </div>
               );
             })}
-          <p className="mt-4 text-sm text-muted">Volunteers&apos; details are deleted 10 days after the event</p>
+          <p className="mt-3 text-sm text-muted sm:mt-4">Volunteers&apos; details are deleted 10 days after the event</p>
         </>
       )}
     </section>
