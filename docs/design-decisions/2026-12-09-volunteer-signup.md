@@ -22,7 +22,7 @@ commit) and comes back after this one.
 | VS11 | The mock-ups (fa3dfa82) | "Yes this is looking good." Build them |
 | VS12 | A teen signing up alone answers "I'm under 18" after picking, so age-limited jobs aren't greyed while they pick (built check) | "Yes" (leave it): the age tags show on every job, and the review flags any pick their age rules out before Confirm |
 
-**Builder differences from the approved mock-ups (To confirm by the owner):**
+**Builder differences from the approved mock-ups (owner, 2026-12-09: "Yep, let's go ahead and push", answering whether these are OK):**
 
 | # | Difference | Why |
 |---|---|---|
