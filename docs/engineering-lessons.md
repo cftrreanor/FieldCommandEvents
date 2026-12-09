@@ -57,6 +57,8 @@ rows, never from the page, the web address, or memory.
 - **Build with:** `room_schedule_emails` (migration 20270130) and `signup_change_emails`.
 - **Again in:** More options built check, 2026-12-08 (Release spot showed "was emailed" without reading whether a row
   was queued, and named a different person than the one the function emails; severity 2).
+- **Again in:** conference setup light check, 2026-12-09 (change emails would send one by one inside the save, with no
+  record of who was missed; Engineer, Next).
 
 ## E4. A rule on a shared table is scoped and tested against the rows already there
 `events` and other tables hold every kind of event. A new check, trigger, or default names the event type it's for,
@@ -192,6 +194,8 @@ the new page's.
   field and lost the adult's number; Engineer, severity 3).
 - **Check:** grep the column and the function's old field across `src/`; a test for each reader as the people the rule
   limits.
+- **Again in:** conference setup light check, 2026-12-09 (a times change checks booked families with the signed-in
+  person's access, but only the teacher can read bookings, so a co-host's save drops families unseen; Engineer, Next).
 
 ## E15. An email address isn't a person
 Rows or sign-ups that share an email can be different people (a parent and a teen). Nothing merges people, their

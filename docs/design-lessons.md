@@ -563,6 +563,8 @@ organizer's side says it in the same words.
 - **Seen in:** More options mock-up panel, 2026-12-08 (the sign-up page never mentioned Adults only or adults needed;
   consultant, UX, and Content, severity 3).
 - **Check:** for every rule an organizer can set, find where the person it limits sees it before choosing.
+- **Again in:** conference setup light check, 2026-12-09 (a Free teacher learns only at Publish that three evenings
+  or Every week can't go live; Consultant, Next).
 
 ## L43. A change after people signed up says who it reaches, and how
 When something people signed up for changes after publishing (a place, instructions, an age rule), the screen says how
