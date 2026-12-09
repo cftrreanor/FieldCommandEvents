@@ -184,16 +184,16 @@ export function ThingsStep({
   const titled = shown.length > 1 || !DEFAULT_LIST.test(shown[0].name.trim());
 
   return (
-    <div className="flex min-h-[calc(100dvh-12rem)] flex-col">
+    <div className="flex min-h-[calc(100dvh-12rem)] flex-col" data-sp1>
       {event && (
-        <Link href={event.href} className="mb-3 inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand underline underline-offset-4 [overflow-wrap:anywhere] dark:text-foreground">
+        <Link href={event.href} className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand underline underline-offset-4 [overflow-wrap:anywhere] dark:text-foreground">
           ← {event.name}
         </Link>
       )}
       <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">Items to bring</h1>
       <p className="mt-1 text-sm text-muted">What people bring, like food or supplies</p>
       {added}
-      <div className="mt-4 grid gap-4">
+      <div className="mt-2 grid gap-3 sm:mt-3 sm:gap-4">
         {shown.map((list, i) => (
           <ThingList
             key={list.id || "first"}
@@ -212,7 +212,8 @@ export function ThingsStep({
           />
         ))}
       </div>
-      <div className="mt-3 mb-6">
+      {/* The link's own 12 px of air is its gap to the card above and the bar below (spacing standard). */}
+      <div className={newList === null ? "mb-1" : "mt-3 mb-4"}>
         {newList === null ? (
           <button type="button" onClick={() => setNewList("")} className={`${LINK} inline-flex min-h-11 items-center text-sm font-semibold`}>
             + Add another group of items

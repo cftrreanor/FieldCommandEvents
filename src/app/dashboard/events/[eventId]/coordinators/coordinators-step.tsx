@@ -81,15 +81,15 @@ export function CoordinatorsStep({
   const status: BarStatus = !online ? { kind: "offline" } : { kind: "saved" };
   const job = jobs.find((j) => j.id === drawer) ?? null;
   return (
-    <div className="flex min-h-[calc(100dvh-12rem)] flex-col">
+    <div className="flex min-h-[calc(100dvh-12rem)] flex-col" data-sp1>
       <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">Coordinators</h1>
       {off ? (
-        <div className="mt-3 mb-6 rounded-lg border border-brand/40 bg-brand-soft px-4 py-3 text-sm leading-6">
+        <div className="mt-3 mb-4 rounded-lg border border-brand/40 bg-brand-soft px-4 py-3 text-sm">
           <p className="font-semibold">Your {packageName ? `${packageName} ` : ""}package doesn&apos;t include Coordinators</p>
           <p>You can still set up and publish this event without them.</p>
         </div>
       ) : jobs.length === 0 ? (
-        <div className="mt-3 mb-6 rounded-lg border border-border bg-surface p-4 text-sm shadow-card">
+        <div className="mt-3 mb-4 rounded-lg border border-border bg-surface p-4 text-sm shadow-card">
           <p className="font-semibold">No jobs yet</p>
           <p className="text-muted">Add a job first. Then you can hand it to a Coordinator here</p>
           <Link href={`/dashboard/events/${eventId}/volunteering`} className={`${LINK} inline-flex min-h-11 items-center`}>
@@ -97,7 +97,7 @@ export function CoordinatorsStep({
           </Link>
         </div>
       ) : (
-        <div className="mb-6">
+        <div className="mb-4">
           <About jobs={jobs} />
           {saved && (
             <p role="status" className="mt-2 rounded-lg border border-success/40 bg-success/10 px-4 py-2.5 text-sm">
@@ -107,9 +107,9 @@ export function CoordinatorsStep({
               {saved}
             </p>
           )}
-          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+          <ul className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface sm:mt-3">
             {jobs.map((j) => (
-              <li key={j.id} className={`flex min-h-14 items-center gap-3 px-4 py-2 ${j.id === drawer ? "bg-brand-soft ring-2 ring-brand ring-inset" : ""}`}>
+              <li key={j.id} className={`flex min-h-11 items-center gap-3 px-4 py-2 ${j.id === drawer ? "bg-brand-soft ring-2 ring-brand ring-inset" : ""}`}>
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold [overflow-wrap:anywhere]">{j.name}</span>
                   <span className="block text-sm text-muted [overflow-wrap:anywhere]">{j.leads.length ? leadWords(j.leads) : "No Coordinator yet"}</span>

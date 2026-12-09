@@ -52,14 +52,19 @@ export function LeadStations({
   stations,
   eventDay,
   unlockLabel,
+  tight = false,
 }: {
   stations: LeadStation[];
   /** Contact details are open (it's event day). */
   eventDay: boolean;
   /** When they unlock, e.g. "Sat, Oct 24". */
   unlockLabel: string;
+  /** A volunteer event: the spacing standard (2026-12-09, SP1). Band contests keep their spacing for now. */
+  tight?: boolean;
 }) {
   const [tab, setTab] = useState(stations[0]?.id);
+  // Card padding 16 (24 from sm), blocks 12 apart (16 from sm), headings 1.25 line height.
+  const block = tight ? "mt-3 sm:mt-4" : "mt-4";
   const current = stations.find((s) => s.id === tab) ?? stations[0];
   if (!current) return null;
 
@@ -94,37 +99,37 @@ export function LeadStations({
         </div>
       )}
 
-      <div className="mt-4 rounded-xl border border-border bg-surface p-4 sm:p-5">
+      <div className={`${block} rounded-xl border border-border bg-surface p-4 ${tight ? "sm:p-6" : "sm:p-5"}`}>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h3 className="text-lg font-semibold">{current.name}</h3>
+          <h3 className={`text-lg font-semibold${tight ? " leading-tight" : ""}`}>{current.name}</h3>
           {current.checkpoint && <span className="text-xs font-medium text-muted">{current.checkpoint}</span>}
         </div>
         {current.location && <p className="text-sm text-muted">{current.location}</p>}
 
-        <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
+        <dl className={`${block} grid grid-cols-3 gap-2 text-center`}>
           <Stat label={eventDay ? "Arrived" : "Signed up"} value={eventDay ? `${arrived}` : `${people.length}`} sub={eventDay ? `of ${people.length}` : undefined} />
           <Stat label="Shifts" value={`${current.shifts.length}`} />
           <Stat label="Open spots" value={`${open}`} />
         </dl>
 
         {current.instructions && (
-          <details className="mt-4 rounded-lg border border-border px-3 py-2">
+          <details className={`${block} rounded-lg border border-border px-3 py-2`}>
             <summary className="cursor-pointer text-sm font-medium">Instructions</summary>
-            <p className="mt-2 whitespace-pre-line text-sm leading-6 text-muted">{current.instructions}</p>
+            <p className={`mt-2 whitespace-pre-line text-sm text-muted${tight ? "" : " leading-6"}`}>{current.instructions}</p>
           </details>
         )}
 
         {!eventDay && (
-          <p className="mt-4 rounded-lg bg-brand-soft px-3 py-2 text-sm">
+          <p className={`${block} rounded-lg bg-brand-soft px-3 py-2 text-sm`}>
             Phone numbers unlock on event day ({unlockLabel}).
           </p>
         )}
         {eventDay && (
-          <p className="mt-4 text-sm text-muted">Volunteers check in at the volunteer desk. This shows who has arrived.</p>
+          <p className={`${block} text-sm text-muted`}>Volunteers check in at the volunteer desk. This shows who has arrived.</p>
         )}
 
-        {current.shifts.length === 0 && <p className="mt-4 text-sm text-muted">No shifts in this sign-up yet.</p>}
-        <div className="mt-4 space-y-4">
+        {current.shifts.length === 0 && <p className={`${block} text-sm text-muted`}>No shifts in this sign-up yet.</p>}
+        <div className={tight ? "mt-3 space-y-3 sm:mt-4 sm:space-y-4" : "mt-4 space-y-4"}>
           {current.shifts.map((s) => {
             const here = s.volunteers.filter((v) => v.checkedIn).length;
             const gaps = Math.max(0, s.capacity - s.volunteers.length);

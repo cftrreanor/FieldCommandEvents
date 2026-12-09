@@ -57,7 +57,7 @@ export function VolunteerStepOne({
   const tz = event?.timezone ?? timezone;
   const clock = (iso: string | null) => (iso ? utcToZonedTime(iso, tz).slice(0, 5) : "");
   return (
-    <div className="flex min-h-[calc(100dvh-9rem)] flex-col">
+    <div className="flex min-h-[calc(100dvh-9rem)] flex-col" data-sp1>
       <h1 className="text-3xl font-medium tracking-tight [overflow-wrap:anywhere] sm:text-4xl">Volunteer event details</h1>
       <p className="mt-1 text-sm text-muted">
         Boxes marked * are required
@@ -68,7 +68,7 @@ export function VolunteerStepOne({
           </>
         )}
       </p>
-      <div className="mt-4 flex flex-1 flex-col">
+      <div className="mt-2 flex flex-1 flex-col sm:mt-3">
         <VolunteerDetails
           organizationId={organizationId}
           eventId={event?.id ?? null}

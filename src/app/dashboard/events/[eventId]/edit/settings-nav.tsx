@@ -18,7 +18,7 @@ export type SettingsSection = { id: string; label: string; status?: string; done
  * 2026-11-08). Each section has its own link (?section=team). Leaving a
  * section with typed-in changes that weren't saved asks first.
  */
-export function SettingsNav({ sections, current, base }: { sections: SettingsSection[]; current: string; base: string }) {
+export function SettingsNav({ sections, current, base, tight = false }: { sections: SettingsSection[]; current: string; base: string; tight?: boolean }) {
   const router = useRouter();
   const dirty = useRef(false);
 
@@ -59,7 +59,8 @@ export function SettingsNav({ sections, current, base }: { sections: SettingsSec
   };
 
   return (
-    <nav aria-label="Event settings" className="mb-6 lg:mb-0">
+    // tight: a volunteer event (spacing standard 2026-12-09, SP1): 12 px to the panel under it on phones.
+    <nav aria-label="Event settings" className={`${tight ? "mb-3 sm:mb-4" : "mb-6"} lg:mb-0`}>
       <ul className="flex flex-wrap gap-2 lg:sticky lg:top-6 lg:flex-col lg:flex-nowrap lg:gap-1">
         {sections.map((s) => {
           const on = s.id === current;

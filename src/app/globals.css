@@ -585,6 +585,24 @@ html:has([data-sheet-bar]) body {
   }
 }
 
+/* A volunteer event's organizer pages (spacing standard 2026-12-09, owner SP1, issue 429): each marks itself with
+   data-sp1. Header bar to the first line is 16 px (32 from sm), in place of the dashboard's 32 (40); other kinds keep
+   theirs. Below lg the step bar ends in its "See all steps" row, whose 44 px links already carry 12 px of air, so 12
+   more makes the 24 between sections. */
+main:has([data-sp1]) {
+  padding-top: 1rem;
+}
+@media (min-width: 40rem) {
+  main:has([data-sp1]) {
+    padding-top: 2rem;
+  }
+}
+@media (max-width: 1023.98px) {
+  main:has([data-sp1]) nav[aria-label="Event setup"] {
+    margin-bottom: 0.75rem;
+  }
+}
+
 /* Phones and tablets: the setup bar is pinned along the bottom, so keyboard focus and links to a
    spot on the page stop above it instead of behind it. */
 @media (max-width: 1023.98px) {

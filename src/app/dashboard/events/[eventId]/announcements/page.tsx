@@ -61,7 +61,8 @@ export default async function AnnouncementsPage({ params }: PageProps<"/dashboar
   const time = (iso: string) => `${utcToZonedDate(iso, tz) === utcToZonedDate(new Date(now).toISOString(), tz) ? "" : `${utcToZonedDate(iso, tz).slice(5)} `}${formatTime(iso, tz)}`;
 
   return (
-    <div className="space-y-6">
+    // data-sp1: a volunteer event's pages follow the spacing standard (2026-12-09, SP1): 16 px under the header bar.
+    <div className="space-y-6" data-sp1={event.event_type === "volunteer" || undefined}>
       <div>
         <Link href={`/dashboard/events/${eventId}`} className="text-sm text-muted hover:text-foreground">
           ← Back to {event.name}

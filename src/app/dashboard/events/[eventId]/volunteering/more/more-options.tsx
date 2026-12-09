@@ -373,12 +373,13 @@ export function MoreOptions({
   const placeDescribed = [problems.location && "place-problem", placeNew && "place-new-date", checkPlace && "place-check", "place-hint"].filter(Boolean).join(" ");
   const adultsDescribed = [problems.min_adults && "adults-problem", "adults-hint"].filter(Boolean).join(" ");
   return (
-    <div className="flex min-h-[calc(100dvh-12rem)] flex-col">
+    <div className="flex min-h-[calc(100dvh-12rem)] flex-col" data-sp1>
       <Link href={jobHref} className={`${LINK} inline-flex min-h-11 items-center self-start text-sm font-semibold [overflow-wrap:anywhere]`}>
         <span aria-hidden>←&nbsp;</span>
         {job.name}
       </Link>
-      <h1 className="mt-1 text-3xl font-medium tracking-tight sm:text-4xl">More options</h1>
+      {/* Right under the back link: its own 12 px of air is the gap (spacing standard). */}
+      <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">More options</h1>
       {live ? (
         <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted tabular-nums">
           {badge && <Badge tone={badge.tone}>{badge.text}</Badge>}
@@ -392,9 +393,9 @@ export function MoreOptions({
       <p aria-live="polite" className="sr-only">
         {said}
       </p>
-      <div className="mt-4 mb-6 flex-1">
-        <div className="space-y-5 rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6">
-          <div className="grid gap-1.5">
+      <div className="mt-2 mb-4 flex-1 sm:mt-3">
+        <div className="space-y-4 rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6">
+          <div className="grid gap-1">
             <label htmlFor="place" className="text-sm font-semibold">
               Where volunteers report (optional)
             </label>
@@ -456,7 +457,7 @@ export function MoreOptions({
                       <button
                         type="button"
                         onClick={() => void saveField("location", place.trim())}
-                        className={`${LINK} inline-flex min-h-11 items-center align-middle`}
+                        className={`${LINK} -my-3 inline-flex min-h-11 items-center align-middle`}
                       >
                         Use this place
                       </button>
@@ -536,7 +537,7 @@ export function MoreOptions({
               </Notice>
             )}
             </div>
-            <div className="mt-4 grid gap-1.5">
+            <div className="mt-4 grid gap-1">
               <label htmlFor="adults" className="text-sm font-semibold">
                 Adults needed per shift (optional)
               </label>

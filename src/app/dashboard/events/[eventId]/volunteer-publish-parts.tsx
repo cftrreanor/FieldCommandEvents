@@ -59,7 +59,7 @@ export function PublishedCard({ path, open, shareHref }: { path: string; open: b
   const url = `${origin}${path}`;
   const shown = url.replace(/^https?:\/\//, "");
   return (
-    <div className="mt-4 rounded-lg border border-border bg-surface px-4 py-3 shadow-card">
+    <div className="mt-3 rounded-lg border border-border bg-surface px-4 py-3 shadow-card sm:mt-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
           <Badge tone={open ? "live" : "neutral"}>{open ? "Sign-up open" : "Sign-up opens later"}</Badge>
