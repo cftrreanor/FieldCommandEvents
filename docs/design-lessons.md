@@ -197,6 +197,11 @@ tap", "directions", "in one step", "the order is filled in", "add a plan", "last
   Coordinators; and Claude told the owner an items list's Adults only "never did anything", checking only the database,
   while the sign-up page enforced it). **Sharper rule:** before telling the owner how something works today, check the
   page and the database both.
+- **Again in:** conference setup, 2026-12-09. Claude filed reviewer findings as issues without checking them against
+  the code and the decision log (two were already settled by the owner: Free's one conference day, and the
+  booked-meeting locks), then told the owner today's app makes the teacher pick an answer when booked meetings no
+  longer fit, when it pre-picks one. **Sharper rule:** before filing a finding or describing today's behavior, read
+  the code path and grep docs/design-decisions for it; quote the line.
 
 ## L9. Warnings are earned
 Amber and warning icons only for things that are due soon or block the current step. Anything
