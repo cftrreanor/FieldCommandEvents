@@ -1,16 +1,23 @@
 # Volunteer sign-up path, phone first
 
-Phase: **Design** (mock-ups, round 1). Owner decisions VS1–VS2: `docs/design-decisions/2026-12-09-volunteer-signup.md`.
+Phase: **Design** (mock-ups, round 3). Owner decisions VS1–VS6: `docs/design-decisions/2026-12-09-volunteer-signup.md`.
 Mock-ups: `docs/design-reviews/2026-12-09-volunteer-signup-mockups/` (`00-overview.png` is the contact sheet of every
 phone shot in light mode; `01`–`09` are today's pages, `10` onward are the redraw). The throwaway mock route is
 `/qa/volunteer-signup-mockups?s=<state>` (git-ignored; `?s=before-*` shows today's real components with the same sample
 data). Made-up people only: Winter Carnival at Cedar Ridge Elementary, the parent Maya Brooks signing up herself and her
 child Sam, and the coordinator Colin Reyes.
 
+**Rounds.** Round 1 drew the path. Round 2 (a light check by a consultant and an engineer) put back what round 1 changed
+by mistake: same-time shifts grayed out, today's who-sees-what sentences, today's disabled Confirm, and today's error
+page with no connection; it also drew the missing states (section 10). Round 3 follows the owner's VS3–VS6: three new
+things on the public page and My volunteering (section 8), and the sign-up sheet's picking part as a step-through with
+no job tabs (section 3). Where rounds differ, round 3 wins.
+
 **Rule: interface only.** These pages change how they look and are laid out, never what they do: the same questions in
 the same order of meaning, the same rules, saves, emails, defaults, consent and permission steps, and who sees what.
-Wording, layout, tap size, and screen-reader fixes are interface and stay in. Anything that needs new behavior is not
-drawn; it is listed under "Filed as issues" for the owner to check before filing.
+Wording, layout, tap size, and screen-reader fixes are interface and stay in. Anything else needing new behavior is not
+drawn; it is listed under "Filed as issues". **Exceptions, owner-approved:** VS3 (issues 426–428), marked **New (owner
+VS3)**, and VS5's step-through, which changes the screens but not the questions, rules, or saves.
 
 **Scope.** The public event page for a volunteer event (`src/app/e/[slug]/page.tsx`), the sign-up sheet
 (`src/app/e/[slug]/volunteer/`), the confirmation after signing up, and My volunteering (`src/app/my/`). Not in scope:
@@ -18,55 +25,49 @@ emails, the organizer's pages, other event kinds' public pages, and the Coordina
 
 ## 1. Today's app
 
-Read from the code on `claude/mobile-redesign` at `77e2fa4e`. Screens 01–09 show it with the sample data.
+Read from the code on `claude/mobile-redesign` at `f01f02c8`. Screens 01–09 show it with the sample data.
 
 **Public event page** (`src/app/e/[slug]/page.tsx`)
-- Heading at 202–221: name, date, place, and a "Directions" link about 20 px tall. On the event day (`isEventDay`, 152)
-  it adds the AutoRefresh status (210), but the date never says "Today".
+- Heading at 202–221: name, date, place, a "Directions" link about 20 px tall, and the event notes in full. On the event
+  day (`isEventDay`, 152) it adds the AutoRefresh status (210), but the date never says "Today".
 - Cards at 237–330. Sign-up open: one whole-card link "Sign up to volunteer · Pick a shift or something to bring. It
-  takes about a minute." (261–270). Closed: "Volunteer sign-up is closed" with "See the shifts and items →" (271–280).
-  Opens later: 281–296. "Your volunteer shifts" (297–310) shows only on a device or account that already signed up, so
-  a parent on a new phone has no way to their shift from here.
-- When `volunteer_signup_open` is off there is no volunteer card at all (comment at 102: volunteering isn't advertised).
+  takes about a minute." (261–270). Every part closed: "Volunteer sign-up is closed" with "See the shifts and items →"
+  (271–280). Opens later: 281–296. "Your volunteer shifts" (297–310) only on a device or account that already signed up.
+- When the organizer has switched sign-up off there is no volunteer card at all (157–159; comment at 102).
 
 **Sign-up sheet** (`src/app/e/[slug]/volunteer/page.tsx`, `signup-form.tsx`)
-- Heading (`page.tsx` 237–251): eyebrow, a 4xl title, Map link, and the event notes in full. "Opens on" card 318–338,
-  closed notes 344–372, every-shift-full 373 and 428–466, "Already signed up? Go to My volunteering" 253–260.
-- Who step (`signup-form.tsx` 818–886): three radio cards ("Just me", "Me and others", "Only my child or children",
-  label set at 120), "Up to 7 people in one sign-up."
-- Picking (989–1220): phones list every job one after another; wider screens with more than 5 jobs get folder tabs
-  (1014–1016, 1089–1117). Instructions clamp to 3 lines with "Show more" (1141–1146). Full shifts stay in the list as
-  faded rows (ShiftChoices 1392–1489, `opacity-60`), with "This shift is full. Pick another time, or see more ways to
-  help below" only when More ways exists. Item note placeholder "What are you bringing? (optional)" (1182) has no
-  visible label.
-- Details "2. Your details" (1221–1308): I'm under 18, Full name, Email ("We'll send the confirmation here."), Cell
-  phone with a two-line who-sees-it hint.
-- The one way forward, "Review and confirm", sits at the very bottom (339–417), under about 4,600 px of jobs on a phone
-  (screen 04). While nothing is picked a line says "Pick a shift first".
-- Adding someone (453–538): "Who are you adding?" with a three-line email hint and a two-line phone hint; their shifts
-  (542–613) with "Same shifts as you".
-- Review (617–814): "Last step: check everyone and confirm", an amber "Under 18" badge, "+ Add another person", the
-  consent checkbox, a grey disabled Confirm until it's checked with "Check the box above to confirm." under it, and
-  about five lines of fine print (who sees contact details, the item first-name line, and the retention line). Submit
-  shows "Signing everyone up…".
-- Errors: empty required boxes turn red with "▲ Fill this in" and the form ends with "Fill in the marked boxes."
-  (shared `required-fields.tsx`); server errors such as "We couldn't save your sign-up. Please try again."
-  (`actions.ts` 259). If the phone has no connection when Confirm is tapped, the page's error panel ("This page didn't
-  load…") replaces the whole form and the picks are gone (screen 06).
+- Heading (`page.tsx` 237–251) with the event notes in full. Closed: "Volunteer sign-up is closed." and "Questions? Email
+  the organizer at …" (359–372), then More ways and the shifts read-only. Every shift full: 373, 428–466.
+- Who step (`signup-form.tsx` 818–886): "Just me", "Me and others", "Only my child or children" (120).
+- Picking (989–1220) is one long page: phones list every job (about 4,600 px, screen 04); wider screens with more than 5
+  jobs get a sideways-scrolling row of folder tabs (1016, 1089–1117). A shift at the same time as one already picked is
+  grayed out with "Same time as your Concessions shift" or "Same time as Sam's Cake walk shift" (240–248); age and
+  adults-only rules gray out rows with the reason (230–238); full shifts are faded, and once something is picked the first
+  one gets "This shift is full. Pick another time, or see more ways to help below" (1027, 1476).
+- Details "2. Your details" sit under the jobs on the same page (1221–1308); "Only my child or children" starts with
+  "1. Your details (parent or guardian)", its own hints (1275, 1295), and "Next: add your child" (1315). The phone hint
+  always says who sees the number (`PHONE_SEEN_BY`), with "Also used for anyone you add…" once someone is added (1297).
+- The way on sits at the very bottom (339–417). "Me and others" before anyone is added: "Save and add another person"
+  with a quiet "Review and confirm" link; the keyboard's Go goes to Review (40–43, 378–399). Each person added gets the
+  same jobs list for their own shifts (542–613).
+- Adding someone (453–538): email hint with "you won't see their shift on My volunteering" (517–518); phone hint (524).
+- Review (617–814): Confirm disabled until the permission box is checked and nothing is flagged (787), with "Check the
+  box above to confirm." or "Pick a new shift for anyone flagged above to confirm." (793–801), and fine print about who
+  sees details, first names on the items list, and how long details are kept (803–807). After Confirm, the server's own
+  message shows in the error box (`actions.ts` 252–259). With no connection, the page's error panel replaces the form and
+  the picks are gone (screen 06).
 
-**Confirmation** (`signup-form.tsx` 1537–1638): "You're signed up" / "Everyone's signed up" / "Sam's signed up", the
-lists, and the "We emailed a confirmation…" line at the very bottom, below the calendar links ("Add to Google Calendar",
-"Apple / Outlook calendar", small text links) and two buttons.
+**Confirmation** (`signup-form.tsx` 1537–1638): the lists, the email line at the bottom, or "Save this page or take a
+screenshot so you have your sign-up." when no email went out (1618); small calendar text links.
 
 **My volunteering** (`src/app/my/page.tsx`, `forms.tsx`)
-- Day headings "SAT, FEB 6, 2027" (316–343) never say "Today"; AutoRefresh shows when a shift is today (244).
-- Shift card (381–480): "For {name}" (408), instructions in full, a lead box whose Call, Text, and Email links are about
-  20 px tall (428–451), calendar links with no minimum height (452–459), and Switch and Cancel side by side (467–477).
-  No Directions link.
-- Cancel asks "Cancel your X shift? Your spot will open up for someone else." with the default "Continue" and
-  "Never mind" buttons; afterwards the card just disappears (`my/actions.ts` returns no message).
-- Item Cancel and Forget this device are 36 px (`min-h-9`).
-- "Plus N past shifts. Thank you for helping!" (364–368) breaks the no-exclamation-point rule.
+- Live organizer messages already show (111–119, 243–247, `liveVolunteerBanners` in `src/lib/event-banners.ts`).
+- "What you're bringing" comes before the shifts (314); "Maps and documents" after them (353–358). Day headings never say
+  "Today". Shift card (381–480): Call, Text, and Email about 20 px tall; calendar links on every card (450–457); no
+  Directions. Switch starts on "Pick a shift" (`forms.tsx` 84–86). After canceling, the card is gone (`actions.ts`
+  61–62). Item cancel asks "Cancel bringing … ? Someone else can sign up for it." (`forms.tsx` 28). "Find your sign-ups"
+  says "Tap it on this device and we'll remember you here." (295). "Thank you for helping!" (364–368) has an exclamation
+  point.
 
 ## 2. Mobile audit, Journey 2: already fixed or still open
 
@@ -74,138 +75,198 @@ From `docs/design-reviews/2026-12-06-mobile-audit.md`.
 
 | Item | Today | This redraw |
 |---|---|---|
-| 2.1 The sheet is about 6 screens long; "Review and confirm" only at the bottom | **Partly fixed.** Instructions clamp to 3 lines; phones list every job instead of a sideways tab row. Still no way forward until the bottom, and full shifts take full rows | A pinned bar holds the count and "Review and confirm" on every screen; a "Jump to a job" list at the top; full shifts fold into "N full shifts" |
-| 2.5 Public page: no "Today", no "Already signed up? See your shift" | **Partly fixed.** AutoRefresh status on the event day. No "Today"; the shift link only on a device that signed up | "Today ·" before the date; "Already signed up? Go to My volunteering" on the card (on the day, "See your shift") |
-| 2.6 My volunteering: 20 px links, no Directions, no Today | **Not fixed** | Call, Text, Email, calendar, Cancel, and Forget this device are 44 px; Directions link; "Today · Sat, Feb 6" |
-| 2.8 No offline line on the sheet | **Not fixed.** A failed send shows the error panel and loses the picks | An "Offline" line in the pinned bar (interface). Keeping the picks and storing the form are filed as issues |
+| 2.1 The sheet is about 6 screens long; the way on only at the bottom | **Partly fixed.** Instructions clamp; phones list every job instead of a sideways tab row | The step-through (VS5): a one-screen job list, then one job at a time, with the pinned bar always holding the way on |
+| 2.5 Public page: no "Today", no "Already signed up? See your shift" | **Partly fixed.** AutoRefresh status on the day | "Today ·" before the date; "Already signed up?" link on the card |
+| 2.6 My volunteering: 20 px links, no Directions, no Today | **Not fixed** | 44 px Call, Text, Email, calendar, Cancel, Forget; Directions; "Today · Sat, Feb 6" |
+| 2.8 No offline line on the sheet | **Not fixed.** A failed send shows the error panel and loses the picks | Drawn as today (38). Keeping the picks and saving the form are filed as issues |
 
-## 3. What changes, page by page
+## 3. The sign-up sheet as a step-through (VS4, VS5, VS6)
 
-### Public event page (10–14)
-- The volunteer card becomes "Volunteers needed" with a filled, full-width "Sign up to volunteer" button and the same
-  one-line promise, and "Already signed up? Go to My volunteering" under it (14 shows the signed-up device, unchanged).
-- Before sign-up opens (10): the date it opens and an outline "See the shifts and items" button, with today's "Add a
-  reminder to my calendar" link.
-- Closed (13): today's words, with the link as an outline button.
-- On the event day (12): "Today ·" before the date, today's AutoRefresh status, and the card's second link reads "See
-  your shift".
-- Directions is 44 px tall.
+One layout at every width and either way a device is turned (VS4): one column, `max-w-2xl`, no job tabs. At 1440 the
+same column is centered (21, 22, 23, 24 at 1440).
 
-### Sign-up sheet (20–39)
-- **Heading:** compact on phones (title 3xl), event notes clamp to 2 lines with "Show more".
-- **Who step (20):** unchanged choices and words; on a phone the cards fit one screen.
-- **Pinned bar (21–28, 30–39):** one line saying where things stand ("Nothing picked yet", "1 shift and 1 item picked",
-  "Ready for 2 people") and the one way forward ("Review and confirm", or "Save and add another person" for "Me and
-  others", as today). It never covers content (page padding matches its height, L21) and stays one line with the
-  keyboard up ("2 picked", 26, 31).
-- **Picking (21–25):** a "Jump to a job" list of jobs with open spots, "N picked", or "Full" (phones only; wider screens
-  keep today's job tabs, 21-1440). "Picked" in words on a picked row. Times drop the repeated zone; the header says "All
-  times Central Time" once. Full shifts fold into "N full shifts" with today's "This shift is full. Pick another time,
-  or…" note (23). Every shift full (24): "Every shift is full" and More ways first, as today. Items to bring (25): the
-  note box gets a visible label "What you're bringing (optional)" and "Others see your first name and this note".
-- **Details (26):** the same boxes; the phone hint becomes one lock line "Who sees your number" with an ⓘ that opens
-  today's words in place.
-- **Errors (27, 28):** nothing picked: the bar says "Pick a shift or an item first" (once; the old in-page line goes).
-  Empty boxes: today's "▲ Fill this in" under each, focus on the first, and the bar says "Fill in the 2 marked boxes".
-- **Adding Sam (30–32):** shorter hints with ⓘ for email and phone; bar "Adding Sam · Next: pick Sam's shifts". Sam's
-  shifts show the age rules where he chooses: "Ages 12 and up" and "Adults only" rows stay readable with the reason
-  beside them (L33, L42).
-- **Review (33–39):** the "Under 18" badge is neutral, not amber (L9). "Remove Sam" sits on its own line, right, apart
-  from the change links (L13). Consent sits in a "Permission for Sam" card with today's words and the permanent-record
-  line. The fine print becomes one lock line with an ⓘ holding the retention words (39). Confirm stays solid and
-  tappable; tapping it without the box checked outlines the box in red and the bar says "Check the permission box" (34)
-  instead of a grey button with a line under it. Submitting (35), failed with today's error words (36), a shift that
-  just filled up (37, the row flagged and the bar says "Pick a new shift for Sam"), and offline (38).
+**Steps**
+1. **Who you're signing up (20)**, unchanged.
+2. **"Work a shift" or "Bring something" (21).** Two big choices, each with its count ("32 open spots", "Bake sale · 6
+   items still needed"), shown only when the event has both. An event with one part skips it. Above the list, a line
+   says which part they're in and switches to the other ("Working a shift · Switch to bringing something").
+3. **The job list (22, 23).** One row per job, in the organizer's order: name, hours, open spots ("Cake walk ·
+   4:00–8:00 PM · 9 open spots"). Jobs with no open spots fold to the bottom as "1 full job" (23b opens it). A job with
+   picks shows "✓ 1 shift" and a brand border. The whole row is the tap target (64 px or more); its screen-reader name
+   reads, for example, "Cake walk, 4:00–8:00 PM, 9 open spots, Needs people, 1 shift picked".
+4. **The job's page (24, 25).** Its description in full, where to report, and today's shift rows with checkboxes: the
+   same-time graying ("Same time as your Concessions shift"), age and adults-only rules, spots left, and the first full
+   shift's "see more ways to help below" note (25). Two buttons in the bar: "Save and pick more" (back to the list, 23)
+   and "Next: your details".
+5. **Items work the same way (26, 26b, 26c):** the list of things to bring, then the list's page with today's item rows,
+   "What you're bringing (optional)" and "Others see your first name and this note."
+6. **Then today's details (27), review, and confirmation.** Details move to their own screen; the boxes, hints, and order
+   are today's. "‹ Your picks" goes back to the list.
 
-### Confirmation (40)
-- A check mark and "Everyone's signed up", focused, with the email line moved to the top.
-- One block per person with their shifts and an "Add to calendar" pair of 44 px buttons (Google, Apple / Outlook).
-- "Go to My volunteering" and "Sign up for another shift" stack full width. Same words as today.
+**The pinned bar** always says what's picked, in words, and holds the way on: "1 shift, 1 item picked · Next: your
+details". When more than one person signs up, it names whose picks these are: "You: 1 shift, 1 item picked" on Maya's
+steps and "Sam: 1 shift picked" on Sam's (32, 32b). On a job page it adds "Save and pick more". It never covers content
+(L21), and with the keyboard up it keeps the buttons and drops the status line (26c, L40).
 
-### My volunteering (50–57)
-- Day headings in sentence case, "Today · Sat, Feb 6" on the day (51), and a Directions link by the address.
-- Shift card: "For Sam B." as a badge, instructions clamp to 3 lines, "Coordinator: Colin Reyes · phone" with Call,
-  Text, and Email as 44 px buttons, "Add to calendar" with the tip behind an ⓘ, and "Switch to another time" (left) apart
-  from "Cancel this shift" (red text, right).
-- Switch (52, 53): today's select and Switch button, plus "Keep this time" to close it.
-- Cancel (54): the confirm names the shift and time, "Cancel shift" (red) and "Keep my shift". Afterwards (55) a line
-  where the card was: "Canceled: Concessions, 4:00 – 5:30 PM. Your spot is open for someone else." (L41).
-- "Thank you for helping" with no exclamation point. Item Cancel and Forget this device are 44 px.
-- Nothing upcoming (56) and a new device (57): today's words and "Find your sign-ups" form.
+**Each person's picks.** For "Me and others", Maya picks through the list and job pages, then gives her details (27),
+then "Save and add another person" (today's main button, with today's quiet "Review and confirm" link under it). Sam's
+picks go through the same list and job pages (32, 32b), with today's "Same shifts as you" box at the top, his age rules
+as tags on the list and reasons on the rows, and "Review and confirm" in the bar, as today's per-person steps.
+
+**Back never loses picks.** The phone's Back and the page's back link ("‹ All jobs", "‹ Things to bring", "‹ Sam's jobs",
+"‹ Your picks") go back one step. Each step is a view of the same form state as today, so picks stay until Confirm;
+nothing new is saved. Build note: each step gets its own history entry (for example a `?step=` value) so the phone's Back
+moves one step instead of leaving the page.
+
+**"Needs people" (VS6).** A job less than half full (open spots more than half of all its spots) gets a small tag on
+the list: a plain outline pill in the text color, not amber or red, since it isn't a warning (L9). In the sample, Setup
+crew (4 of 6 open), Cake walk (9 of 12), and Carnival games (7 of 10). Full jobs never get it. Build note: the public
+spot counts need each shift's total as well as what's left.
+
+**Errors.** Tapping "Next: your details" with nothing picked: the bar says today's "Pick a shift or an item first" (28).
+Empty boxes on the details: today's "▲ Fill this in" (28b).
+
+## 4. The rest, page by page
+
+### Public event page (10–15)
+- The open card: "Volunteers needed", a filled full-width "Sign up to volunteer", today's one-line promise, and
+  "Already signed up? Go to My volunteering" (on the day, "See your shift"). **New (owner VS3, 426):** "32 open spots ·
+  6 items still needed" (11, 12).
+- Before sign-up opens (10): an outline "See the shifts and items" and "Add a reminder to my calendar".
+- Every part closed (13): today's words, the link as an outline button. **New (owner VS3, 427):** sign-up switched off
+  (15): a quiet card "Volunteer sign-up isn't open" and "Questions? Email the organizer at …".
+- On the day (12): "Today ·" before the date. Directions is 44 px. The notes show in full, as today.
+
+### Sign-up sheet, after the picks (29–38)
+- Every shift full (29) and sign-up closed with who to ask (29b), as today.
+- Adding Sam (30, 31): today's hints in full.
+- Review (33–38): neutral "Under 18" badge; "Remove Sam" set apart; consent in a "Permission for Sam" card with today's
+  words; today's fine print in full. Confirm in the bar, disabled until the box is checked (34) or a flagged shift is
+  fixed (37, filled before Confirm), with today's hint under it. Submitting (35), failed (36), filled after Confirm with
+  the server's message (36b), and no connection, as today's error page (38).
+
+### Confirmation (40, 41)
+- "Everyone's signed up", focused, with the email line at the top, or today's "Save this page or take a screenshot…" (41).
+- One block per person with 44 px "Google" and "Apple / Outlook" calendar buttons.
+
+### My volunteering (50–58)
+- Today's order: messages, What you're bringing, the day's shifts, Maps and documents, Sign up for more.
+- "Today · Sat, Feb 6" on the day (51), with today's live organizer messages (the real `EventBanners`).
+- Shift card: "For Sam B." badge, instructions clamp, Coordinator with 44 px Call, Text, and Email, calendar buttons on
+  every card, "Switch to another time" apart from "Cancel this shift".
+- Switch (52, 53) starts on "Pick a shift". Cancel (54) names the shift; afterwards the card is gone (55). Item cancel
+  (58) keeps today's words. "Thank you for helping", with no exclamation point. "Find your sign-ups" keeps today's words.
 
 ### Line counts on a 390 px phone (L37)
 
 | Text | Today | Redraw |
 |---|---|---|
-| Review fine print (who sees details, item names, retention) | 5 lines | 1 line + ⓘ |
-| "Who are you adding?" email hint | 3 lines | 1 line + ⓘ |
-| Phone hint ("the people running their shift get your number…") | 2 lines | 1 line + ⓘ |
+| Picking page | about 4,600 px, the way on at the bottom | a list of about 1 screen; one job at a time; the way on always in the bar |
 | Event notes on the sheet | 4 lines | 2 lines + Show more |
-| Way forward on the pick page | 4,600 px down | in the pinned bar, always |
-| Phone pick page length | 4,606 px | 4,428 px |
+| Calendar tip on a shift card | 2 lines | ⓘ |
+| Review fine print, child email hint, phone hints | as today | as today (kept visible) |
 
-## 4. Shots
+## 5. Shots
 
-Phone is 390 × 844; `-1440` is the desktop width; `-dark` is dark mode. Full-page shots are as tall as the page.
+Phone is 390 × 844; `-1440` is the desktop width; `-dark` is dark mode. 81 shots plus the overview.
 
 | # | State |
 |---|---|
-| 01–09 | Today: public page open and on the day, who step, pick page, empty-tap errors, picked and filled, adding Sam, Sam's shifts, review, confirm with no connection, confirmation, My volunteering upcoming and nothing upcoming |
-| 10–14 | Public page: before sign-up opens, open (+1440, dark), today (+dark), closed, already signed up |
-| 20–28 | Sheet: who (+1440, dark), many jobs (+1440 with tabs, dark), several picked, a full shift, every shift full, items to bring (+dark), details with the keyboard up, nothing picked, empty boxes (+dark) |
-| 30–32 | Child: who are you adding, his details with the keyboard up, Sam's shifts |
-| 33–39 | Review (+1440, dark), permission missing, submitting, failed (+dark), shift filled up, offline, privacy ⓘ open |
-| 40 | Confirmation (+1440, dark) |
-| 50–57 | My volunteering: upcoming (+1440, dark), today (+dark), switching open, switching, cancel confirm (+dark), canceled, nothing upcoming, new device |
+| 01–09 | Today: public page open and on the day, who step, the long pick page, empty-tap errors, picked and filled, adding Sam, Sam's shifts, review, confirm with no connection, confirmation, My volunteering upcoming and nothing upcoming |
+| 10–15 | Public: before sign-up opens, open (+1440, dark), today (+dark), every part closed, already signed up, sign-up switched off (+dark, VS3) |
+| 20–29 | Sheet: who (+1440, dark), only my child (20b), work or bring (21, +1440, dark), the job list (22, +1440, dark), after "Save and pick more" (23, +1440), full jobs open (23b), a job page (24, +1440), a job page with an overlap and a full shift (25, +dark), things to bring (26), an item page (26b), its note with the keyboard (26c), details (27), details with the keyboard (27b), nothing picked (28), empty boxes (28b, +dark), every shift full (29), sign-up closed (29b) |
+| 30–32 | Child: who are you adding, his details with the keyboard up, Sam's jobs (32), Sam's job page (32b) |
+| 33–38 | Review (+1440, dark), permission not checked, submitting, failed (+dark), filled after Confirm (36b), filled before Confirm, no connection |
+| 40–41 | Confirmation (+1440, dark), no email sent |
+| 50–58 | My volunteering: upcoming (+1440, dark), today (+dark), switch open, switching, cancel confirm (+dark), canceled, nothing upcoming, new device, item cancel confirm |
 
-## 5. Lessons applied
+The sample data changed in round 3 so the list shows a mix (some jobs need people, one is full): 32 open spots, 6 items
+still needed, 3 full shifts, 1 full job. Today's shots 01–09 were retaken with the same data (L26).
+
+## 6. Lessons applied
 
 | Lesson | Where |
 |---|---|
-| L1 One fact, one source | The pinned bar is the only count of picks; the zone is said once |
-| L2 Every state | Opens later, open, today, closed, all full, errors, submitting, failed, filled up, offline, empty My |
-| L5 One word per thing | "My volunteering" everywhere on the path; "Coordinator" on the card (organizer pages still say "My sign-ups", noted, out of scope) |
-| L6 Dark mode | 11, 12, 20, 21, 25, 28, 33, 36, 40, 50, 51, 54 checked dark |
-| L7 Don't fade what works | Confirm is no longer greyed while it still answers a tap; it says what's missing |
-| L8 Promise only what the app does | All words are today's; the organizer message banner was drawn and removed (it doesn't exist on My volunteering) |
-| L9 Warnings are earned | "Under 18" is neutral; red only for errors and Cancel |
-| L12 Phone basics | 44 px targets for Directions, Call, Text, Email, calendar, Cancel, Forget; no sideways tab row on phones |
-| L13 One main action | One filled button per screen; Remove and Cancel set apart |
-| L16 Who sees details | Lock line with ⓘ by the phone box and on the review |
-| L21 Pinned bars never hide content | Bottom padding equals the bar; focused boxes scroll above it |
-| L22 Nothing red until a go | Errors only after a tap on the bar's button |
-| L26 Numbers worked out | 17 shifts, 39 open spots, 2 full shifts, counts in the jump list match the cards |
-| L27 Example text never looks typed | Empty boxes have no placeholders that look filled |
-| L29 One error per problem | The bar says it once; the in-page duplicates go |
-| L33 Reasons outside the control | Age-rule rows stay readable with the reason beside them |
-| L35 Focus | The first marked box takes focus; the confirmation heading takes focus |
-| L37 Short version on phones | Line counts above |
-| L38 One unit per count | "open spots", "items needed", "picked" |
-| L40 Keyboard as a 300 px cover | 26 and 31: the focused box, its label, and the bar show above it |
-| L41 Result where you're looking | Confirmation heading focused; "Canceled: …" line where the card was |
-| L42 Rules shown before choosing | Age and adults-only rules on Sam's shift rows |
+| L1 One fact, one source | The bar is the only pick count; the list's and 426's counts are the same open spots |
+| L2 Every state | Choice, list, list with picks, full jobs, job page, overlap, items, errors, closed, switched off, all full, failed, no connection, empty My |
+| L3 Saving never loses work | Back goes one step and keeps picks; today's failed send is drawn as today and filed |
+| L5 One word per thing | "My volunteering" on every page of the path (organizer pages still say "My sign-ups": noted, out of scope) |
+| L6 Dark mode | 11, 12, 15, 20, 21, 22, 25, 28b, 33, 36, 40, 50, 51, 54 |
+| L7 Don't fade what works | Full jobs fold but stay readable and tappable; Confirm faded only while it can't be used, with the reason |
+| L8 Promise only what the app does | Today's who-sees-what sentences stay; the organizer's "their My volunteering page" promise is kept |
+| L9 Warnings are earned | "Needs people" and "Under 18" are quiet outline tags |
+| L12 Phone basics | 64 px job rows, 44 px buttons and links, no sideways tab row at any width |
+| L13 One main action | One filled button per bar; "Save and pick more" is an outline |
+| L15 Same kind of page looks the same | Every job and item page has the same parts and the same bar |
+| L16 Who sees details | Today's sentences, visible, by each phone box and on the review |
+| L21 Pinned bars never hide content | Bottom padding equals the bar |
+| L22 Nothing red until a go | Errors only after a tap |
+| L24 One tracker, and Back goes back | Back goes one step; the bar is the one place that counts picks |
+| L26 Numbers worked out | 32 open spots, 6 still needed, 3 tags from the spot totals, 1 full job |
+| L29 One error per problem | The bar says it once |
+| L33 Reasons outside the control | Age, adults-only, and same-time reasons on the row; age tags on Sam's list |
+| L35 Focus | First marked box takes focus; the confirmation heading takes focus |
+| L37 Short version on phones | Line counts above; who-sees-what stays visible |
+| L38 One unit per count | "open spots", "still needed", "picked" |
+| L40 Keyboard as a 300 px cover | 26c, 27b, 31 |
+| L41 Result where you're looking | "Save and pick more" lands on the list with "✓ 1 shift" on that job |
+| L42 Rules shown before choosing | Age and adults-only rules on Sam's list and rows |
 
-## 6. Filed as issues
+## 7. Filed as issues
 
 Ideas that need new behavior, not drawn. For the owner to check before filing:
 - Keep the picks and details on the page when Confirm can't reach the server, instead of the error panel (L3)
 - Save the sheet on the phone so it survives a lost connection or a closed tab (offline storage, audit 2.8)
-- Show open-spot counts or "Shifts are under way" on the public page's volunteer card (needs shift data on that page)
-- Show a "Volunteer sign-up is closed" card on the public page when sign-up is switched off (today there's none, on purpose)
-- Show organizer messages on My volunteering on the event day
 
-## 7. Questions for the owner
+## 8. New (owner VS3): issues 426–428
 
-1. **Wider screens: keep today's job tabs?** Phones get the new "Jump to a job" list; tablets and laptops keep today's
-   folder tabs (one job at a time). *Recommendation: keep the tabs.* They already work there and changing them isn't
-   needed for phones.
-2. **Confirm with the permission box unchecked.** Today the button is grey until the box is checked. The redraw keeps
-   it solid: a tap outlines the box in red and the bar says "Check the permission box". Nothing saves either way.
-   *Recommendation: the solid button,* so a parent who misses the box is told why instead of tapping a dead button
-   (L7).
+**426. Open spots on the public page's sign-up card (11, 12).** "32 open spots · 6 items still needed": the same counts
+as the sheet's job list (open shift spots, items still needed), only for what someone can still take. Count only the
+parts still open; leave it off before sign-up opens, when every part is closed, and on the "Your volunteer shifts" card.
+The public page reads the counts the sheet already reads.
 
-## 8. Self-check
+**427. A card when sign-up is switched off (15).** Today a published volunteer event with sign-up switched off shows no
+volunteer card (`page.tsx` 157–159). New: a quiet card (no brand border, no link) "Volunteer sign-up isn't open", plus
+"Questions? Email the organizer at …" when the event has a contact, as the sheet's closed note does. No headline period.
 
-Run against every screen in light and dark, phone and 1440. L3 (a failed send loses picks) is today's behavior and is
-filed above. L4, L11, L28, L32, L36, L43, and L44 don't apply to an interface-only redraw with no new rules, emails, or
-build yet.
+**428. Organizer messages on My volunteering on the day (51).** Already built: `my/page.tsx` 111–119 and 243–247 show
+`liveVolunteerBanners` with the shared `EventBanners`. What the code does:
+- **Who it reached:** an announcement has no per-person recipient list, only its audiences. A volunteer sees one sent to
+  Volunteers for an event they're signed up for (the pass's events). Public, Directors, and Event team messages don't
+  show here.
+- **Which ones:** the live ones, posted in the last 24 hours and not ended. Emergencies stay; others fade after a minute
+  into "Show recent announcements (N)". **Decision: keep this rule** rather than "the last few": it follows what the
+  organizer chose when posting ("Rest of today", "Until I end it"), and in practice it is the event day.
+- **Needs a database read rule and a security test:** the read uses the admin client after the page works out the pass's
+  events, so the rule lives in app code. The policy "announcements: volunteers read" covers signed-in volunteers only.
+  Build: a security-definer read for a pass's live Volunteers messages, with a matching case in
+  `supabase/tests/security_test.sql`.
+- Interface fix for the build: "Show recent announcements" is a text link under 44 px; give it `min-h-11`.
+
+## 9. Question for the owner
+
+**Show the count on the "Work a shift" choice and the list's rows as "open spots" rather than "open"?** VS5's example
+reads "9 open"; the redraw says "9 open spots", since a count on a card names its unit (L38). *Recommendation: "open
+spots",* the same words as the public card and today's sheet.
+
+## 10. Round 2 fixes (light check)
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | Same-time shifts weren't grayed out | Today's reason on the row, for every person (25, 32b) |
+| 2 | Public notes cut off | Shown in full (10–15) |
+| 3 | Who-sees-what behind ⓘ | Visible: child email hint, phone hints, review fine print |
+| 4 | Confirm solid with a red outline | Disabled with today's hints (34, 37) |
+| 5 | Shot 37 label | "Filled before Confirm"; after Confirm, the server's message (36b) |
+| 6 | Offline line was new | Drawn as today's error page (38) |
+| 7 | "Me and others" lost its Review link | Under the details bar's button; Go goes to Review; "Also used…" only after someone is added |
+| 8 | Every full shift folded | The first stays with today's note (25); full jobs fold on the list |
+| 9 | Shot 13 label | "Every part closed"; switched off is VS3's 427 (15) |
+| 10 | My volunteering differences | Pick a shift, card gone after cancel, bringing first, today's new-device words, calendar on checked-in cards, Maps and documents |
+| 11 | Missing states | 20b, 29b, 41, 58 |
+| 12 | Smaller | Bake sale "6 still needed"; full-sentence hints keep periods; tabs dropped (VS4) |
+
+## 11. Self-check
+
+Run against every screen in light and dark, phone and 1440. L3: Back keeps picks; today's failed send is filed. L4
+applies to 428 (the database rule and test above). L11, L28, L32, L36, L43, and L44 don't apply before the build.
