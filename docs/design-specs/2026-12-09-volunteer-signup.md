@@ -1,6 +1,6 @@
 # Volunteer sign-up path, phone first
 
-Phase: **Design** (mock-ups, round 3). Owner decisions VS1–VS6: `docs/design-decisions/2026-12-09-volunteer-signup.md`.
+Phase: **Design** (mock-ups, round 3, with the quick-check fixes). Owner decisions VS1–VS8: `docs/design-decisions/2026-12-09-volunteer-signup.md`.
 Mock-ups: `docs/design-reviews/2026-12-09-volunteer-signup-mockups/` (`00-overview.png` is the contact sheet of every
 phone shot in light mode; `01`–`09` are today's pages, `10` onward are the redraw). The throwaway mock route is
 `/qa/volunteer-signup-mockups?s=<state>` (git-ignored; `?s=before-*` shows today's real components with the same sample
@@ -11,7 +11,8 @@ child Sam, and the coordinator Colin Reyes.
 by mistake: same-time shifts grayed out, today's who-sees-what sentences, today's disabled Confirm, and today's error
 page with no connection; it also drew the missing states (section 10). Round 3 follows the owner's VS3–VS6: three new
 things on the public page and My volunteering (section 8), and the sign-up sheet's picking part as a step-through with
-no job tabs (section 3). Where rounds differ, round 3 wins.
+no job tabs (section 3). A quick check of the step-through then found two severity 3 problems (age rules and "Same
+shifts as you"), fixed in section 3 with VS7–VS8 folded in. Where rounds differ, the latest wins.
 
 **Rule: interface only.** These pages change how they look and are laid out, never what they do: the same questions in
 the same order of meaning, the same rules, saves, emails, defaults, consent and permission steps, and who sees what.
@@ -87,13 +88,23 @@ same column is centered (21, 22, 23, 24 at 1440).
 
 **Steps**
 1. **Who you're signing up (20)**, unchanged.
-2. **"Work a shift" or "Bring something" (21).** Two big choices, each with its count ("32 open spots", "Bake sale · 6
-   items still needed"), shown only when the event has both. An event with one part skips it. Above the list, a line
-   says which part they're in and switches to the other ("Working a shift · Switch to bringing something").
+2. **"How would you like to help?" (21).** Two big choices, "Work a shift" and "Bring something", each with its count
+   ("32 open spots", "Bake sale · 6 items still needed"), shown only when the event has both. An event with one part
+   skips it. Each list has "‹ How would you like to help?" to come back.
+   **VS8:** on an event with both parts, "Save and pick more" always comes back here, even when one side has nothing
+   open, so people can see it's full. Each side says what's picked ("✓ Concessions, 1 shift", 21b). A side with nothing
+   open stays and says so in today's words: "All covered" for items (21c, the items' tab note today) and "Every shift is
+   full" for shifts (today's sheet note). An event with only shifts or only items goes back to its list (23).
 3. **The job list (22, 23).** One row per job, in the organizer's order: name, hours, open spots ("Cake walk ·
    4:00–8:00 PM · 9 open spots"). Jobs with no open spots fold to the bottom as "1 full job" (23b opens it). A job with
    picks shows "✓ 1 shift" and a brand border. The whole row is the tap target (64 px or more); its screen-reader name
-   reads, for example, "Cake walk, 4:00–8:00 PM, 9 open spots, Needs people, 1 shift picked".
+   reads, for example, "Cake walk, 4:00–8:00 PM, 9 open spots, Needs people, Ages 8 and up, 1 shift picked". The list
+   says "open spots" (VS7).
+   **Age rules show where people pick, for everyone** (quick check 1): every row carries today's age tags ("Adults only
+   (18+)", "Ages 8 and up", "Ages 12 and up"), and each job page repeats them by its name with today's "1 spot per shift
+   kept for an adult (18+)" line. Today's sheet shows "Adults only (18+)" and the adults' line on every job; the age
+   minimums showed only as grayed rows for a minor, so showing them on the list is the one addition, so a teen sees them
+   before choosing (L42).
 4. **The job's page (24, 25).** Its description in full, where to report, and today's shift rows with checkboxes: the
    same-time graying ("Same time as your Concessions shift"), age and adults-only rules, spots left, and the first full
    shift's "see more ways to help below" note (25). Two buttons in the bar: "Save and pick more" (back to the list, 23)
@@ -102,6 +113,17 @@ same column is centered (21, 22, 23, 24 at 1440).
    "What you're bringing (optional)" and "Others see your first name and this note."
 6. **Then today's details (27), review, and confirmation.** Details move to their own screen; the boxes, hints, and order
    are today's. "‹ Your picks" goes back to the list.
+   **A teen on "Just me" (27c)** gets today's boxes when "I'm under 18" is checked: "First name and last initial" ("For
+   example, Emma R. We only keep your last initial."), "How old are you?" ("Under 13? A parent or guardian needs to sign
+   you up. Some shifts have a minimum age."), "Parent or guardian's email", and "Parent or guardian's cell phone". Under
+   13 (27d): today's stop, "A parent or guardian needs to sign you up", with the page's link and Copy link, the other
+   boxes and the way on gone; nothing is saved.
+   **Picks the box rules out, exactly as today.** Checking "I'm under 18" grays the shifts a minor can't take that
+   aren't picked (`whyNot`, signup-form.tsx:231–238, rows at 1439; adults-only items at 1152). It doesn't remove picks
+   already made: the review flags each one, "Cleanup crew is adults only. Pick another shift for you." (617–628,
+   690–694), and Confirm stays disabled with "Pick a new shift for anyone flagged above to confirm." until it's changed
+   (787, 793–801). Drawn as today (27c, then 37b); no new line on the details step. Because the age tags now show on the
+   list and job pages, a teen sees "Adults only (18+)" before picking.
 
 **The pinned bar** always says what's picked, in words, and holds the way on: "1 shift, 1 item picked · Next: your
 details". When more than one person signs up, it names whose picks these are: "You: 1 shift, 1 item picked" on Maya's
@@ -110,8 +132,14 @@ steps and "Sam: 1 shift picked" on Sam's (32, 32b). On a job page it adds "Save 
 
 **Each person's picks.** For "Me and others", Maya picks through the list and job pages, then gives her details (27),
 then "Save and add another person" (today's main button, with today's quiet "Review and confirm" link under it). Sam's
-picks go through the same list and job pages (32, 32b), with today's "Same shifts as you" box at the top, his age rules
-as tags on the list and reasons on the rows, and "Review and confirm" in the bar, as today's per-person steps.
+picks go through the same list and job pages (32, 32b), with "Review and confirm" in the bar, as today's per-person
+steps. Jobs his age rules out entirely (Carnival games, ages 12 and up; Cleanup crew, adults only) are grayed out on his
+list, can't be opened, and say why ("Not for Sam: ages 12 and up"), as the line above the list promises; on a job page,
+single shifts he can't take are grayed with today's reasons.
+**"Same shifts as you", exactly as today** (signup-form.tsx:546–547, 571–595): the box copies all of your shifts or
+none. It is disabled as a whole when any of your shifts is ruled out for Sam by his age or the adults' spots, or is full
+for him, with "Not available for Sam: adults only" or "… a shift is full" (32c, where your shifts include Cleanup crew).
+His own picks don't block it, as today: checking it replaces them with yours, so it can't make an overlap (32, enabled).
 
 **Back never loses picks.** The phone's Back and the page's back link ("‹ All jobs", "‹ Things to bring", "‹ Sam's jobs",
 "‹ Your picks") go back one step. Each step is a view of the same form state as today, so picks stay until Confirm;
@@ -140,7 +168,9 @@ Empty boxes on the details: today's "▲ Fill this in" (28b).
 ### Sign-up sheet, after the picks (29–38)
 - Every shift full (29) and sign-up closed with who to ask (29b), as today.
 - Adding Sam (30, 31): today's hints in full.
-- Review (33–38): neutral "Under 18" badge; "Remove Sam" set apart; consent in a "Permission for Sam" card with today's
+- Review (33–38): today's required parent or guardian permission box stays whenever anyone is under 18 (`GUARDIAN_CONSENT`,
+  or `TEEN_CONSENT` for a teen on their own, 37b), with Confirm disabled until it's checked. Neutral "Under 18" badge;
+  "Remove Sam" set apart; consent in a "Permission for Sam" card with today's
   words; today's fine print in full. Confirm in the bar, disabled until the box is checked (34) or a flagged shift is
   fixed (37, filled before Confirm), with today's hint under it. Submitting (35), failed (36), filled after Confirm with
   the server's message (36b), and no connection, as today's error page (38).
@@ -168,15 +198,15 @@ Empty boxes on the details: today's "▲ Fill this in" (28b).
 
 ## 5. Shots
 
-Phone is 390 × 844; `-1440` is the desktop width; `-dark` is dark mode. 81 shots plus the overview.
+Phone is 390 × 844; `-1440` is the desktop width; `-dark` is dark mode. 87 shots plus the overview.
 
 | # | State |
 |---|---|
 | 01–09 | Today: public page open and on the day, who step, the long pick page, empty-tap errors, picked and filled, adding Sam, Sam's shifts, review, confirm with no connection, confirmation, My volunteering upcoming and nothing upcoming |
 | 10–15 | Public: before sign-up opens, open (+1440, dark), today (+dark), every part closed, already signed up, sign-up switched off (+dark, VS3) |
-| 20–29 | Sheet: who (+1440, dark), only my child (20b), work or bring (21, +1440, dark), the job list (22, +1440, dark), after "Save and pick more" (23, +1440), full jobs open (23b), a job page (24, +1440), a job page with an overlap and a full shift (25, +dark), things to bring (26), an item page (26b), its note with the keyboard (26c), details (27), details with the keyboard (27b), nothing picked (28), empty boxes (28b, +dark), every shift full (29), sign-up closed (29b) |
-| 30–32 | Child: who are you adding, his details with the keyboard up, Sam's jobs (32), Sam's job page (32b) |
-| 33–38 | Review (+1440, dark), permission not checked, submitting, failed (+dark), filled after Confirm (36b), filled before Confirm, no connection |
+| 20–29 | Sheet: who (+1440, dark), only my child (20b), how would you like to help (21, +1440, dark), back there after "Save and pick more" (21b, VS8), with every item covered (21c), the job list (22, +1440, dark), after "Save and pick more" (23, +1440), full jobs open (23b), a job page (24, +1440), a job page with an overlap and a full shift (25, +dark), things to bring (26), an item page (26b), its note with the keyboard (26c), details (27), details with the keyboard (27b), a teen's details (27c), the under-13 stop (27d), nothing picked (28), empty boxes (28b, +dark), every shift full (29), sign-up closed (29b) |
+| 30–32 | Child: who are you adding, his details with the keyboard up, Sam's jobs (32), Sam's job page (32b), "Same shifts as you" not available (32c) |
+| 33–38 | Review (+1440, dark), permission not checked, submitting, failed (+dark), filled after Confirm (36b), filled before Confirm, a teen's adults-only pick flagged (37b), no connection |
 | 40–41 | Confirmation (+1440, dark), no email sent |
 | 50–58 | My volunteering: upcoming (+1440, dark), today (+dark), switch open, switching, cancel confirm (+dark), canceled, nothing upcoming, new device, item cancel confirm |
 
@@ -210,7 +240,7 @@ still needed, 3 full shifts, 1 full job. Today's shots 01–09 were retaken with
 | L38 One unit per count | "open spots", "still needed", "picked" |
 | L40 Keyboard as a 300 px cover | 26c, 27b, 31 |
 | L41 Result where you're looking | "Save and pick more" lands on the list with "✓ 1 shift" on that job |
-| L42 Rules shown before choosing | Age and adults-only rules on Sam's list and rows |
+| L42 Rules shown before choosing | Age tags on every list row and job page, for everyone; Sam's ruled-out jobs grayed with why |
 
 ## 7. Filed as issues
 
@@ -243,11 +273,9 @@ volunteer card (`page.tsx` 157–159). New: a quiet card (no brand border, no li
   `supabase/tests/security_test.sql`.
 - Interface fix for the build: "Show recent announcements" is a text link under 44 px; give it `min-h-11`.
 
-## 9. Question for the owner
+## 9. Questions for the owner
 
-**Show the count on the "Work a shift" choice and the list's rows as "open spots" rather than "open"?** VS5's example
-reads "9 open"; the redraw says "9 open spots", since a count on a card names its unit (L38). *Recommendation: "open
-spots",* the same words as the public card and today's sheet.
+None open. VS7 settled "open spots" on the list.
 
 ## 10. Round 2 fixes (light check)
 
