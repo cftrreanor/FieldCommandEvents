@@ -279,6 +279,7 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
   alerts, Cloudflare Turnstile on public forms
 
 ## Recent changes (newest first)
+- 2026-12-09 (branch claude/mobile-redesign, PR 431): Volunteer sign-up skips the one-row list (owner VS13): when an event has only one item list or only one job, "Bring something" or "Work a shift" opens it directly instead of a list with one row. Two or more keep the list
 
 Keep the last ten or so; older ones are in git history and `docs/design-decisions/`.
 
