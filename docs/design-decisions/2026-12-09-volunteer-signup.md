@@ -20,3 +20,4 @@ commit) and comes back after this one.
 | VS9 | What the choice page shows once something's picked | "Yes picked so far": "Picked so far:" then one line per pick (first three, then "and N more"), then "Pick more shifts ›"; the same for items. "You've signed up for" only after Confirm (confirmation, My volunteering), since nothing saves before then |
 | VS10 | Age limits on the job list for everyone, not only once someone says they're under 18 | "Showing the ages sounds good." Display only; the age rules don't change |
 | VS11 | The mock-ups (fa3dfa82) | "Yes this is looking good." Build them |
+| VS12 | A teen signing up alone answers "I'm under 18" after picking, so age-limited jobs aren't greyed while they pick (built check) | "Yes" (leave it): the age tags show on every job, and the review flags any pick their age rules out before Confirm |
