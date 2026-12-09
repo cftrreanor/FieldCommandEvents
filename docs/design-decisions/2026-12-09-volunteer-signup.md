@@ -31,3 +31,4 @@ commit) and comes back after this one.
 | VB3 | My volunteering's shift card drops the "Where:" line | As drawn; the venue is in the event heading with Directions |
 | VB4 | The "already signed up" card on the public page has a "Sign up for more" link (only while sign-up is open) | Mock 14 |
 | VB5 | Built-check fixes beyond the pictures: "Remove {name}" on an added person's job list; "Change shifts" and "Change details" on the parent's review row; "Keep Sam's shift" | Restore what today's page could do |
+| SP1 | Spacing standard (docs/design-specs/2026-12-09-spacing-standard.md) | "Yep, just this part for now, and we'll apply it to the volunteer section and my team first." Apply it to the volunteer sign-up pages in this PR. "Remove Sam" stays where it is. The rest of the platform is its own piece, starting with the volunteer organizer pages and My team |
