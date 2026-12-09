@@ -7196,7 +7196,7 @@ begin
     ('70000000-0000-0000-0000-0000000000f2', 'Morning', now() + interval '19 days', now() + interval '19 days 2 hours', 4);
   update public.events set status = 'published' where id = '70000000-0000-0000-0000-0000000000e1';
   assert public.org_can_publish('70000000-0000-0000-0000-0000000000e2') like
-         'Your Schedule Command plan publishes one volunteer event at a time%Volunteer Command.',
+         'Your Schedule Command package publishes one volunteer event at a time%Volunteer Command.',
          'org_can_publish says why, in plain words';
   begin
     update public.events set status = 'published' where id = '70000000-0000-0000-0000-0000000000e2';
@@ -18696,7 +18696,8 @@ insert into public.event_staff (event_id, user_id, role) values
 insert into public.invitations (organization_id, email, as_host, invited_by) values
   ('b7240000-0000-0000-0000-0000000000a4', 'mtoverinv1@example.com', true, 'b7240000-0000-0000-0000-000000000021'),
   ('b7240000-0000-0000-0000-0000000000a4', 'mtoverinv2@example.com', true, 'b7240000-0000-0000-0000-000000000021');
-update public.organizations set free_until = current_date - 1 where id = 'b7240000-0000-0000-0000-0000000000a4';
+-- Two days back, so it has ended in the account's own time zone too (UTC runs a day ahead of Chicago until 6 AM).
+update public.organizations set free_until = current_date - 2 where id = 'b7240000-0000-0000-0000-0000000000a4';
 -- Past Volunteer Leads: one whose only event there ended 5 days ago, one 20 days ago (added as history).
 set session_replication_role = replica;
 insert into public.event_staff (event_id, user_id, role) values
@@ -19062,5 +19063,38 @@ delete from public.invitations where organization_id::text like 'b7240000-0000-0
 delete from public.organization_members where organization_id::text like 'b7240000-0000-0000-0000-0000000000a_';
 delete from public.organizations where id::text like 'b7240000-0000-0000-0000-0000000000a_';
 delete from auth.users where id::text like 'b7240000-0000-0000-0000-0000000000__';
+
+-- The one-at-a-time message says "package", never "plan", for every kind of event (owner decision CS3,
+-- docs/design-decisions/2026-12-09-conference-setup.md; 20270228000000_package_publish_message.sql).
+insert into public.plan_tiers (code, kind, name, event_types, one_at_a_time, weekly_hours, max_team, event_staff, volunteer_history, price_cents, sort)
+values ('cs3_test', 'package', 'Test One', '{band_contest,group_event,fair,school_visit,volunteer,conference,meeting}',
+        '{band_contest,group_event,fair,school_visit,volunteer,conference,meeting}', true, null, true, true, null, 990);
+insert into public.organizations (id, name, slug, subscription_status, free_until)
+values ('c5300000-0000-0000-0000-0000000000a1', 'Maple Grove PTA', 'cs3-maple-grove', 'comped', date '2099-01-01');
+select set_config('app.package_change', 'on', false);
+update public.organizations set package = 'cs3_test' where id = 'c5300000-0000-0000-0000-0000000000a1';
+select set_config('app.package_change', 'off', false);
+set session_replication_role = replica;
+insert into public.events (id, organization_id, name, slug, status, event_type, starts_on, ends_on, window_start, window_end, venue_address, uses_shifts)
+select ('c5300000-0000-0000-0000-0000000000e' || o)::uuid, 'c5300000-0000-0000-0000-0000000000a1', 'Live ' || t, 'cs3-live-' || o, 'published',
+       t::public.event_type, current_date + 5, current_date + 5, now() + interval '5 days', now() + interval '5 days 2 hours', '1 Oak St', t = 'volunteer'
+  from unnest(array['band_contest','group_event','fair','school_visit','volunteer','conference','meeting']) with ordinality as k(t, o);
+set session_replication_role = origin;
+do $$
+declare
+  k text;
+  msg text;
+begin
+  foreach k in array array['band_contest','group_event','fair','school_visit','volunteer','conference','meeting'] loop
+    msg := public.org_publish_reason('c5300000-0000-0000-0000-0000000000a1', k, null);
+    assert msg like format('Your Test One package publishes one %s at a time, and Live %s is published. You can publish this one after Live %s ends%%',
+                           public.event_type_words(k), k, k),
+           'one at a time says "package" for ' || k || ': ' || coalesce(msg, 'null');
+    assert msg not like '%plan%', 'one at a time never says "plan" for ' || k || ': ' || msg;
+  end loop;
+end $$;
+delete from public.events where organization_id = 'c5300000-0000-0000-0000-0000000000a1';
+delete from public.organizations where id = 'c5300000-0000-0000-0000-0000000000a1';
+delete from public.plan_tiers where code = 'cs3_test';
 
 \echo 'All database security tests passed.'
