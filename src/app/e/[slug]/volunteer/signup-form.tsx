@@ -375,7 +375,6 @@ export function SignupForm({
       // Not one of the steps' entries (a jump to "#more" on the same page): keep the step and its picks.
       if (!st?.vs) return;
       const { people: ps, savedKeys: saved, reviewed: wasReviewed, signing: mode, gate, step: shown } = live.current;
-      const onReview = shown.kind === "review";
       let to: Step = st.vs;
       const at = st.vsAt ?? 0;
       // Going back past someone being added (their shifts not picked yet) drops them, as the page's own Back does.
@@ -385,21 +384,20 @@ export function SignupForm({
         setPeople((prev) => prev.slice(0, -1));
         count = last;
       }
-      // An entry for someone who's gone, or whose place in the list is someone else's now: the review. Going Back from the
-      // review, it's skipped (it becomes a review entry for Forward), so Back doesn't just show the review again.
-      if ("i" in to && to.i !== BOOKER && (to.i >= count || (st.vsKey !== undefined && ps[to.i]?.key !== st.vsKey))) {
-        if (wasReviewed && onReview && at < book.at) {
-          window.history.replaceState({ vs: { kind: "review" }, vsAt: at }, "", stepUrl({ kind: "review" }));
-          book.landed(at, { kind: "review" });
-          window.history.back();
-          return;
-        }
+      // An entry for someone who's gone, or whose place in the list is someone else's now: the review.
+      if ("i" in to && to.i !== BOOKER && (to.i >= count || (st.vsKey !== undefined && ps[to.i]?.key !== st.vsKey)))
         to = wasReviewed ? { kind: "review" } : startFor(mode);
-      }
       // Only children: the parent picks nothing, so their own picking pages don't come back. "Who are you signing up?"
       // is only for before anyone's added, as today.
       if (mode === "children" && (to.kind === "help" || ((to.kind === "list" || to.kind === "job") && to.i === BOOKER))) to = startFor(mode);
       if (to.kind === "who" && count > 0) to = wasReviewed ? { kind: "review" } : startFor(mode);
+      // Going Back, an entry that now leads to the step already on screen, or forward to the review, is skipped: it's
+      // marked with where it leads (for Forward) and Back goes on, so Back never shows the same page or jumps ahead.
+      if (at < book.at && !same(to, st.vs) && (same(to, shown) || to.kind === "review")) {
+        window.history.replaceState({ vs: to, vsAt: at, vsKey: "i" in to && to.i !== BOOKER ? ps[to.i]?.key : undefined }, "", stepUrl(to));
+        window.history.back();
+        return;
+      }
       let problem: string | null = null;
       if (to.kind === "review") {
         const g = gate(count);
@@ -511,11 +509,11 @@ export function SignupForm({
   const firstName = (who: number) => (who === BOOKER ? "you" : people[who]?.name.trim().split(/\s+/)[0] || "them");
   const anyMinor = me.minor || people.some((p) => p.minor);
 
-  const goReview = async () => {
+  const goReview = async ({ replace = false } = {}) => {
     setProblem(null);
     setClearedNote(null);
     setReviewed(true);
-    setStep({ kind: "review" });
+    setStep({ kind: "review" }, signing, { replace });
     setLatest(await spots());
   };
   // Landing on the review by Back or Forward (the step-through): today's checks for each person added, as their own
@@ -555,7 +553,7 @@ export function SignupForm({
     // The last child gone: back to the parent's details, the step before. Otherwise the review takes this entry's place,
     // so the next Back goes somewhere (entries for whoever was removed land on the review too).
     if (childOnly && people.length === 1) setStep({ kind: "pick", i: BOOKER });
-    else setStep({ kind: "review" }, signing, { replace: true });
+    else void goReview({ replace: true });
   };
   // The answer to "Who are you signing up?". Only children: no shifts or items for the parent (a shared link's shift
   // moves to the first child), and the parent is an adult. Otherwise the shared link's shift is the booker's again.
