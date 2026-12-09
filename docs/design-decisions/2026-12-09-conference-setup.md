@@ -12,3 +12,8 @@ docs/design-reviews/2026-12-08-conference-setup-mockups.md.
 **Rule for this piece (from CS1 and CS2):** change how setup looks and is laid out, never what it does. Same saves, same
 rules, same emails (none on a place change, as today), same choices when booked times no longer fit. Wording and
 screen-reader fixes are interface and stay in.
+
+| # | Question | Owner's answer |
+|---|---|---|
+| CS3 | "plan" in the one-at-a-time publish message, shared by every event kind | "Package." Change it for every kind, with a test of each kind's message |
+| CS4 | Revised interface-only mock-ups (9ca57d86) | "Yes they look right." Build them |
