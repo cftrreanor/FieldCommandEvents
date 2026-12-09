@@ -26,7 +26,7 @@ export function CancelShiftButton({ action, label, whose, when }: { action: () =
           : `Cancel your ${label} shift? ${at}Your spot will open up for someone else.`
       }
       confirmLabel="Cancel shift"
-      cancelLabel="Keep my shift"
+      cancelLabel={whose ? `Keep ${whose}'s shift` : "Keep my shift"}
     >
       <SubmitButton variant="quiet-danger" pendingText="Canceling…" aria-label={`Cancel ${whose ? `${whose}'s` : "your"} ${label} shift`} className={`${QUIET_DANGER} !px-0`}>
         Cancel this shift

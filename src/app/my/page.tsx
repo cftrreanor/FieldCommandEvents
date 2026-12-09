@@ -364,7 +364,7 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
 
         {past.length > 0 && (
           <p className="mt-10 text-sm text-muted">
-            Plus {past.length} past shift{past.length === 1 ? "" : "s"}. Thank you for helping
+            Plus {past.length} past shift{past.length === 1 ? "" : "s"}. Thank you for helping.
           </p>
         )}
 

@@ -148,6 +148,49 @@ const BOOKER = -1;
 const countInvalid = (form: HTMLFormElement) =>
   [...form.elements].filter((el) => (el as HTMLInputElement).willValidate && !(el as HTMLInputElement).validity.valid).length;
 /** The step's name in the address bar (?step=), so each step is its own history entry. */
+/**
+ * The step-through's own record of this page's history entries: which one we're on (0 is the first step), the step each
+ * one up to here shows, and a few one-shot flags. Kept in one object with methods so the page's handlers can update it.
+ */
+class StepHistory {
+  at = 0;
+  trail: Step[];
+  /** After Confirm: Back leaves the page. */
+  done = false;
+  /** A Back or Forward landed on the review: send "Your details" again so today's checks run. */
+  recheck = false;
+  /** The next step replaces this entry instead of adding one (the review after a passed recheck). */
+  replaceNext = false;
+  constructor(first: Step) {
+    this.trail = [first];
+  }
+  /** Record a step: a new entry, or this one replaced. Returns the entry's index. */
+  record(to: Step, replace: boolean) {
+    const swap = replace || this.replaceNext;
+    this.replaceNext = false;
+    if (!swap) {
+      this.at += 1;
+      this.trail = this.trail.slice(0, this.at);
+    }
+    this.trail[this.at] = to;
+    return { at: this.at, swap };
+  }
+  /** Landed on an entry by Back or Forward. */
+  landed(at: number, to: Step) {
+    this.at = at;
+    this.trail = this.trail.slice(0, at + 1);
+    this.trail[at] = to;
+  }
+  /** How many entries back `to` is, when it's one or two back. */
+  stepsBackTo(to: Step) {
+    for (let n = 1; n <= 2 && this.at - n >= 0; n++) if (JSON.stringify(this.trail[this.at - n]) === JSON.stringify(to)) return n;
+    return 0;
+  }
+  setFlags(flags: Partial<Pick<StepHistory, "done" | "recheck" | "replaceNext">>) {
+    Object.assign(this, flags);
+  }
+}
+
 const stepName = (s: Step) => (s.kind === "list" ? s.part : s.kind === "you" ? "details" : s.kind === "details" ? "add" : s.kind);
 function stepUrl(s: Step) {
   const url = new URL(window.location.href);
@@ -277,26 +320,39 @@ export function SignupForm({
   // page, so nothing remounts the form, and a server refresh renders this same page (E10).
   const resolve = (next: Step, mode: Signing | null): Step =>
     !stepped || next.kind !== "pick" ? next : next.i === BOOKER ? startFor(mode) : { kind: "list", i: next.i, part: "shifts" };
-  const setStep = (next: Step, mode: Signing | null = signing) => {
+  // This page's history entries (see StepHistory). Each entry also carries the key of the person it's about, so an entry
+  // for someone since removed can't open someone else.
+  const [book] = useState(() => new StepHistory(initialStep));
+  const same = (x: Step, y: Step) => JSON.stringify(x) === JSON.stringify(y);
+  const keyFor = (to: Step) =>
+    "i" in to && to.i !== BOOKER ? (people[to.i]?.key ?? (to.i === people.length ? nextKey : undefined)) : undefined;
+  const setStep = (next: Step, mode: Signing | null = signing, { replace = false } = {}) => {
     const to = resolve(next, mode);
     setStepNow(to);
     setMissing(0);
     if (!stepped) return;
-    window.history.pushState({ vs: to, vsPrev: step }, "", stepUrl(to));
+    const { at, swap } = book.record(to, replace);
+    const entry = { vs: to, vsAt: at, vsKey: keyFor(to) };
+    if (swap) window.history.replaceState(entry, "", stepUrl(to));
+    else window.history.pushState(entry, "", stepUrl(to));
     window.scrollTo(0, 0);
   };
-  // A page's own back link ("‹ All jobs") goes back one entry when that's where it leads, so the phone's Back and the
-  // link agree; otherwise it opens the step it names.
+  // A page's own way back ("‹ All jobs", "Save and pick more") returns to the entry it names when that's one or two
+  // entries back, so the phone's Back and the page agree and no extra entry piles up; otherwise it opens the step.
   const goBack = (target: Step) => {
     const to = resolve(target, signing);
-    const prev = (window.history.state as { vsPrev?: Step } | null)?.vsPrev;
-    if (prev && JSON.stringify(prev) === JSON.stringify(to)) window.history.back();
+    const n = book.stepsBackTo(to);
+    if (n) window.history.go(-n);
     else setStep(to);
   };
-  // What Back reads: the newest people and picks (the listener is added once).
-  const live = useRef({ people: [] as Person[], savedKeys: new Set<number>(), reviewed: false, signing: null as Signing | null });
-  useEffect(() => {
-    live.current = { people, savedKeys, reviewed, signing };
+  // What Back reads: the newest people, picks, and checks (the listener is added once).
+  const live = useRef({
+    people: [] as Person[],
+    savedKeys: new Set<number>(),
+    reviewed: false,
+    signing: null as Signing | null,
+    gate: ((count: number) => ({ to: { kind: "review" }, count })) as (count: number) => { to: Step; problem?: string; submit?: boolean },
+    step: initialStep as Step,
   });
   useEffect(() => {
     if (!stepped) return;
@@ -304,10 +360,24 @@ export function SignupForm({
     // (the picks lived in the page).
     const url = new URL(window.location.href);
     url.searchParams.delete("step");
-    window.history.replaceState({ vs: initialStep, vsPrev: null }, "", `${url.pathname}${url.search}`);
+    const path = url.pathname;
+    // One tick later, once Next has set up its own history handling (its effects run after this one): it then adds its
+    // marker to this entry, and coming back to it by Back restores the page instead of reloading it.
+    const first = window.setTimeout(() => window.history.replaceState({ vs: initialStep, vsAt: 0 }, "", `${url.pathname}${url.search}`), 0);
     const onPop = (e: PopStateEvent) => {
-      const { people: ps, savedKeys: saved, reviewed: wasReviewed, signing: mode } = live.current;
-      let to: Step = (e.state as { vs?: Step } | null)?.vs ?? initialStep;
+      const st = e.state as { vs?: Step; vsAt?: number; vsKey?: number } | null;
+      if (book.done) {
+        // Signed up: keep going back past the steps (and any "#more" jumps) to this page's first entry.
+        if (st?.vs && (st.vsAt ?? 0) > 0) window.history.go(-(st.vsAt ?? 0));
+        else if (!st?.vs && window.location.pathname === path && window.location.hash) window.history.back();
+        return;
+      }
+      // Not one of the steps' entries (a jump to "#more" on the same page): keep the step and its picks.
+      if (!st?.vs) return;
+      const { people: ps, savedKeys: saved, reviewed: wasReviewed, signing: mode, gate, step: shown } = live.current;
+      const onReview = shown.kind === "review";
+      let to: Step = st.vs;
+      const at = st.vsAt ?? 0;
       // Going back past someone being added (their shifts not picked yet) drops them, as the page's own Back does.
       let count = ps.length;
       const last = ps.length - 1;
@@ -315,17 +385,66 @@ export function SignupForm({
         setPeople((prev) => prev.slice(0, -1));
         count = last;
       }
-      if ("i" in to && to.i !== BOOKER && to.i >= count) to = wasReviewed ? { kind: "review" } : startFor(mode);
-      setProblem(null);
+      // An entry for someone who's gone, or whose place in the list is someone else's now: the review. Going Back from the
+      // review, it's skipped (it becomes a review entry for Forward), so Back doesn't just show the review again.
+      if ("i" in to && to.i !== BOOKER && (to.i >= count || (st.vsKey !== undefined && ps[to.i]?.key !== st.vsKey))) {
+        if (wasReviewed && onReview && at < book.at) {
+          window.history.replaceState({ vs: { kind: "review" }, vsAt: at }, "", stepUrl({ kind: "review" }));
+          book.landed(at, { kind: "review" });
+          window.history.back();
+          return;
+        }
+        to = wasReviewed ? { kind: "review" } : startFor(mode);
+      }
+      // Only children: the parent picks nothing, so their own picking pages don't come back. "Who are you signing up?"
+      // is only for before anyone's added, as today.
+      if (mode === "children" && (to.kind === "help" || ((to.kind === "list" || to.kind === "job") && to.i === BOOKER))) to = startFor(mode);
+      if (to.kind === "who" && count > 0) to = wasReviewed ? { kind: "review" } : startFor(mode);
+      let problem: string | null = null;
+      if (to.kind === "review") {
+        const g = gate(count);
+        to = g.to;
+        problem = g.problem ?? null;
+        book.setFlags({ recheck: Boolean(g.submit) });
+      }
+      if (!same(to, st.vs))
+        window.history.replaceState({ vs: to, vsAt: at, vsKey: "i" in to && to.i !== BOOKER ? ps[to.i]?.key : undefined }, "", stepUrl(to));
+      book.landed(at, to);
+      setProblem(problem);
       setMissing(0);
       setStepNow(to);
       window.scrollTo(0, 0);
     };
     window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    return () => {
+      window.clearTimeout(first);
+      window.removeEventListener("popstate", onPop);
+    };
     // Once: the listener reads the newest state through `live`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Landing on the review by Back or Forward: send "Your details" again, the way "Review and confirm" does, so today's
+  // checks run (the boxes, the age, something picked); the review only opens when they pass.
+  useEffect(() => {
+    if (!book.recheck || step.kind !== "you") return;
+    book.setFlags({ recheck: false });
+    const form = document.querySelector<HTMLFormElement>("[data-you-form]");
+    if (!form) return;
+    const button =
+      form.querySelector<HTMLButtonElement>('button[type="submit"][value="finish"]:not(:disabled)') ??
+      form.querySelector<HTMLButtonElement>('button[type="submit"]:not([value="add"]):not(:disabled)');
+    book.setFlags({ replaceNext: true });
+    form.requestSubmit(button ?? undefined);
+    book.setFlags({ replaceNext: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+  // After Confirm, the phone's Back leaves the page in one tap: go back to this page's first entry now.
+  useEffect(() => {
+    if (!stepped || !state.confirmed || book.done) return;
+    book.setFlags({ done: true });
+    if (book.at > 0) window.history.go(-book.at);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(state.confirmed)]);
   // The heading is in full on the sheet's first screens and short after (spec section 3); a new step's heading takes
   // the focus, so a screen reader starts at the new question (L35).
   const firstRender = useRef(true);
@@ -399,6 +518,30 @@ export function SignupForm({
     setStep({ kind: "review" });
     setLatest(await spots());
   };
+  // Landing on the review by Back or Forward (the step-through): today's checks for each person added, as their own
+  // steps make them, then "Your details" sent again for the booker's (see `recheck`).
+  // `count`: how many people are still in the group (Back may have just dropped someone being added).
+  const reviewGate = (count = people.length): { to: Step; problem?: string; submit?: boolean } => {
+    for (let i = 0; i < Math.min(count, people.length); i++) {
+      const p = people[i];
+      if (me.minor && p.minor && needsAdult(p.age)) return { to: { kind: "details", i }, problem: addedTooYoung(p.name) };
+      if (!p.name.trim() || (p.minor && !p.age.trim()) || (me.minor && p.minor && !p.email.trim())) return { to: { kind: "details", i } };
+      if (p.shifts.length === 0) return { to: { kind: "list", i, part: "shifts" }, problem: `Pick at least one shift for ${firstName(i)}.` };
+      const overlap = p.shifts.find((id) => clash(id, i));
+      if (overlap) {
+        const sh = shiftById.get(overlap)!;
+        return {
+          to: { kind: "list", i, part: "shifts" },
+          problem: `${firstName(i)} has two shifts at the same time (${sh.station.name}, ${sh.when}). ${vol ? "Uncheck" : "Untick"} one to go on.`,
+        };
+      }
+    }
+    return { to: { kind: "you" }, submit: true };
+  };
+
+  useEffect(() => {
+    live.current = { people, savedKeys, reviewed, signing, gate: reviewGate, step };
+  });
   // Signing up only children: each one starts as under 18, and the first gets the shared link's shift.
   const addPerson = (mode: Signing | null = signing) => {
     const kids = mode === "children";
@@ -409,8 +552,10 @@ export function SignupForm({
   };
   const removePerson = (i: number) => {
     setPeople((prev) => prev.filter((_, j) => j !== i));
-    // The last child gone: back to the parent's details, the step before.
-    setStep(childOnly && people.length === 1 ? { kind: "pick", i: BOOKER } : { kind: "review" });
+    // The last child gone: back to the parent's details, the step before. Otherwise the review takes this entry's place,
+    // so the next Back goes somewhere (entries for whoever was removed land on the review too).
+    if (childOnly && people.length === 1) setStep({ kind: "pick", i: BOOKER });
+    else setStep({ kind: "review" }, signing, { replace: true });
   };
   // The answer to "Who are you signing up?". Only children: no shifts or items for the parent (a shared link's shift
   // moves to the first child), and the parent is an adult. Otherwise the shared link's shift is the booker's again.
@@ -680,7 +825,7 @@ export function SignupForm({
     // "Save and pick more" (VS8): an event with both parts goes back to "How would you like to help?", else the list.
     const pickMore = (who: number, part: Part) => {
       clear();
-      setStep(who === BOOKER && both ? { kind: "help" } : { kind: "list", i: who, part });
+      goBack(who === BOOKER && both ? { kind: "help" } : { kind: "list", i: who, part });
     };
     const toggleShift = (who: number, id: string) => {
       setProblem(null);
@@ -975,6 +1120,12 @@ export function SignupForm({
                 </p>
               )}
               {mostNote}
+              {/* Today's quiet way out for someone being added, so their list isn't a trap. */}
+              <p className={canAdd ? "" : "mt-4"}>
+                <button type="button" onClick={() => removePerson(i)} className={QUIET_DANGER}>
+                  Remove {firstName(i)}
+                </button>
+              </p>
             </section>
             {below}
             <StepBar status={problem ?? picksOf(i)} tone={tone} main={filled("Review and confirm", () => advance(i, "finish"))} />
@@ -1071,7 +1222,7 @@ export function SignupForm({
                         )}
                         {isPicked && (
                           <div className="mt-2 pl-8">
-                            <Field label="What you're bringing (optional)" hint="Others see your first name and this note.">
+                            <Field label="What you're bringing (optional)" hint={me.minor ? undefined : "Others see your first name and this note."}>
                               <Input
                                 value={pickedItems.get(it.id) ?? ""}
                                 onChange={(e) => setPickedItems((prev) => new Map(prev).set(it.id, e.target.value))}
@@ -1147,7 +1298,7 @@ export function SignupForm({
       return (
         <>
           <div data-bar-says-missing>
-            <form onSubmit={(e) => (setMissing(0), onPicked(BOOKER)(e))} {...ENTER} {...missingProps}>
+            <form data-you-form onSubmit={(e) => (setMissing(0), onPicked(BOOKER)(e))} {...ENTER} {...missingProps}>
               {childOnly ? signingLine : <BackLink onClick={() => goBack(startFor(signing))}>Your picks</BackLink>}
               {clearedNote && (
                 <p role="status" className="mt-3 rounded-md bg-brand-soft px-3 py-2 text-sm font-medium">
@@ -1375,14 +1526,15 @@ export function SignupForm({
             </p>
           ))}
           <p className="flex flex-wrap gap-x-5">
-            <button type="button" className={LINK} onClick={() => setStep({ kind: "pick", i: who })}>
-              {theirFlags.length ? "Pick another shift" : who !== BOOKER ? "Change shifts" : childOnly ? "Change details" : "Change shifts or details"}
-            </button>
-            {who !== BOOKER && (
-              <button type="button" className={LINK} onClick={() => setStep({ kind: "details", i: who })}>
-                Change details
+            {/* The step-through keeps picks and details on separate steps, so each has its own link (the parent's too). */}
+            {!(who === BOOKER && childOnly && !theirFlags.length) && (
+              <button type="button" className={LINK} onClick={() => setStep({ kind: "pick", i: who })}>
+                {theirFlags.length ? "Pick another shift" : "Change shifts"}
               </button>
             )}
+            <button type="button" className={LINK} onClick={() => setStep(who === BOOKER ? { kind: "you" } : { kind: "details", i: who })}>
+              Change details
+            </button>
             {who === BOOKER && childOnly && (
               <button type="button" className={LINK} onClick={takeShiftToo}>
                 Take a shift or bring something too
@@ -2553,7 +2705,22 @@ function ShiftChoices({
             {s.id === fullNoteOn && (
               <p className="mt-1 px-1 text-sm">
                 This shift is full. Pick another time, or{" "}
-                <a href="#more" className={`font-semibold text-brand underline underline-offset-4 ${vol ? "dark:text-foreground" : ""}`}>
+                <a
+                  href="#more"
+                  // The step-through: scroll there without a history entry, so the step and its Back stay as they are.
+                  onClick={
+                    stepped
+                      ? (e) => {
+                          const more = document.getElementById("more");
+                          if (!more) return;
+                          e.preventDefault();
+                          more.scrollIntoView({ block: "start" });
+                          more.querySelector<HTMLElement>("h2, h3, [tabindex]")?.focus({ preventScroll: true });
+                        }
+                      : undefined
+                  }
+                  className={`font-semibold text-brand underline underline-offset-4 ${vol ? "dark:text-foreground" : ""}`}
+                >
                   see more ways to help below
                 </a>
               </p>

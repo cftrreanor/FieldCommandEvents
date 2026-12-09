@@ -237,7 +237,7 @@ export default async function EventPublicPage({ params }: Params) {
   // card when the organizer switched sign-up off (427).
   let volState: VolunteerCardState | null = null;
   if (vol && published && !fairDay) {
-    if (isVolunteer) volState = { kind: "mine", more: signupIsOpen(event) };
+    if (isVolunteer) volState = { kind: "mine", more: signupIsOpen(event) && !parts.closed };
     else if (signUp) {
       const counts = await volunteerOpenCounts(event.id, parts);
       volState = { kind: "open", counts: counts ? openCountsLine(counts.openSpots, counts.itemsNeeded) : null };
