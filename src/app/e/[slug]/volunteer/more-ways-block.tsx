@@ -51,9 +51,9 @@ export function MoreWaysBlock({
   const anyHelp = ways.some((w) => w.type === "help");
   const carryLine = after ? (signedUp.carries ? " Your details carry over from this sign-up." : "") : carries ? " Your details carry over from this device." : "";
   return (
-    <section id="more" aria-labelledby="more-title" className={`scroll-mt-6 ${top ? "mt-8" : "mt-12 border-t border-border pt-8"}`}>
+    <section id="more" aria-labelledby="more-title" className={`scroll-mt-6 ${top ? "mt-6 sm:mt-8" : "mt-4 border-t border-border pt-4 sm:mt-6 sm:pt-6"}`}>
       {kicker && <p className="text-sm font-medium text-muted">{kicker}</p>}
-      <h2 id="more-title" className="text-xl font-semibold [overflow-wrap:anywhere]">
+      <h2 id="more-title" className="text-xl leading-tight font-semibold [overflow-wrap:anywhere]">
         {after ? `More from ${org.name}` : `More ways to help from ${org.name}`}
       </h2>
       {anyEvent && (
@@ -62,7 +62,7 @@ export function MoreWaysBlock({
           {carryLine}
         </p>
       )}
-      <ul className="mt-4 divide-y divide-border rounded-lg border border-border bg-surface">
+      <ul className="mt-2 sm:mt-3 divide-y divide-border rounded-lg border border-border bg-surface">
         {ways.map((w) =>
           w.type === "event" ? (
             <EventWay key={w.event.slug} e={w.event} spots={spots} />
@@ -74,7 +74,7 @@ export function MoreWaysBlock({
       {ways.some((w) => w.type === "help" && w.help.link) && (
         <p className="mt-2 text-sm text-muted">Links open other websites. {brand.name} never handles money or donations.</p>
       )}
-      <p className="mt-3">
+      <p>
         <Link href={`/o/${org.slug}`} rel="nofollow" className={`${LINK} inline-flex min-h-11 items-center [overflow-wrap:anywhere]`}>
           See everything from {org.name}
         </Link>

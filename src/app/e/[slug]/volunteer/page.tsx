@@ -22,6 +22,7 @@ import { ConfirmStep, type ConfirmShift } from "./confirm-step";
 import { MoreWays } from "./more-ways";
 import type { MoreMode } from "./more-ways-block";
 import { loadRemembered, maskEmail, phoneEnding } from "./remembered";
+import { ClampedNotes, SheetHeading } from "./sheet-heading";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -145,6 +146,7 @@ export default async function VolunteerSignupPage({
           startsAt: s.starts_at,
           endsAt: s.ends_at,
           spotsLeft: s.max_capacity - s.registered_count,
+          capacity: s.max_capacity,
           adultsOnly: st.adults_only || Boolean((s as { adults_only?: boolean }).adults_only),
           minAge: (s as { min_age?: number | null }).min_age ?? null,
           adultsNeeded: adultsNeeded.get(s.id) ?? 0,
@@ -227,12 +229,51 @@ export default async function VolunteerSignupPage({
   // With the account's color, the event name sits on a full-width band of it. The confirm step's band is short, so
   // its button shows without scrolling on a phone.
   const band = !!(await loadEventBrand(slug)).color;
+  // A volunteer event's open sheet is a step-through (spec 2026-12-09): its heading is in full on the first screens and
+  // short after, and the event's notes show two lines with Show more (L37).
+  const stepped = vol && mode === "open" && !opensOn && publicStations.length > 0;
+  const dayLine = (
+    <>
+      {/* The day and the event's hours, with the zone (built check); without hours yet, the zone alone. */}
+      {formatDateRange(event.starts_on, event.ends_on)} ·{" "}
+      {vol && event.window_start && event.window_end ? formatTimeRange(event.window_start, event.window_end, tz) : `All times ${zoneName(tz)}`}
+    </>
+  );
+  const volHeading = (
+    <EventHeading band={band} eyebrow={itemsOnly ? "Sign-up" : "Volunteer sign-up"} title={event.name}>
+      <p className="mt-1 text-muted">{dayLine}</p>
+      <p className="text-muted">
+        {[event.venue_name, event.venue_address].filter(Boolean).join(" · ")} ·{" "}
+        <a
+          href={mapUrl}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="Map, opens in a new tab"
+          className="py-3 font-medium text-brand underline underline-offset-4 dark:text-foreground"
+        >
+          Map
+        </a>
+      </p>
+      {event.public_notes && <ClampedNotes text={event.public_notes} />}
+    </EventHeading>
+  );
   const heading = confirmStep ? (
     <EventHeading band={band} title={event.name} compact>
       <p className="mt-1 text-sm text-muted">
         {formatDateRange(event.starts_on, event.ends_on)} · {[event.venue_name, event.venue_address].filter(Boolean).join(" · ")}
       </p>
     </EventHeading>
+  ) : stepped ? (
+    <SheetHeading
+      full={volHeading}
+      short={
+        <EventHeading band={band} eyebrow={itemsOnly ? "Sign-up" : "Volunteer sign-up"} title={event.name} compact>
+          <p className="mt-1 text-muted">{dayLine}</p>
+        </EventHeading>
+      }
+    />
+  ) : vol ? (
+    volHeading
   ) : (
     <EventHeading band={band} eyebrow={itemsOnly ? "Sign-up" : "Volunteer sign-up"} title={event.name}>
       <p className="mt-2 text-muted">
@@ -250,23 +291,33 @@ export default async function VolunteerSignupPage({
     </EventHeading>
   );
 
-  const alreadySigned = (
-    <p className="mt-10 text-center text-sm text-muted">
+  // Under the sheet it's the sheet's last line (content to what's under it); on its own it's a new section (spacing
+  // standard 2026-12-09).
+  const alreadySignedAt = (under: boolean) => (
+    <p className={vol ? `${under ? "mt-3" : "mt-6 sm:mt-8"} text-center text-sm` : "mt-10 text-center text-sm text-muted"}>
       Already signed up?{" "}
-      <Link href="/my" className="font-medium text-brand underline-offset-4 hover:underline">
+      <Link
+        href="/my"
+        className={
+          vol
+            ? "py-3 font-semibold text-brand underline underline-offset-4 dark:text-foreground"
+            : "font-medium text-brand underline-offset-4 hover:underline"
+        }
+      >
         Go to My volunteering
       </Link>
     </p>
   );
+  const alreadySigned = alreadySignedAt(false);
 
   if (confirmStep && wanted) {
     return (
       <>
         <EventHeaderBar slug={slug} />
         {band && heading}
-        <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-4 sm:py-10">
-          {!band && heading}
-          <div className={band ? "" : "mt-5"}>
+        <main className={`mx-auto w-full max-w-2xl flex-1 px-4 ${vol ? "py-4 sm:py-8" : "py-4 sm:py-10"}`}>
+          {!band && (vol ? <div className="[&_header]:mt-0">{heading}</div> : heading)}
+          <div className={band ? "" : vol ? "mt-4" : "mt-5"}>
             <ConfirmStep
               action={confirmWithPass.bind(null, event.id)}
               forget={forgetDevice}
@@ -293,6 +344,7 @@ export default async function VolunteerSignupPage({
               backHref={stepHref({})}
               startsFull={wanted.spotsLeft <= 0}
               more={more}
+              vol={vol}
             />
           </div>
         </main>
@@ -301,9 +353,9 @@ export default async function VolunteerSignupPage({
   }
 
   const topNote = (title: string, body: React.ReactNode) => (
-    <Card className="mt-8 bg-brand-soft">
+    <Card className={`${vol ? "mt-4 sm:mt-6" : "mt-8"} bg-brand-soft`}>
       <p className="font-medium">{title}</p>
-      {body && <div className="mt-1 text-sm leading-6">{body}</div>}
+      {body && <div className={`mt-1 text-sm ${vol ? "" : "leading-6"}`}>{body}</div>}
     </Card>
   );
 
@@ -312,11 +364,11 @@ export default async function VolunteerSignupPage({
     {/* An items-only page has no Sign in (spec 2026-12-07, screen 21): nobody needs an account to bring something. */}
     <EventHeaderBar slug={slug}>{itemsOnly ? <span /> : undefined}</EventHeaderBar>
     {band && heading}
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12">
-      {!band && heading}
+    <main className={`mx-auto w-full max-w-2xl flex-1 px-4 ${vol ? "py-4 sm:py-8" : "py-8 sm:py-12"}`}>
+      {!band && (vol ? <div className="[&_header]:mt-0">{heading}</div> : heading)}
 
       {opensOn && (
-        <Card className="mt-8 border-2 border-brand">
+        <Card className={`${vol ? "mt-4 sm:mt-6" : "mt-8"} border-2 border-brand`}>
           <p className="text-lg font-semibold">
             <LineIcon name="calendar" inline />
             Volunteer sign-up opens {signupWhen(event)}
@@ -379,7 +431,7 @@ export default async function VolunteerSignupPage({
           {publicStations.length > 0 && <ClosedShifts vol={vol} stations={publicStations} />}
         </>
       ) : (
-        <div className="mt-8">
+        <div className={stepped ? "mt-4" : vol ? "mt-6 sm:mt-8" : "mt-8"}>
           {publicStations.length === 0 ? (
             <>
               <Card>
@@ -413,7 +465,9 @@ export default async function VolunteerSignupPage({
                   : undefined
               }
               startMinor={fullForm && query.minor === "1"}
-              footer={alreadySigned}
+              footer={alreadySignedAt(true)}
+              tz={tz}
+              zone={zoneName(tz)}
             />
           )}
         </div>
@@ -430,7 +484,7 @@ function ClosedShifts({ stations, vol }: { stations: PublicStation[]; vol: boole
   const shifts = stations.some((st) => st.shifts.length > 0);
   const items = stations.some((st) => st.items.length > 0);
   return (
-    <details className="group mt-10 rounded-lg border border-border bg-surface">
+    <details className={`group ${vol ? "mt-6 sm:mt-8" : "mt-10"} rounded-lg border border-border bg-surface`}>
       <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 font-semibold [&::-webkit-details-marker]:hidden">
         <span className="flex-1">{!vol ? "See the shifts" : shifts && items ? "See the shifts and items" : items ? "See the items to bring" : "See the shifts"}</span>
         <svg aria-hidden viewBox="0 0 20 20" className="size-5 shrink-0 text-muted transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2">
@@ -443,7 +497,7 @@ function ClosedShifts({ stations, vol }: { stations: PublicStation[]; vol: boole
             <h3 className="font-semibold">{st.name}</h3>
             <ul className="mt-2 space-y-2">
               {st.shifts.map((s) => (
-                <li key={s.id} className="flex min-h-14 items-center gap-3 rounded-lg border border-border px-3 py-2.5">
+                <li key={s.id} className={`flex ${vol ? "min-h-11 py-2" : "min-h-14 py-2.5"} items-center gap-3 rounded-lg border border-border px-3`}>
                   <span className="min-w-0 flex-1">
                     <span className="block font-medium">{s.when}</span>
                     <span className="block text-sm text-muted">{s.title}</span>
@@ -452,7 +506,7 @@ function ClosedShifts({ stations, vol }: { stations: PublicStation[]; vol: boole
                 </li>
               ))}
               {st.items.map((it) => (
-                <li key={it.id} className="flex min-h-11 items-center gap-3 rounded-lg border border-border px-3 py-2.5">
+                <li key={it.id} className={`flex min-h-11 items-center gap-3 rounded-lg border border-border px-3 ${vol ? "py-2" : "py-2.5"}`}>
                   <span className="min-w-0 flex-1 font-medium">{it.name}</span>
                   <span className="shrink-0 text-sm font-medium">{it.left <= 0 ? "Covered" : `${it.left} of ${it.needed} still needed`}</span>
                 </li>

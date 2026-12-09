@@ -206,6 +206,17 @@ adult.
   `(event_id, email)`; Consultant and Engineer, severity 3).
 - **Check:** a test imports a parent and a teen with one email on different shifts.
 
+## E16. A page that adds history steps owns Back, Forward, and the end
+When a page pushes its own history entries (a step-through), each entry carries the page's marker and enough to
+rebuild that step (an index, and the person's key, not their position). popstate ignores entries without the
+marker; landing on a step runs the same checks as reaching it by its button; leaving the flow (Confirm, removing
+someone, clearing picks) cleans up or skips the entries that no longer make sense, so one Back leaves.
+- **Seen in:** volunteer sign-up built check, 2026-12-09 (an "#more" link reset the sheet; 6–10 Backs after Confirm;
+  Back reopened the parent's own job page after "Only my child", and picks there were sent; the first entry was saved
+  before Next set up history, so Back reloaded the page).
+- **Check:** script a browser through Back and Forward from every step, after Confirm, after a remove, and after
+  changing who's signing up.
+
 ## Self-check before handing back a build
 
 - [ ] **E1** Every new column: grants checked for anon and authenticated, and a test reads it as the right and wrong person

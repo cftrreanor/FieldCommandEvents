@@ -12,8 +12,6 @@ import { Card } from "@/components/ui";
 import { getUser } from "@/lib/auth";
 import { getOrigin } from "@/lib/data";
 import { googleCalendarUrl } from "@/lib/ics";
-import { yourLeadLabel } from "@/lib/kind-words";
-import { formatPhone } from "@/lib/phone";
 import { isSchemaError } from "@/lib/schema-check";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { formatDate, formatTime, formatTimeRange, utcToZonedDate } from "@/lib/time";
@@ -21,7 +19,8 @@ import { icsDownloadUrl } from "@/lib/volunteer-emails";
 import { hasPass, readPass } from "@/lib/volunteer-pass";
 import { ineligibleReason } from "@/lib/group-signup";
 import { cancelMyItem, cancelMyShift, swapMyShift } from "./actions";
-import { CancelItemButton, CancelShiftButton, EmailMyLinkForm, ForgetDeviceButton, SwitchShiftForm } from "./forms";
+import { EmailMyLinkForm, ForgetDeviceButton } from "./forms";
+import { BringingList, FILLED, INLINE_LINK, OUTLINE, ShiftCard } from "./parts";
 
 export const metadata: Metadata = { title: "My volunteering" };
 
@@ -238,7 +237,7 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
         )}
       </HeaderBar>
 
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-4 sm:py-8">
         <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">My volunteering</h1>
         {emails.length > 0 && <p className="mt-1 text-sm text-muted">{emails.join(", ")}</p>}
         {shiftToday && <AutoRefresh status className="mt-1" />}
@@ -267,7 +266,7 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
         {mismatch && (
           <Card className="mt-6 bg-brand-soft">
             <p className="font-medium">You signed up as {mismatch}</p>
-            <p className="mt-1 text-sm leading-6 text-muted">
+            <p className="mt-1 text-sm text-muted">
               To see those sign-ups here too, open the confirmation email we sent to {mismatch} and tap its “View or
               cancel my sign-ups” button. You stay signed in as {user!.email}.
             </p>
@@ -275,9 +274,9 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
         )}
 
         {eventsWithoutShifts.map(([id, ev]) => (
-          <Card key={id} className="mt-8">
-            <p className="font-medium">{ev.name}</p>
-            <p className="mt-1 text-sm leading-6 text-muted">
+          <Card key={id} className="mt-6 sm:mt-8">
+            <h2 className="text-lg leading-tight font-semibold">{ev.name}</h2>
+            <p className="mt-1 text-sm text-muted">
               {sections.length === 0 && rows.length === 0
                 ? "You don't have anything signed up right now. Volunteer sign-up is still open."
                 : "Volunteer sign-up is still open for this event."}
@@ -287,11 +286,11 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
         ))}
 
         {sections.length === 0 && eventsWithoutShifts.length === 0 && (
-          <Card className="mt-8">
-            <p className="font-medium">
+          <Card className="mt-6 sm:mt-8">
+            <h2 className="text-lg leading-tight font-semibold">
               {rows.length || user || hasPass(pass) ? "Nothing coming up here" : "Find your sign-ups"}
-            </p>
-            <p className="mt-1 mb-4 text-sm leading-6 text-muted">
+            </h2>
+            <p className="mt-1 mb-4 text-sm text-muted">
               Enter the email you signed up with and we&apos;ll send you a private link. Tap it on this device and
               we&apos;ll remember you here. No password needed.
             </p>
@@ -306,45 +305,47 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
           const tz = head.timezone;
           const days = groupBy(shiftRows, (r) => utcToZonedDate(r.starts_at, tz));
           return (
-            <section key={eventId} className="mt-8">
-              <h2 className="text-xl font-semibold">{head.event_name}</h2>
-              <p className="text-sm text-muted">
+            <section key={eventId} className="mt-6 sm:mt-8">
+              <h2 className="text-xl leading-tight font-semibold">{head.event_name}</h2>
+              <p className="mt-1 text-sm text-muted">
                 {[head.venue_name, head.venue_address].filter(Boolean).join(" · ")}
+                {head.venue_address && (
+                  <>
+                    {" · "}
+                    <a href={directionsUrl(head.venue_address)} target="_blank" rel="noreferrer" className={INLINE_LINK}>
+                      Directions
+                    </a>
+                  </>
+                )}
               </p>
               {bringing.length > 0 && (
                 <div className="mt-4">
                   <h3 className="text-sm font-semibold uppercase tracking-wide text-muted">
                     What you&apos;re bringing{shiftRows.length ? "" : ` · ${formatDate(bringing[0].starts_on)}`}
                   </h3>
-                  <Card className="mt-2 p-0">
-                    <ul className="divide-y divide-border">
-                      {bringing.map((r) => (
-                        <li key={r.signup_id} className="flex items-center justify-between gap-3 px-4 py-3">
-                          <div className="min-w-0">
-                            <p className="font-medium">{r.item_name}</p>
-                            <p className="text-sm text-muted">{[r.station_name, r.note].filter(Boolean).join(" · ")}</p>
-                            {/* One block in one order, as the sign-up page and the email (12e, C10). */}
-                            {r.station_location && (
-                              <p className="mt-1 text-sm">
-                                <span className="font-medium">Drop-off:</span> {r.station_location}
-                              </p>
-                            )}
-                            {r.instructions && <p className="mt-1 text-sm leading-6 text-muted">{r.instructions}</p>}
-                          </div>
-                          <CancelItemButton action={cancelMyItem.bind(null, r.signup_id)} label={r.item_name} />
-                        </li>
-                      ))}
-                    </ul>
-                  </Card>
+                  <BringingList rows={bringing} cancel={(id) => cancelMyItem.bind(null, id)} />
                 </div>
               )}
               {[...days.entries()].map(([day, shifts]) => (
                 <div key={day} className="mt-4">
-                  <h3 className="text-sm font-semibold uppercase tracking-wide text-muted">{formatDate(day)}</h3>
+                  <h3 className="text-sm font-semibold uppercase tracking-wide text-muted">
+                    {day === utcToZonedDate(new Date().toISOString(), tz) && <span className="text-foreground">Today · </span>}
+                    {formatDate(day, { year: undefined })}
+                  </h3>
                   <ul className="mt-2 space-y-3">
                     {shifts.map((r) => (
                       <li key={r.assignment_id}>
-                        <ShiftCard row={r} kind={kinds.get(r.event_id)} origin={origin} switchTo={switchTo.get(r.assignment_id)} openSwitch={go === "change"} />
+                        <ShiftCard
+                          row={r}
+                          kind={kinds.get(r.event_id)}
+                          googleUrl={googleFor(r)}
+                          icsUrl={icsDownloadUrl(origin, r.manage_token)}
+                          dayWords={formatDate(day, { year: undefined })}
+                          cancel={cancelMyShift.bind(null, r.assignment_id)}
+                          swap={swapMyShift.bind(null, r.assignment_id)}
+                          switchTo={switchTo.get(r.assignment_id)}
+                          openSwitch={go === "change"}
+                        />
                       </li>
                     ))}
                   </ul>
@@ -362,13 +363,13 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
         })}
 
         {past.length > 0 && (
-          <p className="mt-10 text-sm text-muted">
-            Plus {past.length} past shift{past.length === 1 ? "" : "s"}. Thank you for helping!
+          <p className="mt-6 sm:mt-8 text-sm text-muted">
+            Plus {past.length} past shift{past.length === 1 ? "" : "s"}. Thank you for helping.
           </p>
         )}
 
         {hasPass(pass) && rows.length + items.length > 0 && (
-          <div className="mt-12 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 text-sm text-muted">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-2 border-t border-border pt-1 text-sm text-muted sm:mt-6">
             <span>This device remembers your sign-ups.</span>
             <ForgetDeviceButton />
           </div>
@@ -378,115 +379,26 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
   );
 }
 
-function ShiftCard({
-  row: r,
-  kind,
-  origin,
-  switchTo,
-  openSwitch,
-}: {
-  row: AgendaRow;
-  /** The event's kind, for "Coordinator:" or "Your lead:". */
-  kind?: string;
-  origin: string;
-  /** Shifts they could switch to instead. */
-  switchTo?: { id: string; label: string }[];
-  openSwitch?: boolean;
-}) {
-  const tz = r.timezone;
-  const google = googleCalendarUrl({
-    timezone: tz,
+/** The Google Calendar link for a shift, as before. */
+function googleFor(r: AgendaRow) {
+  return googleCalendarUrl({
+    timezone: r.timezone,
     start: new Date(r.starts_at),
     end: new Date(r.ends_at),
     summary: `Volunteer: ${r.station_name} (${r.event_name})`,
     location: [r.venue_name, r.venue_address].filter(Boolean).join(", "),
     description: [r.station_location && `Report to: ${r.station_location}`, r.instructions].filter(Boolean).join("\n"),
   });
-  return (
-    <Card className="p-4 sm:p-5">
-      {/* A shift for someone this person signed up with no email of their own (a parent's child). */}
-      {r.for_someone && r.volunteer_name && <p className="text-sm font-semibold">For {r.volunteer_name}</p>}
-      <p className="text-lg font-semibold">{formatTimeRange(r.starts_at, r.ends_at, tz)}</p>
-      <p className="mt-0.5 font-medium">
-        {r.station_name} · {r.shift_title}
-      </p>
-      {(r.venue_name || r.venue_address) && (
-        <p className="mt-2 text-sm">
-          <span className="font-medium">Where:</span> {[r.venue_name, r.venue_address].filter(Boolean).join(", ")}
-        </p>
-      )}
-      {r.station_location && (
-        <p className="mt-1 text-sm">
-          <span className="font-medium">Report to:</span> {r.station_location}
-        </p>
-      )}
-      {(r.instructions || r.shift_description) && (
-        <p className="mt-2 text-sm leading-6 text-muted">
-          {[r.shift_description, r.instructions].filter(Boolean).join(" ")}
-        </p>
-      )}
-      {r.lead_name && (
-        <div className="mt-3 rounded-lg bg-background px-3 py-2 text-sm">
-          <p>
-            <span className="font-medium">{yourLeadLabel(kind)}</span> {r.lead_name}
-          </p>
-          <p className="mt-0.5 flex flex-wrap gap-x-4">
-            {r.lead_phone && (
-              <a href={`tel:${r.lead_phone}`} className="font-medium text-brand underline-offset-4 hover:underline">
-                Call {formatPhone(r.lead_phone)}
-              </a>
-            )}
-            {r.lead_phone && (
-              <a href={`sms:${r.lead_phone}`} className="font-medium text-brand underline-offset-4 hover:underline">
-                Text
-              </a>
-            )}
-            {r.lead_email && (
-              <a href={`mailto:${r.lead_email}`} className="font-medium text-brand underline-offset-4 hover:underline">
-                Email
-              </a>
-            )}
-          </p>
-        </div>
-      )}
-      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-        <a href={google} target="_blank" rel="noreferrer" className="font-medium text-brand underline-offset-4 hover:underline">
-          Add to Google Calendar
-        </a>
-        <a href={icsDownloadUrl(origin, r.manage_token)} className="font-medium text-brand underline-offset-4 hover:underline">
-          Apple / Outlook calendar
-        </a>
-      </p>
-      {/* Someone they signed up with no email gets no calendar invite of their own, so there's none to keep up to date. */}
-      {!r.for_someone && (
-        <p className="mt-1 text-xs text-muted">
-          Tip: the invite in your confirmation email stays up to date automatically; copies added here don&apos;t.
-        </p>
-      )}
-      {/* Switch first, then the quieter Cancel, side by side on the left. Opening Switch takes the whole row. */}
-      <div className="mt-2 flex flex-wrap items-center gap-x-6">
-        {r.checked_in_at && <span className="inline-flex min-h-11 items-center text-sm text-muted">✓ Checked in</span>}
-        {switchTo && <SwitchShiftForm action={swapMyShift.bind(null, r.assignment_id)} options={switchTo} open={openSwitch} className="open:basis-full" />}
-        {!r.checked_in_at && (
-          <CancelShiftButton
-            action={cancelMyShift.bind(null, r.assignment_id)}
-            label={r.station_name}
-            whose={r.for_someone && r.volunteer_name ? r.volunteer_name.split(/\s+/)[0] : undefined}
-          />
-        )}
-      </div>
-    </Card>
-  );
+}
+
+/** Directions, the same map search the event page uses. */
+function directionsUrl(address: string) {
+  return `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: address })}`;
 }
 
 function SignUpMoreLink({ slug, primary = false }: { slug: string; primary?: boolean }) {
   return (
-    <Link
-      href={`/e/${slug}/volunteer`}
-      className={`mt-4 inline-flex min-h-11 items-center rounded-md px-4 text-sm font-medium ${
-        primary ? "bg-brand text-brand-foreground hover:bg-brand-hover" : "border border-brand text-brand hover:bg-brand-soft"
-      }`}
-    >
+    <Link href={`/e/${slug}/volunteer`} className={primary ? `${FILLED} mt-3 w-full sm:mt-4` : `${OUTLINE} mt-3 sm:mt-4`}>
       Sign up for more
     </Link>
   );

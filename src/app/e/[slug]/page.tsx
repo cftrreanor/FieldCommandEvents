@@ -10,7 +10,7 @@ import { Badge, Card } from "@/components/ui";
 import { getUser } from "@/lib/auth";
 import { opensLater, registrationIsOpen } from "@/lib/bands";
 import { isSchemaError, missing } from "@/lib/schema-check";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { formatDate, formatDateRange, formatTime, formatTimeRange, utcToZonedDate, zoneAbbreviation, zoneName } from "@/lib/time";
 import { readPass } from "@/lib/volunteer-pass";
 import { groupWords, hasBands, hasBooths, hasConferences, hasParents, hasRooms } from "@/lib/event-types";
@@ -25,6 +25,7 @@ import { PresentedBy, SponsorLiveLine, SponsorThanks, partnersNotSponsors } from
 import { isSponsorKind, type PublicSponsor } from "@/lib/sponsors";
 import { loadPublicSponsors } from "@/lib/sponsors-data";
 import { LineIcon } from "@/components/line-icon";
+import { VolunteerCard, openCountsLine, type VolunteerCardState } from "./volunteer-card";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -153,7 +154,8 @@ export default async function EventPublicPage({ params }: Params) {
   // On fair day, volunteers who show up are added at the desk, not online.
   const fairDay = hasBooths(event.event_type) && isEventDay;
   // A volunteer event's page is mostly about signing up.
-  const parts = event.event_type === "volunteer" ? await volunteerParts(event.id) : { shifts: true, items: false, closed: false };
+  const vol = event.event_type === "volunteer";
+  const parts = vol ? await volunteerParts(event.id) : { shifts: true, items: false, closed: false, shiftsClosed: false, itemsClosed: false };
   const canSignUp = !bandsHere && signupIsOpen(event) && !isVolunteer && !fairDay;
   const signUp = canSignUp && !parts.closed;
   const signupClosed = canSignUp && parts.closed;
@@ -203,6 +205,8 @@ export default async function EventPublicPage({ params }: Params) {
     <EventHeading band={band} title={event.name}>
       <PresentedBy slug={slug} sponsors={sponsors} />
       <p className="mt-2 text-muted">
+        {/* A volunteer event on its day says so first (audit 2.5). */}
+        {vol && isEventDay && <span className="font-semibold text-foreground">Today · </span>}
         {event.starts_on === event.ends_on && event.window_start && event.window_end
           ? `${formatDate(event.starts_on)} · ${formatTimeRange(event.window_start, event.window_end, tz)}`
           : formatDateRange(event.starts_on, event.ends_on)}
@@ -211,13 +215,43 @@ export default async function EventPublicPage({ params }: Params) {
       {event.venue_address && (
         <p className="mt-1 text-muted">
           {[event.venue_name, event.venue_address].filter(Boolean).join(" · ")} ·{" "}
-          <a href={mapUrl} target="_blank" rel="noreferrer" className="font-medium text-brand underline-offset-4 hover:underline">
+          <a
+            href={mapUrl}
+            target="_blank"
+            rel="noreferrer"
+            className={
+              vol
+                ? "py-3 font-medium text-brand underline underline-offset-4 dark:text-foreground"
+                : "font-medium text-brand underline-offset-4 hover:underline"
+            }
+          >
             Directions
           </a>
         </p>
       )}
-      {event.public_notes && <p className="mt-4 leading-7">{event.public_notes}</p>}
+      {event.public_notes && <p className={vol ? "mt-3" : "mt-4 leading-7"}>{event.public_notes}</p>}
     </EventHeading>
+  );
+
+  // A volunteer event's one card (spec 2026-12-09, 10-15): where sign-up stands, with its open spots (426), and a quiet
+  // card when the organizer switched sign-up off (427).
+  let volState: VolunteerCardState | null = null;
+  if (vol && published && !fairDay) {
+    if (isVolunteer) volState = { kind: "mine", more: signupIsOpen(event) && !parts.closed };
+    else if (signUp) {
+      const counts = await volunteerOpenCounts(event.id, parts);
+      volState = { kind: "open", counts: counts ? openCountsLine(counts.openSpots, counts.itemsNeeded) : null };
+    } else if (signupClosed) volState = { kind: "closed" };
+    else if (signupLater)
+      volState = {
+        kind: "later",
+        when: signupWhen(event, { zone: true }),
+        refreshAt: signupOpensAt(signupLater, tz, event.volunteer_signup_opens_at).toISOString(),
+      };
+    else if (signupState(event) === "closed") volState = { kind: "off", contact: await closedContact(event.id) };
+  }
+  const volCard = volState && (
+    <VolunteerCard slug={slug} state={volState} itemsOnly={itemsOnly} hasItems={parts.items} seeWhat={seeWhat} today={isEventDay} />
   );
 
   const maps = (
@@ -232,7 +266,9 @@ export default async function EventPublicPage({ params }: Params) {
       )}
     </>
   );
-  const cards = (
+  const cards = vol ? (
+    volCard
+  ) : (
     <>
       {(isVolunteer || bandsOpen || bandsLater || signUp || signupClosed || signupLater || parentsOpen || parentWalkIns) && event.status === "published" && (
         <div className="mt-8 grid gap-3 sm:grid-cols-2">
@@ -334,14 +370,15 @@ export default async function EventPublicPage({ params }: Params) {
     <EventHeaderBar slug={slug} />
     {band && heading}
     {(bandsHere || roomsHere) && event.status === "published" && <ScheduleUpdateBanner slug={slug} version={event.schedule_updated_at} />}
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12">
+    {/* A volunteer event follows the spacing standard (2026-12-09): header bar to first line py-4 sm:py-8. */}
+    <main className={`mx-auto w-full max-w-2xl flex-1 px-4 ${vol ? "py-4 sm:py-8" : "py-8 sm:py-12"}`}>
       {event.status !== "published" && (
         <Card className="mt-6 bg-brand-soft">
           <p className="text-sm">Preview: this page isn&apos;t public yet. Only your team can see it.</p>
         </Card>
       )}
 
-      {!band && heading}
+      {!band && (vol && event.status === "published" ? <div className="[&>header]:mt-0">{heading}</div> : heading)}
 
       <EventBannerSlot eventId={event.id} audience="public" tz={tz} className="mt-6" />
 
@@ -483,7 +520,8 @@ function ScheduleList({
 
 /** Has this visitor volunteered for this event, from this device or with their account? */
 /** Which parts a volunteer event uses (20270220000000). Before that migration runs, every event is shifts only. */
-async function volunteerParts(eventId: string): Promise<{ shifts: boolean; items: boolean; closed: boolean }> {
+type Parts = { shifts: boolean; items: boolean; closed: boolean; shiftsClosed: boolean; itemsClosed: boolean };
+async function volunteerParts(eventId: string): Promise<Parts> {
   const { data, error } = await (await createClient())
     .from("events")
     .select("uses_shifts, uses_items, shifts_signup_closed, items_signup_closed")
@@ -491,12 +529,58 @@ async function volunteerParts(eventId: string): Promise<{ shifts: boolean; items
     .maybeSingle();
   if (error) {
     if (!isSchemaError(error)) console.error("Reading which parts the event uses failed", error);
-    return { shifts: true, items: false, closed: false };
+    return { shifts: true, items: false, closed: false, shiftsClosed: false, itemsClosed: false };
   }
   const shifts = data?.uses_shifts !== false;
   const items = data?.uses_items === true;
   // Every part in use closed on its own: no "Sign up" card (the sign-up page says it's closed).
-  return { shifts, items, closed: (!shifts || data?.shifts_signup_closed === true) && (!items || data?.items_signup_closed === true) };
+  const shiftsClosed = data?.shifts_signup_closed === true;
+  const itemsClosed = data?.items_signup_closed === true;
+  return { shifts, items, closed: (!shifts || shiftsClosed) && (!items || itemsClosed), shiftsClosed, itemsClosed };
+}
+
+/**
+ * Open spots and items still needed (New, owner VS3, issue 426): the same counts the sign-up sheet shows, read the way
+ * it reads them (the same public reads as an anonymous visitor: jobs that show, shifts not over, items), only for the
+ * parts still taking sign-ups. Null when the reads fail: the card then leaves the line off.
+ */
+async function volunteerOpenCounts(eventId: string, parts: Parts): Promise<{ openSpots: number | null; itemsNeeded: number | null } | null> {
+  const supabase = await createClient();
+  const wantShifts = parts.shifts && !parts.shiftsClosed;
+  const wantItems = parts.items && !parts.itemsClosed;
+  const none = Promise.resolve({ data: [] as never[], error: null });
+  const [stations, shifts, items] = await Promise.all([
+    // Every column, as the sheet reads it: showing arrives with the 20270105000000 update.
+    supabase.from("stations").select("*").eq("event_id", eventId),
+    wantShifts
+      ? supabase.from("shifts").select("station_id, max_capacity, registered_count").eq("event_id", eventId).gt("ends_at", new Date().toISOString())
+      : none,
+    wantItems ? supabase.from("station_items").select("station_id, needed, claimed_count").eq("event_id", eventId) : none,
+  ]);
+  const failed = stations.error ?? shifts.error ?? items.error;
+  if (failed) {
+    console.error("Reading the open spots for the volunteer card failed", failed);
+    return null;
+  }
+  type Station = { id: string; showing?: boolean; signup_kind?: string | null };
+  const showing = new Map(((stations.data ?? []) as Station[]).filter((st) => st.showing !== false).map((st) => [st.id, st]));
+  const openSpots = ((shifts.data ?? []) as { station_id: string; max_capacity: number; registered_count: number }[])
+    .filter((sh) => showing.has(sh.station_id) && showing.get(sh.station_id)?.signup_kind !== "items")
+    .reduce((n, sh) => n + Math.max(sh.max_capacity - sh.registered_count, 0), 0);
+  const itemsNeeded = ((items.data ?? []) as { station_id: string; needed: number; claimed_count: number }[])
+    .filter((it) => showing.has(it.station_id))
+    .reduce((n, it) => n + Math.max(it.needed - it.claimed_count, 0), 0);
+  return { openSpots: wantShifts ? openSpots : null, itemsNeeded: wantItems ? itemsNeeded : null };
+}
+
+/** Who to ask when sign-up is switched off: the page's contact, or a reply-to the organizer typed (as the sheet's note). */
+async function closedContact(eventId: string) {
+  const { data, error } = await createAdminClient().rpc("signup_closed_contact", { p_event: eventId });
+  if (error) {
+    console.error("Reading the sign-up contact failed", error);
+    return null;
+  }
+  return (data as string | null) ?? null;
 }
 
 async function volunteersHere(slug: string, eventId: string) {

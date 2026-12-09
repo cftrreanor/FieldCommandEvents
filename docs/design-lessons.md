@@ -589,6 +589,17 @@ left out, a published view never built).
   the "Add shifts" button, and the pick-file words weren't built; Consultant and Content, severity 2–3).
 - **Check:** open every `mock-vs-built` pair and list each difference; each is fixed or logged as a builder choice.
 
+## L45. Don't skip a screen because one choice on it is full
+When a step offers choices and one has nothing left, still show the step, with that choice saying plainly that it's
+full ("Every item is covered"). Jumping past it looks like the app moved on its own, and people who are new to
+technology lose their place.
+- **Why:** owner, 2026-12-09: "let them see that things are full so they aren't confused"; "people unfamiliar with
+  technology would want to see the context instead of having unexpected behavior."
+- **Seen in:** volunteer sign-up step-through (VS8). Claude proposed sending "Save and pick more" straight back to the
+  list when the other side was full; the owner overruled it.
+- **Check:** for every route that depends on what's left, does any state skip a screen the person saw before? Show
+  it, with the full choice labeled.
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails
