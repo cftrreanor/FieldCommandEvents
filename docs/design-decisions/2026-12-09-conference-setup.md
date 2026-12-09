@@ -18,7 +18,7 @@ screen-reader fixes are interface and stay in.
 | CS3 | "plan" in the one-at-a-time publish message, shared by every event kind | "Package." Change it for every kind, with a test of each kind's message |
 | CS4 | Revised interface-only mock-ups (9ca57d86) | "Yes they look right." Build them |
 
-**Builder differences from the approved mock-ups (To confirm by the owner):**
+**Builder differences from the approved mock-ups (owner, 2026-12-09: "Yes, push and open the pull request", answering whether these are OK):**
 
 | # | Difference | Why |
 |---|---|---|
