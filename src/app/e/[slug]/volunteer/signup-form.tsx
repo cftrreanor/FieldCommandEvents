@@ -457,7 +457,9 @@ export function SignupForm({
   // The group's count shows once someone's being added. Only people whose shifts are picked count; the one being filled
   // in shows as "adding". Only children: the parent takes no spot, so isn't counted.
   const saved = people.filter((p) => savedKeys.has(p.key)).length;
-  const editing = step.kind === "details" || (step.kind === "pick" && step.i !== BOOKER) ? people[step.i] : undefined;
+  // On the step-through, an added person's job list and job pages count as adding them too.
+  const editing =
+    step.kind === "details" || ((step.kind === "pick" || step.kind === "list" || step.kind === "job") && step.i !== BOOKER) ? people[step.i] : undefined;
   const adding = Boolean(editing && !savedKeys.has(editing.key));
   const progress = people.length > 0 && (
     <p className="flex items-center gap-2 rounded-md bg-brand-soft px-3 py-2 text-sm font-semibold" aria-live="polite">
@@ -932,7 +934,7 @@ export function SignupForm({
                 <label
                   className={`flex min-h-14 items-start gap-3 rounded-lg border border-dashed px-3 py-3 ${
                     sameBlocked && !same
-                      ? "cursor-not-allowed border-border bg-background opacity-60"
+                      ? "cursor-not-allowed border-border bg-background has-[:disabled]:opacity-60"
                       : same
                         ? "border-brand bg-brand-soft"
                         : "cursor-pointer border-field-border bg-surface hover:border-brand"
@@ -1049,7 +1051,7 @@ export function SignupForm({
                         key={it.id}
                         className={`rounded-lg border px-3 py-2.5 ${isPicked ? "border-2 border-brand bg-brand-soft" : off ? "border-border bg-background" : "border-field-border bg-surface"}`}
                       >
-                        <label className={`flex min-h-11 items-center gap-3 ${off ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}>
+                        <label className={`flex min-h-11 items-center gap-3 ${off ? "cursor-not-allowed has-[:disabled]:opacity-60" : "cursor-pointer"}`}>
                           <input
                             type="checkbox"
                             checked={isPicked}
@@ -2716,7 +2718,7 @@ export function Confirmed({
             <p className="mt-2 text-sm">
               {p.emailed
                 ? `We emailed ${p.emailed} their own confirmation, with a link to change or cancel.`
-                : "No email for them, so their reminder comes to you. You can change or cancel their shifts from My volunteering."}
+                : `No email for ${p.name.trim().split(/\s+/)[0]}, so their reminder comes to you. You can change or cancel their shifts from My volunteering.`}
             </p>
           </section>
         ))}

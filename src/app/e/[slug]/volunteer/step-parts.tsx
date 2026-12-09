@@ -16,7 +16,7 @@ export const LINK = "inline-flex min-h-11 items-center text-sm font-semibold tex
 export const QUIET_DANGER = "inline-flex min-h-11 items-center text-sm font-medium text-danger underline underline-offset-4";
 
 /** "4:00 PM – 5:30 PM CST" → "4:00 – 5:30 PM" when both ends share AM/PM (the zone is said once, above the list). */
-export const shortWhen = (when: string) => when.replace(/ (AM|PM) – (.*) \1 [A-Z]{2,5}$/, " – $2 $1").replace(/ [A-Z]{2,5}$/, "");
+export const shortWhen = (when: string) => when.replace(/ [A-Z]{3,5}$/, "").replace(/ (AM|PM) – (.*) \1$/, " – $2 $1");
 
 /** "1 shift, 1 item picked", with whose picks these are when more than one person signs up ("You: …", "Sam: …"). */
 export function pickedWords(shifts: number, items: number, whose?: string) {
@@ -248,7 +248,7 @@ export function JobRow({
         onClick={ruledOut ? undefined : onOpen}
         className={`flex min-h-16 w-full items-center gap-3 rounded-lg border px-4 py-3 text-left ${
           ruledOut
-            ? "cursor-not-allowed border-border bg-background opacity-60"
+            ? "cursor-not-allowed border-border bg-background aria-disabled:opacity-60"
             : `bg-surface hover:border-brand ${mine ? "border-2 border-brand" : "border-field-border"}`
         }`}
       >

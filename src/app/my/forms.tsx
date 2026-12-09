@@ -9,7 +9,7 @@ import type { ActionState } from "@/lib/action-state";
 import { emailMyLink, forgetThisDevice } from "./actions";
 
 // Quieter than Switch in both themes: underlined words, never a filled button (screens 50-58).
-const QUIET_DANGER = "min-h-11 px-0 text-sm font-medium text-danger underline underline-offset-4 hover:bg-transparent";
+const QUIET_DANGER = "font-medium underline";
 
 /**
  * `whose`: the first name of someone this person signed up ("Maya"), for a shift that isn't their own. `when`: "4:00 – 5:30 PM on
@@ -28,7 +28,7 @@ export function CancelShiftButton({ action, label, whose, when }: { action: () =
       confirmLabel="Cancel shift"
       cancelLabel="Keep my shift"
     >
-      <SubmitButton variant="ghost" pendingText="Canceling…" aria-label={`Cancel ${whose ? `${whose}'s` : "your"} ${label} shift`} className={QUIET_DANGER}>
+      <SubmitButton variant="quiet-danger" pendingText="Canceling…" aria-label={`Cancel ${whose ? `${whose}'s` : "your"} ${label} shift`} className={`${QUIET_DANGER} !px-0`}>
         Cancel this shift
       </SubmitButton>
     </ActionForm>
@@ -44,7 +44,7 @@ export function CancelItemButton({ action, label }: { action: () => Promise<Acti
       cancelLabel="Keep bringing it"
       className="shrink-0"
     >
-      <SubmitButton variant="ghost" pendingText="Canceling…" aria-label={`Cancel bringing ${label}`} className={`${QUIET_DANGER} px-2`}>
+      <SubmitButton variant="quiet-danger" pendingText="Canceling…" aria-label={`Cancel bringing ${label}`} className={`${QUIET_DANGER} !px-2`}>
         Cancel
       </SubmitButton>
     </ActionForm>
@@ -108,7 +108,7 @@ export function SwitchShiftForm({
             ))}
           </Select>
         </Field>
-        <SubmitButton pendingText="Switching…" className="w-full">
+        <SubmitButton pendingText="Switching…" className="w-full" data-solid>
           Switch
         </SubmitButton>
         <p className="text-center">
