@@ -7,6 +7,7 @@ import { getMyOrganization } from "@/lib/data";
 import { isPlacesConfigured } from "@/lib/places";
 import { createEvent } from "../../actions";
 import { EventForm } from "../_components/event-form";
+import { ConferenceDetailsForm } from "../[eventId]/conferences/conference-steps";
 import { SetupHeader } from "../_components/setup-steps";
 import { SetupSteps } from "@/components/volunteer-steps";
 import { sponsorsEnabled } from "@/lib/sponsors-data";
@@ -179,11 +180,31 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
     );
   }
 
+  // A parent-teacher conference, phone first (spec 2026-12-08-conference-setup.md): step 1 in the volunteer step bar,
+  // "Conference details", and Next saves it (createEvent), as today's "Save and continue" did.
+  if (type === "conference") {
+    return (
+      <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-5xl flex-col" data-required-marks data-bar-says-missing>
+        <SetupSteps eventId="" kind="meeting" facts={{ middleDone: false, middleNote: null, count: null, skip: ["options"] }} preview conference />
+        <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">Conference details</h1>
+        <p className="mt-1 text-sm text-muted">{changeKind}</p>
+        {trialNote}
+        <ConferenceDetailsForm
+          action={createEvent}
+          organizationId={org.id}
+          eventType={type}
+          autosave={false}
+          initial={{ name: "", timezone: org.default_timezone, askChildName: true }}
+          next={{ href: "", label: "Meeting times" }}
+        />
+      </div>
+    );
+  }
   // Meetings and conferences: step 1 of the same five steps shown on their pages once the event exists, so
   // this form reads as the start of setup, not all of it (owner, QA 2026-11-08).
   return (
     <div className="mx-auto max-w-5xl" data-required-marks>
-      <FirstStep kind="meeting" intro={`${type === "conference" ? "Free for teachers. " : ""}Next, you'll set your hours and where you'll meet.`}>
+      <FirstStep kind="meeting" intro="Next, you'll set your hours and where you'll meet.">
         {changeKind}
       </FirstStep>
       {trialNote}

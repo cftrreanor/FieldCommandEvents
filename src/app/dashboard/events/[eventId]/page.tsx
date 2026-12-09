@@ -1,4 +1,5 @@
 import { VolunteerPublishStep, VolunteerPublished } from "./volunteer-publish";
+import { ConferencePublishStep, ConferencePublished } from "./conference-publish";
 import { jobHref } from "@/lib/volunteer-links";
 import { EmailsToYou } from "./emails-to-you";
 import { loadNotifyRecipients } from "@/lib/notify-recipients";
@@ -163,6 +164,11 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
     if (justPublished && query.copy !== "1") {
       return <VolunteerPublished supabase={supabase} event={ev} />;
     }
+  }
+  // A conference (spec 2026-12-08): its draft's Publish step, and the moment right after publishing. Meetings keep the page.
+  if (event.event_type === "conference" && access.isHost) {
+    if (event.status !== "published") return <ConferencePublishStep supabase={supabase} event={event} />;
+    if (justPublished) return <ConferencePublished supabase={supabase} event={event} />;
   }
   const [
     { data: stationData },
@@ -783,6 +789,22 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
               {(() => {
                 const timesTodo = !published && (!conference?.times_saved_at || (conference.schedule === "weekly" && !conference.weekly_hours.length));
                 const placeTodo = !published && !timesTodo && placeMissing(conference, event.venue_address, event.event_type);
+                // A published conference changes its times and place on the step pages (spec 2026-12-08), not the tabbed page.
+                if (published && event.event_type === "conference") {
+                  return (
+                    <>
+                      <Link href={`/dashboard/events/${eventId}/conferences/times`} className={BTN_OUTLINE}>
+                        Meeting times
+                      </Link>
+                      <Link href={`/dashboard/events/${eventId}/conferences/place`} className={BTN_OUTLINE}>
+                        Where you&apos;ll meet
+                      </Link>
+                      <Link href={`/dashboard/events/${eventId}/conferences/options`} className={BTN_OUTLINE}>
+                        More options
+                      </Link>
+                    </>
+                  );
+                }
                 const step = published
                   ? // Says what it's for, not the page's name (the section is "Meetings").
                     { href: "", label: "Change times or place" }

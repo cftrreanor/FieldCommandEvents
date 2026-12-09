@@ -35,8 +35,8 @@ test("band contests, fairs, and group events keep main's words", () => {
   }
 });
 
-test("every kind but volunteer has exactly the same words", () => {
-  for (const kind of [...OTHERS, "conference", "school_visit", null, undefined]) assert.deepEqual(words(kind), words("band_contest"));
+test("every kind but volunteer and conference has exactly the same words", () => {
+  for (const kind of [...OTHERS, "meeting", "school_visit", null, undefined]) assert.deepEqual(words(kind), words("band_contest"));
   assert.deepEqual(volWords(false), words("fair"));
 });
 
@@ -72,4 +72,21 @@ test("the person in charge: Coordinator on volunteer events only, Lead and Your 
     assert.equal(words(kind).leadsAre, "leads are", String(kind));
     assert.equal(yourLeadLabel(kind), "Your lead:", String(kind));
   }
+});
+
+test("conferences say check and package, and otherwise keep main's words (conference setup, E9 and CS3)", () => {
+  const w = words("conference");
+  assert.equal(w.tick, "check");
+  assert.equal(w.Tick, "Check");
+  assert.equal(w.ticked, "checked");
+  assert.equal(w.NotTicked, "Not checked");
+  assert.equal(w.plan, "package");
+  assert.equal(w.canceling, "Canceling…");
+  const main = words("band_contest");
+  for (const key of Object.keys(main) as (keyof typeof main)[]) {
+    if (!["tick", "Tick", "ticked", "NotTicked", "plan", "canceling"].includes(key)) assert.deepEqual(w[key], main[key], key);
+  }
+  // Meetings keep main's words, "tick" and "plan" included (E4).
+  assert.equal(words("meeting").tick, "tick");
+  assert.equal(words("meeting").plan, "plan");
 });

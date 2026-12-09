@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { SavedBy } from "@/components/saved-by";
 import type { SaveArea } from "@/lib/event-saves";
@@ -32,6 +33,27 @@ export function StepPage({
       <p className="mt-2 max-w-3xl text-muted">{intro}</p>
       {/* The cards span the step bar's width, as on the Details step, so the page doesn't sit off to the left (QA issue 351). */}
       <div className="mt-6 space-y-6">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * A parent-teacher conference's step page (spec docs/design-specs/2026-12-08-conference-setup.md): the step bar above
+ * (from the event's layout) while it's a draft, or "← Spring conferences" once it's published (one way back, L24),
+ * then the title, and the form with its pinned bar filling the rest of the screen.
+ */
+export function ConferenceStepPage({ eventId, title, back, children }: { eventId: string; title: string; back?: { href: string; label: string }; children: ReactNode }) {
+  return (
+    <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-5xl flex-col" data-required-marks data-bar-says-missing>
+      {back && (
+        <Link href={back.href} className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground">
+          <span aria-hidden>←&nbsp;</span>
+          {back.label}
+        </Link>
+      )}
+      <h1 className="text-3xl font-medium tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{title}</h1>
+      <SavedBy eventId={eventId} area="conference" className="mt-1" />
+      <div className="mt-2 flex flex-1 flex-col">{children}</div>
     </div>
   );
 }

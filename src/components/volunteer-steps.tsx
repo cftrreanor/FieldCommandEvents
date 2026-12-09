@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { markCopyStep } from "@/app/dashboard/duplicate-actions";
+import { useStepStatus } from "@/components/step-status";
 import { usePendingCounts } from "@/components/pending-edits";
 import { listAnd } from "@/lib/duplicate-words";
 import { useNeedsNow } from "@/components/needs-store";
@@ -16,11 +17,16 @@ type StepsProps = {
   facts: SetupStepFacts;
   /** The new-event form, before the event exists: step 1 is "Now", the rest "Not yet", and none are links yet. */
   preview?: boolean;
+  /**
+   * Parent-teacher conferences use this step bar too (spec 2026-12-08-conference-setup.md, section 3), with the step's
+   * own status beside its name ("Step 2 of 4: Meeting times · Saving…"): one save status for both bars (K2).
+   */
+  conference?: boolean;
 };
 
 /** Volunteer events get the redesigned step bar; every other kind keeps main's (owner decision 46). */
 export function SetupSteps(props: StepsProps) {
-  return props.kind === "volunteer" ? <VolunteerSetupSteps {...props} /> : <MainSetupSteps {...props} />;
+  return props.kind === "volunteer" || props.conference ? <VolunteerSetupSteps {...props} /> : <MainSetupSteps {...props} />;
 }
 
 /**
@@ -28,10 +34,11 @@ export function SetupSteps(props: StepsProps) {
  * optional Volunteers, the optional Sponsors on accounts with the add-on, and the event page to publish; up to 6), each a link, with the one you're on marked
  * "Now". Status is said in words at every width, not by color alone. Optional steps never block.
  */
-function VolunteerSetupSteps({ eventId, kind, facts, preview = false }: StepsProps) {
+function VolunteerSetupSteps({ eventId, kind, facts, preview = false, conference = false }: StepsProps) {
   const pathname = usePathname();
   // Something on this page isn't saved: the step it's on doesn't say ready.
   const pending = usePendingCounts();
+  const barSays = useStepStatus();
   const unsaved = pending.failed + pending.incomplete + pending.unadded > 0;
   const base = `/dashboard/events/${eventId}`;
   // A volunteer event's steps follow its checks on Details, as Details has them right now (owner rows 22, 25).
@@ -201,6 +208,22 @@ function VolunteerSetupSteps({ eventId, kind, facts, preview = false }: StepsPro
         Event settings
       </Link>
     ) : null;
+  // A conference's step bar says where the step you're on stands, beside its name: the same words as its pinned bar.
+  const headerStatus = () => {
+    if (preview) return <span className="text-muted"> · Now</span>;
+    const s = steps[here];
+    const saving = !unsaved && pending.saving > 0;
+    // The page's pinned bar has a warning ("Not saved", "Check the room"): the header says the same.
+    const warn = !saving && (needsWork.includes(s) || unsaved || Boolean(barSays));
+    const said = saving ? "Saving…" : (barSays ?? words(s, here).replace(/^Now · /, ""));
+    return (
+      <span className={warn ? "font-medium text-warning" : "text-muted"}>
+        {" "}
+        · {warn && <span aria-hidden>◆ </span>}
+        {said}
+      </span>
+    );
+  };
   // Other steps that need work, named (this step's own needs are on the page itself).
   const otherNeeds = needsWork.filter((s) => s !== steps[here]);
   return (
@@ -211,8 +234,9 @@ function VolunteerSetupSteps({ eventId, kind, facts, preview = false }: StepsPro
             Step {here + 1} of {steps.length}:
           </span>{" "}
           {steps[here].label}
-          {steps[here].optional && <span className="text-muted"> (optional)</span>}
+          {steps[here].optional && !conference && <span className="text-muted"> (optional)</span>}
           {here === 1 && facts.count && <span className="text-muted"> · {facts.count}</span>}
+          {conference && headerStatus()}
           <span className="sr-only">
             . {doneCount} of {steps.length} done.
           </span>

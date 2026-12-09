@@ -28,8 +28,11 @@ export function VenuePicker({
   kind = "Venue",
   example = "For example, Panther Stadium",
   required = true,
+  markRequired = false,
   onChange,
 }: {
+  /** A step that saves itself still marks the address as needed (its asterisk), without holding the rest back. */
+  markRequired?: boolean;
   /**
    * Called when the place it submits changes: picked, typed by hand, or cleared (Change, or back to search). Typing in
    * the search box isn't a change: nothing is picked yet. For a form that saves itself.
@@ -87,6 +90,7 @@ export function VenuePicker({
             name="venueAddress"
             defaultValue={initial?.address ?? ""}
             required={required}
+            data-mark-required={markRequired || undefined}
             autoComplete="street-address"
             onChange={() => onChange?.(typed())}
           />
@@ -139,6 +143,7 @@ export function VenuePicker({
   return (
     <VenueSearch
       required={required}
+      markRequired={markRequired}
       kind={kind}
       timezone={timezone}
       onSelect={(p) => {
@@ -162,8 +167,10 @@ function VenueSearch({
   onUnavailable,
   onManual,
   required = true,
+  markRequired = false,
 }: {
   required?: boolean;
+  markRequired?: boolean;
   kind: string;
   timezone?: string;
   onSelect: (place: Place) => void;
@@ -242,6 +249,7 @@ function VenueSearch({
             role="combobox"
             // A place is needed: picking one (or typing the address by hand) fills in the real fields.
             required={required}
+            data-mark-required={markRequired || undefined}
             aria-expanded={showList}
             aria-controls={listId}
             aria-autocomplete="list"

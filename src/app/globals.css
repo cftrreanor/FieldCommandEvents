@@ -240,7 +240,8 @@
    early outlines each box still needed in red and says so under the form. */
 /* Event setup and Event settings ([data-required-marks]): a small asterisk
    after the label of each box that has to be filled in, from its `required`. */
-[data-required-marks] label:has(:is(input, select, textarea):required) > [data-field-label]::after {
+[data-required-marks] label:has(:is(input, select, textarea):required) > [data-field-label]::after,
+[data-required-marks] label:has(:is(input, select, textarea)[data-mark-required]) > [data-field-label]::after {
   content: "*" / "";
   margin-left: 0.2em;
   font-weight: 400;
@@ -281,6 +282,10 @@ form[data-missing]::after {
 form[data-missing="fix"]::after {
   content: "Check the marked boxes.";
 }
+/* A page whose pinned bar already says what's missing (conference setup): no second line under the form. */
+[data-bar-says-missing] form[data-missing]::after {
+  content: none;
+}
 form[data-missing] label:has(:is(input, select, textarea):invalid:not([type="checkbox"], [type="radio"], [data-picker-box]))::after,
 form label:has(:is(input, select, textarea)[data-left]:invalid:not([type="checkbox"], [type="radio"], [data-picker-box]))::after {
   content: "▲ Fill this in";
@@ -291,6 +296,10 @@ form label:has(:is(input, select, textarea)[data-left]:invalid:not([type="checkb
 form label:has(:is(input, select, textarea)[data-why="fix"]:invalid:not([data-picker-box]))::after,
 form[data-missing] label:has(:is(input, select, textarea)[data-why="fix"]:invalid:not([data-picker-box]))::after {
   content: "▲ Check this answer";
+}
+/* A box that says its own, more exact problem under it: not the shared one as well. */
+form label[data-own-problem]::after {
+  content: none !important;
 }
 /* A date or time box with its own message (a typo, out of range) doesn't need the shared one; an empty
    required one does. */

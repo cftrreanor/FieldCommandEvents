@@ -215,12 +215,15 @@ export function meetingSummary(starts: string[], meetingMinutes: number) {
  */
 export function placeMissing(s: ConferenceSettings | null, venueAddress: string | null, eventType?: string | null): string | null {
   const modes = modesOf(s);
-  if (!s || !modes.length) return "Choose where you'll meet.";
+  // Conferences say it as their step bar and Publish do (spec 2026-12-08-conference-setup.md); meetings keep main's words (E4).
+  if (!s || !modes.length) return eventType === "conference" ? "Add where you'll meet." : "Choose where you'll meet.";
   if (modes.includes("in_person") && !venueAddress?.trim()) return eventType === "meeting" ? "Add the address." : "Add your school's address.";
   if (modes.includes("in_person") && !s.room?.trim()) return "Add your room and directions.";
   if (modes.includes("video") && !s.video_link) return "Add your meeting link.";
   if (modes.includes("video") && !s.waiting_room_confirmed)
-    return "Tick that your meeting has a waiting room and runs the whole time.";
+    return eventType === "conference"
+      ? "Check that your meeting has a waiting room and runs the whole time."
+      : "Tick that your meeting has a waiting room and runs the whole time.";
   return null;
 }
 

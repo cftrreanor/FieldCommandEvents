@@ -65,6 +65,11 @@ export default async function ConferencesPage({ params, searchParams }: PageProp
     // Why the plan won't let it publish (weekly hours, one at a time...), or null.
     published ? Promise.resolve({ data: null }) : supabase.rpc("org_can_publish", { p_event: eventId }),
   ]);
+  // Parent-teacher conferences have no tabbed page (spec 2026-12-08-conference-setup.md): once published, or with
+  // families booked, each part opens as its own step page doing what its tab did; the event page is home.
+  if (!meeting && (published || booked > 0)) {
+    redirect(copy === "failed" ? `/dashboard/events/${eventId}/conferences/times?copy=failed` : published ? `/dashboard/events/${eventId}` : `/dashboard/events/${eventId}/conferences/times`);
+  }
   // (Unpublished but with people still booked: here, with Save buttons, so nothing moves under them unasked.)
   if (!published && booked === 0) {
     const stepBase = `/dashboard/events/${eventId}/conferences`;

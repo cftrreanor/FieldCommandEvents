@@ -27,3 +27,5 @@ owner for dropping from that kind of check (owner, 2026-12-06: `docs/design-deci
 | 2026-12-08 | More options built-page check | — | — | 18 (18) | 6 (6) | 13 (13) | — |
 | 2026-12-08 | Check-in desk light check (mock-ups) | — | — | — | — | 6 (6) | — |
 | 2026-12-08 | My team re-check 2 (after R1–R10) | — | — | — | 2 (2) | 3 (3) | — |
+| 2026-12-09 | Conference setup light check (mock-ups) | — | — | — | 10 (10) | 10 (10) | — |
+| 2026-12-09 | Conference setup light check (built) | — | — | — | 1 (2) | 5 (6) | — |
