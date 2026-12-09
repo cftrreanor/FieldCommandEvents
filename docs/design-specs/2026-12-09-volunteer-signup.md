@@ -1,6 +1,6 @@
 # Volunteer sign-up path, phone first
 
-Phase: **Design** (mock-ups, round 3, with the quick-check fixes). Owner decisions VS1–VS8: `docs/design-decisions/2026-12-09-volunteer-signup.md`.
+Phase: **Design** (mock-ups, round 3, with the quick-check fixes). Owner decisions VS1–VS10: `docs/design-decisions/2026-12-09-volunteer-signup.md`.
 Mock-ups: `docs/design-reviews/2026-12-09-volunteer-signup-mockups/` (`00-overview.png` is the contact sheet of every
 phone shot in light mode; `01`–`09` are today's pages, `10` onward are the redraw). The throwaway mock route is
 `/qa/volunteer-signup-mockups?s=<state>` (git-ignored; `?s=before-*` shows today's real components with the same sample
@@ -92,14 +92,19 @@ same column is centered (21, 22, 23, 24 at 1440).
    ("32 open spots", "Bake sale · 6 items still needed"), shown only when the event has both. An event with one part
    skips it. Each list has "‹ How would you like to help?" to come back.
    **VS8:** on an event with both parts, "Save and pick more" always comes back here, even when one side has nothing
-   open, so people can see it's full. Each side says what's picked ("✓ Concessions, 1 shift", 21b). A side with nothing
+   open, so people can see it's full. **VS9:** once a side has at least one pick, it shows "Picked so far:", one line per
+   pick ("Concessions · 4:00 – 5:30 PM", "Cupcakes (2 dozen)", today's item names), the first three then "and 1 more",
+   and "Pick more shifts ›" or "Pick more items ›". Each side decides on its own: with shifts picked and no items, only
+   the shift side says "Picked so far" and the item side keeps "Bake sale · 6 items still needed" (21b). Both sides
+   picked (21b1); four shifts (21b2). Before anything is picked, both keep their starting text (21). Nothing before
+   Confirm says "signed up": the bar says "2 shifts, 1 item picked" and list rows "✓ 1 shift picked". A side with nothing
    open stays and says so in today's words: "All covered" for items (21c, the items' tab note today) and "Every shift is
    full" for shifts (today's sheet note). An event with only shifts or only items goes back to its list (23).
 3. **The job list (22, 23).** One row per job, in the organizer's order: name, hours, open spots ("Cake walk ·
    4:00–8:00 PM · 9 open spots"). Jobs with no open spots fold to the bottom as "1 full job" (23b opens it). A job with
    picks shows "✓ 1 shift" and a brand border. The whole row is the tap target (64 px or more); its screen-reader name
    reads, for example, "Cake walk, 4:00–8:00 PM, 9 open spots, Needs people, Ages 8 and up, 1 shift picked". The list
-   says "open spots" (VS7).
+   says "open spots" (VS7), and the age tags show for everyone (VS10).
    **Age rules show where people pick, for everyone** (quick check 1): every row carries today's age tags ("Adults only
    (18+)", "Ages 8 and up", "Ages 12 and up"), and each job page repeats them by its name with today's "1 spot per shift
    kept for an adult (18+)" line. Today's sheet shows "Adults only (18+)" and the adults' line on every job; the age
@@ -198,13 +203,13 @@ Empty boxes on the details: today's "▲ Fill this in" (28b).
 
 ## 5. Shots
 
-Phone is 390 × 844; `-1440` is the desktop width; `-dark` is dark mode. 87 shots plus the overview.
+Phone is 390 × 844; `-1440` is the desktop width; `-dark` is dark mode. 89 shots plus the overview.
 
 | # | State |
 |---|---|
 | 01–09 | Today: public page open and on the day, who step, the long pick page, empty-tap errors, picked and filled, adding Sam, Sam's shifts, review, confirm with no connection, confirmation, My volunteering upcoming and nothing upcoming |
 | 10–15 | Public: before sign-up opens, open (+1440, dark), today (+dark), every part closed, already signed up, sign-up switched off (+dark, VS3) |
-| 20–29 | Sheet: who (+1440, dark), only my child (20b), how would you like to help (21, +1440, dark), back there after "Save and pick more" (21b, VS8), with every item covered (21c), the job list (22, +1440, dark), after "Save and pick more" (23, +1440), full jobs open (23b), a job page (24, +1440), a job page with an overlap and a full shift (25, +dark), things to bring (26), an item page (26b), its note with the keyboard (26c), details (27), details with the keyboard (27b), a teen's details (27c), the under-13 stop (27d), nothing picked (28), empty boxes (28b, +dark), every shift full (29), sign-up closed (29b) |
+| 20–29 | Sheet: who (+1440, dark), only my child (20b), how would you like to help (21, +1440, dark), back there with shifts picked and no items (21b, VS8–VS9), both sides picked (21b1), four shifts with "and 1 more" (21b2), with every item covered (21c), the job list (22, +1440, dark), after "Save and pick more" (23, +1440), full jobs open (23b), a job page (24, +1440), a job page with an overlap and a full shift (25, +dark), things to bring (26), an item page (26b), its note with the keyboard (26c), details (27), details with the keyboard (27b), a teen's details (27c), the under-13 stop (27d), nothing picked (28), empty boxes (28b, +dark), every shift full (29), sign-up closed (29b) |
 | 30–32 | Child: who are you adding, his details with the keyboard up, Sam's jobs (32), Sam's job page (32b), "Same shifts as you" not available (32c) |
 | 33–38 | Review (+1440, dark), permission not checked, submitting, failed (+dark), filled after Confirm (36b), filled before Confirm, a teen's adults-only pick flagged (37b), no connection |
 | 40–41 | Confirmation (+1440, dark), no email sent |
