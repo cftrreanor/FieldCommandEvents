@@ -21,3 +21,13 @@ commit) and comes back after this one.
 | VS10 | Age limits on the job list for everyone, not only once someone says they're under 18 | "Showing the ages sounds good." Display only; the age rules don't change |
 | VS11 | The mock-ups (fa3dfa82) | "Yes this is looking good." Build them |
 | VS12 | A teen signing up alone answers "I'm under 18" after picking, so age-limited jobs aren't greyed while they pick (built check) | "Yes" (leave it): the age tags show on every job, and the review flags any pick their age rules out before Confirm |
+
+**Builder differences from the approved mock-ups (To confirm by the owner):**
+
+| # | Difference | Why |
+|---|---|---|
+| VB1 | "Not for you: …" also shows to an under-18 signing up for themselves, only when nothing in that job is picked | Same age rule the form already applies |
+| VB2 | A fold of fully covered item lists reads "N lists all covered" | The mock-ups didn't settle the words |
+| VB3 | My volunteering's shift card drops the "Where:" line | As drawn; the venue is in the event heading with Directions |
+| VB4 | The "already signed up" card on the public page has a "Sign up for more" link (only while sign-up is open) | Mock 14 |
+| VB5 | Built-check fixes beyond the pictures: "Remove {name}" on an added person's job list; "Change shifts" and "Change details" on the parent's review row; "Keep Sam's shift" | Restore what today's page could do |
