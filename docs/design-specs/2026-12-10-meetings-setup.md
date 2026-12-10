@@ -1,0 +1,246 @@
+# Meetings setup, phone first
+
+**Scope (owner, M1 "Match conferences", `docs/design-decisions/2026-12-10-meetings-setup.md`): Meetings (event type
+`meeting`) move onto the phone-first setup that parent-teacher conferences got on 2026-12-09.** The volunteer-style step
+bar, Details, Meeting times, Where you'll meet, More options (weekly), Publish, and the moment right after publishing;
+once published or booked, the same step pages with Save instead of today's tabbed "Meeting setup" page; and the Meetings
+card on the event page, with spacing standard SP1. The booking page and Your meetings are out of scope.
+
+**Rule: interface only (as CS1 and CS2).** Same fields, rules, saves, emails, defaults, and choices as today's Meetings
+code. Meetings keep their own words: "people" who book, "person" for one, no child's name. New behavior found along the
+way is listed in section 10, not drawn.
+
+Phase: **Design** (mock-ups before the panel). Mock-ups: `docs/design-reviews/2026-12-10-meetings-setup-mockups/`
+(`00-overview.png` is the contact sheet; 01 to 09 are today's real pages at 390). Throwaway routes (git-ignored):
+`/qa/meetings-setup-mockups?s=<state>` renders copies of the built conference components with Meetings words, and
+`/qa/meetings-setup-mockups/ev/<id>` is a copy of the real event page with the three Meetings gates switched on, served
+from a fake database. Made-up counselor (Jordan Ellis), school (Cedar Ridge High), and people only.
+
+Sample (L26), worked out with the app's own `meetingStarts` and `meetingSummary`: "College counseling", Wed, Jan 20,
+2027, 8:30 AM to 12:00 PM Central, 20-minute meetings, 10 minutes between, a "Senior assembly" break 10:00 for 30
+minutes, so 6 times (8:30, 9:00, 9:30, 10:30, 11:00, 11:30; last ends 11:50). Published with 4 booked (Ava Lopez 8:30,
+Minh Nguyen 9:00, Jacob Reyes 11:00, Ella Brooks 11:30). Weekly: "Senior check-ins", Mondays and Wednesdays 2:00 to 3:30
+PM, 30 minutes, no gap, Mon, Jan 11 to Wed, May 26, 2027, so 3 times a day and 6 each week; days off Jan 18 and Mar 15.
+
+## 1. Today, read from the page and the database (L8, L47)
+
+Read from `conferences/page.tsx`, `times/`, `place/`, `options/`, `step-page.tsx`, `conference-forms.tsx`, `load.ts`,
+`edit/page.tsx`, `new/page.tsx`, `_components/event-form.tsx`, the event page (`[eventId]/page.tsx`, `layout.tsx`),
+`src/lib/setup-steps.ts`, `src/lib/conferences.ts`, `src/lib/kind-words.ts`, `src/lib/event-types.ts`, and the newest
+migrations by grep (`org_publish_reason` in `20270228000000_package_publish_message.sql`, `plan_tiers` in
+`20261223000000_packages.sql`, `book_conference` in `20261222000000_meetings.sql`, the footer change in
+`20261228000000_reschedule_meetings.sql`). Every decision log on meetings and conferences was read
+(2026-11-07-meetings, 2026-11-08-meetings-start, 2026-11-08-meetings-steps, 2026-11-08-setup-alignment,
+2026-12-09-conference-setup, 2026-12-10-conference-booking, 2026-12-10-meetings-setup), and all 447 GitHub issues (REST).
+
+| Step | What it does today (kept exactly) | Problems at 390 (shots 01 to 09) |
+|---|---|---|
+| New (`/new?type=meeting`, `FirstStep` + `EventForm`) | Name, time zone, description; "Save and continue"; trial note when the package lacks meetings | Old step bar preview; three-line intro; "Description" box (shot 01) |
+| Details (`/edit`, `EventForm`) | `events.name`, `timezone`, `description`; **no child's name for meetings** (`book_conference`: a meeting never asks) | Long time-zone hint; a privacy note that says "seen only by you and your co-hosts" (`event-form.tsx:231`), no longer true since the footer change (CK1: Hosts on the account and this event's Co-hosts) |
+| Meeting times (`StepPage` + `MeetingTimesForm`) | One day / Every week; no "Paid package" badge on Every week ("Meetings always need a plan", `conference-forms.tsx:375`); weekly note when the package has no weekly hours; time between and breaks on this step (2026-11-09) | Stacked break boxes with red "Remove Break"; time between as a dropdown; hint "A single day of meetings." with a period (shot 03) |
+| Where you'll meet (`MeetingPlaceForm`) | In person, video, phone; room "Filled in from your last event" from any conference or meeting on the account (`load.ts`); waiting room required for video; **no email on a change** | About 30 lines of open text; "Tick that your meeting…" (`conferences.ts:226`); "Some{w.families}" renders "Somepeople" (`conference-forms.tsx:1101`, missing space) (shot 04) |
+| More options (weekly only) | Days off, how far ahead people book, contact email, each saving itself; one-day meetings have no More options and the contact email is on Publish (2026-11-09) | "Optional. Everything here can wait… Skip to Publish" intro; three cards with one bar (shot 05) |
+| Publish (event page `PublishPanel`) | Contact email (one day); "When you publish:" four lines from `publishEffects`; package blocks from `org_publish_reason` | Filled "Publish event" inside the card; "Optional: add a co-host…" line; blocks say "plan" (shot 06) |
+| Published | `?published=1` shows the same event page; Meetings card with "Change times or place" and "Your meetings"; fullness bar (shots 07, 08) | No "just published" moment; "Change times or place" opens the tabbed page |
+| Published or booked setup (`/conferences`) | Tabbed "Meeting setup": Meeting times / Where you'll meet / Days off (weekly) with Save buttons; contact card that saves itself. Meetings stay here because `conferences/page.tsx:70` redirects only non-meetings | Sideways tabs (L12); "← Back to College counseling" (shot 09) |
+
+**Rules shared with conferences** (the same `saveMeetingTimes` and `saveMeetingPlace`): the schedule locks once anyone
+booked ("4 people have booked, so this stays one day", "Need more times? Make a weekly copy"); booked meetings a new
+schedule leaves out are named with "Email each a link" or "I'll contact each one myself" (default email, or contact
+when fewer open times are left: deliberate, closed #423); a moved one-day date emails everyone; a place change emails
+nobody (#418 open). The 30-day deletion and "one upcoming meeting per person, by email, plus up to three others" are in
+`20261222000000_meetings.sql`.
+
+**Packages (`plan_tiers`).** Free includes conferences only, so a Free account tries meetings (trial note) and can't
+publish them. Schedule Command and up include meetings with weekly hours. One-at-a-time applies to conferences (Free) and
+volunteer events (Schedule Command), never to meetings in any stock package; only an admin-made package could set it.
+`org_publish_reason` still says "plan" in every message except one-at-a-time (CS3 fixed that one).
+
+**Stored values a new screen would start showing (E13).** None. Every screen shows fields today's pages show.
+
+## 2. What changes and what stays
+
+**Changes (layout and words only)**
+- Meetings use the built conference parts: `ConferenceDetailsForm`, `ConferenceTimesForm`, `ConferencePlaceForm`,
+  `ConferenceOptions`, `ConferencePublishStep` / `ConferencePublished`, `DraftBar` / `LiveBar`, with the volunteer step
+  bar (`SetupSteps conference`) and SP1 spacing.
+- Breaks in a drawer, listed as rows with Edit; time between as Segments; explaining text behind ⓘ.
+- Publish gets the conference Publish shape, with the one filled button in the pinned bar, and a just-published moment.
+- Once published or booked, Meeting times, Where you'll meet, and More options open as step pages ("← College
+  counseling", "Save changes"), and the tabbed page goes (its redirect covers meetings too).
+- The event page's published Meetings card shows Your meetings, Meeting times, Where you'll meet, and More options, stacked
+  under the summary (section 3, D4).
+- Words: "people", "check", "package", one label per field; the "Somepeople" join fixed; the privacy line made true.
+
+**Stays exactly as today:** four steps for one day and five for weekly, every field and limit, every save and when it
+happens, partial place saves in a draft, the room carried from the last meeting or conference, the schedule lock and its
+words, the left-out choices, default, and words, the automatic email when a one-day date moves, no email on a place
+change, the waiting room required for video, the contact email on Publish for one day and in More options for weekly,
+the QR code, the booking rules, no "Paid package" badge on Every week, and the Description staying in Event settings.
+
+## 3. How each step maps to the conference design
+
+| Step | Conference (built) | Meetings | Shots |
+|---|---|---|---|
+| Details | "Conference details", name, time zone, child's name checkbox, privacy ⓘ | "Event details" (D1), name, time zone, privacy ⓘ; no child's name | 10–15 |
+| Meeting times | "Conference day", One day "Like fall or spring conferences", Every week [Paid package] | "Day", One day "A single day of meetings", Every week with no badge; weekly package note in today's words | 20–31 |
+| Where you'll meet | "School", "Families come to your room" | "Place name (optional)", "People come to your office or room"; Place picker example "For example, Main Street Office" | 32–40 |
+| More options | Weekly: days off, how far ahead, contact | The same; "How far ahead" boxes stack on phones (D3) | 42–44 |
+| Publish | Not ready, one at a time, ready, publishing | The same; package blocks for "doesn't include meetings" and "doesn't include weekly hours" | 50–55, 59 |
+| Published | "✓ Published. Families can book now" | "✓ Published. People can book now"; More options row shows "Contact email" for one day (CB5) | 56–58 |
+| Published step pages | LiveBar, Save changes, left-out panel | The same, with people words | 60–65 |
+| Event page | Three outline buttons beside the summary | Four buttons stacked under the summary (D4); SP1 | 70–74 |
+
+### Differences from the conference design, and why
+
+- **D1. Title "Event details", not "Meetings details".** "Meeting details" would read as one meeting's details, and the
+  event holds many meetings (L5). Today's title is "Event details" too, so nothing new to learn.
+- **D2. No child's name, and a different privacy ⓘ.** `book_conference` never asks a child's name for a meeting. The ⓘ
+  says what the database does for meetings: "People see only the open times, never who else booked", "Each person books
+  one upcoming meeting, by their email, and can add up to three others", "Names, contact details, and notes are deleted
+  30 days after each meeting". The visible line "Only your account's Hosts and this event's Co-hosts see who booked"
+  matches the Your meetings footer since `20261228000000_reschedule_meetings.sql` (CK1). Conferences' Details line still
+  says "Only you and co-hosts see family details" (section 10).
+- **D3. "How far ahead people book" stacks on phones.** Conferences never show it on Details or Times, and at 390 the
+  two side-by-side selects cut "12 hours ahead" to "12 hours aheac" (seen while checking 44). Stacked below 640 px,
+  side by side from 640.
+- **D4. The published Meetings card stacks its buttons under the summary.** Four buttons beside the summary squeeze it
+  to one word a line at 1440 ("6 times · / 8:30 AM – / …"). The built conference card has the same squeeze today
+  (`2026-12-10-conference-spacing/10-event-page-live-1440-after.png`); the fix is shared code, so it fixes conferences
+  too. Drafts keep the side-by-side layout (one button).
+- **D5. No "Paid package" badge on Every week.** Today's Meetings code hides it on purpose: every package that has
+  meetings has weekly hours, except an admin-made one, which gets today's note in place (31).
+- **D6. One-at-a-time is drawn only by reference.** No stock package limits meetings to one at a time, so the block
+  isn't shot; if an admin-made package sets it, the conference block shows with "One meetings event at a time".
+- **D7. Place words.** Conferences ask for a "School"; meetings ask for a "Place name (optional)" with "Place address"
+  and "Room and directions", matching today's Meetings labels in shorter form.
+- **D8. Words that differ by kind only:** people/person for families/family, "your office or room", "work phone",
+  "organization" in the Zoom steps, and "Like Lunch" in the break hint.
+
+## 4. Every state (390 light unless named)
+
+| # | State | How it's reached |
+|---|---|---|
+| 01–09 | Today: new, Details, times, place, More options, Publish, event page, event day, tabbed setup | Real pages, fake database |
+| 10 | Details, new (390, 820, 1440, 390 dark) | New meeting |
+| 11 | Details, filled and saved | Name typed |
+| 12 | Name left empty | Focus and leave the name |
+| 13 | Keyboard up on Details | Name focused, 300 px keyboard over 390 × 844 |
+| 14 | Trying meetings on a package without them | Free account: "You're trying meetings. Publishing them needs a package that includes meetings ⓘ" |
+| 15 | Saving | Typing in the name |
+| 20 | Meeting times, empty | Nothing set |
+| 21 | Filled and saved (390, 820, 1440, dark) | Sample one day |
+| 22, 23 | Saving, failed with Try again | Change Meeting length |
+| 24 | Last meeting ends before the first starts | "8:00 AM" |
+| 25 | Missing after Next | Next with nothing set |
+| 26, 27, 28 | Break drawer, keyboard up in it, "Fill this in" on Starts | + Add a break |
+| 30 | Every week (390, 1440, dark) | Senior check-ins |
+| 31 | Weekly on a package without weekly hours | "Counseling Basics" made-up package |
+| 32–37 | Place empty, filled (390, 820, 1440, dark), video only, saving, failed, errors after Next (and dark) | |
+| 38, 39 | Keyboard up on the room, and on a bad link with its error | |
+| 40 | Room filled from the last event ("From Fall advising…") | |
+| 42–44 | More options (weekly), keyboard on the contact email, a failed save | |
+| 50–55 | Publish not ready, ready (390, 820, 1440, dark), keyboard on contact, package has no meetings (and dark), package has no weekly hours, publishing | |
+| 56–58 | Published (390, 820, 1440, dark), copied, weekly | |
+| 59 | Unpublished with people booked: the Publish step with "Your meetings · 4 booked" | |
+| 60–65 | Published step pages: place changed (390, 820, 1440, dark), saved, times leave 2 booked out, keyboard on the link, schedule locked, More options for one day | |
+| 70–74 | Event page published (390, 820, 1440, dark), event day (390, 1440, dark), draft opens the Publish step, just published, weekly draft | Copy of the real event page |
+
+## 5. Words
+
+Brand voice: no exclamation points, Oxford comma, no periods on labels, hints, or one-line notes. "People" for who
+books, "person" for one, "you" for the organizer, "check" (never "tick"), "package" (never "plan"), one label per
+field, the same on the draft and the published page. Meetings get the conference word set (`words("conference")`:
+check, package, Canceling) in place of the main set they use today.
+
+| Where | Words |
+|---|---|
+| Details | "Event details"; "Change the kind of event"; "Event name" · "People see it on your booking page"; "Event time zone"; "Only your account's Hosts and this event's Co-hosts see who booked ⓘ" |
+| Meeting times | "Your hours become the times people book · Central Time"; "When can people meet with you?"; One day · "A single day of meetings"; Every week · "The same times each week"; "Day", "First meeting starts", "Last meeting ends by", "Meeting length", "Time between meetings", "Breaks", "+ Add a break"; "6 times · 8:30 AM – 11:50 AM" · "Wednesday, Jan 20 · the times people can book" |
+| Add a break | "Add a break" · "No one books during a break"; "Name (optional)" · "Like Lunch. People see it as a gap in the times"; "Starts"; "How long (minutes)"; Cancel, "Add break" |
+| Weekly note | "Your Counseling Basics package doesn't include weekly hours. You can set them up now. To publish them, write to us at [address] about an upgrade." (today's sentence, "plan" → "package") |
+| Where you'll meet | "In person, on video, by phone, or any mix"; "How will you meet?" · "Check all that work. With more than one, each person picks"; "People come to your office or room"; "People join your Zoom, Meet, or Teams"; "You call the number each person gives"; "Place name (optional)", "Place address", "Room and directions" · "In each person's confirmation and reminder"; "People wait outside your room ⓘ"; "Meeting link" · "Only people who book get it, never your public page"; "My meeting has a waiting room, so the next person waits until I let them in" · "Without one, someone could join while you're still meeting with someone else. It runs the whole time (8:30 AM – 12:00 PM)"; "People give the number to call when they book ⓘ" |
+| More options | "All optional, now or later"; "Days off"; "How far ahead people book" · "At least", "Up to" · "People see these limits when they pick a time"; "Contact email (optional)" · "Shown only when every time is booked, so people can ask about another" |
+| Errors | "Fill this in"; "Pick a time after 8:30 AM."; "Paste the whole link. It starts with https://"; "Set up your meeting with a waiting room, then check this"; "Check the email address. It needs an @" |
+| Pinned bar | "Saves as you go", "Saving…", "✓ Saved", "◆ Not saved" + Try again, "◆ How far ahead not saved" + Try again, "◆ Not saved yet · Add the event name", "Next: Meeting times →" |
+| Publish | "◆ Add where you'll meet · Everything else can wait"; "Your booking page"; "Preview the booking page"; "When you publish, your booking page goes online. Nobody is emailed, and you can unpublish later ⓘ" (ⓘ: "One upcoming meeting per person, and people see only open times", "Each person gets a confirmation…"); "Publish and open booking"; "Can't publish yet · Your draft is saved" |
+| Package blocks | "Your Free package doesn't include meetings. Upgrade to Schedule Command."; "Your Counseling Basics package doesn't include weekly hours. Upgrade to Schedule Command for them." (both need Q1) |
+| Published | "✓ Published. People can book now" · "Nobody was emailed. Share your link when you're ready"; "Copy booking link" → "✓ Copied"; "QR code"; "Your meetings"; rows "Meeting times", "Where you'll meet", "More options", "Event settings" |
+| Published step pages | "← College counseling"; "◆ Not saved yet · People who booked see no change until you save", "Cancel", "Save changes"; "✓ All changes saved"; today's left-out panel ("2 booked meetings don't fit these times", "Email each a link to pick a new time", "I'll contact each one myself (their times stay as booked)", "Save and email 2 people") |
+
+**Phone text budget (L37).** Explaining lines at 390, counted from shots 01 to 06 and the mock-ups, before → after (about): Details 8 → 2; Meeting times 9 → 2; Where you'll
+meet (in person and video) about 30 → 8; More options 4 → 3; Publish 7 → 2.
+
+## 6. Copying
+
+Meetings aren't copied with Copy event today. "Make a weekly copy" (the locked schedule's link) is today's behavior,
+kept as is.
+
+## 7. Rules people meet, and where they see them (L42)
+
+Unchanged from today, on the booking page: one upcoming meeting per email, up to three others, how far ahead (weekly),
+the contact email when full, and the times left after breaks and days off.
+
+## 8. Build notes
+
+- Switch the three gates: `layout.tsx` `conference={hasConferences(...)}`; event page `sp1`, the draft/just-published
+  early return, and the published buttons use `hasConferences` (the mock's copy changes exactly these three plus the
+  card's stacking, D4).
+- `conferences/page.tsx:70`: drop `!meeting &&` so published or booked meetings go to the step pages; `times/`,
+  `place/`, `options/` stop redirecting meetings there; `options/` keeps sending a one-day draft to Publish but shows
+  the contact email once published (65).
+- `edit/page.tsx` and `new/page.tsx`: meetings use `ConferenceDetailsForm` with the meeting word set and no child's
+  name field; Description stays in Event settings (as CB3).
+- Words come from `bookingWords("meeting")` and a `kind` prop; no string in the shared parts says "families" unguarded.
+- `placeMissing` for meetings: "Choose where you'll meet" → "Add where you'll meet", "Tick that…" → "Check that…".
+- The `MeetingTimesForm`, `MeetingPlaceForm`, `DaysOffForm`, `MeetingContactForm`, and the tabbed page are deleted once
+  nothing uses them (the "Somepeople" bug goes with them).
+- Breadcrumb: "← {event name}" on published step pages, as conferences.
+
+## 9. Lessons applied
+
+| # | Lesson | Where it's covered |
+|---|---|---|
+| 1 | Know today before drawing (L8, L47) | Section 1, rows kept exactly |
+| 2 | Interface only | Section 2; new behavior in section 10 |
+| 3 | Changes after people booked (L43) | Today's "People who booked see no change until you save" and left-out panel (60–62); emails on change stay #418 |
+| 4 | Rules shown where people choose (L42) | Section 7 |
+| 5 | Phone basics (L12, L21, L37, L40) | No tabs (09 vs 60); keyboard shots 13, 27, 38, 39, 43, 52, 63; text budget in section 5; D3 |
+| 6 | Same layout as siblings (L15, L18) | Section 3: the conference parts, with differences D1 to D8 |
+| 7 | Privacy says who sees it (L16) | D2 |
+| 8 | Built matches approved (L44) | Every state in section 4 |
+| 9 | No Docker or local Supabase | Fake database and throwaway pages only |
+
+## 10. Out of scope, to file as issues
+
+Already filed, and they apply to Meetings because the code is shared (not refiled): #418 email people when the room,
+link, or passcode changes; #419 warn before removing a way to meet someone booked; #421 "From your last event" when the
+last room was a colleague's; #422 auto-fix links and passcodes; #441 and #442 (booking page and "8 / 7 times booked");
+#447 "Change the kind of event" under 44 px.
+
+New, to file:
+- **Pinned bar squeezes its status when the left-out button is long** (62: "◆ 2 / don't fit / Choose / above" beside
+  "Save and email 2 people"). The built conference bar does the same (`2026-12-09-conference-setup-built/62`). Why out
+  of scope: a shared bar layout change that also changes conferences; better decided once for both.
+- **Conferences' Details privacy line is out of date** ("Only you and co-hosts see family details"), since account
+  Hosts see bookings too (CK1). Why: conference words, not Meetings.
+- **A meetings pass.** `org_publish_reason` offers a "pass" for some kinds; there is none for meetings. Why: pricing.
+
+## 11. Owner questions
+
+1. **"Plan" in the package blocks.** Every `org_publish_reason` message except one-at-a-time still says "plan" ("Your
+   Free plan doesn't include meetings", "…doesn't include weekly hours"), and the weekly note on Meeting times says it
+   too. They're shared by every kind. **Recommendation: change all of them to "package" for every kind,** as CS3 did for
+   one-at-a-time, with a security-test case for each message. Wording only. If not, Meetings keep "plan" in 31, 53, and
+   54.
+2. **Apply D4 (buttons under the summary) to conferences in the same change?** It's shared code, and the conference card
+   is squeezed at desktop today. **Recommendation: yes,** it's layout only.
+
+## 12. Self-check (docs/design-lessons.md)
+
+Pass on every screen, light, dark, and 1440: L1 (numbers from one sample: 6 times, 4 booked, 2 open, 67%), L2 (empty,
+saving, failed, errors, booked, blocked), L3, L5 (D1), L6 and L27 (dark shots), L7, L9, L10, L12 (no sideways scroll
+measured on every shot; status in words), L13 (one filled button), L14, L15 to L18, L21 (keyboard shots), L29, L30, L33,
+L37, L38, L40, L41, L42, L44. Found and fixed in the mock-ups: D3 (cut-off select) and D4 (squeezed card). Not fixed,
+filed: the left-out bar squeeze (section 10). Planned at build: L35 focus ring, L40 on real phones. L11 and L43 as
+today (no new emails). `npx eslint` on the mock-up folder: no errors.
