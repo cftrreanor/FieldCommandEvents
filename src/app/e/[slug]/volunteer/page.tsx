@@ -90,7 +90,7 @@ export default async function VolunteerSignupPage({
   if (!event) missing();
 
   const supabase = await createClient();
-  const [{ data: stations }, { data: shifts }, { data: items }, { data: board }] = await Promise.all([
+  const [{ data: stations }, { data: shifts }, { data: items }] = await Promise.all([
     supabase
       .from("stations")
       // Every column: showing arrives with the 20270105000000 update.
@@ -106,14 +106,8 @@ export default async function VolunteerSignupPage({
       .gt("ends_at", new Date().toISOString())
       .order("starts_at"),
     supabase.from("station_items").select("id, station_id, name, needed, claimed_count, host_note").eq("event_id", event.id).order("sort_order").order("created_at"),
-    // Who's bringing what: first names and notes only.
-    supabase.rpc("public_item_board", { p_event_id: event.id }),
+    // Who's bringing what stays with the event's team (owner II2): the public sees only how many are still needed.
   ]);
-  // Volunteers under 18 come back without a name (20270126000000_item_board_hides_minors.sql).
-  const coming = ((board ?? []) as { item_id: string; first_name: string | null; note: string | null }[]).map((c) => ({
-    ...c,
-    first_name: c.first_name ?? "someone",
-  }));
   // Only jobs volunteers can sign up for. (Every job shows now; this keeps out any left hidden from before.)
   const showing = (stations ?? []).filter((st) => (st as { showing?: boolean }).showing !== false);
 
@@ -160,7 +154,6 @@ export default async function VolunteerSignupPage({
           left: i.needed - i.claimed_count,
           needed: i.needed,
           note: (i as { host_note?: string | null }).host_note ?? null,
-          coming: coming.filter((c) => c.item_id === i.id).map((c) => (c.note ? `${c.first_name} (${c.note})` : c.first_name)),
         })),
     }))
     .filter((st) => st.shifts.length > 0 || st.items.length > 0);
