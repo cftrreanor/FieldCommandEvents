@@ -13,7 +13,9 @@ const Heading = () => <h1 className="text-3xl font-medium tracking-tight sm:text
 
 export function TeamLoading() {
   return (
-    <div className="space-y-8">
+    // data-sp1: My team follows the spacing standard (2026-12-09, SP1): 16 px under the header bar on phones; the
+    // heading 8 (12 from sm) from what it introduces, and placeholder rows shaped like the real ones.
+    <div className="space-y-2 sm:space-y-3" data-sp1>
       <Heading />
       <section aria-busy="true" className="space-y-3">
         <div role="status" className="me-wait text-sm">
@@ -28,7 +30,7 @@ export function TeamLoading() {
         <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-card">
           <ul className="divide-y divide-border">
             {[0, 1, 2].map((i) => (
-              <li key={i} aria-hidden className="flex min-h-16 items-center gap-3 px-4 py-3">
+              <li key={i} aria-hidden className="flex min-h-11 items-center gap-3 px-4 py-2">
                 <span className="size-10 shrink-0 rounded-full bg-border" />
                 <span className="min-w-0 flex-1 space-y-2">
                   <span className="block h-3.5 w-2/5 rounded bg-border" />
@@ -47,12 +49,13 @@ export function TeamLoading() {
 function DidntLoad({ onRetry }: { onRetry: () => void }) {
   const online = useOnline();
   return (
-    <div className="space-y-8">
+    <div className="space-y-2 sm:space-y-3" data-sp1>
       <Heading />
-      <section role="alert" className="space-y-3 rounded-lg border border-border bg-surface p-5 shadow-card">
-        <h2 className="text-lg font-semibold">Your team didn&apos;t load</h2>
+      <section role="alert" className="space-y-3 rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6">
+        {/* 4 px from the heading to its line (its mb-1 wins over space-y, which has no weight), 12 to Try again. */}
+        <h2 className="mb-1 text-lg leading-tight font-semibold">Your team didn&apos;t load</h2>
         {/* The owner's words when online (2026-12-08); the signal only when the phone is offline. */}
-        <p className="text-sm leading-6">{online ? "We couldn't load your team. Tap Try again." : "The signal may have dropped. Nothing you saved is lost."}</p>
+        <p className="text-sm">{online ? "We couldn't load your team. Tap Try again." : "The signal may have dropped. Nothing you saved is lost."}</p>
         <TryAgain onRetry={onRetry} />
       </section>
     </div>
