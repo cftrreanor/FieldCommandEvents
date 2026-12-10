@@ -210,8 +210,8 @@ export function RescheduleButton({
             <NoteField who={who} />
           </Body>
           <Foot>
-            {/* The window's one filled button, filled even before a time is picked (data-solid): tapping it early says what's missing. */}
-            <SubmitButton pendingText="Moving…" data-solid className="w-full sm:w-auto">
+            {/* Muted until a time is picked, like Book (owner CK4: the one "not ready" style); tapping it early says what's missing. */}
+            <SubmitButton pendingText="Moving…" className="w-full sm:w-auto">
               Reschedule and email {them}
             </SubmitButton>
             {/* The way out names what you keep (L13). */}
