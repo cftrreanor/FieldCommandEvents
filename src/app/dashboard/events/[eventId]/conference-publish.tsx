@@ -8,7 +8,7 @@ import { brand } from "@/lib/brand";
 import { asksChildName, loadConferenceSettings } from "@/lib/conference-settings";
 import { meetingStarts, meetingSummary, modesLabel, modesOf, weeklyMeetingCount, weeklySummary, type ConferenceSettings } from "@/lib/conferences";
 import { getOrigin } from "@/lib/data";
-import { conferenceBookedCount } from "@/lib/conference-access";
+import { conferenceBookedCount, upcomingBookedCount } from "@/lib/conference-access";
 import { loadSetupFacts } from "@/lib/setup-facts";
 import type { createClient } from "@/lib/supabase/server";
 import { formatDate, formatTimeRange, utcToZonedTime } from "@/lib/time";
@@ -16,7 +16,8 @@ import { publishAndOpen } from "../../actions";
 import { ActionButton } from "./forms";
 import { Info } from "./volunteer-publish-parts";
 import { saveMeetingContact } from "./conferences/actions";
-import { PublishContactEmail } from "./conferences/conference-steps";
+import { GatedPublishBar, PublishContactEmail, PublishGate, type SetupKind } from "./conferences/conference-steps";
+import { setupWords } from "@/lib/kind-words";
 import { oneAtATime } from "./conferences/load";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -93,21 +94,27 @@ function MeetingsRow({ eventId, booked }: { eventId: string; booked: number }) {
 }
 
 /**
- * A conference draft's Publish step (spec 2026-12-08, screens 50–54): the first thing missing, the one-at-a-time
- * limit, or the booking page with its optional contact email and what publishing does. The one filled button is in
- * the pinned bar, and publishing does what today's Publish event button does (publishAndOpen).
+ * A conference or meetings draft's Publish step (specs 2026-12-08 and 2026-12-10, screens 50–59): the first thing
+ * missing, the one-at-a-time limit, or the booking page with its optional contact email and what publishing does. The
+ * one filled button is in the pinned bar, and publishing does what today's Publish event button does (publishAndOpen).
+ * A draft with bookings was published before (only a published event takes bookings): it says it's unpublished.
  */
 export async function ConferencePublishStep({ supabase, event }: { supabase: Supabase; event: ConferenceEvent }) {
-  const [facts, { saved }, child, limit, booked] = await Promise.all([
+  const [facts, { saved }, child, limit, everBooked, booked] = await Promise.all([
     loadSetupFacts(event.id),
     loadConferenceSettings(supabase, event.id),
     asksChildName(supabase, event.id),
     oneAtATime(supabase, event.id, event.organization_id, event.event_type),
     conferenceBookedCount(supabase, event.id),
+    upcomingBookedCount(supabase, event.id),
   ]);
   const base = `/dashboard/events/${event.id}`;
   const timesMissing = facts?.conferenceTimesMissing ?? null;
   const placeMissing = facts?.conferencePlaceMissing ?? null;
+  const kind: SetupKind = event.event_type === "meeting" ? "meeting" : "conference";
+  // Any booking at all means it was published once; the note and the bar count only the meetings still to come.
+  const unpublished = everBooked > 0;
+  const label = unpublished ? "Publish again" : "Publish and open booking";
   const first = timesMissing
     ? { label: timesMissing.replace(/\.$/, ""), href: `${base}/conferences/times` }
     : placeMissing
@@ -123,12 +130,13 @@ export async function ConferencePublishStep({ supabase, event }: { supabase: Sup
       limit={limit}
       child={child}
       booked={booked}
+      unpublished={unpublished}
       publishButton={
         <ActionButton action={publishAndOpen.bind(null, event.id)} pendingText="Publishing…" className="shrink-0">
-          Publish and open booking
+          {label}
         </ActionButton>
       }
-      contact={<PublishContactEmail action={saveMeetingContact.bind(null, event.id)} initial={saved?.contact_email ?? null} />}
+      contact={<PublishContactEmail action={saveMeetingContact.bind(null, event.id)} initial={saved?.contact_email ?? null} kind={kind} />}
     />
   );
 }
@@ -143,6 +151,7 @@ export function ConferencePublishView({
   limit,
   child,
   booked = 0,
+  unpublished = false,
   publishButton,
   contact,
 }: {
@@ -155,16 +164,20 @@ export function ConferencePublishView({
   child: boolean;
   /** Families still booked on an unpublished conference: their meetings stay one tap away (as the old page had). */
   booked?: number;
+  /** Was published, then unpublished in Event settings (spec 2026-12-10, M2 panel 2): said in Event settings' words. */
+  unpublished?: boolean;
   publishButton: ReactNode;
   contact: ReactNode;
 }) {
+  const meeting = event.event_type === "meeting";
+  const w = setupWords(event.event_type);
   const line = summary(event, saved);
   const modes = modesLabel(modesOf(saved));
   const weekly = saved?.schedule === "weekly";
 
   const bar = first ? (
     <SetupBar
-      status={{ kind: "held", head: "Not ready yet", sub: "Families can't see it yet", warn: true }}
+      status={{ kind: "held", head: "Not ready yet", sub: `${w.Bookers} can't see it yet`, warn: true }}
       action={
         <Link href={first.href} className={`${FILLED} shrink-0`}>
           {first.label}
@@ -173,19 +186,30 @@ export function ConferencePublishView({
     />
   ) : planBlock ? (
     <SetupBar status={{ kind: "held", head: "Can't publish yet", sub: "Your draft is saved" }} />
+  ) : unpublished ? (
+    <GatedPublishBar status={{ kind: "held", head: "Unpublished", sub: booked ? `${booked} booked` : "Your draft is saved" }} action={publishButton} />
   ) : (
-    <SetupBar
-      status={{ kind: "ready", line: "Ready to publish" }}
-      action={publishButton}
-    />
+    <GatedPublishBar status={{ kind: "ready", line: "Ready to publish" }} action={publishButton} />
   );
 
   return (
     // data-sp1: the spacing standard (2026-12-09, SP1): 16 px under the header bar on phones, 12 under the step bar.
+    <PublishGate>
     <div className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-5xl flex-col" data-sp1>
       <h1 className="text-3xl font-medium tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{event.name}</h1>
       <p className="mt-1 text-sm text-muted">{sub(event, placeMissing, Boolean(saved?.times_saved_at)) || "Add your day and hours in Meeting times"}</p>
       <div className="mt-2 mb-4 flex-1 sm:mt-3">
+        {unpublished && !first && !planBlock && (
+          <div className={`${CALM} mb-3 sm:mb-4`} role="status">
+            <p className="font-semibold">Unpublished</p>
+            <p>
+              Your booking page is hidden and new bookings are stopped.
+              {booked
+                ? ` The ${booked === 1 ? `${w.booker} who booked keeps their time` : `${booked} ${w.bookers} who booked keep their times`}, and nobody was emailed. They get no reminder while it's unpublished`
+                : " Nobody was emailed"}
+            </p>
+          </div>
+        )}
         {first ? (
           <div className={`${CARD} space-y-3 sm:space-y-4`}>
             <div className={AMBER} role="status">
@@ -203,9 +227,9 @@ export function ConferencePublishView({
           <div className={`${CARD} space-y-3 sm:space-y-4`}>
             {limit ? (
               <>
-                <h2 className="text-lg leading-tight font-semibold">One conference at a time</h2>
+                <h2 className="text-lg leading-tight font-semibold">{w.OneAtATime}</h2>
                 <Info
-                  name="About one conference at a time"
+                  name={`About ${w.oneAtATime}`}
                   className={CALM}
                   line={
                     <>
@@ -270,15 +294,23 @@ export function ConferencePublishView({
             <Info
               name="About publishing"
               line={
-                <>
-                  <span className="font-semibold">When you publish,</span> your booking page goes online. Nobody is emailed, and you can unpublish later
-                </>
+                unpublished ? (
+                  <>
+                    <span className="font-semibold">When you publish again,</span> your booking page goes back online. Nobody is emailed
+                  </>
+                ) : (
+                  <>
+                    <span className="font-semibold">When you publish,</span> your booking page goes online. Nobody is emailed, and you can unpublish later
+                  </>
+                )
               }
             >
               <ul className="list-disc pl-5">
                 <li>Anyone with the link can book. It isn&apos;t listed anywhere</li>
-                <li>{child ? "One meeting per child, and families see only open times" : "Families see only open times"}</li>
-                <li>Each family gets a confirmation with the room or video link, and a reminder the day before</li>
+                <li>
+                  {meeting ? "One upcoming meeting per person, and people see only open times" : child ? "One meeting per child, and families see only open times" : "Families see only open times"}
+                </li>
+                <li>Each {w.booker} gets a confirmation with the room or video link, and a reminder the day before</li>
                 <li>You can keep editing everything. Unpublish is in Event settings</li>
               </ul>
             </Info>
@@ -292,6 +324,7 @@ export function ConferencePublishView({
       </div>
       {bar}
     </div>
+    </PublishGate>
   );
 }
 
@@ -349,7 +382,7 @@ export function ConferencePublishedView({
           <span aria-hidden className="text-success">
             ✓{" "}
           </span>
-          Published. Families can book now
+          Published. {setupWords(event.event_type).Bookers} can book now
         </p>
         <p className="text-muted">Nobody was emailed. Share your link when you&apos;re ready</p>
       </div>

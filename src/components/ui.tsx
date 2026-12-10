@@ -123,8 +123,27 @@ export function Badge({
   );
 }
 
-export function FormMessage({ error, success, link }: { error?: string | null; success?: string | null; link?: { href: string; label: string } }) {
+export function FormMessage({
+  error,
+  success,
+  link,
+  renderLink,
+}: {
+  error?: string | null;
+  success?: string | null;
+  link?: { href: string; label: string };
+  /** The form draws its own way to fix the error (a full-size button), in place of the link after the words. */
+  renderLink?: (link: { href: string; label: string }) => ReactNode;
+}) {
   if (error) {
+    if (link && renderLink) {
+      return (
+        <div role="alert" tabIndex={-1} data-form-message className="space-y-2 rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
+          <p>{error}</p>
+          {renderLink(link)}
+        </div>
+      );
+    }
     return (
       <p role="alert" tabIndex={-1} data-form-message className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
         {error}

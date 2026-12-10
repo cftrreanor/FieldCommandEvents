@@ -11,10 +11,23 @@ import { NextLabel } from "@/components/next-label";
 
 export type AutoStatus = { kind: "idle" | "waiting" | "saving" | "saved" } | { kind: "incomplete"; what: string } | { kind: "failed"; error: string; retry: boolean };
 
-/** Saves the form a moment after each change, once every required box is filled in. */
-export function useAutosaveForm(on: boolean, what = "A change") {
+/**
+ * Saves the form a moment after each change, once every required box is filled in. `onResult` hears how each save
+ * ended (saved, failed, or not sent because a box isn't filled in), from the save itself: something waiting on it,
+ * such as Publish waiting for the contact email (spec 2026-12-10-meetings-setup.md, section 8).
+ */
+export function useAutosaveForm(on: boolean, what = "A change", onResult?: (status: AutoStatus) => void) {
   const key = useId();
-  const [status, setStatus] = useState<AutoStatus>({ kind: "idle" });
+  const [statusNow, setStatusNow] = useState<AutoStatus>({ kind: "idle" });
+  const resultRef = useRef(onResult);
+  useEffect(() => {
+    resultRef.current = onResult;
+  });
+  const status = statusNow;
+  const setStatus = (s: AutoStatus) => {
+    setStatusNow(s);
+    if (s.kind === "saved" || s.kind === "failed" || s.kind === "incomplete") resultRef.current?.(s);
+  };
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const form = useRef<HTMLFormElement | null>(null);
   useLeaveGuard(what);

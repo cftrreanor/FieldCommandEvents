@@ -462,6 +462,8 @@ around it. Every total is counted in the database, never by fetching rows and co
 quietly stops at 1,000 rows. Past or folded sections load their numbers only when they're opened.
 - **Seen in:** My events built check, 2026-12-06 (totals wrong past 1,000 rows, Engineer, severity 3; Today's
   numbers with no time, 2 of 5; a live "shifts short" link while offline, 2 of 5).
+- **Also seen in:** Meetings setup built check, 2026-12-10 ("4 people who booked" counted past meetings on some pages
+  and only upcoming ones on others; Engineer, severity 2). One count, one helper, every page that says it.
 
 ## L35. Focus you can see, and a problem list people land on
 Keyboard focus is a solid 2px brand ring with an offset (at least 3:1 against what's around it), on every input,
@@ -587,6 +589,9 @@ left out, a published view never built).
 - **Why:** the owner approves pictures; a built page that differs undoes a decision without asking.
 - **Seen in:** More options built check, 2026-12-08 (import made Email required; the published Items to bring view,
   the "Add shifts" button, and the pick-file words weren't built; Consultant and Content, severity 2–3).
+- **Also seen in:** Meetings setup built check, 2026-12-10 (a room copied from the last event showed "✓ Saved" where
+  the approved mock-up said "Not saved yet · Check the room": autosave's status won over the note; consultant, severity
+  3). A status word is part of the approved picture: "Saved" must mean saved.
 - **Check:** open every `mock-vs-built` pair and list each difference; each is fixed or logged as a builder choice.
 
 ## L45. Don't skip a screen because one choice on it is full
@@ -624,6 +629,18 @@ issues, database updates (a migration can change who sees what), code comments t
 - **Check:** for each finding, open the approved mock-up of that screen, search issues (open and closed) and PRs, grep
   migrations for the table or function, and quote what you found. When a choice turns up only outside the log, write it
   into the log.
+
+## L48. A piece that copies a built design is reviewed for what's new
+When a piece reuses a design the owner already approved and merged (Meetings copying conference setup), the panel
+still reviews every screen cold and flags the shared parts too. Sort before reporting: fix what's new to this piece and
+any words that say something untrue; send shared findings to one issue for the owner to schedule. Say up front, in
+the scope, that shared parts aren't being redesigned, so the owner isn't surprised by a long list.
+- **Why:** owner, 2026-12-10: "How did this deviate? … I thought we were just doing an interface update?" About 17 of
+  21 mock-up fixes and two of four owner questions were about parts shared with the built conferences (M2).
+- **Seen in:** 2026-12-10 Meetings setup mock-up panel (40 findings; shared ones filed as issue 448).
+- **Check:** for each finding, ask "would this also change a page already merged?" If yes and it isn't untrue words or
+  a bug, it goes to the shared issue, not into this piece.
+
 
 ## Self-check before a review
 

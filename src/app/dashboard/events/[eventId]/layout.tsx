@@ -9,6 +9,7 @@ import { STEP_PATHS } from "@/lib/setup-steps";
 import { loadCopySteps, loadNewDatePlaces } from "@/lib/duplicate-event";
 import { NewDatePlaces, NewDateScroll } from "@/components/new-date-note";
 import { Suspense } from "react";
+import { hasConferences } from "@/lib/event-types";
 
 /**
  * Every page of an event. On the day itself, the team's jobs of the day are a
@@ -30,7 +31,8 @@ export default async function EventLayout({ children, params }: LayoutProps<"/da
   return (
     <>
       {day && <DayBar day={day} />}
-      {steps && kind && <SetupSteps eventId={eventId} kind={kind} facts={steps} conference={facts?.eventType === "conference"} />}
+      {/* Conferences and meetings: the volunteer step bar, with the step's own status beside its name (specs 2026-12-08, 2026-12-10). */}
+      {steps && kind && <SetupSteps eventId={eventId} kind={kind} facts={steps} conference={hasConferences(facts?.eventType)} />}
       {/* A meetings draft's Meeting setup page only redirects to a step: no setup bar there either, or it flashes on the way. */}
       {/* Festivals: the step bar while setting up, the event page's next step once live; no setup strip (owner, 2026-11-11). */}
       {facts && facts.eventType !== "group_event" && <SetupStrip eventId={eventId} initial={setupChecklist(facts)} skip={kind ? (kind === "meeting" ? [...STEP_PATHS.meeting, "/conferences"] : STEP_PATHS[kind]) : undefined} />}

@@ -1,16 +1,17 @@
 "use client";
 
-// Parent-teacher conference setup, phone first (spec docs/design-specs/2026-12-08-conference-setup.md; owner decisions
-// CS1–CS4, docs/design-decisions/2026-12-09-conference-setup.md). Interface only: every form here sends today's
-// actions the same fields as conference-forms.tsx does (saveMeetingTimes with `part`, saveMeetingPlace with `partial`
-// on a draft, saveDaysOff, saveMeetingContact, updateEvent and createEvent), so the saves, rules, emails, and the
-// choices when booked times no longer fit are today's. Meetings keep conference-forms.tsx (E4).
+// Parent-teacher conference and meetings setup, phone first (specs docs/design-specs/2026-12-08-conference-setup.md
+// and 2026-12-10-meetings-setup.md; owner decisions CS1–CS4 and M1–M3). Interface only: every form here sends the
+// actions the same fields the old tabbed setup did (saveMeetingTimes with `part`, saveMeetingPlace with `partial` on a
+// draft, saveDaysOff, saveMeetingContact, updateEvent and createEvent), so the saves, rules, emails, and the choices
+// when booked times no longer fit are unchanged. Words that differ by kind come from setupWords (`kind`): "people"
+// book meetings, "families" book conferences.
 //
 // Laid out with the volunteer steps' shared parts (docs/event-setup-pattern.md): the pinned SetupBar, the SetupDrawer,
 // Segments, Info (ⓘ), DateField, TimeField, and NumberInput.
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, useTransition, type ComponentProps, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, useTransition, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { ActionForm } from "@/components/action-form";
 import { useAutosaveForm, type AutoStatus } from "@/components/autosave";
 import { DateField } from "@/components/date-field";
@@ -48,7 +49,8 @@ import {
   type Mode,
   type Schedule,
 } from "@/lib/conferences";
-import { words } from "@/lib/kind-words";
+import { bookerCount, setupWords, words, type SetupWords } from "@/lib/kind-words";
+import { listAnd } from "@/lib/duplicate-words";
 import { linkFrom, passcodeFrom } from "@/lib/meeting-link";
 import { displayTime, formatDuration } from "@/lib/schedule";
 import { formatDate, US_TIMEZONES } from "@/lib/time";
@@ -56,6 +58,8 @@ import { Info } from "../volunteer-publish-parts";
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 type Next = { href: string; label: string };
+/** Which kind's words: conferences (families) or meetings (people). */
+export type SetupKind = "conference" | "meeting";
 
 const W = words("conference");
 const CARD = "space-y-4 rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6";
@@ -126,6 +130,8 @@ function DraftBar({
   fix,
   onNextTry,
   failedWhat,
+  partial = false,
+  todoOverSaved = false,
 }: {
   status: AutoStatus;
   retry: () => void;
@@ -138,14 +144,22 @@ function DraftBar({
   onNextTry?: () => boolean;
   /** A page with more than one save: the part that failed ("Days off"). */
   failedWhat?: string;
+  /** The step saves what passed and leaves the marked boxes (saveMeetingPlace's partial save, spec 2026-12-10 37). */
+  partial?: boolean;
+  /** The todo still stands once the rest saved (the room copied from last time, not yet checked): never "✓ Saved". */
+  todoOverSaved?: boolean;
 }) {
+  const busy = status.kind === "saving" || status.kind === "waiting";
+  // Saved, and nothing left that the step still asks for.
+  const savedNow = status.kind === "saved" && !(todoOverSaved && todo);
   const line = failedWhat ? `${failedWhat} not saved` : "Not saved";
   const go = useRef<HTMLAnchorElement>(null);
   // The step bar's header says what this bar warns about, in the same words.
   const failedLine = status.kind === "failed" ? line : null;
   const warnLine =
     failedLine ??
-    (fix || status.kind === "incomplete" ? "Not saved" : status.kind === "saving" || status.kind === "waiting" || status.kind === "saved" ? null : (todo ?? null));
+    // A partial save says "Partly saved" only once it's back; while it's on its way, the bar says Saving… (no claim yet).
+    (fix && !(partial && busy) ? (partial ? "Partly saved" : "Not saved") : status.kind === "incomplete" ? "Not saved" : busy || savedNow ? null : (todo ?? null));
   useEffect(() => {
     setStepStatus(warnLine);
   }, [warnLine]);
@@ -166,13 +180,13 @@ function DraftBar({
     const s: BarStatus =
       status.kind === "failed"
         ? { kind: "unadded", line, next: status.error.replace(/\.$/, "") }
-        : fix
-          ? { kind: "unadded", line: "Not saved", next: fix }
-          : status.kind === "saving" || status.kind === "waiting"
+        : fix && !(partial && busy)
+          ? { kind: "unadded", line: partial ? "Everything else is saved" : "Not saved", next: fix }
+          : busy
             ? { kind: "saving" }
             : status.kind === "incomplete"
               ? { kind: "unadded", line: "Not saved", next: `Fill in ${status.what}` }
-              : status.kind === "saved"
+              : savedNow
                 ? { kind: "saved" }
                 : todo
                   ? { kind: "todo", line: todo }
@@ -208,6 +222,9 @@ function LiveBar({
   problem,
   disabled,
   onCancel,
+  unsavedNext = "People who booked see no change until you save",
+  savedLine = "All changes saved",
+  savedAction,
 }: {
   editing: boolean;
   justSaved: boolean;
@@ -217,6 +234,11 @@ function LiveBar({
   disabled?: boolean;
   /** Today's Cancel (SaveCancel): puts the form back as it was saved. */
   onCancel?: () => void;
+  /** What saving this step's change does to people who booked (spec 2026-12-10, M2 panel 3), in place of today's line. */
+  unsavedNext?: string;
+  savedLine?: string;
+  /** After a saved change people weren't told about: the way to them ("See the 4 people", M3). */
+  savedAction?: ReactNode;
 }) {
   const save = (
     <SubmitButton disabled={disabled} pendingText="Saving…" className="shrink-0">
@@ -234,9 +256,9 @@ function LiveBar({
     ) : (
       save
     );
-  if (problem) return <SetupBar status={{ kind: "unadded", line: problem, next: "Choose above" }} action={button} />;
-  if (editing || !saved) return <SetupBar status={{ kind: "unadded", line: "Not saved yet", next: "People who booked see no change until you save" }} action={button} />;
-  if (justSaved) return <SetupBar status={{ kind: "saved", line: "All changes saved" }} />;
+  if (problem) return <SetupBar status={{ kind: "unadded", line: problem, next: "Not saved yet" }} action={button} />;
+  if (editing || !saved) return <SetupBar status={{ kind: "unadded", line: "Not saved yet", next: unsavedNext }} action={button} />;
+  if (justSaved) return <SetupBar status={{ kind: "saved", line: savedLine }} action={savedAction} />;
   return null;
 }
 
@@ -255,27 +277,32 @@ function ScheduleRows({
   locked,
   onPick,
   lockNote,
+  w,
 }: {
   value: Schedule;
   locked: (v: Schedule) => boolean;
   onPick: (v: Schedule) => void;
   lockNote: ReactNode;
+  w: SetupWords;
 }) {
   const items: { value: Schedule; label: ReactNode; sub: string }[] = [
-    { value: "one_day", label: "One day", sub: "Like fall or spring conferences" },
+    { value: "one_day", label: "One day", sub: w.oneDaySub },
     {
       value: "weekly",
-      label: (
+      // No "Paid package" badge for meetings: every package with meetings has weekly hours (D5).
+      label: w.weeklyBadge ? (
         <>
           Every week <span className={BADGE}>Paid package</span>
         </>
+      ) : (
+        "Every week"
       ),
       sub: "The same times each week",
     },
   ];
   return (
     <fieldset>
-      <legend className="text-sm font-semibold">When can families meet with you?</legend>
+      <legend className="text-sm font-semibold">When can {w.bookers} meet with you?</legend>
       <div className="mt-2 space-y-2">
         {items.map((o) => {
           const off = locked(o.value);
@@ -328,9 +355,10 @@ const COLUMN = "flex flex-1 flex-col";
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
- * Conference details: the event name, time zone, and whether families give their child's name, as today's Details
- * sends them (the day and hours carried as they are, set on Meeting times). A draft saves as you go (updateEvent);
- * a new conference saves with Next (createEvent), as today's "Save and continue" did.
+ * Conference details (or a meetings event's Event details): the event name, time zone, and for a conference whether
+ * families give their child's name, as today's Details sends them (the day and hours carried as they are, set on
+ * Meeting times). Meetings never ask a child's name (D2), so the form doesn't send that field. A draft saves as you go
+ * (updateEvent); a new one saves with Next (createEvent), as today's "Save and continue" did.
  */
 export function ConferenceDetailsForm({
   action,
@@ -351,6 +379,8 @@ export function ConferenceDetailsForm({
   /** "Your Free package publishes one conference at a time. …", when that's what stops it publishing. */
   oneAtATime?: { line: string; other: string } | null;
 }) {
+  const meeting = eventType === "meeting";
+  const w = setupWords(eventType);
   const auto = useAutosaveForm(autosave, "A change to the details");
   const [name, setName] = useState(initial.name);
   const [placeholderDay] = useState(() => new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10));
@@ -376,10 +406,10 @@ export function ConferenceDetailsForm({
       <input type="hidden" name="endsOn" value={initial.endsOn ?? placeholderDay} />
       <input type="hidden" name="startTime" value={initial.startTime ?? "15:00"} />
       <input type="hidden" name="endTime" value={initial.endTime ?? "19:00"} />
-      <input type="hidden" name="askChildNameField" value="1" />
+      {!meeting && <input type="hidden" name="askChildNameField" value="1" />}
       <div className="mb-4 flex-1">
         <div className={CARD}>
-          <Box label="Event name" hint="Families see it on your booking page">
+          <Box label="Event name" hint={`${w.Bookers} see it on your booking page`}>
             <Input name="name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} enterKeyHint="next" />
           </Box>
           <Box label="Event time zone">
@@ -391,20 +421,32 @@ export function ConferenceDetailsForm({
               ))}
             </Select>
           </Box>
-          <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
-            <input type="checkbox" name="askChildName" defaultChecked={initial.askChildName} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--brand)]" />
-            <span>
-              <span className="block font-semibold">Families give their child&apos;s name</span>
-              <span className="block text-muted">One meeting per child</span>
-            </span>
-          </label>
-          <Info name="Who sees families' details" line={<>Only you and co-hosts see family details</>}>
-            <p>Families see only the open times, never who else booked.</p>
-            <p>Children&apos;s names and parents&apos; notes are deleted 30 days after the conference.</p>
-            <p>Unchecked, the booking page doesn&apos;t ask for a child&apos;s name, and each family books one meeting, by the first parent&apos;s email.</p>
-          </Info>
+          {meeting ? (
+            // What the database does for meetings (D2), and who sees bookings since the Your meetings footer (CK1).
+            <Info name="Who sees people's details" line={<>Only your account&apos;s Hosts and this event&apos;s Co-hosts see who booked</>}>
+              <p>People see only the open times, never who else booked.</p>
+              <p>Each person books one upcoming meeting, by their email, and can add up to three others.</p>
+              <p>Names, contact details, and notes are deleted 30 days after each meeting.</p>
+            </Info>
+          ) : (
+            <>
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+                <input type="checkbox" name="askChildName" defaultChecked={initial.askChildName} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--brand)]" />
+                <span>
+                  <span className="block font-semibold">Families give their child&apos;s name</span>
+                  <span className="block text-muted">One meeting per child</span>
+                </span>
+              </label>
+              {/* The same truth as meetings (built check, engineer 5): every Host on the account can see them. */}
+              <Info name="Who sees families' details" line={<>Only your account&apos;s Hosts and this event&apos;s Co-hosts see family details</>}>
+                <p>Families see only the open times, never who else booked.</p>
+                <p>Children&apos;s names and parents&apos; notes are deleted 30 days after the conference.</p>
+                <p>Unchecked, the booking page doesn&apos;t ask for a child&apos;s name, and each family books one meeting, by the first parent&apos;s email.</p>
+              </Info>
+            </>
+          )}
           {oneAtATime && (
-            <Info name="About one conference at a time" className="rounded-md bg-brand-soft p-3 text-sm leading-6" line={<>{oneAtATime.line}</>}>
+            <Info name={`About ${w.oneAtATime}`} className="rounded-md bg-brand-soft p-3 text-sm leading-6" line={<>{oneAtATime.line}</>}>
               <p>You can set this one up now and publish it once {oneAtATime.other} ends.</p>
               <p>
                 Need two at once? Write to us at <span className="font-semibold">{brand.supportEmail}</span>
@@ -444,7 +486,10 @@ type TimesProps = {
   endDate: string;
   start: string;
   end: string;
+  /** Every booking, past ones too: what locks one day or weekly (the server's rule). */
   booked: number;
+  /** Booked meetings still to come: the number the lock line says (the same count as Where you'll meet). */
+  upcoming?: number;
   weeklyIncluded: boolean;
   planName: string | null;
   zone: string;
@@ -453,12 +498,14 @@ type TimesProps = {
   /** Live: "Make a weekly copy", and the booked meetings, to name any that new times leave out. */
   copyAction?: () => Promise<void>;
   bookedTimes?: BookedTime[];
+  /** Whose words: "people" for meetings, "families" for conferences (the default). */
+  kind?: SetupKind;
 };
 
 const DAY_LETTERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /**
- * Meeting times. Its fields, rules, and saves are today's TimesForm (conference-forms.tsx), laid out phone first:
+ * Meeting times. Its fields, rules, and saves are the old tabbed TimesForm's, laid out phone first:
  * the schedule as rows, Time between meetings as Segments, breaks as rows with Edit and a drawer, and the times
  * families can book in their own card (beside the form on a laptop).
  */
@@ -469,12 +516,26 @@ export function ConferenceTimesForm(props: TimesProps) {
 }
 
 function TimesInner(props: TimesProps & { onCancel: () => void }) {
-  const { onCancel, action, initial, date, endDate, start, end, booked, weeklyIncluded, planName, zone, draft, copyAction, bookedTimes = [] } = props;
+  const { onCancel, action, initial, date, endDate, start, end, weeklyIncluded, planName, zone, draft, copyAction, bookedTimes = [], kind = "conference" } = props;
+  const w = setupWords(kind);
+  // A refused save (someone booked since the page loaded) says how many are booked now, for the lock line (L2).
+  const [booked, setBooked] = useState(props.booked);
+  const [upcoming, setUpcoming] = useState(props.upcoming ?? props.booked);
+  const [leaving, setLeaving] = useState(false);
+  const run: Action = async (prev, formData) => {
+    const r = await action(prev, formData);
+    if (typeof r.bookedNow === "number") {
+      setUpcoming(r.bookedNow);
+      setBooked((b) => Math.max(b, r.bookedNow ?? 0));
+    }
+    return r;
+  };
   const autosave = Boolean(draft);
   const auto = useAutosaveForm(autosave, "A change to your meeting times");
   const [editing, setEditingNow] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
-  useLiveEdits(!autosave && editing);
+  // Reload pressed: the changes are given up, so leaving doesn't ask, but the Save bar stays (built check, engineer).
+  useLiveEdits(!autosave && editing && !leaving);
   const anchor = useRef<HTMLSpanElement>(null);
   const formEl = () => anchor.current?.closest("form") ?? null;
   // Buttons (days, breaks) change things without a form event: count them as a change too.
@@ -537,6 +598,11 @@ function TimesInner(props: TimesProps & { onCancel: () => void }) {
     : [];
   const openLeft = !weekly && outside.length ? Math.max(0, starts.length - (bookedTimes.length - outside.length)) : null;
   const short = openLeft !== null && openLeft < outside.length;
+  // Their own times, named while it's short; "their booked times" past three (the list above names them).
+  const keptTimes =
+    outside.length > 3
+      ? "their booked times"
+      : listAnd(outside.map((b) => (weekly ? `${formatDate(b.date, { year: undefined })} at ${displayTime(b.time)}` : displayTime(b.time))));
   const [choice, setChoice] = useState<"email" | "self" | null>(null);
   const picked = choice ?? (short ? "self" : "email");
   const missing = weekly
@@ -578,7 +644,7 @@ function TimesInner(props: TimesProps & { onCancel: () => void }) {
   };
   const lockedNote = (
     <>
-      {booked === 1 ? "1 family has" : `${booked} families have`} booked, so this stays {initial.schedule === "weekly" ? "weekly" : "one day"}
+      {upcoming > 0 ? `${bookerCount(w, upcoming)} ${upcoming === 1 ? "has" : "have"} booked` : `${w.Bookers} have booked`}, so this stays {initial.schedule === "weekly" ? "weekly" : "one day"}
       {copyAction && initial.schedule !== "weekly" && (
         <span className="block">
           <WeeklyCopyButton action={copyAction} />
@@ -616,13 +682,13 @@ function TimesInner(props: TimesProps & { onCancel: () => void }) {
       ) : day && from && to ? (
         <>
           <p className="font-semibold tabular-nums">{starts.length ? meetingSummary(starts, meeting) : "No times fit yet"}</p>
-          <p className="-mt-3 text-sm text-muted">{formatDate(day, { weekday: "long", year: undefined })} · the times families can book</p>
+          <p className="-mt-3 text-sm text-muted">{formatDate(day, { weekday: "long", year: undefined })} · the times {w.bookers} can book</p>
           {starts.length > 0 ? <Chips starts={starts} /> : <p className="text-sm text-muted">Try shorter meetings, fewer breaks, or longer hours</p>}
         </>
       ) : (
         <>
           <p className="font-semibold">No times yet</p>
-          <p className="-mt-3 text-sm text-muted">Pick your day and hours to see the times families can book</p>
+          <p className="-mt-3 text-sm text-muted">Pick your day and hours to see the times {w.bookers} can book</p>
         </>
       )}
     </div>
@@ -631,9 +697,31 @@ function TimesInner(props: TimesProps & { onCancel: () => void }) {
   return (
     <>
       <ActionForm
-        action={action}
+        action={run}
         resetOnSuccess={false}
         className={COLUMN}
+        // Today's refusal when someone booked since the page loaded, with a full-size way to reload (M3 2): it says it
+        // loses the changes here, so leaving doesn't ask again.
+        renderLink={(l) => (
+          <button
+            type="button"
+            disabled={leaving}
+            className={`${OUTLINE} text-foreground`}
+            onClick={() => {
+              setLeaving(true);
+              // Once the page no longer counts the changes as unsaved, reload Meeting times. If something else on the
+              // page asks first and they stay, the button and the leave check come back.
+              requestAnimationFrame(() =>
+                setTimeout(() => {
+                  window.location.assign(l.href);
+                  setTimeout(() => setLeaving(false), 4000);
+                }, 50),
+              );
+            }}
+          >
+            {l.label}
+          </button>
+        )}
         onEdit={autosave ? auto.edited : () => setEditing(true)}
         onError={autosave ? auto.failed : undefined}
         quiet={autosave}
@@ -649,13 +737,14 @@ function TimesInner(props: TimesProps & { onCancel: () => void }) {
       >
         <span ref={anchor} hidden />
         {draft && <input type="hidden" name="part" value="basics" />}
-        {draft ? <p className="-mt-1 mb-2 text-sm text-muted sm:mb-3">Your hours become the times families book · {zone}</p> : <div className="sm:mb-1" />}
+        {draft ? <p className="-mt-1 mb-2 text-sm text-muted sm:mb-3">Your hours become the times {w.bookers} book · {zone}</p> : <div className="sm:mb-1" />}
         <div className="mb-4 flex-1 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
           <div className={CARD}>
             <ScheduleRows
               value={schedule}
               locked={(v) => booked > 0 && v !== initial.schedule}
               lockNote={lockedNote}
+              w={w}
               onPick={(v) => {
                 setSchedule(v);
                 if (v === "weekly") {
@@ -765,12 +854,12 @@ function TimesInner(props: TimesProps & { onCancel: () => void }) {
                   </>
                 ) : (
                   // Live, as today's Meeting setup: the booking window saves with the times.
-                  <BookingWindow initial={initial} />
+                  <BookingWindow initial={initial} kind={kind} />
                 )}
               </>
             ) : (
               <>
-                <Box label="Conference day">
+                <Box label={w.dayLabel}>
                   <DateField name="conferenceDay" required value={day} onChange={(e) => setDay(e.target.value)} />
                 </Box>
                 <div className="grid grid-cols-2 gap-3">
@@ -781,9 +870,9 @@ function TimesInner(props: TimesProps & { onCancel: () => void }) {
                     <TimeField name="endTime" required after={from} requireAfter value={to} onChange={(e) => setTo(e.target.value)} />
                   </Box>
                 </div>
-                {booked > 0 && day !== date && initial.schedule === "one_day" && (
+                {upcoming > 0 && day !== date && initial.schedule === "one_day" && (
                   <p className="text-sm text-muted">
-                    {booked === 1 ? "The booked meeting moves" : `All ${booked} booked meetings move`} to this day at the same time, and we email each family an updated calendar
+                    {upcoming === 1 ? "The booked meeting moves" : `All ${upcoming} booked meetings move`} to this day at the same time, and we email each {w.booker} an updated calendar
                     invite with a link to pick another time or cancel
                   </p>
                 )}
@@ -858,7 +947,7 @@ function TimesInner(props: TimesProps & { onCancel: () => void }) {
             </div>
             {draft && weekly && (
               <p className="text-sm text-muted">
-                Days off and how far ahead families book are in{" "}
+                Days off and how far ahead {w.bookers} book are in{" "}
                 <a href={draft.optionsHref} className={LINK}>
                   More options
                 </a>
@@ -868,7 +957,7 @@ function TimesInner(props: TimesProps & { onCancel: () => void }) {
           <div className="mt-3 space-y-3 sm:mt-4 sm:space-y-4 lg:mt-0">
             {preview}
             {outside.length > 0 && (
-              // Today's panel, words, and default (conference-forms.tsx), announced (K5).
+              // The old panel and default, each choice saying what it does (spec 2026-12-10, M2 panel 4), announced (K5).
               <div id="times-outside" role="region" aria-labelledby="times-outside-head" aria-live="polite" className={`${AMBER} space-y-2`}>
                 <p id="times-outside-head" className="font-semibold">
                   <span aria-hidden className="text-warning">
@@ -887,15 +976,19 @@ function TimesInner(props: TimesProps & { onCancel: () => void }) {
                 {outside.map((b) => b.id && <input key={b.id} type="hidden" name="shownLeftOut" value={b.id} />)}
                 <fieldset>
                   <legend className="font-semibold">What should happen to {outside.length === 1 ? "this meeting" : `these ${outside.length} meetings`}?</legend>
+                  {/* Each choice says what it does, as decided 2026-11-08 (spec 2026-12-10, M2 panel 4). */}
                   {(
                     [
-                      { value: "email", label: `Email ${outside.length === 1 ? "them" : "each"} a link to pick a new time` },
-                      { value: "self", label: `I'll contact ${outside.length === 1 ? "them myself (the time stays as booked)" : "each one myself (their times stay as booked)"}` },
+                      { value: "email", label: `Email ${outside.length === 1 ? "them" : "each one"} a link to pick a new time`, sub: `They keep ${keptTimes} until they pick` },
+                      { value: "self", label: "I'll contact them myself", sub: `They keep ${keptTimes}. Nobody is emailed` },
                     ] as const
                   ).map((o) => (
                     <label key={o.value} className="mt-1 flex min-h-11 items-start gap-3">
                       <input type="radio" name="outsideChoice" value={o.value} checked={picked === o.value} onChange={() => setChoice(o.value)} className="team-radio on-warning mt-1" />
-                      <span>{o.label}</span>
+                      <span>
+                        <span className="block">{o.label}</span>
+                        <span className="block text-muted">{o.sub}</span>
+                      </span>
                     </label>
                   ))}
                 </fieldset>
@@ -904,7 +997,7 @@ function TimesInner(props: TimesProps & { onCancel: () => void }) {
                     ? openLeft === 0
                       ? "No open times are left to move them to, so a link to pick a new time wouldn't help yet. Add hours first, or contact them yourself"
                       : `Only ${openLeft} open ${openLeft === 1 ? "time is" : "times are"} left for ${outside.length} people, so the first to answer would get ${openLeft === 1 ? "it" : "them"}`
-                    : "Either way, they stay booked, and Your meetings lists them first after saving"}
+                    : "After you save, Your meetings lists them first"}
                 </p>
               </div>
             )}
@@ -959,7 +1052,7 @@ function TimesInner(props: TimesProps & { onCancel: () => void }) {
       >
         {drawer && (
           <div className="space-y-4">
-            <Box label="Name (optional)" hint="Like Dinner. Families see it as a gap in the times">
+            <Box label="Name (optional)" hint={`${w.breakHint}. ${w.Bookers} see it as a gap in the times`}>
               <Input maxLength={60} value={drawer.label} enterKeyHint="next" onChange={(e) => setDrawer({ ...drawer, label: e.target.value })} />
             </Box>
             <div className="grid grid-cols-2 gap-3">
@@ -1011,12 +1104,14 @@ function WeeklyCopyButton({ action }: { action: () => Promise<void> }) {
   );
 }
 
-/** With weekly hours: how much notice families give, and how far ahead they can book (today's choices). */
-function BookingWindow({ initial }: { initial: ConferenceSettings }) {
+/** With weekly hours: how much notice people give, and how far ahead they can book (today's choices). */
+function BookingWindow({ initial, kind }: { initial: ConferenceSettings; kind: SetupKind }) {
+  const w = setupWords(kind);
   return (
     <div className="space-y-2">
-      <p className="text-sm font-semibold">How far ahead families book</p>
-      <div className="grid grid-cols-2 gap-3">
+      <p className="text-sm font-semibold">How far ahead {w.bookers} book</p>
+      {/* Meetings stack the two boxes on phones, where side by side cut "12 hours ahead" short (D3). */}
+      <div className={`grid gap-3 ${kind === "meeting" ? "sm:grid-cols-2" : "grid-cols-2"}`}>
         <Box label="At least">
           <Select name="minNotice" defaultValue={initial.min_notice_hours}>
             {NOTICE_HOURS.map((h) => (
@@ -1036,7 +1131,7 @@ function BookingWindow({ initial }: { initial: ConferenceSettings }) {
           </Select>
         </Box>
       </div>
-      <p className="text-sm text-muted">Families see these limits when they pick a time</p>
+      <p className="text-sm text-muted">{w.Bookers} see these limits when they pick a time</p>
     </div>
   );
 }
@@ -1045,15 +1140,40 @@ function BookingWindow({ initial }: { initial: ConferenceSettings }) {
 // Step 3: Where you'll meet
 // ---------------------------------------------------------------------------------------------------------------
 
-const WAYS: { value: Mode; label: string; sub: string }[] = [
-  { value: "in_person", label: "In person", sub: "Families come to your room" },
-  { value: "video", label: "Video", sub: "Families join your Zoom, Meet, or Teams" },
-  { value: "phone", label: "Phone call", sub: "You call the number each family gives" },
+const ways = (w: SetupWords): { value: Mode; label: string; sub: string }[] => [
+  { value: "in_person", label: "In person", sub: w.inPersonSub },
+  { value: "video", label: "Video", sub: `${w.Bookers} join your Zoom, Meet, or Teams` },
+  { value: "phone", label: "Phone call", sub: `You call the number each ${w.booker} gives` },
 ];
 
 /**
+ * How to turn on the waiting room or lobby, opened from the instruction (light check, spec 2026-12-10): four sentences,
+ * plus the two Zoom lines today's page had (40 minutes, join before host; built check, engineer 4).
+ */
+function WaitingRoomSteps() {
+  return (
+    <>
+      <p>Schedule one meeting from your first time to your last, so everyone gets the same link.</p>
+      <p>
+        <span className="font-semibold">Zoom:</span> turn on the waiting room in the meeting&apos;s settings.
+      </p>
+      <p>Free Zoom meetings end after 40 minutes, so use a paid or school account for a longer time.</p>
+      <p>Turn off &ldquo;join before host&rdquo; so nobody starts the meeting without you.</p>
+      <p>
+        <span className="font-semibold">Google Meet:</span> set the meeting so people have to ask to join.
+      </p>
+      <p>
+        <span className="font-semibold">Microsoft Teams:</span> set the lobby so people wait until you let them in.
+      </p>
+    </>
+  );
+}
+
+/**
  * Where you'll meet. Today's PlaceForm fields and saves (a draft saves what's there with `partial`; live saves all or
- * nothing, and emails nobody), with the explaining text behind ⓘ and each way to meet in its own section.
+ * nothing, and emails nobody), with the explaining text behind ⓘ and each way to meet in its own section. Live, with
+ * people booked, a changed place or link says right under its box that they aren't emailed (issue 418), with the way
+ * to Your meetings (spec 2026-12-10, M3 1).
  */
 export function ConferencePlaceForm(props: Omit<ComponentProps<typeof PlaceInner>, "onCancel">) {
   const [version, setVersion] = useState(0);
@@ -1072,9 +1192,13 @@ function PlaceInner({
   lastRoomFrom,
   saved,
   draft,
+  booked = 0,
+  meetingsHref,
+  kind = "conference",
 }: {
   action: Action;
   initial: ConferenceSettings;
+  /** The waiting room's hours: the first meeting's start to the last one's end (waitingRoomHours). */
   hours: string;
   venue: VenueValue;
   venueSearchEnabled: boolean;
@@ -1085,7 +1209,13 @@ function PlaceInner({
   saved: boolean;
   draft?: { next: Next };
   onCancel: () => void;
+  /** Live: how many have an upcoming booking, to say they aren't emailed about a change. */
+  booked?: number;
+  /** Live: Your meetings, for "See the 4 people who booked". */
+  meetingsHref?: string;
+  kind?: SetupKind;
 }) {
+  const w = setupWords(kind);
   const autosave = Boolean(draft);
   const auto = useAutosaveForm(autosave, "A change to where you'll meet");
   const [editing, setEditing] = useState(false);
@@ -1101,6 +1231,7 @@ function PlaceInner({
   const [waiting, setWaiting] = useState(initial.waiting_room_confirmed);
   const [left, setLeft] = useState<Record<string, boolean>>({});
   const [tried, setTried] = useState(false);
+  const [venueNow, setVenueNow] = useState<{ name: string; address: string } | null>(null);
   const id = useId();
   const inPerson = modes.includes("in_person");
   const video = modes.includes("video");
@@ -1112,7 +1243,7 @@ function PlaceInner({
     room: inPerson && !room.trim() && (tried || left.room) ? "Fill this in" : null,
     link: video && link.trim() && !linkOk && (tried || left.link) ? "Paste the whole link. It starts with https://" : video && !link.trim() && tried ? "Fill this in" : null,
     passcode: video && /\s/.test(passcode) ? "Just the passcode, with no spaces" : null,
-    waiting: video && !waiting && tried ? "Set up your meeting with a waiting room, then check this" : null,
+    waiting: video && !waiting && tried ? "Turn on the waiting room or lobby, then check this box" : null,
   };
   const count = Object.values(problems).filter(Boolean).length;
   const fix =
@@ -1130,7 +1261,33 @@ function PlaceInner({
   const leave = (k: string) => () => setLeft((l) => ({ ...l, [k]: true }));
   const describe = (k: keyof typeof problems) => (problems[k] ? `${id}-${k}` : undefined);
   // What the step still needs, before anything's been tried (the step bar says the same, from what's saved).
-  const todo = !modes.length ? "Choose how you'll meet" : fromLast && !roomTouched ? "Check the room" : null;
+  // The room offered from last time needs a look only when they meet in person (video only: nothing to check).
+  // Until it's been looked at (typed in, or tapped into and left), the copied room isn't saved: the rest saves, the room
+  // waits, and the bar keeps saying "Check the room" (spec 2026-12-10, 40; built check, consultant 1).
+  const roomUnchecked = fromLast && !roomTouched && inPerson;
+  const todo = !modes.length ? "Choose how you'll meet" : roomUnchecked ? "Check the room" : null;
+  // Live with people booked: a note right under the box that changed, while it differs from what's saved (M3 1), so it
+  // shows above the keyboard. The bar then says it once more after saving, with the way to them.
+  const live = !autosave && booked > 0;
+  const placeChanged = live && venueNow !== null && (venueNow.name !== (venue.name ?? "") || venueNow.address !== (venue.address ?? ""));
+  const roomChanged = live && room !== (initial.room ?? "");
+  const linkChanged = live && (link !== (initial.video_link ?? "") || passcode !== (initial.video_passcode ?? ""));
+  const who = bookerCount(w, booked);
+  // Said in full once, under the first box that changed; under any other, only what it means for that box.
+  const firstChanged = placeChanged ? "place" : roomChanged ? "room" : linkChanged ? "link" : null;
+  const changedNote = (what: "place" | "room" | "link") =>
+    what !== firstChanged ? (
+      <span className="block text-foreground">Their calendar invites keep the old {what} too</span>
+    ) : (
+    <span className="block text-foreground" role="status">
+      The {who} who booked aren&apos;t emailed, and their calendar invites keep the old {what}. Reminders not sent yet get the new one.{" "}
+      {meetingsHref && (
+        <Link href={meetingsHref} className="font-semibold text-brand underline underline-offset-4 dark:text-foreground">
+          See the {who} who booked
+        </Link>
+      )}
+    </span>
+  );
 
   return (
     <ActionForm
@@ -1148,7 +1305,8 @@ function PlaceInner({
       }
       onError={autosave ? auto.failed : undefined}
       quiet={autosave}
-      noToast={autosave}
+      // Live with people booked, the bar says it was saved and who wasn't emailed (spec 2026-12-10, 61): no toast too.
+      noToast={autosave || booked > 0}
     >
       <span ref={formRef} hidden />
       {autosave && <input type="hidden" name="partial" value="1" />}
@@ -1157,17 +1315,17 @@ function PlaceInner({
         <div className={CARD}>
           <fieldset>
             <legend className="text-sm font-semibold">How will you meet?</legend>
-            <p className="text-sm text-muted">Check all that work. With more than one, each family picks</p>
+            <p className="text-sm text-muted">Check all that work. With more than one, each {w.booker} picks</p>
             <div className="mt-2 space-y-2">
-              {WAYS.map((w) => (
+              {ways(w).map((way) => (
                 <label
-                  key={w.value}
-                  className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 ${modes.includes(w.value) ? "border-brand bg-brand-soft ring-1 ring-brand" : "border-field-border"}`}
+                  key={way.value}
+                  className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 ${modes.includes(way.value) ? "border-brand bg-brand-soft ring-1 ring-brand" : "border-field-border"}`}
                 >
-                  <input type="checkbox" name="modes" value={w.value} checked={modes.includes(w.value)} onChange={() => toggle(w.value)} className="h-5 w-5 shrink-0 accent-[var(--brand)]" />
+                  <input type="checkbox" name="modes" value={way.value} checked={modes.includes(way.value)} onChange={() => toggle(way.value)} className="h-5 w-5 shrink-0 accent-[var(--brand)]" />
                   <span className="text-sm">
-                    <span className="block font-semibold">{w.label}</span>
-                    <span className="block text-muted">{w.sub}</span>
+                    <span className="block font-semibold">{way.label}</span>
+                    <span className="block text-muted">{way.sub}</span>
                   </span>
                 </label>
               ))}
@@ -1177,11 +1335,28 @@ function PlaceInner({
           {inPerson && (
             <section className="space-y-4 border-t border-border pt-4">
               <h2 className="!mb-2 text-base font-semibold sm:!mb-3">In person</h2>
-              <VenuePicker required={!autosave} markRequired searchEnabled={venueSearchEnabled} initial={venue} timezone={timezone} kind="School" example="For example, Cedar Ridge Elementary" />
+              <VenuePicker
+                required={!autosave}
+                markRequired
+                searchEnabled={venueSearchEnabled}
+                initial={venue}
+                timezone={timezone}
+                kind={w.placeKind}
+                example={w.placeExample}
+                // Live: the place as it now stands, for the note under it.
+                onChange={live ? (v) => setVenueNow({ name: v.name ?? "", address: v.address ?? "" }) : undefined}
+              />
+              {placeChanged && <p className="-mt-2 text-sm">{changedNote("place")}</p>}
               <div className="grid gap-1.5">
-                <Box label="Room and directions" problem={problems.room} problemId={`${id}-room`} hint={fromLast ? undefined : "In each family's confirmation and reminder"}>
+                {roomUnchecked && autosave && <input type="hidden" name="room" value="" />}
+                <Box
+                  label="Room and directions"
+                  problem={problems.room}
+                  problemId={`${id}-room`}
+                  hint={roomChanged ? changedNote("room") : fromLast ? undefined : `In each ${w.booker}'s confirmation and reminder`}
+                >
                   <Textarea
-                    name="room"
+                    name={roomUnchecked && autosave ? undefined : "room"}
                     required={!autosave}
                     // A draft saves without it (the partial save), but it's still needed to publish: its asterisk shows.
                     data-mark-required
@@ -1192,7 +1367,14 @@ function PlaceInner({
                       setRoom(e.target.value);
                       setRoomTouched(true);
                     }}
-                    onBlur={leave("room")}
+                    onBlur={(e) => {
+                      leave("room")();
+                      // Tapped into and left as it was: that's checking it. Now it saves.
+                      if (roomUnchecked) {
+                        setRoomTouched(true);
+                        if (autosave && e.currentTarget.form) auto.edited(e.currentTarget.form);
+                      }
+                    }}
                     enterKeyHint="next"
                     aria-invalid={Boolean(problems.room) || undefined}
                     aria-describedby={describe("room")}
@@ -1203,12 +1385,14 @@ function PlaceInner({
                 {fromLast && !roomTouched && (
                   <p className="flex gap-1.5 text-sm font-medium text-warning">
                     <span aria-hidden>◆</span>
-                    <span>{lastRoomFrom ? `From ${lastRoomFrom}` : "From your last event"}. In each family&apos;s confirmation and reminder</span>
+                    <span>
+                      {lastRoomFrom ? `From ${lastRoomFrom}` : "From your last event"}. In each {w.booker}&apos;s confirmation and reminder
+                    </span>
                   </p>
                 )}
               </div>
-              <Info name="About waiting outside your room" line={<>Families wait outside your room</>}>
-                <p>In-person families are asked to wait outside your room. You invite them in when you&apos;re ready.</p>
+              <Info name="About waiting outside your room" line={<>{w.Bookers} wait outside your room</>}>
+                <p>{w.waitOutside} You invite them in when you&apos;re ready.</p>
               </Info>
             </section>
           )}
@@ -1216,7 +1400,13 @@ function PlaceInner({
           {video && (
             <section className="space-y-4 border-t border-border pt-4">
               <h2 className="!mb-2 text-base font-semibold sm:!mb-3">Video</h2>
-              <Box label="Meeting link" problem={problems.link} problemId={`${id}-link`} hint="Only families who book get it, never your public page">
+              <Box
+                label="Meeting link"
+                problem={problems.link}
+                problemId={`${id}-link`}
+                // Only what's true (M2 panel 27; who else can read it is issue 450). A passcode change counts as the link.
+                hint={linkChanged ? changedNote("link") : `Never on your public page. ${w.Bookers} get it when they book`}
+              >
                 <Input
                   name="videoLink"
                   // A draft says what's wrong with the link itself (once, under the box); the server checks it too.
@@ -1263,6 +1453,9 @@ function PlaceInner({
                   className={`sm:max-w-xs ${bad(problems.passcode)}`}
                 />
               </Box>
+              {/* The instruction once, then a box that doesn't repeat it, and one way to the steps (spec 2026-12-10, light
+                  check and M3 4). "Waiting room or lobby" fits Zoom, Meet, and Teams. */}
+              <p className="text-sm">Use one meeting link for the whole time ({hours}), with its waiting room or lobby on</p>
               <div className="grid gap-1">
                 <label className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm ${problems.waiting ? "border-danger" : "border-field-border"}`}>
                   <input
@@ -1276,38 +1469,35 @@ function PlaceInner({
                     className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--brand)]"
                   />
                   <span>
-                    <span className="block font-semibold">My meeting has a waiting room, so the next family waits until I let them in</span>
-                    <span className="block text-muted">
-                      Without one, a family could join while you&apos;re still meeting with another. It runs the whole time ({hours})
-                    </span>
+                    <span className="block font-semibold">The waiting room or lobby is on for this link</span>
+                    <span className="block text-muted">So the next {w.booker} waits until you let them in</span>
                   </span>
                 </label>
                 {problems.waiting && <FieldProblem id={`${id}-waiting`}>{problems.waiting}</FieldProblem>}
+                <div className="flex flex-wrap items-center gap-x-4">
+                  <Info name="How to turn on the waiting room or lobby" line={<>How to turn it on</>}>
+                    <WaitingRoomSteps />
+                  </Info>
+                  {problems.waiting && (
+                    // Does what unchecking Video above does.
+                    <button type="button" onClick={() => toggle("video")} className="min-h-11 text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground">
+                      Or uncheck Video
+                    </button>
+                  )}
+                </div>
               </div>
-              <Info name="How to set up a waiting room" line={<>Use one meeting link for the whole evening, with its waiting room on</>}>
-                <p>Every family gets the same link and waits until you let them in, so meetings never overlap. Families join using the name on their booking, so you can match the waiting room to your list.</p>
-                <p>
-                  <span className="font-semibold">Zoom:</span> sign in with your school account (free accounts end meetings after 40 minutes, and families in the waiting room count toward
-                  that time). Schedule one meeting from your first conference to your last, and under Security, check Waiting Room. Leave &ldquo;Allow participants to join before
-                  host&rdquo; off. Choose Copy invitation and paste it into the link box: we keep just the link and the passcode.
-                </p>
-                <p>
-                  <span className="font-semibold">Google Meet:</span> in Google Calendar, make one event for the whole time and add Google Meet. Don&apos;t invite parents, so each
-                  family has to ask to join. In the host controls, set access to Restricted if your school allows it.
-                </p>
-                <p>
-                  <span className="font-semibold">Microsoft Teams:</span> in your Teams calendar, open the meeting and copy its join link.
-                </p>
-              </Info>
             </section>
           )}
 
           {phone && (
             <section className="space-y-2 border-t border-border pt-4 sm:space-y-3">
               <h2 className="text-base font-semibold">Phone call</h2>
-              <Info name="About phone calls" line={<>Families give the number to call when they book</>}>
+              <Info name="About phone calls" line={<>{w.Bookers} give the number to call when they book</>}>
                 <p>It&apos;s on your Meetings page and in your calendar invite. We never ask for your number or share it.</p>
-                <p>Calling from your own phone? In the US, dial *67 before the number to hide yours. Some families don&apos;t answer hidden numbers, so a school phone or calling app works best.</p>
+                <p>
+                  Calling from your own phone? In the US, dial *67 before the number to hide yours. Some {w.bookers} don&apos;t answer hidden numbers, so {w.callFrom} or calling app
+                  works best.
+                </p>
               </Info>
             </section>
           )}
@@ -1319,7 +1509,9 @@ function PlaceInner({
           retry={auto.retry}
           next={draft.next}
           todo={todo}
+          todoOverSaved={roomUnchecked}
           fix={fix}
+          partial
           onNextTry={() => {
             setTried(true);
             const f = formRef.current?.closest("form");
@@ -1330,7 +1522,22 @@ function PlaceInner({
           }}
         />
       ) : (
-        <LiveBar editing={editing} justSaved={justSaved} saved={saved} disabled={!modes.length} onCancel={onCancel} />
+        <LiveBar
+          editing={editing}
+          justSaved={justSaved}
+          saved={saved}
+          disabled={!modes.length}
+          onCancel={onCancel}
+          unsavedNext={booked > 0 ? "Nothing changes until you save" : undefined}
+          savedLine={booked > 0 ? `Saved. The ${who} who booked weren't emailed` : undefined}
+          savedAction={
+            booked > 0 && meetingsHref ? (
+              <Link href={meetingsHref} className={`${OUTLINE} shrink-0`}>
+                See the {who}
+              </Link>
+            ) : undefined
+          }
+        />
       )}
     </ActionForm>
   );
@@ -1361,9 +1568,11 @@ export function ConferenceOptions({
   next,
   live,
   weekly = true,
+  kind = "conference",
 }: {
   /** Days off are for weekly hours only (a published one-day conference has just its contact email here). */
   weekly?: boolean;
+  kind?: SetupKind;
   daysOff: Action;
   times: Action;
   contact: Action;
@@ -1373,9 +1582,10 @@ export function ConferenceOptions({
   next: Next;
   live?: boolean;
 }) {
+  const w = setupWords(kind);
   const offAuto = useAutosaveForm(!live, "A change to your days off");
   const [offVersion, setOffVersion] = useState(0);
-  const windowAuto = useAutosaveForm(!live, "A change to how far ahead families book");
+  const windowAuto = useAutosaveForm(!live, `A change to how far ahead ${w.bookers} book`);
   const contactAuto = useAutosaveForm(true, "A change to your contact email");
   const parts = [
     { what: "Days off", s: offAuto },
@@ -1401,15 +1611,15 @@ export function ConferenceOptions({
     <div className={COLUMN}>
       {!live ? <p className="-mt-1 mb-2 text-sm text-muted sm:mb-3">All optional, now or later</p> : <div className="sm:mb-1" />}
       <div className="mb-4 flex-1 space-y-3 sm:space-y-4">
-        {weekly && <DaysOffCard key={offVersion} action={daysOff} closedDates={closedDates} auto={live ? null : offAuto} onCancel={() => setOffVersion((v) => v + 1)} />}
+        {weekly && <DaysOffCard key={offVersion} action={daysOff} closedDates={closedDates} auto={live ? null : offAuto} onCancel={() => setOffVersion((v) => v + 1)} w={w} />}
         {!live && (
           <ActionForm action={times} resetOnSuccess={false} className={CARD} onEdit={windowAuto.edited} onSuccess={windowAuto.saved} onError={windowAuto.failed} quiet noToast>
             <input type="hidden" name="part" value="extras" />
-            <BookingWindow initial={initial} />
+            <BookingWindow initial={initial} kind={kind} />
           </ActionForm>
         )}
         <ActionForm action={contact} resetOnSuccess={false} className={CARD} onEdit={contactAuto.edited} onSuccess={contactAuto.saved} onError={contactAuto.failed} quiet noToast>
-          <Box label="Contact email (optional)" problem={emailProblem} problemId={`${id}-email`} hint="Shown only when every time is booked, so families can ask about another">
+          <Box label="Contact email (optional)" problem={emailProblem} problemId={`${id}-email`} hint={`Shown only when every time is booked, so ${w.bookers} can ask about another`}>
             <Input
               name="contactEmail"
               type="email"
@@ -1442,7 +1652,19 @@ export function ConferenceOptions({
 }
 
 /** Days off as rows with Edit, and a drawer to add or change one (the break drawer's shape). */
-function DaysOffCard({ action, closedDates, auto, onCancel }: { action: Action; closedDates: string[]; auto: ReturnType<typeof useAutosaveForm> | null; onCancel?: () => void }) {
+function DaysOffCard({
+  action,
+  closedDates,
+  auto,
+  onCancel,
+  w,
+}: {
+  action: Action;
+  closedDates: string[];
+  auto: ReturnType<typeof useAutosaveForm> | null;
+  onCancel?: () => void;
+  w: SetupWords;
+}) {
   const [rows, setRows] = useState<DayOff[]>(() => dateRuns(closedDates).map((r, i) => ({ key: i, ...r })));
   const [nextKey, setNextKey] = useState(100);
   const [drawer, setDrawer] = useState<{ key: number | null; from: string; to: string } | null>(null);
@@ -1510,7 +1732,7 @@ function DaysOffCard({ action, closedDates, auto, onCancel }: { action: Action; 
               ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted">No days off yet. Families can book any week you meet</p>
+          <p className="text-sm text-muted">No days off yet. {w.Bookers} can book any week you meet</p>
         )}
         {offDates.map((d) => (
           <input key={d} type="hidden" name="closedDate" value={d} />
@@ -1582,11 +1804,18 @@ function ContactStatus({ status, retry }: { status: AutoStatus; retry: () => voi
     <p className="text-sm empty:hidden" role="status">
       {status.kind === "failed" ? (
         <span className="font-semibold text-danger">
-          <span aria-hidden>▲ </span>Not saved. {status.error}{" "}
-          {status.retry && (
-            <button type="button" onClick={retry} className="underline underline-offset-4">
-              Try again
-            </button>
+          <span aria-hidden>▲ </span>Not saved.{" "}
+          {status.retry ? (
+            // The retry named once, as "try again" (spec 2026-12-10, light check L4).
+            <>
+              Check your connection, then{" "}
+              {/* 44 px tall to tap, but kept in the sentence's line (built check, 68). */}
+              <button type="button" onClick={retry} className="-my-3 inline-block py-3 underline underline-offset-4">
+                try again
+              </button>
+            </>
+          ) : (
+            status.error
           )}
         </span>
       ) : status.kind === "saving" || status.kind === "waiting" ? (
@@ -1603,16 +1832,160 @@ function ContactStatus({ status, retry }: { status: AutoStatus; retry: () => voi
   );
 }
 
-/** Publish's optional contact email (one day), saving itself as today's did. */
-export function PublishContactEmail({ action, initial }: { action: Action; initial: string | null }) {
-  const auto = useAutosaveForm(true, "A change to your contact email");
+/**
+ * Publish waits for the contact email (spec 2026-12-10, M2 panel 19; a bug on built conferences too): one shared state
+ * that the email box and the pinned bar both read. The box's save says how it ended (useAutosaveForm's onResult), and a
+ * Publish pressed while it saves waits for that: publishes once it's saved, or stops at the box if it isn't.
+ */
+type Gate = {
+  auto: ReturnType<typeof useAutosaveForm>;
+  /** Publish was pressed while the email was saving. */
+  waiting: boolean;
+  /** The email didn't save when Publish needed it. */
+  stopped: boolean;
+  press: () => "go" | "wait" | "stop";
+  publishRef: RefObject<HTMLSpanElement | null>;
+};
+const GateContext = createContext<Gate | null>(null);
+/** How long Publish waits for the contact email to save before saying it didn't. */
+const PUBLISH_WAIT_MS = 10_000;
+
+const focusContact = () => document.querySelector<HTMLInputElement>('input[name="contactEmail"]')?.focus();
+
+export function PublishGate({ children }: { children: ReactNode }) {
+  const [phase, setPhase] = useState<"idle" | "waiting" | "stopped">("idle");
+  const publishRef = useRef<HTMLSpanElement>(null);
+  const phaseRef = useRef(phase);
+  // A save that never comes back (a dropped connection) doesn't keep Publish waiting: after this long, the box says it
+  // didn't save, with "try again" (built check, engineer 3).
+  const giveUp = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const goTo = (p: typeof phase) => {
+    phaseRef.current = p;
+    setPhase(p);
+    if (p !== "waiting" && giveUp.current) {
+      clearTimeout(giveUp.current);
+      giveUp.current = null;
+    }
+  };
+  useEffect(
+    () => () => {
+      if (giveUp.current) clearTimeout(giveUp.current);
+    },
+    [],
+  );
+  const auto = useAutosaveForm(true, "A change to your contact email", (result) => {
+    if (result.kind === "saved") {
+      const was = phaseRef.current;
+      goTo("idle");
+      // Saved while Publish waited: publish now, as the button would have.
+      if (was === "waiting") requestAnimationFrame(() => publishRef.current?.querySelector<HTMLButtonElement>("button")?.click());
+    } else if (phaseRef.current === "waiting") {
+      goTo("stopped");
+      focusContact();
+    }
+  });
+  const kind = auto.status.kind;
+  const failed = kind === "failed" || kind === "incomplete";
+  const gate: Gate = {
+    auto,
+    waiting: phase === "waiting",
+    // Fixed (or cleared) since: the bar goes back to Ready.
+    stopped: phase === "stopped" && failed,
+    publishRef,
+    press: () => {
+      if (kind === "saving" || kind === "waiting") {
+        goTo("waiting");
+        if (!giveUp.current) {
+          giveUp.current = setTimeout(() => {
+            giveUp.current = null;
+            // Said as a dropped connection: the box offers "try again", and the bar says it isn't published yet.
+            if (phaseRef.current === "waiting") auto.failed("Something went wrong. Please try again.");
+          }, PUBLISH_WAIT_MS);
+        }
+        // Don't sit out the pause before an autosave: send it now.
+        if (kind === "waiting") auto.retry();
+        return "wait";
+      }
+      if (failed) {
+        goTo("stopped");
+        focusContact();
+        return "stop";
+      }
+      return "go";
+    },
+  };
+  return <GateContext value={gate}>{children}</GateContext>;
+}
+
+/**
+ * The Publish step's pinned bar: while the contact email saves it says Publish is waiting, and if the email didn't save,
+ * that it isn't published yet (light check L4, M3 3). It stays the one Publish button, in the muted not-ready style
+ * meanwhile (aria-disabled), so focus never leaves it (built check, engineer 2); pressed then, it goes to the box.
+ */
+export function GatedPublishBar({ status, action }: { status: BarStatus; action: ReactNode }) {
+  const gate = useContext(GateContext);
+  const held = Boolean(gate && (gate.waiting || gate.stopped));
+  const shown: BarStatus = gate?.waiting
+    ? { kind: "held", head: "Waiting for your contact email", sub: "Publishes once it saves" }
+    : gate?.stopped
+      ? { kind: "held", head: "Not published yet", sub: "Contact email didn't save", warn: true }
+      : status;
+  const publishRef = gate?.publishRef;
+  useEffect(() => {
+    const button = publishRef?.current?.querySelector("button");
+    if (!button) return;
+    if (held) button.setAttribute("aria-disabled", "true");
+    else button.removeAttribute("aria-disabled");
+  }, [held, publishRef]);
+  return (
+    <SetupBar
+      status={shown}
+      action={
+        <span
+          ref={publishRef}
+          className={
+            held
+              ? "contents [&_button]:border-[1.5px]! [&_button]:border-field-border! [&_button]:bg-surface! [&_button]:text-foreground! [&_button]:hover:border-brand!"
+              : "contents"
+          }
+          onClickCapture={(e) => {
+            if (!gate || !(e.target as Element).closest("button")) return;
+            if (gate.press() !== "go") {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+          }}
+        >
+          {action}
+        </span>
+      }
+    />
+  );
+}
+
+/** Publish's optional contact email (one day), saving itself as today's did; Publish waits for it (PublishGate). */
+export function PublishContactEmail(props: { action: Action; initial: string | null; kind?: SetupKind }) {
+  const gate = useContext(GateContext);
+  if (!gate) {
+    return (
+      <PublishGate>
+        <PublishContactEmail {...props} />
+      </PublishGate>
+    );
+  }
+  return <ContactBox {...props} gate={gate} />;
+}
+
+function ContactBox({ action, initial, kind = "conference", gate }: { action: Action; initial: string | null; kind?: SetupKind; gate: Gate }) {
+  const { auto } = gate;
+  const w = setupWords(kind);
   const [email, setEmail] = useState(initial ?? "");
   const [left, setLeft] = useState(false);
   const id = useId();
   const problem = email.trim() && !email.includes("@") && left ? "Check the email address. It needs an @" : null;
   return (
     <ActionForm action={action} resetOnSuccess={false} className="space-y-1" onEdit={auto.edited} onSuccess={auto.saved} onError={auto.failed} quiet noToast>
-      <Box label="Contact email (optional)" problem={problem} problemId={`${id}-email`} hint="Shown only when every time is booked, so families can ask about another">
+      <Box label="Contact email (optional)" problem={problem} problemId={`${id}-email`} hint={`Shown only when every time is booked, so ${w.bookers} can ask about another`}>
         <Input
           name="contactEmail"
           type="email"
@@ -1628,7 +2001,8 @@ export function PublishContactEmail({ action, initial }: { action: Action; initi
           className={bad(problem)}
         />
       </Box>
-      <ContactStatus status={auto.status} retry={auto.retry} />
+      {/* "Saving…" said once while Publish waits: the bar says what it's waiting for. */}
+      {!gate.waiting && <ContactStatus status={auto.status} retry={auto.retry} />}
     </ActionForm>
   );
 }

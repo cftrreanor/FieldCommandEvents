@@ -62,7 +62,7 @@ import { loadBrand } from "@/lib/badges";
 import { OrgPageEventControl } from "@/components/org-page-switch";
 import { loadEventOrgPage } from "@/lib/org-page-summary";
 import { possessive } from "@/lib/org-page-words";
-import { words as kindWords } from "@/lib/kind-words";
+import { setupWords, words as kindWords } from "@/lib/kind-words";
 
 export const metadata: Metadata = { title: "Event settings" };
 // Step 1 saves as people type; a moved last day waits 30 seconds to settle before the Account Host is emailed. Unchecking
@@ -156,14 +156,16 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
       </div>
     );
   }
-  // A parent-teacher conference's Details step, phone first (spec 2026-12-08-conference-setup.md): the name, time zone,
-  // and child's name, saving as you go through updateEvent as today's form did. Its description stays in Event settings.
-  if (stepOnly && event.event_type === "conference") {
+  // A parent-teacher conference's or meetings event's Details step, phone first (specs 2026-12-08 and 2026-12-10): the
+  // name, time zone, and (conferences) child's name, saving as you go through updateEvent as today's form did. Its
+  // description stays in Event settings (CB3, M2).
+  if (stepOnly && hasConferences(event.event_type)) {
+    const w = setupWords(event.event_type);
     const [askChild, one] = await Promise.all([asksChildName(supabase, eventId), oneAtATime(supabase, eventId, event.organization_id, event.event_type)]);
     return (
       // data-sp1: the spacing standard (2026-12-09, SP1): 16 px under the header bar on phones, 12 under the step bar.
       <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-5xl flex-col" data-required-marks data-bar-says-missing data-sp1>
-        <h1 className="text-3xl font-medium tracking-tight [overflow-wrap:anywhere] sm:text-4xl">Conference details</h1>
+        <h1 className="text-3xl font-medium tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{w.detailsTitle}</h1>
         <SavedBy eventId={eventId} area={["details", "files"]} className="mt-1" />
         <ConferenceDetailsForm
           action={updateEvent.bind(null, eventId)}
@@ -183,7 +185,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
           oneAtATime={
             one
               ? {
-                  line: `${one.pkg ? `Your ${one.pkg} package` : "Your package"} publishes one conference at a time. ${one.other.name} is published until it ends ${formatDate(one.other.endsOn, { weekday: undefined, year: undefined })}`,
+                  line: `${one.pkg ? `Your ${one.pkg} package` : "Your package"} publishes ${w.oneAtATime}. ${one.other.name} is published until it ends ${formatDate(one.other.endsOn, { weekday: undefined, year: undefined })}`,
                   other: one.other.name,
                 }
               : null
@@ -452,9 +454,9 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
   const booking = bookingWords(event.event_type);
   const signupDayNote = signupDayToast(signupday, event);
 
-  // A volunteer event's and a parent-teacher conference's Event settings follow the spacing standard (2026-12-09, SP1);
+  // Volunteer events', conferences', and Meetings' Event settings follow the spacing standard (2026-12-09, SP1);
   // other kinds keep theirs for now.
-  const sp1 = event.event_type === "volunteer" || event.event_type === "conference";
+  const sp1 = event.event_type === "volunteer" || hasConferences(event.event_type);
   return (
     // data-required-marks: a small asterisk on each box that has to be filled in (globals.css).
     <div className="mx-auto max-w-5xl" data-required-marks data-sp1={sp1 || undefined}>

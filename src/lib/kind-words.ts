@@ -90,7 +90,8 @@ export type KindWords = typeof MAIN;
 
 /**
  * Parent-teacher conferences, moved to the volunteer steps (spec docs/design-specs/2026-12-08-conference-setup.md):
- * main's words, with the brand voice's "check" and "package" (E9, CS3). Meetings keep main's words (E4).
+ * main's words, with the brand voice's "check" and "package" (E9, CS3). Meetings moved to the same steps on
+ * 2026-12-10 and take this set too (spec docs/design-specs/2026-12-10-meetings-setup.md, section 5).
  */
 const CONFERENCE: KindWords = {
   ...MAIN,
@@ -104,8 +105,58 @@ const CONFERENCE: KindWords = {
 
 /** The words for a kind of event ("volunteer", "band_contest", "fair", "group_event", …). */
 export function words(kind: string | null | undefined): KindWords {
-  return kind === "volunteer" ? VOLUNTEER : kind === "conference" ? CONFERENCE : MAIN;
+  return kind === "volunteer" ? VOLUNTEER : kind === "conference" || kind === "meeting" ? CONFERENCE : MAIN;
 }
+
+/**
+ * The words of the conference and meeting setup steps that differ by kind (spec 2026-12-10-meetings-setup.md, D1–D8):
+ * "people" who book a meeting and "families" who book a conference, and each kind's own examples. Everything else on
+ * those steps is the same for both.
+ */
+export function setupWords(kind: string | null | undefined) {
+  return kind === "meeting"
+    ? {
+        booker: "person",
+        bookers: "people",
+        Bookers: "People",
+        /** Step 1's title (D1: the event holds many meetings). */
+        detailsTitle: "Event details",
+        dayLabel: "Day",
+        oneDaySub: "A single day of meetings",
+        /** Every package with meetings has weekly hours (D5). */
+        weeklyBadge: false,
+        breakHint: "Like Lunch",
+        inPersonSub: "People come to your office or room",
+        waitOutside: "People meeting in person are asked to wait outside your room.",
+        placeKind: "Place",
+        placeExample: "For example, Main Street Office",
+        callFrom: "a work phone",
+        oneAtATime: "one meetings event at a time",
+        OneAtATime: "One meetings event at a time",
+      }
+    : {
+        booker: "family",
+        bookers: "families",
+        Bookers: "Families",
+        detailsTitle: "Conference details",
+        dayLabel: "Conference day",
+        oneDaySub: "Like fall or spring conferences",
+        weeklyBadge: true,
+        breakHint: "Like Dinner",
+        inPersonSub: "Families come to your room",
+        waitOutside: "In-person families are asked to wait outside your room.",
+        placeKind: "School",
+        placeExample: "For example, Cedar Ridge Elementary",
+        callFrom: "a school phone",
+        oneAtATime: "one conference at a time",
+        OneAtATime: "One conference at a time",
+      };
+}
+
+export type SetupWords = ReturnType<typeof setupWords>;
+
+/** "1 person", "4 people"; "1 family", "4 families". */
+export const bookerCount = (w: Pick<SetupWords, "booker" | "bookers">, n: number) => (n === 1 ? `1 ${w.booker}` : `${n} ${w.bookers}`);
 
 /** The same, where a page only knows whether it's a volunteer event. */
 /** "Your lead:" before the name on My sign-ups (main's words; volunteer events say "Coordinator:" there too). */

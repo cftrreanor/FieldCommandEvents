@@ -57,6 +57,7 @@ export function ActionForm({
   id,
   enterNext = false,
   messageInside = false,
+  renderLink,
 }: {
   /** Lets a button outside the form (form={id}) submit it. */
   id?: string;
@@ -88,6 +89,8 @@ export function ActionForm({
   /** The form places its own message with <ActionFormMessage /> (a bottom sheet shows it above its buttons), instead
    * of at the form's top. Off by default. */
   messageInside?: boolean;
+  /** Draws the error's way to fix it (ActionState.link) as the form wants it, in place of the plain link. */
+  renderLink?: (link: { href: string; label: string }) => ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   // A problem found in the browser, shown instead of the last server answer.
@@ -161,7 +164,7 @@ export function ActionForm({
     >
       <ActionPendingContext value={pending}>
         {/* Success shows as a toast (top right); errors stay with the form. */}
-        {!quiet && !messageInside && <FormMessage error={shown.error} link={shown.link} />}
+        {!quiet && !messageInside && <FormMessage error={shown.error} link={shown.link} renderLink={renderLink} />}
         <FormMessageContext value={messageInside && !quiet ? { error: shown.error, link: shown.link } : {}}>
           <FieldErrorsContext value={shown.fieldErrors ?? {}}>{children}</FieldErrorsContext>
         </FormMessageContext>

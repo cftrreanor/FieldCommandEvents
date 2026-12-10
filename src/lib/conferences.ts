@@ -1,7 +1,8 @@
 // Parent-teacher conferences: one day's block cut into meetings, or the same
 // hours every week (in Schedule Command and up). Times are "HH:MM" in the event's time
 // zone (see lib/schedule).
-import { displayTime, toMinutes, toTime } from "@/lib/schedule";
+// A relative import with its extension, so `npm test` can load this file (conferences.test.ts).
+import { displayTime, toMinutes, toTime } from "./schedule.ts";
 
 export const MEETING_LENGTHS = [10, 15, 20, 25, 30, 45, 60] as const;
 export const GAP_LENGTHS = [0, 5, 10, 15] as const;
@@ -201,6 +202,23 @@ export function weeklySummary(hours: WeeklyRange[]) {
 }
 
 /** "18 times · 3:00 PM – 7:15 PM": the openings people can book ("meetings" are what's booked). */
+/**
+ * The hours a video meeting's waiting room runs, for "Use one meeting link for the whole time (8:30 AM – 11:50 AM)":
+ * the first meeting's start to the last meeting's end, worked out from the meeting times (spec 2026-12-10 M3, 4), never
+ * the "Last meeting ends by" box. Weekly hours say so; a day with no times yet falls back to the hours as set.
+ */
+export function waitingRoomHours(
+  schedule: Schedule,
+  start: string,
+  end: string,
+  s: Pick<ConferenceSettings, "meeting_minutes" | "gap_minutes" | "breaks">,
+): string {
+  if (schedule === "weekly") return "during your weekly hours";
+  const starts = start && end ? meetingStarts(start, end, s) : [];
+  if (!starts.length) return `${displayTime(start)} – ${displayTime(end)}`;
+  return `${displayTime(starts[0])} – ${displayTime(toTime(toMinutes(starts[starts.length - 1]) + s.meeting_minutes))}`;
+}
+
 export function meetingSummary(starts: string[], meetingMinutes: number) {
   if (!starts.length) return "No times fit in your hours yet";
   const last = toTime(toMinutes(starts[starts.length - 1]) + meetingMinutes);
@@ -215,15 +233,12 @@ export function meetingSummary(starts: string[], meetingMinutes: number) {
  */
 export function placeMissing(s: ConferenceSettings | null, venueAddress: string | null, eventType?: string | null): string | null {
   const modes = modesOf(s);
-  // Conferences say it as their step bar and Publish do (spec 2026-12-08-conference-setup.md); meetings keep main's words (E4).
-  if (!s || !modes.length) return eventType === "conference" ? "Add where you'll meet." : "Choose where you'll meet.";
+  // Said as the step bar and Publish say it, for conferences (spec 2026-12-08) and meetings (spec 2026-12-10, section 8).
+  if (!s || !modes.length) return "Add where you'll meet.";
   if (modes.includes("in_person") && !venueAddress?.trim()) return eventType === "meeting" ? "Add the address." : "Add your school's address.";
   if (modes.includes("in_person") && !s.room?.trim()) return "Add your room and directions.";
   if (modes.includes("video") && !s.video_link) return "Add your meeting link.";
-  if (modes.includes("video") && !s.waiting_room_confirmed)
-    return eventType === "conference"
-      ? "Check that your meeting has a waiting room and runs the whole time."
-      : "Tick that your meeting has a waiting room and runs the whole time.";
+  if (modes.includes("video") && !s.waiting_room_confirmed) return "Check that your meeting has a waiting room and runs the whole time.";
   return null;
 }
 

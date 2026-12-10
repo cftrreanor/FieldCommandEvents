@@ -35,8 +35,8 @@ test("band contests, fairs, and group events keep main's words", () => {
   }
 });
 
-test("every kind but volunteer and conference has exactly the same words", () => {
-  for (const kind of [...OTHERS, "meeting", "school_visit", null, undefined]) assert.deepEqual(words(kind), words("band_contest"));
+test("every kind but volunteer, conference, and meeting has exactly the same words", () => {
+  for (const kind of [...OTHERS, "school_visit", null, undefined]) assert.deepEqual(words(kind), words("band_contest"));
   assert.deepEqual(volWords(false), words("fair"));
 });
 
@@ -86,7 +86,12 @@ test("conferences say check and package, and otherwise keep main's words (confer
   for (const key of Object.keys(main) as (keyof typeof main)[]) {
     if (!["tick", "Tick", "ticked", "NotTicked", "plan", "canceling"].includes(key)) assert.deepEqual(w[key], main[key], key);
   }
-  // Meetings keep main's words, "tick" and "plan" included (E4).
-  assert.equal(words("meeting").tick, "tick");
-  assert.equal(words("meeting").plan, "plan");
+});
+
+test("meetings take the conference word set: check, package, and Canceling (meetings setup, spec 2026-12-10 section 5)", () => {
+  assert.deepEqual(words("meeting"), words("conference"));
+  assert.equal(words("meeting").tick, "check");
+  assert.equal(words("meeting").Tick, "Check");
+  assert.equal(words("meeting").plan, "package");
+  assert.equal(words("meeting").canceling, "Canceling…");
 });

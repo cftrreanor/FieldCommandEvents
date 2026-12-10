@@ -58,8 +58,6 @@ import { RefreshAt } from "@/components/auto-refresh";
 import { volunteerTotals } from "@/lib/volunteer-totals";
 import { deadlinePassed, opensLater, registrationIsOpen } from "@/lib/bands";
 import { SetupGuide } from "@/components/setup-guide";
-import { MeetingContactForm } from "./conferences/conference-forms";
-import { saveMeetingContact } from "./conferences/actions";
 import { DayRail } from "@/components/event-day-nav";
 import { loadDayActions } from "@/lib/event-day-actions";
 import { SavedBy } from "@/components/saved-by";
@@ -153,9 +151,9 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   const steppedSetup = conferenceHere || event.event_type === "volunteer" || event.event_type === "band_contest" || roomsHere;
   const booking = bookingWords(event.event_type);
   const words = groupWords(event.event_type);
-  // A volunteer event's and a parent-teacher conference's organizer pages follow the spacing standard
+  // A volunteer event's, a parent-teacher conference's, and a meetings event's organizer pages follow the spacing standard
   // (docs/design-specs/2026-12-09-spacing-standard.md, owner SP1, issue 429); other kinds keep their spacing for now.
-  const sp1 = event.event_type === "volunteer" || event.event_type === "conference";
+  const sp1 = event.event_type === "volunteer" || conferenceHere;
 
   const access = await getEventAccess(eventId);
   // Only the event's hosts and team: anyone else (even signed in) goes back to their own dashboard.
@@ -168,8 +166,9 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
       return <VolunteerPublished supabase={supabase} event={ev} />;
     }
   }
-  // A conference (spec 2026-12-08): its draft's Publish step, and the moment right after publishing. Meetings keep the page.
-  if (event.event_type === "conference" && access.isHost) {
+  // A conference or meetings event (specs 2026-12-08 and 2026-12-10): its draft's Publish step, and the moment right
+  // after publishing.
+  if (conferenceHere && access.isHost) {
     if (event.status !== "published") return <ConferencePublishStep supabase={supabase} event={event} />;
     if (justPublished) return <ConferencePublished supabase={supabase} event={event} />;
   }
@@ -792,8 +791,9 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
               {(() => {
                 const timesTodo = !published && (!conference?.times_saved_at || (conference.schedule === "weekly" && !conference.weekly_hours.length));
                 const placeTodo = !published && !timesTodo && placeMissing(conference, event.venue_address, event.event_type);
-                // A published conference changes its times and place on the step pages (spec 2026-12-08), not the tabbed page.
-                if (published && event.event_type === "conference") {
+                // A published conference or meetings event changes its times and place on the step pages (specs 2026-12-08
+                // and 2026-12-10), not the tabbed page.
+                if (published) {
                   return (
                     <>
                       <Link href={`/dashboard/events/${eventId}/conferences/times`} className={BTN_OUTLINE}>
@@ -808,10 +808,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
                     </>
                   );
                 }
-                const step = published
-                  ? // Says what it's for, not the page's name (the section is "Meetings").
-                    { href: "", label: "Change times or place" }
-                  : timesTodo
+                const step = timesTodo
                     ? { href: "/times", label: "Add your hours" }
                     : placeTodo
                       ? { href: "/place", label: "Choose where you'll meet" }
@@ -1329,8 +1326,6 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
               }
             : undefined
         }
-        // A one-day meetings event's optional contact email lives here (it has no More options step: owner, 2026-11-09).
-        contact={conferenceHere && access.isHost && conference?.schedule !== "weekly" ? { initial: conference?.contact_email ?? null, meeting: event.event_type === "meeting" } : undefined}
         orgLine={
           orgPage
             ? {
@@ -1652,7 +1647,6 @@ function PublishPanel({
   facts,
   remaining,
   previewHref,
-  contact,
   festival,
   copy,
   signupDay: day,
@@ -1670,8 +1664,6 @@ function PublishPanel({
   remaining: ReturnType<typeof setupChecklist>["remaining"];
   /** A volunteer event's sign-up page, as the team previews it. */
   previewHref: string;
-  /** A one-day meetings event: its optional contact email for when every time is booked. */
-  contact?: { initial: string | null; meeting: boolean };
 }) {
   // The empty jobs are named in their own box below, so the "one more step" line skips them.
   const others = (facts.emptyJobs ?? []).length ? remaining.filter((r) => r.id !== "shifts") : remaining;
@@ -1841,13 +1833,6 @@ function PublishPanel({
         <p className="mt-2 flex items-center gap-2 text-sm font-medium text-success">
           <span aria-hidden>✓</span> Everything your event needs is set up.
         </p>
-      )}
-      {contact && (
-        <div className="mt-4 border-t border-border pt-4">
-          <p className="text-sm font-semibold">When every time is booked (optional)</p>
-          <p className="mt-1 mb-3 text-sm text-muted">What {contact.meeting ? "people" : "families"} see if they open your link and nothing is left.</p>
-          <MeetingContactForm action={saveMeetingContact.bind(null, facts.eventId)} initial={contact.initial} meeting={contact.meeting} autosave />
-        </div>
       )}
       {/* A festival says what publishing does once it can publish (the mock-up's Publish step, 2026-11-11). */}
       {!(festival && blocked) && (
