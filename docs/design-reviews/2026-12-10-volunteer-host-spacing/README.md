@@ -34,8 +34,8 @@ Shots: `NN-page-390.png` is before and `NN-page-390-after.png` is after (also `-
 
 ## Needs more than spacing (not done)
 
-- On phones, the Event settings tab pills wrap to three rows; fixing it is a layout change
-- The To-do card's links are shorter than 44 px
+- On phones, the Event settings tab pills wrap to three rows. Not changed: wrapping so the open section always shows is the owner's choice (docs/design-decisions/2026-11-08-setup-alignment.md, row 1)
+- The To-do card's links are shorter than 44 px. Fixed 2026-12-10: see ../2026-12-10-todo-links/
 
 ## Back links made easier to tap (owner request, 2026-12-09)
 

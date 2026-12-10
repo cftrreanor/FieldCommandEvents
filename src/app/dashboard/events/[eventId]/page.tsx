@@ -1367,13 +1367,17 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
         <h2 id="attention-heading" className="font-semibold">
           To do
         </h2>
-        <ul className="mt-2 space-y-1">
+        {/* Volunteer events: each line is a 44 px tap target, underlined like the other links in cards (2026-12-10). */}
+        <ul className={sp1 ? "mt-1" : "mt-2 space-y-1"}>
           {attention.map((a) => (
             <li key={a.text} className={`flex gap-2 text-sm ${sp1 ? "" : "leading-6"}`}>
-              <span aria-hidden className="text-danger">
+              <span aria-hidden className={`text-danger ${sp1 ? "py-3" : ""}`}>
                 ●
               </span>
-              <Link href={a.href} className="underline-offset-4 hover:underline">
+              <Link
+                href={a.href}
+                className={sp1 ? "flex-1 py-3 underline underline-offset-4 [overflow-wrap:anywhere]" : "underline-offset-4 hover:underline"}
+              >
                 {a.text}
               </Link>
             </li>
