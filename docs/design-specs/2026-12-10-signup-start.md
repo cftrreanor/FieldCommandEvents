@@ -4,10 +4,10 @@
 on the shifts as "Just me", with one line above the shifts for signing up a child or others, and "Add another person"
 at the end. Same people, details, age rules, permission, and emails as today.
 
-Phase: **Design, round 2** (mock-ups redrawn after the panel and owner decisions SS2–SS4). Decision log: `docs/design-decisions/2026-12-10-signup-start.md`.
+Phase: **Design, round 3** (mock-ups redrawn after the light check and owner decisions SS5–SS8; round 2 followed the panel and SS2–SS4). Decision log: `docs/design-decisions/2026-12-10-signup-start.md`.
 Mock-ups: `docs/design-reviews/2026-12-10-signup-start-mockups/` (README lists every screen; `B01`–`B05` are today's
 build). Rendered from real code: today's components, and a throwaway copy of `signup-form.tsx` with this change, on the
-git-ignored route `/qa/signup-start?s=start|childlink-link|teenlink|shifts-start|confirm-step`. Made-up people only: Winter
+git-ignored route `/qa/signup-start?s=start|childlink-link|childlink-link-remembered|childlink-link-full|net|teenlink|shifts-start|confirm-step`. Made-up people only: Winter
 Carnival at Cedar Ridge Elementary, Maya Brooks and her son Sam (10).
 
 Size: a change to one page's flow, so mock-up panel (UX, UI, Content, Engineer, consultant), light and dark, 390 /
@@ -67,6 +67,40 @@ list).
 | Dark coverage | Dark shots for 10, 11, 17, 17d, 18, 21, 22, 25b, 25c |
 | Small targets, mixed button styles | 44 px for every action; the move and "+ Add another child" are outline buttons |
 | "room for 6 more" for the first child | "Adding your first child · up to 6 children" (20) |
+
+## Round 3 changes
+
+Light check: `docs/design-reviews/2026-12-10-signup-start-light-check.md` (R1–R24, severity 1 list). Owner decisions
+SS5–SS8 settle R1–R3 and owner question 4. Where this table and section 2 below disagree, this table wins: section 2 is
+round 2's text, kept for the reasoning, with the round 3 words in section 3.
+
+| Finding or decision | What changed (screens) |
+|---|---|
+| SS5, R3: ask once, reworded | The question is "Is this shift for you?" ("Are these shifts for you?" for 2+): **Yes, for me** / **No, for my child** / **Yes, and I'm under 18**, still required, nothing chosen on the default "Just me" ("Yes, for me" chosen if they picked "Just me" or "Me and others" themselves on the who line). No question when "Only my child or children" was chosen on the who line or came from the child link: the banner and its Undo say where the shift goes (13, 16c, 24). After "No, for my child" the question stays, answered, so it can be changed (17d, 17e). The review's "Picked this for your child?" shows only when the question wasn't answered; every step-through path passes the question, so it doesn't show on 18, and 18b draws its look |
+| SS6, R1: wait for the parent's choice | A moved shift the child can't take is worked out once the age box is left, from every rule the server checks (`blockedFor`: age, adults-only, spots held for adults, overlap), never while typing. Until "I'll work it myself" or "Pick another for Sam" is chosen it counts nowhere: the row has the ruled-out look ("Not for Sam: ages 12 and up"), the bar says "Adding Sam · 1 shift to sort out" (20) or "Sam: nothing yet · 1 shift to sort out" (21b), and "Review and confirm" goes back to the box with "Choose what happens to Carnival games first" (21c). "Next: pick Sam's shifts" still goes on (the box is at the top of Sam's jobs too). Nobody gets the shift quietly |
+| SS7, R2: one "for my child" answer | One "No, for my child"; with 2+ shifts, "Which shifts are for your child?" sits after the whole radio group (outside the fieldset), every shift checked, "Untick any you'll work yourself". An unticked shift stays the parent's and makes it "Me and others" (17e) |
+| SS8, R24: keep the takeover | "I'm Sam's parent: sign Sam up here" stays. The parent email and phone the teen typed fill the parent's details; the name boxes are empty; the permission box stays required on the review (25c, 25d) |
+| R4: typed details survive | Changing the answer never clears what was typed (17c → 17d). The child link's details come from session storage (never the address); a remembered person shows "Phone ending 0193 · Use a different number" (24b; the sample data's number) |
+| R5: the who line keeps its place and link | One order on every step: the who line, then the back link, then at most one banner. The line names people and always has its link ("Signing up: Sam · Change" on 19–22 and 25d, "You and Sam · Change" on 20b and 26). "Picked so far" groups picks by person (26). With people added, Change opens the same choice; a choice that would drop someone says why (26b) |
+| R6: one Undo | "Back: undo giving the shifts to your child" is gone; "‹ Your details" goes back one step (19, 20) |
+| R7: "not ready" looks one way | The house muted button (solid muted fill, readable words, 1.5 px edge, still pressable; a tap says what's missing): "Next: your details" with nothing picked (10, 11, 14, 27), the main button while the question is unanswered (17, 17f), and Confirm until the permission box is checked (22, 22b). Empty detail boxes keep today's filled button (L13) |
+| R8: the unavailable option | Solid hairline edge on the page fill, no radio, title in full text, "Not available: under-18s need a shift of their own" under it, `aria-disabled` with that line as its description (25b) |
+| R9: short header after the start screen | The full header only on the start screen ("How would you like to help?", or a shifts-only event's job list) and the closed/full screens; 13, 16c, and 24 are short |
+| R10: tap targets | Change and "Add a child or others" have a 44 px hit area with side padding; each ⓘ is already a 44 × 44 px button (InfoButton), drawn the same |
+| R11: the review's move is a text link | "Picked this for your child? Give it to them" in the row's own link style (18b) |
+| R12: one banner, Undo on the right | One banner per step, Undo a 44 px button on its right that wraps as a whole (16c, 19, 20b, 24, 25d). The group count moved to the bar ("Adding Sam") |
+| R13: the box is a warning box | Warning fill, warning edge with a thick left edge, a bold lead ("Not for Sam:"), two equal buttons (20, 21b, 21c; see departures for their layout) |
+| R14: ruled-out rows stay readable | Muted text at full strength on the page fill, hairline edge, no chevron, no fading (21, 21b) |
+| R15: the bar keeps its layout | With the keyboard up the status stays left and the button right (17b). At 1440 the review's Confirm is on the right, its hint on the left (18-1440) |
+| R16: "Me and others" with nothing picked | Ready, not muted: "You: nothing yet · you can add others next" and "Next: add someone", which opens your details with "Save and add another person" (12) |
+| R17: a real form error | `fieldset` and `legend`, native radios (one radio look), `aria-invalid` on them, the error line under the group linked by `aria-describedby`, focus to the first radio and scrolled clear of the bar (17c). One `answer` state: arrow keys only change the answer; the child is created at "Next: your child" |
+| R18: an 18-year-old "child" | On leaving the age box, 18 or more makes them an added adult: "Sam is 18, so they'll sign up as an adult" with "Change the age"; the name label becomes "Full name" (20c). Under 5 shows today's "Please enter an age from 5 to 17 for anyone under 18." under the box (not drawn) |
+| R19: the `?who=children&shift=` link | The full form takes any open `?shift=`; `who` is read only as "children" and removed from the address. A filled shift says so: "Face painting, 4:00 – 6:00 PM filled up. Pick another for your child after their details" (24c) |
+| R20: "‹ Your picks" in child-only mode | Not shown; the phone's Back agrees (it can't open the parent's picking pages in that mode). The waiting shift is changed on Sam's shifts (13, 16c, 24) |
+| R21: items stay with the parent | In child-only mode a bake-sale item shows on the parent's review row, under "Parent or guardian, not taking a shift" (22b) |
+| R22: words | "Add a child or others" (the who line's link while "Just me"); "Cancel"; "I'm Sam's parent: sign Sam up here"; "Or send this link to a parent or guardian. It includes the shift you picked. Nothing is saved yet."; "For your child: Concessions, 4:00 – 5:30 PM. It stays picked if it's still open · Undo"; "If blank, organizers get your number instead"; "I'll work it myself" with "You're now signed up too · Undo" |
+| R23: one story | Concessions, 4:00 – 5:30 PM is the moved shift on every main-story screen (15–19, 21, 22, 24, 25); the ruled-out branch is Carnival games, 4:00 – 6:00 PM on all of its screens (20, 20b, 21b, 21c). See the mock-up README |
+| Severity 1 | Bar words in one pattern ("Nothing picked yet", "1 shift picked"; named: "You: 1 shift · Sam: nothing yet"; "Your child: 1 shift"); "We'll send the confirmation here" without a period everywhere; "organizers" in the phone hint and the review's privacy line; 17c "Choose who this shift is for"; "‹ Shifts or items"; Sam's intro in two lines; one dark link colour (the brand #9CC3EE); one radio look; "Remove Sam" left-aligned on 21 and 22; "Last step: check and confirm" on one line; 16b drawn with "Your pick stays yours. You'll add others after your details"; Change has `aria-expanded`, the choice opens under the line with focus on its heading, and Cancel, Esc, or a choice returns focus to the link; the "· you" tag only when more than one person signs up |
 
 ## 2. The design, screen by screen (round 2)
 
@@ -181,6 +215,24 @@ As today. Issues 459 and 460 cover today's faint unavailable jobs and the every-
 
 No exclamation points; no periods on buttons, labels, or incomplete lines; "sign up" the verb, "sign-up" the noun.
 
+### Words changed in round 3
+
+| Where | Words |
+|---|---|
+| Who line | Signing up: Just me · Add a child or others / Signing up: You and Sam · Change / Signing up: Sam · Change |
+| Open choice | Cancel; unavailable: "Not available: under-18s need a shift of their own", "Not available: remove Sam on the last step first", "Not available: you have a shift of your own" |
+| Details question | Is this shift for you? (Are these shifts for you?) / Yes, for me / No, for my child / Yes, and I'm under 18 |
+| 2+ shifts | Which shifts are for your child? / Untick any you'll work yourself |
+| Unanswered | Choose who this shift is for (the same in the bar) |
+| Bar | Nothing picked yet / 1 shift picked / You: nothing yet · you can add others next / Your child: 1 shift / Sam: nothing yet · 1 shift to sort out |
+| Ruled out | Not for Sam: Carnival games, 4:00 – 6:00 PM is for ages 12 and up / I'll work it myself / Pick another for Sam / Choose what happens to Carnival games first / You're now signed up too · Undo |
+| 18 or older | Sam is 18, so they'll sign up as an adult. / Change the age |
+| Review net | Picked this for your child? Give it to them |
+| Child link | For your child: Concessions, 4:00 – 5:30 PM. It stays picked if it's still open · Undo / …filled up. Pick another for your child after their details |
+| Under 13 | I'm Sam's parent: sign Sam up here / Or send this link to a parent or guardian. It includes the shift you picked. Nothing is saved yet. |
+| Takeover | Sam is added with the shift picked. Now add your details · Undo |
+| Child's phone | If blank, organizers get your number instead |
+
 ## 4. Accessibility
 
 - **Change** is a button, `aria-expanded`, `aria-controls="who-choices"`. Opening moves focus to the h2 "Who are you
@@ -225,6 +277,16 @@ unavailable card, under the age box). L37 one line of help, the rest behind ⓘ.
 result shows at the top of the screen it lands on (19, 25d). L42 age tags before picking. L16 no new personal details.
 Brand name only from brand.ts; no exclamation points; Oxford comma.
 
+**Round 3 self-check** (every round 3 screen opened at 390, the dark shots, and 1440): L1 the bar, the row marks, and
+the review agree, and a shift to sort out counts nowhere (20, 21b, 21c); L2 unanswered, answered, switched, ruled out,
+sorted, 18, filled link, remembered, and the review's net are drawn; L3 typed details survive every switch (17d, 25d);
+L5 "Only my child or children" on the who line, "No, for my child" in the question, each said once; L6 one dark link
+colour, dark shots for 10, 11, 17, 17d, 18, 21, 22, 25b, 25c; L7 ruled-out rows and the unavailable option are not
+faded; L9 amber only on the box that blocks Review; L12 44 px for the who link, Undo, the box buttons, and ⓘ; L13 one
+filled button per screen (the takeover's in 25c; the bar's is gone there); L22 nothing red until tried (17 vs 17c,
+20 vs 21c); L29 one error per problem (the box's line, not the bar, on 21c); L33 every unavailable choice says why
+beside it; L40 keyboard shots 13b, 17b; L41 every move's banner is at the top of the screen it lands on.
+
 ## 7. Open questions for the owner
 
 None blocking. One to confirm: the details question adds one tap for every adult with a shift (2.8). It's what SS2
@@ -245,3 +307,18 @@ asked for; noted so it isn't a surprise in the timing check.
   buttons; Undo and Back restore the snapshot; the takeover keeps email and phone; the child link prefills; picks never
   cleared. No database change and no security test change: the server sees the same payload as today's "Only my child or
   children".
+
+## Designer's departures (round 3)
+
+| What | Why |
+|---|---|
+| R13 asked for two equal buttons side by side; on a phone they are equal and stacked full width, side by side from 640 px | At 390 px inside the card, "Pick another for Sam" and "I'll work it myself" wrap onto two lines side by side; stacked keeps one layout on 20 and 21b with each button on one line |
+| R22's "Add a child or others" is the who line's link while the sign-up is "Just me"; once anyone else is in it, the link reads "Change" (R5) | The light check asked for both words. "Add a child or others" says what the link is for when that's the only reason to use it, and replaces the second "Tap Change" line; "Change" stays wherever people are already named |
+| Change with people added (26b) needed a behavior the report didn't give | It opens the same choice. "Me and others" from only children is today's "Take a shift or bring something too". A choice that would drop someone or someone's shift is shown as not available, with why ("Not available: remove Sam on the last step first"), rather than removing anyone from here |
+| R18 adds a "Change the age" link beside "Sam is 18, so they'll sign up as an adult" | Once 18 turns them into an adult the age box goes away; without the link a mistyped age (81 for 8) couldn't be fixed on that screen |
+| R16's "Next: add someone" opens your details first | Your details are needed before anyone is added (today's order); that screen's button is "Save and add another person" |
+| 18b is drawn with a mock-up switch (`s=net`) | SS5 keeps the review's prompt only for an unanswered question, and no step-through path reaches the review that way today; the screen shows its look (R11) in case a later path does |
+| R7 for empty detail boxes | The muted "not ready" look is used for the pick, the question, and permission. A form with only empty boxes keeps today's filled button that says what's missing when tapped (L13, data-solid), as R7 named only those cases |
+| Not drawn: the under-5 message, Change opened with Sam added in child-only mode, and Back/Forward | Under 5 reuses today's server message under the age box; the others follow from 26b and section 2.10 |
+| Still "the people running this event" in two places | The remembered phone's note (24b) and the child's phone ⓘ come from the shared `PHONE_SEEN_BY` words in `src/lib/group-signup.ts`, which these mock-ups don't change; the build should say "organizers" there too |
+
