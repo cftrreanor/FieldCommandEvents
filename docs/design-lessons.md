@@ -211,6 +211,9 @@ else is a calm "Before contest day" item with a due date and the reason for the 
   flagged a month early, unexplained "due Mar 6").
 - **Again in:** My team part 3 built ("Offer waiting" in amber for a normal pending offer).
   **Sharper rule:** waiting on someone else is neutral, never amber; amber means you need to act.
+- **Again in:** setup shared fixes mock-ups (the step you're on shown "◆ Now" in amber, and "◆ Not saved yet" on a
+  step nothing was typed into). **Sharper rule:** where you are is never a warning; amber is for a step you've been to
+  that still needs something.
 
 ## L10. No doors to empty rooms, no dead ends
 Don't offer a link or action before there's something behind it (a volunteer link with no jobs,
@@ -319,6 +322,9 @@ sees them and when. Defaults filled in from someone's profile are suggestions un
   co-hosts" everywhere else). One sentence about who sees what, quoted everywhere.
 - **Again in:** visitor check-in report mock-ups ("only hosts and co-hosts" while Volunteer Leads could read the same
   details for check-in; repeated three times in small text). Check the database's read rules before writing the line.
+- **Again in:** setup shared fixes mock-ups (an event-day screen for "another Host" who sees no names, copied from a
+  built message that a later migration made untrue: `20261228000000_reschedule_meetings.sql` gives Hosts and Co-hosts
+  the bookings). **Sharper check:** read the newest migration that defines the rule, not the built words about it.
 
 ## L19. A state that depends on a date is a state everywhere
 When something can be "scheduled" or "opens later", every badge, button, count, email, and
@@ -389,6 +395,8 @@ Every count, time, and "N directors" in a mock-up comes from the same sample dat
   Saturday) and round 2 (a break window over another group's slot; "2 groups after them" with 1 left; "Now" for a
   group nobody marked).
 - **Check:** for each number on a board, point to where it comes from; screens of the same moment show the same facts.
+- **Again in:** setup shared fixes mock-ups (the conference "don't fit" card said 1, its bar and button said 2; found
+  by all five reviewers).
 
 ## L27. Example text never looks typed
 Example text in an empty box is visibly quieter than a typed answer in light and dark (a softer color plus italics),
