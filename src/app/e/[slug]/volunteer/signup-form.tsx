@@ -170,6 +170,11 @@ class StepHistory {
   recheck = false;
   /** The next step replaces this entry instead of adding one (the review after a passed recheck). */
   replaceNext = false;
+  /**
+   * Back reached the first screen with picks, and a copy of it was pushed so the next Back stays here (spec 2026-12-10
+   * signup start, 2.10). Cleared by any new step.
+   */
+  guarded = false;
   constructor(first: Step) {
     this.trail = [first];
   }
@@ -177,6 +182,7 @@ class StepHistory {
   record(to: Step, replace: boolean) {
     const swap = replace || this.replaceNext;
     this.replaceNext = false;
+    this.guarded = false;
     if (!swap) {
       this.at += 1;
       this.trail = this.trail.slice(0, this.at);
@@ -195,7 +201,7 @@ class StepHistory {
     for (let n = 1; n <= 2 && this.at - n >= 0; n++) if (JSON.stringify(this.trail[this.at - n]) === JSON.stringify(to)) return n;
     return 0;
   }
-  setFlags(flags: Partial<Pick<StepHistory, "done" | "recheck" | "replaceNext">>) {
+  setFlags(flags: Partial<Pick<StepHistory, "done" | "recheck" | "replaceNext" | "guarded">>) {
     Object.assign(this, flags);
   }
 }
@@ -458,6 +464,7 @@ export function SignupForm({
     signing: null as Signing | null,
     gate: ((count: number) => ({ to: { kind: "review" }, count })) as (count: number) => { to: Step; problem?: string; submit?: boolean },
     step: initialStep as Step,
+    picked: false,
   });
   useEffect(() => {
     if (!stepped) return;
@@ -522,6 +529,13 @@ export function SignupForm({
       setMissing(0);
       setStepNow(to);
       window.scrollTo(0, 0);
+      // Back to the first screen with picks (2.10): push a copy of it, so the phone's next Back lands here again with the
+      // picks kept instead of leaving the page; the Back after that leaves.
+      if (at === 0 && live.current.picked && !book.guarded) {
+        const { at: copyAt } = book.record(to, false);
+        book.setFlags({ guarded: true });
+        window.history.pushState({ vs: to, vsAt: copyAt }, "", `${path}${new URL(window.location.href).search}`);
+      }
     };
     window.addEventListener("popstate", onPop);
     return () => {
@@ -649,7 +663,7 @@ export function SignupForm({
   };
 
   useEffect(() => {
-    live.current = { people, savedKeys, reviewed, signing, gate: reviewGate, step };
+    live.current = { people, savedKeys, reviewed, signing, gate: reviewGate, step, picked: mine.length + pickedItems.size + carry.length + people.length > 0 };
   });
   useEffect(() => {
     if (clearedNote && noteOn && step.kind !== noteOn) {
