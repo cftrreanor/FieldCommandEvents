@@ -376,7 +376,7 @@ asked for; noted so it isn't a surprise in the timing check.
 | 20b is drawn on Sam's jobs, not on "Your child" | T8 moved the box (and with it "I'll work it myself") to Sam's jobs; "Your child" keeps 19's form with the short line only, as T3 asked |
 | T7: no "Give your shift to Sam" on "Only my child" in 26b | The owner asked to keep it simple and add no hand-off machinery; it still says "Not available: you have a shift of your own" |
 | T9's row keeps the rule tag beside "Not for Sam" and drops the separate reason line | The rule tag ("Ages 12 and up") was already on the row; a third line repeated it |
-| T13's footer says "Phone numbers deleted 10 days after the event" when the organizer keeps history | "Deleted" alone would be untrue there: adults' names, emails, and shift counts are kept for 5 years. The sample event doesn't keep history, so the shots show "Deleted 10 days after the event" |
+| T13's footer says "Phone numbers deleted 10 days after the event" when the organizer keeps history | "Deleted" alone would be untrue there: adults' names, emails, and shift counts are kept for 2 years. The sample event doesn't keep history, so the shots show "Deleted 10 days after the event" |
 | T16's counting bar is not drawn | Fewer screens: it needs a three-person sign-up, and the words are in the table above |
 | Still "the people running this event" inside two ⓘ panels | Both come from the shared `PHONE_SEEN_BY` in `src/lib/group-signup.ts`, which these mock-ups don't change; the build should say "organizers" there too |
 

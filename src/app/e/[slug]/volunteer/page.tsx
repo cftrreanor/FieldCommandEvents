@@ -78,7 +78,7 @@ export default async function VolunteerSignupPage({
   params,
   searchParams,
 }: Params & {
-  searchParams: Promise<{ via?: string | string[]; shift?: string | string[]; fresh?: string | string[]; form?: string | string[]; minor?: string | string[] }>;
+  searchParams: Promise<{ via?: string | string[]; shift?: string | string[]; fresh?: string | string[]; form?: string | string[]; minor?: string | string[]; who?: string | string[] }>;
 }) {
   const { slug } = await params;
   const query = await searchParams;
@@ -217,10 +217,13 @@ export default async function VolunteerSignupPage({
       startsAt: sh.startsAt,
     })),
   );
-  const wanted = viaShort && isOpen && isUuid(query.shift) ? shiftList.find((sh) => sh.id === query.shift) : undefined;
+  // "Signing up your child?" and the under-13 link (`?who=children`): only children, with the link's shift going to the
+  // first child. `who` is read only as "children"; a plain `?shift=` without it (or without `via`) stays ignored.
+  const forChildren = query.who === "children";
+  const wanted = (viaShort || forChildren) && isOpen && isUuid(query.shift) ? shiftList.find((sh) => sh.id === query.shift) : undefined;
   const fresh = query.fresh === "1";
   // "Under 18? Use the full sign-up form" (and "Use different details" from there): the full form, shift checked.
-  const fullForm = query.form === "full";
+  const fullForm = query.form === "full" || forChildren;
   const remembered = viaShort && !fresh ? await loadRemembered(event.id) : null;
   // Under-18s (and anyone adding people) use the full form, with the shift checked.
   const confirmStep = wanted && !remembered?.minor && !fullForm;
@@ -249,7 +252,7 @@ export default async function VolunteerSignupPage({
           target="_blank"
           rel="noreferrer"
           aria-label="Map, opens in a new tab"
-          className="py-3 font-medium text-brand underline underline-offset-4 dark:text-foreground"
+          className="py-3 font-medium text-brand underline underline-offset-4"
         >
           Map
         </a>
@@ -300,7 +303,7 @@ export default async function VolunteerSignupPage({
         href="/my"
         className={
           vol
-            ? "py-3 font-semibold text-brand underline underline-offset-4 dark:text-foreground"
+            ? "py-3 font-semibold text-brand underline underline-offset-4"
             : "font-medium text-brand underline-offset-4 hover:underline"
         }
       >
@@ -339,7 +342,7 @@ export default async function VolunteerSignupPage({
               eventName={event.name}
               pickHref={`/e/${slug}/volunteer?via=${viaShort}`}
               underHref={stepHref({ form: "full", minor: "1", fresh: "1" })}
-              childHref={stepHref(remembered ? { form: "full" } : { form: "full", fresh: "1" })}
+              childHref={stepHref(remembered ? { form: "full", who: "children" } : { form: "full", fresh: "1", who: "children" })}
               differentHref={stepHref({ fresh: "1" })}
               backHref={stepHref({})}
               startsFull={wanted.spotsLeft <= 0}
@@ -465,6 +468,7 @@ export default async function VolunteerSignupPage({
                   : undefined
               }
               startMinor={fullForm && query.minor === "1"}
+              startChild={forChildren}
               footer={alreadySignedAt(true)}
               tz={tz}
               zone={zoneName(tz)}

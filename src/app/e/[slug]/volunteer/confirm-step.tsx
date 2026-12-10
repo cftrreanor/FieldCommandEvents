@@ -11,7 +11,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { Card, Field, FormMessage, Input } from "@/components/ui";
 import type { ConfirmState } from "./actions";
 import { SignedUpContext } from "./more-ways-block";
-import { PHONE_SEEN_BY } from "@/lib/group-signup";
+import { PHONE_SEEN_BY, carryKey } from "@/lib/group-signup";
 import { Confirmed, confirmFinePrint } from "./signup-form";
 
 export type ConfirmShift = { id: string; job: string; when: string; clock: string; spotsLeft: number; startsAt: string };
@@ -196,7 +196,23 @@ export function ConfirmStep({
               )}
               {/* A parent here for their child: the full form asks who they're signing up first (owner, 2026-12-01). */}
               <p className={remembered ? "-mt-2" : "-mt-4"}>
-                <Link href={childHref} className={LINK}>
+                <Link
+                  href={childHref}
+                  className={LINK}
+                  onClick={(e) => {
+                    // What was typed here goes with the parent to the full form, in this tab's session storage only
+                    // (never the address); the full form reads it once and removes it.
+                    const form = e.currentTarget.closest("form");
+                    const val = (name: string) => (form?.elements.namedItem(name) as HTMLInputElement | null)?.value.trim() ?? "";
+                    const typed = { name: val("name"), email: val("email"), phone: val("phone") };
+                    if (!typed.name && !typed.email && !typed.phone) return;
+                    try {
+                      sessionStorage.setItem(carryKey(pathname), JSON.stringify(typed));
+                    } catch {
+                      // Storage blocked: the full form starts empty.
+                    }
+                  }}
+                >
                   {CONFIRM_CHILD_LINK}
                 </Link>
               </p>

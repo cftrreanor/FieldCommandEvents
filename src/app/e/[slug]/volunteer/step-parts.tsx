@@ -12,7 +12,7 @@ export const FILLED =
   "inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50";
 export const OUTLINE =
   "inline-flex min-h-11 items-center justify-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold hover:border-brand";
-export const LINK = "inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground";
+export const LINK = "inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4";
 export const QUIET_DANGER = "inline-flex min-h-11 items-center text-sm font-medium text-danger underline underline-offset-4";
 
 /** "4:00 PM – 5:30 PM CST" → "4:00 – 5:30 PM" when both ends share AM/PM (the zone is said once, above the list). */
@@ -151,7 +151,7 @@ export function StepBar({
           </>
         ) : (
           <>
-            <div className="kb-one-line flex items-center gap-3">
+            <div className="kb-one-line kb-status-fill flex items-center gap-3">
               {statusLine("min-w-0 flex-1")}
               {!status && <span className="flex-1" />}
               {main}

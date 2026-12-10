@@ -490,6 +490,11 @@ select:has(> option[value=""][disabled]:checked) option {
   flex: 1 1 auto;
   white-space: normal;
 }
+/* The volunteer sign-up's bar keeps its layout while typing: the status fills the left, the button stays right
+   (signup start R15). */
+:root[data-keyboard="up"] .kb-status-fill > [role="status"] {
+  flex: 1 1 auto;
+}
 :root[data-keyboard="up"] .kb-one-line > :is(a, button) {
   flex: none;
   white-space: nowrap;

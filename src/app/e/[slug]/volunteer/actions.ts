@@ -171,7 +171,7 @@ export async function signUpVolunteer(eventId: string, _prev: SignupState, formD
       people,
       others,
       // The words shown at the permission box, saved word for word with each permission record.
-      consent: consentWording(booker.minor, people.some((p) => p.minor)),
+      consent: consentWording(booker.minor, people.some((p) => p.minor), people.filter((p) => p.minor).map((p) => p.name)),
     },
     helpLinkSource(formData.get("via")),
   );
