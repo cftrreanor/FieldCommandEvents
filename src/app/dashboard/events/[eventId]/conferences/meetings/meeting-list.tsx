@@ -75,6 +75,7 @@ export function MeetingList({
   meeting = false,
   slots,
   days,
+  outside = new Set<string>(),
 }: {
   /** Open times a meeting can be rescheduled to. */
   slots: OpenSlot[];
@@ -90,6 +91,8 @@ export function MeetingList({
   summaryHref: string;
   /** Meetings: people, not families, and no child. */
   meeting?: boolean;
+  /** Bookings the hours no longer cover (the page's own list): their cards say so. */
+  outside?: Set<string>;
 }) {
   // Who each booking is: the child, or with no child's name, the first parent.
   const nameOf = (b: { child: string | null; parents: MeetingParent[] }) => b.child ?? b.parents[0]?.name ?? "";
@@ -165,10 +168,14 @@ export function MeetingList({
   const later = today ? upcoming.filter((r) => dayOf(r) > today) : [];
   const laterDays = [...new Map(later.map((r) => [dayOf(r), r.kind === "meeting" ? (r.dayLabel ?? "") : ""]))];
 
+  // A contact link on its own line: 44 px to tap, with no margin of its own (spacing standard: links count their own air).
+  const contact = "inline-flex min-h-11 items-center text-brand underline-offset-4 hover:underline [overflow-wrap:anywhere] dark:text-foreground print:min-h-0";
+
   const row = (r: MeetingRow) =>
     r.kind === "break" ? (
-      <li key={r.key} className="flex gap-4 px-3 py-1 text-sm text-muted">
-        <span className="w-36 shrink-0 tabular-nums">{r.time}</span>
+      // A break reads like an open time's row, quieter, at 44 px.
+      <li key={r.key} className="flex min-h-11 items-center gap-3 px-3 text-sm text-muted">
+        <span className="shrink-0 whitespace-nowrap tabular-nums">{r.time}</span>
         <span>{r.label}</span>
       </li>
     ) : r.booking ? (
@@ -176,119 +183,128 @@ export function MeetingList({
         key={r.key}
         // The teacher's emails and calendar invite link straight here ("Mark Met or No-show").
         id={`meeting-${r.booking.id}`}
-        className={`scroll-mt-52 break-inside-avoid rounded-xl border shadow-card target:ring-2 target:ring-brand print:shadow-none ${
+        className={`scroll-mt-40 break-inside-avoid rounded-xl border shadow-card target:ring-2 target:ring-brand print:shadow-none ${
           r.status === "now" ? "border-brand ring-2 ring-brand" : "border-border"
         } ${r.status === "past" ? "bg-background shadow-none" : "bg-surface"}`}
       >
-        <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 space-y-1">
-            <p className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="font-semibold tabular-nums">{r.time}</span>
-              {r.status && (
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                    r.status === "now" ? "bg-brand text-brand-foreground" : "bg-background text-muted ring-1 ring-border"
-                  }`}
-                >
-                  {STATUS[r.status]}
-                </span>
-              )}
-              {r.booking.mode && <span className="text-muted">· {r.booking.mode}</span>}
-              {outcomes[r.key] && (
-                <span className="hidden font-semibold print:inline">· {outcomes[r.key] === "met" ? "Met" : "No-show"}</span>
-              )}
-            </p>
-            <p className="text-lg font-semibold">{nameOf(r.booking)}</p>
-            {r.booking.call && (
-              <a
-                href={`tel:${r.booking.call.tel}`}
-                className="inline-flex min-h-11 items-center gap-2 rounded-md border border-brand px-3 text-sm font-semibold text-brand hover:bg-brand-soft print:min-h-0 print:border-0 print:px-0"
+        <div className="space-y-1 px-4 pb-1 pt-3">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <span className="font-semibold tabular-nums">{r.time}</span>
+            {r.status && (
+              <span
+                className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                  r.status === "now" ? "bg-brand text-brand-foreground" : "bg-background text-muted ring-1 ring-border"
+                }`}
               >
-                <LineIcon name="phone" inline />Call {r.booking.call.display}
-              </a>
+                {STATUS[r.status]}
+              </span>
             )}
-            <ul className="text-sm">
-              {r.booking.parents.map((p, i) => (
-                <li key={p.email} className="flex flex-wrap items-center gap-x-4">
-                  {/* With no child's name, the first person is already the heading above. */}
-                  {(r.booking!.child || i > 0) && <span className="font-medium">{p.name}</span>}
-                  <a href={`mailto:${p.email}`} className="inline-flex min-h-11 items-center text-brand hover:underline print:min-h-0">
-                    {p.email}
-                  </a>
-                  {p.phone && (
-                    <a href={`tel:${p.phone}`} className="inline-flex min-h-11 items-center text-brand hover:underline print:min-h-0">
-                      {p.phoneDisplay}
-                    </a>
-                  )}
-                </li>
-              ))}
-            </ul>
-            {r.booking.note && (
-              <p className="mt-1 rounded-md bg-background px-3 py-2 text-sm">
-                <span className="font-medium">Note: </span>
-                {r.booking.note}
-              </p>
+            {r.booking.mode && <span className="text-muted">· {r.booking.mode}</span>}
+            {/* The card says what the warning at the top says about it, in the same words (the page's own list). */}
+            {outside.has(r.booking.id) && (
+              <span className="rounded-full border border-warning/50 bg-warning-soft px-2 py-0.5 text-xs font-semibold text-foreground">
+                Outside your hours now
+              </span>
             )}
-          </div>
-          {r.booking.started && r.booking.outcome !== undefined ? (
-            <div
-              className="flex shrink-0 gap-2 print:hidden"
-              role="group"
-              aria-label={`How the meeting with ${whoOf(r.booking)} went`}
+            {outcomes[r.key] && (
+              <span className="hidden font-semibold print:inline">· {outcomes[r.key] === "met" ? "Met" : "No-show"}</span>
+            )}
+          </p>
+          <p className="text-lg font-semibold leading-tight">{nameOf(r.booking)}</p>
+          {r.booking.call && (
+            <a
+              href={`tel:${r.booking.call.tel}`}
+              className="!my-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-brand px-3 text-sm font-semibold text-brand hover:bg-brand-soft dark:text-foreground print:min-h-0 print:border-0 print:px-0 sm:inline-flex sm:w-auto"
             >
-              {OUTCOMES.map((o) => {
-                const on = outcomes[r.key] === o.value;
-                const booking = r.booking!;
-                return (
-                  <button
-                    key={o.value}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => mark(r.key, outcomes[r.key], o.value, booking.setOutcome)}
-                    className={`min-h-11 min-w-24 rounded-md border px-3 text-sm font-semibold transition ${
-                      on ? `${o.on} text-foreground` : "border-field-border bg-surface hover:border-brand"
-                    }`}
-                  >
-                    {on && <span aria-hidden>✓ </span>}
-                    {o.label}
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            !r.booking.started && (
-              <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 print:hidden">
-                <RescheduleButton
-                  who={whoOf(r.booking)}
-                  them={r.booking.child ? "the family" : "them"}
-                  current={r.booking.when}
-                  slots={slots}
-                  days={days}
-                  action={r.booking.reschedule}
-                />
-                <CancelMeetingButton who={whoOf(r.booking)} them={r.booking.child ? "the family" : "them"} action={r.booking.cancel} />
-              </div>
-            )
+              <LineIcon name="phone" inline />Call {r.booking.call.display}
+            </a>
+          )}
+          {/* Each person on one line where it fits (name, email, phone); the 44 px links stand in for the card's bottom padding. */}
+          <ul className="text-sm">
+            {r.booking.parents.map((p, i) => (
+              <li key={p.email} className="flex flex-wrap items-center gap-x-4">
+                {/* With no child's name, the first person is already the heading above. */}
+                {(r.booking!.child || i > 0) && <span className="font-medium">{p.name}</span>}
+                <a href={`mailto:${p.email}`} className={contact}>
+                  {p.email}
+                </a>
+                {p.phone && (
+                  <a href={`tel:${p.phone}`} className={contact}>
+                    {p.phoneDisplay}
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+          {r.booking.note && (
+            <p className="!mb-3 !mt-1 rounded-md bg-background px-3 py-2 text-sm">
+              <span className="font-medium">Note: </span>
+              {r.booking.note}
+            </p>
           )}
         </div>
+        {/* The card's actions sit in its foot: two equal 44 px buttons (Met and No-show once it has started), at the right on desktop. */}
+        {r.booking.started && r.booking.outcome !== undefined ? (
+          <div
+            className="grid grid-cols-2 gap-2 border-t border-border px-4 py-2 print:hidden sm:flex sm:justify-end"
+            role="group"
+            aria-label={`How the meeting with ${whoOf(r.booking)} went`}
+          >
+            {OUTCOMES.map((o) => {
+              const on = outcomes[r.key] === o.value;
+              const booking = r.booking!;
+              return (
+                <button
+                  key={o.value}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => mark(r.key, outcomes[r.key], o.value, booking.setOutcome)}
+                  className={`min-h-11 min-w-24 rounded-md border px-3 text-sm font-semibold transition ${
+                    on ? `${o.on} text-foreground` : "border-field-border bg-surface hover:border-brand"
+                  }`}
+                >
+                  {on && <span aria-hidden>✓ </span>}
+                  {o.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          !r.booking.started && (
+            <div className="grid grid-cols-2 gap-2 border-t border-border px-4 py-2 print:hidden sm:flex sm:justify-end [&>button]:sm:w-auto">
+              <RescheduleButton
+                who={whoOf(r.booking)}
+                them={r.booking.child ? "the family" : "them"}
+                current={r.booking.when}
+                slots={slots}
+                days={days}
+                action={r.booking.reschedule}
+              />
+              <CancelMeetingButton who={whoOf(r.booking)} them={r.booking.child ? "the family" : "them"} action={r.booking.cancel} />
+            </div>
+          )
+        )}
       </li>
     ) : (
-      // An open time reads as open in both modes: a dashed edge you can see, and an "Open" tag (dark mode's muted text is white).
-      <li key={r.key} className="flex items-center gap-4 rounded-xl border border-dashed border-field-border px-3 py-2.5 text-sm">
-        <span className="w-44 shrink-0 whitespace-nowrap tabular-nums">{r.time}</span>
+      // An open time reads as open in both modes: a dashed edge you can see, and an "Open" tag (dark mode's muted text is
+      // white). 44 px tall, with the time at its own width so "Open" sits beside it.
+      <li key={r.key} className="flex min-h-11 items-center gap-3 rounded-xl border border-dashed border-field-border px-3 text-sm">
+        <span className="shrink-0 whitespace-nowrap tabular-nums">{r.time}</span>
         <span className="rounded-full border border-field-border px-2 py-0.5 text-xs font-semibold">Open</span>
       </li>
     );
 
+  const sectionHead = "text-lg font-semibold leading-tight";
   return (
     <div>
+      {/* Only the count and the search stay pinned at the top while scrolling (about 128 px on a phone). */}
       <div className="sticky top-0 z-10 -mx-4 border-b border-border bg-background/95 px-4 py-3 backdrop-blur print:static print:border-0 print:p-0 sm:mx-0 sm:rounded-lg sm:border">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
           <p className="text-sm font-medium">
             <span className="text-2xl font-semibold tabular-nums">{booked}</span>
             <span className="text-muted">
-              {" "}
-              {total === null ? ` ${booked === 1 ? "meeting" : "meetings"} booked` : ` / ${total} times booked · ${total - booked} open`}
+              {/* "Open" never reads as a negative number (display only; the booked-of-total count is today's). */}
+              {total === null ? ` ${booked === 1 ? "meeting" : "meetings"} booked` : ` / ${total} times booked · ${Math.max(0, total - booked)} open`}
               {met + noShows > 0 && ` · ${met} met · ${noShows} ${noShows === 1 ? "no-show" : "no-shows"}`}
             </span>
           </p>
@@ -303,106 +319,107 @@ export function MeetingList({
             />
           </label>
         </div>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-5 text-sm print:hidden">
-          {total === null ? (
-            // Weekly hours list booked meetings only.
-            <span />
-          ) : (
-            <label className="inline-flex min-h-11 items-center gap-2">
-              <input type="checkbox" checked={openTimes} onChange={(e) => setOpenTimes(e.target.checked)} className="h-4 w-4" />
-              Show open times and breaks
-            </label>
-          )}
-          <details ref={menu} className="group relative">
-            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 font-medium text-brand hover:underline">
-              Print or copy
-              <span aria-hidden className="text-xs transition group-open:rotate-180">
-                ▾
-              </span>
-            </summary>
-            <div className="absolute right-0 z-20 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-surface p-2 shadow-lg">
-              <ul>
-                <li>
-                  <Link href={summaryHref} className="flex min-h-11 items-center rounded-md px-3 font-medium hover:bg-background">
-                    Print summary
-                  </Link>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    className="flex min-h-11 w-full items-center rounded-md px-3 text-left font-medium hover:bg-background"
-                    onClick={() => window.print()}
-                  >
-                    Print full list
-                  </button>
-                </li>
-                {emails.length > 0 && (
-                  <li>
-                    <button
-                      type="button"
-                      className="flex min-h-11 w-full items-center rounded-md px-3 text-left font-medium hover:bg-background"
-                      onClick={async () => {
-                        const list = emails.join(", ");
-                        try {
-                          await navigator.clipboard.writeText(list);
-                          toast(`Copied ${emails.length} ${meeting ? "" : "parent "}${emails.length === 1 ? "email" : "emails"}`);
-                        } catch {
-                          await copyDialog("Copy these emails", list);
-                        }
-                      }}
-                    >
-                      {meeting ? "Copy all emails" : "Copy all parent emails"}
-                    </button>
-                  </li>
-                )}
-              </ul>
-              <p className="mt-1 border-t border-border px-3 pt-2 text-xs text-muted">{RECORDS_NOTE}</p>
-            </div>
-          </details>
-        </div>
         {error && (
           <p className="mt-2 text-sm text-danger" role="alert">
             {error}
           </p>
         )}
       </div>
+      {/* Under the pinned part, scrolling away with the page: the same controls, default, and menu. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-5 text-sm print:hidden">
+        {total === null ? (
+          // Weekly hours list booked meetings only.
+          <span />
+        ) : (
+          <label className="inline-flex min-h-11 items-center gap-2">
+            <input type="checkbox" checked={openTimes} onChange={(e) => setOpenTimes(e.target.checked)} className="h-4 w-4" />
+            Show open times and breaks
+          </label>
+        )}
+        <details ref={menu} className="group relative">
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 font-medium text-brand hover:underline dark:text-foreground">
+            Print or copy
+            <span aria-hidden className="text-xs transition group-open:rotate-180">
+              ▾
+            </span>
+          </summary>
+          <div className="absolute right-0 z-20 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-surface p-2 shadow-lg">
+            <ul>
+              <li>
+                <Link href={summaryHref} className="flex min-h-11 items-center rounded-md px-3 font-medium hover:bg-background">
+                  Print summary
+                </Link>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  className="flex min-h-11 w-full items-center rounded-md px-3 text-left font-medium hover:bg-background"
+                  onClick={() => window.print()}
+                >
+                  Print full list
+                </button>
+              </li>
+              {emails.length > 0 && (
+                <li>
+                  <button
+                    type="button"
+                    className="flex min-h-11 w-full items-center rounded-md px-3 text-left font-medium hover:bg-background"
+                    onClick={async () => {
+                      const list = emails.join(", ");
+                      try {
+                        await navigator.clipboard.writeText(list);
+                        toast(`Copied ${emails.length} ${meeting ? "" : "parent "}${emails.length === 1 ? "email" : "emails"}`);
+                      } catch {
+                        await copyDialog("Copy these emails", list);
+                      }
+                    }}
+                  >
+                    {meeting ? "Copy all emails" : "Copy all parent emails"}
+                  </button>
+                </li>
+              )}
+            </ul>
+            <p className="mt-1 border-t border-border px-3 pt-2 text-xs text-muted">{RECORDS_NOTE}</p>
+          </div>
+        </details>
+      </div>
 
       {total !== null && !openTimes && !q && (
-        <p className="mt-3 flex flex-wrap items-center gap-x-2 rounded-md bg-background px-3 py-2 text-sm text-muted print:hidden">
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 rounded-md bg-background px-3 text-sm text-muted print:hidden">
           Open times and breaks are hidden.
-          <button type="button" onClick={() => setOpenTimes(true)} className="font-medium text-brand underline">
+          <button type="button" onClick={() => setOpenTimes(true)} className="inline-flex min-h-11 items-center font-medium text-brand underline dark:text-foreground">
             Show them
           </button>
         </p>
       )}
       {shown.length === 0 ? (
-        <p className="mt-6 text-muted">{q ? (meeting ? "No one matches that." : "No family matches that.") : "No meetings booked yet."}</p>
+        <p className="mt-3 text-muted">{q ? (meeting ? "No one matches that." : "No family matches that.") : "No meetings booked yet."}</p>
       ) : (
         <>
           {today ? (
             <>
-              <section className="mt-5" aria-labelledby="today-meetings">
-                <h2 id="today-meetings" className="text-lg font-semibold">
+              <section className="mt-3" aria-labelledby="today-meetings">
+                <h2 id="today-meetings" className={sectionHead}>
                   Today
                 </h2>
                 {todays.length > 0 ? (
-                  <ol className="mt-3 space-y-3">{todays.map(row)}</ol>
+                  <ol className="mt-2 space-y-3 sm:mt-3">{todays.map(row)}</ol>
                 ) : (
                   <p className="mt-1 text-muted">{q ? (meeting ? "No one matches that today." : "No family matches that today.") : "No meetings today."}</p>
                 )}
               </section>
               {toMark.length > 0 && (
-                <section className="mt-10 print:mt-6" aria-labelledby="needs-marking">
-                  <h2 id="needs-marking" className="text-lg font-semibold">
+                <section className="mt-6 sm:mt-8 print:mt-6" aria-labelledby="needs-marking">
+                  <h2 id="needs-marking" className={sectionHead}>
                     Needs marking <span className="font-normal text-muted">({toMark.length})</span>
                   </h2>
                   <p className="mt-1 text-sm text-muted print:hidden">Earlier meetings. Mark each one Met or No-show.</p>
-                  <ol className="mt-3 space-y-3">{toMark.map(row)}</ol>
+                  <ol className="mt-2 space-y-3 sm:mt-3">{toMark.map(row)}</ol>
                 </section>
               )}
               {later.length > 0 && (
-                <section className="mt-10 print:mt-6" aria-labelledby="upcoming-meetings">
-                  <h2 id="upcoming-meetings" className="text-lg font-semibold">
+                <section className="mt-6 sm:mt-8 print:mt-6" aria-labelledby="upcoming-meetings">
+                  <h2 id="upcoming-meetings" className={sectionHead}>
                     Upcoming <span className="font-normal text-muted">({later.length})</span>
                   </h2>
                   {laterDays.map(([d, label]) => (
@@ -415,17 +432,17 @@ export function MeetingList({
               )}
             </>
           ) : upcoming.length > 0 ? (
-            <ol className="mt-5 space-y-3">{upcoming.map(row)}</ol>
+            <ol className="mt-3 space-y-3">{upcoming.map(row)}</ol>
           ) : (
-            <p className="mt-6 text-muted">{finished.length ? "Every meeting is marked." : "No meetings left."}</p>
+            <p className="mt-3 text-muted">{finished.length ? "Every meeting is marked." : "No meetings left."}</p>
           )}
           {finished.length > 0 && (
-            <section className="mt-10 print:mt-6" aria-labelledby="past-meetings">
-              <h2 id="past-meetings" className="text-lg font-semibold">
+            <section className="mt-6 sm:mt-8 print:mt-6" aria-labelledby="past-meetings">
+              <h2 id="past-meetings" className={sectionHead}>
                 Past meetings <span className="font-normal text-muted">({finished.length})</span>
               </h2>
               <p className="mt-1 text-sm text-muted print:hidden">Marked Met or No-show. Tap again to undo.</p>
-              <ol className="mt-3 space-y-3">{finished.map(row)}</ol>
+              <ol className="mt-2 space-y-3 sm:mt-3">{finished.map(row)}</ol>
             </section>
           )}
         </>
