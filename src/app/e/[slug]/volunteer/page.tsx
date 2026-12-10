@@ -14,6 +14,7 @@ import { currentSpots, signUpVolunteer } from "./actions";
 import { eventPhase, sortStations } from "@/lib/contest-day";
 import { hasBooths } from "@/lib/event-types";
 import { SignupForm, type PublicStation } from "./signup-form";
+import { LINK_SHIFTS_MAX } from "@/lib/group-signup";
 import { helpLinkSource } from "@/lib/help-link-source";
 import { cache, Suspense } from "react";
 import { formatTime } from "@/lib/time";
@@ -220,7 +221,10 @@ export default async function VolunteerSignupPage({
   // "Signing up your child?" and the under-13 link (`?who=children`): only children, with the link's shift going to the
   // first child. `who` is read only as "children"; a plain `?shift=` without it (or without `via`) stays ignored.
   const forChildren = query.who === "children";
-  const wanted = (viaShort || forChildren) && isOpen && isUuid(query.shift) ? shiftList.find((sh) => sh.id === query.shift) : undefined;
+  // The under-13 link can carry several shifts (`shift` repeated, at most LINK_SHIFTS_MAX): all go to the first child.
+  const linkShifts = (Array.isArray(query.shift) ? query.shift : query.shift ? [query.shift] : []).slice(0, LINK_SHIFTS_MAX).filter((id) => isUuid(id));
+  const wanted = (viaShort || forChildren) && isOpen && linkShifts.length ? shiftList.find((sh) => sh.id === linkShifts[0]) : undefined;
+  const moreShifts = forChildren && wanted ? linkShifts.slice(1).filter((id) => shiftList.some((sh) => sh.id === id)) : [];
   const fresh = query.fresh === "1";
   // "Under 18? Use the full sign-up form" (and "Use different details" from there): the full form, shift checked.
   const fullForm = query.form === "full" || forChildren;
@@ -469,6 +473,7 @@ export default async function VolunteerSignupPage({
               }
               startMinor={fullForm && query.minor === "1"}
               startChild={forChildren}
+              moreShifts={moreShifts}
               footer={alreadySignedAt(true)}
               tz={tz}
               zone={zoneName(tz)}

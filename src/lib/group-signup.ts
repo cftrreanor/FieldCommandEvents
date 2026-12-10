@@ -100,6 +100,9 @@ export const PHONE_SEEN_MORE = "Organizers see it any time. Helpers on the day s
  * Where the confirm step leaves what was typed for "Signing up your child?" (this tab's session storage, keyed to the
  * page), so the full form can fill it in without putting contact details in the address.
  */
+/** The most shifts the under-13 link carries (`?shift=` repeated); the page reads no more than this. */
+export const LINK_SHIFTS_MAX = 10;
+
 export const carryKey = (pagePath: string) => `signup-carry:${pagePath}`;
 
 /**

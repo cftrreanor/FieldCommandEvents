@@ -48,7 +48,20 @@ const ChevronDown = ({ open }: { open: boolean }) => (
 
 // ---- The ⓘ that opens in place: a 44 × 44 button named "About …", the text right under its line ----
 
-export function InfoButton({ name, open, controls, onClick }: { name: string; open: boolean; controls: string; onClick: () => void }) {
+// `brandInDark`: stay brand-colored in dark mode, like the volunteer sign-up's other links.
+export function InfoButton({
+  name,
+  open,
+  controls,
+  onClick,
+  brandInDark = false,
+}: {
+  name: string;
+  open: boolean;
+  controls: string;
+  onClick: () => void;
+  brandInDark?: boolean;
+}) {
   return (
     <button
       type="button"
@@ -56,7 +69,7 @@ export function InfoButton({ name, open, controls, onClick }: { name: string; op
       aria-expanded={open}
       aria-controls={controls}
       onClick={onClick}
-      className="-my-3 -mr-2.5 ml-0.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full align-middle text-brand hover:bg-brand-soft dark:text-foreground"
+      className={`-my-3 -mr-2.5 ml-0.5 inline-flex size-11 shrink-0 items-center justify-center rounded-full align-middle text-brand hover:bg-brand-soft ${brandInDark ? "" : "dark:text-foreground"}`}
     >
       {/* Filled while open, as drawn (built check: open and closed looked the same). */}
       <span

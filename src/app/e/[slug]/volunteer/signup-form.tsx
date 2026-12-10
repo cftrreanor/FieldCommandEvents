@@ -4,7 +4,7 @@ import { adultsKeptLine } from "@/lib/report-to";
 import { Linkified } from "@/components/linkified";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { startTransition, useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import { startTransition, useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ActionPendingContext } from "@/components/action-form";
 import { BotCheck } from "@/components/bot-check";
 import { enterMoves, pressMain } from "@/components/enter-moves";
@@ -25,6 +25,7 @@ import {
   needsAdult,
   shiftsOverlap,
   carryKey,
+  LINK_SHIFTS_MAX,
 } from "@/lib/group-signup";
 import type { SignupPayload, SignupState } from "./actions";
 import { folderTab, folderTabNote, folderTabRow } from "@/components/folder-tabs";
@@ -50,9 +51,9 @@ import {
 
 // Text-link buttons: 44 px both ways, the brand color in light and dark (signup start R10, T11).
 const BLINK = "inline-flex min-h-11 min-w-11 items-center text-sm font-semibold text-brand underline underline-offset-4";
-// (signup start, R7) "not ready" looks one way everywhere: the house solid muted fill, readable words, still pressable.
+// (signup start, R7) "not ready" looks one way everywhere: outlined (surface fill, field-border edge, full-strength words), still pressable.
 const NOT_READY =
-  "inline-flex min-h-11 items-center justify-center rounded-md border-[1.5px] border-field-border bg-[color-mix(in_srgb,var(--muted)_14%,var(--surface))] px-4 text-sm font-semibold text-foreground";
+  "inline-flex min-h-11 items-center justify-center rounded-md border-[1.5px] border-field-border bg-surface px-4 text-sm font-semibold text-foreground";
 // (signup start, severity 1) one radio look, the same ring as "Who are you signing up?", on a native radio (R17).
 const RADIO =
   "size-5 shrink-0 appearance-none rounded-full border-2 border-field-border bg-surface checked:border-brand checked:bg-brand checked:shadow-[inset_0_0_0_3px_var(--surface)]";
@@ -69,6 +70,26 @@ const HISTORY_YEARS = 2;
 // ("Review and confirm", or "Next: pick Sam's shifts"), marked data-enter-main: never "Save and add another person",
 // and never sending the form early from Full name (keyboard spec K9, lesson L22, quick check E6).
 const ENTER = enterMoves(pressMain);
+
+
+// (built check) The who choices are one tab stop: arrow keys, Home, and End move between them
+// without choosing one; Enter, Space, or a tap chooses.
+function moveInGroup(e: React.KeyboardEvent<HTMLElement>) {
+  const forward = e.key === "ArrowDown" || e.key === "ArrowRight";
+  if (!forward && e.key !== "ArrowUp" && e.key !== "ArrowLeft" && e.key !== "Home" && e.key !== "End") return;
+  const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')];
+  const at = items.indexOf(document.activeElement as HTMLElement);
+  if (at < 0) return;
+  e.preventDefault();
+  const n = items.length;
+  const to = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : (at + (forward ? 1 : -1) + n) % n;
+  items[to].focus();
+}
+
+// The chosen one is the tab stop; with none chosen, the first.
+function rovingStop(chosen: boolean, index: number, anyChosen: boolean) {
+  return chosen || (!anyChosen && index === 0) ? 0 : -1;
+}
 
 export function retentionLine(keepsHistory: boolean, anyMinor = false) {
   if (keepsHistory)
@@ -235,6 +256,7 @@ export function SignupForm({
   more,
   moreBelow = false,
   initialShift,
+  moreShifts = [],
   prefill,
   startMinor = false,
   footer,
@@ -269,6 +291,11 @@ export function SignupForm({
   /** A shift to start checked (arriving from another event's "More ways to help" or the organization page). */
   initialShift?: string;
   /**
+   * With `startChild`: more shifts from the under-13 link (`?who=children&shift=…&shift=…`), checked by the page; the
+   * open ones go to the first child with `initialShift`.
+   */
+  moreShifts?: string[];
+  /**
    * Details this device remembers for this account: name and email, and the phone's last four digits (the number
    * itself stays on the server and is read again when the form is sent). `differentHref`: the form without them.
    */
@@ -294,12 +321,20 @@ export function SignupForm({
   // People whose shifts are picked: only they count as added (the one being filled in is "adding").
   const [savedKeys, setSavedKeys] = useState<Set<number>>(new Set());
   // Picks dropped by choosing "Only my child or children" ("Your 2 picks were cleared…").
+  // The link's other open shifts, for the first child only.
+  const [extraShifts] = useState(() =>
+    startChild
+      ? [...new Set(moreShifts)].filter((id) => id !== initialShift && stations.some((st) => st.shifts.some((sh) => sh.id === id && sh.spotsLeft > 0)))
+      : [],
+  );
   const [clearedNote, setClearedNote] = useState<string | null>(() => {
     const sh = startChild && initialShift ? stations.flatMap((st) => st.shifts.map((x) => ({ x, st }))).find((r) => r.x.id === initialShift) : undefined;
     if (!sh) return null;
     // (signup start, R19) a shift that filled since the link was made says so; nothing is held on the server (R22).
     return sh.x.spotsLeft > 0
-      ? `For your child: ${sh.st.name}, ${shortWhen(sh.x.when)}. Not held yet: it's saved when you confirm.`
+      ? extraShifts.length
+        ? `For your child: ${extraShifts.length + 1} shifts. Not held yet: they're saved when you confirm.`
+        : `For your child: ${sh.st.name}, ${shortWhen(sh.x.when)}. Not held yet: it's saved when you confirm.`
       : `${sh.st.name}, ${shortWhen(sh.x.when)} filled up. Pick another shift for your child on the next step.`;
   });
   const hasItems = stations.some((st) => st.items.length > 0);
@@ -367,11 +402,23 @@ export function SignupForm({
   // (signup start, T10) "filled up" is a warning, not news.
   const noteTone = linkFull && clearedNote?.includes("filled up") ? ("warning" as const) : undefined;
   // The sign-up as it was before a move, for Undo (and Back from "Your child").
-  type Snap = { mine: string[]; carry: string[]; signing: Signing | null; people: Person[]; answer: Answer | null; step: Step };
+  // It holds the booker's own details too: a move or a takeover turns them into the parent (adult, no age), and Undo must
+  // give a teen back their name, age, and "under 18" (built check, Engineer 1).
+  type Snap = {
+    mine: string[];
+    carry: string[];
+    signing: Signing | null;
+    people: Person[];
+    answer: Answer | null;
+    step: Step;
+    me?: { name: string; email: string; phone: string; minor: boolean; age: string };
+    minorChecked?: boolean;
+    ageLeft?: boolean;
+  };
   const [snap, setSnap] = useState<Snap | null>(() =>
     // (signup start, R22) the child link's Undo gives the shift back to "Just me".
     startChild && initialShift && stations.some((st) => st.shifts.some((sh) => sh.id === initialShift && sh.spotsLeft > 0))
-      ? { mine: [initialShift], carry: [], signing: "me", people: [], answer: null, step: { kind: "help" } }
+      ? { mine: [initialShift, ...extraShifts], carry: [], signing: "me", people: [], answer: null, step: startFor("me") }
       : null,
   );
   const [step, setStepNow] = useState<Step>(initialStep);
@@ -413,7 +460,7 @@ export function SignupForm({
   );
   const [mine, setMine] = useState<string[]>(linkShift && !startChild ? [linkShift] : []);
   // (signup start) shifts waiting for the first child ("Only my child or children" chosen after picking, or the move link).
-  const [carry, setCarry] = useState<string[]>(linkShift && startChild ? [linkShift] : []);
+  const [carry, setCarry] = useState<string[]>(startChild ? [...(linkShift ? [linkShift] : []), ...extraShifts] : []);
   // Items to bring they've picked, with what they'll bring ("Brownies"). Just for the booker.
   const [pickedItems, setPickedItems] = useState<Map<string, string>>(new Map());
   const [people, setPeople] = useState<Person[]>([]);
@@ -693,10 +740,11 @@ export function SignupForm({
   // The answer to "Who are you signing up?". Only children: no shifts or items for the parent (a shared link's shift
   // moves to the first child), and the parent is an adult. Otherwise the shared link's shift is the booker's again.
   const shiftWords = (n: number) => `${n} ${n === 1 ? "shift" : "shifts"}`;
+  const takeSnap = (): Snap => ({ mine, carry, signing, people, answer, step, me, minorChecked, ageLeft });
   // (signup start) give shifts to the first child. Nothing is cleared; items stay the parent's; a kept shift makes it
   // "Me and others". The note says what happened, with Undo.
   const moveToChild = (ids: string[], { note = true } = {}) => {
-    if (!snap) setSnap({ mine, carry, signing, people, answer, step });
+    if (!snap) setSnap(takeSnap());
     const kept = mine.filter((id) => !ids.includes(id));
     const all = [...new Set([...carry, ...ids])];
     setCarry(all);
@@ -720,6 +768,9 @@ export function SignupForm({
     setSigning(snap.signing);
     setPeople(snap.people);
     setAnswer(snap.answer);
+    if (snap.me) setMe(snap.me);
+    if (snap.minorChecked !== undefined) setMinorChecked(snap.minorChecked);
+    if (snap.ageLeft !== undefined) setAgeLeft(snap.ageLeft);
     setClearedNote(null);
     setSnap(null);
     setProblem(null);
@@ -918,8 +969,8 @@ export function SignupForm({
     const nothingForMe = mine.length === 0 && pickedItems.size === 0;
     if (who === BOOKER && me.minor && next === "add" && mine.length === 0) return setProblem("Pick a shift for yourself first. Then you can add other people.");
     if (who === BOOKER && nothingForMe && next !== "add" && (me.minor || people.length === 0)) return setProblem(pickFirst);
-    // (signup start, SS6) a moved shift still to sort out sends them back to its box.
-    if (who !== BOOKER && stepped && next !== "add" && moved(who).length) {
+    // (signup start, SS6) a moved shift still to sort out sends them back to its box, for "Save and add another child" too.
+    if (who !== BOOKER && stepped && moved(who).length) {
       setSortTried(true);
       setProblem(null);
       requestAnimationFrame(() => {
@@ -1039,8 +1090,8 @@ export function SignupForm({
           Who are you signing up?
         </h2>
         <p className="mt-1 text-sm text-muted">Up to {MAX_OTHERS + 1} people in one sign-up</p>
-        <ul role="radiogroup" aria-labelledby="who-q" className="mt-3 space-y-2">
-          {whoOptions.map((o) => {
+        <ul role="radiogroup" onKeyDown={moveInGroup} aria-labelledby="who-q" className="mt-3 space-y-2">
+          {whoOptions.map((o, oi) => {
             const chosen = signing === o.id;
             return (
               <li key={o.id}>
@@ -1048,6 +1099,7 @@ export function SignupForm({
                   type="button"
                   role="radio"
                   aria-checked={chosen}
+                  tabIndex={rovingStop(chosen, oi, whoOptions.some((x) => x.id === signing))}
                   aria-disabled={o.off ? true : undefined}
                   aria-describedby={o.off ? `why-${o.id}` : undefined}
                   onClick={() => (o.off ? undefined : chosen ? closeWho() : choose(o.id))}
@@ -1096,8 +1148,8 @@ export function SignupForm({
                     <button
                       type="button"
                       onClick={() => {
+                        // Items to bring stay the parent's ("You and Sam"), as a move to the child keeps them.
                         setMine([]);
-                        setPickedItems(new Map());
                         setSigning("children");
                         setWhoOpen(false);
                         requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-who-change]")?.focus());
@@ -1291,8 +1343,8 @@ export function SignupForm({
                 </p>
               )}
             </div>
-            <ul role="radiogroup" aria-labelledby="who" className="space-y-3">
-              {options.map((o) => {
+            <ul role="radiogroup" onKeyDown={moveInGroup} aria-labelledby="who" className="space-y-3">
+              {options.map((o, oi) => {
                 const chosen = signing === o.id;
                 return (
                   <li key={o.id}>
@@ -1300,6 +1352,7 @@ export function SignupForm({
                       type="button"
                       role="radio"
                       aria-checked={chosen}
+                      tabIndex={rovingStop(chosen, oi, options.some((x) => x.id === signing))}
                       aria-disabled={o.off ? true : undefined}
                       aria-describedby={o.off ? `why-${o.id}` : undefined}
                       onClick={() => (o.off ? undefined : choose(o.id))}
@@ -1341,7 +1394,7 @@ export function SignupForm({
     // spots held for adults, overlap), worked out once the age box is left. Until the parent chooses, it counts nowhere,
     // and Review comes back here. "I'll work it myself" makes it "Me and others", with Undo.
     const keepAsMine = (who: number, ids: string[]) => {
-      setSnap({ mine, carry, signing, people, answer, step });
+      setSnap(takeSnap());
       setPerson(who, { shifts: shiftsOf(who).filter((x) => !ids.includes(x)) });
       setMine((prev) => [...new Set([...prev, ...ids])]);
       setSigning("others");
@@ -1910,7 +1963,7 @@ export function SignupForm({
                       {option("child", "No, for my child")}
                     </div>
                     {qMissing && (
-                      <p id="who-works-error" className="mt-2 text-sm font-semibold text-danger">
+                      <p id="who-works-error" role="alert" className="mt-2 text-sm font-semibold text-danger">
                         {qWords}
                       </p>
                     )}
@@ -1935,12 +1988,12 @@ export function SignupForm({
                     onTypePhone={() => setPhoneOnFile(false)}
                     grouped={people.length > 0}
                     asked={showQ || childOnly}
-                    shiftForLink={mine[0] ?? carry[0]}
+                    shiftsForLink={[...mine, ...carry]}
                     onParent={() => {
                       // "I'm Sam's parent: sign Sam up here" (SS8): what was typed becomes the child's name and age; the
                       // parent email and phone the child typed stay as the parent's (R24); the shifts go to the child.
                       const child: Person = { key: nextKey, name: me.name, minor: true, age: me.age, email: "", phone: "", shifts: [...mine, ...carry] };
-                      setSnap({ mine, carry, signing, people, answer, step });
+                      setSnap(takeSnap());
                       setPeople([child]);
                       setSavedKeys(new Set([nextKey]));
                       setAgeLeftKeys((prev) => new Set(prev).add(nextKey));
@@ -2040,7 +2093,9 @@ export function SignupForm({
                 e.preventDefault();
                 setMissing(0);
                 if (me.minor && p.minor && needsAdult(p.age)) return setProblem(addedTooYoung(p.name));
-                if (tooLittle) return;
+                // The same age rules as leaving the box, in case Enter was pressed in it.
+                leaveAge();
+                if (p.minor && p.age.trim() !== "" && Number(p.age) < 5) return;
                 setProblem(null);
                 setStep({ kind: "list", i, part: "shifts" });
               }}
@@ -2100,32 +2155,34 @@ export function SignupForm({
                     You&apos;ll choose what happens to it on the next step.
                   </p>
                 )}
-                <Field
-                  label={emailNeeded ? "Their email" : "Their email (optional)"}
-                  hint={
-                    emailNeeded
-                      ? "Anyone under 18 you add needs their own email. Their confirmation and reminder go to them."
-                      : p.minor
-                        ? (
-                            <Hint name="About their email" more="With an email here, their confirmation and reminder go to them, and you won't see their shift on My volunteering.">
-                              Leave it blank to get their emails yourself
-                            </Hint>
-                          )
+                {!emailNeeded && p.minor ? (
+                  <InfoField
+                    label="Their email (optional)"
+                    hint="Leave it blank to get their emails yourself"
+                    moreName="About their email"
+                    more="With an email here, their confirmation and reminder go to them, and you won't see their shift on My volunteering."
+                  >
+                    {(describedBy) => (
+                      <Input type="email" inputMode="email" value={p.email} onChange={(e) => setPerson(i, { email: e.target.value })} autoComplete="off" aria-describedby={describedBy} />
+                    )}
+                  </InfoField>
+                ) : (
+                  <Field
+                    label={emailNeeded ? "Their email" : "Their email (optional)"}
+                    hint={
+                      emailNeeded
+                        ? "Anyone under 18 you add needs their own email. Their confirmation and reminder go to them."
                         : "We'll send them their own confirmation, with a link to change or cancel their spot"
-                  }
-                >
-                  <Input type="email" inputMode="email" value={p.email} onChange={(e) => setPerson(i, { email: e.target.value })} autoComplete="off" required={emailNeeded} />
-                </Field>
-                <Field
-                  label="Their cell phone (optional)"
-                  hint={
-                    <Hint name="Who sees their phone number" more={PHONE_SEEN_MORE}>
-                      If blank, organizers get your number instead
-                    </Hint>
-                  }
-                >
-                  <Input type="tel" inputMode="tel" value={p.phone} onChange={(e) => setPerson(i, { phone: e.target.value })} autoComplete="off" />
-                </Field>
+                    }
+                  >
+                    <Input type="email" inputMode="email" value={p.email} onChange={(e) => setPerson(i, { email: e.target.value })} autoComplete="off" required={emailNeeded} />
+                  </Field>
+                )}
+                <InfoField label="Their cell phone (optional)" hint="If blank, organizers get your number instead" moreName="Who sees their phone number" more={PHONE_SEEN_MORE}>
+                  {(describedBy) => (
+                    <Input type="tel" inputMode="tel" value={p.phone} onChange={(e) => setPerson(i, { phone: e.target.value })} autoComplete="off" aria-describedby={describedBy} />
+                  )}
+                </InfoField>
               </Card>
               <StepBar
                 status={status}
@@ -2182,8 +2239,6 @@ export function SignupForm({
             {shiftsOf(who).map((id) => (
               <li key={id}>
                 <span className="font-medium">{shiftById.get(id)?.station.name}</span> <span className="text-muted">· {shortWhen(shiftById.get(id)?.when ?? "")}</span>
-                {/* Severity 1: the owner tag only when more than one person is signing up. */}
-
               </li>
             ))}
             {who === BOOKER &&
@@ -2714,8 +2769,8 @@ export function SignupForm({
               </p>
             )}
           </div>
-          <ul role="radiogroup" aria-labelledby="who" className="space-y-3">
-            {options.map((o) => {
+          <ul role="radiogroup" onKeyDown={moveInGroup} aria-labelledby="who" className="space-y-3">
+            {options.map((o, oi) => {
               const chosen = signing === o.id;
               return (
                 <li key={o.id}>
@@ -2723,6 +2778,7 @@ export function SignupForm({
                     type="button"
                     role="radio"
                     aria-checked={chosen}
+                    tabIndex={rovingStop(chosen, oi, options.some((x) => x.id === signing))}
                     aria-disabled={o.off ? true : undefined}
                     aria-describedby={o.off ? `why-${o.id}` : undefined}
                     onClick={() => (o.off ? undefined : choose(o.id))}
@@ -3154,12 +3210,12 @@ function DetailsFields({
   onTypePhone,
   grouped,
   asked = false,
-  shiftForLink,
+  shiftsForLink,
   onParent,
 }: {
   /** (signup start) "Who's working these shifts?" was asked above, so no "I'm under 18" box here. */
   asked?: boolean;
-  shiftForLink?: string;
+  shiftsForLink?: string[];
   onParent?: () => void;
   prefill?: { name: string; email: string; phoneEnding: string | null; differentHref: string };
   childOnly: boolean;
@@ -3217,24 +3273,21 @@ function DetailsFields({
           </div>
         </Field>
       )}
-      {tooYoung && <AskAnAdult pageLink={pageLink} vol={vol} shift={shiftForLink} onParent={onParent} child={me.name.trim().split(/\s+/)[0]} />}
+      {tooYoung && <AskAnAdult pageLink={pageLink} vol={vol} shifts={shiftsForLink} onParent={onParent} child={me.name.trim().split(/\s+/)[0]} />}
       {!tooYoung && (
       <>
-      <Field
-        label={me.minor ? "Parent or guardian's email" : "Email"}
-        hint={
-          // Severity 1: one form of the words everywhere, no period; the ⓘ only where there's more to say.
-          childOnly ? (
-            <Hint name="About your email" more="And the reminder for any child without their own email.">
-              We&apos;ll send the confirmation here
-            </Hint>
-          ) : (
-            "We'll send the confirmation here"
-          )
-        }
-      >
-        <Input type="email" inputMode="email" autoComplete="email" required value={me.email} onChange={(e) => set({ email: e.target.value })} />
-      </Field>
+      {/* One form of the words everywhere, no period; the ⓘ only where there's more to say. */}
+      {childOnly ? (
+        <InfoField label={me.minor ? "Parent or guardian's email" : "Email"} hint="We'll send the confirmation here" moreName="About your email" more="And the reminder for any child without their own email.">
+          {(describedBy) => (
+            <Input type="email" inputMode="email" autoComplete="email" required value={me.email} onChange={(e) => set({ email: e.target.value })} aria-describedby={describedBy} />
+          )}
+        </InfoField>
+      ) : (
+        <Field label={me.minor ? "Parent or guardian's email" : "Email"} hint="We'll send the confirmation here">
+          <Input type="email" inputMode="email" autoComplete="email" required value={me.email} onChange={(e) => set({ email: e.target.value })} />
+        </Field>
+      )}
       {usesPhoneOnFile ? (
         // Not a <label>: the button inside would take every tap on the words.
         <div className="flex flex-col gap-1.5">
@@ -3252,16 +3305,16 @@ function DetailsFields({
           </span>
         </div>
       ) : (
-      <Field
+      <InfoField
         label={me.minor ? "Parent or guardian's cell phone" : hasShifts || !vol ? "Cell phone" : "Cell phone (optional)"}
-        hint={
-          <Hint name="Who sees your phone number" more={`${childOnly ? "Also used for each child you add without their own number. " : grouped ? "Also used for anyone you add without their own number. " : ""}${PHONE_SEEN_MORE}`}>
-            {PHONE_SEEN_BY}
-          </Hint>
-        }
+        hint={PHONE_SEEN_BY}
+        moreName="Who sees your phone number"
+        more={`${childOnly ? "Also used for each child you add without their own number. " : grouped ? "Also used for anyone you add without their own number. " : ""}${PHONE_SEEN_MORE}`}
       >
-        <Input type="tel" inputMode="tel" autoComplete="tel" required={hasShifts || !vol} value={me.phone} onChange={(e) => set({ phone: e.target.value })} />
-      </Field>
+        {(describedBy) => (
+          <Input type="tel" inputMode="tel" autoComplete="tel" required={hasShifts || !vol} value={me.phone} onChange={(e) => set({ phone: e.target.value })} aria-describedby={describedBy} />
+        )}
+      </InfoField>
       )}
       </>
       )}
@@ -3283,12 +3336,12 @@ function groupWords(saved: number, withMe: boolean, adding: boolean) {
 /** (signup start) a hint in one line, the rest behind an ⓘ that opens in place (L37). */
 function Hint({ name, more, children }: { name: string; more: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const id = `hint-${name.replace(/\W+/g, "-")}`;
+  const id = `hint-${useId()}`;
   return (
     <span className="block">
       <span className="flex min-h-6 items-center">
         <span className="min-w-0">{children}</span>
-        <InfoButton name={name} open={open} controls={id} onClick={() => setOpen(!open)} />
+        <InfoButton name={name} open={open} controls={id} onClick={() => setOpen(!open)} brandInDark />
       </span>
       {open && (
         <InfoPanel id={id}>
@@ -3300,10 +3353,52 @@ function Hint({ name, more, children }: { name: string; more: ReactNode; childre
 }
 
 /**
+ * A field whose hint has an ⓘ: the ⓘ and its panel sit outside the <label> (so they aren't part of the box's name, and
+ * tapping the explanation doesn't open the keyboard), and the box is described by the short line only (built check).
+ */
+function InfoField({
+  label,
+  hint,
+  more,
+  moreName,
+  children,
+}: {
+  label: string;
+  hint: ReactNode;
+  more: ReactNode;
+  moreName: string;
+  children: (describedBy: string) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className="flex flex-col gap-1.5">
+        <span data-field-label className="text-sm font-semibold">
+          {label}
+        </span>
+        {children(`${id}-hint`)}
+      </label>
+      <span className="flex min-h-6 items-center text-sm text-muted">
+        <span id={`${id}-hint`} className="min-w-0">
+          {hint}
+        </span>
+        <InfoButton name={moreName} open={open} controls={`${id}-more`} onClick={() => setOpen(!open)} brandInDark />
+      </span>
+      {open && (
+        <InfoPanel id={`${id}-more`}>
+          <p>{more}</p>
+        </InfoPanel>
+      )}
+    </div>
+  );
+}
+
+/**
  * Someone under 18 says they're under 13: they can't go on. (signup start, finding 5) the parent who is typing can
  * take over here, and the link to pass on opens "Only my child or children" with the shift.
  */
-function AskAnAdult({ pageLink, vol, shift, onParent, child }: { pageLink: string; vol?: boolean; shift?: string; onParent?: () => void; child?: string }) {
+function AskAnAdult({ pageLink, vol, shifts = [], onParent, child }: { pageLink: string; vol?: boolean; shifts?: string[]; onParent?: () => void; child?: string }) {
   const [copied, setCopied] = useState<"no" | "yes" | "failed">("no");
   // The phone's share sheet, where there is one ("Text this to a parent"); found after the page has loaded.
   const [canShare, setCanShare] = useState(false);
@@ -3312,7 +3407,9 @@ function AskAnAdult({ pageLink, vol, shift, onParent, child }: { pageLink: strin
     setCanShare(typeof navigator !== "undefined" && typeof navigator.share === "function");
   }, []);
   // The link opens "Only my child or children" with the shift picked (`?who=children&shift=`); nothing typed goes in it.
-  const path = `${pageLink}?${new URLSearchParams({ who: "children", ...(shift ? { shift } : {}) })}`;
+  const query = new URLSearchParams({ who: "children" });
+  for (const id of shifts.slice(0, LINK_SHIFTS_MAX)) query.append("shift", id);
+  const path = `${pageLink}?${query}`;
   const link = typeof window === "undefined" ? path : `${window.location.origin}${path}`;
   const copyWords = copied === "yes" ? "Send it to your parent or guardian." : copied === "failed" ? "Couldn't copy. Show this screen to your parent or guardian." : "";
   return (
@@ -3323,7 +3420,7 @@ function AskAnAdult({ pageLink, vol, shift, onParent, child }: { pageLink: strin
           {child ? `I'm ${child}'s parent: sign ${child} up here` : "I'm their parent: sign them up here"}
         </button>
       )}
-      <p className="mt-3 text-sm">Or send a parent or guardian a link. It includes the shift you picked. Nothing is saved yet.</p>
+      <p className="mt-3 text-sm">Or send a parent or guardian a link. It includes the {shifts.length > 1 ? "shifts" : "shift"} you picked. Nothing is saved yet.</p>
       {/* The phone's share sheet first, Copy link second; the address itself isn't shown. */}
       <div className="mt-3 flex flex-wrap items-center gap-3">
         {canShare && (
@@ -3443,8 +3540,10 @@ function ShiftChoices({
                 onChange={() => onToggle(s.id)}
                 className="h-5 w-5 shrink-0 accent-[var(--brand)]"
               />
-              <span className="min-w-0 flex-1">
-                <span className={stepped ? "block font-semibold tabular-nums" : "block font-medium"}>{stepped ? shortWhen(s.when) : s.when}</span>
+              {/* The time stays on one line; when the row is too narrow, the status moves under it (built check). */}
+              <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">
+              <span className="min-w-0">
+                <span className={stepped ? "block font-semibold whitespace-nowrap tabular-nums" : "block font-medium"}>{stepped ? shortWhen(s.when) : s.when}</span>
                 <span className="block text-sm text-muted">
                   {s.title}
                   {s.description ? ` · ${s.description}` : ""}
@@ -3456,7 +3555,7 @@ function ShiftChoices({
                   </span>
                 )}
               </span>
-              <span className="shrink-0 text-right text-sm font-medium">
+              <span className="text-sm font-medium">
                 {stepped && isChosen ? (
                   <span className="font-semibold">{pickedFor ? `Picked for ${pickedFor}` : "Picked"}</span>
                 ) : left <= 0 && !isChosen
@@ -3464,6 +3563,7 @@ function ShiftChoices({
                   : vol && left > 0 && left <= s.adultsNeeded
                     ? `${left} ${left === 1 ? "spot" : "spots"} left · for ${left === 1 ? "an adult" : "adults"}`
                     : vol ? `${Math.max(left, 0)} ${Math.max(left, 0) === 1 ? "spot" : "spots"} left` : `${Math.max(left, 0)} left`}
+              </span>
               </span>
             </label>
             {s.id === fullNoteOn && (
