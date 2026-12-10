@@ -32,12 +32,14 @@ wording.
   - Under 13 on a phone: "Text this to a parent" (share sheet) first, "Copy link" second, no raw link (consultant).
   - Ready look: 12 says "You: no shift yet (that's OK)" so the ready button makes sense (consultant).
   - First screen: "Work a shift" in the top half on an 844 px phone (consultant).
-  - Words (Content): third answer "No, for my child or someone else" goes to "Me and others" for someone else; one back
+  - Words (Content): one back
     label "‹ Shifts and items"; "Signing up: your child or children" before a name; one items line ("Items to bring go
     under your name. Add them on the review step"); 24 "Not held yet: it's saved when you confirm"; a named permission
     line ("I'm Sam's parent or legal guardian, or I have their permission to sign Sam up"); 20c "Sam is 18, so Sam signs
     up as an adult: full name, and no permission needed".
   - Severity 1 lists from the three reports.
+- **Not taken:** a "No, for someone else" answer (Content): it would add hand-off paths that SS9 cut; signing up
+  another adult stays with "Add a child or others" at the top and "Add another person" at review.
 
 ## Next
 
