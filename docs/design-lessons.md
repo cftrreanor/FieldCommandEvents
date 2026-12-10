@@ -611,6 +611,20 @@ choose between.
 - **Check:** for every list or choice step, draw it with exactly one row. If that row is the only way on, skip the
   step, and make sure the page you land on still has the way back and the context the skipped step gave ("Signing up:").
 
+## L47. A choice can live outside the decision log
+Before filing an issue, proposing a change, or saying "nothing covers it", check every place a choice is recorded, not
+only docs/design-decisions: the approved mock-ups (an approved picture is the decision), issue and PR comments, closed
+issues, database updates (a migration can change who sees what), code comments that cite an owner decision, and specs.
+- **Why:** owner, 2026-12-10: "I thought I had worked through all of these things before."
+- **Seen in:** 2026-12-10 issue audit. Of ten filed issues, six contradicted a recorded choice: "Add to calendar"
+  (437, skipped because the email has a calendar invite; never logged), My team layout (434, 435, 436, drawn that way
+  in approved mock-ups), a full evening (438, free is one day on purpose, in an issue comment), and another host
+  (417, a migration since gave hosts and co-hosts the bookings). A Claude comment stating the old rule was later read as
+  the owner's.
+- **Check:** for each finding, open the approved mock-up of that screen, search issues (open and closed) and PRs, grep
+  migrations for the table or function, and quote what you found. When a choice turns up only outside the log, write it
+  into the log.
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails
