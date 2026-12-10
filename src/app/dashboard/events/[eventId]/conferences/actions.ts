@@ -354,7 +354,8 @@ export async function saveMeetingPlace(eventId: string, _prev: ActionState, form
     .eq("id", eventId)
     .select("id");
   if (school.error) return { error: friendlyDbError(school.error) };
-  if (!school.data?.length) return { error: "Only the conference's host can change it." };
+  // Since 20261228000000_reschedule_meetings.sql the account's Hosts and the event's Co-hosts manage it (CK1).
+  if (!school.data?.length) return { error: "Only the Hosts on your account and this event's Co-hosts can change it." };
 
   const place = {
     room: inPerson ? room : null,

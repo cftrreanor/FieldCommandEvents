@@ -454,9 +454,9 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
   const booking = bookingWords(event.event_type);
   const signupDayNote = signupDayToast(signupday, event);
 
-  // A volunteer event's and a parent-teacher conference's Event settings follow the spacing standard (2026-12-09, SP1);
+  // Volunteer events', conferences', and Meetings' Event settings follow the spacing standard (2026-12-09, SP1);
   // other kinds keep theirs for now.
-  const sp1 = event.event_type === "volunteer" || event.event_type === "conference";
+  const sp1 = event.event_type === "volunteer" || hasConferences(event.event_type);
   return (
     // data-required-marks: a small asterisk on each box that has to be filled in (globals.css).
     <div className="mx-auto max-w-5xl" data-required-marks data-sp1={sp1 || undefined}>
