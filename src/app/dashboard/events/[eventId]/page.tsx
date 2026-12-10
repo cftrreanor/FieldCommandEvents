@@ -153,9 +153,9 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   const steppedSetup = conferenceHere || event.event_type === "volunteer" || event.event_type === "band_contest" || roomsHere;
   const booking = bookingWords(event.event_type);
   const words = groupWords(event.event_type);
-  // A volunteer event's organizer pages follow the spacing standard (docs/design-specs/2026-12-09-spacing-standard.md,
-  // owner SP1, issue 429); other kinds keep their spacing for now.
-  const sp1 = event.event_type === "volunteer";
+  // A volunteer event's and a parent-teacher conference's organizer pages follow the spacing standard
+  // (docs/design-specs/2026-12-09-spacing-standard.md, owner SP1, issue 429); other kinds keep their spacing for now.
+  const sp1 = event.event_type === "volunteer" || event.event_type === "conference";
 
   const access = await getEventAccess(eventId);
   // Only the event's hosts and team: anyone else (even signed in) goes back to their own dashboard.
@@ -762,8 +762,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
     access.isHost ? (
       <PageSection tight={sp1} id="signups" title={booking.child ? "Conferences" : "Meetings"}>
         <Card className={isEventDay ? "border-brand" : ""}>
-          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between [&>*:last-child]:shrink-0">
-            <div className="space-y-1 text-sm leading-6">
+          <div className={`flex flex-col items-start sm:flex-row sm:items-center sm:justify-between [&>*:last-child]:shrink-0 ${sp1 ? "gap-3 sm:gap-4" : "gap-4"}`}>
+            <div className={`space-y-1 text-sm ${sp1 ? "" : "leading-6"}`}>
               {conference?.times_saved_at ? (
                 <p className="font-medium">
                   {conference.schedule === "weekly"
@@ -831,7 +831,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
             if (!total) return null;
             const pct = total ? Math.round((conferenceBooked / total) * 100) : 0;
             return (
-              <div className="mt-4 space-y-4 border-t border-border pt-4">
+              <div className={`mt-4 border-t border-border pt-4 ${sp1 ? "space-y-3 sm:space-y-4" : "space-y-4"}`}>
                 <div>
                   <div className="flex items-baseline justify-between gap-2">
                     <p className="text-sm font-semibold">

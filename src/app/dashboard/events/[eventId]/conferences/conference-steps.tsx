@@ -58,8 +58,8 @@ type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 type Next = { href: string; label: string };
 
 const W = words("conference");
-const CARD = "space-y-5 rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6";
-const AMBER = "rounded-md border border-warning/40 bg-warning-soft p-3 text-sm leading-6";
+const CARD = "space-y-4 rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6";
+const AMBER = "rounded-md border border-warning/40 bg-warning-soft p-3 text-sm";
 const ROWLINK = "inline-flex min-h-11 items-center px-1 text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground";
 const BADGE = "rounded-full bg-brand px-2 py-0.5 text-xs font-semibold text-brand-foreground";
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -98,9 +98,9 @@ function Box({
   className?: string;
 }) {
   return (
-    <div data-box className={`grid content-start gap-1.5 ${className}`}>
+    <div data-box className={`grid content-start gap-1 ${className}`}>
       {/* data-own-problem: this box's own words say what's wrong, so the shared "Check this answer" stays off. */}
-      <label className="flex flex-col gap-1.5" data-own-problem={problem ? "" : undefined}>
+      <label className="flex flex-col gap-1" data-own-problem={problem ? "" : undefined}>
         <span data-field-label className="text-sm font-semibold">
           {label}
         </span>
@@ -360,7 +360,7 @@ export function ConferenceDetailsForm({
     <ActionForm
       action={action}
       resetOnSuccess={false}
-      className={`${COLUMN} mt-4`}
+      className={`${COLUMN} mt-2 sm:mt-3`}
       onEdit={autosave ? auto.edited : undefined}
       onSuccess={autosave ? auto.saved : undefined}
       onError={autosave ? auto.failed : undefined}
@@ -377,7 +377,7 @@ export function ConferenceDetailsForm({
       <input type="hidden" name="startTime" value={initial.startTime ?? "15:00"} />
       <input type="hidden" name="endTime" value={initial.endTime ?? "19:00"} />
       <input type="hidden" name="askChildNameField" value="1" />
-      <div className="mb-6 flex-1">
+      <div className="mb-4 flex-1">
         <div className={CARD}>
           <Box label="Event name" hint="Families see it on your booking page">
             <Input name="name" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} enterKeyHint="next" />
@@ -649,8 +649,8 @@ function TimesInner(props: TimesProps & { onCancel: () => void }) {
       >
         <span ref={anchor} hidden />
         {draft && <input type="hidden" name="part" value="basics" />}
-        {draft ? <p className="-mt-1 mb-4 text-sm text-muted">Your hours become the times families book · {zone}</p> : <div className="mb-2" />}
-        <div className="mb-6 flex-1 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
+        {draft ? <p className="-mt-1 mb-2 text-sm text-muted sm:mb-3">Your hours become the times families book · {zone}</p> : <div className="sm:mb-1" />}
+        <div className="mb-4 flex-1 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
           <div className={CARD}>
             <ScheduleRows
               value={schedule}
@@ -865,7 +865,7 @@ function TimesInner(props: TimesProps & { onCancel: () => void }) {
               </p>
             )}
           </div>
-          <div className="mt-4 space-y-4 lg:mt-0">
+          <div className="mt-3 space-y-3 sm:mt-4 sm:space-y-4 lg:mt-0">
             {preview}
             {outside.length > 0 && (
               // Today's panel, words, and default (conference-forms.tsx), announced (K5).
@@ -1152,8 +1152,8 @@ function PlaceInner({
     >
       <span ref={formRef} hidden />
       {autosave && <input type="hidden" name="partial" value="1" />}
-      {autosave ? <p className="-mt-1 mb-4 text-sm text-muted">In person, on video, by phone, or any mix</p> : <div className="mb-2" />}
-      <div className="mb-6 flex-1">
+      {autosave ? <p className="-mt-1 mb-2 text-sm text-muted sm:mb-3">In person, on video, by phone, or any mix</p> : <div className="sm:mb-1" />}
+      <div className="mb-4 flex-1">
         <div className={CARD}>
           <fieldset>
             <legend className="text-sm font-semibold">How will you meet?</legend>
@@ -1176,7 +1176,7 @@ function PlaceInner({
 
           {inPerson && (
             <section className="space-y-4 border-t border-border pt-4">
-              <h2 className="text-base font-semibold">In person</h2>
+              <h2 className="!mb-2 text-base font-semibold sm:!mb-3">In person</h2>
               <VenuePicker required={!autosave} markRequired searchEnabled={venueSearchEnabled} initial={venue} timezone={timezone} kind="School" example="For example, Cedar Ridge Elementary" />
               <div className="grid gap-1.5">
                 <Box label="Room and directions" problem={problems.room} problemId={`${id}-room`} hint={fromLast ? undefined : "In each family's confirmation and reminder"}>
@@ -1215,7 +1215,7 @@ function PlaceInner({
 
           {video && (
             <section className="space-y-4 border-t border-border pt-4">
-              <h2 className="text-base font-semibold">Video</h2>
+              <h2 className="!mb-2 text-base font-semibold sm:!mb-3">Video</h2>
               <Box label="Meeting link" problem={problems.link} problemId={`${id}-link`} hint="Only families who book get it, never your public page">
                 <Input
                   name="videoLink"
@@ -1303,7 +1303,7 @@ function PlaceInner({
           )}
 
           {phone && (
-            <section className="space-y-2 border-t border-border pt-4">
+            <section className="space-y-2 border-t border-border pt-4 sm:space-y-3">
               <h2 className="text-base font-semibold">Phone call</h2>
               <Info name="About phone calls" line={<>Families give the number to call when they book</>}>
                 <p>It&apos;s on your Meetings page and in your calendar invite. We never ask for your number or share it.</p>
@@ -1399,8 +1399,8 @@ export function ConferenceOptions({
   const id = useId();
   return (
     <div className={COLUMN}>
-      {!live ? <p className="-mt-1 mb-4 text-sm text-muted">All optional, now or later</p> : <div className="mb-2" />}
-      <div className="mb-6 flex-1 space-y-4">
+      {!live ? <p className="-mt-1 mb-2 text-sm text-muted sm:mb-3">All optional, now or later</p> : <div className="sm:mb-1" />}
+      <div className="mb-4 flex-1 space-y-3 sm:space-y-4">
         {weekly && <DaysOffCard key={offVersion} action={daysOff} closedDates={closedDates} auto={live ? null : offAuto} onCancel={() => setOffVersion((v) => v + 1)} />}
         {!live && (
           <ActionForm action={times} resetOnSuccess={false} className={CARD} onEdit={windowAuto.edited} onSuccess={windowAuto.saved} onError={windowAuto.failed} quiet noToast>
@@ -1494,7 +1494,7 @@ function DaysOffCard({ action, closedDates, auto, onCancel }: { action: Action; 
         noToast={Boolean(auto)}
       >
         <span ref={anchor} hidden />
-        <h2 className="text-base font-semibold">Days off</h2>
+        <h2 className="!mb-2 text-base font-semibold sm:!mb-3">Days off</h2>
         {rows.length > 0 ? (
           <ul className="divide-y divide-border rounded-lg border border-border">
             {rows
@@ -1611,7 +1611,7 @@ export function PublishContactEmail({ action, initial }: { action: Action; initi
   const id = useId();
   const problem = email.trim() && !email.includes("@") && left ? "Check the email address. It needs an @" : null;
   return (
-    <ActionForm action={action} resetOnSuccess={false} className="space-y-1.5" onEdit={auto.edited} onSuccess={auto.saved} onError={auto.failed} quiet noToast>
+    <ActionForm action={action} resetOnSuccess={false} className="space-y-1" onEdit={auto.edited} onSuccess={auto.saved} onError={auto.failed} quiet noToast>
       <Box label="Contact email (optional)" problem={problem} problemId={`${id}-email`} hint="Shown only when every time is booked, so families can ask about another">
         <Input
           name="contactEmail"

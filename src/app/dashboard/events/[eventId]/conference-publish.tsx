@@ -40,9 +40,9 @@ const FILLED = "inline-flex min-h-11 items-center justify-center rounded-md bg-b
 const OUTLINE =
   "inline-flex min-h-11 items-center justify-center rounded-md border-[1.5px] border-field-border bg-surface px-4 text-sm font-semibold hover:border-brand";
 const CARD = "rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6";
-const AMBER = "rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm leading-6";
-const CALM = "rounded-lg border border-brand/40 bg-brand-soft px-4 py-3 text-sm leading-6";
-const ROW = "flex min-h-14 items-center justify-between gap-3 px-4 py-2 text-sm hover:bg-brand-soft";
+const AMBER = "rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm";
+const CALM = "rounded-lg border border-brand/40 bg-brand-soft px-4 py-3 text-sm";
+const ROW = "flex min-h-11 items-center justify-between gap-3 px-4 py-2 text-sm hover:bg-brand-soft";
 
 const day = (d: string) => formatDate(d, { year: undefined });
 
@@ -181,12 +181,13 @@ export function ConferencePublishView({
   );
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-5xl flex-col">
+    // data-sp1: the spacing standard (2026-12-09, SP1): 16 px under the header bar on phones, 12 under the step bar.
+    <div className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-5xl flex-col" data-sp1>
       <h1 className="text-3xl font-medium tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{event.name}</h1>
       <p className="mt-1 text-sm text-muted">{sub(event, placeMissing, Boolean(saved?.times_saved_at)) || "Add your day and hours in Meeting times"}</p>
-      <div className="mt-4 mb-6 flex-1">
+      <div className="mt-2 mb-4 flex-1 sm:mt-3">
         {first ? (
-          <div className={`${CARD} space-y-4`}>
+          <div className={`${CARD} space-y-3 sm:space-y-4`}>
             <div className={AMBER} role="status">
               <p className="font-semibold">
                 <span aria-hidden className="text-warning">
@@ -199,10 +200,10 @@ export function ConferencePublishView({
             {line && <p className="text-sm tabular-nums">{line}</p>}
           </div>
         ) : planBlock ? (
-          <div className={`${CARD} space-y-4`}>
+          <div className={`${CARD} space-y-3 sm:space-y-4`}>
             {limit ? (
               <>
-                <h2 className="text-lg font-semibold">One conference at a time</h2>
+                <h2 className="text-lg leading-tight font-semibold">One conference at a time</h2>
                 <Info
                   name="About one conference at a time"
                   className={CALM}
@@ -227,7 +228,7 @@ export function ConferencePublishView({
               </>
             ) : (
               <>
-                <h2 className="text-lg font-semibold">Can&apos;t publish yet</h2>
+                <h2 className="text-lg leading-tight font-semibold">Can&apos;t publish yet</h2>
                 {/* Any other limit, in the database's own words (org_publish_reason). */}
                 <div className={CALM}>
                   <p>{planBlock.reason}</p>
@@ -247,9 +248,9 @@ export function ConferencePublishView({
             )}
           </div>
         ) : (
-          <div className={`${CARD} space-y-4`}>
+          <div className={`${CARD} space-y-3 sm:space-y-4`}>
             <div>
-              <h2 className="text-lg font-semibold">Your booking page</h2>
+              <h2 className="text-lg leading-tight font-semibold">Your booking page</h2>
               <p className="mt-1 text-sm tabular-nums">{[line, modes].filter(Boolean).join(" · ")}</p>
             </div>
             <a
@@ -284,7 +285,7 @@ export function ConferencePublishView({
           </div>
         )}
         {booked > 0 && (
-          <div className="mt-4">
+          <div className="mt-3 sm:mt-4">
             <MeetingsRow eventId={event.id} booked={booked} />
           </div>
         )}
@@ -334,7 +335,8 @@ export function ConferencePublishedView({
     { href: `${base}/edit?section=details`, title: "Event settings", sub: "Co-hosts, emails, and more" },
   ];
   return (
-    <div className="mx-auto flex max-w-5xl flex-col space-y-4 pb-10">
+    // data-sp1: the spacing standard (2026-12-09, SP1): 16 px under the header bar on phones; blocks 12 apart (16 from sm).
+    <div className="mx-auto flex max-w-5xl flex-col space-y-3 sm:space-y-4" data-sp1>
       <div>
         <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm text-muted">
           ← My events

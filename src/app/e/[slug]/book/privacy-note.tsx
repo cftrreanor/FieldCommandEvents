@@ -16,11 +16,11 @@ export function PrivacyNote({
   askChild?: boolean;
 }) {
   return (
-    <section aria-labelledby="privacy-heading" className="rounded-xl border border-border bg-brand-soft p-4 text-sm leading-6 sm:p-5">
-      <h2 id="privacy-heading" className="text-base font-semibold">
+    <section aria-labelledby="privacy-heading" className="rounded-xl border border-border bg-brand-soft p-4 text-sm sm:p-6">
+      <h2 id="privacy-heading" className="text-base leading-tight font-semibold">
         <LineIcon name="lock" inline />Who sees your details
       </h2>
-      <ul className="mt-2 list-disc space-y-1 pl-5">
+      <ul className="mt-2 list-disc space-y-1 pl-5 sm:mt-3">
         {/* Only when families give their child's name. */}
         {askChild && (
           <>

@@ -90,7 +90,7 @@ function DialogButton({
 
 /** The window's middle, which scrolls. */
 function Body({ children }: { children: ReactNode }) {
-  return <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 pb-4 pt-3 sm:px-6">{children}</div>;
+  return <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-4 pt-3 sm:space-y-4 sm:px-6">{children}</div>;
 }
 
 /** The window's foot: the server's message right above the buttons (so it shows with the keyboard up), then the buttons,
@@ -237,7 +237,7 @@ export function CancelMeetingButton({ who, them, action }: { who: string; them: 
       {(close) => (
         <ActionForm action={action} resetOnSuccess={false} onSuccess={close} messageInside className="flex min-h-0 flex-1 flex-col">
           <Body>
-            <ul className="list-disc space-y-1 pl-5 text-sm leading-6 text-muted">
+            <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
               <li>We email {them} that it&apos;s canceled, with an update for their calendar.</li>
               <li>Their details are deleted, and the time opens up again.</li>
             </ul>
