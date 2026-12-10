@@ -37,3 +37,4 @@ owner for dropping from that kind of check (owner, 2026-12-06: `docs/design-deci
 | 2026-12-10 | Meetings setup mock-up panel | 1 (16) | 4 (18) | 3 (19) | 7 (18) | 2 (24) | — |
 | 2026-12-10 | Meetings setup light check (M2 fixes) | 1 (7) | — | 1 (9) | 3 (8) | 2 (12) | — |
 | 2026-12-10 | Meetings setup built check | — | — | — | 5 (5) | 5 (5) | — |
+| 2026-12-10 | Sign-up start mock-up panel | 3 (12) | 5 (10) | 1 (6) | 3 (7) | 1 (8) | — |
