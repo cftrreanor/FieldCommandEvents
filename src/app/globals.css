@@ -300,6 +300,12 @@ form[data-missing] [data-missing-line]::before {
 form[data-missing="fix"] [data-missing-line]::before {
   content: "Check the marked boxes.";
 }
+/* Alone in the bar (everything listed is in, but a box is still marked), it keeps the 8 px above Book on phones. */
+@media (max-width: 39.99rem) {
+  form[data-missing] [data-bar-lines] {
+    margin-bottom: 0.5rem;
+  }
+}
 form[data-missing] label:has(:is(input, select, textarea):invalid:not([type="checkbox"], [type="radio"], [data-picker-box]))::after,
 form label:has(:is(input, select, textarea)[data-left]:invalid:not([type="checkbox"], [type="radio"], [data-picker-box]))::after {
   content: "▲ Fill this in";

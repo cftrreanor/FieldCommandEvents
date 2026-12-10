@@ -208,7 +208,7 @@ export default async function MeetingsPage({ params }: PageProps<"/dashboard/eve
                   return (
                     <li key={o.who}>
                       {/* Each name jumps to its card. */}
-                      <a href={`#meeting-${o.who}`} className="py-3 font-medium underline underline-offset-4">
+                      <a href={`#meeting-${o.who}`} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
                         {b.child_name || b.parents[0]?.name || "Someone"}, {weekly ? `${formatDate(o.date, { year: undefined })} at ` : ""}
                         {displayTime(o.time)}
                       </a>

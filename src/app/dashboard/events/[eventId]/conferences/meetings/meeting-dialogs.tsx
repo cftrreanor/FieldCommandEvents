@@ -38,7 +38,7 @@ function DialogButton({
 }: {
   label: string;
   title: string;
-  /** A line under the title that stays with it ("Now: …"), on one line. */
+  /** A line under the title that stays with it ("Now: …"). */
   sub?: string;
   className?: string;
   children: (close: () => void) => ReactNode;
@@ -78,7 +78,7 @@ function DialogButton({
             {/* The sheet's head: it never scrolls away under the keyboard, and a rule ends it on phones. */}
             <div className={sub ? "border-b border-border pb-2 sm:border-0" : ""}>
               <h2 className="px-4 pt-4 text-xl font-semibold leading-tight sm:px-6 sm:pt-6">{title}</h2>
-              {sub && <p className="mt-1 truncate px-4 text-sm text-muted sm:px-6">{sub}</p>}
+              {sub && <p className="mt-1 px-4 text-sm text-muted sm:px-6">{sub}</p>}
             </div>
             {children(close)}
           </div>

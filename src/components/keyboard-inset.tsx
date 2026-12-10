@@ -216,7 +216,8 @@ export function keepInView(box: HTMLElement) {
     const foot = sc.querySelector<HTMLElement>(":scope > [data-drawer-foot]");
     if (foot && getComputedStyle(foot).position === "sticky") bottom = Math.min(bottom, foot.getBoundingClientRect().top);
   } else {
-    for (const bar of document.querySelectorAll<HTMLElement>(PINNED)) {
+    // The fixed bars of the booking page and the volunteer sign-up sheet (data-sheet-bar) cover the page too.
+    for (const bar of document.querySelectorAll<HTMLElement>(`${PINNED}, [data-sheet-bar]`)) {
       const br = bar.getBoundingClientRect();
       if (br.height > 0 && br.top < bottom && br.bottom >= bottom - 2) bottom = br.top;
     }
