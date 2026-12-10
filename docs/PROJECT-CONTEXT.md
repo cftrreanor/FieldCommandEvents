@@ -279,6 +279,7 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
   alerts, Cloudflare Turnstile on public forms
 
 ## Recent changes (newest first)
+- 2026-12-10 (branch claude/mobile-redesign, PR pending): Spacing standard SP1 applied to My team: the Account Host's and co-hosts' page, a Volunteer Lead's or Coordinator's page, "Nothing here yet", loading and "Your team didn't load", and every drawer (a person, Remove, Invite, an invitation, Cancel invitation, a co-host, Make a team member a co-host, and Leave this event). Same gaps as the volunteer pages: 16 px under the header on phones, 12 px between blocks, 24 px between sections, 8 px from a section's heading to its cards, a three-line people row 80 px instead of 96, and small text at its own 20 px line height. About 130 to 275 px less scrolling on the main pages at phone width and 15 to 40 px in the drawers (`docs/design-reviews/2026-12-10-my-team-spacing/`). Wording, sizes, order, and behavior unchanged
 - 2026-12-09 (branch claude/mobile-redesign, PR 431): Volunteer sign-up skips the one-row list (owner VS13): when an event has only one item list or only one job, "Bring something" or "Work a shift" opens it directly instead of a list with one row. Two or more keep the list
 
 Keep the last ten or so; older ones are in git history and `docs/design-decisions/`.

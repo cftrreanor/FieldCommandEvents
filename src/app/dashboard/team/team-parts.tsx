@@ -9,7 +9,7 @@ import { LineIcon } from "@/components/line-icon";
 import { Chevron, DateTile } from "../my-events-ui";
 
 export const LINK = "font-medium text-brand underline underline-offset-4 dark:text-foreground";
-export const CALM_NOTE = "rounded-lg border border-brand/40 bg-brand-soft px-4 py-3 text-sm leading-6";
+export const CALM_NOTE = "rounded-lg border border-brand/40 bg-brand-soft px-4 py-3 text-sm";
 export const filledBtn =
   "inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand-hover aria-disabled:cursor-not-allowed aria-disabled:bg-border aria-disabled:text-disabled";
 export const outlineBtn = "inline-flex min-h-11 items-center justify-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold hover:border-brand";
@@ -95,7 +95,7 @@ export function InfoLine({ name, line, children, className = "" }: { name: strin
 export function Privacy({ children }: { children: ReactNode }) {
   return (
     <InfoLine
-      className="text-sm leading-6"
+      className="text-sm"
       name="About who sees these details"
       line={
         <p className="flex items-center gap-2 text-muted">
@@ -159,9 +159,9 @@ export function Fold({
   const shown = open || !canFold;
   return (
     <section aria-labelledby={`${id}-h`} className="scroll-mt-6">
-      <div className="flex min-h-12 items-center justify-between gap-3 border-b border-border">
+      <div className="flex min-h-11 items-center justify-between gap-3 border-b border-border">
         <div className="flex min-w-0 items-center">
-          <h2 id={`${id}-h`} tabIndex={-1} className="text-lg font-semibold outline-none">
+          <h2 id={`${id}-h`} tabIndex={-1} className="text-lg leading-tight font-semibold outline-none">
             {title}
             {count !== undefined && <span className="font-normal text-muted"> · {count}</span>}
           </h2>
@@ -182,7 +182,7 @@ export function Fold({
       </div>
       {info && about && <InfoPanel id={aboutId}>{info[1]}</InfoPanel>}
       {!shown && folded && <div className="mt-2 text-sm">{folded}</div>}
-      {shown && <div className="mt-3 space-y-3">{children}</div>}
+      {shown && <div className="mt-2 space-y-3 sm:mt-3 sm:space-y-4">{children}</div>}
     </section>
   );
 }
@@ -274,7 +274,7 @@ export function Row({
   const wide = !stack;
   return (
     <li className={`relative ${here ? "bg-brand-soft shadow-[inset_4px_0_0_var(--brand)]" : ""}`}>
-      <div className={`flex min-h-16 items-center gap-3 px-4 py-3 ${wide ? "lg:grid lg:grid-cols-[2.5rem_minmax(0,15rem)_minmax(0,1fr)_minmax(0,15rem)_1.25rem] lg:gap-4" : ""}`}>
+      <div className={`flex min-h-11 items-center gap-3 px-4 py-2 ${wide ? "lg:grid lg:grid-cols-[2.5rem_minmax(0,15rem)_minmax(0,1fr)_minmax(0,15rem)_1.25rem] lg:gap-4" : ""}`}>
         <Avatar name={name} muted={invite} />
         <div className={`min-w-0 flex-1 ${wide ? "lg:contents" : ""}`}>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold leading-6">
@@ -283,7 +283,7 @@ export function Row({
             </button>
             {pill && <span className={wide ? "lg:hidden" : ""}>{<Pill>{pill}</Pill>}</span>}
           </p>
-          <div className={`text-sm leading-6 ${wide ? "lg:flex lg:flex-wrap lg:items-center lg:gap-x-2" : ""}`}>
+          <div className={`text-sm ${wide ? "lg:flex lg:flex-wrap lg:items-center lg:gap-x-2" : ""}`}>
             {pill && wide && (
               <span className="hidden lg:inline">
                 <Pill>{pill}</Pill>
@@ -291,7 +291,7 @@ export function Row({
             )}
             {role}
           </div>
-          <div className="text-sm leading-6">{status}</div>
+          <div className="text-sm">{status}</div>
         </div>
         <span className="flex w-5 shrink-0">
           <Chevron />
@@ -318,7 +318,7 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
 
 export function Points({ items }: { items: ReactNode[] }) {
   return (
-    <ul className="list-disc space-y-1 pl-5 text-sm leading-6">
+    <ul className="list-disc space-y-1 pl-5 text-sm">
       {items.map((x, i) => (
         <li key={i}>{x}</li>
       ))}
@@ -365,7 +365,7 @@ export const RADIO = "flex min-h-11 cursor-pointer items-start gap-3 rounded-md 
 export function DrawerError({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <p role="alert" className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm leading-6 text-danger">
+    <p role="alert" className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
       {error}
     </p>
   );

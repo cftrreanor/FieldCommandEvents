@@ -151,15 +151,16 @@ export function MyTeamPage({ team, becameHost = false }: { team: MyTeam; becameH
   ) : team.helper && team.myRoles.length ? (
     <HelperPage roles={team.myRoles} helper={team.helper} account={team.current} me={team.me} />
   ) : (
-    <div className="space-y-2">
+    // data-sp1: My team follows the spacing standard (2026-12-09, SP1): 16 px under the header bar on phones.
+    <div className="space-y-2 sm:space-y-3" data-sp1>
       <Title sub="Nothing here yet" />
-      <p className="text-sm leading-6">When someone invites you to help run an event, it shows here.</p>
+      <p className="text-sm">When someone invites you to help run an event, it shows here.</p>
     </div>
   );
   if (team.accounts.length < 2) return body;
   // On more than one account: today's switcher, one line on phones, a menu on the left from 768 px.
   return (
-    <div className="gap-8 md:grid md:grid-cols-[13rem_minmax(0,1fr)]">
+    <div className="gap-8 md:grid md:grid-cols-[13rem_minmax(0,1fr)]" data-sp1>
       <AccountMenu accounts={team.accounts} current={team.current} />
       <div className="min-w-0">{body}</div>
     </div>
@@ -193,7 +194,7 @@ function AccountMenu({ accounts, current }: { accounts: TeamAccount[]; current: 
   );
   return (
     <>
-      <details className="group mb-6 rounded-lg border border-border bg-surface md:hidden">
+      <details className="group mb-3 rounded-lg border border-border bg-surface sm:mb-4 md:hidden">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 text-sm [&::-webkit-details-marker]:hidden">
           <span className="min-w-0 [overflow-wrap:anywhere]">
             Account: <span className="font-semibold">{current?.name}</span>
@@ -328,8 +329,9 @@ function HostPage({ view, me, becameHost }: { view: HostView; me: string; became
 
   return (
     <>
-      <div className="space-y-8">
-        <div className="space-y-4">
+      {/* data-sp1: My team follows the spacing standard (2026-12-09, SP1): 16 px under the header bar on phones. */}
+      <div className="space-y-6 sm:space-y-8" data-sp1>
+        <div className="space-y-3 sm:space-y-4">
           <Title
             sub={
               <>
@@ -343,13 +345,13 @@ function HostPage({ view, me, becameHost }: { view: HostView; me: string; became
             }
           />
           {becameHost && isAccountHost && (
-            <p role="status" className="rounded-lg border border-success/40 bg-success-soft px-4 py-3 text-sm leading-6">
+            <p role="status" className="rounded-lg border border-success/40 bg-success-soft px-4 py-3 text-sm">
               <strong className="font-semibold">You&apos;re the Account Host for {org.name} now.</strong> You invite and remove co-hosts, and get and renew the package.
             </p>
           )}
           {view.offerToMe && <OfferToMe offer={view.offerToMe} orgName={org.name} />}
           {view.lastOffer && !view.offer && !becameHost && (
-            <p role="status" className={view.lastOffer.outcome === "accepted" ? "rounded-lg border border-success/40 bg-success-soft px-4 py-3 text-sm leading-6" : CALM_NOTE}>
+            <p role="status" className={view.lastOffer.outcome === "accepted" ? "rounded-lg border border-success/40 bg-success-soft px-4 py-3 text-sm" : CALM_NOTE}>
               {offerOutcome(view.lastOffer, isAccountHost)}
             </p>
           )}
@@ -431,13 +433,13 @@ function HostPage({ view, me, becameHost }: { view: HostView; me: string; became
           {full && isAccountHost && (view.people.length > 0 || view.eventInvites.length > 0) && <MakeCoHostButton onClick={() => setD({ k: "make" })} />}
           {needs.length > 0 && (
             <section aria-labelledby="needs-h">
-              <h2 id="needs-h" className="text-lg font-semibold">
+              <h2 id="needs-h" className="text-lg leading-tight font-semibold">
                 Needs you<span className="font-normal text-muted"> · {needs.length}</span>
               </h2>
-              <ul className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-warning/50 bg-surface shadow-card">
+              <ul className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-warning/50 bg-surface shadow-card sm:mt-3">
                 {needs.map((n) => (
                   <li key={n.key} className="relative">
-                    <div className="flex min-h-14 items-center gap-3 px-4 py-2.5">
+                    <div className="flex min-h-11 items-center gap-3 px-4 py-2">
                       <span className="flex w-5 shrink-0 justify-center">
                         <Diamond />
                       </span>
@@ -445,7 +447,7 @@ function HostPage({ view, me, becameHost }: { view: HostView; me: string; became
                         <button type="button" onClick={n.open} className="block text-left font-semibold leading-6 [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline">
                           {n.title}
                         </button>
-                        <p className="text-sm leading-6 text-muted">{n.line}</p>
+                        <p className="text-sm text-muted">{n.line}</p>
                       </div>
                       <ChevronRight />
                     </div>
@@ -464,10 +466,10 @@ function HostPage({ view, me, becameHost }: { view: HostView; me: string; became
         </div>
 
         {noMatch ? (
-          <section aria-live="polite" className="rounded-lg border border-dashed border-field-border px-4 py-6 text-center">
+          <section aria-live="polite" className="rounded-lg border border-dashed border-field-border p-4 text-center sm:p-6">
             <h2 className="font-semibold">No one on your team matches &ldquo;{q.trim()}&rdquo;</h2>
             <p className="mt-1 text-sm text-muted">Check the spelling, or invite them.</p>
-            <div className="mt-3 flex flex-wrap justify-center gap-2">
+            <div className="mt-3 flex flex-wrap justify-center gap-2 sm:mt-4">
               <button type="button" onClick={() => setQ("")} className={outlineBtn}>
                 Clear search
               </button>
@@ -505,32 +507,32 @@ function HostPage({ view, me, becameHost }: { view: HostView; me: string; became
                 </div>
                 {isAccountHost ? (
                   !view.offer && (
-                    <InfoLine className="text-sm leading-6" name="About passing the account to someone new" line={<span className="font-medium">Passing the account to someone new?</span>}>
+                    <InfoLine className="text-sm" name="About passing the account to someone new" line={<span className="font-medium">Passing the account to someone new?</span>}>
                       <p>Invite them as a co-host first. Once they join, open their row and choose Offer Account Host role. They take over the package, and you stay on as a co-host.</p>
                     </InfoLine>
                   )
                 ) : (
-                  <p className="text-sm leading-6 text-muted">You&apos;re a co-host of every event, so there&apos;s no Leave button on each one. To leave, open your row.</p>
+                  <p className="text-sm text-muted">You&apos;re a co-host of every event, so there&apos;s no Leave button on each one. To leave, open your row.</p>
                 )}
               </Fold>
             )}
 
             {justYou ? (
               <section aria-labelledby="just-you" className="rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6">
-                <h2 id="just-you" className="text-lg font-semibold">
+                <h2 id="just-you" className="text-lg leading-tight font-semibold">
                   It&apos;s just you so far
                 </h2>
-                <p className="mt-1 text-sm leading-6">
+                <p className="mt-1 text-sm">
                   Invite a co-host to share every event, or {s.eventStaff ? "a Volunteer Lead or Coordinator" : "a co-host"} for one event.
                 </p>
-                <button type="button" onClick={() => setD({ k: "invite" })} className={`${outlineBtn} mt-3 w-full sm:w-auto`}>
+                <button type="button" onClick={() => setD({ k: "invite" })} className={`${outlineBtn} mt-3 w-full sm:mt-4 sm:w-auto`}>
                   Invite someone
                 </button>
               </section>
             ) : (
               staffEvents.length > 0 && (
                 <Fold id="events" title="Event teams" count={plural(staffEvents.length, "event", "events")} open canFold={false}>
-                  <ul className="space-y-3">
+                  <ul className="space-y-3 sm:space-y-4">
                     {staffEvents.map((e, n) => {
                       const gaps = view.gaps.filter((g) => g.event.id === e.id);
                       return (
@@ -639,7 +641,7 @@ function Licenses({ s, invited }: { s: SpotsNow; invited: number }) {
       </p>
     );
   return (
-    <div className="text-sm leading-6">
+    <div className="text-sm">
       <InfoLine name="About licenses" line={line}>
         <p>Everyone on your team, and each open invitation, uses a license. {now}</p>
         <p>
@@ -704,7 +706,7 @@ function RemovedLine({ group, can }: { group: Removal[]; can: boolean }) {
   const { pending, error, run } = useRun();
   const name = group[0].name;
   return (
-    <li data-removed-line={group[0].email.toLowerCase()} tabIndex={-1} className="px-4 py-3 text-sm leading-6 outline-none">
+    <li data-removed-line={group[0].email.toLowerCase()} tabIndex={-1} className="px-4 py-2 text-sm outline-none">
       <p className="flex min-h-10 flex-wrap items-center gap-x-1">
         <span className="font-medium [overflow-wrap:anywhere]">{name} removed</span>
         {can && (
@@ -878,7 +880,7 @@ function EventTeam({
     >
       <div className="border-t border-border">
         {gaps.map((g) => (
-          <div key={g.job} className="flex flex-col gap-2 border-b border-border bg-warning-soft/40 px-4 py-3 text-sm leading-6 sm:flex-row sm:items-center sm:justify-between">
+          <div key={g.job} className="flex flex-col gap-2 border-b border-border bg-warning-soft/40 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
             <p>
               <Diamond /> <strong className="font-semibold">{g.job}</strong> has no Coordinator
             </p>
@@ -1082,7 +1084,7 @@ function OfferToMe({ offer, orgName }: { offer: NonNullable<HostView["offerToMe"
   const [asking, setAsking] = useState(false);
   return (
     <section aria-labelledby="offer-heading" className="space-y-3 rounded-lg border border-brand/40 bg-brand-soft px-4 py-4">
-      <h2 id="offer-heading" className="text-lg font-semibold">
+      <h2 id="offer-heading" className="text-lg leading-tight font-semibold">
         {offer.from} offered you the Account Host role
       </h2>
       <Points
@@ -1097,7 +1099,7 @@ function OfferToMe({ offer, orgName }: { offer: NonNullable<HostView["offerToMe"
       <DrawerError error={error} />
       {asking ? (
         <div className="space-y-2">
-          <p className="text-sm leading-6">Decline the Account Host role? {offer.from} stays the Account Host, and we&apos;ll let them know. You stay a co-host.</p>
+          <p className="text-sm">Decline the Account Host role? {offer.from} stays the Account Host, and we&apos;ll let them know. You stay a co-host.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setAsking(false)} className={outlineBtn}>
               Keep the offer open
@@ -1317,7 +1319,7 @@ function HostDrawer({ d, setD, view, me, s, onCanceled }: { d: D | null; setD: (
         dv = {
           title: name,
           body: (
-            <div className="space-y-4">
+            <div className="space-y-3 sm:space-y-4">
               <Facts items={contact(p.profile.email, p.profile.phone)} />
               <OnEvents roles={current} link={(e) => ({ href: `/dashboard/events/${e.id}/edit?section=team`, label: "Open Team setup" })} />
             </div>
@@ -1341,9 +1343,9 @@ function HostDrawer({ d, setD, view, me, s, onCanceled }: { d: D | null; setD: (
           title: `Make ${name} a co-host of every event?`,
           top: <BackTo name={name} onClick={() => go({ k: "person", id: p.userId })} />,
           body: (
-            <div className="space-y-4">
-              <p className="text-sm leading-6">Now: co-host of {listAnd(onlyOn)} only.</p>
-              <p className="text-sm leading-6">{f} is already on the team, so this takes effect right away.</p>
+            <div className="space-y-3 sm:space-y-4">
+              <p className="text-sm">Now: co-host of {listAnd(onlyOn)} only.</p>
+              <p className="text-sm">{f} is already on the team, so this takes effect right away.</p>
               <Points items={[`${f} sees and runs every event on the account, and any you add later`, "No extra license"]} />
               <Notify name={f} checked={notify} onChange={setNotify} />
               <DrawerError error={act.error} />
@@ -1399,7 +1401,7 @@ function HostDrawer({ d, setD, view, me, s, onCanceled }: { d: D | null; setD: (
       title: "Stop being a co-host?",
       top: <BackTo name={`${name} (you)`} onClick={() => go({ k: "host", id: me })} />,
       body: (
-        <div className="space-y-4">
+        <div className="space-y-3 sm:space-y-4">
           <Points
             items={[
               `You lose access to every ${org.name} event right away`,
@@ -1526,7 +1528,7 @@ function OnEvents({ roles, link, title }: { roles: RoleOn[]; link: (e: TeamEvent
           const l = link(r.event);
           return (
             <li key={`${r.event.id}:${r.role}`}>
-              <span className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 text-sm">
+              <span className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 text-sm">
                 <span className="min-w-0 flex-1 basis-48">
                   <span className="block font-semibold">{r.event.name}</span>
                   <span className="block text-muted">
@@ -1641,7 +1643,7 @@ function removeView({
       title: `Remove ${f} from ${r.event.name}?`,
       top,
       body: (
-        <div className="space-y-4">
+        <div className="space-y-3 sm:space-y-4">
           <Points items={pointsFor(roles)} />
           <Notify name={f} checked={notify} onChange={setNotify} />
           <DrawerError error={act.error} />
@@ -1676,7 +1678,7 @@ function removeView({
     title: `Remove ${name}?`,
     top,
     body: (
-      <div className="space-y-4">
+      <div className="space-y-3 sm:space-y-4">
         <fieldset className="space-y-1">
           <legend className="mb-1 text-sm font-medium">Remove {f} from</legend>
           {roles.map((r) => (
@@ -1766,7 +1768,7 @@ function pastRemoveView({
     title: `Remove ${f} from ${e.name}?`,
     top: <BackTo name={name} onClick={keep} />,
     body: (
-      <div className="space-y-4">
+      <div className="space-y-3 sm:space-y-4">
         <Points
           items={[
             `${f}'s access to ${e.name} ends right away, not on ${day(e.accessUntil)}`,
@@ -1819,7 +1821,7 @@ function removedView({
     return {
       title: `${d.name} is back`,
       body: (
-        <p role="status" className="rounded-lg border border-success/40 bg-success-soft px-4 py-3 text-sm leading-6">
+        <p role="status" className="rounded-lg border border-success/40 bg-success-soft px-4 py-3 text-sm">
           {d.undone}
         </p>
       ),
@@ -1841,8 +1843,8 @@ function removedView({
   return {
     title: `${d.name} removed`,
     body: (
-      <div className="space-y-4">
-        <p className="text-sm leading-6">
+      <div className="space-y-3 sm:space-y-4">
+        <p className="text-sm">
           {what.length ? `Removed from ${listAnd(what)}.` : "Removed."}
           {can && ` You can undo this until ${formatTime(until, tz)}.`}
         </p>
@@ -1910,7 +1912,7 @@ function hostView({
       title: `Offer ${name} the Account Host role?`,
       top,
       body: (
-        <div className="space-y-4">
+        <div className="space-y-3 sm:space-y-4">
           <Points
             items={[
               `Once ${f} accepts, you can't take it back. Only ${f} could offer it to you again`,
@@ -1940,7 +1942,7 @@ function hostView({
       title: `Withdraw your offer to ${name}?`,
       top,
       body: (
-        <div className="space-y-4">
+        <div className="space-y-3 sm:space-y-4">
           <Points items={[`${f}'s link stops working, and we'll email them that you withdrew it`, "You stay the Account Host. You can offer the role again any time"]} />
           <DrawerError error={act.error} />
         </div>
@@ -1963,7 +1965,7 @@ function hostView({
       title: `Remove ${name} as co-host?`,
       top,
       body: (
-        <div className="space-y-4">
+        <div className="space-y-3 sm:space-y-4">
           <Points
             items={[
               `${f} loses access to every event right away`,
@@ -1996,10 +1998,10 @@ function hostView({
   return {
     title: mine ? `${name} (you)` : name,
     body: (
-      <div className="space-y-4">
+      <div className="space-y-3 sm:space-y-4">
         <Facts items={[["Role", h.role === "owner" ? "Account Host · everything on the account" : "Co-host · every event"], ...contact(h.profile.email, h.profile.phone)]} />
         {offered && (
-          <div className="space-y-2 rounded-md border-l-2 border-brand/40 bg-brand-soft px-3 py-2 text-sm leading-6">
+          <div className="space-y-2 rounded-md border-l-2 border-brand/40 bg-brand-soft px-3 py-2 text-sm">
             <p>
               Offered the Account Host role {day(offered.offeredOn)}, open through {day(offered.expiresOn)}
             </p>
@@ -2075,9 +2077,9 @@ function inviteDrawer({
   return {
     title: inv.email,
     body: (
-      <div className="space-y-4">
+      <div className="space-y-3 sm:space-y-4">
         {resent?.how === "sent" && (
-          <p role="status" className="rounded-lg border border-success/40 bg-success-soft px-4 py-3 text-sm leading-6">
+          <p role="status" className="rounded-lg border border-success/40 bg-success-soft px-4 py-3 text-sm">
             <strong className="font-semibold">Sent again.</strong> Not there? Ask them to check spam, or copy the link and send it yourself.
           </p>
         )}
@@ -2088,7 +2090,7 @@ function inviteDrawer({
           </p>
         )}
         {inv.expired && !resent && (
-          <p className="text-sm leading-6">
+          <p className="text-sm">
             <Diamond /> Expired before they accepted. A new link works for {LINK_DAYS} days.
           </p>
         )}
@@ -2099,8 +2101,8 @@ function inviteDrawer({
             [inv.expired ? "Link expired" : "Link works until", dayOf(inv.expiresAt, tz)],
           ]}
         />
-        {!inv.expired && <p className="text-sm leading-6 text-muted">To change this, cancel and invite again.</p>}
-        {!inv.expired && limited && <p className="text-sm leading-6 text-muted">Uses a license until they accept or you cancel it.</p>}
+        {!inv.expired && <p className="text-sm text-muted">To change this, cancel and invite again.</p>}
+        {!inv.expired && limited && <p className="text-sm text-muted">Uses a license until they accept or you cancel it.</p>}
         {blocked && <p className="text-sm text-muted">Free a license to send a new link.</p>}
         <DrawerError error={act.error} />
       </div>
@@ -2131,7 +2133,7 @@ function cancelDrawer({ inv, s, act, keep, done, canAgain }: { inv: Invite; s: S
     title: `Cancel the invitation for ${inv.email}?`,
     top: <BackTo name={inv.email} onClick={keep} />,
     body: (
-      <div className="space-y-4">
+      <div className="space-y-3 sm:space-y-4">
         <Points
           items={[
             "Their link stops working right away",
@@ -2166,7 +2168,7 @@ function goneDrawer(g: Removal, tz: string, can: boolean, again: () => void): Dr
   return {
     title: g.name,
     body: (
-      <div className="space-y-4">
+      <div className="space-y-3 sm:space-y-4">
         <Facts
           items={[
             [g.left ? "Left" : "Removed", dayOf(g.removedAt, tz)],
@@ -2174,7 +2176,7 @@ function goneDrawer(g: Removal, tz: string, can: boolean, again: () => void): Dr
             ...contact(g.email),
           ]}
         />
-        {!can && <p className="text-sm leading-6">You can&apos;t add {who} right now, so they can&apos;t be invited again.</p>}
+        {!can && <p className="text-sm">You can&apos;t add {who} right now, so they can&apos;t be invited again.</p>}
       </div>
     ),
     foot: can ? (
@@ -2210,8 +2212,8 @@ function fullInvite({
   return {
     title: "Invite someone",
     body: (
-      <div className="space-y-4">
-        <p className="text-sm leading-6">
+      <div className="space-y-3 sm:space-y-4">
+        <p className="text-sm">
           {over ? (
             <>
               Your team uses {s.used} licenses, and the {s.plan} package includes {s.max}. To invite someone new, remove {plural(n, "person or invitation", "people or invitations")} first.{" "}
@@ -2273,13 +2275,13 @@ function sentView(d: Extract<D, { k: "sent" }>, tz: string, again: () => void, c
     // A title that follows a failure names the failure (L41).
     title: invited.sent ? "Invitation sent" : "Email didn't go out",
     body: (
-      <div className="space-y-4">
+      <div className="space-y-3 sm:space-y-4">
         {invited.sent ? (
-          <p role="status" className="rounded-lg border border-success/40 bg-success-soft px-4 py-3 text-sm leading-6">
+          <p role="status" className="rounded-lg border border-success/40 bg-success-soft px-4 py-3 text-sm">
             <strong className="font-semibold">Sent to {invited.email}.</strong> Their link works until {until}.
           </p>
         ) : (
-          <p role="alert" className="rounded-lg border border-warning/50 bg-warning-soft px-4 py-3 text-sm leading-6">
+          <p role="alert" className="rounded-lg border border-warning/50 bg-warning-soft px-4 py-3 text-sm">
             <Diamond /> <strong className="font-semibold">The invitation is saved, but the email didn&apos;t send.</strong> Tap Copy link and send it to {invited.email} yourself.
           </p>
         )}
@@ -2504,9 +2506,9 @@ function InviteForm({
   };
 
   return (
-    <form id={formId} onSubmit={submit} noValidate className="space-y-5">
+    <form id={formId} onSubmit={submit} noValidate className="space-y-4">
       <div>
-        <label htmlFor={`${errId}-email`} className="mb-1.5 block text-sm font-semibold">
+        <label htmlFor={`${errId}-email`} className="mb-1 block text-sm font-semibold">
           Their email
         </label>
         <Input
@@ -2524,14 +2526,14 @@ function InviteForm({
           aria-describedby={emailError ? errId : missEmail ? `${errId}-email-miss` : undefined}
         />
         {missEmail && (
-          <p className="mt-1.5">
+          <p className="mt-1">
             <FieldError id={`${errId}-email-miss`}>Add their email</FieldError>
           </p>
         )}
         {/* Always there, so a new error is read out (build notes: email errors are announced). */}
         <div aria-live="polite">
           {emailError && (
-            <p id={errId} className="mt-1.5 text-sm leading-6 font-medium text-danger">
+            <p id={errId} className="mt-1 text-sm font-medium text-danger">
               {emailError}{" "}
               {waitingId && (
                 <button type="button" onClick={() => onOpenInvite(waitingId)} className={`${LINK} inline-flex min-h-11 items-center`}>
@@ -2543,7 +2545,7 @@ function InviteForm({
         </div>
       </div>
       {!onlyOne && folded && r && (
-        <p className="flex min-h-11 flex-wrap items-center gap-x-3 text-sm leading-6">
+        <p className="flex min-h-11 flex-wrap items-center gap-x-3 text-sm">
           <span>
             <span className="font-medium">Role:</span> {r.label}
           </span>
@@ -2579,12 +2581,12 @@ function InviteForm({
               </span>
             </label>
           ))}
-          {closedWhy && <p className="px-2 pt-1 text-sm leading-6">{closedWhy}</p>}
+          {closedWhy && <p className="px-2 pt-1 text-sm">{closedWhy}</p>}
         </fieldset>
       )}
       {r?.oneEvent &&
         (fixedEv && fixed ? (
-          <p className="text-sm leading-6">
+          <p className="text-sm">
             <span className="font-medium">Event:</span> {fixed.name} · {when(fixed.starts_on)}
           </p>
         ) : (
@@ -2613,7 +2615,7 @@ function InviteForm({
           </Field>
         ))}
       {r?.job && gapJob && (
-        <p className="text-sm leading-6">
+        <p className="text-sm">
           <span className="font-medium">Job:</span> {gapJob.name}
         </p>
       )}
@@ -2629,7 +2631,7 @@ function InviteForm({
           </select>
         </Field>
       )}
-      <p className="text-sm leading-6 text-muted">{licenseWords(max)}</p>
+      <p className="text-sm text-muted">{licenseWords(max)}</p>
       {/* Always a live region, so a screen reader hears what's missing (built check row 6, re-check R3). */}
       <div aria-live="polite">
         {why && !quiet && (
@@ -2680,7 +2682,7 @@ function MakeCoHost({
   return (
     <form id={formId} onSubmit={send} className="space-y-4">
       <fieldset className="space-y-1">
-        <legend className="mb-1 text-sm leading-6">Choose someone already on your team. They don&apos;t use another license.</legend>
+        <legend className="mb-1 text-sm">Choose someone already on your team. They don&apos;t use another license.</legend>
         {people.map((p) => (
           <label key={p.key} className={RADIO}>
             <input type="radio" name="who" checked={who === p.key} onChange={() => setWho(p.key)} className="team-radio mt-0.5" />
@@ -2696,8 +2698,8 @@ function MakeCoHost({
           {why}
         </p>
       )}
-      <p className="text-sm leading-6 text-muted">We&apos;ll email them a link. They become a co-host when they accept.</p>
-      <InfoLine className="text-sm leading-6" name="About co-hosts" line={<span className="font-medium">What co-hosts can do</span>}>
+      <p className="text-sm text-muted">We&apos;ll email them a link. They become a co-host when they accept.</p>
+      <InfoLine className="text-sm" name="About co-hosts" line={<span className="font-medium">What co-hosts can do</span>}>
         <p>{CO_HOST_POWERS}</p>
       </InfoLine>
       <DrawerError error={error} />
@@ -2751,8 +2753,9 @@ function HelperPage({ roles, helper, account, me }: { roles: MyRole[]; helper: H
 
   return (
     <>
-      <div className="space-y-8">
-        <div className="space-y-3">
+      {/* data-sp1: My team follows the spacing standard (2026-12-09, SP1): 16 px under the header bar on phones. */}
+      <div className="space-y-6 sm:space-y-8" data-sp1>
+        <div className="space-y-3 sm:space-y-4">
           <Title
             sub={
               <>
@@ -2769,7 +2772,7 @@ function HelperPage({ roles, helper, account, me }: { roles: MyRole[]; helper: H
           />
           <JustRemoved removed={helper.removed} tz={tz} spots={null} canUndo={helper.canAddStaff} />
           {ah && (
-            <p className="text-sm leading-6">
+            <p className="text-sm">
               Questions? Contact{" "}
               <a href={`mailto:${ah.email}`} className={LINK}>
                 {ah.name}
@@ -2779,7 +2782,7 @@ function HelperPage({ roles, helper, account, me }: { roles: MyRole[]; helper: H
           )}
         </div>
         <Fold id="events" title="Your events" count={roles.length} open canFold={false}>
-          <ul className="space-y-3">
+          <ul className="space-y-3 sm:space-y-4">
             {roles.map((r, n) => {
               if (r.team && !r.event.ended) {
                 const people = r.team.people;
@@ -2877,7 +2880,7 @@ function HelperPage({ roles, helper, account, me }: { roles: MyRole[]; helper: H
                         meta={`${when(r.event.starts_on)}${r.role === "section_lead" ? ` · ${r.jobs.length ? `${r.event.ended ? "led" : "leads"} ${r.jobs.join(", ")}` : "no job yet"}` : ""}`}
                       />
                       {r.event.ended && (
-                        <p className="mt-2 pl-[4.25rem] text-sm">
+                        <p className="mt-1 pl-[4.25rem] text-sm">
                           <span className="font-semibold">Over.</span> You can see this until <span className="whitespace-nowrap">{day(r.event.accessUntil)}</span>
                         </p>
                       )}
@@ -3012,7 +3015,7 @@ function HelperDrawer({
         dv = {
           title: `${name} (you)`,
           body: (
-            <div className="space-y-4">
+            <div className="space-y-3 sm:space-y-4">
               <Facts items={contact(p.profile.email, p.profile.phone)} />
               <OnEvents roles={current} link={link} />
             </div>
@@ -3029,7 +3032,7 @@ function HelperDrawer({
         dv = {
           title: name,
           body: (
-            <div className="space-y-4">
+            <div className="space-y-3 sm:space-y-4">
               <Facts items={contact(p.profile.email, p.profile.phone)} />
               <OnEvents roles={current} title={isLead && !coHostOne ? `On ${plural(current.length, "of your events", "of your events")}` : undefined} link={link} />
             </div>
@@ -3102,7 +3105,7 @@ function HelperDrawer({
       dv = {
         title: `Leave ${e.name}?`,
         body: (
-          <div className="space-y-4">
+          <div className="space-y-3 sm:space-y-4">
             <Points
               items={[
                 `You lose access to ${e.name} right away`,
