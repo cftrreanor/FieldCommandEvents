@@ -131,6 +131,7 @@ function DraftBar({
   onNextTry,
   failedWhat,
   partial = false,
+  todoOverSaved = false,
 }: {
   status: AutoStatus;
   retry: () => void;
@@ -145,14 +146,20 @@ function DraftBar({
   failedWhat?: string;
   /** The step saves what passed and leaves the marked boxes (saveMeetingPlace's partial save, spec 2026-12-10 37). */
   partial?: boolean;
+  /** The todo still stands once the rest saved (the room copied from last time, not yet checked): never "✓ Saved". */
+  todoOverSaved?: boolean;
 }) {
+  const busy = status.kind === "saving" || status.kind === "waiting";
+  // Saved, and nothing left that the step still asks for.
+  const savedNow = status.kind === "saved" && !(todoOverSaved && todo);
   const line = failedWhat ? `${failedWhat} not saved` : "Not saved";
   const go = useRef<HTMLAnchorElement>(null);
   // The step bar's header says what this bar warns about, in the same words.
   const failedLine = status.kind === "failed" ? line : null;
   const warnLine =
     failedLine ??
-    (fix ? (partial ? "Partly saved" : "Not saved") : status.kind === "incomplete" ? "Not saved" : status.kind === "saving" || status.kind === "waiting" || status.kind === "saved" ? null : (todo ?? null));
+    // A partial save says "Partly saved" only once it's back; while it's on its way, the bar says Saving… (no claim yet).
+    (fix && !(partial && busy) ? (partial ? "Partly saved" : "Not saved") : status.kind === "incomplete" ? "Not saved" : busy || savedNow ? null : (todo ?? null));
   useEffect(() => {
     setStepStatus(warnLine);
   }, [warnLine]);
@@ -173,13 +180,13 @@ function DraftBar({
     const s: BarStatus =
       status.kind === "failed"
         ? { kind: "unadded", line, next: status.error.replace(/\.$/, "") }
-        : fix
+        : fix && !(partial && busy)
           ? { kind: "unadded", line: partial ? "Everything else is saved" : "Not saved", next: fix }
-          : status.kind === "saving" || status.kind === "waiting"
+          : busy
             ? { kind: "saving" }
             : status.kind === "incomplete"
               ? { kind: "unadded", line: "Not saved", next: `Fill in ${status.what}` }
-              : status.kind === "saved"
+              : savedNow
                 ? { kind: "saved" }
                 : todo
                   ? { kind: "todo", line: todo }
@@ -430,7 +437,8 @@ export function ConferenceDetailsForm({
                   <span className="block text-muted">One meeting per child</span>
                 </span>
               </label>
-              <Info name="Who sees families' details" line={<>Only you and co-hosts see family details</>}>
+              {/* The same truth as meetings (built check, engineer 5): every Host on the account can see them. */}
+              <Info name="Who sees families' details" line={<>Only your account&apos;s Hosts and this event&apos;s Co-hosts see family details</>}>
                 <p>Families see only the open times, never who else booked.</p>
                 <p>Children&apos;s names and parents&apos; notes are deleted 30 days after the conference.</p>
                 <p>Unchecked, the booking page doesn&apos;t ask for a child&apos;s name, and each family books one meeting, by the first parent&apos;s email.</p>
@@ -478,7 +486,10 @@ type TimesProps = {
   endDate: string;
   start: string;
   end: string;
+  /** Every booking, past ones too: what locks one day or weekly (the server's rule). */
   booked: number;
+  /** Booked meetings still to come: the number the lock line says (the same count as Where you'll meet). */
+  upcoming?: number;
   weeklyIncluded: boolean;
   planName: string | null;
   zone: string;
@@ -509,17 +520,22 @@ function TimesInner(props: TimesProps & { onCancel: () => void }) {
   const w = setupWords(kind);
   // A refused save (someone booked since the page loaded) says how many are booked now, for the lock line (L2).
   const [booked, setBooked] = useState(props.booked);
+  const [upcoming, setUpcoming] = useState(props.upcoming ?? props.booked);
   const [leaving, setLeaving] = useState(false);
   const run: Action = async (prev, formData) => {
     const r = await action(prev, formData);
-    if (typeof r.bookedNow === "number") setBooked(r.bookedNow);
+    if (typeof r.bookedNow === "number") {
+      setUpcoming(r.bookedNow);
+      setBooked((b) => Math.max(b, r.bookedNow ?? 0));
+    }
     return r;
   };
   const autosave = Boolean(draft);
   const auto = useAutosaveForm(autosave, "A change to your meeting times");
   const [editing, setEditingNow] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
-  useLiveEdits(!autosave && editing);
+  // Reload pressed: the changes are given up, so leaving doesn't ask, but the Save bar stays (built check, engineer).
+  useLiveEdits(!autosave && editing && !leaving);
   const anchor = useRef<HTMLSpanElement>(null);
   const formEl = () => anchor.current?.closest("form") ?? null;
   // Buttons (days, breaks) change things without a form event: count them as a change too.
@@ -628,7 +644,7 @@ function TimesInner(props: TimesProps & { onCancel: () => void }) {
   };
   const lockedNote = (
     <>
-      {bookerCount(w, booked)} {booked === 1 ? "has" : "have"} booked, so this stays {initial.schedule === "weekly" ? "weekly" : "one day"}
+      {upcoming > 0 ? `${bookerCount(w, upcoming)} ${upcoming === 1 ? "has" : "have"} booked` : `${w.Bookers} have booked`}, so this stays {initial.schedule === "weekly" ? "weekly" : "one day"}
       {copyAction && initial.schedule !== "weekly" && (
         <span className="block">
           <WeeklyCopyButton action={copyAction} />
@@ -693,9 +709,14 @@ function TimesInner(props: TimesProps & { onCancel: () => void }) {
             className={`${OUTLINE} text-foreground`}
             onClick={() => {
               setLeaving(true);
-              setEditingNow(false);
-              // Once the page no longer counts the changes as unsaved, reload Meeting times.
-              requestAnimationFrame(() => setTimeout(() => window.location.assign(l.href), 50));
+              // Once the page no longer counts the changes as unsaved, reload Meeting times. If something else on the
+              // page asks first and they stay, the button and the leave check come back.
+              requestAnimationFrame(() =>
+                setTimeout(() => {
+                  window.location.assign(l.href);
+                  setTimeout(() => setLeaving(false), 4000);
+                }, 50),
+              );
             }}
           >
             {l.label}
@@ -849,9 +870,9 @@ function TimesInner(props: TimesProps & { onCancel: () => void }) {
                     <TimeField name="endTime" required after={from} requireAfter value={to} onChange={(e) => setTo(e.target.value)} />
                   </Box>
                 </div>
-                {booked > 0 && day !== date && initial.schedule === "one_day" && (
+                {upcoming > 0 && day !== date && initial.schedule === "one_day" && (
                   <p className="text-sm text-muted">
-                    {booked === 1 ? "The booked meeting moves" : `All ${booked} booked meetings move`} to this day at the same time, and we email each {w.booker} an updated calendar
+                    {upcoming === 1 ? "The booked meeting moves" : `All ${upcoming} booked meetings move`} to this day at the same time, and we email each {w.booker} an updated calendar
                     invite with a link to pick another time or cancel
                   </p>
                 )}
@@ -1125,7 +1146,10 @@ const ways = (w: SetupWords): { value: Mode; label: string; sub: string }[] => [
   { value: "phone", label: "Phone call", sub: `You call the number each ${w.booker} gives` },
 ];
 
-/** How to turn on the waiting room or lobby, opened from the instruction (light check, spec 2026-12-10): four sentences. */
+/**
+ * How to turn on the waiting room or lobby, opened from the instruction (light check, spec 2026-12-10): four sentences,
+ * plus the two Zoom lines today's page had (40 minutes, join before host; built check, engineer 4).
+ */
 function WaitingRoomSteps() {
   return (
     <>
@@ -1133,6 +1157,8 @@ function WaitingRoomSteps() {
       <p>
         <span className="font-semibold">Zoom:</span> turn on the waiting room in the meeting&apos;s settings.
       </p>
+      <p>Free Zoom meetings end after 40 minutes, so use a paid or school account for a longer time.</p>
+      <p>Turn off &ldquo;join before host&rdquo; so nobody starts the meeting without you.</p>
       <p>
         <span className="font-semibold">Google Meet:</span> set the meeting so people have to ask to join.
       </p>
@@ -1236,7 +1262,10 @@ function PlaceInner({
   const describe = (k: keyof typeof problems) => (problems[k] ? `${id}-${k}` : undefined);
   // What the step still needs, before anything's been tried (the step bar says the same, from what's saved).
   // The room offered from last time needs a look only when they meet in person (video only: nothing to check).
-  const todo = !modes.length ? "Choose how you'll meet" : fromLast && !roomTouched && inPerson ? "Check the room" : null;
+  // Until it's been looked at (typed in, or tapped into and left), the copied room isn't saved: the rest saves, the room
+  // waits, and the bar keeps saying "Check the room" (spec 2026-12-10, 40; built check, consultant 1).
+  const roomUnchecked = fromLast && !roomTouched && inPerson;
+  const todo = !modes.length ? "Choose how you'll meet" : roomUnchecked ? "Check the room" : null;
   // Live with people booked: a note right under the box that changed, while it differs from what's saved (M3 1), so it
   // shows above the keyboard. The bar then says it once more after saving, with the way to them.
   const live = !autosave && booked > 0;
@@ -1244,7 +1273,12 @@ function PlaceInner({
   const roomChanged = live && room !== (initial.room ?? "");
   const linkChanged = live && (link !== (initial.video_link ?? "") || passcode !== (initial.video_passcode ?? ""));
   const who = bookerCount(w, booked);
-  const changedNote = (what: "place" | "room" | "link") => (
+  // Said in full once, under the first box that changed; under any other, only what it means for that box.
+  const firstChanged = placeChanged ? "place" : roomChanged ? "room" : linkChanged ? "link" : null;
+  const changedNote = (what: "place" | "room" | "link") =>
+    what !== firstChanged ? (
+      <span className="block text-foreground">Their calendar invites keep the old {what} too</span>
+    ) : (
     <span className="block text-foreground" role="status">
       The {who} who booked aren&apos;t emailed, and their calendar invites keep the old {what}. Reminders not sent yet get the new one.{" "}
       {meetingsHref && (
@@ -1314,6 +1348,7 @@ function PlaceInner({
               />
               {placeChanged && <p className="-mt-2 text-sm">{changedNote("place")}</p>}
               <div className="grid gap-1.5">
+                {roomUnchecked && autosave && <input type="hidden" name="room" value="" />}
                 <Box
                   label="Room and directions"
                   problem={problems.room}
@@ -1321,7 +1356,7 @@ function PlaceInner({
                   hint={roomChanged ? changedNote("room") : fromLast ? undefined : `In each ${w.booker}'s confirmation and reminder`}
                 >
                   <Textarea
-                    name="room"
+                    name={roomUnchecked && autosave ? undefined : "room"}
                     required={!autosave}
                     // A draft saves without it (the partial save), but it's still needed to publish: its asterisk shows.
                     data-mark-required
@@ -1332,7 +1367,14 @@ function PlaceInner({
                       setRoom(e.target.value);
                       setRoomTouched(true);
                     }}
-                    onBlur={leave("room")}
+                    onBlur={(e) => {
+                      leave("room")();
+                      // Tapped into and left as it was: that's checking it. Now it saves.
+                      if (roomUnchecked) {
+                        setRoomTouched(true);
+                        if (autosave && e.currentTarget.form) auto.edited(e.currentTarget.form);
+                      }
+                    }}
                     enterKeyHint="next"
                     aria-invalid={Boolean(problems.room) || undefined}
                     aria-describedby={describe("room")}
@@ -1467,6 +1509,7 @@ function PlaceInner({
           retry={auto.retry}
           next={draft.next}
           todo={todo}
+          todoOverSaved={roomUnchecked}
           fix={fix}
           partial
           onNextTry={() => {
@@ -1766,7 +1809,8 @@ function ContactStatus({ status, retry }: { status: AutoStatus; retry: () => voi
             // The retry named once, as "try again" (spec 2026-12-10, light check L4).
             <>
               Check your connection, then{" "}
-              <button type="button" onClick={retry} className="inline-flex min-h-11 items-center underline underline-offset-4">
+              {/* 44 px tall to tap, but kept in the sentence's line (built check, 68). */}
+              <button type="button" onClick={retry} className="-my-3 inline-block py-3 underline underline-offset-4">
                 try again
               </button>
             </>
@@ -1803,6 +1847,8 @@ type Gate = {
   publishRef: RefObject<HTMLSpanElement | null>;
 };
 const GateContext = createContext<Gate | null>(null);
+/** How long Publish waits for the contact email to save before saying it didn't. */
+const PUBLISH_WAIT_MS = 10_000;
 
 const focusContact = () => document.querySelector<HTMLInputElement>('input[name="contactEmail"]')?.focus();
 
@@ -1810,10 +1856,23 @@ export function PublishGate({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<"idle" | "waiting" | "stopped">("idle");
   const publishRef = useRef<HTMLSpanElement>(null);
   const phaseRef = useRef(phase);
+  // A save that never comes back (a dropped connection) doesn't keep Publish waiting: after this long, the box says it
+  // didn't save, with "try again" (built check, engineer 3).
+  const giveUp = useRef<ReturnType<typeof setTimeout> | null>(null);
   const goTo = (p: typeof phase) => {
     phaseRef.current = p;
     setPhase(p);
+    if (p !== "waiting" && giveUp.current) {
+      clearTimeout(giveUp.current);
+      giveUp.current = null;
+    }
   };
+  useEffect(
+    () => () => {
+      if (giveUp.current) clearTimeout(giveUp.current);
+    },
+    [],
+  );
   const auto = useAutosaveForm(true, "A change to your contact email", (result) => {
     if (result.kind === "saved") {
       const was = phaseRef.current;
@@ -1836,6 +1895,13 @@ export function PublishGate({ children }: { children: ReactNode }) {
     press: () => {
       if (kind === "saving" || kind === "waiting") {
         goTo("waiting");
+        if (!giveUp.current) {
+          giveUp.current = setTimeout(() => {
+            giveUp.current = null;
+            // Said as a dropped connection: the box offers "try again", and the bar says it isn't published yet.
+            if (phaseRef.current === "waiting") auto.failed("Something went wrong. Please try again.");
+          }, PUBLISH_WAIT_MS);
+        }
         // Don't sit out the pause before an autosave: send it now.
         if (kind === "waiting") auto.retry();
         return "wait";
@@ -1853,10 +1919,10 @@ export function PublishGate({ children }: { children: ReactNode }) {
 
 /**
  * The Publish step's pinned bar: while the contact email saves it says Publish is waiting, and if the email didn't save,
- * that it isn't published yet (light check L4, M3 3). Publish takes the muted not-ready style meanwhile, and goes to
- * the box.
+ * that it isn't published yet (light check L4, M3 3). It stays the one Publish button, in the muted not-ready style
+ * meanwhile (aria-disabled), so focus never leaves it (built check, engineer 2); pressed then, it goes to the box.
  */
-export function GatedPublishBar({ status, action, label }: { status: BarStatus; action: ReactNode; label: string }) {
+export function GatedPublishBar({ status, action }: { status: BarStatus; action: ReactNode }) {
   const gate = useContext(GateContext);
   const held = Boolean(gate && (gate.waiting || gate.stopped));
   const shown: BarStatus = gate?.waiting
@@ -1864,30 +1930,34 @@ export function GatedPublishBar({ status, action, label }: { status: BarStatus; 
     : gate?.stopped
       ? { kind: "held", head: "Not published yet", sub: "Contact email didn't save", warn: true }
       : status;
+  const publishRef = gate?.publishRef;
+  useEffect(() => {
+    const button = publishRef?.current?.querySelector("button");
+    if (!button) return;
+    if (held) button.setAttribute("aria-disabled", "true");
+    else button.removeAttribute("aria-disabled");
+  }, [held, publishRef]);
   return (
     <SetupBar
       status={shown}
       action={
-        <>
-          <span
-            ref={gate?.publishRef}
-            className={held ? "hidden" : "contents"}
-            onClickCapture={(e) => {
-              if (!gate || !(e.target as Element).closest("button")) return;
-              if (gate.press() !== "go") {
-                e.preventDefault();
-                e.stopPropagation();
-              }
-            }}
-          >
-            {action}
-          </span>
-          {held && (
-            <button type="button" aria-disabled className={`${OUTLINE} shrink-0`} onClick={focusContact}>
-              {label}
-            </button>
-          )}
-        </>
+        <span
+          ref={publishRef}
+          className={
+            held
+              ? "contents [&_button]:border-[1.5px]! [&_button]:border-field-border! [&_button]:bg-surface! [&_button]:text-foreground! [&_button]:hover:border-brand!"
+              : "contents"
+          }
+          onClickCapture={(e) => {
+            if (!gate || !(e.target as Element).closest("button")) return;
+            if (gate.press() !== "go") {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+          }}
+        >
+          {action}
+        </span>
       }
     />
   );

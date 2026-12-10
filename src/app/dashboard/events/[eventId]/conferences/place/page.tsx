@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { isPlacesConfigured } from "@/lib/places";
 import { saveMeetingPlace } from "../actions";
 import { ConferencePlaceForm } from "../conference-steps";
-import { bookedTimes, lastRoomFrom, loadMeetingSetup } from "../load";
+import { lastRoomFrom, loadMeetingSetup } from "../load";
 import { ConferenceStepPage } from "../step-page";
 
 export const metadata: Metadata = { title: "Where you'll meet" };
@@ -30,7 +30,7 @@ export default async function MeetingPlaceStep({ params }: PageProps<"/dashboard
         lastRoomFrom={last?.from ?? null}
         saved={!s.placeTodo}
         // People with an upcoming booking: who a change of place would reach (spec 2026-12-10, M3 interpretations).
-        booked={live ? (await bookedTimes(s.supabase, eventId, s.tz)).length : 0}
+        booked={live ? s.upcoming : 0}
         meetingsHref={`${s.base}/meetings`}
         kind={s.meeting ? "meeting" : "conference"}
         draft={

@@ -23,7 +23,7 @@ import {
 } from "@/lib/conferences";
 import { isSchemaError } from "@/lib/schema-check";
 import { eventSender } from "@/lib/event-sender";
-import { conferenceBookedCount } from "@/lib/conference-access";
+import { conferenceBookedCount, upcomingBookedCount } from "@/lib/conference-access";
 import { loadConferenceSettings } from "@/lib/conference-settings";
 import { emailMovedMeetings, loadConference } from "@/app/e/[slug]/book/data";
 import { BOOKING_COLUMNS, bookingEmail, bookingLink, emailTeacher, meetingWhen, pickNewTimeEmail, withCallPhone, type Booking, type OrganizerNote } from "@/lib/conference-bookings";
@@ -166,7 +166,7 @@ export async function saveMeetingTimes(eventId: string, _prev: ActionState, form
       booked > 0 && hours.length
         ? await newlyLeftOut(supabase, eventId, tz, savedTimes, { schedule: "weekly", day: from, from: "", to: "", weekly: hours, firstDay: from, lastDay: to, closed: s.closed_dates, lengths })
         : [];
-    if (leftOut.length && !choiceCovers(formData, choice, leftOut)) return leftOutRefusal(eventId, leftOut, booked, weekly);
+    if (leftOut.length && !choiceCovers(formData, choice, leftOut)) return leftOutRefusal(eventId, leftOut, await upcomingBookedCount(supabase, eventId), weekly);
     // Settings first (weekly hours may run more than one day), then the event's days.
     const error = await saveSettings(eventId, { ...common, schedule: "weekly", weekly_hours: sortWeekly(hours), min_notice_hours: notice, max_days_ahead: ahead });
     if (error) return { error: friendlyDbError(error) };
@@ -206,7 +206,7 @@ export async function saveMeetingTimes(eventId: string, _prev: ActionState, form
     booked > 0
       ? await newlyLeftOut(supabase, eventId, tz, savedTimes, { schedule: "one_day", day: date, from, to, weekly: [], firstDay: date, lastDay: date, closed: [], lengths, movesWithDay: true })
       : [];
-  if (leftOut.length && !choiceCovers(formData, choice, leftOut)) return leftOutRefusal(eventId, leftOut, booked, weekly);
+  if (leftOut.length && !choiceCovers(formData, choice, leftOut)) return leftOutRefusal(eventId, leftOut, await upcomingBookedCount(supabase, eventId), weekly);
   const emailing = choice === "email" ? leftOut.map((b) => b.id) : [];
   let moved: Awaited<ReturnType<typeof emailMovedMeetings>> | null = null;
   if (dayField !== null) {
@@ -551,7 +551,7 @@ function choiceCovers(formData: FormData, choice: "email" | "self" | null, leftO
 /**
  * When the page didn't show them (someone booked since it loaded): who booked what, and a way to reload, which loses
  * the changes on the page (spec 2026-12-10-meetings-setup.md, light check L2 and M3 2). The booked count comes back
- * too, for the page's "4 people have booked" line. A child's name is said as their family's booking.
+ * too (the meetings still to come, as the page counts them), for its "4 people have booked" line. A child's name is said as their family's booking.
  */
 function leftOutRefusal(eventId: string, out: { name: string; child: boolean; date: string; time: string }[], booked: number, weekly: boolean): ActionState {
   const what = out.map((b) => `${b.child ? `${b.name}'s family` : b.name} booked ${weekly ? `${formatDate(b.date, { year: undefined })} at ` : ""}${displayTime(b.time)}`);

@@ -23,3 +23,16 @@ export async function conferenceBookedCount(supabase: Client, eventId: string) {
   const { count } = await supabase.from("conference_bookings").select("id", { count: "exact", head: true }).eq("event_id", eventId);
   return count ?? 0;
 }
+
+/**
+ * How many booked meetings are still to come: the number the setup steps say ("The 4 people who booked…"), the same
+ * count as Where you'll meet's list (load.ts bookedTimes). Read as the teacher reads Your meetings, so it agrees with it.
+ */
+export async function upcomingBookedCount(supabase: Client, eventId: string) {
+  const { count } = await supabase
+    .from("conference_bookings")
+    .select("id", { count: "exact", head: true })
+    .eq("event_id", eventId)
+    .gte("starts_at", new Date().toISOString());
+  return count ?? 0;
+}

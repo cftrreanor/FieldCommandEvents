@@ -32,6 +32,7 @@ export default async function MeetingTimesStep({ params, searchParams }: PagePro
         start={s.start}
         end={s.end}
         booked={s.booked}
+        upcoming={s.upcoming}
         weeklyIncluded={s.plan?.weekly_hours ?? true}
         planName={s.plan?.active_name ?? null}
         zone={zoneName(s.tz)}

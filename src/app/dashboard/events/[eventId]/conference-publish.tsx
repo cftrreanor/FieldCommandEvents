@@ -8,7 +8,7 @@ import { brand } from "@/lib/brand";
 import { asksChildName, loadConferenceSettings } from "@/lib/conference-settings";
 import { meetingStarts, meetingSummary, modesLabel, modesOf, weeklyMeetingCount, weeklySummary, type ConferenceSettings } from "@/lib/conferences";
 import { getOrigin } from "@/lib/data";
-import { conferenceBookedCount } from "@/lib/conference-access";
+import { conferenceBookedCount, upcomingBookedCount } from "@/lib/conference-access";
 import { loadSetupFacts } from "@/lib/setup-facts";
 import type { createClient } from "@/lib/supabase/server";
 import { formatDate, formatTimeRange, utcToZonedTime } from "@/lib/time";
@@ -100,18 +100,20 @@ function MeetingsRow({ eventId, booked }: { eventId: string; booked: number }) {
  * A draft with bookings was published before (only a published event takes bookings): it says it's unpublished.
  */
 export async function ConferencePublishStep({ supabase, event }: { supabase: Supabase; event: ConferenceEvent }) {
-  const [facts, { saved }, child, limit, booked] = await Promise.all([
+  const [facts, { saved }, child, limit, everBooked, booked] = await Promise.all([
     loadSetupFacts(event.id),
     loadConferenceSettings(supabase, event.id),
     asksChildName(supabase, event.id),
     oneAtATime(supabase, event.id, event.organization_id, event.event_type),
     conferenceBookedCount(supabase, event.id),
+    upcomingBookedCount(supabase, event.id),
   ]);
   const base = `/dashboard/events/${event.id}`;
   const timesMissing = facts?.conferenceTimesMissing ?? null;
   const placeMissing = facts?.conferencePlaceMissing ?? null;
   const kind: SetupKind = event.event_type === "meeting" ? "meeting" : "conference";
-  const unpublished = booked > 0;
+  // Any booking at all means it was published once; the note and the bar count only the meetings still to come.
+  const unpublished = everBooked > 0;
   const label = unpublished ? "Publish again" : "Publish and open booking";
   const first = timesMissing
     ? { label: timesMissing.replace(/\.$/, ""), href: `${base}/conferences/times` }
@@ -129,7 +131,6 @@ export async function ConferencePublishStep({ supabase, event }: { supabase: Sup
       child={child}
       booked={booked}
       unpublished={unpublished}
-      publishLabel={label}
       publishButton={
         <ActionButton action={publishAndOpen.bind(null, event.id)} pendingText="Publishing…" className="shrink-0">
           {label}
@@ -151,7 +152,6 @@ export function ConferencePublishView({
   child,
   booked = 0,
   unpublished = false,
-  publishLabel = "Publish and open booking",
   publishButton,
   contact,
 }: {
@@ -166,8 +166,6 @@ export function ConferencePublishView({
   booked?: number;
   /** Was published, then unpublished in Event settings (spec 2026-12-10, M2 panel 2): said in Event settings' words. */
   unpublished?: boolean;
-  /** The publish button's words ("Publish again" when unpublished), for the muted button while Publish waits. */
-  publishLabel?: string;
   publishButton: ReactNode;
   contact: ReactNode;
 }) {
@@ -189,9 +187,9 @@ export function ConferencePublishView({
   ) : planBlock ? (
     <SetupBar status={{ kind: "held", head: "Can't publish yet", sub: "Your draft is saved" }} />
   ) : unpublished ? (
-    <GatedPublishBar status={{ kind: "held", head: "Unpublished", sub: booked ? `${booked} booked` : "Your draft is saved" }} action={publishButton} label={publishLabel} />
+    <GatedPublishBar status={{ kind: "held", head: "Unpublished", sub: booked ? `${booked} booked` : "Your draft is saved" }} action={publishButton} />
   ) : (
-    <GatedPublishBar status={{ kind: "ready", line: "Ready to publish" }} action={publishButton} label={publishLabel} />
+    <GatedPublishBar status={{ kind: "ready", line: "Ready to publish" }} action={publishButton} />
   );
 
   return (
