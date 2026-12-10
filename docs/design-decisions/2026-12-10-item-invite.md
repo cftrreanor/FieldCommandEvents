@@ -10,6 +10,7 @@ the event day".
 | # | Question | Owner's answer |
 |---|---|---|
 | II1 | Should people who only sign up to bring something get a calendar invite too? (event hours, or an all-day reminder on the event date) | "Yes, send an invite for the event day": an all-day invite on the event day |
+| II2 | (Owner, with a screenshot of the public list: "Bringing: Kira (Green oranges 🤭)", "Bringing: Cleave") | "I really don't like people's names being public to all the volunteers of who signed up for what. Can we please take away that bringing line? It's okay for the host to see those notes and who's bringing it, but let's not make it public." Replaces 2026-12-06-volunteer-event.md decision 43 ("names kept"): the public list shows no names and no notes, and the database no longer gives them to the public; the event's team keeps "See who's bringing what" |
 
 ## Taken from what's already built (not new decisions)
 
