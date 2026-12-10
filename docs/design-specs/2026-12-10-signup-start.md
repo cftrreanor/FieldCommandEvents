@@ -102,6 +102,26 @@ round 2's text, kept for the reasoning, with the round 3 words in section 3.
 | R23: one story | Concessions, 4:00 – 5:30 PM is the moved shift on every main-story screen (15–19, 21, 22, 24, 25); the ruled-out branch is Carnival games, 4:00 – 6:00 PM on all of its screens (20, 20b, 21b, 21c). See the mock-up README |
 | Severity 1 | Bar words in one pattern ("Nothing picked yet", "1 shift picked"; named: "You: 1 shift · Sam: nothing yet"; "Your child: 1 shift"); "We'll send the confirmation here" without a period everywhere; "organizers" in the phone hint and the review's privacy line; 17c "Choose who this shift is for"; "‹ Shifts or items"; Sam's intro in two lines; one dark link colour (the brand #9CC3EE); one radio look; "Remove Sam" left-aligned on 21 and 22; "Last step: check and confirm" on one line; 16b drawn with "Your pick stays yours. You'll add others after your details"; Change has `aria-expanded`, the choice opens under the line with focus on its heading, and Cancel, Esc, or a choice returns focus to the link; the "· you" tag only when more than one person signs up |
 
+## Round 5 changes
+
+Light check 4: `docs/design-reviews/2026-12-10-signup-start-light-check-4.md` (U1, U2, the Should-fix A list), plus the
+severity 1 lists of its three reports where they add no new path. Not taken, as decided: splitting shifts (SS9), a
+"No, for someone else" answer, and an optional question (SS5). This table wins over the earlier ones. 18b is removed (the
+question is required, so the review's second net never shows; build the review without it); no screen added.
+
+| Finding | What changed (screens) |
+|---|---|
+| U1: a teen could answer as an adult | **Yes, for me (18 or older)** / **Yes, for me (under 18)** / **No, for my child** (17–17f, 25b, 25c) |
+| U2: one true privacy line | Review footer "Organizers see contact details, and helpers on event day. Deleted 10 days after the event ⓘ" (18, 22, 22b); the phone hint stays "Organizers see it, and helpers on event day ⓘ". Permission note "We keep your check, as proof of permission." |
+| Drop 18b | Screen and PNG removed; the review has no "Picked this for your child?" net |
+| 26b "Only my child" | "Remove your shift" under its reason, as "Just me" has "Remove Sam"; both are indented under their reason. Removing the shift (and any items) chooses "Only my child or children" |
+| The ruled-out box | Three stacked buttons: "I'll work it myself", "Let it go and pick another for Sam", "Let it go" (drops the shift and stays on Sam's jobs) (21b, 21c) |
+| Under 13 on a phone | "Text this to a parent" (the phone's share sheet) first, "Copy link" second; the raw address is no longer shown (25c) |
+| The ready look on 12 | "You: no shift yet (that's OK)" beside the ready "Next: your details" (12) |
+| First screen | Unchanged from round 4: "Work a shift" starts in the top half at 390 × 844 (10) |
+| Words | "‹ Shifts and items"; "Signing up: Your child or children" before a name (16c, 17d, 17e, 24, 24c); one items line "Items to bring go under your name. Add them on the review step." (21, 21b, 20b); 24 "For your child: Concessions, 4:00 – 5:30 PM. Not held yet: it's saved when you confirm."; the named permission line "I'm Sam's parent or legal guardian, or I have their permission to sign Sam up." (22, 22b); 20c "Sam is 18, so Sam signs up as an adult: full name, and no permission needed." |
+| Severity 1 (UX, Content, consultant) | Bar "Adding Sam · 1 shift" (19, 20c); "1 shift needs a choice" for a shift still to sort out (20, 21b, 21c); the keyboard bar "1 shift picked" (17b); one review button pattern "Confirm sign-up" / "Confirm sign-up for Sam" / "Confirm sign-up for 2 people"; no "· Sam" after a shift in its own card (22, 22b); "Sam's shifts" (first name only); "Or pick a job" in sentence case; the unavailable "Same shifts as you" row at muted-text strength, not faded (20b); "Just me" hint "What you'll do, then your details" (11); the under-13 hint keeps only "A parent or guardian needs to sign you up." (17f, 25b); banners end every sentence with a period ("Your shift stays yours. You'll add others after your details." on 16b); 25d's banner says where the email and phone came from ("Check the email and phone Sam typed, and add your name."); 24c "Pick another shift for your child on the next step."; the who line's link hides while the choice is open (11) |
+
 ## Round 4 changes
 
 Light check 3: `docs/design-reviews/2026-12-10-signup-start-light-check-3.md` (T1–T17). Owner decision SS9 replaces
@@ -359,4 +379,16 @@ asked for; noted so it isn't a surprise in the timing check.
 | T13's footer says "Phone numbers deleted 10 days after the event" when the organizer keeps history | "Deleted" alone would be untrue there: adults' names, emails, and shift counts are kept for 5 years. The sample event doesn't keep history, so the shots show "Deleted 10 days after the event" |
 | T16's counting bar is not drawn | Fewer screens: it needs a three-person sign-up, and the words are in the table above |
 | Still "the people running this event" inside two ⓘ panels | Both come from the shared `PHONE_SEEN_BY` in `src/lib/group-signup.ts`, which these mock-ups don't change; the build should say "organizers" there too |
+
+## Designer's departures (round 5)
+
+| What | Why |
+|---|---|
+| The who value is "Your child or children" with a capital, not "your child or children" | Every other who value starts with a capital ("Just me", "Sam", "You and Sam") |
+| Content's "Pick another job for Sam" is not used | The light check's A list asked for "Let it go and pick another for Sam" plus "Let it go"; the A list wins |
+| The named permission line is mock-up words only | The saved permission words come from the server (`consentWording`); the build adds a named version there, so the words saved match the words shown |
+| The bar still wraps on 21b ("Sam: nothing yet · 1 shift needs a choice") | UX asked for a shorter line and Content for clearer words; the clearer words were kept |
+| Not changed: "Save and add another person" vs "…another child" (20b, 21) | Each follows who is signing up ("Me and others" vs "Only my child or children"), as today |
+| Not changed (severity 1 items that need new paths or a layout change): a "Done" button in the who choice; "Next: your details" on 26 after details were given; one add link on the review (18); a teen adding a friend under "Me and others"; Confirm's place at 1440; 28/28b as today | Kept out to avoid new paths and states before the owner sees it; listed here for the build |
+| 25d's source note is in the banner, not a separate line | One banner per step (R12); it names where the email and phone came from |
 
