@@ -25,7 +25,7 @@ export default async function ManageBookingPage({ params }: Params) {
     return (
       <>
         <EventHeaderBar slug={slug} />
-        <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12">
+        <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-4 sm:py-8">
           <Card>
             <p className="font-medium">This booking was canceled, or the link isn&apos;t complete.</p>
             <a href={`/e/${slug}/book`} className="mt-2 inline-block font-medium text-brand underline underline-offset-4">
@@ -51,13 +51,13 @@ export default async function ManageBookingPage({ params }: Params) {
   return (
     <>
       <EventHeaderBar slug={event.slug} />
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12">
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-4 sm:py-8">
         <p className="text-sm font-medium text-muted">
           {meeting ? "Meeting" : "Parent-teacher conference"} with {teacher.name}
         </p>
         <h1 className="mt-1 text-4xl font-medium tracking-tight sm:text-5xl">{booking.child_name ?? (meeting ? "Your meeting" : "Your conference")}</h1>
 
-        <Card className="mt-6 space-y-4">
+        <Card className="mt-2 space-y-3 sm:mt-3 sm:space-y-4">
           <div>
             <p className="text-sm font-semibold text-muted">When</p>
             <p className="text-lg font-medium">{meetingWhen(booking.starts_at, settings.meeting_minutes, tz)}</p>
@@ -65,12 +65,12 @@ export default async function ManageBookingPage({ params }: Params) {
           <div>
             <p className="text-sm font-semibold text-muted">{place.title}</p>
             {place.lines.map((l) => (
-              <p key={l} className="leading-7">
+              <p key={l}>
                 {l}
               </p>
             ))}
             {place.passcode && (
-              <p className="leading-7">
+              <p>
                 Passcode: <strong>{place.passcode}</strong>
               </p>
             )}
@@ -98,17 +98,17 @@ export default async function ManageBookingPage({ params }: Params) {
         </Card>
 
         {started ? (
-          <p className="mt-6 text-muted">This meeting has started or passed, so it can&apos;t be changed here.</p>
+          <p className="mt-6 text-muted sm:mt-8">This meeting has started or passed, so it can&apos;t be changed here.</p>
         ) : (
           <>
-            <section className="mt-8" aria-labelledby="change-heading">
-              <h2 id="change-heading" className="text-xl font-semibold">
+            <section className="mt-6 sm:mt-8" aria-labelledby="change-heading">
+              <h2 id="change-heading" className="text-xl leading-tight font-semibold">
                 Change your time
               </h2>
               <p className="mt-1 text-sm text-muted">
                 Only open times are listed. All times are {zoneName(tz)}. Everyone on this booking gets an updated invite.
               </p>
-              <div className="mt-4">
+              <div className="mt-2 sm:mt-3">
                 <ChangeBookingForm
                   action={changeBooking.bind(null, token)}
                   current={{ value: booking.starts_at, label: label(booking.starts_at) }}
@@ -119,16 +119,16 @@ export default async function ManageBookingPage({ params }: Params) {
                 />
               </div>
             </section>
-            <section className="mt-8 border-t border-border pt-6" aria-labelledby="cancel-heading">
-              <h2 id="cancel-heading" className="text-xl font-semibold">
+            <section className="mt-4 border-t border-border pt-4 sm:mt-6 sm:pt-6" aria-labelledby="cancel-heading">
+              <h2 id="cancel-heading" className="text-xl leading-tight font-semibold">
                 Can&apos;t make it?
               </h2>
-              <p className="mb-4 mt-1 text-sm text-muted">Canceling frees your time for {meeting ? "someone else" : "another family"}.</p>
+              <p className="mt-1 mb-3 text-sm text-muted sm:mb-4">Canceling frees your time for {meeting ? "someone else" : "another family"}.</p>
               <CancelBookingButton action={cancelBooking.bind(null, token)} child={booking.child_name} meeting={meeting} />
             </section>
           </>
         )}
-        <div className="mt-8">
+        <div className="mt-6 sm:mt-8">
           <PrivacyNote teacher={teacher.name} weekly={settings.schedule === "weekly" || meeting} askChild={Boolean(booking.child_name)} shared={teacher.shared} />
         </div>
       </main>

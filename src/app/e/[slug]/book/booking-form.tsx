@@ -173,7 +173,7 @@ export function BookingForm({
     return (
       <>
         {/* One padding (16 px on phones), lines 4 px apart; the green fill wins over the card's own. */}
-        <Card data-booked className="space-y-2 border-success/30 !bg-success-soft">
+        <Card data-booked className="space-y-1 border-success/30 !bg-success-soft">
           <h2 ref={bookedHeading} tabIndex={-1} className="flex items-center gap-2 text-2xl font-semibold leading-tight outline-none">
             <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-success text-base text-success-foreground">
               ✓
@@ -205,13 +205,13 @@ export function BookingForm({
           {/* A 44 px outline button, full width on phones. */}
           <a
             href={b.link}
-            className="!mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold text-brand hover:bg-background sm:w-auto dark:text-foreground"
+            className="!mt-3 inline-flex min-h-11 w-full sm:!mt-4 items-center justify-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold text-brand hover:bg-background sm:w-auto dark:text-foreground"
           >
             See, change, or cancel your {meeting ? "meeting" : "conference"}
           </a>
         </Card>
         {/* "Who sees your details" stays under the card while open times remain, as before the form moved it inside. */}
-        {times.length > 0 && privacy && <div className="mt-6">{privacy}</div>}
+        {times.length > 0 && privacy && <div className="mt-6 sm:mt-8">{privacy}</div>}
       </>
     );
   }

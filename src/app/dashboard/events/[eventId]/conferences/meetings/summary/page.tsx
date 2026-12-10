@@ -82,20 +82,21 @@ export default async function MeetingSummaryPage({ params }: PageProps<"/dashboa
   const HOW = { in_person: "In person", video: "Video", phone: "Phone call" } as const;
 
   return (
-    <div className="mx-auto max-w-4xl">
+    // data-sp1: the spacing standard (2026-12-09, SP1): 16 px under the header bar on phones.
+    <div className="mx-auto max-w-4xl" data-sp1>
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <Link href={`/dashboard/events/${eventId}/conferences/meetings`} className="text-sm text-muted hover:text-foreground">
+        <Link href={`/dashboard/events/${eventId}/conferences/meetings`} className="inline-flex min-h-11 items-center text-sm text-muted hover:text-foreground">
           ← Back to Your meetings
         </Link>
         <PrintButton />
       </div>
 
-      <h1 className="mt-6 text-2xl font-semibold print:mt-0">Meeting summary</h1>
+      <h1 className="mt-3 text-2xl leading-tight font-semibold sm:mt-4 print:mt-0">Meeting summary</h1>
       <p className="mt-1 text-sm text-muted">
         {event.name} · {weekly ? `Every week · ${formatDateRange(event.starts_on, event.ends_on)}` : formatDate(event.starts_on)} · All times are{" "}
         {zoneName(tz)}
       </p>
-      <p className="mt-2 text-sm">
+      <p className="mt-1 text-sm">
         <span className="font-semibold">{bookings.length}</span> {bookings.length === 1 ? "meeting" : "meetings"}
         {outcomesReady && bookings.some((b) => !upcoming(b)) && (
           <>
@@ -113,10 +114,10 @@ export default async function MeetingSummaryPage({ params }: PageProps<"/dashboa
       </p>
 
       {bookings.length === 0 ? (
-        <p className="mt-6 text-muted">No meetings booked.</p>
+        <p className="mt-2 text-muted sm:mt-3">No meetings booked.</p>
       ) : (
         // On phones each meeting stacks, with its labels; the table is for wider screens and print (WCAG 1.4.10).
-        <table className="mt-5 w-full border-collapse text-left text-sm max-sm:block print:table">
+        <table className="mt-2 w-full sm:mt-3 border-collapse text-left text-sm max-sm:block print:table">
           <thead className="max-sm:hidden print:table-header-group">
             <tr className="border-b-2 border-foreground">
               <th scope="col" className="py-2 pr-3 font-semibold">
@@ -188,7 +189,7 @@ export default async function MeetingSummaryPage({ params }: PageProps<"/dashboa
         </table>
       )}
       {/* After the list, at a readable size: what the page is, then what happens to copies. */}
-      <p className="mt-6 text-sm text-muted print:hidden">{RECORDS_NOTE}</p>
+      <p className="mt-6 text-sm text-muted sm:mt-8 print:hidden">{RECORDS_NOTE}</p>
     </div>
   );
 }

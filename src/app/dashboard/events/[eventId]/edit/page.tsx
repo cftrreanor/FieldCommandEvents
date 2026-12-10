@@ -161,7 +161,8 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
   if (stepOnly && event.event_type === "conference") {
     const [askChild, one] = await Promise.all([asksChildName(supabase, eventId), oneAtATime(supabase, eventId, event.organization_id, event.event_type)]);
     return (
-      <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-5xl flex-col" data-required-marks data-bar-says-missing>
+      // data-sp1: the spacing standard (2026-12-09, SP1): 16 px under the header bar on phones, 12 under the step bar.
+      <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-5xl flex-col" data-required-marks data-bar-says-missing data-sp1>
         <h1 className="text-3xl font-medium tracking-tight [overflow-wrap:anywhere] sm:text-4xl">Conference details</h1>
         <SavedBy eventId={eventId} area={["details", "files"]} className="mt-1" />
         <ConferenceDetailsForm
@@ -451,8 +452,9 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
   const booking = bookingWords(event.event_type);
   const signupDayNote = signupDayToast(signupday, event);
 
-  // A volunteer event's Event settings follow the spacing standard (2026-12-09, SP1); other kinds keep theirs for now.
-  const sp1 = event.event_type === "volunteer";
+  // A volunteer event's and a parent-teacher conference's Event settings follow the spacing standard (2026-12-09, SP1);
+  // other kinds keep theirs for now.
+  const sp1 = event.event_type === "volunteer" || event.event_type === "conference";
   return (
     // data-required-marks: a small asterisk on each box that has to be filled in (globals.css).
     <div className="mx-auto max-w-5xl" data-required-marks data-sp1={sp1 || undefined}>
