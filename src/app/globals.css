@@ -286,6 +286,26 @@ form[data-missing="fix"]::after {
 [data-bar-says-missing] form[data-missing]::after {
   content: none;
 }
+/* The booking page's pinned bar says it in its own line instead (data-missing-line, book/booking-form.tsx): the same
+   words, shown once Book has been tapped early. */
+[data-missing-line] {
+  display: none;
+}
+form[data-missing] [data-missing-line] {
+  display: block;
+}
+form[data-missing] [data-missing-line]::before {
+  content: "Fill in the marked boxes.";
+}
+form[data-missing="fix"] [data-missing-line]::before {
+  content: "Check the marked boxes.";
+}
+/* Alone in the bar (everything listed is in, but a box is still marked), it keeps the 8 px above Book on phones. */
+@media (max-width: 39.99rem) {
+  form[data-missing] [data-bar-lines] {
+    margin-bottom: 0.5rem;
+  }
+}
 form[data-missing] label:has(:is(input, select, textarea):invalid:not([type="checkbox"], [type="radio"], [data-picker-box]))::after,
 form label:has(:is(input, select, textarea)[data-left]:invalid:not([type="checkbox"], [type="radio"], [data-picker-box]))::after {
   content: "▲ Fill this in";

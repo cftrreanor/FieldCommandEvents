@@ -13,6 +13,20 @@ export const ActionPendingContext = createContext(false);
 
 const FieldErrorsContext = createContext<Record<string, string>>({});
 
+/** The surrounding ActionForm's message, for a form that places it itself (`messageInside`). */
+const FormMessageContext = createContext<{ error?: string | null; link?: { href: string; label: string } }>({});
+
+/** Where a `messageInside` ActionForm shows its error: today's message box, placed wherever this sits in the form. */
+export function ActionFormMessage({ className }: { className?: string }) {
+  const { error, link } = use(FormMessageContext);
+  if (!error) return null;
+  return (
+    <div className={className}>
+      <FormMessage error={error} link={link} />
+    </div>
+  );
+}
+
 /** The current per-field errors of the surrounding ActionForm, keyed by input name. */
 export function useFieldErrors() {
   return use(FieldErrorsContext);
@@ -42,6 +56,7 @@ export function ActionForm({
   onError,
   id,
   enterNext = false,
+  messageInside = false,
 }: {
   /** Lets a button outside the form (form={id}) submit it. */
   id?: string;
@@ -70,6 +85,9 @@ export function ActionForm({
   /** A full step page: the keyboard's Enter moves through the boxes and the last closes the keyboard, never saving or
    * leaving the page (keyboard spec, rule 4e). */
   enterNext?: boolean;
+  /** The form places its own message with <ActionFormMessage /> (a bottom sheet shows it above its buttons), instead
+   * of at the form's top. Off by default. */
+  messageInside?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   // A problem found in the browser, shown instead of the last server answer.
@@ -143,8 +161,10 @@ export function ActionForm({
     >
       <ActionPendingContext value={pending}>
         {/* Success shows as a toast (top right); errors stay with the form. */}
-        {!quiet && <FormMessage error={shown.error} link={shown.link} />}
-        <FieldErrorsContext value={shown.fieldErrors ?? {}}>{children}</FieldErrorsContext>
+        {!quiet && !messageInside && <FormMessage error={shown.error} link={shown.link} />}
+        <FormMessageContext value={messageInside && !quiet ? { error: shown.error, link: shown.link } : {}}>
+          <FieldErrorsContext value={shown.fieldErrors ?? {}}>{children}</FieldErrorsContext>
+        </FormMessageContext>
       </ActionPendingContext>
     </form>
   );

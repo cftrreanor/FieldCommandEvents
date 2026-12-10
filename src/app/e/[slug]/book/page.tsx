@@ -85,16 +85,17 @@ export default async function BookConferencePage({ params, searchParams }: Param
       <EventHeaderBar slug={slug} />
       {/* Once booked, the event's hours step aside so the person's own time leads (decisions 2026-11-08). */}
       {/* Booked: "You're booked" and the time are the first big text, so the label goes and the title shrinks. */}
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12 [&:has([data-booked])_[data-event-summary]]:hidden [&:has([data-booked])_[data-booking-kicker]]:hidden [&:has([data-booked])_h1]:text-xl [&:has([data-booked])_h1]:font-semibold">
+      {/* 16 px under the header bar on phones (spacing standard 2026-12-09). */}
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-4 sm:py-8 [&:has([data-booked])_[data-event-summary]]:hidden [&:has([data-booked])_[data-booking-kicker]]:hidden [&:has([data-booked])_h1]:text-xl [&:has([data-booked])_h1]:font-semibold">
         <header>
           <p data-booking-kicker className="text-sm font-medium text-muted">{words.child ? "Parent-teacher conference" : "Book a meeting"}</p>
-          <h1 className="mt-1 text-4xl font-medium tracking-tight sm:text-5xl">{event.name}</h1>
+          <h1 className="mt-1 text-3xl font-medium leading-tight tracking-tight sm:text-5xl">{event.name}</h1>
           {/* Who's behind it: the person and their group, as the email says (decisions 2026-11-08). */}
-          <p className="mt-2 text-xl font-medium">
+          <p className="mt-1 text-lg font-medium">
             with {teacher.name}
             {group && group !== teacher.name ? <span className="text-muted"> · {group}</span> : null}
           </p>
-          <dl data-event-summary className="mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-border pt-4">
+          <dl data-event-summary className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t border-border pt-3 sm:mt-4 sm:pt-4">
             {summary.map(([term, value]) => (
               <div key={term} className="contents">
                 <dt className="text-sm font-semibold text-muted sm:text-base">{term}</dt>
@@ -102,37 +103,34 @@ export default async function BookConferencePage({ params, searchParams }: Param
               </div>
             ))}
           </dl>
-          {event.public_notes && <p className="mt-4 leading-7">{event.public_notes}</p>}
+          {event.public_notes && <p className="mt-3 leading-7 sm:mt-4">{event.public_notes}</p>}
         </header>
 
         {canceled === "1" && (
-          <Card className="mt-6 bg-brand-soft" role="status">
+          <Card className="mt-4 bg-brand-soft sm:mt-6" role="status">
             <p className="font-medium">Your {words.child ? "conference" : "meeting"} was canceled. You can book another time below.</p>
           </Card>
         )}
 
-        <div className="mt-8">
+        <div className="mt-6 sm:mt-8">
           {published ? (
-            <>
-              <BookingForm
-                action={bookConference.bind(null, event.id)}
-                times={times}
-                modes={modes}
-                teacher={teacher.name}
-                shared={teacher.shared}
-                place={place}
-                zone={zoneName(event.timezone)}
-                askChild={askChild}
-                calendar={weekly}
-                meeting={!words.child}
-                // Only an email the organizer chose to show, and not once it's over (decisions 2026-11-08).
-                contact={times.length || utcToZonedDate(new Date().toISOString(), event.timezone) > event.ends_on ? null : (settings.contact_email ?? null)}
-              />
-              {/* Nothing to say about a booking when there's none to make. */}
-              <div className={times.length ? "mt-6" : "hidden"}>
-                <PrivacyNote teacher={teacher.name} weekly={weekly || !words.child} askChild={askChild} shared={teacher.shared} />
-              </div>
-            </>
+            <BookingForm
+              action={bookConference.bind(null, event.id)}
+              times={times}
+              modes={modes}
+              teacher={teacher.name}
+              shared={teacher.shared}
+              place={place}
+              zone={zoneName(event.timezone)}
+              askChild={askChild}
+              calendar={weekly}
+              meeting={!words.child}
+              // Only an email the organizer chose to show, and not once it's over (decisions 2026-11-08).
+              contact={times.length || utcToZonedDate(new Date().toISOString(), event.timezone) > event.ends_on ? null : (settings.contact_email ?? null)}
+              // At the form's end, above the pinned Book bar, and under "You're booked". Nothing to say about a
+              // booking when there's none to make (the form leaves it out when every time is booked).
+              privacy={<PrivacyNote teacher={teacher.name} weekly={weekly || !words.child} askChild={askChild} shared={teacher.shared} />}
+            />
           ) : times.length ? (
             <BookingForm
               action={bookConference.bind(null, event.id)}

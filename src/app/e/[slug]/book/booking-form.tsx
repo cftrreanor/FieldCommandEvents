@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import { ActionPendingContext } from "@/components/action-form";
 import { BotCheck } from "@/components/bot-check";
 import { SubmitButton } from "@/components/submit-button";
-import { Button, Card, Field, FormMessage, Input, Textarea } from "@/components/ui";
+import { Button, Card, Field, Input, Textarea } from "@/components/ui";
 import type { Mode } from "@/lib/conferences";
 import type { BookingState } from "./actions";
 import { DayCalendar, longDay } from "./day-calendar";
@@ -26,7 +27,9 @@ export type OpenTime = { value: string; label: string; day: string; dayLabel: st
  * A family books a meeting: pick an open time, their child, the parents who'll
  * come (each is emailed), how they'll meet when the teacher offers more than
  * one way (and the number to call, for a phone call), and an optional note.
- * Booked times never show.
+ * Booked times never show. Book sits in a bar pinned to the bottom of the
+ * screen, inside the form (so the form's own checks reach it), with what's
+ * still needed above it.
  */
 export function BookingForm({
   action,
@@ -41,6 +44,7 @@ export function BookingForm({
   meeting = false,
   contact = null,
   preview = false,
+  privacy,
 }: {
   action: (prev: BookingState, formData: FormData) => Promise<BookingState>;
   times: OpenTime[];
@@ -64,9 +68,11 @@ export function BookingForm({
   contact?: string | null;
   /** The organizer previewing a draft: no Book button. */
   preview?: boolean;
+  /** "Who sees your details": at the form's end, above the bar, and under "You're booked" while open times remain. */
+  privacy?: ReactNode;
 }) {
   const router = useRouter();
-  const [state, formAction] = useActionState(action, {});
+  const [state, formAction, pending] = useActionState(action, {});
   const askMode = modes.length > 1;
   const [mode, setMode] = useState<Mode | "">(() => {
     const before = modes.find((m) => m === state.values?.mode);
@@ -95,6 +101,35 @@ export function BookingForm({
   // Pressing Book with no time picked: the form's required check focuses the
   // first time (components/required-fields.tsx); this says what's missing there.
   const [noTime, setNoTime] = useState(false);
+  // The time was just taken: the times are marked like an empty pick and scrolled into view.
+  const flagTimes = (noTime || Boolean(state.taken)) && !picked;
+  const timesRef = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    if (state.taken) timesRef.current?.scrollIntoView({ block: "center" });
+  }, [state]);
+
+  // The pinned bar measures itself, so the page leaves exactly its height + 16 px under everything (globals.css
+  // [data-sheet-bar], spacing standard 2026-12-09).
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const setH = () => root.style.setProperty("--sheet-bar", `${Math.ceil(el.getBoundingClientRect().height)}px`);
+    setH();
+    const watch = new ResizeObserver(setH);
+    watch.observe(el);
+    return () => {
+      watch.disconnect();
+      root.style.removeProperty("--sheet-bar");
+    };
+  });
+
+  // "You're booked" takes the focus, so a screen reader starts there (the form it replaces had it).
+  const bookedHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (state.booked) bookedHeading.current?.focus();
+  }, [state.booked]);
   const hint = (m: Mode) =>
     m === "in_person" && place
       ? `Come to ${place}.`
@@ -114,7 +149,7 @@ export function BookingForm({
       className={`flex min-h-11 cursor-pointer items-center justify-center rounded-md border text-sm font-semibold tabular-nums has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--focus)] ${
         picked === t.value
           ? "border-brand bg-brand text-brand-foreground"
-          : noTime && !picked
+          : flagTimes
             ? "border-danger hover:border-brand"
             : "border-field-border hover:border-brand"
       }`}
@@ -136,51 +171,61 @@ export function BookingForm({
   if (state.booked) {
     const b = state.booked;
     return (
-      <Card data-booked className="space-y-3 border-success/30 bg-success-soft" role="status">
-        <h2 className="flex items-center gap-2 text-2xl font-semibold">
-          <span aria-hidden className="inline-flex size-8 items-center justify-center rounded-full bg-success text-base text-success-foreground">
-            ✓
-          </span>
-          You&apos;re booked
-        </h2>
-        <p className="text-lg font-medium">{b.when}</p>
-        <p>{b.child ? `Conference for ${b.child}` : `${meeting ? "Meeting" : "Conference"} with ${teacher}`}</p>
-        {/* How and where, so no one has to open the email to find out (decisions 2026-11-07). */}
-        {mode && (
-          <p>
-            <span className="font-semibold">{FAMILY_MODES.find((x) => x.value === mode)?.label}:</span>{" "}
-            {mode === "in_person"
-              ? place
-                ? `come to ${place}.`
-                : "the place is in your confirmation email."
-              : mode === "video"
-                ? b.emailSent
-                  ? "the link to join is in your confirmation email."
-                  : "the link to join is on your booking page, below."
-                : `${teacher} calls you at the number you gave.`}
+      <>
+        {/* One padding (16 px on phones), lines 4 px apart; the green fill wins over the card's own. */}
+        <Card data-booked className="space-y-2 border-success/30 !bg-success-soft">
+          <h2 ref={bookedHeading} tabIndex={-1} className="flex items-center gap-2 text-2xl font-semibold leading-tight outline-none">
+            <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-success text-base text-success-foreground">
+              ✓
+            </span>
+            You&apos;re booked
+          </h2>
+          <p className="text-lg font-medium">{b.when}</p>
+          <p>{b.child ? `Conference for ${b.child}` : `${meeting ? "Meeting" : "Conference"} with ${teacher}`}</p>
+          {/* How and where, so no one has to open the email to find out (decisions 2026-11-07). */}
+          {mode && (
+            <p>
+              <span className="font-semibold">{FAMILY_MODES.find((x) => x.value === mode)?.label}:</span>{" "}
+              {mode === "in_person"
+                ? place
+                  ? `come to ${place}.`
+                  : "the place is in your confirmation email."
+                : mode === "video"
+                  ? b.emailSent
+                    ? "the link to join is in your confirmation email."
+                    : "the link to join is on your booking page, below."
+                  : `${teacher} calls you at the number you gave.`}
+            </p>
+          )}
+          <p className="text-sm text-muted">
+            {b.emailSent
+              ? `We emailed your confirmation to ${b.emails.join(" and ")}. It has the details, a calendar invite, and a link to change or cancel. We'll remind you the day before.`
+              : "We couldn't send every confirmation email, but your time is booked. Save the link below to change or cancel."}
           </p>
-        )}
-        <p className="text-sm text-muted">
-          {b.emailSent
-            ? `We emailed your confirmation to ${b.emails.join(" and ")}. It has the details, a calendar invite, and a link to change or cancel. We'll remind you the day before.`
-            : "We couldn't send every confirmation email, but your time is booked. Save the link below to change or cancel."}
-        </p>
-        <a href={b.link} className="font-medium text-brand underline underline-offset-4">
-          See, change, or cancel your {meeting ? "meeting" : "conference"}
-        </a>
-      </Card>
+          {/* A 44 px outline button, full width on phones. */}
+          <a
+            href={b.link}
+            className="!mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold text-brand hover:bg-background sm:w-auto dark:text-foreground"
+          >
+            See, change, or cancel your {meeting ? "meeting" : "conference"}
+          </a>
+        </Card>
+        {/* "Who sees your details" stays under the card while open times remain, as before the form moved it inside. */}
+        {times.length > 0 && privacy && <div className="mt-6">{privacy}</div>}
+      </>
     );
   }
 
   if (!times.length) {
     return (
       <Card>
-        <p className="font-medium">Every time is booked</p>
+        <h2 className="text-lg font-semibold leading-tight">Every time is booked</h2>
         <p className="mt-1 text-sm text-muted">
           {contact ? (
             <>
               To find another time, write to {meeting ? teacher : <>your child&apos;s teacher</>} at{" "}
-              <a href={`mailto:${contact}`} className="font-medium text-brand underline underline-offset-4 [overflow-wrap:anywhere]">
+              {/* Inside a sentence: its 44 px tap area comes from py-3, which doesn't stretch the line. */}
+              <a href={`mailto:${contact}`} className="py-3 font-medium text-brand underline underline-offset-4 [overflow-wrap:anywhere] dark:text-foreground">
                 {contact}
               </a>
               .
@@ -193,229 +238,267 @@ export function BookingForm({
         {contact && (
           <a
             href={`mailto:${contact}`}
-            className="mt-3 inline-flex min-h-11 items-center rounded-md border border-field-border bg-surface px-4 text-sm font-medium hover:bg-background max-sm:w-full max-sm:justify-center"
+            className="mt-3 inline-flex min-h-11 items-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold hover:bg-background max-sm:w-full max-sm:justify-center"
           >
             Email {meeting ? teacher : "the teacher"}
           </a>
         )}
-        <p className="mt-2 text-sm text-muted">Already booked? Use the link in your confirmation email to change or cancel.</p>
+        <p className="mt-3 text-sm text-muted">Already booked? Use the link in your confirmation email to change or cancel.</p>
       </Card>
     );
   }
 
+  // What's still needed, in the bar beside Book (one "not ready yet" signal everywhere, decisions 2026-11-08).
+  const needed = [!pickedTime && "a time", askMode && !mode && "how you'll meet", !(parents[0]?.name.trim() && parents[0]?.email.trim()) && "your name and email"].filter(
+    (x): x is string => Boolean(x),
+  );
+  const heading = "text-xl font-semibold leading-tight sm:text-2xl";
+
   return (
-    <form action={formAction} className="space-y-10">
-      <input type="hidden" name="startedAt" value={startedAt} />
-      <input type="hidden" name="startsAt" value={picked} />
-      <input type="hidden" name="parents" value={JSON.stringify(parents)} />
-      {/* Left empty by people; bots fill it in. */}
-      <div aria-hidden className="hidden">
-        <label>
-          Website <input name="website" tabIndex={-1} autoComplete="off" />
-        </label>
-      </div>
-
-      <section aria-labelledby="meeting-heading" className="space-y-6">
-        <h2 id="meeting-heading" className="text-2xl font-semibold">
-          Your meeting
-        </h2>
-
-        {calendar ? (
-          <div className="grid gap-6 sm:grid-cols-[auto_1fr] sm:gap-8">
-            <fieldset>
-              <legend className="font-semibold">Pick a day</legend>
-              <p className="text-sm text-muted">Circled days have open times.</p>
-              <div className="mt-3">
-                <DayCalendar
-                  open={openDays}
-                  selected={day}
-                  onSelect={(d) => {
-                    setDay(d);
-                    setTime("");
-                  }}
-                />
-              </div>
-            </fieldset>
-            <fieldset aria-describedby={noTime && !picked ? "time-error" : undefined} className="min-w-0">
-              <legend className="font-semibold">{day ? longDay(day) : "Pick a time"}</legend>
-              <p className="text-sm text-muted">All times are {zone}.</p>
-              {noTime && !picked && (
-                <p id="time-error" role="alert" className="mt-2 text-sm font-semibold text-danger">
-                  Choose a time to book.
-                </p>
-              )}
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:max-h-[22rem] sm:grid-cols-1 sm:overflow-y-auto sm:pr-1">{shown.map(timeChoice)}</div>
-            </fieldset>
+    // The bar says what's missing, so there's no second "Fill in the marked boxes." under the form (globals.css).
+    <div data-bar-says-missing>
+      <form
+        // Sent by hand, like ActionForm: React's own form action clears the form after every answer, which unticked the
+        // picked time (and way to meet) after a server error while they still looked picked. The browser's checks run first.
+        onSubmit={(e) => {
+          e.preventDefault();
+          const data = new FormData(e.currentTarget);
+          startTransition(() => formAction(data));
+        }}
+        className="space-y-6 sm:space-y-8"
+      >
+        <ActionPendingContext value={pending}>
+          <input type="hidden" name="startedAt" value={startedAt} />
+          <input type="hidden" name="startsAt" value={picked} />
+          <input type="hidden" name="parents" value={JSON.stringify(parents)} />
+          {/* Left empty by people; bots fill it in. */}
+          <div aria-hidden className="hidden">
+            <label>
+              Website <input name="website" tabIndex={-1} autoComplete="off" />
+            </label>
           </div>
-        ) : (
-          <>
-          {days.length > 1 && (
-            <fieldset>
-              <legend className="font-semibold">Pick a day</legend>
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {days.map(([value, label]) => (
-                  <label
-                    key={value}
-                    className={`flex min-h-11 cursor-pointer items-center justify-center rounded-md border px-2 text-center text-sm font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--focus)] ${
-                      day === value ? "border-brand bg-brand text-brand-foreground" : "border-field-border hover:border-brand"
-                    }`}
-                  >
-                    <input type="radio" name="day" value={value} checked={day === value} onChange={() => setDay(value)} className="sr-only" />
-                    <span className="flex flex-col items-center py-1 leading-tight">
-                      {label}
-                      <span className={`text-xs font-normal ${day === value ? "" : "text-muted"}`}>{openOn(value)} open</span>
-                    </span>
-                  </label>
-                ))}
+
+          <section aria-labelledby="meeting-heading" className="space-y-4">
+            <h2 id="meeting-heading" className={heading}>
+              Your meeting
+            </h2>
+
+            {calendar ? (
+              <div className="grid gap-4 sm:grid-cols-[auto_1fr] sm:gap-8">
+                <fieldset>
+                  <legend className="font-semibold">Pick a day</legend>
+                  <p className="text-sm text-muted">Circled days have open times.</p>
+                  <div className="mt-2 sm:mt-3">
+                    <DayCalendar
+                      open={openDays}
+                      selected={day}
+                      onSelect={(d) => {
+                        setDay(d);
+                        setTime("");
+                      }}
+                    />
+                  </div>
+                </fieldset>
+                <fieldset ref={timesRef} aria-describedby={noTime && !picked ? "time-error" : undefined} className="min-w-0">
+                  <legend className="font-semibold">{day ? longDay(day) : "Pick a time"}</legend>
+                  <p className="text-sm text-muted">All times are {zone}.</p>
+                  {noTime && !picked && (
+                    <p id="time-error" role="alert" className="mt-1 text-sm font-semibold text-danger">
+                      Choose a time to book.
+                    </p>
+                  )}
+                  {/* Three across on phones, like a one-day conference. */}
+                  <div className="mt-2 grid grid-cols-3 gap-2 sm:mt-3 sm:max-h-[22rem] sm:grid-cols-1 sm:overflow-y-auto sm:pr-1">{shown.map(timeChoice)}</div>
+                </fieldset>
               </div>
-            </fieldset>
-          )}
+            ) : (
+              <>
+                {days.length > 1 && (
+                  <fieldset>
+                    <legend className="font-semibold">Pick a day</legend>
+                    <div className="mt-2 grid grid-cols-3 gap-2 sm:mt-3 sm:grid-cols-4">
+                      {days.map(([value, label]) => (
+                        <label
+                          key={value}
+                          className={`flex min-h-11 cursor-pointer items-center justify-center rounded-md border px-1 text-center text-sm font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--focus)] ${
+                            day === value ? "border-brand bg-brand text-brand-foreground" : "border-field-border hover:border-brand"
+                          }`}
+                        >
+                          <input type="radio" name="day" value={value} checked={day === value} onChange={() => setDay(value)} className="sr-only" />
+                          <span className="flex flex-col items-center py-1 leading-tight">
+                            {label}
+                            <span className={`text-xs font-normal ${day === value ? "" : "text-muted"}`}>{openOn(value)} open</span>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
 
-          <fieldset aria-describedby={noTime && !picked ? "time-error" : undefined}>
-            <legend className="font-semibold">Pick a time</legend>
-            <p className="text-sm text-muted">Only open times are shown. All times are {zone}.</p>
-            {noTime && !picked && (
-              <p id="time-error" role="alert" className="mt-2 text-sm font-semibold text-danger">
-                Choose a time to book.
-              </p>
+                <fieldset ref={timesRef} aria-describedby={noTime && !picked ? "time-error" : undefined}>
+                  <legend className="font-semibold">Pick a time</legend>
+                  <p className="text-sm text-muted">Only open times are shown. All times are {zone}.</p>
+                  {noTime && !picked && (
+                    <p id="time-error" role="alert" className="mt-1 text-sm font-semibold text-danger">
+                      Choose a time to book.
+                    </p>
+                  )}
+                  <div className="mt-2 grid grid-cols-3 gap-2 sm:mt-3 sm:grid-cols-5">{shown.map(timeChoice)}</div>
+                </fieldset>
+              </>
             )}
-            <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
-              {shown.map(timeChoice)}
-            </div>
-          </fieldset>
-          </>
-        )}
 
-        {askMode && (
-          <fieldset>
-            <legend className="font-semibold">How would you like to meet?</legend>
-            <div className={`mt-2 grid gap-2 ${modes.length > 2 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
-              {FAMILY_MODES.filter((m) => modes.includes(m.value)).map((m) => (
-                <label key={m.value} className="flex cursor-pointer gap-3 rounded-lg border border-field-border p-3 has-[:checked]:border-brand has-[:checked]:bg-brand-soft">
-                  <input
-                    type="radio"
-                    name="mode"
-                    value={m.value}
-                    required
-                    checked={mode === m.value}
-                    onChange={() => setMode(m.value)}
-                    className="team-radio mt-1"
-                  />
-                  <span>
-                    <span className="block font-semibold">{m.label}</span>
-                    <span className="block text-sm text-muted">{hint(m.value)}</span>
-                  </span>
-                </label>
+            {askMode && (
+              <fieldset>
+                <legend className="font-semibold">How would you like to meet?</legend>
+                <div className={`mt-2 grid gap-2 ${modes.length > 2 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+                  {FAMILY_MODES.filter((m) => modes.includes(m.value)).map((m) => (
+                    <label
+                      key={m.value}
+                      className="flex min-h-11 cursor-pointer gap-3 rounded-lg border border-field-border px-3 py-2 has-[:checked]:border-brand has-[:checked]:bg-brand-soft"
+                    >
+                      <input
+                        type="radio"
+                        name="mode"
+                        value={m.value}
+                        required
+                        checked={mode === m.value}
+                        onChange={() => setMode(m.value)}
+                        className="team-radio mt-1"
+                      />
+                      <span>
+                        <span className="block font-semibold">{m.label}</span>
+                        <span className="block text-sm text-muted">{hint(m.value)}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+
+            {askPhone && (
+              <Field label="Phone number for the call" hint={`${teacher} calls you at this number. The call may come from a school or private number.`}>
+                <Input name="callPhone" type="tel" required maxLength={30} defaultValue={state.values?.callPhone} autoComplete="tel" />
+              </Field>
+            )}
+          </section>
+
+          <section aria-labelledby="family-heading" className="space-y-4">
+            <h2 id="family-heading" className={heading}>
+              {askChild ? "Your family" : "Who's coming"}
+            </h2>
+
+            {askChild && (
+              <Field label="Your child's first and last name">
+                <Input name="child" required maxLength={120} defaultValue={state.values?.child} autoComplete="off" />
+              </Field>
+            )}
+
+            <fieldset className="space-y-2">
+              <legend className="font-semibold">
+                {askChild
+                  ? askPhone
+                    ? "Parents or guardians on the call"
+                    : "Parents or guardians coming"
+                  : askPhone
+                    ? "You, and anyone else on the call"
+                    : "You, and anyone else coming"}
+              </legend>
+              <p className="!mt-0 text-sm text-muted">Each person gets the confirmation, calendar invite, and reminder.</p>
+              {parents.map((p, i) => (
+                <fieldset key={i} className="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-2">
+                  {/* Says whose "Name" and "Email" these are; shown once there's more than one. */}
+                  <legend className={parents.length > 1 ? "px-1 text-sm font-semibold text-muted" : "sr-only"}>{personLabel(i)}</legend>
+                  <Field label="Name">
+                    <Input required maxLength={120} value={p.name} onChange={(e) => set(i, { name: e.target.value })} autoComplete={i ? "off" : "name"} />
+                  </Field>
+                  <Field label="Email">
+                    <Input
+                      required
+                      type="email"
+                      maxLength={254}
+                      value={p.email}
+                      onChange={(e) => set(i, { email: e.target.value })}
+                      autoComplete={i ? "off" : "email"}
+                    />
+                  </Field>
+                  {/* Phone calls: the first parent's number is the one asked for above. */}
+                  {!(askPhone && i === 0) && (
+                    <Field label="Mobile phone (optional)">
+                      <Input type="tel" maxLength={30} value={p.phone} onChange={(e) => set(i, { phone: e.target.value })} autoComplete={i ? "off" : "tel"} />
+                    </Field>
+                  )}
+                  {/* Without the child, "You" stays; only the people added can be removed. */}
+                  {parents.length > 1 && (askChild || i > 0) && (
+                    <div className="flex items-end">
+                      <Button
+                        type="button"
+                        variant="danger"
+                        className="max-sm:w-full"
+                        aria-label={`Remove ${askChild ? `parent or guardian ${i + 1}` : `person ${i + 1}`}`}
+                        onClick={() => setParents((list) => list.filter((_, j) => j !== i))}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  )}
+                </fieldset>
               ))}
-            </div>
-          </fieldset>
-        )}
-
-        {askPhone && (
-          <Field label="Phone number for the call" hint={`${teacher} calls you at this number. The call may come from a school or private number.`}>
-            <Input name="callPhone" type="tel" required maxLength={30} defaultValue={state.values?.callPhone} autoComplete="tel" />
-          </Field>
-        )}
-      </section>
-
-      <section aria-labelledby="family-heading" className="space-y-6">
-        <h2 id="family-heading" className="text-2xl font-semibold">
-          {askChild ? "Your family" : "Who's coming"}
-        </h2>
-
-        {askChild && (
-          <Field label="Your child's first and last name">
-            <Input name="child" required maxLength={120} defaultValue={state.values?.child} autoComplete="off" />
-          </Field>
-        )}
-
-        <fieldset className="space-y-4">
-          <legend className="font-semibold">
-            {askChild
-              ? askPhone
-                ? "Parents or guardians on the call"
-                : "Parents or guardians coming"
-              : askPhone
-                ? "You, and anyone else on the call"
-                : "You, and anyone else coming"}
-          </legend>
-          <p className="-mt-3 text-sm text-muted">Each person gets the confirmation, calendar invite, and reminder.</p>
-          {parents.map((p, i) => (
-            <fieldset key={i} className="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-2">
-              {/* Says whose "Name" and "Email" these are; shown once there's more than one. */}
-              <legend className={parents.length > 1 ? "px-1 text-sm font-semibold text-muted" : "sr-only"}>{personLabel(i)}</legend>
-              <Field label="Name">
-                <Input required maxLength={120} value={p.name} onChange={(e) => set(i, { name: e.target.value })} autoComplete={i ? "off" : "name"} />
-              </Field>
-              <Field label="Email">
-                <Input
-                  required
-                  type="email"
-                  maxLength={254}
-                  value={p.email}
-                  onChange={(e) => set(i, { email: e.target.value })}
-                  autoComplete={i ? "off" : "email"}
-                />
-              </Field>
-              {/* Phone calls: the first parent's number is the one asked for above. */}
-              {!(askPhone && i === 0) && (
-                <Field label="Mobile phone (optional)">
-                  <Input type="tel" maxLength={30} value={p.phone} onChange={(e) => set(i, { phone: e.target.value })} autoComplete={i ? "off" : "tel"} />
-                </Field>
+              {parents.length < 4 && (
+                <Button type="button" variant="secondary" className="max-sm:w-full" onClick={() => setParents((list) => [...list, blankParent()])}>
+                  {askChild ? "+ Add another parent or guardian" : "+ Add someone else"}
+                </Button>
               )}
-              {/* Without the child, "You" stays; only the people added can be removed. */}
-              {parents.length > 1 && (askChild || i > 0) && (
-                <div className="flex items-end">
-                  <Button
-                    type="button"
-                    variant="danger"
-                    aria-label={`Remove ${askChild ? `parent or guardian ${i + 1}` : `person ${i + 1}`}`}
-                    onClick={() => setParents((list) => list.filter((_, j) => j !== i))}
-                  >
-                    Remove
-                  </Button>
+            </fieldset>
+
+            <Field
+              label="Anything you'd like to talk about? (optional)"
+              // Without the child's name, the note isn't about a student, so no medical caution.
+              hint={`Only ${teacher}${shared ? ", their helpers, and the people they've chosen to notify" : " and their helpers"} see your note.${askChild ? " Please leave out health or medical details; share those with the school directly." : ""}`}
+            >
+              <Textarea name="note" rows={3} maxLength={500} defaultValue={state.values?.note} />
+            </Field>
+          </section>
+
+          {/* "Who sees your details" in full, after the note as before, at the form's end above the bar (never after Book). */}
+          {privacy}
+          {/* The security check, where it asks for a tap: at the form's end, just above the bar. */}
+          {!preview && <BotCheck />}
+
+          {/* The bar pinned to the bottom holds Book. It stays the form's child, so form:invalid (Book's muted "not ready
+              yet" look) and form[data-missing] (the red line) reach it, and Book stays the form's own submit button. */}
+          <div ref={bar} data-sheet-bar className="fixed inset-x-0 bottom-[var(--pin-bottom,0px)] z-20 border-t-2 border-border bg-surface shadow-[0_-6px_16px_rgb(0_0_0/0.10)]">
+            <div className="mx-auto max-w-2xl px-4 py-3">
+              {preview ? (
+                // The organizer's preview of a draft: everything as people will see it, except booking.
+                <p className="rounded-md border border-border bg-brand-soft px-3 py-2 text-sm">Preview: booking opens when you publish.</p>
+              ) : (
+                <div className="sm:flex sm:items-center sm:gap-4">
+                  {/* The bar's lines. With the keyboard up only Book shows, unless the server has said something. */}
+                  <div data-bar-lines className={`sm:flex-1 ${state.error ? "" : "kb-hide"} ${state.error || needed.length ? "mb-2 sm:mb-0" : ""}`}>
+                    {/* After Book is tapped early, whatever is missing: "Fill in the marked boxes." (globals.css [data-missing-line]). */}
+                    <p data-missing-line className="text-sm font-semibold text-danger" />
+                    {state.error ? (
+                      // The server's own message, in the bar where the person just tapped (L41), shown and read out with the keyboard up too.
+                      <p role="alert" tabIndex={-1} data-form-message className="text-sm font-semibold text-danger">
+                        {state.error}
+                      </p>
+                    ) : (
+                      needed.length > 0 && <p className="text-sm text-muted">Still needed: {listWords(needed)}</p>
+                    )}
+                  </div>
+                  {/* Today's muted "not ready yet" look until the form is ready (form:invalid, globals.css; owner CK2). */}
+                  <SubmitButton pendingText="Booking…" className="w-full text-base sm:w-auto">
+                    {/* With a day to pick (several days, or weekly hours' calendar, even with one open day left), Book names the day too. */}
+                    {pickedTime ? `Book ${calendar || days.length > 1 ? `${pickedTime.dayLabel}, ` : ""}${pickedTime.label}` : "Book this time"}
+                  </SubmitButton>
                 </div>
               )}
-            </fieldset>
-          ))}
-          {parents.length < 4 && (
-            <Button type="button" variant="secondary" onClick={() => setParents((list) => [...list, blankParent()])}>
-              {askChild ? "+ Add another parent or guardian" : "+ Add someone else"}
-            </Button>
-          )}
-        </fieldset>
-
-        <Field
-          label="Anything you'd like to talk about? (optional)"
-          // Without the child's name, the note isn't about a student, so no medical caution.
-          hint={`Only ${teacher}${shared ? ", their helpers, and the people they've chosen to notify" : " and their helpers"} see your note.${askChild ? " Please leave out health or medical details; share those with the school directly." : ""}`}
-        >
-          <Textarea name="note" rows={3} maxLength={500} defaultValue={state.values?.note} />
-        </Field>
-      </section>
-
-      <div className="space-y-4">
-        {preview ? (
-          // The organizer's preview of a draft: everything as people will see it, except booking.
-          <p className="rounded-md border border-border bg-brand-soft px-3 py-2 text-sm">Preview: booking opens when you publish.</p>
-        ) : (
-          <>
-            <BotCheck />
-            <FormMessage error={state.error} />
-            <SubmitButton pendingText="Booking…" className="max-sm:w-full">
-              {pickedTime ? `Book ${days.length > 1 ? `${pickedTime.dayLabel}, ` : ""}${pickedTime.label}` : "Book this time"}
-            </SubmitButton>
-            {/* What's still needed, beside the button (one "not ready yet" signal everywhere, decisions 2026-11-08). */}
-            {(() => {
-              const needed = [!pickedTime && "a time", askMode && !mode && "how you'll meet", !(parents[0]?.name.trim() && parents[0]?.email.trim()) && "your name and email"].filter(
-                (x): x is string => Boolean(x),
-              );
-              return needed.length ? <p className="text-sm text-muted">Still needed: {listWords(needed)}</p> : null;
-            })()}
-          </>
-        )}
-      </div>
-    </form>
+            </div>
+          </div>
+        </ActionPendingContext>
+      </form>
+    </div>
   );
 }
 

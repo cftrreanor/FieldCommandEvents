@@ -167,12 +167,14 @@ export default async function MeetingsPage({ params }: PageProps<"/dashboard/eve
   const rows = weekly ? weeklyRows : [...meetings, ...breaks].sort((a, b) => toMinutes(a.key.replace("break-", "")) - toMinutes(b.key.replace("break-", "")));
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <Link href={`/dashboard/events/${eventId}`} className="text-sm text-muted hover:text-foreground print:hidden">
+    // data-sp1: 16 px under the header bar on phones (spacing standard, globals.css).
+    <div className="mx-auto max-w-3xl" data-sp1>
+      {/* 44 px to tap; its own air is the gap above the title (spacing standard: links count their own air). */}
+      <Link href={`/dashboard/events/${eventId}`} className="-mt-3 inline-flex min-h-11 items-center text-sm text-muted hover:text-foreground print:hidden">
         ← Back to {event.name}
       </Link>
-      <h1 className="mt-3 text-3xl font-medium tracking-tight sm:text-4xl">Your meetings</h1>
-      <p className="mt-2 text-muted">
+      <h1 className="text-3xl font-medium leading-tight tracking-tight sm:text-4xl">Your meetings</h1>
+      <p className="mt-1 text-muted">
         {event.name} · {weekly ? `Every week · ${formatDateRange(event.starts_on, event.ends_on)}` : formatDate(event.starts_on)} · All times are{" "}
         {zoneName(tz)}.
       </p>
@@ -186,7 +188,7 @@ export default async function MeetingsPage({ params }: PageProps<"/dashboard/eve
           </Link>
         </p>
       ) : (
-        <div className="mt-6 space-y-4">
+        <div className="mt-4 space-y-3 sm:mt-6 sm:space-y-4">
           {event.status !== "published" && bookings.length === 0 && (
             <p className="rounded-md border border-border bg-surface px-3 py-2 text-sm">
               {meeting ? "People can book once you publish your meetings." : "Families can book once you publish your conference."}{" "}
@@ -205,8 +207,11 @@ export default async function MeetingsPage({ params }: PageProps<"/dashboard/eve
                   const b = bookings.find((x) => x.id === o.who)!;
                   return (
                     <li key={o.who}>
-                      {b.child_name || b.parents[0]?.name || "Someone"}, {weekly ? `${formatDate(o.date, { year: undefined })} at ` : ""}
-                      {displayTime(o.time)}
+                      {/* Each name jumps to its card. */}
+                      <a href={`#meeting-${o.who}`} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
+                        {b.child_name || b.parents[0]?.name || "Someone"}, {weekly ? `${formatDate(o.date, { year: undefined })} at ` : ""}
+                        {displayTime(o.time)}
+                      </a>
                       <span className="text-muted"> · {askedIds.has(o.who) ? "emailed a link to pick a new time" : "not emailed"}</span>
                     </li>
                   );
@@ -228,12 +233,14 @@ export default async function MeetingsPage({ params }: PageProps<"/dashboard/eve
               label: formatTimeRange(o.starts_at, new Date(Date.parse(o.starts_at) + len * 60_000).toISOString(), tz, { zone: false }),
             }))}
             days={{ min: event.starts_on, max: event.ends_on, zone: zoneName(tz) }}
+            outside={new Set(outside.map((o) => o.who))}
           />
         </div>
       )}
 
-      <p className="mt-8 text-sm text-muted print:hidden">
-        Only you and your co-hosts can see {meeting ? "who booked" : "these families"} and their notes. Everything is deleted 30 days after{" "}
+      {/* Who really sees them (is_event_admin, 20261228000000_reschedule_meetings.sql; owner CK1, 2026-12-10). */}
+      <p className="mt-6 text-sm text-muted print:hidden sm:mt-8">
+        Only the Hosts on your account and this event&apos;s Co-hosts can see {meeting ? "who booked" : "these families"} and their notes. Everything is deleted 30 days after{" "}
         {weekly || meeting ? "each meeting" : "your conference"}.
       </p>
     </div>
