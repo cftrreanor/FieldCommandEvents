@@ -32,6 +32,10 @@ per page and shown from that one result. Don't repeat the same fact in three pla
   accepted" next to a rule where accepting keeps the spot; the built "8 of 8" sample showed 6 rows).
   **Sharper rule:** a limit's rule is written once (in `src/lib/team-words.ts` or the database
   message) and every screen, window, and email quotes it. Sample data adds up row by row.
+- **Again in:** sign-up start light check, 2026-12-10 (a shift the box said "can't go to Sam" was drawn as "✓ 1 shift
+  picked" with "Sam: 1 shift picked" in the bar, 5 of 5; "who" stated by the who line, a banner, and a question whose
+  options contradicted both, 4 of 5). **Sharper rule:** a person's or a shift's state comes from one value, and every
+  card, bar, and question shows that value. A choice that can't change anything isn't offered.
 
 ## L2. Design every state, not just the happy one
 For each screen, show: empty, first time (no history), in progress, saved, **failed**, already
@@ -47,6 +51,9 @@ done (invited, registered), full, closed and reopened, ended or past, and the bl
 - **Again in:** volunteer fixes mock-ups, 2026-12-08 (a fixed Coordinator email that failed to send went back to
   "invited" once the drawer closed; 3 of 5). **Sharper rule:** a half-done state (saved but not sent) is drawn where
   people look again, the list row, and stays until it's done ("invitation not sent · Send again").
+- **Again in:** sign-up start light check, 2026-12-10 (what happens to a moved shift if its box is never answered, and
+  whether typed details survive a change of answer, weren't drawn; 4 of 5). **Sharper rule:** every choice box that
+  can be left unanswered has its "left unanswered" result drawn, and every answer switch shows what's kept.
 
 ## L3. Saving never loses work
 Automatic saving shows **Saving…, Saved, Couldn't save (Retry)**, and **typed but not added**.
@@ -168,6 +175,8 @@ and add a word like "Ended". Only disabled controls fade, and they say why.
 - **Again in:** Meetings final check (the not-ready Book button was a dashed outline, the same as open
   times and a locked choice, 2 of 3). Not ready keeps the button's shape with a solid muted fill;
   dashed outlines mean open or empty slots only.
+- **Again in:** sign-up start light check, 2026-12-10 (the main button at 50% opacity on the first screen, grey on 22, fully
+  on while a required question was unanswered: three looks for "not ready", 1 of 5 at severity 2, 3 more at 1).
 
 ## L8. Promise only what the app does
 Every claim on a screen, in an email, or on the website must be true in the code today: "one
@@ -389,6 +398,8 @@ Every count, time, and "N directors" in a mock-up comes from the same sample dat
   Saturday) and round 2 (a break window over another group's slot; "2 groups after them" with 1 left; "Now" for a
   group nobody marked).
 - **Check:** for each number on a board, point to where it comes from; screens of the same moment show the same facts.
+- **Again in:** sign-up start light check, 2026-12-10 (the moved shift was Concessions 4:00–5:30 in 18–19 and 22 but
+  Carnival games 4:00–6:00 in 20 and 4:00–8:00 in 21b; 4 of 5). The story across screens is checked like the numbers.
 
 ## L27. Example text never looks typed
 Example text in an empty box is visibly quieter than a typed answer in light and dark (a softer color plus italics),
@@ -454,6 +465,8 @@ transitions to finish, or a filled form's main button is captured mid-fade and r
 - **Again in:** keyboard fix quick check, 2026-12-07 (a focus ring captured mid-fade, so two sign-up boxes both looked
   focused; a grey "Save changes" that still worked beside "Unsaved changes"). **Sharper rule:** focus rings change
   at once (no transition), and a Save that has nothing to save isn't shown at all, rather than shown faded.
+- **Again in:** sign-up start light check, 2026-12-10 (the unavailable "Only my child or children" kept a live-looking
+  radio, with only a dashed edge to say so, 3 of 5). An unavailable option drops the radio and leads with "Not available:".
 
 ## L34. Live numbers say how old they are, and are counted where the data lives
 A number that changes on the day ("67 of 155 checked in") always says when it was read ("Updated 1:35 PM"), reloads
