@@ -39,3 +39,4 @@ owner for dropping from that kind of check (owner, 2026-12-06: `docs/design-deci
 | 2026-12-10 | Meetings setup built check | — | — | — | 5 (5) | 5 (5) | — |
 | 2026-12-10 | Sign-up start mock-up panel | 3 (12) | 5 (10) | 1 (6) | 3 (7) | 1 (8) | — |
 | 2026-12-10 | Sign-up start light check (round 2) | 2 (7) | 9 (13) | 7 (11) | 8 (9) | 1 (7) | — |
+| 2026-12-10 | Sign-up start light check (round 3) | 0 (7) | 3 (7) | 2 (10) | 4 (8) | 2 (11) | — |

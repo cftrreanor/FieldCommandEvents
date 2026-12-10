@@ -36,6 +36,9 @@ per page and shown from that one result. Don't repeat the same fact in three pla
   picked" with "Sam: 1 shift picked" in the bar, 5 of 5; "who" stated by the who line, a banner, and a question whose
   options contradicted both, 4 of 5). **Sharper rule:** a person's or a shift's state comes from one value, and every
   card, bar, and question shows that value. A choice that can't change anything isn't offered.
+- **Again in:** sign-up start round 3, 2026-12-10 (a banner kept saying "Your shift goes to your child" on pages where
+  the shift couldn't; the who line said "Sam" above "Confirm sign-up for 2 people"; 5 of 5). **Sharper rule:** a banner
+  belongs to the page where its change happened, and the who line and the confirm button count the same people.
 
 ## L2. Design every state, not just the happy one
 For each screen, show: empty, first time (no history), in progress, saved, **failed**, already
@@ -177,6 +180,8 @@ and add a word like "Ended". Only disabled controls fade, and they say why.
   dashed outlines mean open or empty slots only.
 - **Again in:** sign-up start light check, 2026-12-10 (the main button at 50% opacity on the first screen, grey on 22, fully
   on while a required question was unanswered: three looks for "not ready", 1 of 5 at severity 2, 3 more at 1).
+- **Again in:** sign-up start round 3, 2026-12-10 (after one "not ready" look, it still covered only some stopped
+  states, 3 of 5). **Rule:** the not-ready look goes on whenever a tap would stop the person, and nowhere else.
 
 ## L8. Promise only what the app does
 Every claim on a screen, in an email, or on the website must be true in the code today: "one
