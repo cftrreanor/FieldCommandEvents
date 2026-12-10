@@ -47,6 +47,10 @@ done (invited, registered), full, closed and reopened, ended or past, and the bl
 - **Again in:** volunteer fixes mock-ups, 2026-12-08 (a fixed Coordinator email that failed to send went back to
   "invited" once the drawer closed; 3 of 5). **Sharper rule:** a half-done state (saved but not sent) is drawn where
   people look again, the list row, and stays until it's done ("invitation not sent · Send again").
+- **Again in:** setup shared fixes round 2, 2026-12-10 (the Today card kept "Run today's meetings" after the last
+  meeting and with nobody booked; "Booking open" after the last time; event over still led with Copy link; 4 of 5).
+  **Sharper rule:** for a page that changes through the day, draw its main action for each state (before, during,
+  between, after the last, nothing booked, over) and check the biggest button still matches the job.
 
 ## L3. Saving never loses work
 Automatic saving shows **Saving…, Saved, Couldn't save (Retry)**, and **typed but not added**.

@@ -38,3 +38,4 @@ owner for dropping from that kind of check (owner, 2026-12-06: `docs/design-deci
 | 2026-12-10 | Meetings setup light check (M2 fixes) | 1 (7) | — | 1 (9) | 3 (8) | 2 (12) | — |
 | 2026-12-10 | Meetings setup built check | — | — | — | 5 (5) | 5 (5) | — |
 | 2026-12-10 | Setup shared fixes mock-up panel | 3 (11) | 2 (6) | 1 (10) | 8 (12) | 0 (8) | — |
+| 2026-12-10 | Setup shared fixes light check (round 2) | 3 (9) | 7 (9) | 3 (7) | 7 (8) | 1 (7) | — |
