@@ -10,7 +10,9 @@ card on the event page, with spacing standard SP1. The booking page and Your mee
 code. Meetings keep their own words: "people" who book, "person" for one, no child's name. New behavior found along the
 way is listed in section 10, not drawn.
 
-Phase: **Design** (mock-ups before the panel). Mock-ups: `docs/design-reviews/2026-12-10-meetings-setup-mockups/`
+Phase: **Design**, round 2: the panel's fixes under M2 "Keep it a match" (section 13; report
+`docs/design-reviews/2026-12-10-meetings-setup-mockups.md`, handling in `docs/design-decisions/2026-12-10-meetings-setup.md`).
+Mock-ups: `docs/design-reviews/2026-12-10-meetings-setup-mockups/`
 (`00-overview.png` is the contact sheet; 01 to 09 are today's real pages at 390). Throwaway routes (git-ignored):
 `/qa/meetings-setup-mockups?s=<state>` renders copies of the built conference components with Meetings words, and
 `/qa/meetings-setup-mockups/ev/<id>` is a copy of the real event page with the three Meetings gates switched on, served
@@ -68,8 +70,8 @@ volunteer events (Schedule Command), never to meetings in any stock package; onl
 - Publish gets the conference Publish shape, with the one filled button in the pinned bar, and a just-published moment.
 - Once published or booked, Meeting times, Where you'll meet, and More options open as step pages ("← College
   counseling", "Save changes"), and the tabbed page goes (its redirect covers meetings too).
-- The event page's published Meetings card shows Your meetings, Meeting times, Where you'll meet, and More options, stacked
-  under the summary (section 3, D4).
+- The event page's published Meetings card shows Your meetings, Meeting times, Where you'll meet, and More options, as
+  the built conference card does (D4 dropped under M2).
 - Words: "people", "check", "package", one label per field; the "Somepeople" join fixed; the privacy line made true.
 
 **Stays exactly as today:** four steps for one day and five for weekly, every field and limit, every save and when it
@@ -89,7 +91,7 @@ the QR code, the booking rules, no "Paid package" badge on Every week, and the D
 | Publish | Not ready, one at a time, ready, publishing | The same; package blocks for "doesn't include meetings" and "doesn't include weekly hours" | 50–55, 59 |
 | Published | "✓ Published. Families can book now" | "✓ Published. People can book now"; More options row shows "Contact email" for one day (CB5) | 56–58 |
 | Published step pages | LiveBar, Save changes, left-out panel | The same, with people words | 60–65 |
-| Event page | Three outline buttons beside the summary | Four buttons stacked under the summary (D4); SP1 | 70–74 |
+| Event page | Your meetings and three outline buttons beside the summary | The same (D4 dropped under M2); SP1 | 70–75 |
 
 ### Differences from the conference design, and why
 
@@ -104,10 +106,9 @@ the QR code, the booking rules, no "Paid package" badge on Every week, and the D
 - **D3. "How far ahead people book" stacks on phones.** Conferences never show it on Details or Times, and at 390 the
   two side-by-side selects cut "12 hours ahead" to "12 hours aheac" (seen while checking 44). Stacked below 640 px,
   side by side from 640.
-- **D4. The published Meetings card stacks its buttons under the summary.** Four buttons beside the summary squeeze it
-  to one word a line at 1440 ("6 times · / 8:30 AM – / …"). The built conference card has the same squeeze today
-  (`2026-12-10-conference-spacing/10-event-page-live-1440-after.png`); the fix is shared code, so it fixes conferences
-  too. Drafts keep the side-by-side layout (one button).
+- **D4. Dropped (M2).** The designer had the published Meetings card stack its buttons under the summary, because
+  beside it they squeeze the summary at 1440. The owner kept the cards matching; the squeeze is in issue 448 for both
+  kinds, so 70 and 71 show it at 1440 as the built conference card does.
 - **D5. No "Paid package" badge on Every week.** Today's Meetings code hides it on purpose: every package that has
   meetings has weekly hours, except an admin-made one, which gets today's note in place (31).
 - **D6. One-at-a-time is drawn only by reference.** No stock package limits meetings to one at a time, so the block
@@ -144,7 +145,11 @@ the QR code, the booking rules, no "Paid package" badge on Every week, and the D
 | 56–58 | Published (390, 820, 1440, dark), copied, weekly | |
 | 59 | Unpublished with people booked: the Publish step with "Your meetings · 4 booked" | |
 | 60–65 | Published step pages: place changed (390, 820, 1440, dark), saved, times leave 2 booked out, keyboard on the link, schedule locked, More options for one day | |
+| 66 | Today's "someone just booked" refusal (M2, panel 28) | The page loaded before Ella Brooks booked 11:30; ends by 11:30 AM, Save changes |
+| 67, 68 | Publish waits for the contact email ("Saving…"), and stops at the box when its save fails (M2, panel 19) | Type the email, then Publish at once |
+| 69 | Waiting-room error with "How" open (M2, panel 5) | Next with the box unchecked, then How |
 | 70–74 | Event page published (390, 820, 1440, dark), event day (390, 1440, dark), draft opens the Publish step, just published, weekly draft | Copy of the real event page |
+| 75 | **Today's behavior, not a design:** a published weekly event on a Thursday (meetings are Mondays and Wednesdays) shows event day and "Run meetings" (390, 1440, dark). Issue 449 | Senior check-ins, Nov 30 to May 26 |
 
 ## 5. Words
 
@@ -159,14 +164,14 @@ check, package, Canceling) in place of the main set they use today.
 | Meeting times | "Your hours become the times people book · Central Time"; "When can people meet with you?"; One day · "A single day of meetings"; Every week · "The same times each week"; "Day", "First meeting starts", "Last meeting ends by", "Meeting length", "Time between meetings", "Breaks", "+ Add a break"; "6 times · 8:30 AM – 11:50 AM" · "Wednesday, Jan 20 · the times people can book" |
 | Add a break | "Add a break" · "No one books during a break"; "Name (optional)" · "Like Lunch. People see it as a gap in the times"; "Starts"; "How long (minutes)"; Cancel, "Add break" |
 | Weekly note | "Your Counseling Basics package doesn't include weekly hours. You can set them up now. To publish them, write to us at [address] about an upgrade." (today's sentence, "plan" → "package") |
-| Where you'll meet | "In person, on video, by phone, or any mix"; "How will you meet?" · "Check all that work. With more than one, each person picks"; "People come to your office or room"; "People join your Zoom, Meet, or Teams"; "You call the number each person gives"; "Place name (optional)", "Place address", "Room and directions" · "In each person's confirmation and reminder"; "People wait outside your room ⓘ"; "Meeting link" · "Only people who book get it, never your public page"; "My meeting has a waiting room, so the next person waits until I let them in" · "Without one, someone could join while you're still meeting with someone else. It runs the whole time (8:30 AM – 12:00 PM)"; "People give the number to call when they book ⓘ" |
+| Where you'll meet | "In person, on video, by phone, or any mix"; "How will you meet?" · "Check all that work. With more than one, each person picks"; "People come to your office or room"; "People join your Zoom, Meet, or Teams"; "You call the number each person gives"; "Place name (optional)", "Place address", "Room and directions" · "In each person's confirmation and reminder"; "People wait outside your room ⓘ"; "Meeting link" · "Never on your public page. People get it when they book"; "Use one meeting link for the whole time, with its waiting room on ⓘ" (the Zoom, Meet, and Teams steps); box "The link has its waiting room on" · "So the next person waits until you let them in. It runs the whole time (8:30 AM – 12:00 PM)"; "People give the number to call when they book ⓘ" |
 | More options | "All optional, now or later"; "Days off"; "How far ahead people book" · "At least", "Up to" · "People see these limits when they pick a time"; "Contact email (optional)" · "Shown only when every time is booked, so people can ask about another" |
-| Errors | "Fill this in"; "Pick a time after 8:30 AM."; "Paste the whole link. It starts with https://"; "Set up your meeting with a waiting room, then check this"; "Check the email address. It needs an @" |
+| Errors | "Fill this in"; "Pick a time after 8:30 AM."; "Paste the whole link. It starts with https://"; "Turn on the waiting room in Zoom, Meet, or Teams, then check this box" with "How ⓘ" and "Or uncheck Video"; "Check the email address. It needs an @" |
 | Pinned bar | "Saves as you go", "Saving…", "✓ Saved", "◆ Not saved" + Try again, "◆ How far ahead not saved" + Try again, "◆ Not saved yet · Add the event name", "Next: Meeting times →" |
-| Publish | "◆ Add where you'll meet · Everything else can wait"; "Your booking page"; "Preview the booking page"; "When you publish, your booking page goes online. Nobody is emailed, and you can unpublish later ⓘ" (ⓘ: "One upcoming meeting per person, and people see only open times", "Each person gets a confirmation…"); "Publish and open booking"; "Can't publish yet · Your draft is saved" |
+| Publish | "◆ Add where you'll meet · Everything else can wait"; "Your booking page"; "Preview the booking page"; "When you publish, your booking page goes online. Nobody is emailed, and you can unpublish later ⓘ" (ⓘ: "One upcoming meeting per person, and people see only open times", "Each person gets a confirmation…"); "Publish and open booking", which shows "Saving…" while the contact email saves; "Can't publish yet · Your draft is saved"; unpublished with bookings: "Unpublished" · "Your booking page is hidden and new bookings are stopped. The 4 people who booked keep their times, and nobody was emailed", "When you publish again, your booking page goes back online. Nobody is emailed", bar "Unpublished · 4 booked" + "Publish again" |
 | Package blocks | "Your Free package doesn't include meetings. Upgrade to Schedule Command."; "Your Counseling Basics package doesn't include weekly hours. Upgrade to Schedule Command for them." (both need Q1) |
 | Published | "✓ Published. People can book now" · "Nobody was emailed. Share your link when you're ready"; "Copy booking link" → "✓ Copied"; "QR code"; "Your meetings"; rows "Meeting times", "Where you'll meet", "More options", "Event settings" |
-| Published step pages | "← College counseling"; "◆ Not saved yet · People who booked see no change until you save", "Cancel", "Save changes"; "✓ All changes saved"; today's left-out panel ("2 booked meetings don't fit these times", "Email each a link to pick a new time", "I'll contact each one myself (their times stay as booked)", "Save and email 2 people") |
+| Published step pages | "← College counseling"; Meeting times: "◆ Not saved yet · People who booked see no change until you save", "Cancel", "Save changes", "✓ All changes saved". Where you'll meet with people booked: "The 4 people who booked aren't emailed. Their reminder the day before has the new place ⓘ" (ⓘ: "The calendar invite they already have keeps the old place. If a meeting is soon, tell them yourself from Your meetings."), bar "◆ Not saved yet · Nobody is emailed", after saving "✓ Saved. The 4 people who booked weren't emailed". Left-out panel: "2 booked meetings don't fit these times", "Email each one a link to pick a new time" · "They keep 11:00 AM and 11:30 AM until they pick", "I'll contact them myself" · "They keep 11:00 AM and 11:30 AM. Nobody is emailed", "Your meetings lists them first after saving", "Save and email 2 people". Someone just booked: today's refusal, word for word (`conferences/actions.ts:554`) |
 
 **Phone text budget (L37).** Explaining lines at 390, counted from shots 01 to 06 and the mock-ups, before → after (about): Details 8 → 2; Meeting times 9 → 2; Where you'll
 meet (in person and video) about 30 → 8; More options 4 → 3; Publish 7 → 2.
@@ -184,8 +189,7 @@ the contact email when full, and the times left after breaks and days off.
 ## 8. Build notes
 
 - Switch the three gates: `layout.tsx` `conference={hasConferences(...)}`; event page `sp1`, the draft/just-published
-  early return, and the published buttons use `hasConferences` (the mock's copy changes exactly these three plus the
-  card's stacking, D4).
+  early return, and the published buttons use `hasConferences` (the mock's copy changes exactly these three).
 - `conferences/page.tsx:70`: drop `!meeting &&` so published or booked meetings go to the step pages; `times/`,
   `place/`, `options/` stop redirecting meetings there; `options/` keeps sending a one-day draft to Publish but shows
   the contact email once published (65).
@@ -196,6 +200,11 @@ the contact email when full, and the times left after breaks and days off.
 - The `MeetingTimesForm`, `MeetingPlaceForm`, `DaysOffForm`, `MeetingContactForm`, and the tabbed page are deleted once
   nothing uses them (the "Somepeople" bug goes with them).
 - Breadcrumb: "← {event name}" on published step pages, as conferences.
+- The server's waiting-room error (`conferences/actions.ts:335`) says "tick" for meetings and "check" for conferences.
+  The build changes it to the new words for both: "Turn on the waiting room in Zoom, Meet, or Teams, then check this box".
+- M2 fixes that land in shared parts (the left-out panel, the place LiveBar words, the waiting-room box and error, the
+  video hint, Publish waiting for the contact email, the unpublished Publish step) give conferences the same corrected
+  words, with "families" in place of "people". Conferences change in words only (and the Publish wait, a bug fix).
 
 ## 9. Lessons applied
 
@@ -219,28 +228,53 @@ last room was a colleague's; #422 auto-fix links and passcodes; #441 and #442 (b
 #447 "Change the kind of event" under 44 px.
 
 New, to file:
-- **Pinned bar squeezes its status when the left-out button is long** (62: "◆ 2 / don't fit / Choose / above" beside
-  "Save and email 2 people"). The built conference bar does the same (`2026-12-09-conference-setup-built/62`). Why out
-  of scope: a shared bar layout change that also changes conferences; better decided once for both.
+- **Pinned bar squeezes its status when the left-out button is long** (62). Now in issue 448 (shared, both kinds), with
+  the card squeeze D4 had fixed and the failed-save words ("Not saved. Check your connection, then select Retry" beside
+  a "Try again" link, seen in 68).
 - **Conferences' Details privacy line is out of date** ("Only you and co-hosts see family details"), since account
   Hosts see bookings too (CK1). Why: conference words, not Meetings.
 - **A meetings pass.** `org_publish_reason` offers a "pass" for some kinds; there is none for meetings. Why: pricing.
 
 ## 11. Owner questions
 
-1. **"Plan" in the package blocks.** Every `org_publish_reason` message except one-at-a-time still says "plan" ("Your
+1. **"Plan" in the package blocks.** (M2: kept as built for now; in issue 448.) Every `org_publish_reason` message except one-at-a-time still says "plan" ("Your
    Free plan doesn't include meetings", "…doesn't include weekly hours"), and the weekly note on Meeting times says it
    too. They're shared by every kind. **Recommendation: change all of them to "package" for every kind,** as CS3 did for
    one-at-a-time, with a security-test case for each message. Wording only. If not, Meetings keep "plan" in 31, 53, and
    54.
-2. **Apply D4 (buttons under the summary) to conferences in the same change?** It's shared code, and the conference card
-   is squeezed at desktop today. **Recommendation: yes,** it's layout only.
+2. ~~Apply D4 to conferences?~~ Answered by M2: no, the cards stay matching and the squeeze is in issue 448.
 
 ## 12. Self-check (docs/design-lessons.md)
 
 Pass on every screen, light, dark, and 1440: L1 (numbers from one sample: 6 times, 4 booked, 2 open, 67%), L2 (empty,
 saving, failed, errors, booked, blocked), L3, L5 (D1), L6 and L27 (dark shots), L7, L9, L10, L12 (no sideways scroll
 measured on every shot; status in words), L13 (one filled button), L14, L15 to L18, L21 (keyboard shots), L29, L30, L33,
-L37, L38, L40, L41, L42, L44. Found and fixed in the mock-ups: D3 (cut-off select) and D4 (squeezed card). Not fixed,
-filed: the left-out bar squeeze (section 10). Planned at build: L35 focus ring, L40 on real phones. L11 and L43 as
+L37, L38, L40, L41, L42, L44. Found and fixed in the mock-ups: D3 (cut-off select). D4 dropped (M2). The left-out bar
+squeeze is in issue 448. Planned at build: L35 focus ring, L40 on real phones. L11 and L43 as
 today (no new emails). `npx eslint` on the mock-up folder: no errors.
+
+## 13. Panel fixes (M2, "Keep it a match")
+
+Only these changed; everything else stays as drawn in round 1, including the shared parts the panel flagged (one event
+page, "Needs work", the pinned bar, "plan", Description in Event settings), which are in issue 448. Where a fix lands
+in a shared component, conferences get the same corrected words.
+
+| # | Panel finding | What changed | Shots |
+|---|---|---|---|
+| 1 | 2: unpublished with bookings looked like a fresh draft | A calm "Unpublished" box in Event settings' unpublish words (`edit/page.tsx:406`: hides the page, stops new bookings, times stay booked, nobody emailed); the Publish line says "When you publish again…"; bar "Unpublished · 4 booked" with "Publish again". Your meetings row kept | 59 |
+| 2 | 3: a room or link change implied people are told | Above the bar: "The 4 people who booked aren't emailed. Their reminder the day before has the new place ⓘ"; the ⓘ says the calendar invite keeps the old place. Bar "Not saved yet · Nobody is emailed"; after saving "Saved. The 4 people who booked weren't emailed". Emailing them stays issue 418. Meeting times keeps today's line | 60, 61, 63 |
+| 3 | 4: the "don't fit" choice contradicted itself | Each option says what it does, as decided 2026-11-08: "Email each one a link to pick a new time · They keep 11:00 AM and 11:30 AM until they pick"; "I'll contact them myself · They keep 11:00 AM and 11:30 AM. Nobody is emailed". "Either way, they stay booked" removed; "Your meetings lists them first after saving" kept. Past three people, "their booked times" | 62 |
+| 4 | 5: the waiting-room box had no way forward | Rule kept. The instruction comes first ("Use one meeting link for the whole time, with its waiting room on ⓘ"), the box is "The link has its waiting room on" with the short why kept (K3, CB7) in one voice: "So the next person waits until you let them in. It runs the whole time (…)". Error: "Turn on the waiting room in Zoom, Meet, or Teams, then check this box", then "How ⓘ" (the same Zoom, Meet, and Teams steps) and "Or uncheck Video" (unchecks Video above) | 33, 34, 37, 60, 69 |
+| 5 | 19: Publish could beat the contact email's save | Publish waits: the button shows "Saving…" until the email is saved, then publishes. If the save fails, publishing stops, focus goes to the box, and its error adds "Publishing waits for this. Try again, or clear the box" | 67, 68 |
+| 6 | 27: the video hint wasn't true | "Never on your public page. People get it when they book" (who else can read it is issue 450) | 33, 34, 39, 60 |
+| 7 | 28: "someone just booked" had no screen | Today's refusal drawn as it shows: the form's error box at the top with today's words, the changes kept on the page, nothing saved | 66 |
+| 8 | Server "tick" | Build note (section 8): the server error changes to the new words, "check" for both kinds | none |
+| 9 | Mock-up slips | Typed text now goes at the end of the room box (820 was scrambled); event-page links show the site's own address (`getOrigin` given the public host), not "localhost"; "At least" and "Up to" stack on 43 (D3) | 33–36, 43, 60, 70–75 |
+| 10 | D4 | Dropped: the Meetings card matches the built conference card. D3 kept | 70, 71 |
+| 11 | 7: weekly event day | No change (issue 449). Drawn as today's code shows it, labeled as today's behavior | 75 |
+
+**Interpretations.** Item 1: "Publish again" and "When you publish again…" are new button and line words for the
+same publish action. Item 2: the note sits above the pinned bar rather than in it, because the bar is already tight
+(issue 448); "Cancel" stays (renaming it is in the shared bar issue). Item 4: "Or uncheck Video" is a button that
+does what unchecking Video does. Item 5: while waiting the bar still reads "Ready to publish"; only the button changes.
+
