@@ -1,6 +1,7 @@
 # Conference booking and Your meetings, phone first
 
-Phase: **Design** (mock-ups, round 1, not yet reviewed by the panel). Scope (owner, one line): a phone-first update of two
+Phase: **Design** (mock-ups, round 2: the light check's fixes and owner decisions CK1 and CK2,
+`docs/design-decisions/2026-12-10-conference-booking.md`; where rounds differ, round 2 wins). Scope (owner, one line): a phone-first update of two
 conference pages.
 
 1. The families' booking page, `src/app/e/[slug]/book/` (`page.tsx`, `booking-form.tsx`, `day-calendar.tsx`,
@@ -131,8 +132,8 @@ offline message; see section 7).
   than Reschedule in dark mode.
 - 2026-11-08: "Booking severity 2: no 'You choose below' after booking or when full; a contact email the organizer
   chooses, hidden once it's over; … exact deletion wording and 'Who sees your details'". These words are unchanged.
-- 2026-11-08: "Setup severity 2: … one 'not ready' button style with what's missing". Today's muted Book follows this.
-  The redraw departs from it (owner question 2).
+- 2026-11-08: "Setup severity 2: … one 'not ready' button style with what's missing". Today's muted Book follows this,
+  and so does the redraw (CK2).
 - 2026-11-08 finding 2: "after saving, Your meetings lists them at the top". Final check: "Reschedule and Cancel buttons
   at every width; … booked page leads with 'You're booked'". Both kept.
 - 2026-12-06 mobile standards 2: "Bottom drawers on phones … are approved patterns, built as variants of the existing
@@ -141,7 +142,7 @@ offline message; see section 7).
 - 2026-12-09 volunteer sign-up (VS4–VS10) and its spec: the pinned bar pattern and the round 2 finding "Who-sees-what
   behind ⓘ → Visible". It also overrides L37's ⓘ for privacy text, as this brief does.
 
-## 3. Booking page, redrawn (shots 20–33)
+## 3. Booking page, redrawn (shots 20–34)
 
 One column, `max-w-2xl`, at every width. From 640 px it's today's layout with the bar.
 
@@ -150,15 +151,27 @@ One column, `max-w-2xl`, at every width. From 640 px it's today's layout with th
   between rows. Sections are 24 px apart (was 40), blocks 16, and headings `text-xl
   leading-tight`. Each parent box has one 16 px padding. Label to box is SP1's 4 px in the build (the shared `Field` change, SP1); the mock-ups still show the 6 px gap.
 - **The pinned bar** (from the volunteer sheet's `StepBar`, `data-sheet-bar`, measured height + 16 px under the page):
+  - **The bar stays inside the `<form>`** (engineer, round 2). It's `position: fixed`, but it's still the form's child,
+    so `form:invalid` (the muted look) and `form[data-missing]` (the red line) reach the button and the bar's lines, and
+    Book stays the form's own submit button.
   - It holds today's **Book** button and, above it, today's **"Still needed: …"** line (shot 20). Nothing is needed once
     the boxes are filled, so the line goes and the button reads "Book 4:40 PM" (22).
-  - Book keeps its fill (`data-solid`, L13) while the form isn't ready. Tapping it still does exactly what it does today:
-    the browser's required check marks the boxes, focuses the first, and shows "Choose a time to book.".
-  - After that tap, "Still needed: …" turns red (23, 23b) in place of today's second line "Fill in the marked boxes."
-    (`data-bar-says-missing`, as the volunteer sheet and conference setup do). One message per problem (L29).
+  - **Book keeps today's muted "not ready yet" look until the form is ready** (CK2: the 2026-11-08 one-style decision;
+    `globals.css` 255). It still works when tapped, as today (20, 21, 23, 29b, 31, 33).
+  - **Tapping Book early** does exactly what it does today: the browser's required check marks each box "▲ Fill this
+    in", focuses the first, and shows "Choose a time to book.". Today's "Fill in the marked boxes." (or "Check the marked
+    boxes.") moves from under the form into the bar, in red, above today's muted "Still needed: …" line, which keeps
+    today's list logic (23, 23b). `data-bar-says-missing` stops the second copy under the form.
   - The server's own message ("That time was just taken. Please pick another.", or any other error) shows in the bar
     in red, where the person tapped, instead of the box above Book (26, L41). It's the same `FormMessage` role and
-    `data-form-message`.
+    `data-form-message`. The long security-check message ("Please wait a moment for the security check to finish, then
+    try again. If it keeps happening, reload the page.", `lib/bot-check.ts` 21) wraps to three lines at 390 px, and Book
+    stays under it (34).
+  - **Security check (34):** when Cloudflare asks for a tap, its widget renders where BotCheck sits today, inside the form
+    at its end, just above the bar (drawn: the real one needs the site key).
+  - **Just taken (26):** today's refill from `state.values` keeps the child's name, the parent, and the note ("Math
+    homework is taking a long time"). The pick is cleared, as today. The times are outlined red, as an empty pick is
+    (`noTime`), and scrolled into view. Both use the existing `state.taken`, with nothing new saved.
   - **Booking (25):** "Booking…", disabled, as today.
   - **Keyboard (24):** the bar sits on the keyboard as one line with only the button (`kb-hide` on the status, L40). The
     box being typed in and its label stay above it.
@@ -168,24 +181,30 @@ One column, `max-w-2xl`, at every width. From 640 px it's today's layout with th
   (31, was two). Each choice is 44 px.
 - **How you'll meet (29, 29b):** today's cards, 44 px minimum, with today's hints. The phone field and its hint are
   unchanged.
-- **You're booked (27, 27b):** today's words and order, one card padding. The heading takes focus (`tabIndex=-1`), so a
-  screen reader starts there. "See, change, or cancel your conference" becomes a 44 px outline button, full width on
-  phones.
+- **You're booked (27, 27b):** today's words and order, today's green fill (`bg-success-soft`), one card padding. The
+  heading takes focus (`tabIndex=-1`), so a screen reader starts there. "See, change, or cancel your conference" becomes a
+  44 px outline button, full width on phones. **"Who sees your details" stays under the card whenever open times remain,
+  as today** (`page.tsx` 132–134). Since the note now renders inside BookingForm, the booked branch renders it too.
 - **Every time is booked (28):** today's words. "Every time is booked" becomes a real heading, the email link inside the
   sentence gets its 44 px tap area from `py-3` (SP1), and "Email the teacher" stays the card's one full-width button.
 - **One way to meet, one day (20):** no way-to-meet question and no day buttons, as today. Today's code already skips
   both (70, 252), so L46 holds.
 - **Weekly hours with one open day left (32):** the calendar stays, with that day circled and picked and the full days
-  grayed. That's L45, and it's what today's code does: it isn't an extra tap, since the day starts picked (90).
+  grayed. That's L45, and it's what today's code does: it isn't an extra tap, since the day starts picked (90). Both
+  month arrows are grayed and disabled, since May is the first and last month with open times (`day-calendar.tsx`
+  53, 59–61).
 - **Several days (31):** an evening with nothing open isn't offered today, because the days come from the open times
   (89). That's filed, not drawn.
 - **Meeting events (33):** the same layout with today's words ("Book a meeting", "Who's coming", "You, and anyone else
   coming", "+ Add someone else").
 
-## 4. Your meetings, redrawn (shots 40–51)
+## 4. Your meetings, redrawn (shots 40–52)
 
 - **Heading (SP1, owner):** "← Back to Spring conferences" is 44 px tall. Its own air is the gap to the title, so the
   title has no margin. 16 px under the header bar (`data-sp1`). Subtitle 4 px under the title.
+- **Count:** today's words. "Open" never shows a negative number (`Math.max(0, …)`, display only). **Today has this
+  bug:** after the hours are cut, `meeting-list.tsx` 291 reads "8 / 7 times booked · -1 open" (shot 14). The "8 / 7" is
+  today's count and isn't changed.
 - **Pinned part:** only the count and "Find a meeting" stay pinned (about 128 px on a phone, was 188). "Show open times
   and breaks" and "Print or copy ▾" sit right under it and scroll away. The same controls, the same default (on), and
   the same menu.
@@ -199,8 +218,8 @@ One column, `max-w-2xl`, at every width. From 640 px it's today's layout with th
 - **Outside your hours (44):** today's amber box at the top, words unchanged. Each name links to its card (the cards
   already have `meeting-<id>`). Those two cards also carry a tag in the same words, "Outside your hours now", from the
   page's own `outside` list. The order is still time order.
-- **Nothing booked yet (40):** today's open rows, with today's "No meetings booked yet." above them. Today that line shows
-  only when the list is empty.
+- **Nothing booked yet (40):** today's open rows, as today. "No meetings booked yet." shows only when the list is empty
+  (open times hidden), as today.
 - **On the day (42):** "Now" card with the brand ring, "Up next", Met and No-show in the foot. Past meetings below, with
   today's line. **The day after (43):** two unmarked at the top, six in Past meetings. **Weekly (45):** Today, Needs
   marking, and Upcoming by day, as today.
@@ -209,12 +228,18 @@ One column, `max-w-2xl`, at every width. From 640 px it's today's layout with th
     one first: "Reschedule and email the family" or the red "Cancel and email the family".
   - The way out becomes an outline button that names what you keep, "Never mind" or "Keep the meeting" (L13; was a ghost
     link).
+  - **"Now: Thu, Feb 11 · 3:00 PM – 3:15 PM CST"** stays under the title, on one line, in the sheet's fixed head, so it
+    doesn't scroll away (round 2). A rule ends the head.
   - With the keyboard up, the window sits on the keyboard, so the note box and both buttons show (48, 50; today: 17, 18).
+  - **A server error** ("That time overlaps another meeting. Pick another.", from the database) shows right above the
+    pinned buttons, so it's in view with the keyboard up (52, 52b). Build note: ActionForm puts its message at the
+    form's top today, so it needs a place for it (the mock hides its copy).
   - From 640 px it's today's centered window (46-1440).
   - Fields, the open-time select, TimeField, and words are unchanged. "Type in a time" (47) uses TimeField, as today.
-- **Footer line:** today's words.
-- **Not-teacher view (51):** today's words. The back link is 44 px and the title matches Your meetings. See section 6
-  before building it.
+- **Footer line (CK1):** "Only the Hosts on your account and this event's Co-hosts can see these families and their
+  notes. Everything is deleted 30 days after your conference." Meetings say "who booked" for "these families", as today.
+  This matches who can read bookings (`is_event_admin`, section 6). The deletion words are unchanged.
+- **Not-teacher view (51): to be removed, filed as an issue** (CK1). It's drawn as today and not redrawn.
 
 ## 5. Line counts and scroll at 390 px (L37)
 
@@ -222,7 +247,7 @@ One column, `max-w-2xl`, at every width. From 640 px it's today's layout with th
 |---|---|---|
 | Booking, empty (01 → 20) | 2085 px, Book about 1,500 px down | 1951 px, Book always in the bar |
 | Booking, filled (02 → 22) | 2049 | 1923 |
-| Booking, errors (03 → 23) | 2223 | 2056 |
+| Booking, errors (03 → 23) | 2223 | 2076 |
 | Booking, three ways to meet (07 → 29) | 2425 | 2247 |
 | Booking, weekly (08 → 30) | 2481 | 2335 |
 | Booking, three evenings (09 → 31) | 2189 | 1991 |
@@ -235,7 +260,7 @@ No explaining text was cut or moved behind an ⓘ. The privacy note (4 bullets, 
 phone-call hint (2 lines), and the cancel bullets (2) stay visible. They're read-once text under L37, but this brief and
 volunteer round 2 (finding 3) keep who-sees-what visible.
 
-## 6. A finding about the not-teacher view (not drawn differently)
+## 6. The not-teacher view (to be removed, filed as an issue: CK1)
 
 Today's database makes `is_conference_teacher` the same as `is_event_admin`
 (`supabase/migrations/20261228000000_reschedule_meetings.sql` 17–22, which replaces 20261209's teacher-only rule).
@@ -245,7 +270,8 @@ missing-update error (`src/lib/conference-access.ts` 12–16). Its words, "Only 
 see who booked", contradict today's rule. The page footer ("you and your co-hosts"), the families' privacy note ("the
 people helping run this"), and `security_test.sql` 5815 ("another host on the account runs its conferences too") all
 match today's rule. `docs/DATA-PRIVACY.md` 147–149 still says "Other hosts on the same account see how many times are
-booked, not who booked". Drawn as today (51) per the brief. Owner question 1.
+booked, not who booked". **CK1:** the footer wording is fixed in this piece (section 4). The view stays drawn as today
+(51), to be removed in a filed issue. The coordinator updates DATA-PRIVACY.md.
 
 ## 7. Filed as issues
 
@@ -255,8 +281,9 @@ Ideas that need new behavior, not drawn. For the owner to check against the code
   when only one evening is left. The form only knows the open times (`booking-form.tsx` 89)
 - Keep the booking form's answers and say so when Book can't reach the server (no connection), like audit 2.8
 - The keyboard's Next moves through the booking boxes and its Go books (L40; `enterMoves` behavior on this form)
-- Remove or reword the not-teacher view, and fix `DATA-PRIVACY.md` 147–149, to match the hosts-and-co-hosts rule
-  (section 6)
+- Remove the not-teacher view (CK1, section 6). DATA-PRIVACY.md is being updated separately
+- Your meetings' count reads "8 / 7 times booked · -1 open" after the hours are cut. The redraw clamps the open count;
+  the "booked of total" count itself needs a rule
 
 ## 8. Lessons applied
 
@@ -264,19 +291,19 @@ Ideas that need new behavior, not drawn. For the owner to check against the code
 |---|---|
 | L2 Every state | Empty, picked, filled, errors, keyboard, booking, taken, booked, email failed, full, three ways, weekly, one open day, three evenings, meeting kind; nothing booked, upcoming, on the day, the day after, outside hours, weekly, both dialogs with the keyboard, not-teacher |
 | L6 Dark mode | 20, 22, 23, 27, 28, 30, 41, 42, 43, 46, 49 dark: muted Cancel stays quieter than Reschedule; the drawn keyboard sits over a raised window |
-| L7 Nothing faded that works | Book is filled while it works; "Booking…" is the only disabled state, as today |
+| L7 Nothing faded that works | Book keeps today's solid, muted "not ready" fill with readable words (pattern rule 27, CK2); "Booking…" is the only disabled state, as today |
 | L8, L16 Promises and who sees | Every privacy sentence is today's, visible; none behind an ⓘ |
 | L12 Phone basics | 44 px back links, outline buttons, links, open rows, and breaks; no sideways scroll at 390 |
-| L13 One filled button | Book in the bar; each dialog has one filled button and an outlined way out that names what you keep |
+| L13 One filled button | Book in the bar (muted until ready, CK2); each dialog has one filled button and an outlined way out that names what you keep |
 | L15 Same kind of page | The bar matches the volunteer sheet's; the dialogs match the drawer pattern |
 | L21 Pinned bars | Page bottom = bar height + 16 (measured); 128 px pinned header on Your meetings |
-| L22 Red only after a go | The bar's "Still needed" turns red only after Book is tapped |
-| L29 One error per problem | "Still needed" in the bar replaces "Fill in the marked boxes."; the server message shows once |
+| L22 Red only after a go | "Fill in the marked boxes." shows in the bar only after Book is tapped |
+| L29 One error per problem | Today's "Fill in the marked boxes." moves into the bar (not repeated under the form); the server message shows once |
 | L33 | Shots wait with transitions off; Book isn't captured mid-fade |
 | L35 Focus | "You're booked" takes focus; a refused send still focuses the first empty box |
 | L37 | Line counts in section 5; who-sees-what kept visible on purpose (above) |
 | L40 Keyboard | 300 px cover on a 390 × 844 page: 24, 48, 50 (today: 04, 17, 18) |
-| L41 Result where you look | The server's message in the bar you tapped; outside-hours names jump to their cards |
+| L41 Result where you look | The server's message in the bar you tapped (26, 34) and above the sheet's buttons (52); outside-hours names jump to their cards |
 | L44 Built matches approved | For the build: compare each `NN` shot with the built page; differences go to the owner |
 | L45 Don't skip a full choice | Weekly calendar keeps full days grayed (32); the several-evening case is filed |
 | L46 One choice isn't a step | One way to meet and one day show no question, as today's code (20) |
@@ -288,12 +315,26 @@ sending, in today's words. L17–L20, L23–L24, L28, L30–L32, L34, L36, L39, 
 (820) isn't drawn: the layout changes only at 640, so 820 matches 1440's column (mobile standards 8). `npm run lint`
 covers the build, not these throwaway pages.
 
-## 9. Questions for the owner
+## 9. Owner decisions and open questions
 
-1. **The not-teacher view can't show in today's database, and its words say the opposite of today's rule** (section 6).
-   **Recommendation:** approve these pages without it, and file the issue to remove it and correct DATA-PRIVACY's stale
-   line. That's a behavior and privacy-doc change, so it shouldn't ride on an interface-only update.
-2. **Book keeps its fill before the form is ready** (L13 and the volunteer sheet), with "Still needed" above it. That
-   departs from 2026-11-08's "one 'not ready' button style" and pattern rule 27. Tapping does exactly what it does today.
-   **Recommendation:** take the filled button. It's the page's one main action, outdoors a muted button reads as broken,
-   and families already have the bar's line saying what's missing. Log it in the decision file as a departure.
+Both earlier questions are answered (`docs/design-decisions/2026-12-10-conference-booking.md`):
+- **CK1, who sees:** the Your meetings footer names the Hosts on the account and this event's Co-hosts. The not-teacher
+  view is to be removed (filed). DATA-PRIVACY.md is updated separately.
+- **CK2, Book button:** keep today's muted "not ready yet" look until the form is ready.
+
+No questions open.
+
+## 10. Round 2 fixes (light check: consultant and engineer)
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | "Who sees your details" gone after booking | Under the booked card while open times remain, as today (27) |
+| 2 | Just taken lost the note; times not flagged | Note refilled from `state.values`; times outlined and scrolled into view from `state.taken` (26) |
+| 3 | The red "Still needed" left out the child's name | Today's "Fill in the marked boxes." in the bar; "Still needed" keeps today's list (23, 23b) |
+| 4 | "-1 open" | Clamped at 0 for display; today's bug noted (44) |
+| 5 | Booked card lost its green | `bg-success-soft`, as today (27) |
+| 6 | Next-month arrow looked usable on the last month | Disabled and gray, as today (32) |
+| 7 | New "No meetings booked yet." over open times | Dropped; today's rule (40) |
+| 8 | "Now: …" scrolled away with the keyboard | In the sheet's head on one line (48, 52b) |
+| 9 | Missing states | Security check and its message (34); server error in the Reschedule sheet with and without the keyboard (52, 52b) |
+| 10 | Bar must stay in the form | Stated in section 3; it's a child of the `<form>` in the mock |
