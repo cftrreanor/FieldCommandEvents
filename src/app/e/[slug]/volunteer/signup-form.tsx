@@ -282,10 +282,24 @@ export function SignupForm({
   const childOnly = signing === "children";
   // A volunteer event's open sheet is a step-through (owner VS4, VS5): one column at every width, a step at a time.
   const stepped = vol && !opensOn;
+  // A part with only one job (or one list of items) has nothing to choose between: the booker's list opens that job's
+  // page instead of a one-row list (owner VS13). People added keep their list (it holds "Same shifts as you").
+  const onlyJob = (part: Part) => {
+    const xs = stations.filter((st) => (part === "items" ? st.items.length > 0 : st.shifts.length > 0));
+    return xs.length === 1 ? xs[0] : null;
+  };
+  const single = (s: Step): Step => {
+    const one = stepped && s.kind === "list" && s.i === BOOKER ? onlyJob(s.part) : null;
+    return one ? { kind: "job", i: BOOKER, id: one.id } : s;
+  };
   // Where picking starts for the booker: "How would you like to help?" when the event has both parts, else its one list.
   // Only children: the parent picks nothing, so straight to their details.
   const startFor = (mode: Signing | null): Step =>
-    mode === "children" ? { kind: "you" } : hasShifts && hasItems ? { kind: "help" } : { kind: "list", i: BOOKER, part: hasShifts ? "shifts" : "items" };
+    mode === "children"
+      ? { kind: "you" }
+      : hasShifts && hasItems
+        ? { kind: "help" }
+        : single({ kind: "list", i: BOOKER, part: hasShifts ? "shifts" : "items" });
   const [initialStep] = useState<Step>(() => (asks ? { kind: "who" } : stepped ? startFor(null) : { kind: "pick", i: BOOKER }));
   const [step, setStepNow] = useState<Step>(initialStep);
   const [problem, setProblem] = useState<string | null>(null);
@@ -319,7 +333,7 @@ export function SignupForm({
   // in step with the address bar (node_modules/next/dist/docs, "Native History API"). Only ?step= changes, on the same
   // page, so nothing remounts the form, and a server refresh renders this same page (E10).
   const resolve = (next: Step, mode: Signing | null): Step =>
-    !stepped || next.kind !== "pick" ? next : next.i === BOOKER ? startFor(mode) : { kind: "list", i: next.i, part: "shifts" };
+    !stepped || next.kind !== "pick" ? single(next) : next.i === BOOKER ? startFor(mode) : { kind: "list", i: next.i, part: "shifts" };
   // This page's history entries (see StepHistory). Each entry also carries the key of the person it's about, so an entry
   // for someone since removed can't open someone else.
   const [book] = useState(() => new StepHistory(initialStep));
@@ -1153,6 +1167,7 @@ export function SignupForm({
       const st = stations.find((x) => x.id === step.id) ?? stations[0];
       const isItems = st.items.length > 0;
       const tags = isItems ? (st.adults_only ? ["Adults only (18+)"] : []) : ageTags(st);
+      const onlyHere = i === BOOKER && onlyJob(isItems ? "items" : "shifts")?.id === st.id;
       // Today's firstFull: the first full shift on the sheet (not picked) points down to "More ways to help".
       const firstFull =
         i === BOOKER && moreBelow ? stations.flatMap((x) => x.shifts).find((sh) => spotsFor(sh.id, BOOKER) <= 0 && !mine.includes(sh.id))?.id : undefined;
@@ -1165,9 +1180,19 @@ export function SignupForm({
               (document.activeElement as HTMLElement | null)?.blur();
             }}
           >
-            <BackLink onClick={() => goBack({ kind: "list", i, part: isItems ? "items" : "shifts" })}>
-              {i !== BOOKER ? `${firstName(i)}'s jobs` : isItems ? "Things to bring" : "All jobs"}
-            </BackLink>
+            {/* The only job of its part (VS13): no list to go back to, so "How would you like to help?", or, with nothing
+                before it, the list's "Signing up:" line. */}
+            {onlyHere ? (
+              both ? (
+                <BackLink onClick={() => goBack({ kind: "help" })}>How would you like to help?</BackLink>
+              ) : (
+                <div className="mb-3">{signingLine}</div>
+              )
+            ) : (
+              <BackLink onClick={() => goBack({ kind: "list", i, part: isItems ? "items" : "shifts" })}>
+                {i !== BOOKER ? `${firstName(i)}'s jobs` : isItems ? "Things to bring" : "All jobs"}
+              </BackLink>
+            )}
             <Card className="p-4 sm:p-6">
               <h2 data-step-heading tabIndex={-1} className="text-2xl font-semibold leading-tight outline-none">
                 {st.name}
@@ -1263,9 +1288,12 @@ export function SignupForm({
             status={problem ?? picksOf(i)}
             tone={tone}
             more={
-              <button type="button" onClick={() => pickMore(i, isItems ? "items" : "shifts")} className={`${OUTLINE} px-2`}>
-                Save and pick more
-              </button>
+              // With one part and one job, there's nothing more to go to: every pick is on this page.
+              onlyHere && !both ? undefined : (
+                <button type="button" onClick={() => pickMore(i, isItems ? "items" : "shifts")} className={`${OUTLINE} px-2`}>
+                  Save and pick more
+                </button>
+              )
             }
             main={
               <button

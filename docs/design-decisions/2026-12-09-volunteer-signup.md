@@ -32,3 +32,9 @@ commit) and comes back after this one.
 | VB4 | The "already signed up" card on the public page has a "Sign up for more" link (only while sign-up is open) | Mock 14 |
 | VB5 | Built-check fixes beyond the pictures: "Remove {name}" on an added person's job list; "Change shifts" and "Change details" on the parent's review row; "Keep Sam's shift" | Restore what today's page could do |
 | SP1 | Spacing standard (docs/design-specs/2026-12-09-spacing-standard.md) | "Yep, just this part for now, and we'll apply it to the volunteer section and my team first." Apply it to the volunteer sign-up pages in this PR. "Remove Sam" stays where it is. The rest of the platform is its own piece, starting with the volunteer organizer pages and My team |
+
+**After launch (owner, 2026-12-09, from phone screenshots of a live event):**
+
+| # | Question | Owner's answer |
+|---|---|---|
+| VS13 | "Why is there a middle page between clicking on Bring Something and seeing the items to bring page?" With only one list of items (or only one job), the list step showed a single row | "Yes": when a part has only one job or one item list, the booker goes straight to its page. Its back link is "‹ How would you like to help?" on an event with both parts; on an event with only that one job there's no back link, the "Signing up:" line shows at the top, and there's no "Save and pick more" (every pick is on that page). Two or more lists or jobs keep the list. People added by the booker keep their list (it holds "Same shifts as you") |

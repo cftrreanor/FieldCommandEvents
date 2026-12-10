@@ -600,6 +600,17 @@ technology lose their place.
 - **Check:** for every route that depends on what's left, does any state skip a screen the person saw before? Show
   it, with the full choice labeled.
 
+## L46. A step with only one choice isn't a step
+If a list step would show a single row, open that row's page instead. A one-row list is an extra tap that asks
+nothing. This is the opposite case from L45: there, a choice is full but the others are real; here there's nothing to
+choose between.
+- **Why:** owner, 2026-12-09, from a live event with one item list: "Why is there a middle page between clicking on
+  Bring Something and seeing the items to bring page?"
+- **Seen in:** volunteer sign-up step-through (VS13). The mock-ups always drew several jobs and one bake-sale list, and
+  no state showed the single-list case.
+- **Check:** for every list or choice step, draw it with exactly one row. If that row is the only way on, skip the
+  step, and make sure the page you land on still has the way back and the context the skipped step gave ("Signing up:").
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails
