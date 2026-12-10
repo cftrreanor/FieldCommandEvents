@@ -60,8 +60,9 @@ function loadTurnstile() {
  * Put inside a public form, above its submit button. Cloudflare's check (about 1.5 MB) loads only once
  * someone starts using the form (a tap, a click, or a key in it), not when the page opens: pages stay fast,
  * and the check still has the seconds it takes to fill the form in to finish. If they send before it's
- * ready, the server says to wait a moment and try again (BOT_CHECK_FAILED). `eager`: load straight away, for a
- * one-button step (the confirm step) where the first tap is the send.
+ * ready, the volunteer sign-up waits for the pass (waitForBotCheck) before sending; other forms get the server's
+ * "wait a moment" (BOT_CHECK_FAILED). `eager`: load straight away, for a step whose first tap is often the send
+ * (the confirm step, the sign-up's review).
  */
 export function BotCheck({ eager = false, manualReset = false }: { eager?: boolean; manualReset?: boolean } = {}) {
   const ref = useRef<HTMLDivElement>(null);
