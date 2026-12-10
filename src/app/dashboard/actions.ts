@@ -20,7 +20,7 @@ import { asksChildName } from "@/lib/conference-settings";
 import { FILES_BUCKET } from "@/lib/event-files";
 import { formatDate, eachDate, isValidTimezone, utcToZonedDate, utcToZonedTime, zonedToUtc } from "@/lib/time";
 import { planShifts, toMinutes } from "@/lib/shift-plan";
-import { loadCalendarEntries, sendShiftUpdates } from "@/lib/volunteer-emails";
+import { loadCalendarEntries, sendItemInviteUpdates, sendShiftUpdates } from "@/lib/volunteer-emails";
 import { tellAccountHostDatesMoved } from "@/lib/dates-moved";
 import { words } from "@/lib/kind-words";
 
@@ -302,6 +302,9 @@ export async function updateEvent(eventId: string, _prev: ActionState, formData:
   if (changed) {
     const { data: shiftRows } = await supabase.from("shifts").select("id").eq("event_id", eventId);
     await notifyVolunteersOfChanges((shiftRows ?? []).map((r) => r.id));
+    // Everyone bringing something: their all-day invite moves with the day, place, or name too (II1).
+    const origin = await getOrigin();
+    after(() => sendItemInviteUpdates(eventId, origin));
   }
 
   revalidatePath(`/dashboard/events/${eventId}`, "layout");

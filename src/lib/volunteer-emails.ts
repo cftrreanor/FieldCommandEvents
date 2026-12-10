@@ -2,6 +2,7 @@ import "server-only";
 import { brand } from "@/lib/brand";
 import { emailLayout, pause, sendEmail, withLinks, type CalendarInvite } from "@/lib/email";
 import { buildIcs, googleCalendarUrl, type IcsEvent } from "@/lib/ics";
+import { toItemIcsEvent, type ItemInvite, type ItemInviteLine } from "@/lib/item-invite";
 import { firstNames } from "@/lib/group-signup";
 import { words } from "@/lib/kind-words";
 import { formatPhone } from "@/lib/phone";
@@ -115,16 +116,12 @@ function shiftRow(e: CalendarEntry, tz: string, origin: string, multiDay: boolea
   };
 }
 
-/** Something they signed up to bring (no time, so no calendar invite). */
-export type ItemLine = {
-  name: string;
-  station: string;
-  note: string | null;
-  /** The organizer's note on the thing (links tappable in the HTML mail). */
-  hostNote?: string | null;
-  /** Where to drop it off (the list's place, More options 12e). */
-  dropOff?: string | null;
-};
+/**
+ * Something they signed up to bring: its list, the organizer's note (links tappable in the HTML mail), and where to drop
+ * it off (the list's place, More options 12e). Everything they're bringing shares one all-day calendar invite on the
+ * event's first day (owner II1, src/lib/item-invite.ts).
+ */
+export type ItemLine = ItemInviteLine;
 
 const itemRow = (it: ItemLine) => ({
   title: `Bringing: ${it.name}`,
@@ -132,6 +129,105 @@ const itemRow = (it: ItemLine) => ({
   // The organizer's note can hold a link (owner row 12); the volunteer's own note never becomes one.
   hostNote: it.hostNote ?? null,
 });
+
+/** Their items, with the calendar copies ("Add to another calendar") once, under the last one, as a shift row has them. */
+function itemRows(items: ItemLine[], inv: LoadedItemInvite | null, origin: string) {
+  return items.map((it, i) => ({
+    ...itemRow(it),
+    ...(inv && inv.items.length && i === items.length - 1
+      ? {
+          linksLabel: "Add to another calendar (it won't change if what you're bringing does):",
+          links: [
+            { label: "Google", url: googleCalendarUrl(toItemIcsEvent(inv)) },
+            ...(inv.manageToken ? [{ label: "Apple or Outlook", url: icsDownloadUrl(origin, inv.manageToken) }] : []),
+          ],
+        }
+      : {}),
+  }));
+}
+
+/** Everything someone is bringing to an event, for their invite, and one of their item tokens for the .ics download. */
+export type LoadedItemInvite = ItemInvite & { manageToken: string | null; eventType: string | null };
+
+/**
+ * Everything this person is bringing, for their one all-day invite (owner II1). Null when the person or their event is
+ * gone. `items` is empty once they've canceled everything (the invite is then canceled). With everyone, a record with
+ * no email of its own comes back too (for the .ics download).
+ */
+export async function loadItemInvite(volunteerId: string, origin: string, everyone = false): Promise<LoadedItemInvite | null> {
+  const admin = createAdminClient();
+  const [{ data: v, error: vError }, { data: rows, error }] = await Promise.all([
+    // Every column: contact_email arrives with the 20270212000000 update.
+    admin.from("volunteers").select("*, events(id, name, timezone, starts_on, venue_name, venue_address, event_type)").eq("id", volunteerId).maybeSingle(),
+    admin
+      .from("item_signups")
+      .select("note, manage_token, created_at, station_items(name, host_note, stations(name, location))")
+      .eq("volunteer_id", volunteerId)
+      .order("created_at"),
+  ]);
+  if (vError || error) {
+    console.error("Loading an item invite failed", vError ?? error);
+    return null;
+  }
+  const person = v as {
+    id: string;
+    full_name: string;
+    email: string | null;
+    contact_email?: string | null;
+    access_token: string;
+    events: { id: string; name: string; timezone: string; starts_on: string; venue_name: string | null; venue_address: string | null; event_type: string | null } | null;
+  } | null;
+  const ev = person?.events;
+  if (!person || !ev) return null;
+  // A teen's own record with a parent's email is reached at that address.
+  const email = person.email ?? person.contact_email ?? "";
+  if (!email && !everyone) return null;
+  const brought = (rows ?? []) as unknown as {
+    note: string | null;
+    manage_token: string;
+    station_items: { name: string; host_note?: string | null; stations: { name: string; location?: string | null } | null } | null;
+  }[];
+  return {
+    volunteerId: person.id,
+    eventId: ev.id,
+    eventName: ev.name,
+    timezone: ev.timezone,
+    day: ev.starts_on,
+    venueName: ev.venue_name,
+    venueAddress: ev.venue_address,
+    volunteerName: person.full_name,
+    volunteerEmail: email,
+    manageUrl: manageUrl(origin, person),
+    eventType: ev.event_type,
+    manageToken: brought[0]?.manage_token ?? null,
+    items: brought.map((b) => ({
+      name: b.station_items?.name ?? "An item",
+      station: b.station_items?.stations?.name ?? "",
+      note: b.note,
+      hostNote: b.station_items?.host_note ?? null,
+      // As the confirmation email: a volunteer event's lists carry their drop-off place (12e).
+      dropOff: ev.event_type === "volunteer" ? b.station_items?.stations?.location?.trim() || null : null,
+    })),
+  };
+}
+
+/**
+ * The invite for everything they're bringing: REQUEST while anything is left (a later one replaces it), CANCEL when
+ * nothing is (`gone`: what was canceled, for the canceled event's title). The SEQUENCE is the time it's sent.
+ */
+export function itemInvite(inv: LoadedItemInvite, gone: string[] = []): CalendarInvite {
+  if (inv.items.length) return { method: "REQUEST", content: buildIcs("REQUEST", toItemIcsEvent(inv)) };
+  const shown = { ...inv, items: gone.map((name) => ({ name, station: "", note: null })) };
+  return { method: "CANCEL", content: buildIcs("CANCEL", toItemIcsEvent(shown)) };
+}
+
+/** "Saturday, January 10" */
+const longDay = (day: string) => formatDate(day, { weekday: "long", month: "long", year: undefined });
+
+const ITEMS_CALENDAR_TIP = "The calendar invite in this email is for the event day and keeps your calendar up to date if anything changes.";
+const UPDATED_TIP = "If you added our calendar invite, it updates automatically. If you added a copy to another calendar, please update it yourself.";
+const REMOVED_TIP =
+  "If you added our calendar invite, it will be removed from your calendar (in Gmail, you may need to open this email first). If you added a copy to another calendar, please delete it.";
 
 /**
  * Someone the booker signed up, with their shifts ("Concessions: 6:00 PM – 8:00 PM CDT"). `emailed`: they gave an email
@@ -166,7 +262,16 @@ const groupRows = (group: GroupLine[], tz: string, origin: string, multiDay: boo
   );
 
 /** Who signed up, for a confirmation with only items (no shifts to read it from). */
-export type SignupPerson = { name: string; email: string; accessToken: string; eventId: string; eventName: string; venueName: string | null };
+export type SignupPerson = {
+  name: string;
+  email: string;
+  accessToken: string;
+  eventId: string;
+  eventName: string;
+  venueName: string | null;
+  /** Their record, for the calendar invite covering everything they're bringing (owner II1). */
+  volunteerId?: string;
+};
 
 /**
  * The confirmation when someone signed up only to bring things, or only signed up other people this time (a parent
@@ -174,6 +279,25 @@ export type SignupPerson = { name: string; email: string; accessToken: string; e
  * calendar links.
  */
 async function sendItemsConfirmation(items: ItemLine[], person: SignupPerson, origin: string, group: GroupLine[] = [], tz: string, multiDay: boolean) {
+  const inv = items.length && person.volunteerId ? await loadItemInvite(person.volunteerId, origin) : null;
+  const email = composeItemsConfirmation(items, person, origin, group, tz, multiDay, inv);
+  return sendEmail({ to: person.email, eventId: person.eventId, ...email });
+}
+
+/**
+ * The words of the items-only confirmation, with its all-day invite (`inv`: everything they're bringing, so a second
+ * sign-up's invite still lists the first one's items). Exported for the sample render.
+ */
+export function composeItemsConfirmation(
+  items: ItemLine[],
+  person: SignupPerson,
+  origin: string,
+  group: GroupLine[],
+  tz: string,
+  multiDay: boolean,
+  inv: LoadedItemInvite | null,
+) {
+  const withInvite = Boolean(inv?.items.length) && items.length > 0;
   const first = person.name.split(" ")[0];
   const onlyOthers = items.length === 0;
   const who = firstNames(group.map((g) => g.name));
@@ -193,8 +317,9 @@ async function sendItemsConfirmation(items: ItemLine[], person: SignupPerson, or
           `Thanks, ${first}. Here's what you're bringing${person.venueName ? ` to ${person.venueName}` : ""}.`,
           ...groupParagraph(group),
           "We'll send a reminder the day before.",
+          ...(withInvite ? [ITEMS_CALENDAR_TIP] : []),
         ],
-    rows: [...items.map(itemRow), ...groupRows(group, tz, origin, multiDay)],
+    rows: [...itemRows(items, withInvite ? inv : null, origin), ...groupRows(group, tz, origin, multiDay)],
     // With only people who have their own email, this link holds nothing of theirs: no button.
     ...(onlyOthers && group.every((g) => g.emailed)
       ? {}
@@ -204,13 +329,12 @@ async function sendItemsConfirmation(items: ItemLine[], person: SignupPerson, or
       : // Someone who only picked items (spec 2026-12-07, screen 12): they didn't sign up to volunteer for a shift.
         `You're receiving this because you signed up to bring an item through ${brand.name}. Keep this link private. Anyone who has it can change your sign-ups.`,
   });
-  return sendEmail({
-    to: person.email,
-    eventId: person.eventId,
+  return {
     subject: onlyOthers ? `You signed up ${who}: ${person.eventName}` : `You're signed up: ${person.eventName}`,
     html,
     text,
-  });
+    ...(withInvite && inv ? { invite: itemInvite(inv) } : {}),
+  };
 }
 
 /** The day before: what someone signed up to bring. */
@@ -250,6 +374,10 @@ export async function sendSignupConfirmation(
   if (entries.length === 0) return (items.length || group.length) && person ? sendItemsConfirmation(items, person, origin, group, tz, multiDay) : false;
   const first = entries[0];
   const single = entries.length === 1;
+  // What they're bringing has its own all-day invite. An email carries one invite, so it comes in its own short email
+  // after the confirmation, as each shift does when there are several.
+  const inv = items.length && person?.volunteerId ? await loadItemInvite(person.volunteerId, origin) : null;
+  const itemsInvite = Boolean(inv?.items.length);
   const custom = customWords("volunteer_signup", await loadSystemEmail("volunteer_signup"), volunteerVars(first));
   const { html, text } = emailLayout({
     heading: custom?.heading || `You're signed up for ${first.event_name}`,
@@ -262,11 +390,15 @@ export async function sendSignupConfirmation(
       ]),
       ...(others.length ? [`Also signed up for ${single ? "this shift" : "these shifts"}: ${others.join(", ")}.`] : []),
       ...groupParagraph(group),
-      single
-        ? CALENDAR_TIP
-        : "Each shift gets its own email with a calendar invite, which keeps your calendar up to date if anything changes.",
+      itemsInvite
+        ? single
+          ? "The calendar invite in this email is for your shift. What you're bringing gets its own email with a calendar invite for the event day. Both keep your calendar up to date if anything changes."
+          : "Each shift, and what you're bringing, gets its own email with a calendar invite, which keeps your calendar up to date if anything changes."
+        : single
+          ? CALENDAR_TIP
+          : "Each shift gets its own email with a calendar invite, which keeps your calendar up to date if anything changes.",
     ],
-    rows: [...entries.map((e) => shiftRow(e, tz, origin, multiDay)), ...items.map(itemRow), ...groupRows(group, tz, origin, multiDay)],
+    rows: [...entries.map((e) => shiftRow(e, tz, origin, multiDay)), ...itemRows(items, itemsInvite ? inv : null, origin), ...groupRows(group, tz, origin, multiDay)],
     button: { label: custom?.button || (items.length ? "View or cancel my sign-up" : "View or cancel my shifts"), url: manageUrl(origin, first) },
     footer: `You're receiving this because you signed up to volunteer through ${brand.name}. This link is just for you; anyone you forward it to can view and cancel your ${items.length ? "sign-up" : "shifts"}.`,
   });
@@ -297,7 +429,118 @@ export async function sendSignupConfirmation(
       });
     }
   }
+  if (inv && itemsInvite) {
+    await pause();
+    await sendItemsInviteEmail(inv);
+  }
   return sent;
+}
+
+/** The short email that carries the all-day invite for what they're bringing, after a confirmation with shifts. */
+async function sendItemsInviteEmail(inv: LoadedItemInvite) {
+  const day = formatDate(inv.day, { year: undefined });
+  const msg = emailLayout({
+    heading: "Calendar invite: what you're bringing",
+    paragraphs: [`${inv.eventName} · ${day}`, ITEMS_CALENDAR_TIP],
+    rows: inv.items.map(itemRow),
+    button: { label: "View or cancel my sign-ups", url: inv.manageUrl },
+  });
+  return sendEmail({
+    to: inv.volunteerEmail,
+    eventId: inv.eventId,
+    subject: `Calendar invite: what you're bringing, ${day}`,
+    html: msg.html,
+    text: msg.text,
+    invite: itemInvite(inv),
+  });
+}
+
+/**
+ * They canceled something they were bringing (My volunteering): the calendar invite now lists what's left, or is
+ * removed when nothing is. `gone`: the item's name. `signupUrl`: the sign-up page while it's open.
+ */
+export async function sendItemCanceled(volunteerId: string, gone: string, origin: string, signupUrl: string | null = null) {
+  const inv = await loadItemInvite(volunteerId, origin);
+  if (!inv) return false;
+  const left = inv.items.length > 0;
+  const { html, text } = emailLayout({
+    heading: `You're no longer bringing ${gone}`,
+    paragraphs: [
+      `Hi ${inv.volunteerName.split(" ")[0]}, thanks for letting the organizers of ${inv.eventName} know.`,
+      ...(left ? ["You're still bringing what's listed below. Your calendar invite now shows just these."] : []),
+      left ? UPDATED_TIP : REMOVED_TIP,
+    ],
+    rows: inv.items.map(itemRow),
+    button: !left && signupUrl ? { label: "See what's still needed", url: signupUrl } : { label: "View my sign-ups", url: inv.manageUrl },
+  });
+  return sendEmail({
+    to: inv.volunteerEmail,
+    eventId: inv.eventId,
+    subject: `Canceled: ${gone} for ${inv.eventName}`,
+    html,
+    text,
+    invite: itemInvite(inv, [gone]),
+  });
+}
+
+/**
+ * The event's day, place, or name changed (Event settings): everyone bringing something gets their invite again, like
+ * shifts' updated invites (sendShiftUpdates).
+ */
+export async function sendItemInviteUpdates(eventId: string, origin: string) {
+  const { data, error } = await createAdminClient().from("item_signups").select("volunteer_id").eq("event_id", eventId);
+  if (error) {
+    console.error("Reading who's bringing items failed", error);
+    return;
+  }
+  for (const volunteerId of new Set((data ?? []).map((r) => r.volunteer_id as string))) {
+    const inv = await loadItemInvite(volunteerId, origin);
+    if (!inv?.items.length) continue;
+    const where = [inv.venueName, inv.venueAddress].filter(Boolean)[0];
+    const { html, text } = emailLayout({
+      heading: "Your event changed",
+      paragraphs: [
+        `Hi ${inv.volunteerName.split(" ")[0]}, the organizers of ${inv.eventName} updated the event. It's on ${longDay(inv.day)}${where ? `, at ${where}` : ""}.`,
+        UPDATED_TIP,
+      ],
+      rows: inv.items.map(itemRow),
+      button: { label: "View or cancel my sign-ups", url: inv.manageUrl },
+    });
+    await sendEmail({
+      to: inv.volunteerEmail,
+      eventId: inv.eventId,
+      subject: `Updated: what you're bringing to ${inv.eventName}`,
+      html,
+      text,
+      invite: itemInvite(inv),
+    });
+    await pause();
+  }
+}
+
+/**
+ * For an organizer's change email (src/lib/signup-change-emails.ts) to someone who signs up with this email: their
+ * items invite, canceled when their items were (items_hidden), or updated when a list they bring to changed
+ * (details_changed, `listName`). Null when there's no invite to send.
+ */
+export async function itemInviteForChange(
+  eventId: string,
+  email: string,
+  origin: string,
+  change: { kind: "items_hidden"; gone: string[] } | { kind: "details_changed"; listName: string | null },
+): Promise<CalendarInvite | null> {
+  const admin = createAdminClient();
+  // Their own record first, then a teen's record reached at this address.
+  const find = (column: "email" | "contact_email") => admin.from("volunteers").select("id").eq("event_id", eventId).eq(column, email).limit(5);
+  const [own, reached] = await Promise.all([find("email"), find("contact_email")]);
+  const ids = [...(own.data ?? []), ...(reached.data ?? [])].map((r) => r.id as string);
+  for (const id of ids) {
+    const inv = await loadItemInvite(id, origin);
+    if (!inv) continue;
+    if (change.kind === "items_hidden" && !inv.items.length) return itemInvite(inv, change.gone);
+    if (change.kind === "details_changed" && change.listName && inv.items.some((it) => it.station === change.listName)) return itemInvite(inv);
+  }
+  return null;
 }
 
 /**

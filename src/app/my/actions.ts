@@ -12,7 +12,7 @@ import { emailLayout, sendEmail } from "@/lib/email";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { customWords, loadSystemEmail } from "@/lib/system-email-overrides";
 import { formatDate, formatDateRange, formatTimeRange, utcToZonedDate } from "@/lib/time";
-import { loadCalendarEntries, sendBookerHeadsUp, sendCancellation, sendShiftSwitched } from "@/lib/volunteer-emails";
+import { loadCalendarEntries, sendBookerHeadsUp, sendCancellation, sendItemCanceled, sendShiftSwitched } from "@/lib/volunteer-emails";
 import { forgetPass, hasPass, readPass } from "@/lib/volunteer-pass";
 
 /**
@@ -139,6 +139,12 @@ async function shiftLabel(shiftId: string) {
 
 /** Cancel something I signed up to bring: with this device's pass, or signed in. */
 export async function cancelMyItem(signupId: string): Promise<ActionState> {
+  // Who it was and what, read first: once canceled the row is gone, and their calendar invite changes with it (II1).
+  const { data: before } = await createAdminClient()
+    .from("item_signups")
+    .select("volunteer_id, station_items(name), events(slug, status, timezone, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at)")
+    .eq("id", signupId)
+    .maybeSingle();
   const pass = await readPass();
   let canceled = false;
   if (hasPass(pass)) {
@@ -156,6 +162,14 @@ export async function cancelMyItem(signupId: string): Promise<ActionState> {
     canceled = data === true;
   }
   if (!canceled) return { error: "This device doesn't have access to that sign-up anymore. Use the link in your email." };
+  if (before?.volunteer_id) {
+    const origin = await getOrigin();
+    const name = (before.station_items as unknown as { name: string } | null)?.name ?? "your item";
+    const ev = before.events as unknown as (SignupWindow & { slug: string }) | null;
+    // Only while sign-up is open now (not waiting for its opening day).
+    const signupUrl = ev && signupIsOpen(ev) ? `${origin}/e/${ev.slug}/volunteer` : null;
+    after(() => sendItemCanceled(before.volunteer_id as string, name, origin, signupUrl));
+  }
   revalidatePath("/my");
   return { ok: true };
 }

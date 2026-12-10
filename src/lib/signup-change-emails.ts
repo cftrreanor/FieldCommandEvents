@@ -3,7 +3,9 @@ import { brand } from "@/lib/brand";
 import { listAnd } from "@/lib/duplicate-words";
 import { emailLayout, pause, sendEmail } from "@/lib/email";
 import { replyName } from "@/lib/schedule-emails";
+import { SITE_URL } from "@/lib/site-url";
 import { createAdminClient } from "@/lib/supabase/server";
+import { itemInviteForChange } from "@/lib/volunteer-emails";
 
 // The emails when an organizer unchecks a part of a live volunteer event (spec 2026-12-07, owner row 26): each
 // person whose sign-ups were canceled, and each Coordinator of a hidden job (R3-B11). The list is stored by the
@@ -107,7 +109,7 @@ export function composeSignupChange(
         ...hi,
         // "Closed" means sign-ups stay, so a cancel says "stopped taking" (finding 3, L5).
         items
-          ? "The organizer stopped taking items, so you don't need to bring what you picked. The event is still on."
+          ? "The organizer stopped taking items, so you don't need to bring what you picked. The event is still on. If you added our calendar invite for what you're bringing, it will be removed from your calendar."
           : some
             ? "The organizer stopped taking volunteers for shifts, so you don't need to come for the shifts below. Your other shifts stay as they are. The event is still on."
             : "The organizer stopped taking volunteers for shifts, so you don't need to come for your shifts. The event is still on.",
@@ -128,7 +130,7 @@ export function composeSignupChange(
  * little before the page's time limit (Event settings and the daily job allow 300 seconds); anything left goes back to
  * waiting for the next sweep.
  */
-export async function sendSignupChangeEmails(batch: string | null, deadlineMs = 270_000) {
+export async function sendSignupChangeEmails(batch: string | null, deadlineMs = 270_000, origin: string = SITE_URL) {
   const started = Date.now();
   const admin = createAdminClient();
   const names = new Map<string, string>();
@@ -166,7 +168,20 @@ export async function sendSignupChangeEmails(batch: string | null, deadlineMs = 
       try {
         if (!replies.has(row.event_id)) replies.set(row.event_id, await replyName(row.event_id));
         const email = composeSignupChange(row, names.get(row.event_id) ?? "Your event", replies.get(row.event_id) ?? null);
-        ok = await sendEmail({ to: row.to_email, subject: email.subject, html: email.html, text: email.text, eventId: row.event_id });
+        // Their all-day invite for what they're bringing (II1): canceled with their items, or updated when a list they
+        // bring to changed. Best effort: the email goes either way.
+        const invite =
+          row.kind === "items_hidden" || row.kind === "details_changed"
+            ? await itemInviteForChange(
+                row.event_id,
+                row.to_email,
+                origin,
+                row.kind === "items_hidden"
+                  ? { kind: "items_hidden", gone: (row.what_changed ?? "").split(/; |\n/).map((x) => x.trim()).filter(Boolean) }
+                  : { kind: "details_changed", listName: row.job_name ?? null },
+              ).catch((e) => (console.error("Building the items calendar invite failed", e), null))
+            : null;
+        ok = await sendEmail({ to: row.to_email, subject: email.subject, html: email.html, text: email.text, eventId: row.event_id, ...(invite ? { invite } : {}) });
         if (!ok) why = "The email service didn't take it";
       } catch (e) {
         why = e instanceof Error ? e.message : String(e);
