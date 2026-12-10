@@ -625,6 +625,18 @@ issues, database updates (a migration can change who sees what), code comments t
   migrations for the table or function, and quote what you found. When a choice turns up only outside the log, write it
   into the log.
 
+## L48. A piece that copies a built design is reviewed for what's new
+When a piece reuses a design the owner already approved and merged (Meetings copying conference setup), the panel
+still reviews every screen cold and flags the shared parts too. Sort before reporting: fix what's new to this piece and
+any words that say something untrue; send shared findings to one issue for the owner to schedule. Say up front, in
+the scope, that shared parts aren't being redesigned, so the owner isn't surprised by a long list.
+- **Why:** owner, 2026-12-10: "How did this deviate? … I thought we were just doing an interface update?" About 17 of
+  21 mock-up fixes and two of four owner questions were about parts shared with the built conferences (M2).
+- **Seen in:** 2026-12-10 Meetings setup mock-up panel (40 findings; shared ones filed as issue 448).
+- **Check:** for each finding, ask "would this also change a page already merged?" If yes and it isn't untrue words or
+  a bug, it goes to the shared issue, not into this piece.
+
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails

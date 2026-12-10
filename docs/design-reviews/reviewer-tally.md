@@ -34,3 +34,4 @@ owner for dropping from that kind of check (owner, 2026-12-06: `docs/design-deci
 | 2026-12-09 | Volunteer sign-up built check | — | — | — | 5 (8) | 3 (5) | — |
 | 2026-12-10 | Conference booking light check (mock-ups) | — | — | — | 4 (8) | 2 (6) | — |
 | 2026-12-10 | Conference booking built check | — | — | — | 3 (4) | 3 (4) | — |
+| 2026-12-10 | Meetings setup mock-up panel | 1 (16) | 4 (18) | 3 (19) | 7 (18) | 2 (24) | — |
