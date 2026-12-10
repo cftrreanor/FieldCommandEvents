@@ -1,0 +1,26 @@
+# Setup shared fixes for conferences and Meetings (2026-12-10)
+
+**Scope (owner):** "Let's do these issues 1, 2, 3, and the last one of the 15 smaller items", from
+[issue 448](https://github.com/cftrreanor/FieldCommandEvents/issues/448) (findings from
+docs/design-reviews/2026-12-10-meetings-setup-mockups.md). For parent-teacher conferences and Meetings, which share
+these pages:
+
+1. **One event page** (finding 1, and 8 for event day): the event has one layout and one form of the booking link,
+   whether you've just published or come back later, with a "Today" card first on event day. Includes the squeezed
+   card buttons at 1440 (the designer's D4).
+2. **Step status** (findings 14 and 15): steps you haven't reached look plain, and each status is said once at the top
+   on phones.
+3. **The pinned bar on phones** (finding 9): its status no longer squeezes into a sliver beside two buttons.
+4. **Description on the Event settings row** (finding 6): the row names Description, so people can find where it went.
+
+Everything else in issue 448 stays there: failed-save reasons, end-before-start messages, "Publishing…", package dead
+ends and "plan"/"package", finding 12 (the contact email's place and the step count), and the other smaller items.
+Same fields, rules, saves, and emails as today. Mock-ups and a review first.
+
+## Owner decisions
+
+| # | Question | Owner's answer |
+|---|---|---|
+| S1 | Which parts of issue 448 to do now? | Items 1, 2, and 3, and the last of the smaller items (Description on the Event settings row), as above |
+| S2 | On 2026-11-08 the owner chose amber step bars with "2 steps need work: …" in words (docs/design-decisions/2026-11-08-meetings-start.md:12). Amber also shows on steps not reached yet. How should those look? | "Plain until reached": steps ahead of you look plain ("Not yet"). Amber shows only on a step you've been to that still needs something, or when you try to publish. The 2026-11-08 choice stands for real problems |
+| S3 | Volunteer events have their own step bar with the same amber on steps not reached. Change them too? | "Later, as an issue": conferences and Meetings change now; the setup pattern gets the new rule, volunteer events are logged as a short-term departure, and an issue brings them in line ([issue 456](https://github.com/cftrreanor/FieldCommandEvents/issues/456)) |

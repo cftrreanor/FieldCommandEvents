@@ -31,7 +31,11 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
    Next says just "Next". One rule (`volunteerSkips`) feeds the step bar, Publish, My events, and the checklist.
 5. **Every step says where it stands, in words, not color alone:** "Done", "Now", "Not yet", "Optional", or
    what it needs ("Add a job"). The step you're on always says "Now" first, with a capital after it ("Now · Add a job"). On phones,
-   the steps that need work are named in a line under the bar.
+   the steps that need work are named in a line under the bar. A step you haven't reached yet says "Not yet" and
+   looks plain; amber is only for a step you've been to that still needs something, or when you try to publish
+   (owner S2, 2026-12-10).
+   **Departure (volunteer events, owner S3):** their step bar still marks required steps ahead of you in amber until
+   [issue 456](https://github.com/cftrreanor/FieldCommandEvents/issues/456) is done.
 6. **Event settings is one link away from every step,** but it's a separate page with its own plain menu
    (no done circles, no "Optional" under items). Opened during setup, it says "Back to setup".
 7. **"Back" never jumps forward.** Step pages have no "Back to [event]" link; the step bar is the way
