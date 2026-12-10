@@ -2,10 +2,9 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { conferenceBookedCount } from "@/lib/conference-access";
 import { loadConferenceSettings } from "@/lib/conference-settings";
-import { notReady, placeMissing, type BookedTime } from "@/lib/conferences";
+import { notReady, placeMissing, waitingRoomHours, type BookedTime } from "@/lib/conferences";
 import { getEventAccess } from "@/lib/data";
 import { hasConferences, isMeeting } from "@/lib/event-types";
-import { displayTime } from "@/lib/schedule";
 import { loadAccountPlan } from "@/lib/plan";
 import { missing } from "@/lib/schema-check";
 import { createClient } from "@/lib/supabase/server";
@@ -40,7 +39,8 @@ export async function loadMeetingSetup(eventId: string) {
     start,
     end,
     weekly,
-    hours: weekly ? "during your weekly hours" : `${displayTime(start)} – ${displayTime(end)}`,
+    // The waiting room's hours: the first meeting's start to the last one's end (spec 2026-12-10, M3 4).
+    hours: waitingRoomHours(settings.schedule, start, end, settings),
     booked,
     plan,
     published: event.status === "published",

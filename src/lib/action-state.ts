@@ -13,6 +13,8 @@ export type ActionState = {
   share?: Share;
   /** A way to fix an error, shown as a link after it ("Go to Team setup"). */
   link?: { href: string; label: string };
+  /** A refused Meeting times save (someone booked since the page loaded): how many are booked now, for the page's lock line. */
+  bookedNow?: number;
 };
 
 /** A link a host can share right away (shareLink in src/lib/share.ts adds the QR code). */

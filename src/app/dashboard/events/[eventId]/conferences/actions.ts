@@ -32,6 +32,7 @@ import { pause, sendEmail } from "@/lib/email";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { formatDate, utcToZonedDate, utcToZonedTime, zonedToUtc } from "@/lib/time";
 import { displayTime } from "@/lib/schedule";
+import { listAnd } from "@/lib/duplicate-words";
 
 const TIME = /^\d{2}:\d{2}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -165,7 +166,7 @@ export async function saveMeetingTimes(eventId: string, _prev: ActionState, form
       booked > 0 && hours.length
         ? await newlyLeftOut(supabase, eventId, tz, savedTimes, { schedule: "weekly", day: from, from: "", to: "", weekly: hours, firstDay: from, lastDay: to, closed: s.closed_dates, lengths })
         : [];
-    if (leftOut.length && !choiceCovers(formData, choice, leftOut)) return { error: leftOutMessage(leftOut) };
+    if (leftOut.length && !choiceCovers(formData, choice, leftOut)) return leftOutRefusal(eventId, leftOut, booked, weekly);
     // Settings first (weekly hours may run more than one day), then the event's days.
     const error = await saveSettings(eventId, { ...common, schedule: "weekly", weekly_hours: sortWeekly(hours), min_notice_hours: notice, max_days_ahead: ahead });
     if (error) return { error: friendlyDbError(error) };
@@ -205,7 +206,7 @@ export async function saveMeetingTimes(eventId: string, _prev: ActionState, form
     booked > 0
       ? await newlyLeftOut(supabase, eventId, tz, savedTimes, { schedule: "one_day", day: date, from, to, weekly: [], firstDay: date, lastDay: date, closed: [], lengths, movesWithDay: true })
       : [];
-  if (leftOut.length && !choiceCovers(formData, choice, leftOut)) return { error: leftOutMessage(leftOut) };
+  if (leftOut.length && !choiceCovers(formData, choice, leftOut)) return leftOutRefusal(eventId, leftOut, booked, weekly);
   const emailing = choice === "email" ? leftOut.map((b) => b.id) : [];
   let moved: Awaited<ReturnType<typeof emailMovedMeetings>> | null = null;
   if (dayField !== null) {
@@ -329,11 +330,8 @@ export async function saveMeetingPlace(eventId: string, _prev: ActionState, form
   if (video) {
     if (!linkOk && !(partial && !link)) fieldErrors.videoLink = "Paste your meeting link. It starts with https://";
     if (passcode.length > 50 || /\s/.test(passcode)) fieldErrors.videoPasscode = "Enter just the passcode, with no spaces.";
-    if (!waitingRoom && !partial) {
-      // Conferences say "check"; meetings keep their word until their own redesign (as placeMissing does).
-      const { data: kind } = await supabase.from("events").select("event_type").eq("id", eventId).maybeSingle();
-      fieldErrors.waitingRoom = `Set up your meeting with a waiting room, then ${kind && isMeeting(kind.event_type) ? "tick" : "check"} this.`;
-    }
+    // The words under the box on Where you'll meet, for conferences and meetings (spec 2026-12-10, section 8).
+    if (!waitingRoom && !partial) fieldErrors.waitingRoom = "Turn on the waiting room or lobby, then check this box.";
   }
   if (partial) {
     // A missing address or room doesn't stop the rest saving in the setup step (the step says what's missing).
@@ -539,7 +537,7 @@ async function newlyLeftOut(
     .filter((b) => !already.has(b.who))
     .map((b) => {
       const row = rows.find((r) => r.id === b.who)!;
-      return { id: row.id, name: row.child_name || row.parents[0]?.name || "Someone", time: b.time };
+      return { id: row.id, name: row.child_name || row.parents[0]?.name || "Someone", child: Boolean(row.child_name), date: b.date, time: b.time };
     });
 }
 
@@ -549,9 +547,19 @@ function choiceCovers(formData: FormData, choice: "email" | "self" | null, leftO
   return choice !== null && leftOut.every((b) => shown.has(b.id));
 }
 
-/** When the page didn't show them (someone booked since it loaded): who, and what to do. */
-function leftOutMessage(out: { name: string; time: string }[]) {
-  return `${out.length === 1 ? "1 booked meeting doesn't" : `${out.length} booked meetings don't`} fit these times: ${out.map((b) => `${b.name} at ${displayTime(b.time)}`).join(", ")}. Someone may have just booked: reload the page to choose what happens to them (your changes here aren't saved yet).`;
+/**
+ * When the page didn't show them (someone booked since it loaded): who booked what, and a way to reload, which loses
+ * the changes on the page (spec 2026-12-10-meetings-setup.md, light check L2 and M3 2). The booked count comes back
+ * too, for the page's "4 people have booked" line. A child's name is said as their family's booking.
+ */
+function leftOutRefusal(eventId: string, out: { name: string; child: boolean; date: string; time: string }[], booked: number, weekly: boolean): ActionState {
+  const what = out.map((b) => `${b.child ? `${b.name}'s family` : b.name} booked ${weekly ? `${formatDate(b.date, { year: undefined })} at ` : ""}${displayTime(b.time)}`);
+  const it = out.length === 1 ? "it" : "them";
+  return {
+    error: `${listAnd(what)} after you opened this page, and these times leave ${it} out. Reload to choose what happens to ${it}.`,
+    link: { href: `/dashboard/events/${eventId}/conferences/times`, label: "Reload (loses your changes)" },
+    bookedNow: booked,
+  };
 }
 
 /**

@@ -29,7 +29,8 @@ import { formatDate } from "@/lib/time";
 import { VolunteerStepOne } from "../_components/volunteer-step-one";
 import { volunteerLimit } from "../_components/volunteer-limit";
 import { CopyEventLink } from "../_components/copy-event-link";
-import { words } from "@/lib/kind-words";
+import { setupWords, words } from "@/lib/kind-words";
+import { Info } from "../[eventId]/volunteer-publish-parts";
 
 export const metadata: Metadata = { title: "New event" };
 
@@ -180,56 +181,56 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
     );
   }
 
-  // A parent-teacher conference, phone first (spec 2026-12-08-conference-setup.md): step 1 in the volunteer step bar,
-  // "Conference details", and Next saves it (createEvent), as today's "Save and continue" did.
-  if (type === "conference") {
-    return (
-      // data-sp1: the spacing standard (2026-12-09, SP1): 16 px under the header bar on phones, 12 under the step bar.
-      <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-5xl flex-col" data-required-marks data-bar-says-missing data-sp1>
-        <SetupSteps eventId="" kind="meeting" facts={{ middleDone: false, middleNote: null, count: null, skip: ["options"] }} preview conference />
-        <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">Conference details</h1>
-        <p className="mt-1 text-sm text-muted">{changeKind}</p>
-        {trialNote}
-        <ConferenceDetailsForm
-          action={createEvent}
-          organizationId={org.id}
-          eventType={type}
-          autosave={false}
-          initial={{ name: "", timezone: org.default_timezone, askChildName: true }}
-          next={{ href: "", label: "Meeting times" }}
-        />
-      </div>
-    );
-  }
-  // Meetings and conferences: step 1 of the same five steps shown on their pages once the event exists, so
-  // this form reads as the start of setup, not all of it (owner, QA 2026-11-08).
+  // A parent-teacher conference or meetings event, phone first (specs 2026-12-08 and 2026-12-10): step 1 in the volunteer
+  // step bar, "Conference details" or "Event details" (D1), and Next saves it (createEvent), as "Save and continue" did.
+  const meeting = type === "meeting";
+  // Meetings: the trial line to act on, the rest behind ⓘ (spec 2026-12-10, screen 14, L37).
+  const meetingTrial = meeting && trial && (
+    <div className="mt-2 sm:mt-3">
+      <Info
+        name="About trying meetings"
+        className="rounded-lg border border-brand/40 bg-brand-soft px-4 py-3 text-sm"
+        line={
+          <>
+            <span className="font-semibold">You&apos;re trying meetings.</span> Publishing them needs a {words(trial).plan} that includes meetings
+          </>
+        }
+      >
+        <p>Set it up and preview it as much as you like. While you&apos;re trying it, emails go only to people on your {org.name} account.</p>
+        {host && (
+          <p>
+            <PlanAsk host={host} orgName={org.name} kind={typeWords(trial)} />
+          </p>
+        )}
+        <p>
+          <Link href="/dashboard/account" className="font-semibold underline underline-offset-4">
+            See your {words(trial).plan}
+          </Link>
+        </p>
+      </Info>
+    </div>
+  );
   return (
-    <div className="mx-auto max-w-5xl" data-required-marks>
-      <FirstStep kind="meeting" intro="Next, you'll set your hours and where you'll meet.">
-        {changeKind}
-      </FirstStep>
-      {trialNote}
-      <Card className="mt-6">
-        <h2 className="text-lg font-semibold">Event details</h2>
-        <p className="mt-1 text-sm text-muted">The name and time zone everyone sees.</p>
-        <div className="mt-4">
-          <EventForm
-            action={createEvent}
-            organizationId={org.id}
-            eventType={type}
-            initial={{ timezone: org.default_timezone, description: "" }}
-            venueSearchEnabled={isPlacesConfigured}
-            submitLabel="Save and continue"
-            setup={{}}
-          />
-        </div>
-      </Card>
+    // data-sp1: the spacing standard (2026-12-09, SP1): 16 px under the header bar on phones, 12 under the step bar.
+    <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-5xl flex-col" data-required-marks data-bar-says-missing data-sp1>
+      <SetupSteps eventId="" kind="meeting" facts={{ middleDone: false, middleNote: null, count: null, skip: ["options"] }} preview conference />
+      <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">{setupWords(type).detailsTitle}</h1>
+      <p className="mt-1 text-sm text-muted">{changeKind}</p>
+      {meeting ? meetingTrial : trialNote}
+      <ConferenceDetailsForm
+        action={createEvent}
+        organizationId={org.id}
+        eventType={type}
+        autosave={false}
+        initial={{ name: "", timezone: org.default_timezone, askChildName: !meeting }}
+        next={{ href: "", label: "Meeting times" }}
+      />
     </div>
   );
 }
 
 /**
- * Step 1 of a volunteer event, band contest, or meetings event, before it exists: the same step bar,
+ * Step 1 of a band contest or festival, before it exists: the same step bar,
  * back link, and title as its later steps, so this form reads as the start of setup, not all of it
  * (owner and light check, 2026-11-08).
  */

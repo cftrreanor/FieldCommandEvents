@@ -228,7 +228,7 @@ export function EventForm({
       {meeting && (
         <p className="rounded-md border border-border bg-brand-soft px-3 py-2 text-sm leading-6">
           <LineIcon name="lock" inline /><strong>Privacy:</strong> people see only the open times, never who else booked. Names, contact details, and
-          notes are seen only by you and your co-hosts, and are permanently deleted 30 days after each meeting.
+          notes are seen only by your account&apos;s Hosts and this event&apos;s Co-hosts, and are permanently deleted 30 days after each meeting.
         </p>
       )}
 
