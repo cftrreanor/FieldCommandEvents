@@ -462,6 +462,8 @@ around it. Every total is counted in the database, never by fetching rows and co
 quietly stops at 1,000 rows. Past or folded sections load their numbers only when they're opened.
 - **Seen in:** My events built check, 2026-12-06 (totals wrong past 1,000 rows, Engineer, severity 3; Today's
   numbers with no time, 2 of 5; a live "shifts short" link while offline, 2 of 5).
+- **Also seen in:** Meetings setup built check, 2026-12-10 ("4 people who booked" counted past meetings on some pages
+  and only upcoming ones on others; Engineer, severity 2). One count, one helper, every page that says it.
 
 ## L35. Focus you can see, and a problem list people land on
 Keyboard focus is a solid 2px brand ring with an offset (at least 3:1 against what's around it), on every input,
@@ -587,6 +589,9 @@ left out, a published view never built).
 - **Why:** the owner approves pictures; a built page that differs undoes a decision without asking.
 - **Seen in:** More options built check, 2026-12-08 (import made Email required; the published Items to bring view,
   the "Add shifts" button, and the pick-file words weren't built; Consultant and Content, severity 2–3).
+- **Also seen in:** Meetings setup built check, 2026-12-10 (a room copied from the last event showed "✓ Saved" where
+  the approved mock-up said "Not saved yet · Check the room": autosave's status won over the note; consultant, severity
+  3). A status word is part of the approved picture: "Saved" must mean saved.
 - **Check:** open every `mock-vs-built` pair and list each difference; each is fixed or logged as a builder choice.
 
 ## L45. Don't skip a screen because one choice on it is full
