@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { startTransition, useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ActionPendingContext } from "@/components/action-form";
-import { BotCheck } from "@/components/bot-check";
+import { BotCheck, waitForBotCheck } from "@/components/bot-check";
 import { enterMoves, pressMain } from "@/components/enter-moves";
 import { NumberInput } from "@/components/number-input";
 import { SubmitButton } from "@/components/submit-button";
@@ -309,7 +309,18 @@ export function SignupForm({
   /** "Central Time": said once above the job list. */
   zone?: string;
 }) {
-  const [state, formAction, pending] = useActionState(action, {});
+  const [state, formAction, sending] = useActionState(action, {});
+  // Confirm tapped before the security check finished: wait for it (the button shows it's working) and then send,
+  // rather than coming back with "Please wait a moment" (owner, 2026-12-10).
+  const [checking, setChecking] = useState(false);
+  const pending = sending || checking;
+  const sendChecked = async (form: HTMLFormElement) => {
+    setChecking(true);
+    await waitForBotCheck(form);
+    setChecking(false);
+    const data = new FormData(form);
+    startTransition(() => formAction(data));
+  };
   const pathname = usePathname();
   const [startedAt] = useState(() => Date.now());
   // "I'm under 18" checked by them on this page (not arriving checked from the confirm step's link).
@@ -2282,8 +2293,7 @@ export function SignupForm({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            const data = new FormData(e.currentTarget);
-            startTransition(() => formAction(data));
+            if (!pending) void sendChecked(e.currentTarget);
           }}
         >
           <ActionPendingContext value={pending}>
@@ -2339,7 +2349,8 @@ export function SignupForm({
                   </span>
                 </label>
               )}
-              <BotCheck />
+              {/* Eager: the review's first tap is often Confirm, so the check starts when the review opens. */}
+              <BotCheck eager />
               <FormMessage error={state.error} />
               {/* T13: one short footer; the rest behind ⓘ. */}
               <div className="text-sm text-muted">
@@ -2642,8 +2653,7 @@ export function SignupForm({
         className="space-y-6"
         onSubmit={(e) => {
           e.preventDefault();
-          const data = new FormData(e.currentTarget);
-          startTransition(() => formAction(data));
+          if (!pending) void sendChecked(e.currentTarget);
         }}
       >
         <ActionPendingContext value={pending}>
@@ -2700,7 +2710,7 @@ export function SignupForm({
               </span>
             </label>
           )}
-          <BotCheck />
+          <BotCheck eager />
           <FormMessage error={state.error} />
           <SubmitButton className="w-full text-base" disabled={disabled || blocked || (anyMinor && !consent)} pendingText="Signing everyone up…">
             {/* Only children: "Sign up Riley", "Sign up Riley and Sam". */}

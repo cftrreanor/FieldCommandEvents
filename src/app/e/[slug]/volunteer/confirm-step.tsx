@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { startTransition, useActionState, useState, type ReactNode } from "react";
+import { startTransition, useActionState, useRef, useState, type ReactNode } from "react";
 import { ActionPendingContext } from "@/components/action-form";
-import { BotCheck } from "@/components/bot-check";
+import { BotCheck, waitForBotCheck } from "@/components/bot-check";
 import { confirmDialog } from "@/components/confirm-dialog";
 import { CONFIRM_ADULT_LABEL, CONFIRM_CHILD_LINK, CONFIRM_UNDER_18_LINK } from "@/lib/confirm-age";
 import { SubmitButton } from "@/components/submit-button";
@@ -85,6 +85,7 @@ export function ConfirmStep({
 }) {
   const pathname = usePathname();
   const [state, formAction, pending] = useActionState(action, {});
+  const formRef = useRef<HTMLFormElement>(null);
   // Shifts found full (when the page opened, or when confirming): the next pick is the open one nearest in time.
   const [full, setFull] = useState<string[]>(startsFull ? [shift.id] : []);
   const [tried, setTried] = useState<string | null>(null);
@@ -129,9 +130,17 @@ export function ConfirmStep({
         )}
         {choice && (
           <form
-            action={(data) => {
+            ref={formRef}
+            action={async (data) => {
               setTried(choice.id);
-              return formAction(data);
+              // Tapped before the security check finished: wait for its pass, then send (owner, 2026-12-10).
+              const form = formRef.current;
+              if (form && !data.get("cf-turnstile-response")) {
+                await waitForBotCheck(form);
+                const token = form.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]')?.value;
+                if (token) data.set("cf-turnstile-response", token);
+              }
+              startTransition(() => formAction(data));
             }}
             className="space-y-4 sm:space-y-5"
           >
