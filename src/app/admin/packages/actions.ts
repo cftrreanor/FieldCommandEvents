@@ -148,6 +148,20 @@ export async function savePackageWebsite(code: string, w: { show: boolean; bestF
   return { ok: true };
 }
 
+/** Show Free or Free Teacher's line on the pricing page, or hide it (admin_set_free_line_shown checks and logs it). */
+export async function setFreeLineShown(code: string, show: boolean, note: string): Promise<Result> {
+  await requirePlatformAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_set_free_line_shown", {
+    p_code: code,
+    p_show: show,
+    p_note: note.trim().slice(0, 500) || null,
+  });
+  if (error) return { error: friendlyDbError(error) };
+  revalidatePackages();
+  return { ok: true };
+}
+
 /** Show an event pass on the pricing page, or hide it (admin_set_pass_shown logs it). */
 export async function setPassShown(code: string, show: boolean, note: string): Promise<Result> {
   await requirePlatformAdmin();

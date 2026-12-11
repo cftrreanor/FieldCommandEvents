@@ -28,6 +28,8 @@ export type Tier = {
   retired_at?: string | null;
   // Added by 20270211000000_pricing_page.sql: the pricing page's fields (new packages and passes start hidden).
   show_on_website?: boolean;
+  // Added by 20270303000000_free_line_switch.sql: whether Free or Free Teacher's one line shows on the pricing page.
+  free_line_shown?: boolean;
   best_for?: string | null;
   recommended?: boolean;
 };

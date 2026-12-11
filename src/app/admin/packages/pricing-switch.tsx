@@ -41,7 +41,7 @@ export function PricingPageSwitch({
 }) {
   // What pricing_page() shows: the same filters as pricing_card_count() and the free lines.
   const cards = packages.filter((p) => p.show_on_website && !p.retired_at && !isFreePackage(p.code) && p.event_types.length > 0);
-  const freeLines = packages.filter((p) => isFreePackage(p.code) && !p.retired_at).length;
+  const freeLines = packages.filter((p) => isFreePackage(p.code) && !p.retired_at && p.free_line_shown !== false).length;
   const shownPasses = passesOnPage(packages, passes).length;
   // A price of $0 shows as "Ask us" too (pricing_page() treats it as no price).
   const noPrice = cards.filter((p) => !p.price_year_cents).map((p) => p.name);
