@@ -4,8 +4,8 @@
 that doesn't squeeze its status, and Description named on the Event settings row, for parent-teacher conferences and
 Meetings (`event_type` "conference" and "meeting"), which share this code.
 
-Phase: **Design, round 2** (after the mock-up panel). Decisions: `docs/design-decisions/2026-12-10-setup-shared-fixes.md`
-(S1–S7). Findings: round 1 from `docs/design-reviews/2026-12-10-meetings-setup-mockups.md` (1, 6, 8, 9, 14, 15, and
+Phase: **Design, round 3** (after the round 2 light check). Decisions: `docs/design-decisions/2026-12-10-setup-shared-fixes.md`
+(S1–S8). Findings: round 1 from `docs/design-reviews/2026-12-10-meetings-setup-mockups.md` (1, 6, 8, 9, 14, 15, and
 the designer's D4); round 2 from the panel report `docs/design-reviews/2026-12-10-setup-shared-fixes-mockups.md`
 (findings 1–21 and the polish list, all taken under S7). Mock-ups:
 `docs/design-reviews/2026-12-10-setup-shared-fixes-mockups/` (README lists every screen; screen numbers below are its
@@ -15,8 +15,57 @@ file numbers).
 security-definer change. Everything else in issue 448 (failed-save reasons, end-before-start, "Publishing…", package
 dead ends and "plan"/"package", the other small items) stays there. Volunteer events and band contests don't change
 (S3; issue 456 brings volunteer events in line later). Issue 449 (which days count as event day for weekly events)
-stays open; this spec only stops the Today card on weekly days with no meeting hours (finding 8). Issues 457 (join
+stays open, and under S8 this spec no longer changes it (see Round 3). Issues 457 (join
 video from the Today card) and 458 (Cancel asks before discarding) are out of scope and not drawn.
+
+## Round 3: interface only (owner S8)
+
+**The rule for this piece:** same fields, rules, saves, emails, database, and who sees what as the live app today. Every
+count and status on these pages is one the live page already works out. A change that would break this rule is a
+question for the owner, not part of the build. Round 3 overrides anything below that says otherwise.
+
+What S8 takes back out of round 2 (both stay as they work today):
+- **R1, counts.** "Booked" and "Open times" stay as the live page counts them (`page.tsx`, "Open times": the day's
+  times minus bookings), not `upcomingBookedCount` or `conference_open_times` (2.2's first two bullets are withdrawn).
+  The badge: "Booking open" as today; "Fully booked" when that count reaches 0; "Booking closed" once the event's last
+  day has passed. Weekly events show no open-times count, as today. Making the counts match what families can book is
+  [issue 469](https://github.com/cftrreanor/FieldCommandEvents/issues/469).
+- **R2, event day.** A weekly event counts as event day every day of its date range, as today ([issue 449](https://github.com/cftrreanor/FieldCommandEvents/issues/449)), so its
+  Today card shows on those days. 2.3's "When it shows" is withdrawn; 24 is drawn before the weekly event's first day.
+
+The light check's other findings, all interface (mock-ups in `round-3/`, four sheets):
+
+| # | Change | Sheet |
+|---|---|---|
+| R3 | The main action follows the day: after the last meeting, an outline "See today's meetings"; if any aren't marked, "Run today's meetings" stays filled with "1 not marked yet" under it; nobody booked today, Copy booking link is the filled button and Run is an outline | A |
+| R4 | Your meetings stays on meeting days, short, under the Today card ("4 booked"; weekly "5 booked · Next after today: Mon, Jan 11") | A |
+| R5 | Event over: Your meetings first ("4 meetings · 3 met, 1 no-show"), the booking card one line ("Your booking page · Booking closed · See booking page ↗"), no Copy or QR. After the 30-day deletion: "Meeting details were deleted 30 days after the event" | B |
+| R6 | "Open times" means one thing everywhere: the live count. "No one has booked today · 6 open times" (no "left") | A |
+| R7 | One phrase per step at every width: "Add your day and hours", "Choose how you'll meet" (step bar, phone "Needs work" line, Publish card, bars) | D |
+| R8 | Unpublished: "The 4 people who booked keep their times. Reminders aren't sent while it's unpublished" and "See who booked" (to Your meetings). True today: the daily reminder job sends only for published events (`api/cron/daily`) | C |
+| R9 | "Save, I'll contact 1 family" becomes "Save without emailing" (the same action) | D |
+| R10 | Two-button bar: Cancel takes its own width, the main button the rest, on one line; under 360 px they stack, main first | D |
+| R11 | Booking card buttons: under 400 px each has its own row, so "See booking page ↗" never wraps | A |
+| R12 | Now and Next: time and name on line 1, how they meet on line 2 | A |
+| R13 | "✓ Met" in green inside the row (No-show in muted words); the Now line dims once marked | A |
+| R14 | Published note green; Unpublished note neutral with its warning inside it | C |
+| R15 | Every pinned bar has the same top line; with a second line of status, a one-button bar stacks like the two-button bar on phones | D |
+| R16 | No change: Next is outlined while a step has nothing saved, as setup pattern rule 11 says; filled once saved | — |
+| R17 | "3 boxes to fix" has a 44 px "Go to the first one" link; each press moves to the next box still marked | D |
+| R18 | Today card states drawn from what the app already knows: not marked after the last meeting (A); a phone-call meeting shows "Phone call" (A); a meeting running long stays Now until the next one's start time, then Next becomes Now; a booking canceled today drops from Now, Next, and the count when the card updates | A |
+| R19 | A new Meeting times step's bar says what the live bar says: "Not saved yet · Add your day and hours" (it saves nothing until the day and hours are in); Where you'll meet: "Not saved yet · Choose how you'll meet" | D |
+| R20 | Who sees bookings, wherever it's said (Details, Your meetings): "Only your account's Hosts, this event's Co-hosts, and the people you've chosen to notify see who booked". True today: notification addresses get booking emails with names (`conference-bookings.ts`) | build |
+
+Polish taken: "Published · People can book now"; the year shows when it isn't this year; weekly hours in one line
+("Mondays and Wednesdays, 2:00 PM – 3:30 PM") when the days share hours; the phone "Needs work" line says what's
+missing; "Nothing else is needed to publish"; the booking card title matches the other card titles; the Today card shows
+its time zone and an offline line ("Offline · Showing what was true at 9:02 AM"); the published note goes away when the
+page is left or reloaded. Left for the build, as words only: "Liam Ortiz's family" in the "don't fit" list, "After you
+save, they show first in Your meetings", and 37's date line keeping "Meetings". Not taken: the hyphen spacing (a font
+fallback in today's build too) and time fields cut off at 320 px (shared field, every kind; for an issue).
+
+Checked by Claude against the design-lessons self-check (quick-fix level: fixes the owner already approved). Not
+re-reviewed by the panel.
 
 ## Round 2 changes (panel findings, owner S4–S7)
 
