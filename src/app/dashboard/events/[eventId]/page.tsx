@@ -166,11 +166,21 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
       return <VolunteerPublished supabase={supabase} event={ev} />;
     }
   }
-  // A conference or meetings event (specs 2026-12-08 and 2026-12-10): its draft's Publish step, and the moment right
-  // after publishing.
+  // A conference or meetings event (specs 2026-12-08 and 2026-12-10): its draft's Publish step; once published, one page
+  // every time, with a note on arrival (setup shared fixes, section 2; S4). What the full page put under Links to share
+  // (the announcements line, a copy's "not emailed" line) stays under the booking card.
   if (conferenceHere && access.isHost) {
     if (event.status !== "published") return <ConferencePublishStep supabase={supabase} event={event} />;
-    if (justPublished) return <ConferencePublished supabase={supabase} event={event} />;
+    const [banners, copied] = await Promise.all([liveEventBanners(eventId, "section_leads"), loadCopiedPeople(eventId)]);
+    return (
+      <ConferencePublished
+        supabase={supabase}
+        event={event}
+        arrival={justPublished}
+        savedBy={<SavedBy eventId={eventId} area={SAVE_AREAS} label="Last change" className="mt-2" />}
+        under={<ConferenceUnder eventId={eventId} announcements={banners} copied={copied} />}
+      />
+    );
   }
   const [
     { data: stationData },
@@ -1619,6 +1629,47 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
 
       </div>
     </div>
+  );
+}
+
+/** A published conference or meetings event: the announcements line and a copy's "not emailed" line, as the full page has them. */
+function ConferenceUnder({
+  eventId,
+  announcements,
+  copied,
+}: {
+  eventId: string;
+  announcements: Awaited<ReturnType<typeof liveEventBanners>>;
+  copied: Awaited<ReturnType<typeof loadCopiedPeople>>;
+}) {
+  const latest = announcements[0];
+  const emergency = announcements.some((a) => a.priority === "emergency");
+  const notEmailed = copied?.team.coordinators_included ? copied.people.filter((p) => p.status === "held" || p.status === "expired") : [];
+  if (!latest && !copied) return null;
+  return (
+    <>
+      {copied && (
+        // Its own top margin is the full page's; here the column's spacing sets it.
+        <div className="empty:hidden [&>section]:mt-0">
+          <NotEmailedLine eventId={eventId} people={notEmailed} teamHref={`/dashboard/events/${eventId}/edit?section=team&tab=section-leads`} />
+        </div>
+      )}
+      {latest && (
+        <Link
+          href={`/dashboard/events/${eventId}/announcements`}
+          className={`flex min-h-11 items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-sm hover:border-brand ${emergency ? "border-danger/50 bg-danger/5" : "border-border bg-surface"}`}
+        >
+          <span className="min-w-0 truncate">
+            <span className={`font-semibold ${emergency ? "text-danger" : ""}`}>
+              {emergency && <LineIcon name="warning" inline />}
+              {announcements.length} live {announcements.length === 1 ? "announcement" : "announcements"}
+            </span>
+            <span className="text-muted"> · {latest.body}</span>
+          </span>
+          <span className="shrink-0 font-medium text-brand">Manage →</span>
+        </Link>
+      )}
+    </>
   );
 }
 

@@ -298,6 +298,8 @@ export function SetupBar({
   onNext,
   nextBusy = false,
   action,
+  stack,
+  link,
 }: {
   status: BarStatus;
   next?: { href: string; label: string };
@@ -307,14 +309,27 @@ export function SetupBar({
   nextBusy?: boolean;
   /** In place of Next. */
   action?: ReactNode;
+  /**
+   * Conferences and Meetings (spec 2026-12-10, 4.1, R10, R15): under 640 px the words get their own full-width line
+   * ("head · second line") with the buttons below. "lines": only when the status has a second line; "always": two
+   * buttons. Other kinds leave it off and look as before.
+   */
+  stack?: "lines" | "always";
+  /** A 44 px link under the words, outside the status (R17 "Go to the first one"). */
+  link?: { label: string; onClick: () => void };
 }) {
-  const two = (a: ReactNode, b: ReactNode) => (
-    <>
-      <span className="block font-medium">{a}</span>
-      {/* While typing, the bar is one line: the second line steps aside (keyboard spec, rule 4f). */}
-      <span className="kb-hide block text-muted">{b}</span>
-    </>
-  );
+  // Two-line statuses keep their parts, so a stacked bar can join them on one line on phones.
+  let lines: { head: ReactNode; sub: ReactNode } | null = null;
+  const two = (a: ReactNode, b: ReactNode) => {
+    lines = { head: a, sub: b };
+    return (
+      <>
+        <span className="block font-medium">{a}</span>
+        {/* While typing, the bar is one line: the second line steps aside (keyboard spec, rule 4f). */}
+        <span className="kb-hide block text-muted">{b}</span>
+      </>
+    );
+  };
   const amber = (t: ReactNode) => (
     <span className="text-warning">
       <span aria-hidden>◆ </span>
@@ -371,12 +386,41 @@ export function SetupBar({
       Next: {next.label}&nbsp;<span aria-hidden>→</span>
     </>
   );
+  const parts = lines as { head: ReactNode; sub: ReactNode } | null;
+  const stacked = stack === "always" || (stack === "lines" && Boolean(parts?.sub));
+  const linkEl = link && (
+    <button type="button" onClick={link.onClick} className="inline-flex min-h-11 items-center text-left text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground">
+      {link.label}
+    </button>
+  );
   return (
     <div data-step-bar className="sticky bottom-[var(--pin-bottom,0px)] z-10 -mx-4 mt-auto border-t border-field-border bg-surface px-4 py-2.5 sm:-mx-6 sm:px-6 lg:mx-0 lg:rounded-lg lg:border print:hidden">
-      <div className={`flex min-h-11 gap-3 ${wide ? "flex-col sm:flex-row sm:items-center" : "items-center"}`}>
-        <div role="status" className="min-w-0 flex-1 text-sm leading-5">
-          {words}
-        </div>
+      <div className={stacked ? "flex flex-col gap-2 sm:min-h-11 sm:flex-row sm:items-center sm:gap-3" : `flex min-h-11 gap-3 ${wide ? "flex-col sm:flex-row sm:items-center" : "items-center"}`}>
+        {stacked || link ? (
+          <div className="min-w-0 flex-1 text-sm leading-5">
+            {/* role="status" on the words only (4.1). */}
+            <div role="status">
+              {stacked && parts ? (
+                <>
+                  {/* Phones: one line of words, "head · second line"; the second part steps aside for the keyboard. */}
+                  <span className="sm:hidden">
+                    <span className="font-medium">{parts.head}</span>
+                    {parts.sub && <span className="kb-hide text-muted"> · {parts.sub}</span>}
+                  </span>
+                  <span className="hidden font-medium sm:block">{parts.head}</span>
+                  {parts.sub && <span className="kb-hide hidden text-muted sm:block">{parts.sub}</span>}
+                </>
+              ) : (
+                words
+              )}
+            </div>
+            {linkEl}
+          </div>
+        ) : (
+          <div role="status" className="min-w-0 flex-1 text-sm leading-5">
+            {words}
+          </div>
+        )}
         {action ??
           (next &&
             (onNext ? (

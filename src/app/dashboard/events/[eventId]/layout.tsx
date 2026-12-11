@@ -10,6 +10,7 @@ import { loadCopySteps, loadNewDatePlaces } from "@/lib/duplicate-event";
 import { NewDatePlaces, NewDateScroll } from "@/components/new-date-note";
 import { Suspense } from "react";
 import { hasConferences } from "@/lib/event-types";
+import { setupWords } from "@/lib/kind-words";
 
 /**
  * Every page of an event. On the day itself, the team's jobs of the day are a
@@ -31,8 +32,10 @@ export default async function EventLayout({ children, params }: LayoutProps<"/da
   return (
     <>
       {day && <DayBar day={day} />}
-      {/* Conferences and meetings: the volunteer step bar, with the step's own status beside its name (specs 2026-12-08, 2026-12-10). */}
-      {steps && kind && <SetupSteps eventId={eventId} kind={kind} facts={steps} conference={hasConferences(facts?.eventType)} />}
+      {/* Conferences and meetings: their own step bar, step 1 named as its page title (spec 2026-12-10-setup-shared-fixes). */}
+      {steps && kind && (
+        <SetupSteps eventId={eventId} kind={kind} facts={steps} conference={hasConferences(facts?.eventType)} detailsLabel={setupWords(facts?.eventType).detailsTitle} />
+      )}
       {/* A meetings draft's Meeting setup page only redirects to a step: no setup bar there either, or it flashes on the way. */}
       {/* Festivals: the step bar while setting up, the event page's next step once live; no setup strip (owner, 2026-11-11). */}
       {facts && facts.eventType !== "group_event" && <SetupStrip eventId={eventId} initial={setupChecklist(facts)} skip={kind ? (kind === "meeting" ? [...STEP_PATHS.meeting, "/conferences"] : STEP_PATHS[kind]) : undefined} />}
@@ -42,7 +45,7 @@ export default async function EventLayout({ children, params }: LayoutProps<"/da
         <NewDateScroll />
       </Suspense>
       {/* Room for the tab bar along the bottom of a phone. */}
-      {day && <div aria-hidden className="h-16 lg:hidden print:hidden" />}
+      {day && <div aria-hidden data-day-spacer className="h-16 lg:hidden print:hidden" />}
     </>
   );
 }

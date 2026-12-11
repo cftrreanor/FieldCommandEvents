@@ -132,6 +132,8 @@ function DraftBar({
   failedWhat,
   partial = false,
   todoOverSaved = false,
+  calm = false,
+  fixCount = 0,
 }: {
   status: AutoStatus;
   retry: () => void;
@@ -148,18 +150,34 @@ function DraftBar({
   partial?: boolean;
   /** The todo still stands once the rest saved (the room copied from last time, not yet checked): never "✓ Saved". */
   todoOverSaved?: boolean;
+  /** Nothing typed yet: "Not saved yet · Add your day and hours" without the amber ◆ (R19, L9). */
+  calm?: boolean;
+  /** A partial save: how many boxes are marked ▲ ("◆ 3 boxes to fix", R17). */
+  fixCount?: number;
 }) {
   const busy = status.kind === "saving" || status.kind === "waiting";
   // Saved, and nothing left that the step still asks for.
   const savedNow = status.kind === "saved" && !(todoOverSaved && todo);
   const line = failedWhat ? `${failedWhat} not saved` : "Not saved";
   const go = useRef<HTMLAnchorElement>(null);
+  const barRef = useRef<HTMLSpanElement>(null);
+  // R17: partly saved says how many boxes to fix, with a link that moves to the next box still marked on each press.
+  const partFix = partial && fix && !busy && fixCount > 0 && status.kind !== "failed" ? `${fixCount} ${fixCount === 1 ? "box" : "boxes"} to fix` : null;
+  const toNextBox = () => {
+    const f = barRef.current?.closest("form");
+    const boxes = f ? [...f.querySelectorAll<HTMLElement>("[aria-invalid=true]")] : [];
+    if (!boxes.length) return;
+    const at = boxes.findIndex((b) => b === document.activeElement);
+    const box = boxes[(at + 1) % boxes.length];
+    box.focus();
+    box.scrollIntoView({ block: "center" });
+  };
   // The step bar's header says what this bar warns about, in the same words.
   const failedLine = status.kind === "failed" ? line : null;
   const warnLine =
     failedLine ??
     // A partial save says "Partly saved" only once it's back; while it's on its way, the bar says Saving… (no claim yet).
-    (fix && !(partial && busy) ? (partial ? "Partly saved" : "Not saved") : status.kind === "incomplete" ? "Not saved" : busy || savedNow ? null : (todo ?? null));
+    (fix && !(partial && busy) ? (partFix ?? (partial ? "Partly saved" : "Not saved")) : status.kind === "incomplete" ? "Not saved" : busy || savedNow ? null : (todo ?? null));
   useEffect(() => {
     setStepStatus(warnLine);
   }, [warnLine]);
@@ -169,6 +187,7 @@ function DraftBar({
     bar = (
       <SetupBar
         status={{ kind: "unadded", line, next: "" }}
+        stack="lines"
         action={
           <button type="button" onClick={retry} className={`${FILLED} shrink-0`}>
             Try again
@@ -180,7 +199,9 @@ function DraftBar({
     const s: BarStatus =
       status.kind === "failed"
         ? { kind: "unadded", line, next: status.error.replace(/\.$/, "") }
-        : fix && !(partial && busy)
+        : partFix
+          ? { kind: "unadded", line: partFix, next: "Everything else is saved" }
+          : fix && !(partial && busy)
           ? { kind: "unadded", line: partial ? "Everything else is saved" : "Not saved", next: fix }
           : busy
             ? { kind: "saving" }
@@ -189,13 +210,17 @@ function DraftBar({
               : savedNow
                 ? { kind: "saved" }
                 : todo
-                  ? { kind: "todo", line: todo }
+                  ? calm
+                    ? { kind: "held", head: "Not saved yet", sub: todo }
+                    : { kind: "todo", line: todo }
                   : { kind: "ready", line: "Saves as you go" };
     // Next checks the page first (onNextTry), then follows a hidden link, so leaving still goes through the page's
     // leave check (unsaved or failed edits), as any other link does.
     bar = (
       <SetupBar
         status={s}
+        stack="lines"
+        link={partFix ? { label: fixCount === 1 ? "Go to the box" : "Go to the first one", onClick: toNextBox } : undefined}
         quiet={Boolean(todo || fix || status.kind === "incomplete" || status.kind === "failed")}
         next={next}
         onNext={onNextTry && next.href ? () => onNextTry() && go.current?.click() : undefined}
@@ -204,6 +229,7 @@ function DraftBar({
   }
   return (
     <>
+      <span ref={barRef} hidden />
       {bar}
       {onNextTry && next.href && <Link ref={go} href={next.href} hidden tabIndex={-1} aria-hidden />}
     </>
@@ -234,8 +260,8 @@ function LiveBar({
   disabled?: boolean;
   /** Today's Cancel (SaveCancel): puts the form back as it was saved. */
   onCancel?: () => void;
-  /** What saving this step's change does to people who booked (spec 2026-12-10, M2 panel 3), in place of today's line. */
-  unsavedNext?: string;
+  /** What saving this step's change does to people who booked (spec 2026-12-10, M2 panel 3); null: no second line (L50). */
+  unsavedNext?: string | null;
   savedLine?: string;
   /** After a saved change people weren't told about: the way to them ("See the 4 people", M3). */
   savedAction?: ReactNode;
@@ -245,20 +271,24 @@ function LiveBar({
       {label}
     </SubmitButton>
   );
-  const button =
-    editing && onCancel ? (
-      <span className="flex shrink-0 flex-wrap justify-end gap-2">
-        <button type="button" onClick={onCancel} className={OUTLINE}>
-          Cancel
-        </button>
-        {save}
-      </span>
-    ) : (
-      save
-    );
-  if (problem) return <SetupBar status={{ kind: "unadded", line: problem, next: "Not saved yet" }} action={button} />;
-  if (editing || !saved) return <SetupBar status={{ kind: "unadded", line: "Not saved yet", next: unsavedNext }} action={button} />;
-  if (justSaved) return <SetupBar status={{ kind: "saved", line: savedLine }} action={savedAction} />;
+  const both = editing && Boolean(onCancel);
+  // R10: Cancel takes its own width and Save the rest, on one line; under 360 px they stack, Save first.
+  const button = both ? (
+    <span className="flex gap-2 max-[359px]:flex-col-reverse sm:shrink-0 sm:justify-end">
+      <button type="button" onClick={onCancel} className={`${OUTLINE} shrink-0`}>
+        Cancel
+      </button>
+      <SubmitButton disabled={disabled} pendingText="Saving…" className="flex-1 whitespace-nowrap sm:flex-none">
+        {label}
+      </SubmitButton>
+    </span>
+  ) : (
+    save
+  );
+  const stack = both ? "always" : "lines";
+  if (problem) return <SetupBar status={{ kind: "unadded", line: problem, next: "Not saved yet" }} action={button} stack={stack} />;
+  if (editing || !saved) return <SetupBar status={{ kind: "unadded", line: "Not saved yet", next: unsavedNext ?? "" }} action={button} stack={stack} />;
+  if (justSaved) return <SetupBar status={{ kind: "saved", line: savedLine }} action={savedAction} stack="lines" />;
   return null;
 }
 
@@ -316,7 +346,8 @@ function ScheduleRows({
               <span className="text-sm">
                 <span className={`flex flex-wrap items-center gap-2 font-semibold ${off ? "text-muted" : ""}`}>
                   {off && <LineIcon name="lock" inline />}
-                  {o.label}
+                  {/* Locked because people booked, not because of the package: no "Paid package" badge beside the lock (owner, 2026-12-11). */}
+                  {off && o.value === "weekly" ? "Every week" : o.label}
                 </span>
                 <span className={`block ${off ? "" : "text-muted"}`}>{off ? lockNote : o.sub}</span>
               </span>
@@ -368,10 +399,13 @@ export function ConferenceDetailsForm({
   autosave,
   next,
   oneAtATime,
+  settingsHref,
 }: {
   action: Action;
   organizationId: string;
   eventType: string;
+  /** Event settings' Event details section, where the description is (S6). None before the event exists. */
+  settingsHref?: string;
   initial: { name: string; timezone: string; askChildName: boolean; startsOn?: string; endsOn?: string; startTime?: string; endTime?: string };
   /** A draft that exists: saves itself. A new one saves with Next. */
   autosave: boolean;
@@ -422,8 +456,8 @@ export function ConferenceDetailsForm({
             </Select>
           </Box>
           {meeting ? (
-            // What the database does for meetings (D2), and who sees bookings since the Your meetings footer (CK1).
-            <Info name="Who sees people's details" line={<>Only your account&apos;s Hosts and this event&apos;s Co-hosts see who booked</>}>
+            // What the database does for meetings (D2); who sees bookings is one sentence for both kinds (R20).
+            <Info name="Who sees people's details" line={<>{w.whoSees}</>}>
               <p>People see only the open times, never who else booked.</p>
               <p>Each person books one upcoming meeting, by their email, and can add up to three others.</p>
               <p>Names, contact details, and notes are deleted 30 days after each meeting.</p>
@@ -437,13 +471,21 @@ export function ConferenceDetailsForm({
                   <span className="block text-muted">One meeting per child</span>
                 </span>
               </label>
-              {/* The same truth as meetings (built check, engineer 5): every Host on the account can see them. */}
-              <Info name="Who sees families' details" line={<>Only your account&apos;s Hosts and this event&apos;s Co-hosts see family details</>}>
+              <Info name="Who sees families' details" line={<>{w.whoSees}</>}>
                 <p>Families see only the open times, never who else booked.</p>
                 <p>Children&apos;s names and parents&apos; notes are deleted 30 days after the conference.</p>
                 <p>Unchecked, the booking page doesn&apos;t ask for a child&apos;s name, and each family books one meeting, by the first parent&apos;s email.</p>
               </Info>
             </>
+          )}
+          {/* S6: the description lives in Event settings; this says where. */}
+          {settingsHref && (
+            <p className="text-sm">
+              Add a description for your booking page in{" "}
+              <Link href={settingsHref} className="inline-flex min-h-11 items-center font-medium text-brand underline underline-offset-4 dark:text-foreground">
+                Event settings
+              </Link>
+            </p>
           )}
           {oneAtATime && (
             <Info name={`About ${w.oneAtATime}`} className="rounded-md bg-brand-soft p-3 text-sm leading-6" line={<>{oneAtATime.line}</>}>
@@ -461,6 +503,7 @@ export function ConferenceDetailsForm({
         // A new conference: Next saves it (createEvent), then opens Meeting times.
         <SetupBar
           status={{ kind: "todo", line: empty ? "Add the event name" : "Next saves it" }}
+          stack="lines"
           action={
             <SubmitButton pendingText="Saving…" className={`shrink-0 ${empty ? "opacity-90" : ""}`} variant={empty ? "secondary" : "primary"}>
               Next: {next.label}&nbsp;<span aria-hidden>→</span>
@@ -609,9 +652,13 @@ function TimesInner(props: TimesProps & { onCancel: () => void }) {
     ? [!firstDay || !lastDay ? "your first and last day" : null, !groups.some((g) => g.days.length) ? "the days you meet" : null, groups.some((g) => !g.start || !g.end) ? "your hours" : null]
     : [!day ? "your day" : null, !from || !to ? "your hours" : null];
   const missingList = missing.filter((m): m is string => Boolean(m));
-  const missingNote = missingList.length
-    ? `Add ${missingList.length < 3 ? missingList.join(" and ") : `${missingList.slice(0, -1).join(", ")}, and ${missingList.at(-1)}`}`
-    : null;
+  // Nothing typed yet: the step's one phrase (R7), "Add your day and hours".
+  const untouched = weekly ? !firstDay && !lastDay : !day && !from && !to;
+  const missingNote = !missingList.length
+    ? null
+    : !weekly && missingList.length === 2
+      ? "Add your day and hours"
+      : `Add ${missingList.length < 3 ? missingList.join(" and ") : `${missingList.slice(0, -1).join(", ")}, and ${missingList.at(-1)}`}`;
   const changeGroup = (k: number, patch: Partial<GroupDraft>) => setGroups((gs) => gs.map((g) => (g.key === k ? { ...g, ...patch } : g)));
 
   // The break drawer: add one, or edit one ("Edit" on its row).
@@ -1004,14 +1051,15 @@ function TimesInner(props: TimesProps & { onCancel: () => void }) {
           </div>
         </div>
         {draft ? (
-          <DraftBar status={auto.status} retry={auto.retry} next={draft.next} todo={fresh ? missingNote : null} onNextTry={onNextTry} />
+          <DraftBar status={auto.status} retry={auto.retry} next={draft.next} todo={fresh ? missingNote : null} calm={fresh && untouched} onNextTry={onNextTry} />
         ) : (
           <LiveBar
             editing={editing}
             justSaved={justSaved}
             saved={Boolean(initial.times_saved_at)}
-            problem={outside.length ? `${outside.length} don't fit` : null}
-            label={outside.length ? (picked === "email" ? `Save and email ${people(outside.length)}` : `Save, I'll contact ${people(outside.length)}`) : "Save changes"}
+            problem={outside.length ? `${outside.length === 1 ? "1 meeting doesn't" : `${outside.length} meetings don't`} fit` : null}
+            // R9: the "I'll contact them myself" choice saves the same way, named for what it does.
+            label={outside.length ? (picked === "email" ? `Save and email ${bookerCount(w, outside.length)}` : "Save without emailing") : "Save changes"}
             onCancel={onCancel}
           />
         )}
@@ -1088,10 +1136,6 @@ function addMinutes(hhmm: string, minutes: number) {
   const [h, m] = hhmm.split(":").map(Number);
   const t = (h * 60 + m + minutes) % (24 * 60);
   return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
-}
-
-function people(n: number) {
-  return n === 1 ? "1 person" : `${n} people`;
 }
 
 /** "Need more times? Make a weekly copy": today's button (a new draft, every week, without the bookings). */
@@ -1509,8 +1553,10 @@ function PlaceInner({
           retry={auto.retry}
           next={draft.next}
           todo={todo}
+          calm={!modes.length}
           todoOverSaved={roomUnchecked}
           fix={fix}
+          fixCount={count}
           partial
           onNextTry={() => {
             setTried(true);
@@ -1528,7 +1574,8 @@ function PlaceInner({
           saved={saved}
           disabled={!modes.length}
           onCancel={onCancel}
-          unsavedNext={booked > 0 ? "Nothing changes until you save" : undefined}
+          // S10, L50: nobody booked, nobody expects an email, so just "Not saved yet".
+          unsavedNext={booked > 0 ? "Nothing changes until you save" : null}
           savedLine={booked > 0 ? `Saved. The ${who} who booked weren't emailed` : undefined}
           savedAction={
             booked > 0 && meetingsHref ? (
@@ -1940,6 +1987,7 @@ export function GatedPublishBar({ status, action }: { status: BarStatus; action:
   return (
     <SetupBar
       status={shown}
+      stack="lines"
       action={
         <span
           ref={publishRef}

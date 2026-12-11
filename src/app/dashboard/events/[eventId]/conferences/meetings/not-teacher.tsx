@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Card } from "@/components/ui";
+import { setupWords } from "@/lib/kind-words";
 
-/** Another host on the account: the bookings are the teacher's (or the meetings' organizer's) alone. */
+/** Someone on the event the database doesn't let read its bookings (is_conference_teacher): the count only. */
 export function NotTheTeacher({ eventId, booked, meeting = false }: { eventId: string; booked: number; meeting?: boolean }) {
   return (
     // data-sp1: the spacing standard (2026-12-09, SP1): 16 px under the header bar on phones. The 44 px link's own air is
@@ -15,16 +16,8 @@ export function NotTheTeacher({ eventId, booked, meeting = false }: { eventId: s
         <p className="font-medium">
           {booked} {booked === 1 ? "time is" : "times are"} booked.
         </p>
-        <p className="text-sm text-muted">
-          {meeting ? (
-            "Only the person who set up these meetings can see who booked and their notes. People booking are told that only they see their details."
-          ) : (
-            <>
-              Only the teacher who set up this conference can see who booked and families&apos; notes. Families are told that only their child&apos;s
-              teacher sees their details.
-            </>
-          )}
-        </p>
+        {/* One sentence for who sees bookings (R20, kind-words whoSees). The old "Only the person who set up…" was untrue. */}
+        <p className="text-sm text-muted">{setupWords(meeting ? "meeting" : "conference").whoSees}</p>
       </Card>
     </div>
   );

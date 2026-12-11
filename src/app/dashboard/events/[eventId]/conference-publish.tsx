@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import QRCode from "qrcode";
 import { Badge } from "@/components/ui";
 import { SetupBar } from "@/components/setup-parts";
 import { VolunteerCopyButton } from "@/components/volunteer-copy-button";
@@ -9,9 +8,12 @@ import { asksChildName, loadConferenceSettings } from "@/lib/conference-settings
 import { meetingStarts, meetingSummary, modesLabel, modesOf, weeklyMeetingCount, weeklySummary, type ConferenceSettings } from "@/lib/conferences";
 import { getOrigin } from "@/lib/data";
 import { conferenceBookedCount, upcomingBookedCount } from "@/lib/conference-access";
+import { eventTypeLabel } from "@/lib/event-types";
+import { isSchemaError, missing } from "@/lib/schema-check";
 import { loadSetupFacts } from "@/lib/setup-facts";
 import type { createClient } from "@/lib/supabase/server";
-import { formatDate, formatTimeRange, utcToZonedTime } from "@/lib/time";
+import { formatDate, utcToZonedTime, zoneName } from "@/lib/time";
+import { bookingState, meetingsLine, sharedWeeklyHours, shortDay, todayCard, todayIn, type CardBooking } from "@/lib/today-card";
 import { publishAndOpen } from "../../actions";
 import { ActionButton } from "./forms";
 import { Info } from "./volunteer-publish-parts";
@@ -19,6 +21,7 @@ import { saveMeetingContact } from "./conferences/actions";
 import { GatedPublishBar, PublishContactEmail, PublishGate, type SetupKind } from "./conferences/conference-steps";
 import { setupWords } from "@/lib/kind-words";
 import { oneAtATime } from "./conferences/load";
+import { BookingQr, PublishedArrival, TodayCardView } from "./conference-home";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 export type ConferenceEvent = {
@@ -43,22 +46,27 @@ const OUTLINE =
 const CARD = "rounded-lg border border-border bg-surface p-4 shadow-card sm:p-6";
 const AMBER = "rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm";
 const CALM = "rounded-lg border border-brand/40 bg-brand-soft px-4 py-3 text-sm";
+// R14: the Unpublished note is neutral (the published note is green), with its warning inside it.
+const NEUTRAL = "rounded-lg border border-border bg-background px-4 py-3 text-sm";
+const CARD_TITLE = "text-lg leading-tight font-semibold";
+const PLAIN_LINK = "inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-brand underline underline-offset-4 dark:text-foreground";
 const ROW = "flex min-h-11 items-center justify-between gap-3 px-4 py-2 text-sm hover:bg-brand-soft";
 
 const day = (d: string) => formatDate(d, { year: undefined });
 
+/** "Wed, Jan 20", or a weekly range "Mon, Jan 4 – Wed, May 26, 2027"; the year shows when it isn't this year (round 3 polish). */
+function dates(e: Pick<ConferenceEvent, "starts_on" | "ends_on">, today: string) {
+  if (e.starts_on === e.ends_on) return shortDay(e.starts_on, today);
+  const sameYear = e.starts_on.slice(0, 4) === e.ends_on.slice(0, 4);
+  return `${sameYear ? day(e.starts_on) : formatDate(e.starts_on)} – ${shortDay(e.ends_on, today)}`;
+}
+
 /**
- * "Thu, Feb 11 · Cedar Ridge Elementary". The hours show only before times are saved: once they are, the card below
- * says the times families can book, and two different ranges would read as a mismatch.
+ * The line under the name, led by the kind of event (spec 2.1, 3.4): "Meetings · Wed, Jan 20 · Cedar Ridge High", or
+ * "Meetings · Day and hours not set yet" before the times are saved (never a draft's placeholder hours).
  */
-function sub(e: ConferenceEvent, placeMissing: boolean, timesSaved: boolean) {
-  return [
-    e.starts_on === e.ends_on ? day(e.starts_on) : `${day(e.starts_on)} – ${formatDate(e.ends_on)}`,
-    !timesSaved && e.starts_on === e.ends_on && e.window_start && e.window_end ? formatTimeRange(e.window_start, e.window_end, e.timezone, { zone: false }) : null,
-    placeMissing ? "Place not added yet" : e.venue_name || e.venue_address,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+function sub(e: ConferenceEvent, timesSaved: boolean, place: boolean, today: string) {
+  return [eventTypeLabel(e.event_type), timesSaved ? dates(e, today) : "Day and hours not set yet", place && timesSaved ? e.venue_name || e.venue_address : null].filter(Boolean).join(" · ");
 }
 
 /** "10 times · 3:00 PM – 6:45 PM · Thu, Feb 11", or the weekly hours, from today's saved settings. */
@@ -77,16 +85,17 @@ const Chevron = () => (
   </span>
 );
 
-/** "Your meetings", with how many are booked when any are: the way to the teacher's meetings page. */
-function MeetingsRow({ eventId, booked }: { eventId: string; booked: number }) {
+/** "Your meetings", with one line of counts and an optional "Next" line (S9: no progress bar): the way to the meetings page. */
+function MeetingsRow({ eventId, line, next }: { eventId: string; line: string | null; next?: string }) {
   return (
     <Link
       href={`/dashboard/events/${eventId}/conferences/meetings`}
       className="flex min-h-14 items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3 shadow-card hover:bg-brand-soft"
     >
       <span>
-        <span className="block text-lg font-semibold">Your meetings</span>
-        {booked > 0 && <span className="block text-sm text-muted tabular-nums">{booked} booked</span>}
+        <span className={`block ${CARD_TITLE}`}>Your meetings</span>
+        {line && <span className="block text-sm text-muted tabular-nums">{line}</span>}
+        {next && <span className="block text-sm tabular-nums">{next}</span>}
       </span>
       <Chevron />
     </Link>
@@ -115,16 +124,21 @@ export async function ConferencePublishStep({ supabase, event }: { supabase: Sup
   // Any booking at all means it was published once; the note and the bar count only the meetings still to come.
   const unpublished = everBooked > 0;
   const label = unpublished ? "Publish again" : "Publish and open booking";
-  const first = timesMissing
-    ? { label: timesMissing.replace(/\.$/, ""), href: `${base}/conferences/times` }
-    : placeMissing
-      ? { label: placeMissing.replace(/\.$/, ""), href: `${base}/conferences/place` }
-      : null;
+  // Spec 3.4: every missing step, each a link, with what it needs; the bar's button goes to the first, named for the job
+  // (R7: "Add your day and hours", "Choose how you'll meet").
+  const noModes = modesOf(saved).length === 0;
+  const placeAction = placeMissing ? (noModes ? "Choose how you'll meet" : placeMissing.replace(/\.$/, "")) : null;
+  const missingSteps = [
+    ...(timesMissing ? [{ step: "Meeting times", need: "Not set yet", href: `${base}/conferences/times`, action: timesMissing.replace(/\.$/, "") }] : []),
+    ...(placeAction ? [{ step: "Where you'll meet", need: noModes ? "Not chosen yet" : placeAction, href: `${base}/conferences/place`, action: placeAction }] : []),
+  ];
+  const first = missingSteps[0] ? { label: missingSteps[0].action, href: missingSteps[0].href } : null;
   return (
     <ConferencePublishView
       event={event}
       saved={saved}
       first={first}
+      missing={missingSteps}
       placeMissing={Boolean(placeMissing)}
       planBlock={first ? null : (facts?.planBlock ?? null)}
       limit={limit}
@@ -146,6 +160,7 @@ export function ConferencePublishView({
   event,
   saved,
   first,
+  missing: missingList,
   placeMissing,
   planBlock,
   limit,
@@ -158,6 +173,8 @@ export function ConferencePublishView({
   event: ConferenceEvent;
   saved: ConferenceSettings | null;
   first: { label: string; href: string } | null;
+  /** Every step still missing (spec 3.4), in order; without it, the first one alone. */
+  missing?: { step: string; need: string; href: string }[];
   placeMissing: boolean;
   planBlock: { reason: string; other?: { id: string; name: string } | null } | null;
   limit: { pkg: string | null; other: { id: string; name: string; endsOn: string } } | null;
@@ -174,9 +191,12 @@ export function ConferencePublishView({
   const line = summary(event, saved);
   const modes = modesLabel(modesOf(saved));
   const weekly = saved?.schedule === "weekly";
+  const today = todayIn(new Date(), event.timezone);
+  const missing = missingList?.length ? missingList : first ? [{ step: first.label, need: "", href: first.href }] : [];
 
   const bar = first ? (
     <SetupBar
+      stack="lines"
       status={{ kind: "held", head: "Not ready yet", sub: `${w.Bookers} can't see it yet`, warn: true }}
       action={
         <Link href={first.href} className={`${FILLED} shrink-0`}>
@@ -185,7 +205,7 @@ export function ConferencePublishView({
       }
     />
   ) : planBlock ? (
-    <SetupBar status={{ kind: "held", head: "Can't publish yet", sub: "Your draft is saved" }} />
+    <SetupBar stack="lines" status={{ kind: "held", head: "Can't publish yet", sub: "Your draft is saved" }} />
   ) : unpublished ? (
     <GatedPublishBar status={{ kind: "held", head: "Unpublished", sub: booked ? `${booked} booked` : "Your draft is saved" }} action={publishButton} />
   ) : (
@@ -197,17 +217,33 @@ export function ConferencePublishView({
     <PublishGate>
     <div className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-5xl flex-col" data-sp1>
       <h1 className="text-3xl font-medium tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{event.name}</h1>
-      <p className="mt-1 text-sm text-muted">{sub(event, placeMissing, Boolean(saved?.times_saved_at)) || "Add your day and hours in Meeting times"}</p>
+      <p className="mt-1 text-sm text-muted">{sub(event, Boolean(saved?.times_saved_at), !first && !placeMissing, today)}</p>
       <div className="mt-2 mb-4 flex-1 sm:mt-3">
         {unpublished && !first && !planBlock && (
-          <div className={`${CALM} mb-3 sm:mb-4`} role="status">
-            <p className="font-semibold">Unpublished</p>
-            <p>
-              Your booking page is hidden and new bookings are stopped.
-              {booked
-                ? ` The ${booked === 1 ? `${w.booker} who booked keeps their time` : `${booked} ${w.bookers} who booked keep their times`}, and nobody was emailed. They get no reminder while it's unpublished`
-                : " Nobody was emailed"}
-            </p>
+          // Spec 2.6 with R8, R14, and L50: two lines, the rest behind the ⓘ; the warning says what's true today (the daily
+          // reminder job sends only for published events, api/cron/daily).
+          <div className={`${NEUTRAL} mb-3 sm:mb-4`}>
+            <Info
+              name="About unpublishing"
+              line={
+                <>
+                  <span className="font-semibold">Unpublished</span> · New bookings are stopped
+                </>
+              }
+            >
+              <p>Your booking page is hidden.</p>
+              <p>Publish again and the same link works.</p>
+            </Info>
+            {booked > 0 && (
+              <p className="mt-1 text-warning">
+                <span aria-hidden>◆ </span>
+                The{" "}
+                {booked === 1
+                  ? `${w.booker} who booked keeps their time and isn't told it's unpublished`
+                  : `${booked} ${w.bookers} who booked keep their times and aren't told it's unpublished`}
+                . Reminders aren&apos;t sent while it&apos;s unpublished. They&apos;re listed in Your meetings below
+              </p>
+            )}
           </div>
         )}
         {first ? (
@@ -217,9 +253,20 @@ export function ConferencePublishView({
                 <span aria-hidden className="text-warning">
                   ◆{" "}
                 </span>
-                {first.label}
+                {missing.length === 1 ? "1 step before you can publish" : `${missing.length} steps before you can publish`}
               </p>
-              <p>Everything else can wait</p>
+              {/* L30: each missing step's name links to it; what it needs, muted. */}
+              <ul className="mt-1">
+                {missing.map((m) => (
+                  <li key={m.step}>
+                    <Link href={m.href} className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4 dark:text-foreground">
+                      {m.step}
+                    </Link>
+                    {m.need && <span className="text-muted"> · {m.need}</span>}
+                  </li>
+                ))}
+              </ul>
+              <p>Nothing else is needed to publish</p>
             </div>
             {line && <p className="text-sm tabular-nums">{line}</p>}
           </div>
@@ -277,17 +324,10 @@ export function ConferencePublishView({
               <h2 className="text-lg leading-tight font-semibold">Your booking page</h2>
               <p className="mt-1 text-sm tabular-nums">{[line, modes].filter(Boolean).join(" · ")}</p>
             </div>
-            <a
-              href={`/e/${event.slug}/book`}
-              target="_blank"
-              className="flex min-h-11 items-center justify-between rounded-lg border border-border px-3 text-sm font-semibold hover:bg-brand-soft"
-            >
-              <span>
-                Preview the booking page<span className="sr-only"> (opens in a new tab)</span>
-              </span>
-              <span aria-hidden className="text-xl font-normal text-muted">
-                ›
-              </span>
+            {/* Owner S10: a plain link that opens a new tab, not a row with an arrow. */}
+            <a href={`/e/${event.slug}/book`} target="_blank" className={PLAIN_LINK}>
+              Preview the booking page<span aria-hidden>↗</span>
+              <span className="sr-only"> (opens in a new tab)</span>
             </a>
             {/* One day only, as today: a weekly conference keeps its contact email in More options. */}
             {!weekly && contact}
@@ -296,11 +336,11 @@ export function ConferencePublishView({
               line={
                 unpublished ? (
                   <>
-                    <span className="font-semibold">When you publish again,</span> your booking page goes back online. Nobody is emailed
+                    <span className="font-semibold">When you publish again,</span> your booking page goes back online
                   </>
                 ) : (
                   <>
-                    <span className="font-semibold">When you publish,</span> your booking page goes online. Nobody is emailed, and you can unpublish later
+                    <span className="font-semibold">When you publish,</span> your booking page goes online, and you can unpublish later
                   </>
                 )
               }
@@ -318,7 +358,7 @@ export function ConferencePublishView({
         )}
         {booked > 0 && (
           <div className="mt-3 sm:mt-4">
-            <MeetingsRow eventId={event.id} booked={booked} />
+            <MeetingsRow eventId={event.id} line={`${booked} booked`} />
           </div>
         )}
       </div>
@@ -328,100 +368,192 @@ export function ConferencePublishView({
   );
 }
 
+type BookingRow = { id: string; starts_at: string; child_name: string | null; parents: { name: string }[] | null; meeting_mode: string; outcome?: "met" | "no_show" | null };
+
 /**
- * Right after publishing (spec screens 55–56): what happened, the booking link to copy, its QR code, the meetings,
- * and the step pages to change times or place. The event's full page is the usual page from then on.
+ * The bookings as Your meetings reads them (the database shows them only to who may see who booked): who, how they
+ * meet, and Met / No-show when the outcomes update is in. For the Today card and Your meetings line only; every count
+ * of booked and open times stays the live page's own (R1).
  */
-export async function ConferencePublished({ supabase, event }: { supabase: Supabase; event: ConferenceEvent }) {
-  const [{ saved }, booked] = await Promise.all([loadConferenceSettings(supabase, event.id), conferenceBookedCount(supabase, event.id)]);
-  const url = `${await getOrigin()}/e/${event.slug}/book`;
-  const [qrSvg, qrPng] = await Promise.all([
-    QRCode.toString(url, { type: "svg", margin: 1, width: 160 }),
-    QRCode.toDataURL(url, { margin: 2, width: 1024 }),
-  ]);
-  return <ConferencePublishedView event={event} saved={saved} url={url} qrSvg={qrSvg} qrPng={qrPng} booked={booked} />;
+async function loadCardBookings(supabase: Supabase, event: ConferenceEvent, saved: ConferenceSettings | null): Promise<CardBooking[]> {
+  const read = (columns: string) => supabase.from("conference_bookings").select(columns).eq("event_id", event.id).order("starts_at");
+  let res = await read("id, starts_at, child_name, parents, meeting_mode, outcome");
+  const outcomesReady = !isSchemaError(res.error);
+  if (!outcomesReady) res = await read("id, starts_at, child_name, parents, meeting_mode");
+  if (res.error) {
+    if (isSchemaError(res.error)) missing();
+    console.error("Reading the bookings for the event page failed", res.error);
+    throw new Error("Couldn't load this event");
+  }
+  const meeting = event.event_type === "meeting";
+  const showMode = modesOf(saved).length > 1;
+  return ((res.data ?? []) as unknown as BookingRow[]).map((b) => {
+    const parent = b.parents?.[0]?.name ?? null;
+    // Conferences say "Minh Nguyen's family" (finding 19), as Your meetings and the waiting room do.
+    const who = meeting ? parent || b.child_name || "Someone" : b.child_name ? `${b.child_name}'s family` : parent || "A family";
+    const how = b.meeting_mode === "phone" ? "Phone call" : showMode ? (b.meeting_mode === "video" ? "Video" : "In person") : null;
+    return { id: b.id, startsAt: b.starts_at, who, how, outcome: outcomesReady ? (b.outcome ?? null) : undefined };
+  });
 }
 
-/** The published moment from its facts (also drawn with made-up data for the built check). */
+/**
+ * A published conference or meetings event's page for its hosts (spec 2026-12-10 setup shared fixes, section 2 as
+ * round 3 overrides it): one page every time, with the published note on arrival, the Today card on a meeting day, the
+ * booking card, Your meetings, and the step rows. `under` is what the full page put under Links to share (the
+ * announcements line and a copy's "not emailed" line); `savedBy` its "Last change" line.
+ */
+export async function ConferencePublished({
+  supabase,
+  event,
+  arrival = false,
+  savedBy,
+  under,
+}: {
+  supabase: Supabase;
+  event: ConferenceEvent;
+  arrival?: boolean;
+  savedBy?: ReactNode;
+  under?: ReactNode;
+}) {
+  const [{ saved }, booked] = await Promise.all([loadConferenceSettings(supabase, event.id), conferenceBookedCount(supabase, event.id)]);
+  const bookings = await loadCardBookings(supabase, event, saved);
+  const url = `${await getOrigin()}/e/${event.slug}/book`;
+  return <ConferencePublishedView event={event} saved={saved} url={url} booked={booked} bookings={bookings} now={new Date().toISOString()} arrival={arrival} savedBy={savedBy} under={under} />;
+}
+
+/** The page from its facts. */
 export function ConferencePublishedView({
   event,
   saved,
   url,
-  qrSvg,
-  qrPng,
   booked = 0,
+  bookings,
+  now,
+  arrival = false,
+  savedBy,
+  under,
 }: {
   event: ConferenceEvent;
   saved: ConferenceSettings | null;
   url: string;
-  qrSvg: string;
-  qrPng: string;
   booked?: number;
+  bookings: CardBooking[];
+  now: string;
+  arrival?: boolean;
+  savedBy?: ReactNode;
+  under?: ReactNode;
 }) {
   const base = `/dashboard/events/${event.id}`;
+  const meetingsHref = `${base}/conferences/meetings`;
+  const tz = event.timezone;
+  const zone = zoneName(tz);
+  const today = todayIn(now, tz);
   const weekly = saved?.schedule === "weekly";
+  const days = { startsOn: event.starts_on, endsOn: event.ends_on, weekly };
+  // The live page's counts (R1): a one-day event's times minus bookings; weekly events have no open-times count.
+  const starts = !weekly && saved && event.window_start && event.window_end ? meetingStarts(utcToZonedTime(event.window_start, tz), utcToZonedTime(event.window_end, tz), saved) : null;
+  const total = starts ? starts.length : null;
+  const open = total === null ? null : Math.max(total - booked, 0);
+  const card = saved ? todayCard({ bookings, minutes: saved.meeting_minutes, gap: saved.gap_minutes, now, timeZone: tz, days, open }) : null;
+  const meetings = meetingsLine({ bookings, booked, open, now, timeZone: tz, days });
+  const state = bookingState({ today, endsOn: event.ends_on, total, open });
+  const over = state === "closed";
+  // R3: Copy is the filled button only when sharing is the job: no Today card, or nobody booked today.
+  const copyMain = !over && (!card || card.main === "quiet");
   const shown = url.replace(/^https?:\/\//, "");
+  const modes = modesOf(saved);
   const rows = [
-    { href: `${base}/conferences/times`, title: "Meeting times", sub: weekly ? weeklySummary(saved?.weekly_hours ?? []) : summary(event, saved, true) },
-    { href: `${base}/conferences/place`, title: "Where you'll meet", sub: modesLabel(modesOf(saved)) },
-    { href: `${base}/conferences/options`, title: "More options", sub: weekly ? "Days off and contact email" : "Contact email" },
-    { href: `${base}/edit?section=details`, title: "Event settings", sub: "Co-hosts, emails, and more" },
+    {
+      href: `${base}/conferences/times`,
+      title: "Meeting times",
+      // Round 3 polish: weekly hours in one line when the days share them.
+      sub: weekly ? (sharedWeeklyHours(saved?.weekly_hours ?? []) ?? weeklySummary(saved?.weekly_hours ?? [])) : starts && saved ? `${shortDay(event.starts_on, today)} · ${meetingSummary(starts, saved.meeting_minutes)}` : null,
+      sub2: zone,
+    },
+    {
+      href: `${base}/conferences/place`,
+      title: "Where you'll meet",
+      sub: modesLabel(modes),
+      sub2: modes.includes("in_person") ? saved?.room?.trim() || event.venue_address : null,
+    },
+    { href: `${base}/conferences/options`, title: "More options", sub: weekly ? "Days off and contact email" : "Contact email", sub2: null },
+    // Spec section 6: Description and unpublish named, as they're what people come looking for.
+    { href: `${base}/edit?section=details`, title: "Event settings", sub: "Description, Co-hosts, emails, and unpublish", sub2: null },
   ];
+
+  const yourMeetings = <MeetingsRow eventId={event.id} line={meetings.line} next={meetings.next} />;
+  const bookingCard = over ? (
+    // R5 and owner S9: once booking has closed, the card is one row, opening the booking page in a new tab.
+    <a href={url} target="_blank" className={`${ROW} rounded-lg border border-border bg-surface shadow-card`}>
+      <span className="min-w-0">
+        <span className="block font-semibold">Your booking page</span>
+        <span className="block text-muted">Booking closed</span>
+      </span>
+      <span aria-hidden className="text-lg text-muted">
+        ↗
+      </span>
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  ) : (
+    <div className="rounded-lg border border-border bg-surface px-4 py-3 shadow-card">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className={CARD_TITLE}>Your booking page</span>
+        {state === "open" ? <Badge tone="live">Booking open</Badge> : <Badge tone="neutral">Fully booked</Badge>}
+      </p>
+      {/* R11: under 400 px each button has its own row, so "See booking page ↗" never wraps; one row from 640. */}
+      <div className="mt-2 grid grid-cols-1 gap-2 min-[400px]:grid-cols-2 sm:flex sm:items-start">
+        <VolunteerCopyButton
+          url={url}
+          label="Copy booking link"
+          copiedWords="Booking link copied"
+          boxLabel="Booking link"
+          className={`${copyMain ? FILLED : OUTLINE} w-full min-[400px]:col-span-2 sm:w-auto`}
+        />
+        <BookingQr url={url} slug={event.slug} />
+        <a href={url} target="_blank" className={`${OUTLINE} w-full gap-1 whitespace-nowrap sm:w-auto`}>
+          See booking page<span aria-hidden>↗</span>
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>
+      </div>
+      {/* L39: the link written out, breaking only after "/". */}
+      <p className="mt-2 text-sm text-muted">
+        {shown.split("/").map((p, i) => (
+          <span key={i}>
+            {i > 0 && "/"}
+            <wbr />
+            <span className="whitespace-nowrap">{p}</span>
+          </span>
+        ))}
+      </p>
+    </div>
+  );
+
   return (
-    // data-sp1: the spacing standard (2026-12-09, SP1): 16 px under the header bar on phones; blocks 12 apart (16 from sm).
-    <div className="mx-auto flex max-w-5xl flex-col space-y-3 sm:space-y-4" data-sp1>
+    // data-sp1: the spacing standard (2026-12-09, SP1); one column capped at 760 px, no side rail (spec 2.1).
+    <div className="mx-auto flex max-w-[760px] flex-col space-y-3 sm:space-y-4" data-sp1>
       <div>
         <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm text-muted">
           ← My events
         </Link>
         <h1 className="text-3xl font-medium tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{event.name}</h1>
-        <p className="mt-1 text-sm text-muted">{sub(event, false, Boolean(saved?.times_saved_at))}</p>
+        <p className="mt-1 text-sm text-muted">{sub(event, true, true, today)}</p>
+        {savedBy}
       </div>
-      <div role="status" className="rounded-lg border border-success/40 bg-success/10 px-4 py-3 text-sm">
-        <p className="font-semibold">
-          <span aria-hidden className="text-success">
-            ✓{" "}
-          </span>
-          Published. {setupWords(event.event_type).Bookers} can book now
-        </p>
-        <p className="text-muted">Nobody was emailed. Share your link when you&apos;re ready</p>
-      </div>
-      <div className="rounded-lg border border-border bg-surface px-4 py-3 shadow-card">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <Badge tone="live">Booking open</Badge>
-          <span className="font-semibold">Your booking page</span>
-        </p>
-        <div className="mt-2">
-          <VolunteerCopyButton url={url} label="Copy booking link" copiedWords="Booking link copied" boxLabel="Booking link" className={`${FILLED} w-full`} />
-        </div>
-        {/* Tucked away as today, to show or download the code. */}
-        <details className="group mt-2">
-          <summary className={`${OUTLINE} w-full cursor-pointer list-none`}>QR code</summary>
-          <div className="mt-2 flex flex-col items-start gap-2">
-            <div className="rounded-lg border border-border bg-white p-2" aria-label="QR code for the booking link" role="img" dangerouslySetInnerHTML={{ __html: qrSvg }} />
-            <a href={qrPng} download={`${event.slug}-booking-qr.png`} className="inline-flex min-h-11 items-center text-sm font-medium text-brand underline underline-offset-4 dark:text-foreground">
-              Download QR code
-            </a>
-          </div>
-        </details>
-        <p className="mt-2 text-sm break-words text-muted">
-          {shown.split("/").map((p, i) => (
-            <span key={i}>
-              {i > 0 && "/"}
-              <wbr />
-              {p}
-            </span>
-          ))}
-        </p>
-      </div>
-      <MeetingsRow eventId={event.id} booked={booked} />
+      <PublishedArrival arrival={arrival} bookers={setupWords(event.event_type).Bookers} />
+      {card && <TodayCardView card={card} zone={zone} readAt={now} timeZone={tz} meetingsHref={meetingsHref} />}
+      {/* R4: Your meetings stays on meeting days, short, under Today. R5: once it's over, results come first. */}
+      {(card || over) && yourMeetings}
+      {bookingCard}
+      {under}
+      {!card && !over && yourMeetings}
       <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
         {rows.map((r) => (
           <li key={r.title}>
             <Link href={r.href} className={ROW}>
-              <span>
+              <span className="min-w-0">
                 <span className="block font-semibold">{r.title}</span>
-                {r.sub && <span className="text-muted tabular-nums">{r.sub}</span>}
+                {r.sub && <span className="block text-muted tabular-nums">{r.sub}</span>}
+                {r.sub2 && <span className="block text-muted">{r.sub2}</span>}
               </span>
               <Chevron />
             </Link>

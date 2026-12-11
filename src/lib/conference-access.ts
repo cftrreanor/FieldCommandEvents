@@ -2,13 +2,15 @@ import "server-only";
 import { isSchemaError } from "@/lib/schema-check";
 import type { createClient } from "@/lib/supabase/server";
 
-// Conference bookings are the teacher's alone: the person who set up the
-// conference (supabase/migrations/20261209000000_conference_teacher_only.sql).
-// Other hosts on a school's account see how many times are booked, not who.
+// Who reads conference and meeting bookings: everyone who runs the event, the
+// account's Hosts and the event's Co-hosts (is_conference_teacher is
+// is_event_admin since 20261228000000_reschedule_meetings.sql). Anyone else on
+// the event sees how many times are booked, not who. Booking emails, with names,
+// also go to the people chosen to notify (notify-recipients.ts).
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
-/** Whether the signed-in person is this conference's teacher. Before the update is run, every host is. */
+/** Whether the signed-in person may read this event's bookings (a Host or Co-host). Before the update is run, every host is. */
 export async function isConferenceTeacher(supabase: Client, eventId: string) {
   const { data, error } = await supabase.rpc("is_conference_teacher", { ev: eventId });
   if (error) return isSchemaError(error);

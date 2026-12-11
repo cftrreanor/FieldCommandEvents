@@ -7,6 +7,7 @@ import { bookingsOutside, meetingStarts, modesOf } from "@/lib/conferences";
 import { loadConferenceSettings } from "@/lib/conference-settings";
 import { getEventAccess } from "@/lib/data";
 import { hasConferences, isMeeting } from "@/lib/event-types";
+import { setupWords } from "@/lib/kind-words";
 import { formatPhone } from "@/lib/phone";
 import { displayTime, toMinutes, toTime } from "@/lib/schedule";
 import { isSchemaError, missing } from "@/lib/schema-check";
@@ -238,9 +239,9 @@ export default async function MeetingsPage({ params }: PageProps<"/dashboard/eve
         </div>
       )}
 
-      {/* Who really sees them (is_event_admin, 20261228000000_reschedule_meetings.sql; owner CK1, 2026-12-10). */}
+      {/* Who really sees them: one sentence (R20, kind-words whoSees). */}
       <p className="mt-6 text-sm text-muted print:hidden sm:mt-8">
-        Only the Hosts on your account and this event&apos;s Co-hosts can see {meeting ? "who booked" : "these families"} and their notes. Everything is deleted 30 days after{" "}
+        {setupWords(event.event_type).whoSees}. Everything is deleted 30 days after{" "}
         {weekly || meeting ? "each meeting" : "your conference"}.
       </p>
     </div>

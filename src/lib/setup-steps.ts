@@ -99,5 +99,44 @@ export type SetupStepFacts = {
   newDates?: Partial<Record<string, number>>;
   /** Where each such step's link goes: its first marker, with the field open (#new-date). */
   newDateHrefs?: Partial<Record<string, string>>;
+  /** Meetings: steps that hold something saved (a day or weekly hours, a way to meet), so they count as reached. */
+  saved?: string[];
 };
+
+/** A conference or meetings step's state on the step bar (spec 2026-12-10, section 3). */
+export type MeetingStepState = "now" | "done" | "needs" | "not-yet" | "optional";
+
+/**
+ * Each conference or meetings step's state and what it needs (spec 2026-12-10, 3.1): the step you're on is "now"
+ * whatever its save state; a required step still needing something is "needs" only once it's reached (before the step
+ * you're on, on Publish, or holding something saved), and plain "not-yet" until then. `here` is -1 off the steps;
+ * `preview` (the new-event form) has nothing to say yet. The last step is Publish.
+ */
+export function meetingStepStates(
+  steps: readonly { key: string; optional: boolean }[],
+  here: number,
+  facts: SetupStepFacts,
+  preview = false,
+): { state: MeetingStepState; note: string | null; done: boolean }[] {
+  const last = steps.length - 1;
+  const onPublish = here === last;
+  return steps.map((s, i) => {
+    const done = preview ? false : i === 0 ? (facts.done?.[s.key] ?? true) : i === last ? false : (facts.done?.[s.key] ?? facts.middleDone);
+    const note = facts.notes && s.key in facts.notes ? (facts.notes[s.key] ?? null) : i === 1 ? facts.middleNote : null;
+    const reached = i < here || onPublish || Boolean(facts.saved?.includes(s.key));
+    const state: MeetingStepState =
+      i === here
+        ? "now"
+        : preview
+          ? "not-yet"
+          : done
+            ? "done"
+            : !s.optional && i < last && note && reached
+              ? "needs"
+              : s.optional
+                ? "optional"
+                : "not-yet";
+    return { state, note, done };
+  });
+}
 

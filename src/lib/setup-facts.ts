@@ -1,6 +1,6 @@
 import "server-only";
 import { getEventAccess } from "@/lib/data";
-import { notReady, placeMissing } from "@/lib/conferences";
+import { modesOf, notReady, placeMissing } from "@/lib/conferences";
 import { loadConferenceSettings } from "@/lib/conference-settings";
 import { hasBooths, hasConferences, hasParents, hasRooms } from "@/lib/event-types";
 import type { SetupFacts } from "@/lib/setup-checklist";
@@ -133,6 +133,7 @@ export async function loadSetupFacts(eventId: string): Promise<SetupFacts | null
           : null
       : null,
     conferencePlaceMissing: conferenceHere ? placeMissing(conference, event.venue_address, event.event_type) : null,
+    conferencePlaceChosen: modesOf(conference).length > 0,
     planBlock,
     volunteer: volunteerExtra,
     // "What do you need help with?" (20270220000000): which volunteer steps the event has.
