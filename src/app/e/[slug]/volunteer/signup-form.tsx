@@ -1524,7 +1524,8 @@ export function SignupForm({
             </ul>
           </section>
           {below}
-          <StepBar status={startStatus()} tone={tone} main={nextMain()} />
+          {/* (SS11) no bar on this first page until something is picked: the two choices are the way on. */}
+          {!nothingYet && <StepBar status={startStatus()} tone={tone} main={nextMain()} />}
         </>
       );
     }
