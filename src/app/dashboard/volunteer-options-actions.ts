@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { friendlyDbError } from "@/lib/action-state";
 import { requireUser } from "@/lib/auth";
+import { getOrigin } from "@/lib/data";
 import { sendSignupChangeEmails } from "@/lib/signup-change-emails";
 import { createClient } from "@/lib/supabase/server";
 import { rosterPhone } from "@/lib/roster-phone";
@@ -52,7 +53,8 @@ export async function saveJobOptions(eventId: string, jobId: string, changes: Op
   const r = data as { changed: string[]; minors: number; shifts_over: number; batch: string | null; emailed: number; no_email: number };
   if (r.batch) {
     const batch = r.batch;
-    after(() => sendSignupChangeEmails(batch).catch((e) => console.error("Sending what-changed emails failed", e)));
+    const origin = await getOrigin();
+    after(() => sendSignupChangeEmails(batch, undefined, origin).catch((e) => console.error("Sending what-changed emails failed", e)));
   }
   revalidatePath(`/dashboard/events/${eventId}`, "layout");
   return { ok: true, changed: r.changed ?? [], minors: r.minors ?? 0, shiftsOver: r.shifts_over ?? 0, emailed: r.emailed ?? 0, noEmail: r.no_email ?? 0 };

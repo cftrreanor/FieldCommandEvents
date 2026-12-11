@@ -27,6 +27,11 @@ export function needsAdult(age: string | number | null | undefined) {
  */
 export const GUARDIAN_CONSENT =
   "I'm the parent or legal guardian of each volunteer under 18 in this sign-up, or I have their parent or guardian's permission to sign them up.";
+/** The guardian version for an adult adding one child, by first name. */
+export function namedConsent(name: string) {
+  const first = name.trim().split(/\s+/)[0] || "this child";
+  return `I'm ${first}'s parent or legal guardian, or I have their permission to sign ${first} up.`;
+}
 /** A teen signing up with no one else under 18 in the sign-up. */
 export const TEEN_CONSENT = "My parent or legal guardian has given me permission to sign up.";
 
@@ -36,7 +41,9 @@ export const TEEN_CONSENT = "My parent or legal guardian has given me permission
  * adult's child, or a friend a teen adds) needs the adult version: it covers each of them, the teen included ("or I
  * have their parent or guardian's permission"), where the teen version would say nothing about the friend.
  */
-export function consentWording(bookerMinor: boolean, othersMinor: boolean): string | null {
+export function consentWording(bookerMinor: boolean, othersMinor: boolean, minorNames: string[] = []): string | null {
+  // An adult adding one child names them (signup start, round 5): the words saved are the words shown.
+  if (othersMinor && !bookerMinor && minorNames.length === 1) return namedConsent(minorNames[0]);
   if (othersMinor) return GUARDIAN_CONSENT;
   return bookerMinor ? TEEN_CONSENT : null;
 }
@@ -85,7 +92,18 @@ export function firstNames(names: string[]) {
  * Who sees a volunteer's phone number, on every sign-up form: Hosts, Co-hosts, and Volunteer Leads any time, and
  * Coordinators on event day only (station_roster).
  */
-export const PHONE_SEEN_BY = "Only the people running this event see it. Helpers on the day see it only on event day.";
+export const PHONE_SEEN_BY = "Organizers see it, and helpers on event day";
+/** The ⓘ behind PHONE_SEEN_BY: the same rule, said in full. */
+export const PHONE_SEEN_MORE = "Organizers see it any time. Helpers on the day see it only on event day.";
+
+/**
+ * Where the confirm step leaves what was typed for "Signing up your child?" (this tab's session storage, keyed to the
+ * page), so the full form can fill it in without putting contact details in the address.
+ */
+/** The most shifts the under-13 link carries (`?shift=` repeated); the page reads no more than this. */
+export const LINK_SHIFTS_MAX = 10;
+
+export const carryKey = (pagePath: string) => `signup-carry:${pagePath}`;
 
 /**
  * Sent as the booker's phone when the form uses the number this device's earlier sign-up gave ("Phone ending 0142"):

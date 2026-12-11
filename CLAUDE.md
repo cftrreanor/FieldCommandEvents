@@ -36,6 +36,9 @@
 - Before building a migration, server action, or email, read docs/engineering-lessons.md (what the panel's Engineer
   keeps finding). Run its self-check before handing a build back for review, and add repeat Engineer findings to it
   after every review, along with the design lessons.
+- Every email or message the platform sends is listed in src/lib/system-emails.ts so it shows on
+  /admin/emails, and its sender uses the saved wording (`customWords`), with the built-in words as fallback
+  (docs/design-lessons.md L49).
 - When a page's main data is missing, call `missing()` from src/lib/schema-check.ts, not
   `notFound()`: it shows "a database update is needed" when a migration hasn't been run yet.
 - Keep docs/PROJECT-CONTEXT.md current: any PR that changes what people see or do updates it (the

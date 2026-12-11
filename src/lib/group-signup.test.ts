@@ -28,6 +28,10 @@ test("the permission words: the teen version only when no one else in the sign-u
   assert.equal(consentWording(false, true), GUARDIAN_CONSENT);
   // A teen adding a friend under 18: the version that covers each volunteer under 18.
   assert.equal(consentWording(true, true), GUARDIAN_CONSENT);
+  // An adult adding one child: that child's name, the same words the form shows.
+  assert.equal(consentWording(false, true, ["Sam B."]), "I'm Sam's parent or legal guardian, or I have their permission to sign Sam up.");
+  assert.equal(consentWording(false, true, ["Sam B.", "Ava B."]), GUARDIAN_CONSENT);
+  assert.equal(consentWording(true, true, ["Sam B."]), GUARDIAN_CONSENT);
 });
 
 test("first names, with the Oxford comma", () => {

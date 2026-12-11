@@ -2,16 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { startTransition, useActionState, useState, type ReactNode } from "react";
+import { startTransition, useActionState, useRef, useState, type ReactNode } from "react";
 import { ActionPendingContext } from "@/components/action-form";
-import { BotCheck } from "@/components/bot-check";
+import { BotCheck, waitForBotCheck } from "@/components/bot-check";
 import { confirmDialog } from "@/components/confirm-dialog";
 import { CONFIRM_ADULT_LABEL, CONFIRM_CHILD_LINK, CONFIRM_UNDER_18_LINK } from "@/lib/confirm-age";
 import { SubmitButton } from "@/components/submit-button";
 import { Card, Field, FormMessage, Input } from "@/components/ui";
 import type { ConfirmState } from "./actions";
 import { SignedUpContext } from "./more-ways-block";
-import { PHONE_SEEN_BY } from "@/lib/group-signup";
+import { PHONE_SEEN_BY, carryKey } from "@/lib/group-signup";
 import { Confirmed, confirmFinePrint } from "./signup-form";
 
 export type ConfirmShift = { id: string; job: string; when: string; clock: string; spotsLeft: number; startsAt: string };
@@ -85,6 +85,7 @@ export function ConfirmStep({
 }) {
   const pathname = usePathname();
   const [state, formAction, pending] = useActionState(action, {});
+  const formRef = useRef<HTMLFormElement>(null);
   // Shifts found full (when the page opened, or when confirming): the next pick is the open one nearest in time.
   const [full, setFull] = useState<string[]>(startsFull ? [shift.id] : []);
   const [tried, setTried] = useState<string | null>(null);
@@ -129,9 +130,17 @@ export function ConfirmStep({
         )}
         {choice && (
           <form
-            action={(data) => {
+            ref={formRef}
+            action={async (data) => {
               setTried(choice.id);
-              return formAction(data);
+              // Tapped before the security check finished: wait for its pass, then send (owner, 2026-12-10).
+              const form = formRef.current;
+              if (form && !data.get("cf-turnstile-response")) {
+                await waitForBotCheck(form);
+                const token = form.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]')?.value;
+                if (token) data.set("cf-turnstile-response", token);
+              }
+              startTransition(() => formAction(data));
             }}
             className="space-y-4 sm:space-y-5"
           >
@@ -196,7 +205,23 @@ export function ConfirmStep({
               )}
               {/* A parent here for their child: the full form asks who they're signing up first (owner, 2026-12-01). */}
               <p className={remembered ? "-mt-2" : "-mt-4"}>
-                <Link href={childHref} className={LINK}>
+                <Link
+                  href={childHref}
+                  className={LINK}
+                  onClick={(e) => {
+                    // What was typed here goes with the parent to the full form, in this tab's session storage only
+                    // (never the address); the full form reads it once and removes it.
+                    const form = e.currentTarget.closest("form");
+                    const val = (name: string) => (form?.elements.namedItem(name) as HTMLInputElement | null)?.value.trim() ?? "";
+                    const typed = { name: val("name"), email: val("email"), phone: val("phone") };
+                    if (!typed.name && !typed.email && !typed.phone) return;
+                    try {
+                      sessionStorage.setItem(carryKey(pathname), JSON.stringify(typed));
+                    } catch {
+                      // Storage blocked: the full form starts empty.
+                    }
+                  }}
+                >
                   {CONFIRM_CHILD_LINK}
                 </Link>
               </p>

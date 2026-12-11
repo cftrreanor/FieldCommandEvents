@@ -14,6 +14,7 @@ import { currentSpots, signUpVolunteer } from "./actions";
 import { eventPhase, sortStations } from "@/lib/contest-day";
 import { hasBooths } from "@/lib/event-types";
 import { SignupForm, type PublicStation } from "./signup-form";
+import { LINK_SHIFTS_MAX } from "@/lib/group-signup";
 import { helpLinkSource } from "@/lib/help-link-source";
 import { cache, Suspense } from "react";
 import { formatTime } from "@/lib/time";
@@ -78,7 +79,7 @@ export default async function VolunteerSignupPage({
   params,
   searchParams,
 }: Params & {
-  searchParams: Promise<{ via?: string | string[]; shift?: string | string[]; fresh?: string | string[]; form?: string | string[]; minor?: string | string[] }>;
+  searchParams: Promise<{ via?: string | string[]; shift?: string | string[]; fresh?: string | string[]; form?: string | string[]; minor?: string | string[]; who?: string | string[] }>;
 }) {
   const { slug } = await params;
   const query = await searchParams;
@@ -89,7 +90,7 @@ export default async function VolunteerSignupPage({
   if (!event) missing();
 
   const supabase = await createClient();
-  const [{ data: stations }, { data: shifts }, { data: items }, { data: board }] = await Promise.all([
+  const [{ data: stations }, { data: shifts }, { data: items }] = await Promise.all([
     supabase
       .from("stations")
       // Every column: showing arrives with the 20270105000000 update.
@@ -105,14 +106,8 @@ export default async function VolunteerSignupPage({
       .gt("ends_at", new Date().toISOString())
       .order("starts_at"),
     supabase.from("station_items").select("id, station_id, name, needed, claimed_count, host_note").eq("event_id", event.id).order("sort_order").order("created_at"),
-    // Who's bringing what: first names and notes only.
-    supabase.rpc("public_item_board", { p_event_id: event.id }),
+    // Who's bringing what stays with the event's team (owner II2): the public sees only how many are still needed.
   ]);
-  // Volunteers under 18 come back without a name (20270126000000_item_board_hides_minors.sql).
-  const coming = ((board ?? []) as { item_id: string; first_name: string | null; note: string | null }[]).map((c) => ({
-    ...c,
-    first_name: c.first_name ?? "someone",
-  }));
   // Only jobs volunteers can sign up for. (Every job shows now; this keeps out any left hidden from before.)
   const showing = (stations ?? []).filter((st) => (st as { showing?: boolean }).showing !== false);
 
@@ -159,7 +154,6 @@ export default async function VolunteerSignupPage({
           left: i.needed - i.claimed_count,
           needed: i.needed,
           note: (i as { host_note?: string | null }).host_note ?? null,
-          coming: coming.filter((c) => c.item_id === i.id).map((c) => (c.note ? `${c.first_name} (${c.note})` : c.first_name)),
         })),
     }))
     .filter((st) => st.shifts.length > 0 || st.items.length > 0);
@@ -217,10 +211,16 @@ export default async function VolunteerSignupPage({
       startsAt: sh.startsAt,
     })),
   );
-  const wanted = viaShort && isOpen && isUuid(query.shift) ? shiftList.find((sh) => sh.id === query.shift) : undefined;
+  // "Signing up your child?" and the under-13 link (`?who=children`): only children, with the link's shift going to the
+  // first child. `who` is read only as "children"; a plain `?shift=` without it (or without `via`) stays ignored.
+  const forChildren = query.who === "children";
+  // The under-13 link can carry several shifts (`shift` repeated, at most LINK_SHIFTS_MAX): all go to the first child.
+  const linkShifts = (Array.isArray(query.shift) ? query.shift : query.shift ? [query.shift] : []).slice(0, LINK_SHIFTS_MAX).filter((id) => isUuid(id));
+  const wanted = (viaShort || forChildren) && isOpen && linkShifts.length ? shiftList.find((sh) => sh.id === linkShifts[0]) : undefined;
+  const moreShifts = forChildren && wanted ? linkShifts.slice(1).filter((id) => shiftList.some((sh) => sh.id === id)) : [];
   const fresh = query.fresh === "1";
   // "Under 18? Use the full sign-up form" (and "Use different details" from there): the full form, shift checked.
-  const fullForm = query.form === "full";
+  const fullForm = query.form === "full" || forChildren;
   const remembered = viaShort && !fresh ? await loadRemembered(event.id) : null;
   // Under-18s (and anyone adding people) use the full form, with the shift checked.
   const confirmStep = wanted && !remembered?.minor && !fullForm;
@@ -249,7 +249,7 @@ export default async function VolunteerSignupPage({
           target="_blank"
           rel="noreferrer"
           aria-label="Map, opens in a new tab"
-          className="py-3 font-medium text-brand underline underline-offset-4 dark:text-foreground"
+          className="py-3 font-medium text-brand underline underline-offset-4"
         >
           Map
         </a>
@@ -300,7 +300,7 @@ export default async function VolunteerSignupPage({
         href="/my"
         className={
           vol
-            ? "py-3 font-semibold text-brand underline underline-offset-4 dark:text-foreground"
+            ? "py-3 font-semibold text-brand underline underline-offset-4"
             : "font-medium text-brand underline-offset-4 hover:underline"
         }
       >
@@ -339,7 +339,7 @@ export default async function VolunteerSignupPage({
               eventName={event.name}
               pickHref={`/e/${slug}/volunteer?via=${viaShort}`}
               underHref={stepHref({ form: "full", minor: "1", fresh: "1" })}
-              childHref={stepHref(remembered ? { form: "full" } : { form: "full", fresh: "1" })}
+              childHref={stepHref(remembered ? { form: "full", who: "children" } : { form: "full", fresh: "1", who: "children" })}
               differentHref={stepHref({ fresh: "1" })}
               backHref={stepHref({})}
               startsFull={wanted.spotsLeft <= 0}
@@ -465,6 +465,8 @@ export default async function VolunteerSignupPage({
                   : undefined
               }
               startMinor={fullForm && query.minor === "1"}
+              startChild={forChildren}
+              moreShifts={moreShifts}
               footer={alreadySignedAt(true)}
               tz={tz}
               zone={zoneName(tz)}

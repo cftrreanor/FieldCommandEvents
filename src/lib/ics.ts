@@ -1,28 +1,44 @@
-import { brand } from "@/lib/brand";
-import { zonedStamp } from "./time";
+import { brand } from "./brand.ts";
+import { zonedStamp } from "./time.ts";
 
-// iCalendar (RFC 5545) files for volunteer shifts. Email apps recognize these
+// iCalendar (RFC 5545) files for volunteer shifts, and the all-day invite for what someone is bringing (owner II1). Email apps recognize these
 // as calendar events: Gmail, Apple Mail and Outlook show "Add to calendar".
 //
 // METHOD:REQUEST makes it an invitation, so later emails with the same UID and
 // a higher SEQUENCE update the event in the volunteer's calendar, and
 // METHOD:CANCEL removes it. METHOD:PUBLISH is a plain "add this" download.
 
-export type IcsEvent = {
+/** When it happens: a start and end time, or a whole day (YYYY-MM-DD, the event's own date, no time zone). */
+export type IcsTiming = { start: Date; end: Date; allDay?: undefined } | { allDay: string; start?: undefined; end?: undefined };
+
+export type IcsEvent = IcsTiming & {
   uid: string;
   /** The event's IANA time zone, e.g. America/Chicago. Times are written in it. */
   timezone: string;
   sequence: number;
-  start: Date;
-  end: Date;
   summary: string;
   location?: string;
   description?: string;
   url?: string;
   attendee?: { name: string; email: string };
-  /** Reminder text shown an hour before. False for no reminder. */
+  /** Reminder text shown an hour before (an all-day event: at 6 PM the evening before). False for no reminder. */
   alarm?: string | false;
 };
+
+/**
+ * A SEQUENCE that only goes up, with nothing stored: seconds since 2026-12-01 UTC. Each later email about the same
+ * invite carries a higher number, so calendars apply it (fits a 32-bit number until 2094).
+ */
+export function sequenceNow(now = Date.now()) {
+  return Math.max(0, Math.floor((now - Date.UTC(2026, 11, 1)) / 1000));
+}
+
+/** "2027-01-10" → "20270110"; with `plusDays`, that many days later (an all-day event ends the next day). */
+export function dateStamp(day: string, plusDays = 0) {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + plusDays);
+  return d.toISOString().slice(0, 10).replace(/-/g, "");
+}
 
 export type IcsMethod = "REQUEST" | "CANCEL" | "PUBLISH";
 
@@ -115,7 +131,19 @@ function fold(line: string) {
   return out.join("\r\n ");
 }
 
+function when(event: IcsEvent) {
+  // A whole day: the date itself (DTEND is the next day, not included), the same day wherever the phone is.
+  if (event.allDay !== undefined) return [`DTSTART;VALUE=DATE:${dateStamp(event.allDay)}`, `DTEND;VALUE=DATE:${dateStamp(event.allDay, 1)}`];
+  return US_ZONES[event.timezone]
+    ? [
+        `DTSTART;TZID=${event.timezone}:${zonedStamp(event.start, event.timezone)}`,
+        `DTEND;TZID=${event.timezone}:${zonedStamp(event.end, event.timezone)}`,
+      ]
+    : [`DTSTART:${stamp(event.start)}`, `DTEND:${stamp(event.end)}`];
+}
+
 export function buildIcs(method: IcsMethod, event: IcsEvent, organizerName = brand.name) {
+  const allDay = event.allDay !== undefined;
   const lines = [
     "BEGIN:VCALENDAR",
     "PRODID:-//FieldCommand//Volunteer Shifts//EN",
@@ -123,23 +151,19 @@ export function buildIcs(method: IcsMethod, event: IcsEvent, organizerName = bra
     "CALSCALE:GREGORIAN",
     `METHOD:${method}`,
     `X-WR-TIMEZONE:${event.timezone}`,
-    ...vtimezone(event.timezone),
+    ...(allDay ? [] : vtimezone(event.timezone)),
     "BEGIN:VEVENT",
     `UID:${event.uid}`,
     `SEQUENCE:${event.sequence}`,
     `DTSTAMP:${stamp(new Date())}`,
-    ...(US_ZONES[event.timezone]
-      ? [
-          `DTSTART;TZID=${event.timezone}:${zonedStamp(event.start, event.timezone)}`,
-          `DTEND;TZID=${event.timezone}:${zonedStamp(event.end, event.timezone)}`,
-        ]
-      : [`DTSTART:${stamp(event.start)}`, `DTEND:${stamp(event.end)}`]),
+    ...when(event),
     `SUMMARY:${escapeText(event.summary)}`,
     ...(event.location ? [`LOCATION:${escapeText(event.location)}`] : []),
     ...(event.description ? [`DESCRIPTION:${escapeText(event.description)}`] : []),
     ...(event.url ? [`URL:${event.url}`] : []),
     `STATUS:${method === "CANCEL" ? "CANCELLED" : "CONFIRMED"}`,
-    "TRANSP:OPAQUE",
+    // A reminder for the whole day doesn't mark them busy all day.
+    `TRANSP:${allDay ? "TRANSPARENT" : "OPAQUE"}`,
     ...(method === "PUBLISH"
       ? []
       : [
@@ -153,14 +177,13 @@ export function buildIcs(method: IcsMethod, event: IcsEvent, organizerName = bra
         ]),
     ...(method === "CANCEL" || event.alarm === false
       ? []
-      : ["BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escapeText(event.alarm ?? "Volunteer shift")}`, "TRIGGER:-PT1H", "END:VALARM"]),
+      : ["BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escapeText(event.alarm ?? "Volunteer shift")}`, `TRIGGER:${allDay ? "-PT6H" : "-PT1H"}`, "END:VALARM"]),
     "END:VEVENT",
     "END:VCALENDAR",
   ];
   return lines.map(fold).join("\r\n") + "\r\n";
 }
 
-/** "Add to Google Calendar" link for one event, pinned to the event's time zone. */
 /**
  * The invite with replies going to `email` instead of our no-reply address.
  * Calendar apps show Yes / No buttons whatever RSVP says, and those answers go
@@ -172,14 +195,14 @@ export function withOrganizerEmail(content: string, email: string) {
   return lines.map((l) => (l.startsWith("ORGANIZER") ? fold(l.replace(/mailto:.*$/, `mailto:${email}`)) : fold(l))).join("\r\n");
 }
 
-export function googleCalendarUrl(
-  event: Pick<IcsEvent, "start" | "end" | "summary" | "location" | "description" | "timezone">,
-) {
+/** "Add to Google Calendar" link for one event, pinned to the event's time zone (a whole day: its date, YYYYMMDD/YYYYMMDD). */
+export function googleCalendarUrl(event: IcsTiming & Pick<IcsEvent, "summary" | "location" | "description" | "timezone">) {
   const params = new URLSearchParams({
     action: "TEMPLATE",
     text: event.summary,
-    dates: `${zonedStamp(event.start, event.timezone)}/${zonedStamp(event.end, event.timezone)}`,
-    ctz: event.timezone,
+    ...(event.allDay !== undefined
+      ? { dates: `${dateStamp(event.allDay)}/${dateStamp(event.allDay, 1)}` }
+      : { dates: `${zonedStamp(event.start, event.timezone)}/${zonedStamp(event.end, event.timezone)}`, ctz: event.timezone }),
     ...(event.location ? { location: event.location } : {}),
     ...(event.description ? { details: event.description } : {}),
   });

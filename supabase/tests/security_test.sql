@@ -8025,6 +8025,47 @@ end $$;
 reset role;
 
 -- ---------------------------------------------------------------------------
+-- System emails: editable sentences (20270302000000_system_email_parts.sql)
+-- ---------------------------------------------------------------------------
+set role authenticated;
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}';
+do $$
+declare ok boolean := false;
+begin
+  begin
+    perform public.admin_save_system_email('volunteer_signup', 'Hi', 'Hello', 'Body', null, '{"cal_one":"x"}'::jsonb);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'a host can''t change a system email''s sentences';
+end $$;
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000006","email":"stranger@example.com"}';
+do $$ begin
+  perform public.admin_save_system_email('volunteer_signup', 'Hi', 'Hello', 'Body', null, '{"cal_one":"Your invite is attached.","others":""}'::jsonb);
+  assert (select parts->>'cal_one' = 'Your invite is attached.' and parts->>'others' = '' from public.system_email_overrides where key = 'volunteer_signup'),
+         'an admin saves the sentences, a blank one included (left out)';
+  perform public.admin_save_system_email('volunteer_signup', 'Hi', 'Hello', 'Body', null);
+  assert (select parts = '{}'::jsonb from public.system_email_overrides where key = 'volunteer_signup'),
+         'saving without sentences keeps the built-in ones';
+  begin
+    perform public.admin_save_system_email('volunteer_signup', 'Hi', 'Hello', 'Body', null, '{"cal_one":5}'::jsonb);
+    raise exception 'FAIL: saved a sentence that isn''t words';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.admin_save_system_email('volunteer_signup', 'Hi', 'Hello', 'Body', null, jsonb_build_object('cal_one', repeat('x', 1001)));
+    raise exception 'FAIL: saved a sentence that''s too long';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.admin_save_system_email('volunteer_signup', 'Hi', 'Hello', 'Body', null, '["x"]'::jsonb);
+    raise exception 'FAIL: saved sentences that aren''t by name';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.admin_reset_system_email('volunteer_signup');
+end $$;
+reset role;
+
+-- ---------------------------------------------------------------------------
 -- One-tap host invitations and video passcodes (20261229000000_one_tap_host_invites_and_passcode.sql)
 -- ---------------------------------------------------------------------------
 insert into public.host_invitations (email, email_token, sent_at) values ('onetap@example.com', gen_random_uuid(), now());
@@ -8209,30 +8250,86 @@ begin
 end $$;
 reset role;
 
--- A volunteer under 18 bringing something: the public board shows what, never their name.
+-- II2 (owner, 2026-12-10): the public bring list shows no names and no notes. The old public board is gone, and
+-- the public, a signed-in volunteer, and a stranger can't learn who's bringing what or what they wrote; the event's
+-- team still sees both on "See who's bringing what" (item_signups with volunteers(full_name), as a host's own client).
 insert into public.volunteers (id, event_id, full_name, email, phone, minor)
-values ('7e1d0000-0000-0000-0000-0000000000f9', '10000000-0000-0000-0000-00000000000a', 'Kit Y.', 'kit@example.com', '+15125550188', true);
+values ('7e1d0000-0000-0000-0000-0000000000f9', '10000000-0000-0000-0000-00000000000a', 'Robin Bell', 'robin.bell@example.com', '+15125550188', false);
 insert into public.station_items (id, station_id, event_id, name, needed)
 select '7e1d0000-0000-0000-0000-0000000000f8', station_id, event_id, 'Cookies for the bake table', 5
   from public.station_items where event_id = '10000000-0000-0000-0000-00000000000a' limit 1;
 insert into public.item_signups (item_id, event_id, volunteer_id, note)
-values ('7e1d0000-0000-0000-0000-0000000000f8', '10000000-0000-0000-0000-00000000000a', '7e1d0000-0000-0000-0000-0000000000f9', 'Cookies');
+values ('7e1d0000-0000-0000-0000-0000000000f8', '10000000-0000-0000-0000-00000000000a', '7e1d0000-0000-0000-0000-0000000000f9', 'Lemon bars, nut-free');
+do $$ begin
+  assert to_regprocedure('public.public_item_board(uuid)') is null, 'II2: the public item board (first names and notes) is gone';
+end $$;
 set role anon;
 do $$ begin
-  assert (select first_name is null from public.public_item_board('10000000-0000-0000-0000-00000000000a') where note = 'Cookies'),
-         'the public never sees the name of a volunteer under 18 on the bring list';
-  assert not exists (select 1 from public.public_item_board('10000000-0000-0000-0000-00000000000a') where first_name in ('Kit', 'Kit Y.')),
-         'not even their first name';
+  begin
+    if exists (select 1 from public.item_signups where note like 'Lemon bars%') then
+      raise exception 'FAIL: II2: the public read a bring note';
+    end if;
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    if exists (select 1 from public.volunteers where full_name = 'Robin Bell') then
+      raise exception 'FAIL: II2: the public read who is bringing something';
+    end if;
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.public_item_board('10000000-0000-0000-0000-00000000000a');
+    raise exception 'FAIL: II2: the public called the old item board';
+  exception when undefined_function or insufficient_privilege then null;
+  end;
+  -- The list itself still shows, with how many are still needed.
+  assert exists (select 1 from public.station_items where id = '7e1d0000-0000-0000-0000-0000000000f8' and claimed_count = 1),
+         'II2: the public still sees the item and how many are covered';
+end $$;
+reset role;
+set role authenticated;
+-- A volunteer signed in (Pat, bringing something to this event) and a stranger: neither sees Robin's name or note.
+do $$
+declare
+  who text;
+begin
+  foreach who in array array['{"sub":"00000000-0000-0000-0000-0000000000f9","email":"pat.potluck@example.com"}',
+                             '{"sub":"00000000-0000-0000-0000-000000000006","email":"stranger@example.com"}'] loop
+    perform set_config('request.jwt.claims', who, true);
+    begin
+      if exists (select 1 from public.item_signups where note like 'Lemon bars%') then
+        raise exception 'FAIL: II2: % read someone else''s bring note', who;
+      end if;
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      if exists (select 1 from public.volunteers where full_name = 'Robin Bell') then
+        raise exception 'FAIL: II2: % read who is bringing something', who;
+      end if;
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      perform public.public_item_board('10000000-0000-0000-0000-00000000000a');
+      raise exception 'FAIL: II2: % called the old item board', who;
+    exception when undefined_function or insufficient_privilege then null;
+    end;
+  end loop;
+end $$;
+-- The host still sees who's bringing what, with their note.
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}';
+do $$ begin
+  assert (select v.full_name = 'Robin Bell' and s.note = 'Lemon bars, nut-free'
+            from public.item_signups s join public.volunteers v on v.id = s.volunteer_id
+           where s.item_id = '7e1d0000-0000-0000-0000-0000000000f8'),
+         'II2: the host still sees who is bringing what, and their note';
 end $$;
 reset role;
 delete from public.volunteers where id = '7e1d0000-0000-0000-0000-0000000000f9';
 delete from public.station_items where id = '7e1d0000-0000-0000-0000-0000000000f8';
 
--- The board shows first names and notes, never emails or phones; not for drafts.
+-- The public can't read item sign-ups or sign up behind the form's back.
 set role anon;
 do $$ begin
-  assert (select first_name = 'Pat' and note = 'Brownies' from public.public_item_board('10000000-0000-0000-0000-00000000000a') limit 1),
-         'the public sees who is bringing what by first name';
   begin
     perform 1 from public.item_signups;
     raise exception 'FAIL: the public read item sign-ups directly';
@@ -17233,8 +17330,6 @@ do $$ begin
   assert exists (select 1 from public.stations where id = 'af000000-0000-0000-0000-00000000ae11')
      and exists (select 1 from public.shifts where id = 'af000000-0000-0000-0000-00000000ae21'),
          'needs: the part still checked shows as before';
-  assert not exists (select 1 from public.public_item_board('af000000-0000-0000-0000-00000000ae01')),
-         'needs: the item board shows nothing from a hidden list';
 end $$;
 reset role;
 do $$ begin

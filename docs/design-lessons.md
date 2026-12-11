@@ -32,6 +32,13 @@ per page and shown from that one result. Don't repeat the same fact in three pla
   accepted" next to a rule where accepting keeps the spot; the built "8 of 8" sample showed 6 rows).
   **Sharper rule:** a limit's rule is written once (in `src/lib/team-words.ts` or the database
   message) and every screen, window, and email quotes it. Sample data adds up row by row.
+- **Again in:** sign-up start light check, 2026-12-10 (a shift the box said "can't go to Sam" was drawn as "✓ 1 shift
+  picked" with "Sam: 1 shift picked" in the bar, 5 of 5; "who" stated by the who line, a banner, and a question whose
+  options contradicted both, 4 of 5). **Sharper rule:** a person's or a shift's state comes from one value, and every
+  card, bar, and question shows that value. A choice that can't change anything isn't offered.
+- **Again in:** sign-up start round 3, 2026-12-10 (a banner kept saying "Your shift goes to your child" on pages where
+  the shift couldn't; the who line said "Sam" above "Confirm sign-up for 2 people"; 5 of 5). **Sharper rule:** a banner
+  belongs to the page where its change happened, and the who line and the confirm button count the same people.
 
 ## L2. Design every state, not just the happy one
 For each screen, show: empty, first time (no history), in progress, saved, **failed**, already
@@ -51,6 +58,9 @@ done (invited, registered), full, closed and reopened, ended or past, and the bl
   meeting and with nobody booked; "Booking open" after the last time; event over still led with Copy link; 4 of 5).
   **Sharper rule:** for a page that changes through the day, draw its main action for each state (before, during,
   between, after the last, nothing booked, over) and check the biggest button still matches the job.
+- **Again in:** sign-up start light check, 2026-12-10 (what happens to a moved shift if its box is never answered, and
+  whether typed details survive a change of answer, weren't drawn; 4 of 5). **Sharper rule:** every choice box that
+  can be left unanswered has its "left unanswered" result drawn, and every answer switch shows what's kept.
 
 ## L3. Saving never loses work
 Automatic saving shows **Saving…, Saved, Couldn't save (Retry)**, and **typed but not added**.
@@ -172,6 +182,10 @@ and add a word like "Ended". Only disabled controls fade, and they say why.
 - **Again in:** Meetings final check (the not-ready Book button was a dashed outline, the same as open
   times and a locked choice, 2 of 3). Not ready keeps the button's shape with a solid muted fill;
   dashed outlines mean open or empty slots only.
+- **Again in:** sign-up start light check, 2026-12-10 (the main button at 50% opacity on the first screen, grey on 22, fully
+  on while a required question was unanswered: three looks for "not ready", 1 of 5 at severity 2, 3 more at 1).
+- **Again in:** sign-up start round 3, 2026-12-10 (after one "not ready" look, it still covered only some stopped
+  states, 3 of 5). **Rule:** the not-ready look goes on whenever a tap would stop the person, and nowhere else.
 
 ## L8. Promise only what the app does
 Every claim on a screen, in an email, or on the website must be true in the code today: "one
@@ -401,6 +415,8 @@ Every count, time, and "N directors" in a mock-up comes from the same sample dat
 - **Check:** for each number on a board, point to where it comes from; screens of the same moment show the same facts.
 - **Again in:** setup shared fixes mock-ups (the conference "don't fit" card said 1, its bar and button said 2; found
   by all five reviewers).
+- **Again in:** sign-up start light check, 2026-12-10 (the moved shift was Concessions 4:00–5:30 in 18–19 and 22 but
+  Carnival games 4:00–6:00 in 20 and 4:00–8:00 in 21b; 4 of 5). The story across screens is checked like the numbers.
 
 ## L27. Example text never looks typed
 Example text in an empty box is visibly quieter than a typed answer in light and dark (a softer color plus italics),
@@ -466,6 +482,8 @@ transitions to finish, or a filled form's main button is captured mid-fade and r
 - **Again in:** keyboard fix quick check, 2026-12-07 (a focus ring captured mid-fade, so two sign-up boxes both looked
   focused; a grey "Save changes" that still worked beside "Unsaved changes"). **Sharper rule:** focus rings change
   at once (no transition), and a Save that has nothing to save isn't shown at all, rather than shown faded.
+- **Again in:** sign-up start light check, 2026-12-10 (the unavailable "Only my child or children" kept a live-looking
+  radio, with only a dashed edge to say so, 3 of 5). An unavailable option drops the radio and leads with "Not available:".
 
 ## L34. Live numbers say how old they are, and are counted where the data lives
 A number that changes on the day ("67 of 155 checked in") always says when it was read ("Updated 1:35 PM"), reloads
@@ -654,6 +672,16 @@ the scope, that shared parts aren't being redesigned, so the owner isn't surpris
   a bug, it goes to the shared issue, not into this piece.
 
 
+## L49. Every email the platform sends is on the admin emails list
+Any email or message the platform sends on its own (confirmations, reminders, invites, cancellations, updates)
+is listed in `src/lib/system-emails.ts`, so it shows on /admin/emails with a plain "Who gets it" line and wording
+an admin can change. The sender reads the saved wording (`customWords`/`loadSystemEmail`) and falls back to the
+built-in words. A new email isn't done until it's on that list.
+- **Why:** the admin list is where the owner sees and checks everything people receive. An email missing from
+  it is one nobody can find, review, or reword.
+- **Seen in:** item emails, 2026-12-11 (owner: "any email or communication sent from the platform should show
+  up in these lists"; the five bring-something emails were sent but never listed).
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails
@@ -700,6 +728,7 @@ before the panel sees it.
 - [ ] **L42** Every rule shows where the people it limits choose, in the same words the organizer set
 - [ ] **L43** Every change after publishing says who already signed up and whether they're told; rules that leave old sign-ups in place stay visible until dealt with
 - [ ] **L44** Every mock-up-vs-built pair compared; each difference fixed or logged as a builder choice for the owner
+- [ ] **L49** Every email the change sends is on the admin emails list (src/lib/system-emails.ts) and uses its saved wording
 - [ ] `npm run lint` passes (includes the automatic checks)
 
 ## L22. Nothing is red until someone has had a go
