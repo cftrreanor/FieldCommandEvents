@@ -465,6 +465,13 @@ select:has(> option[value=""][disabled]:checked) option {
 :root[data-keyboard="up"] .kb-hide {
   display: none;
 }
+/* A conference or meetings event's page while its Today card shows: the card is the day's one way in, so the day tab
+   bar (and the room the layout keeps for it) step aside there; every other page keeps them (spec 2026-12-10 setup
+   shared fixes, 2.4). */
+:root:has([data-today-card]) [data-day-tabs],
+:root:has([data-today-card]) [data-day-spacer] {
+  display: none;
+}
 :root[data-keyboard="up"] .kb-one-line {
   flex-wrap: nowrap;
 }

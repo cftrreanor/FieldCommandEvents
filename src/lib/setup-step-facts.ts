@@ -146,8 +146,11 @@ function meetingSteps(f: SetupFacts): SetupStepFacts {
     middleNote: times,
     count: null,
     done: { times: !times, place: !place, options: false },
+    // R7: one phrase per step, "Choose how you'll meet" (placeMissing's words, without the period).
     notes: { times, place: place?.replace(/\.$/, "") ?? null, options: "Optional" },
     // One day: no More options step; its one setting (the contact email) is on Publish (owner, 2026-11-09).
     skip: f.conferenceWeekly ? undefined : ["options"],
+    // Steps holding something saved count as reached on the step bar (spec 2026-12-10, 3.1).
+    saved: [...(f.conferenceTimesSaved ? ["times"] : []), ...(f.conferencePlaceChosen ? ["place"] : [])],
   };
 }

@@ -3,8 +3,9 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * What a setup step's pinned bar says is wrong right now ("Not saved", "Check the room"), so the step bar's header
- * says the same words beside the step's name (conference setup, K2). Null when the bar has nothing to warn about.
+ * What a conference or meetings step's pinned bar says about the step right now ("Add your day and hours", "3 boxes to
+ * fix"), so the step bar's lists say "Now · " and the same words (spec 2026-12-10, 3.2). Null when the bar has nothing
+ * to say.
  */
 let current: string | null = null;
 const listeners = new Set<() => void>();

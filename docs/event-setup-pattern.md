@@ -31,7 +31,11 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
    Next says just "Next". One rule (`volunteerSkips`) feeds the step bar, Publish, My events, and the checklist.
 5. **Every step says where it stands, in words, not color alone:** "Done", "Now", "Not yet", "Optional", or
    what it needs ("Add a job"). The step you're on always says "Now" first, with a capital after it ("Now · Add a job"). On phones,
-   the steps that need work are named in a line under the bar.
+   the steps that need work are named in a line under the bar. A step you haven't reached yet says "Not yet" and
+   looks plain; amber is only for a step you've been to that still needs something, or when you try to publish
+   (owner S2, 2026-12-10).
+   **Departure (volunteer events, owner S3):** their step bar still marks required steps ahead of you in amber until
+   [issue 456](https://github.com/cftrreanor/FieldCommandEvents/issues/456) is done.
 6. **Event settings is one link away from every step,** but it's a separate page with its own plain menu
    (no done circles, no "Optional" under items). Opened during setup, it says "Back to setup".
 7. **"Back" never jumps forward.** Step pages have no "Back to [event]" link; the step bar is the way
@@ -62,7 +66,7 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
     Publish button until it's ready.
     [L17]
 15. **"When you publish" says exactly what happens:** the page goes online, what opens (sign-up,
-    registration, booking), that nobody is emailed, and that you can unpublish. [L11]
+    registration, booking), and that you can unpublish. It doesn't say nobody is emailed (owner, 2026-12-11). [L11, L50]
 16. **One main button per screen.** Other cards on the same page use outline buttons. [L13]
 17. **Drafts aren't dashboards.** An empty card is one line with its first action ("No jobs yet", "Add a
     job"); cards for later stages (Contest day) wait until they're useful; the draft state is said once, at
@@ -80,7 +84,8 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
 19. **Each area's management page:** a status card with the link to share, Copy link, and Preview, then
     the settings (often in tabs).
 20. **Unpublish and Delete live only in Event settings, Publishing and more.** Unpublish says, for each
-    kind, what it stops, how many people are affected, and that they keep their place with nobody emailed.
+    kind, what it stops, how many people are affected, and that they keep their place and aren't told. With nobody
+    affected, it doesn't mention email (owner, 2026-12-11). [L50]
     Delete names what it removes. Unpublish is an outline; only Delete is red. [L13]
 21. **Changes that affect people who signed up are explicit.** A page where saving changes things for
     people already booked uses a Save button, says why only once something has changed, and warns about

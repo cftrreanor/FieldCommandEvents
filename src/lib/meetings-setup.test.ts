@@ -60,7 +60,7 @@ test("the waiting room runs from the first meeting's start to the last meeting's
 
 test("Where you'll meet says what's missing in the same words for both kinds (check, not tick)", () => {
   for (const kind of ["meeting", "conference"]) {
-    assert.equal(placeMissing(null, null, kind), "Add where you'll meet.");
+    assert.equal(placeMissing(null, null, kind), "Choose how you'll meet.");
     assert.equal(
       placeMissing({ ...SAMPLE, meeting_modes: ["video"], video_link: "https://zoom.us/j/1", waiting_room_confirmed: false }, null, kind),
       "Check that your meeting has a waiting room and runs the whole time.",
@@ -68,4 +68,10 @@ test("Where you'll meet says what's missing in the same words for both kinds (ch
   }
   assert.equal(placeMissing({ ...SAMPLE, meeting_modes: ["in_person"], room: "108" }, null, "meeting"), "Add the address.");
   assert.equal(placeMissing({ ...SAMPLE, meeting_modes: ["in_person"], room: "108" }, null, "conference"), "Add your school's address.");
+});
+
+test("one sentence for who sees bookings, the same for both kinds (R20)", () => {
+  const line = "Only your account's Hosts, this event's Co-hosts, and the people you've chosen to notify see who booked";
+  assert.equal(setupWords("meeting").whoSees, line);
+  assert.equal(setupWords("conference").whoSees, line);
 });

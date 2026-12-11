@@ -110,6 +110,13 @@ export function words(kind: string | null | undefined): KindWords {
  * "people" who book a meeting and "families" who book a conference, and each kind's own examples. Everything else on
  * those steps is the same for both.
  */
+/**
+ * Who sees bookings, one sentence for both kinds (spec 2026-12-10 R20): is_event_admin reads them (Hosts, and Co-hosts
+ * until 10 days after; 20261228000000_reschedule_meetings.sql), and notification addresses get booking emails with
+ * names (conference-bookings.ts, notificationEmails).
+ */
+const WHO_SEES = "Only your account's Hosts, this event's Co-hosts, and the people you've chosen to notify see who booked";
+
 export function setupWords(kind: string | null | undefined) {
   return kind === "meeting"
     ? {
@@ -130,6 +137,7 @@ export function setupWords(kind: string | null | undefined) {
         callFrom: "a work phone",
         oneAtATime: "one meetings event at a time",
         OneAtATime: "One meetings event at a time",
+        whoSees: WHO_SEES,
       }
     : {
         booker: "family",
@@ -147,6 +155,7 @@ export function setupWords(kind: string | null | undefined) {
         callFrom: "a school phone",
         oneAtATime: "one conference at a time",
         OneAtATime: "One conference at a time",
+        whoSees: WHO_SEES,
       };
 }
 

@@ -213,7 +213,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
   return (
     // data-sp1: the spacing standard (2026-12-09, SP1): 16 px under the header bar on phones, 12 under the step bar.
     <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-5xl flex-col" data-required-marks data-bar-says-missing data-sp1>
-      <SetupSteps eventId="" kind="meeting" facts={{ middleDone: false, middleNote: null, count: null, skip: ["options"] }} preview conference />
+      <SetupSteps eventId="" kind="meeting" facts={{ middleDone: false, middleNote: null, count: null, skip: ["options"] }} preview conference detailsLabel={setupWords(type).detailsTitle} />
       <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">{setupWords(type).detailsTitle}</h1>
       <p className="mt-1 text-sm text-muted">{changeKind}</p>
       {meeting ? meetingTrial : trialNote}
