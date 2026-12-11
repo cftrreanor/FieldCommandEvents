@@ -4,7 +4,7 @@
 that doesn't squeeze its status, and Description named on the Event settings row, for parent-teacher conferences and
 Meetings (`event_type` "conference" and "meeting"), which share this code.
 
-Phase: **Design, round 3** (after the round 2 light check). Decisions: `docs/design-decisions/2026-12-10-setup-shared-fixes.md`
+Phase: **Build** (round 3 approved, S13; built check S14). Decisions: `docs/design-decisions/2026-12-10-setup-shared-fixes.md`
 (S1–S8). Findings: round 1 from `docs/design-reviews/2026-12-10-meetings-setup-mockups.md` (1, 6, 8, 9, 14, 15, and
 the designer's D4); round 2 from the panel report `docs/design-reviews/2026-12-10-setup-shared-fixes-mockups.md`
 (findings 1–21 and the polish list, all taken under S7). Mock-ups:
