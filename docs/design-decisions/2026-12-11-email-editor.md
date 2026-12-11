@@ -12,12 +12,13 @@
 | EE3 | Light check (docs/design-reviews/2026-12-11-email-editor-light-check.md) found two severity 3s where the mock-up didn't match what the email sends: the notes after "You also signed up 2 other people" were missing, and one shift plus things to bring is its own case. Claude proposed: show those notes as fixed lines; four required calendar notes, one per case, each with its own preview button; a {{shifts}} field ("shifts" or "sign-up"); the footer's "This link is just for you…" sentence fixed; the blank-note error under its box and in the folded title; fields named after the words they make ({{is_your_shift}}); clicking a preview sentence opens its box | "Yes, make the fixes" |
 
 | EE4 | Build the new editor for all eleven Volunteers emails | "Yes, build it for all eleven" |
+| EE5 | The four builder choices below. The owner asked whether they could update these themselves; Claude explained 1–2 are wording they can edit, 3–4 are how the editor behaves, and recommended keeping all four | "Yes, push it and open the PR" |
 
 The five bring-something emails (branch claude/item-emails-admin) go out with this change.
 
 ## Builder choices for the owner (L44: differences from the approved mock-up)
 
-Not owner decisions until the owner says so:
+Kept as built (EE5):
 - **Reminder the day before:** "Can't make it anymore? Please cancel below…" moved out of the message into its own box ("If they can't make it"), so it stays last, after the instructions and the coordinator line, as the email sends it today.
 - **Shift canceled:** "Thanks for letting the organizers know." moved out of the message into its own box ("Sign-up closed"), next to "Sign-up still open", since only one of the two goes out.
 - **Other emails' cases:** Reminder (One shift, Several shifts, Shifts of people they signed up), Shift canceled (Sign-up still open, Sign-up closed), Item canceled (Still bringing something, Nothing left, The organizer took them off it), Signed up to bring something (Bringing things, Other people they signed up), File shared (New file, Updated file); the rest have one.
