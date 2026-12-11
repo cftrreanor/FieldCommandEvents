@@ -50,6 +50,19 @@ same component for a Coordinator's volunteer jobs, so they get the same changes.
 - The volunteer desk page (`/volunteers`), band check-in stations, and the public volunteer page.
 - Texting everyone at once, broadcast messages, and changing who's on a shift.
 
+## Added by the owner after round 1 (2026-12-11)
+
+"I want to also see screens of checking in a group and helping with something like parking (thinking about band
+competitions)." The owner means groups moving along an event's set path, such as choirs at a festival, and band contest
+stations. Owner EV2: draw both sides of a band contest's Parking stop (Bands and Volunteers).
+
+- **Band contest, Parking stop:** the Bands side (who's parked, who's due, who's late) and the Volunteers side with
+  this page's layout, and the switch between them. Built today on `contest-day/page.tsx`.
+- **Festival, a group along its path:** a group (a choir) checked in at one stop of its path, then moving to the next.
+  Built today on `event-day/page.tsx` and `day-board.tsx`.
+
+These are mock-ups to look at. Whether they join this piece's build is the owner's call after seeing them.
+
 ## Mock-ups to review
 
 Phone 390 in light and dark, desktop 1440, with made-up data: about 10 jobs on the event, the Coordinator leading 2,
