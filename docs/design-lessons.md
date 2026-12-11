@@ -54,6 +54,10 @@ done (invited, registered), full, closed and reopened, ended or past, and the bl
 - **Again in:** volunteer fixes mock-ups, 2026-12-08 (a fixed Coordinator email that failed to send went back to
   "invited" once the drawer closed; 3 of 5). **Sharper rule:** a half-done state (saved but not sent) is drawn where
   people look again, the list row, and stays until it's done ("invitation not sent · Send again").
+- **Again in:** setup shared fixes round 2, 2026-12-10 (the Today card kept "Run today's meetings" after the last
+  meeting and with nobody booked; "Booking open" after the last time; event over still led with Copy link; 4 of 5).
+  **Sharper rule:** for a page that changes through the day, draw its main action for each state (before, during,
+  between, after the last, nothing booked, over) and check the biggest button still matches the job.
 - **Again in:** sign-up start light check, 2026-12-10 (what happens to a moved shift if its box is never answered, and
   whether typed details survive a change of answer, weren't drawn; 4 of 5). **Sharper rule:** every choice box that
   can be left unanswered has its "left unanswered" result drawn, and every answer switch shows what's kept.
@@ -225,6 +229,9 @@ else is a calm "Before contest day" item with a due date and the reason for the 
   flagged a month early, unexplained "due Mar 6").
 - **Again in:** My team part 3 built ("Offer waiting" in amber for a normal pending offer).
   **Sharper rule:** waiting on someone else is neutral, never amber; amber means you need to act.
+- **Again in:** setup shared fixes mock-ups (the step you're on shown "◆ Now" in amber, and "◆ Not saved yet" on a
+  step nothing was typed into). **Sharper rule:** where you are is never a warning; amber is for a step you've been to
+  that still needs something.
 
 ## L10. No doors to empty rooms, no dead ends
 Don't offer a link or action before there's something behind it (a volunteer link with no jobs,
@@ -333,6 +340,9 @@ sees them and when. Defaults filled in from someone's profile are suggestions un
   co-hosts" everywhere else). One sentence about who sees what, quoted everywhere.
 - **Again in:** visitor check-in report mock-ups ("only hosts and co-hosts" while Volunteer Leads could read the same
   details for check-in; repeated three times in small text). Check the database's read rules before writing the line.
+- **Again in:** setup shared fixes mock-ups (an event-day screen for "another Host" who sees no names, copied from a
+  built message that a later migration made untrue: `20261228000000_reschedule_meetings.sql` gives Hosts and Co-hosts
+  the bookings). **Sharper check:** read the newest migration that defines the rule, not the built words about it.
 
 ## L19. A state that depends on a date is a state everywhere
 When something can be "scheduled" or "opens later", every badge, button, count, email, and
@@ -403,6 +413,8 @@ Every count, time, and "N directors" in a mock-up comes from the same sample dat
   Saturday) and round 2 (a break window over another group's slot; "2 groups after them" with 1 left; "Now" for a
   group nobody marked).
 - **Check:** for each number on a board, point to where it comes from; screens of the same moment show the same facts.
+- **Again in:** setup shared fixes mock-ups (the conference "don't fit" card said 1, its bar and button said 2; found
+  by all five reviewers).
 - **Again in:** sign-up start light check, 2026-12-10 (the moved shift was Concessions 4:00–5:30 in 18–19 and 22 but
   Carnival games 4:00–6:00 in 20 and 4:00–8:00 in 21b; 4 of 5). The story across screens is checked like the numbers.
 
@@ -670,6 +682,20 @@ built-in words. A new email isn't done until it's on that list.
 - **Seen in:** item emails, 2026-12-11 (owner: "any email or communication sent from the platform should show
   up in these lists"; the five bring-something emails were sent but never listed).
 
+## L50. Mention email only when someone would expect one
+Say who is or isn't emailed only when (a) the organizer is choosing whether to email ("Save and email 2
+families" or "I'll contact them myself"), or (b) people are affected by a change and would reasonably expect to
+be told (families who booked, when the room changes, the page is unpublished, or the event is deleted: "keep
+their times and aren't told it's unpublished"). Everywhere else (publishing, publishing again, the published
+note, a bar while editing with nobody signed up, opening sign-up, duplicating), say nothing about email.
+- **Why:** telling someone what we aren't doing, when they never expected it, adds words and a small worry
+  (owner: "It's like saying water is gluten free"). Kept for the cases where it answers a real question, so it
+  still means something there. L8 and L43 still hold: what we do say is true, and changes that affect people say
+  whether they're told.
+- **Seen in:** setup shared fixes round 3 canvas, 2026-12-11 (4 "Nobody is emailed" lines on the meetings and
+  conference screens, about 25 in the live app; owner: "log it as an issue (and a principle) for future
+  building").
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails
@@ -716,6 +742,7 @@ before the panel sees it.
 - [ ] **L42** Every rule shows where the people it limits choose, in the same words the organizer set
 - [ ] **L43** Every change after publishing says who already signed up and whether they're told; rules that leave old sign-ups in place stay visible until dealt with
 - [ ] **L44** Every mock-up-vs-built pair compared; each difference fixed or logged as a builder choice for the owner
+- [ ] **L50** Email is mentioned only where the organizer chooses to send one, or affected people would expect one
 - [ ] **L49** Every email the change sends is on the admin emails list (src/lib/system-emails.ts) and uses its saved wording
 - [ ] `npm run lint` passes (includes the automatic checks)
 

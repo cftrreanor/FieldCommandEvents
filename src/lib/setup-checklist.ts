@@ -96,6 +96,8 @@ export type SetupFacts = {
   conferenceMissing?: string | null;
   conferenceTimesMissing?: string | null;
   conferencePlaceMissing?: string | null;
+  /** A way to meet is saved (the step bar counts Where you'll meet as reached). */
+  conferencePlaceChosen?: boolean;
   /**
    * Why the account's plan won't let it publish (20261223000000_packages.sql), and for
    * "one at a time", the event already published. Null when the plan allows it.

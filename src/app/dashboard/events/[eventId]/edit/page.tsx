@@ -182,6 +182,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
             endTime: event.window_end ? utcToZonedTime(event.window_end, event.timezone) : "",
           }}
           next={{ href: `/dashboard/events/${eventId}/conferences/times`, label: "Meeting times" }}
+          settingsHref={`/dashboard/events/${eventId}/edit?section=details`}
           oneAtATime={
             one
               ? {
@@ -611,7 +612,8 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
               <h2 className="text-xl font-semibold">Team setup</h2>
               <p className="mb-4 mt-1 text-sm text-muted">
                 {conference
-                  ? "Co-hosts share your account: they can see your bookings, and reschedule or cancel meetings."
+                  ? // One sentence for who sees bookings (R20), then what Co-hosts can do.
+                    `${setupWords(event.event_type).whoSees}. Co-hosts can also reschedule or cancel meetings.`
                   : `Everyone helping you run ${event.name}, one tab per role.${
                       // Only when the package the account is on now includes them (account_plan.event_staff).
                       staffIncluded
