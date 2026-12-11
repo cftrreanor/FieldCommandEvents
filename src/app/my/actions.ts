@@ -10,7 +10,7 @@ import { getUser } from "@/lib/auth";
 import { getOrigin } from "@/lib/data";
 import { emailLayout, sendEmail } from "@/lib/email";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
-import { customWords, loadSystemEmail } from "@/lib/system-email-overrides";
+import { customWords, loadSystemEmail, partWords } from "@/lib/system-email-overrides";
 import { formatDate, formatDateRange, formatTimeRange, utcToZonedDate } from "@/lib/time";
 import { loadCalendarEntries, sendBookerHeadsUp, sendCancellation, sendItemCanceled, sendShiftSwitched } from "@/lib/volunteer-emails";
 import { forgetPass, hasPass, readPass } from "@/lib/volunteer-pass";
@@ -222,7 +222,8 @@ export async function emailMyLink(_prev: ActionState, formData: FormData): Promi
     );
 
   const origin = await getOrigin();
-  const custom = customWords("volunteer_link", await loadSystemEmail("volunteer_link"), { first_name: records[0].full_name.split(" ")[0] });
+  const saved = await loadSystemEmail("volunteer_link");
+  const custom = customWords("volunteer_link", saved, { first_name: records[0].full_name.split(" ")[0] });
   const { html, text } = emailLayout({
     heading: custom?.heading || "Your volunteer shifts",
     paragraphs: custom?.paragraphs ?? [`Hi ${records[0].full_name.split(" ")[0]}, here's your link to view or cancel your shifts. It's just for you.`],
@@ -231,7 +232,7 @@ export async function emailMyLink(_prev: ActionState, formData: FormData): Promi
       detail: formatDateRange(r.events.starts_on, r.events.ends_on),
       links: [{ label: "View my shifts", url: `${origin}/pass/${r.access_token}` }],
     })),
-    footer: "Didn't ask for this? You can ignore this email.",
+    footer: partWords("volunteer_link", saved, "footer", {}),
   });
   await sendEmail({ to: parsed.data, subject: custom?.subject || "Your volunteer shifts", html, text });
   return generic;

@@ -8025,6 +8025,47 @@ end $$;
 reset role;
 
 -- ---------------------------------------------------------------------------
+-- System emails: editable sentences (20270302000000_system_email_parts.sql)
+-- ---------------------------------------------------------------------------
+set role authenticated;
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}';
+do $$
+declare ok boolean := false;
+begin
+  begin
+    perform public.admin_save_system_email('volunteer_signup', 'Hi', 'Hello', 'Body', null, '{"cal_one":"x"}'::jsonb);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'a host can''t change a system email''s sentences';
+end $$;
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000006","email":"stranger@example.com"}';
+do $$ begin
+  perform public.admin_save_system_email('volunteer_signup', 'Hi', 'Hello', 'Body', null, '{"cal_one":"Your invite is attached.","others":""}'::jsonb);
+  assert (select parts->>'cal_one' = 'Your invite is attached.' and parts->>'others' = '' from public.system_email_overrides where key = 'volunteer_signup'),
+         'an admin saves the sentences, a blank one included (left out)';
+  perform public.admin_save_system_email('volunteer_signup', 'Hi', 'Hello', 'Body', null);
+  assert (select parts = '{}'::jsonb from public.system_email_overrides where key = 'volunteer_signup'),
+         'saving without sentences keeps the built-in ones';
+  begin
+    perform public.admin_save_system_email('volunteer_signup', 'Hi', 'Hello', 'Body', null, '{"cal_one":5}'::jsonb);
+    raise exception 'FAIL: saved a sentence that isn''t words';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.admin_save_system_email('volunteer_signup', 'Hi', 'Hello', 'Body', null, jsonb_build_object('cal_one', repeat('x', 1001)));
+    raise exception 'FAIL: saved a sentence that''s too long';
+  exception when invalid_parameter_value then null;
+  end;
+  begin
+    perform public.admin_save_system_email('volunteer_signup', 'Hi', 'Hello', 'Body', null, '["x"]'::jsonb);
+    raise exception 'FAIL: saved sentences that aren''t by name';
+  exception when invalid_parameter_value then null;
+  end;
+  perform public.admin_reset_system_email('volunteer_signup');
+end $$;
+reset role;
+
+-- ---------------------------------------------------------------------------
 -- One-tap host invitations and video passcodes (20261229000000_one_tap_host_invites_and_passcode.sql)
 -- ---------------------------------------------------------------------------
 insert into public.host_invitations (email, email_token, sent_at) values ('onetap@example.com', gen_random_uuid(), now());

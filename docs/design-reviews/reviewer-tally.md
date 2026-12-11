@@ -42,3 +42,4 @@ owner for dropping from that kind of check (owner, 2026-12-06: `docs/design-deci
 | 2026-12-10 | Sign-up start light check (round 3) | 0 (7) | 3 (7) | 2 (10) | 4 (8) | 2 (11) | — |
 | 2026-12-10 | Sign-up start short check (round 4) | 0 (4) | — | 6 (8) | — | 4 (9) | — |
 | 2026-12-10 | Sign-up start built check | — | — | — | 6 (6) | 2 (2) | — |
+| 2026-12-11 | Email editor (Signed up) light check | — | — | — | — | 8 (8) | — |

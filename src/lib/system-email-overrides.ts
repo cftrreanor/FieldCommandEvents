@@ -1,5 +1,5 @@
 import "server-only";
-import { systemEmail, systemEmailWords, type SystemEmailText } from "@/lib/system-emails";
+import { systemEmail, systemEmailWords, systemPartWords, type SystemEmailText } from "@/lib/system-emails";
 import { brand } from "@/lib/brand";
 import { createAdminClient } from "@/lib/supabase/server";
 
@@ -18,16 +18,15 @@ export async function loadSystemEmail(key: string): Promise<SystemEmailText | nu
 
 async function readSystemEmail(key: string): Promise<SystemEmailText | null> {
   try {
-    const { data, error } = await createAdminClient()
-      .from("system_email_overrides")
-      .select("subject, heading, body, button_label")
-      .eq("key", key)
-      .maybeSingle();
+    const read = (columns: string) => createAdminClient().from("system_email_overrides").select(columns).eq("key", key).maybeSingle();
+    let { data, error } = await read("subject, heading, body, button_label, parts");
+    // Before the 20270302000000 update there are no edited sentences: read the rest.
+    if (error?.code === "42703") ({ data, error } = await read("subject, heading, body, button_label"));
     if (error) {
       if (error.code !== "42P01" && error.code !== "PGRST205") console.error("loadSystemEmail failed", error.message);
       return null;
     }
-    return data;
+    return data as unknown as SystemEmailText | null;
   } catch (e) {
     console.error("loadSystemEmail failed", e);
     return null;
@@ -39,4 +38,13 @@ export function customWords(key: string, saved: SystemEmailText | null, vars: Re
   const email = systemEmail(key);
   if (!email || !saved) return null;
   return systemEmailWords(email, saved, { brand: brand.name, ...vars });
+}
+
+/**
+ * One of an email's sentences added when they apply (or its footer), filled in: the saved words, or the starting
+ * words when nothing is saved for it. "" when an admin left it blank: leave it out.
+ */
+export function partWords(key: string, saved: SystemEmailText | null, part: string, vars: Record<string, string>) {
+  const email = systemEmail(key);
+  return email ? systemPartWords(email, saved, part, { brand: brand.name, ...vars }) : "";
 }

@@ -9,7 +9,7 @@ export type SavedSystemEmail = SystemEmailText & { key: string; updated_at: stri
 export async function loadSavedSystemEmails(): Promise<Map<string, SavedSystemEmail>> {
   const { data, error } = await createAdminClient()
     .from("system_email_overrides")
-    .select("key, subject, heading, body, button_label, updated_at, editor:profiles!system_email_overrides_updated_by_fkey(full_name)");
+    .select("key, subject, heading, body, button_label, parts, updated_at, editor:profiles!system_email_overrides_updated_by_fkey(full_name)");
   if (error) {
     if (isSchemaError(error)) missing();
     throw error;
