@@ -359,7 +359,7 @@ export function PackagesGrid({
             {row(
               "Best for",
               (p) => {
-                if (isFreePackage(p.code)) return note("Not used: shown as one line");
+                if (isFreePackage(p.code)) return note("Not used");
                 const bf = bestFor(p);
                 return (
                   <button
