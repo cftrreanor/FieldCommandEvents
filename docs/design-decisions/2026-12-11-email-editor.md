@@ -25,3 +25,14 @@ Kept as built (EE5):
 - **The blank-note message** reads "Write “Calendar note: Several shifts”: people need it." (the mock-up said "…people need to know how their invite works").
 - **A blank "Other people they signed up" sentence** leaves out only that sentence; the fixed notes after it ("Anyone with an email gets their own confirmation", and the reminder note for people with no email) still go out.
 
+
+## The four missing shift emails (2026-12-11)
+
+The owner asked: "Add the missing shift emails to the list". Added under Volunteers, in the same editor: Signed up by
+someone else, Switched shifts, Heads-up: someone they signed up changed, and Reminder for people they signed up.
+
+Owner OK ("Yes, push it and open the PR", after asking whether they can still update the subject; they can, except for putting the name back): the last two used the volunteer's name in the
+subject ("Riley switched shifts: Fall Fair", "Tomorrow: Riley's shift at Fall Fair"). That name is often a child's, and
+the editor's rule is that children's names never go in subjects (our sent-email log keeps subjects). They now read
+"Someone you signed up switched shifts: Fall Fair" and "Tomorrow: their shift at Fall Fair"; the name stays in the
+heading and message.

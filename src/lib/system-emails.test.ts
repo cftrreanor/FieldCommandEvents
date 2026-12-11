@@ -6,7 +6,7 @@ import { caseForPart, checkSystemText, partText, previewEmail, SYSTEM_EMAILS, sy
 const volunteers = SYSTEM_EMAILS.filter((e) => e.group === "Volunteers");
 
 test("every Volunteers email has a real preview, and every sentence shows in one of its cases (owner EE1)", () => {
-  assert.equal(volunteers.length, 11);
+  assert.equal(volunteers.length, 15);
   for (const email of volunteers) {
     assert.ok(email.cases?.length, `${email.key} has preview cases`);
     for (const p of email.parts ?? []) assert.ok(caseForPart(email, p.key), `${email.key}: “${p.label}” shows in a case`);

@@ -154,7 +154,9 @@ export function SystemEmailEditor({
 
         {(email.starting.button_label || footers.length > 0) && (
           <div className={`space-y-3 ${email.parts?.length ? "border-t border-border pt-3" : ""}`}>
-            {email.parts?.length ? <p className="text-sm font-semibold">{footers.length ? "Button and footer" : "Button"}</p> : null}
+            {email.parts?.length ? (
+              <p className="text-sm font-semibold">{email.starting.button_label ? (footers.length ? "Button and footer" : "Button") : "Footer"}</p>
+            ) : null}
             {email.starting.button_label && (
               <label className="block space-y-1">
                 <span className="text-xs font-semibold text-muted">Button text (blank: “{email.starting.button_label}”)</span>
