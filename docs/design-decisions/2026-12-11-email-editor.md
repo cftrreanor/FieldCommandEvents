@@ -31,7 +31,7 @@ Kept as built (EE5):
 The owner asked: "Add the missing shift emails to the list". Added under Volunteers, in the same editor: Signed up by
 someone else, Switched shifts, Heads-up: someone they signed up changed, and Reminder for people they signed up.
 
-Builder choice for the owner (not decided until the owner says so): the last two used the volunteer's name in the
+Owner OK ("Yes, push it and open the PR", after asking whether they can still update the subject; they can, except for putting the name back): the last two used the volunteer's name in the
 subject ("Riley switched shifts: Fall Fair", "Tomorrow: Riley's shift at Fall Fair"). That name is often a child's, and
 the editor's rule is that children's names never go in subjects (our sent-email log keeps subjects). They now read
 "Someone you signed up switched shifts: Fall Fair" and "Tomorrow: their shift at Fall Fair"; the name stays in the
