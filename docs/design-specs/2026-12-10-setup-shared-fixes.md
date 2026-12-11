@@ -67,6 +67,14 @@ fallback in today's build too) and time fields cut off at 320 px (shared field, 
 Checked by Claude against the design-lessons self-check (quick-fix level: fixes the owner already approved). Not
 re-reviewed by the panel.
 
+### Canvas comments (owner S9, S10)
+
+- After the last meeting with one not marked: the card asks "Did [name] come to the [time] meeting?" with a filled "Log who came" button
+- Your meetings has no progress bar on conferences and Meetings (volunteer events: still open)
+- When booking has closed, the booking card is one row: "Your booking page" with "Booking closed" and ↗
+- Publish while unpublished: no second "See who booked" link. "Preview the booking page ↗" is a plain link that opens a new tab
+- Email is mentioned only when the organizer chooses whether to send one, or when affected people would expect one (L50). Removed from the published note, the ⓘ on Unpublished, "When you publish again", and the Place bar with nobody booked. The unpublished warning says families "keep their times and aren't told it's unpublished". The live conference-publish.tsx lines change to match. The rest of the app is issue 470
+
 ## Round 2 changes (panel findings, owner S4–S7)
 
 | Finding | What changed |

@@ -682,6 +682,20 @@ built-in words. A new email isn't done until it's on that list.
 - **Seen in:** item emails, 2026-12-11 (owner: "any email or communication sent from the platform should show
   up in these lists"; the five bring-something emails were sent but never listed).
 
+## L50. Mention email only when someone would expect one
+Say who is or isn't emailed only when (a) the organizer is choosing whether to email ("Save and email 2
+families" or "I'll contact them myself"), or (b) people are affected by a change and would reasonably expect to
+be told (families who booked, when the room changes, the page is unpublished, or the event is deleted: "keep
+their times and aren't told it's unpublished"). Everywhere else (publishing, publishing again, the published
+note, a bar while editing with nobody signed up, opening sign-up, duplicating), say nothing about email.
+- **Why:** telling someone what we aren't doing, when they never expected it, adds words and a small worry
+  (owner: "It's like saying water is gluten free"). Kept for the cases where it answers a real question, so it
+  still means something there. L8 and L43 still hold: what we do say is true, and changes that affect people say
+  whether they're told.
+- **Seen in:** setup shared fixes round 3 canvas, 2026-12-11 (4 "Nobody is emailed" lines on the meetings and
+  conference screens, about 25 in the live app; owner: "log it as an issue (and a principle) for future
+  building").
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails
@@ -728,6 +742,7 @@ before the panel sees it.
 - [ ] **L42** Every rule shows where the people it limits choose, in the same words the organizer set
 - [ ] **L43** Every change after publishing says who already signed up and whether they're told; rules that leave old sign-ups in place stay visible until dealt with
 - [ ] **L44** Every mock-up-vs-built pair compared; each difference fixed or logged as a builder choice for the owner
+- [ ] **L50** Email is mentioned only where the organizer chooses to send one, or affected people would expect one
 - [ ] **L49** Every email the change sends is on the admin emails list (src/lib/system-emails.ts) and uses its saved wording
 - [ ] `npm run lint` passes (includes the automatic checks)
 

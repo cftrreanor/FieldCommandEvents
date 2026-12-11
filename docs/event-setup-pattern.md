@@ -66,7 +66,7 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
     Publish button until it's ready.
     [L17]
 15. **"When you publish" says exactly what happens:** the page goes online, what opens (sign-up,
-    registration, booking), that nobody is emailed, and that you can unpublish. [L11]
+    registration, booking), and that you can unpublish. It doesn't say nobody is emailed (owner, 2026-12-11). [L11, L50]
 16. **One main button per screen.** Other cards on the same page use outline buttons. [L13]
 17. **Drafts aren't dashboards.** An empty card is one line with its first action ("No jobs yet", "Add a
     job"); cards for later stages (Contest day) wait until they're useful; the draft state is said once, at
@@ -84,7 +84,8 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
 19. **Each area's management page:** a status card with the link to share, Copy link, and Preview, then
     the settings (often in tabs).
 20. **Unpublish and Delete live only in Event settings, Publishing and more.** Unpublish says, for each
-    kind, what it stops, how many people are affected, and that they keep their place with nobody emailed.
+    kind, what it stops, how many people are affected, and that they keep their place and aren't told. With nobody
+    affected, it doesn't mention email (owner, 2026-12-11). [L50]
     Delete names what it removes. Unpublish is an outline; only Delete is red. [L13]
 21. **Changes that affect people who signed up are explicit.** A page where saving changes things for
     people already booked uses a Save button, says why only once something has changed, and warns about
