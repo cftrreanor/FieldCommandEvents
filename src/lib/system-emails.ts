@@ -225,6 +225,36 @@ function itemsSignupCase(label: string, group: boolean): PreviewCase {
   };
 }
 
+function addedCase(label: string, rows: PreviewRow[], vars: Record<string, string>): PreviewCase {
+  return {
+    key: label.toLowerCase().replace(/[^a-z]+/g, "_"),
+    label,
+    vars,
+    blocks: [
+      { kind: "body" },
+      { kind: "rows", rows: rows.map((r) => ({ ...r, detail: `${r.detail}\nChange my sign-up · Cancel my sign-up` })) },
+      { kind: "button", label: "View my sign-up" },
+      { kind: "footer", part: "footer", tail: "This link is just for you; anyone you forward it to can change and cancel your sign-up." },
+    ],
+  };
+}
+function contactCase(label: string, rows: PreviewRow[], vars: Record<string, string>): PreviewCase {
+  return {
+    key: label.toLowerCase().replace(/[^a-z]+/g, "_"),
+    label,
+    vars,
+    blocks: [
+      { kind: "body" },
+      { kind: "fixed", text: "Concessions: Wear closed-toe shoes. Aprons are in the snack stand." },
+      { kind: "part", key: "leads" },
+      { kind: "part", key: "cancel" },
+      { kind: "rows", rows },
+      { kind: "button", label: "Change or cancel their shifts" },
+      { kind: "footer", part: "footer" },
+    ],
+  };
+}
+
 export const SYSTEM_EMAILS: SystemEmail[] = [
   {
     key: "host_invitation",
@@ -827,6 +857,144 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
         vars: { change: "updated", a_change: "an updated" },
         blocks: [{ kind: "body" }, { kind: "button", label: "View my shifts" }, { kind: "footer" }],
       },
+    ],
+  },
+  {
+    key: "volunteer_added_by_someone",
+    group: "Volunteers",
+    name: "Signed up by someone else",
+    description:
+      "Goes to someone with an email of their own when another person signs them up for shifts. One shift comes with a calendar invite. Their link lets only them change or cancel their own shifts.",
+    fields: [
+      { key: "first_name", label: "Their first name", sample: "Riley" },
+      { key: "booker", label: "Who signed them up (first name)", sample: "Sam" },
+      { key: "event_name", label: "Event name", sample: "Lakeside Marching Classic" },
+      { key: "what", label: "The shift and when, or how many shifts", sample: "Concessions at 4:00 PM on Saturday, October 24" },
+    ],
+    required: [],
+    starting: {
+      subject: "{{booker}} signed you up: {{event_name}}",
+      heading: "You're signed up for {{event_name}}",
+      body: "Hi {{first_name}}, {{booker}} signed you up to help with {{what}}.\n\nCan't make it, or need a different time? Use the links below. Only you can change or cancel your spot with them.",
+      button_label: "View my sign-up",
+    },
+    locked: [],
+    parts: [
+      {
+        key: "footer",
+        label: "Footer",
+        when: "Always",
+        required: true,
+        place: "footer",
+        starting: "You're receiving this because {{booker}} signed you up to volunteer through {{brand}}.",
+        then: "“This link is just for you; anyone you forward it to can change and cancel your sign-up.”",
+      },
+    ],
+    cases: [
+      addedCase("One shift", [SHIFT_1], {}),
+      addedCase("Several shifts", [SHIFT_1, SHIFT_2], { what: "2 shifts at Lakeside Marching Classic, starting with Concessions at 4:00 PM on Saturday, October 24" }),
+    ],
+  },
+  {
+    key: "volunteer_shift_switched",
+    group: "Volunteers",
+    name: "Switched shifts",
+    description: "Goes to a volunteer when they switch one of their shifts. Their calendar invite moves with it.",
+    fields: [...volunteerFields, { key: "station", label: "Their new sign-up", sample: "Setup crew" }],
+    required: [],
+    starting: {
+      subject: "Switched: your shift at {{event_name}}",
+      heading: "You switched shifts",
+      body: "Hi {{first_name}}, you're now signed up for {{station}} at {{event_name}}.",
+      button_label: "View or change my shifts",
+    },
+    locked: [],
+    parts: [{ key: "calendar", label: "Calendar note", when: "Always", required: true, starting: UPDATED_TIP }],
+    cases: [
+      {
+        key: "one",
+        label: "Switched",
+        blocks: [{ kind: "body" }, { kind: "part", key: "calendar" }, { kind: "rows", rows: [SHIFT_2] }, { kind: "button", label: "View or change my shifts" }, { kind: "footer" }],
+      },
+    ],
+  },
+  {
+    key: "volunteer_booker_heads_up",
+    group: "Volunteers",
+    name: "Heads-up: someone they signed up changed",
+    description: "Goes to the person who signed others up when one of them switches or cancels a shift. Nothing for them to do.",
+    fields: [
+      { key: "first_name", label: "Their first name", sample: "Sam" },
+      { key: "who", label: "Who changed (often a child)", sample: "Riley" },
+      { key: "event_name", label: "Event name", sample: "Lakeside Marching Classic" },
+      { key: "did", label: "“switched shifts” or “canceled a shift”", sample: "switched shifts" },
+      {
+        key: "what_changed",
+        label: "What changed",
+        sample: "switched from Concessions, 4:00–6:00 PM to Setup crew, 2:00–4:00 PM",
+      },
+    ],
+    required: [],
+    private: ["who"],
+    starting: {
+      subject: "Someone you signed up {{did}}: {{event_name}}",
+      heading: "{{who}} {{did}}",
+      body: "Hi {{first_name}}, {{who}}, who you signed up for {{event_name}}, {{what_changed}}.\n\nJust letting you know. There's nothing you need to do.",
+      button_label: null,
+    },
+    locked: [],
+    parts: [
+      { key: "footer", label: "Footer", when: "Always", required: true, place: "footer", starting: "You're receiving this because you signed {{who}} up to volunteer through {{brand}}." },
+    ],
+    cases: [
+      { key: "switched", label: "Switched shifts", blocks: [{ kind: "body" }, { kind: "footer", part: "footer" }] },
+      {
+        key: "canceled",
+        label: "Canceled a shift",
+        vars: { did: "canceled a shift", what_changed: "is no longer signed up for Concessions, 4:00–6:00 PM" },
+        blocks: [{ kind: "body" }, { kind: "footer", part: "footer" }],
+      },
+    ],
+  },
+  {
+    key: "volunteer_contact_reminder",
+    group: "Volunteers",
+    name: "Reminder for people they signed up",
+    description:
+      "Goes the day before to whoever signed up people with no email of their own (a parent who signed up their child), with everyone's shifts tomorrow.",
+    fields: [
+      { key: "first_name", label: "Their first name", sample: "Sam" },
+      { key: "who", label: "Who's volunteering (often a child)", sample: "Riley" },
+      { key: "event_name", label: "Event name", sample: "Lakeside Marching Classic" },
+      { key: "at_venue", label: "“at” and the venue (blank when there's none)", sample: "at Lakeside Stadium" },
+      { key: "is_or_are", label: "“is” or “are”", sample: "is" },
+      { key: "is_the_shift", label: "“is the shift” or “are the shifts”", sample: "is the shift" },
+      { key: "shifts", label: "“shift” or “shifts”", sample: "shift" },
+      { key: "the_lead_is", label: "“The Coordinator is” or “The Coordinators are”", sample: "The Coordinator is" },
+      { key: "leads", label: "The coordinators' names and phone numbers", sample: "Pat Moreno at (512) 555-0142" },
+    ],
+    required: [],
+    private: ["who"],
+    starting: {
+      subject: "Tomorrow: their {{shifts}} at {{event_name}}",
+      heading: "See you tomorrow at {{event_name}}",
+      body: "Hi {{first_name}}, a reminder that {{who}} {{is_or_are}} volunteering tomorrow {{at_venue}}. Here {{is_the_shift}}.",
+      button_label: "Change or cancel their shifts",
+    },
+    locked: [],
+    parts: [
+      { key: "leads", label: "Who to ask on the day", when: "When their sign-up has a coordinator", starting: "Questions on the day? {{the_lead_is}} {{leads}}." },
+      { key: "cancel", label: "If they can't make it", when: "Always, after the rest", starting: "Can't make it anymore? Please cancel below so someone else can take the spot." },
+      { key: "footer", label: "Footer", when: "Always", required: true, place: "footer", starting: "You're receiving this because you signed up {{who}} to volunteer through {{brand}}." },
+    ],
+    cases: [
+      contactCase("One person", [{ ...THEIR_SHIFT, detail: SHIFT_1.detail }], {}),
+      contactCase("Two people", [{ ...THEIR_SHIFT, detail: SHIFT_1.detail }, { title: "Jordan L. · Setup crew · 2:00–4:00 PM", detail: SHIFT_2.detail }], {
+        who: "Riley and Jordan",
+        is_or_are: "are",
+        is_the_shift: "are the shifts",
+        shifts: "shifts",
+      }),
     ],
   },
   {

@@ -614,9 +614,12 @@ export async function sendAddedToGroup(entries: CalendarEntry[], bookerFirstName
       ? `${first.station_name} at ${formatTime(first.starts_at, tz)} on ${day}`
       : `${mine.length} shifts at ${first.event_name}, starting with ${first.station_name} at ${formatTime(first.starts_at, tz)} on ${day}`;
   const link = manageUrl(origin, first);
+  const saved = await loadSystemEmail("volunteer_added_by_someone");
+  const vars = { first_name: first.volunteer_name.split(" ")[0], booker: bookerFirstName, event_name: first.event_name, what };
+  const custom = customWords("volunteer_added_by_someone", saved, vars);
   const { html, text } = emailLayout({
-    heading: `You're signed up for ${first.event_name}`,
-    paragraphs: [
+    heading: custom?.heading || `You're signed up for ${first.event_name}`,
+    paragraphs: custom?.paragraphs ?? [
       `Hi ${first.volunteer_name.split(" ")[0]}, ${bookerFirstName} signed you up to help with ${what}.`,
       "Can't make it, or need a different time? Use the links below. Only you can change or cancel your spot with them.",
     ],
@@ -628,13 +631,13 @@ export async function sendAddedToGroup(entries: CalendarEntry[], bookerFirstName
         { label: "Cancel my sign-up", url: `${link}?go=cancel` },
       ],
     })),
-    button: { label: "View my sign-up", url: link },
-    footer: `You're receiving this because ${bookerFirstName} signed you up to volunteer through ${brand.name}. This link is just for you; anyone you forward it to can change and cancel your sign-up.`,
+    button: { label: custom?.button || "View my sign-up", url: link },
+    footer: `${partWords("volunteer_added_by_someone", saved, "footer", vars)} This link is just for you; anyone you forward it to can change and cancel your sign-up.`.trim(),
   });
   return sendEmail({
     to: first.volunteer_email,
     eventId: first.event_id,
-    subject: `${bookerFirstName} signed you up: ${first.event_name}`,
+    subject: custom?.subject || `${bookerFirstName} signed you up: ${first.event_name}`,
     html,
     text,
     ...(mine.length === 1 ? { invite: invite("REQUEST", first, origin) } : {}),
@@ -643,19 +646,22 @@ export async function sendAddedToGroup(entries: CalendarEntry[], bookerFirstName
 
 /** A volunteer switched one of their shifts: the new details, and their calendar invite moves with it. */
 export async function sendShiftSwitched(e: CalendarEntry, tz: string, origin: string) {
+  const saved = await loadSystemEmail("volunteer_shift_switched");
+  const vars = { ...volunteerVars(e), station: e.station_name };
+  const custom = customWords("volunteer_shift_switched", saved, vars);
   const { html, text } = emailLayout({
-    heading: "You switched shifts",
+    heading: custom?.heading || "You switched shifts",
     paragraphs: [
-      `Hi ${e.volunteer_name.split(" ")[0]}, you're now signed up for ${e.station_name} at ${e.event_name}.`,
-      "If you added our calendar invite, it updates automatically. If you added a copy to another calendar, please update it yourself.",
+      ...(custom?.paragraphs ?? [`Hi ${e.volunteer_name.split(" ")[0]}, you're now signed up for ${e.station_name} at ${e.event_name}.`]),
+      ...[partWords("volunteer_shift_switched", saved, "calendar", vars)].filter(Boolean),
     ],
     rows: [shiftRow(e, tz, origin, false)],
-    button: { label: "View or change my shifts", url: manageUrl(origin, e) },
+    button: { label: custom?.button || "View or change my shifts", url: manageUrl(origin, e) },
   });
   return sendEmail({
     to: e.volunteer_email,
     eventId: e.event_id,
-    subject: `Switched: your shift at ${e.event_name}`,
+    subject: custom?.subject || `Switched: your shift at ${e.event_name}`,
     html,
     text,
     invite: invite("REQUEST", e, origin),
@@ -670,20 +676,24 @@ export async function sendBookerHeadsUp(
   event: { id: string; name: string },
 ) {
   const first = booker.name.split(/\s+/)[0];
+  const did = change.kind === "switched" ? "switched shifts" : "canceled a shift";
+  const whatChanged = change.kind === "switched" ? `switched from ${change.from} to ${change.to}` : `is no longer signed up for ${change.shift}`;
+  const saved = await loadSystemEmail("volunteer_booker_heads_up");
+  const vars = { first_name: first, who, event_name: event.name, did, what_changed: whatChanged };
+  const custom = customWords("volunteer_booker_heads_up", saved, vars);
   const { html, text } = emailLayout({
-    heading: change.kind === "switched" ? `${who} switched shifts` : `${who} canceled a shift`,
-    paragraphs: [
-      change.kind === "switched"
-        ? `Hi ${first}, ${who}, who you signed up for ${event.name}, switched from ${change.from} to ${change.to}.`
-        : `Hi ${first}, ${who}, who you signed up for ${event.name}, is no longer signed up for ${change.shift}.`,
+    heading: custom?.heading || `${who} ${did}`,
+    paragraphs: custom?.paragraphs ?? [
+      `Hi ${first}, ${who}, who you signed up for ${event.name}, ${whatChanged}.`,
       "Just letting you know. There's nothing you need to do.",
     ],
-    footer: `You're receiving this because you signed ${who} up to volunteer through ${brand.name}.`,
+    footer: partWords("volunteer_booker_heads_up", saved, "footer", vars),
   });
   return sendEmail({
     to: booker.email,
     eventId: event.id,
-    subject: change.kind === "switched" ? `${who} switched shifts: ${event.name}` : `${who} canceled: ${event.name}`,
+    // Not their name: subjects are kept in the sent-email log, and it's often a child's.
+    subject: custom?.subject || `Someone you signed up ${did}: ${event.name}`,
     html,
     text,
   });
@@ -757,22 +767,37 @@ export async function sendContactReminder(
   const names = [...new Set(entries.map((e) => e.volunteer_name))];
   const who = firstNames(names);
   const leads = [...new Set(entries.filter((e) => e.lead_name).map((e) => `${e.lead_name}${e.lead_phone ? ` at ${formatPhone(e.lead_phone)}` : ""}`))];
+  const saved = await loadSystemEmail("volunteer_contact_reminder");
+  const vars = {
+    first_name: contact.name.split(" ")[0],
+    who,
+    event_name: first.event_name,
+    at_venue: first.venue_name ? `at ${first.venue_name}` : "",
+    is_or_are: names.length === 1 ? "is" : "are",
+    is_the_shift: entries.length === 1 ? "is the shift" : "are the shifts",
+    shifts: entries.length === 1 ? "shift" : "shifts",
+    the_lead_is: `The ${leads.length === 1 ? words(first.event_type).leadIs : words(first.event_type).leadsAre}`,
+    leads: leads.join(" and "),
+  };
+  const custom = customWords("volunteer_contact_reminder", saved, vars);
+  const part = (k: string) => partWords("volunteer_contact_reminder", saved, k, vars);
   const { html, text } = emailLayout({
-    heading: `See you tomorrow at ${first.event_name}`,
+    heading: custom?.heading || `See you tomorrow at ${first.event_name}`,
     paragraphs: [
-      `Hi ${contact.name.split(" ")[0]}, a reminder that ${who} ${names.length === 1 ? "is" : "are"} volunteering tomorrow${first.venue_name ? ` at ${first.venue_name}` : ""}. Here ${entries.length === 1 ? "is the shift" : "are the shifts"}.`,
+      ...(custom?.paragraphs ?? [
+        `Hi ${contact.name.split(" ")[0]}, a reminder that ${who} ${names.length === 1 ? "is" : "are"} volunteering tomorrow${first.venue_name ? ` at ${first.venue_name}` : ""}. Here ${entries.length === 1 ? "is the shift" : "are the shifts"}.`,
+      ]),
       ...entries.filter((e) => e.instructions).map((e) => withLinks(`${e.station_name}: ${e.instructions}`)),
-      ...(leads.length
-        ? [`Questions on the day? The ${leads.length === 1 ? words(first.event_type).leadIs : words(first.event_type).leadsAre} ${leads.join(" and ")}.`]
-        : []),
-      "Can't make it anymore? Please cancel below so someone else can take the spot.",
+      ...(leads.length && part("leads") ? [part("leads")] : []),
+      ...[part("cancel")].filter(Boolean),
     ],
     rows: entries.map((e) => ({ ...shiftRow(e, tz, origin, false), title: `${e.volunteer_name} · ${jobAndShift(e.station_name, e.shift_title)}` })),
-    button: { label: "Change or cancel their shifts", url: manageUrl(origin, { access_token: contact.accessToken }) },
-    footer: `You're receiving this because you signed up ${who} to volunteer through ${brand.name}.`,
+    button: { label: custom?.button || "Change or cancel their shifts", url: manageUrl(origin, { access_token: contact.accessToken }) },
+    footer: part("footer"),
   });
-  // "Tomorrow: Riley's shift at Spring Potluck", "Tomorrow: Riley and Sam's shifts at Spring Potluck".
-  const subject = `Tomorrow: ${who}'s ${entries.length === 1 ? "shift" : "shifts"} at ${first.event_name}`;
+  // "Tomorrow: their shift at Spring Potluck": not the names, which are often a child's (subjects are kept in the
+  // sent-email log).
+  const subject = custom?.subject || `Tomorrow: their ${entries.length === 1 ? "shift" : "shifts"} at ${first.event_name}`;
   return sendEmail({ to: contact.email, eventId: first.event_id, subject, html, text });
 }
 
