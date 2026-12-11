@@ -6,7 +6,7 @@ import { requirePlatformAdmin } from "@/lib/admin";
 import { brand } from "@/lib/brand";
 import { getOrigin } from "@/lib/data";
 import { emailLayout, sendEmail } from "@/lib/email";
-import { checkSystemText, sampleVars, systemEmail, systemEmailWords, type SystemEmailText } from "@/lib/system-emails";
+import { checkSystemText, previewEmail, sampleVars, systemEmail, systemEmailWords, type SystemEmailText } from "@/lib/system-emails";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -19,12 +19,30 @@ export async function saveSystemEmail(key: string, _prev: ActionState, formData:
   const email = systemEmail(key);
   if (!email) return { error: "That email wasn't found." };
   const get = (k: string) => String(formData.get(k) ?? "").replace(/\r\n/g, "\n").trim();
-  const t: SystemEmailText = { subject: get("subject"), heading: get("heading"), body: get("body"), button_label: get("button") || null };
+  const parts = Object.fromEntries((email.parts ?? []).map((p) => [p.key, get(`part:${p.key}`)]));
+  const t: SystemEmailText = { subject: get("subject"), heading: get("heading"), body: get("body"), button_label: get("button") || null, parts };
   const problem = checkSystemText(email, t);
   if (problem) return { error: problem };
 
   if (formData.get("intent") === "test") {
     if (!user.email) return { error: "Your account has no email address to send the test to." };
+    if (email.cases?.length) {
+      // The case showing in the preview, as it would really go out (sample details, real layout).
+      const pv = previewEmail(email, t, get("case"), brand.name);
+      const footer = pv.pieces.find((x) => x.kind === "footer");
+      const button = pv.pieces.find((x) => x.kind === "button");
+      const { html, text } = emailLayout({
+        heading: pv.heading,
+        paragraphs: pv.pieces.flatMap((x) => (x.kind === "text" || x.kind === "fixed" ? [x.text] : [])),
+        rows: pv.pieces.flatMap((x) => (x.kind === "rows" ? x.rows : [])),
+        button: button?.kind === "button" ? { label: button.label, url: await getOrigin() } : undefined,
+        footer: [footer?.kind === "footer" ? [footer.text, footer.tail].filter(Boolean).join(" ") : "", `A test of the “${email.name}” email, filled in with sample details.`]
+          .filter(Boolean)
+          .join(" "),
+      });
+      const ok = await sendEmail({ to: user.email, subject: `[Test] ${pv.subject}`, html, text });
+      return ok ? { ok: true, message: `Sent a test to ${user.email}. It isn't saved yet.` } : { error: "The test couldn't be sent. Try again in a minute." };
+    }
     const words = systemEmailWords(email, t, sampleVars(email, brand.name));
     const { html, text } = emailLayout({
       heading: words.heading,
@@ -42,6 +60,7 @@ export async function saveSystemEmail(key: string, _prev: ActionState, formData:
     p_heading: t.heading,
     p_body: t.body,
     p_button_label: t.button_label,
+    ...(email.parts?.length ? { p_parts: parts } : {}),
   });
   if (error) return { error: error.code === "42501" ? error.message : friendlyDbError(error) };
   revalidatePath("/admin/emails", "layout");

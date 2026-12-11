@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mock-up: Signed up email editor</title>
+<style>
+:root{--bg:#0b1a2c;--side:#0a1726;--surface:#10233a;--field:#132a45;--border:#243b57;--fg:#e8eef5;--muted:#9fb0c3;--accent:#8fb8e8;--danger:#ff8a80}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+aside{background:var(--side);padding:20px 14px;border-right:1px solid var(--border)}aside .logo{font-weight:800;letter-spacing:.5px}aside h4{font-size:12px;letter-spacing:.06em;margin:22px 8px 6px}aside a{display:block;color:var(--fg);text-decoration:none;padding:6px 8px;border-radius:6px}aside a.on{background:#1b3150}
+main{padding:24px 28px}
+.top{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid var(--border);padding-bottom:14px;margin-bottom:18px}.top h1{margin:0 0 4px;font-size:22px;font-weight:600}.top p{margin:0}.top a{color:var(--fg);white-space:nowrap}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+label{display:block;margin-bottom:12px}.lab{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px}
+input,textarea{width:100%;background:var(--field);border:1px solid var(--border);color:var(--fg);border-radius:4px;padding:8px 10px;font:inherit}textarea{font:13px/1.6 ui-monospace,Menlo,monospace;resize:vertical}
+input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:2px}textarea[aria-invalid=true]{border-color:var(--danger)}
+.section{border-top:1px solid var(--border);margin-top:18px;padding-top:14px}
+.h{font-size:15px;font-weight:700}.sub{color:var(--muted);font-size:13px;margin:0 0 12px}
+.when{display:block;font-size:12px;color:var(--muted);margin:-2px 0 4px}.err{color:var(--danger);font-size:13px;margin:4px 0 0}
+.fixed{font-size:13px;color:var(--muted);border-left:2px solid var(--border);padding-left:8px;margin:-4px 0 12px}
+summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::before{content:"▸ ";color:var(--muted)}details[open] summary::before{content:"▾ "}
+.bad{color:var(--danger)}
+.fields{border:1px solid var(--border);border-radius:4px;padding:10px;font-size:12px;margin-top:14px}.fields ul{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}.fields code{color:var(--fg)}.fields span{color:var(--muted)}
+.actions{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border);margin-top:14px;padding-top:12px}.actions .l{color:var(--muted)}
+.btn{border-radius:4px;padding:8px 16px;font-weight:600;border:1px solid var(--border);background:transparent;color:var(--fg)}.btn.p{background:#9cc3ec;color:#0b1a2c;border-color:#9cc3ec}
+.pv{position:sticky;top:16px;align-self:start}
+.cases{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.cases button{background:transparent;color:var(--fg);border:1px solid var(--border);border-radius:999px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer}.cases button[aria-pressed=true]{background:#e8eef5;color:#0b1a2c;border-color:#e8eef5;font-weight:600}
+.mail{border:1px solid var(--border);border-radius:6px;overflow:hidden}.mail .hd{padding:8px 12px;border-bottom:1px solid var(--border);background:var(--surface);font-size:14px}.mail .hd b{display:block}
+.body{background:#fcfbf8;color:#1a2733;padding:22px 24px}.body h3{font-size:21px;margin:0 0 14px}.body p{margin:0 0 14px;line-height:1.5}
+.body [data-for]{cursor:pointer}.body [data-for]:hover{background:#f1ede2}
+.body .hl{outline:2px solid #9a5b00;outline-offset:3px;border-radius:2px}
+.body .lock{color:#4b5f72}
+.rows{border-top:1px solid #dfe3e8;margin:4px 0 18px}.row{border-bottom:1px solid #dfe3e8;padding:10px 0}.row b{display:block;font-size:15px}.row div{color:#4b5f72;font-size:14px;line-height:1.45}
+.tag{display:inline-block;font-size:11px;color:#4b5f72;background:#eef1f4;border-radius:3px;padding:1px 6px;margin-bottom:4px}
+.cta{display:inline-block;background:#0b3558;color:#fff;font-weight:600;border-radius:6px;padding:10px 20px;margin-bottom:16px}
+.foot{border-top:1px solid #dfe3e8;padding-top:12px;font-size:12px;color:#4b5f72}
+.note{font-size:12px;color:var(--muted);margin-top:6px}
+</style></head><body>
+<div class="app">
+<aside><div class="logo">FIELD COMMAND · ADMIN</div><h4>COMMUNICATIONS</h4><a href="#">Email templates</a><a class="on" href="#">System emails</a><a href="#">Banners</a></aside>
+<main>
+<div class="top"><div><h1>Signed up</h1><p>Goes to a volunteer when they sign up for shifts. One shift comes with a calendar invite; with several, each gets its own invite email. It uses the original wording. The separate calendar invite emails have their own wording.</p></div><a href="#">All system emails</a></div>
+<div class="grid">
+<form onsubmit="return false">
+  <label><span class="lab">Subject</span><input data-k="subject" value="You're signed up: {{event_name}}"></label>
+  <label><span class="lab">Heading</span><input data-k="heading" value="You're signed up for {{event_name}}"></label>
+  <label><span class="lab">Message (a blank line starts a new paragraph)</span><textarea data-k="body" rows="3">Thanks, {{first_name}}. Here {{is_your_shift}} {{at_venue}}.</textarea></label>
+
+  <details class="section" id="fold">
+    <summary><span class="h">Sentences added when they apply</span> <span class="sub" id="sumline">6 sentences · calendar notes required</span></summary>
+    <p class="sub" style="margin-top:8px">Each one goes out only in the case under its name. Leave a sentence about other people blank to leave it out. The calendar notes are required: people need to know how their invite works.</p>
+    <label><span class="lab">Others on the same shifts</span><span class="when">When someone else signed up for the same shifts</span>
+      <textarea data-k="others" rows="2">Also signed up for {{this_shift}}: {{others}}.</textarea></label>
+    <label><span class="lab">Other people they signed up</span><span class="when">When they signed up other people too</span>
+      <textarea data-k="group" rows="2">You also signed up {{other_people}}.</textarea></label>
+    <p class="fixed">Then, always added in this case, depending on who gave an email: “Anyone with an email gets their own confirmation.” and “We'll send you their reminder the day before, and you can change or cancel their shifts with the button below.”</p>
+    <label><span class="lab">Calendar note: One shift (required)</span><span class="when">When they signed up for one shift. The invite is in this email</span>
+      <textarea data-k="cal1" rows="2">The calendar invite in this email keeps your calendar up to date if anything changes.</textarea><span class="err" hidden></span></label>
+    <label><span class="lab">Calendar note: Several shifts (required)</span><span class="when">When they signed up for two or more shifts. Each comes in its own email</span>
+      <textarea data-k="calN" rows="2">Each shift gets its own email with a calendar invite, which keeps your calendar up to date if anything changes.</textarea><span class="err" hidden></span></label>
+    <label><span class="lab">Calendar note: One shift and things to bring (required)</span><span class="when">When they signed up for one shift and to bring something with a calendar invite</span>
+      <textarea data-k="cal1i" rows="2">The calendar invite in this email is for your shift. What you're bringing gets its own email with a calendar invite for the event day.</textarea><span class="err" hidden></span></label>
+    <label><span class="lab">Calendar note: Several shifts and things to bring (required)</span><span class="when">When they signed up for two or more shifts and to bring something with a calendar invite</span>
+      <textarea data-k="calNi" rows="2">Each shift, and what you're bringing, gets its own email with a calendar invite.</textarea><span class="err" hidden></span></label>
+  </details>
+
+  <div class="section">
+    <span class="h">Button and footer</span>
+    <label style="margin-top:8px"><span class="lab">Button text</span><input data-k="button" value="View or cancel my {{shifts}}"></label>
+    <label><span class="lab">Footer</span><textarea data-k="footer" rows="2">You're receiving this because you signed up to volunteer through {{brand}}.</textarea></label>
+    <p class="fixed">Then, always added: “This link is just for you; anyone you forward it to can view and cancel your shifts.” (or “your sign-up”)</p>
+  </div>
+
+  <div class="fields"><b style="color:var(--muted)">Fields you can use (each email fills in the real details)</b>
+    <ul><li><code>{{brand}}</code> <span>Our product name</span></li><li><code>{{first_name}}</code> <span>Their first name</span></li>
+    <li><code>{{event_name}}</code> <span>Event name</span></li><li><code>{{at_venue}}</code> <span>“at” and the venue (blank when there's none)</span></li>
+    <li><code>{{is_your_shift}}</code> <span>“is your shift”, “are your shifts”, or “is your sign-up”</span></li><li><code>{{shifts}}</code> <span>“shifts”, or “sign-up” when they're bringing things too</span></li>
+    <li><code>{{this_shift}}</code> <span>“this shift” or “these shifts”</span></li><li><code>{{others}}</code> <span>Who else is on the same shifts</span></li>
+    <li><code>{{other_people}}</code> <span>“1 other person” or “2 other people”</span></li></ul>
+    <p style="margin:6px 0 0;color:var(--muted)">Start a field with a capital letter, like {{Kind}}, to capitalize it.</p></div>
+
+  <div class="actions"><span class="l">Start from the original</span><span><button class="btn">Send me a test</button> <button class="btn p">Save</button></span></div>
+</form>
+
+<div class="pv">
+  <span class="lab">Preview with sample details</span>
+  <div class="cases" role="group" aria-label="Show the email for">
+    <button data-c="one">One shift</button><button data-c="several">Several shifts</button><button data-c="one_items">One shift and things to bring</button><button data-c="several_items">Several shifts and things to bring</button><button data-c="others">Others on the same shifts</button><button data-c="group">Other people they signed up</button>
+  </div>
+  <div class="mail"><div class="hd">From Field Command Events<b id="pSubject"></b></div><div class="body" id="pBody"></div></div>
+  <p class="note">Click a sentence to edit it. The sentence you're editing is outlined. Shift details come from the sign-up and can't be reworded here; the calendar invite and links stay as they are.</p>
+</div>
+</div></main></div>
+<script>
+const S={brand:"Field Command Events",first_name:"Sam",event_name:"Lakeside Marching Classic",at_venue:"at Lakeside Stadium"};
+let c="one",focus=null;const el=k=>document.querySelector(`[data-k=${k}]`);const v=k=>el(k).value;
+const fill=(t,x)=>t.replace(/\{\{(\w+)\}\}/g,(m,k)=>{const lo=k[0].toLowerCase()+k.slice(1);let r=x[lo]??m;return k[0]!==k[0].toLowerCase()&&r?r[0].toUpperCase()+r.slice(1):r}).replace(/ +\./g,".");
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const P=(k,t,cls="")=>t.trim()?`<p data-for="${k}" class="${cls} ${focus===k?"hl":""}">${esc(t)}</p>`:"";
+const L=t=>`<p class="lock">${esc(t)}</p>`;
+const calKey={one:"cal1",several:"calN",one_items:"cal1i",several_items:"calNi",others:"cal1",group:"cal1"};
+const NAMES={cal1:"One shift",calN:"Several shifts",cal1i:"One shift and things to bring",calNi:"Several shifts and things to bring"};
+function draw(){
+ const several=c==="several"||c==="several_items",items=c.endsWith("_items");
+ const x={...S,is_your_shift:items?"is your sign-up":several?"are your shifts":"is your shift",shifts:items?"sign-up":"shifts",this_shift:several?"these shifts":"this shift",others:"Jordan L., Riley E.",other_people:"2 other people"};
+ const rows=[["Concessions · 4:00–6:00 PM","Sat, Oct 24, 2026 · 4:00 – 6:00 PM<br>Where: Lakeside Stadium, 1200 Lake Dr<br>Report to: Snack stand by Gate B<br>Coordinator: Pat Moreno"]];
+ if(several)rows.push(["Setup crew · 2:00–4:00 PM","Sat, Oct 24, 2026 · 2:00 – 4:00 PM<br>Where: Lakeside Stadium, 1200 Lake Dr<br>Report to: Field house"]);
+ if(items)rows.push(["Bake sale · Brownies","Drop off at the bake sale table by 3:30 PM"]);
+ if(c==="group")rows.push(["Riley E. · Concessions · 4:00–6:00 PM","Sat, Oct 24, 2026 · 4:00 – 6:00 PM<br>Add to calendar: Google · Apple · Outlook"],["Jordan L.","Concessions · 4:00–6:00 PM"]);
+ let h=`<h3 data-for="heading" class="${focus==="heading"?"hl":""}">${esc(fill(v("heading"),x))}</h3>`;
+ h+=fill(v("body"),x).split(/\n\s*\n/).map(p=>P("body",p)).join("");
+ if(c==="others")h+=P("others",fill(v("others"),x));
+ if(c==="group"){h+=P("group",fill(v("group"),x));h+=L("Anyone with an email gets their own confirmation.")+L("For anyone without an email, we'll send you their reminder the day before, and you can change or cancel their shifts with the button below.");}
+ const ck=calKey[c];h+=P(ck,fill(v(ck),x));
+ h+=`<span class="tag">From the sign-up</span><div class="rows">${rows.map(r=>`<div class="row"><b>${r[0]}</b><div>${r[1]}</div></div>`).join("")}</div>`;
+ h+=`<span data-for="button" class="cta ${focus==="button"?"hl":""}">${esc(fill(v("button"),x))}</span>`;
+ h+=`<div class="foot"><span data-for="footer" class="${focus==="footer"?"hl":""}">${esc(fill(v("footer"),x))}</span> This link is just for you; anyone you forward it to can view and cancel your ${items?"sign-up":"shifts"}.</div>`;
+ document.getElementById("pBody").innerHTML=h;document.getElementById("pSubject").textContent=fill(v("subject"),x);
+ const blank=Object.keys(NAMES).filter(k=>!v(k).trim());
+ for(const k of Object.keys(NAMES)){const t=el(k),e=t.parentElement.querySelector(".err");const b=blank.includes(k);t.setAttribute("aria-invalid",b);e.hidden=!b;e.textContent=b?`Write the calendar note for “${NAMES[k]}”: people need to know how their invite works.`:""}
+ const s=document.getElementById("sumline");s.className="sub"+(blank.length?" bad":"");s.textContent=blank.length?`${blank.length} calendar ${blank.length===1?"note needs":"notes need"} a sentence`:"6 sentences · calendar notes required";
+ if(blank.length)document.getElementById("fold").open=true;
+}
+function sync(){document.querySelectorAll(".cases button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.c===c))}
+const caseFor={others:"others",group:"group",cal1:"one",calN:"several",cal1i:"one_items",calNi:"several_items"};
+document.querySelectorAll("[data-k]").forEach(t=>{t.addEventListener("input",draw);t.addEventListener("focus",()=>{focus=t.dataset.k;const n=caseFor[focus];if(n&&n!==c&&!(focus==="cal1"&&calKey[c]==="cal1")){c=n;sync()}draw()})});
+document.getElementById("pBody").addEventListener("click",e=>{const p=e.target.closest("[data-for]");if(!p)return;const t=el(p.dataset.for);if(t.closest("details"))t.closest("details").open=true;t.focus()});
+document.querySelectorAll(".cases button").forEach(b=>b.onclick=()=>{c=b.dataset.c;sync();draw()});
+const q=new URLSearchParams(location.search);if(q.get("case"))c=q.get("case");if(q.get("focus"))focus=q.get("focus");if(q.get("open"))document.getElementById("fold").open=true;if(q.get("blank"))el(q.get("blank")).value="";sync();draw();
+</script></body></html>
