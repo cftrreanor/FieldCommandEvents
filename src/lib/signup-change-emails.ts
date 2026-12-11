@@ -109,7 +109,7 @@ export function composeSignupChange(
         ...hi,
         // "Closed" means sign-ups stay, so a cancel says "stopped taking" (finding 3, L5).
         items
-          ? "The organizer stopped taking items, so you don't need to bring what you picked. The event is still on. If you added our calendar invite for what you're bringing, it will be removed from your calendar."
+          ? "The organizer stopped taking items, so you don't need to bring what you picked. The event is still on. If you added a calendar invite for what you're bringing, you can delete it."
           : some
             ? "The organizer stopped taking volunteers for shifts, so you don't need to come for the shifts below. Your other shifts stay as they are. The event is still on."
             : "The organizer stopped taking volunteers for shifts, so you don't need to come for your shifts. The event is still on.",
