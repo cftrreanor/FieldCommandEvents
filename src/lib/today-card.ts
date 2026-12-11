@@ -107,6 +107,11 @@ export function shortDay(date: string, today: string) {
   return formatDate(date, date.slice(0, 4) === today.slice(0, 4) ? { year: undefined } : {});
 }
 
+/** A day without its year: rows and the Next line stay one line; the year shows once, on the date line (built check). */
+export function dayNoYear(date: string) {
+  return formatDate(date, { year: undefined });
+}
+
 /** Whether the bookings were deleted: purge_conference_bookings removes them once the event's last day is 30 days past. */
 export function detailsDeleted(today: string, endsOn: string) {
   const d = new Date(`${endsOn}T00:00:00Z`);
@@ -141,14 +146,14 @@ export function meetingsLine(input: {
     const later = days.weekly ? sorted.find((b) => utcToZonedDate(b.startsAt, timeZone) > today) : undefined;
     return {
       line: booked ? `${booked} booked` : "No one has booked",
-      ...(later && { next: `Next after today: ${shortDay(utcToZonedDate(later.startsAt, timeZone), today)}` }),
+      ...(later && { next: `Next after today: ${dayNoYear(utcToZonedDate(later.startsAt, timeZone))}` }),
     };
   }
   if (days.weekly) {
     const next = sorted.find((b) => Date.parse(b.startsAt) > nowMs);
     return {
       line: booked ? `${booked} booked` : "No one has booked yet",
-      ...(next && { next: `Next: ${shortDay(utcToZonedDate(next.startsAt, timeZone), today)} · ${displayTime(utcToZonedTime(next.startsAt, timeZone))} · ${next.who}` }),
+      ...(next && { next: `Next: ${dayNoYear(utcToZonedDate(next.startsAt, timeZone))} · ${displayTime(utcToZonedTime(next.startsAt, timeZone))} · ${next.who}` }),
     };
   }
   const openPart = open === null ? "" : ` · ${openTimes(open)}`;

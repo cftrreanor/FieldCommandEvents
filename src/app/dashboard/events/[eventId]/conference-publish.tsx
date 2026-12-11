@@ -13,7 +13,7 @@ import { isSchemaError, missing } from "@/lib/schema-check";
 import { loadSetupFacts } from "@/lib/setup-facts";
 import type { createClient } from "@/lib/supabase/server";
 import { formatDate, utcToZonedTime, zoneName } from "@/lib/time";
-import { bookingState, meetingsLine, sharedWeeklyHours, shortDay, todayCard, todayIn, type CardBooking } from "@/lib/today-card";
+import { bookingState, dayNoYear, meetingsLine, sharedWeeklyHours, shortDay, todayCard, todayIn, type CardBooking } from "@/lib/today-card";
 import { publishAndOpen } from "../../actions";
 import { ActionButton } from "./forms";
 import { Info } from "./volunteer-publish-parts";
@@ -320,10 +320,8 @@ export function ConferencePublishView({
           </div>
         ) : (
           <div className={`${CARD} space-y-3 sm:space-y-4`}>
-            <div>
-              <h2 className="text-lg leading-tight font-semibold">Your booking page</h2>
-              <p className="mt-1 text-sm tabular-nums">{[line, modes].filter(Boolean).join(" · ")}</p>
-            </div>
+            <h2 className="text-lg leading-tight font-semibold">Your booking page</h2>
+            <p className="text-sm tabular-nums">{[line, modes].filter(Boolean).join(" · ")}</p>
             {/* Owner S10: a plain link that opens a new tab, not a row with an arrow. */}
             <a href={`/e/${event.slug}/book`} target="_blank" className={PLAIN_LINK}>
               Preview the booking page<span aria-hidden>↗</span>
@@ -467,7 +465,7 @@ export function ConferencePublishedView({
       href: `${base}/conferences/times`,
       title: "Meeting times",
       // Round 3 polish: weekly hours in one line when the days share them.
-      sub: weekly ? (sharedWeeklyHours(saved?.weekly_hours ?? []) ?? weeklySummary(saved?.weekly_hours ?? [])) : starts && saved ? `${shortDay(event.starts_on, today)} · ${meetingSummary(starts, saved.meeting_minutes)}` : null,
+      sub: weekly ? (sharedWeeklyHours(saved?.weekly_hours ?? []) ?? weeklySummary(saved?.weekly_hours ?? [])) : starts && saved ? `${dayNoYear(event.starts_on)} · ${meetingSummary(starts, saved.meeting_minutes)}` : null,
       sub2: zone,
     },
     {

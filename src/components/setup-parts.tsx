@@ -421,7 +421,10 @@ export function SetupBar({
             {words}
           </div>
         )}
-        {action ??
+        {action && stacked ? (
+          // Phones: the action takes the full row, a form-wrapped button too (ActionButton puts it in a <form>).
+          <div className="flex [&>*]:flex-1 sm:[&>*]:flex-none [&_form]:w-full [&_form_button]:w-full sm:[&_form]:w-auto sm:[&_form_button]:w-auto">{action}</div>
+        ) : action ??
           (next &&
             (onNext ? (
               <button type="button" onClick={onNext} disabled={nextBusy} className={`${nextClass} disabled:opacity-70`}>

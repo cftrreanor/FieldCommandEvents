@@ -134,7 +134,7 @@ test("Your meetings line, weekly: Next before the first day, Next after today on
   const WEEK = { startsOn: "2027-01-04", endsOn: "2027-05-26", weekly: true };
   const week = [book("a", "14:00", "Ava Lopez", null, null, "2027-01-04"), book("b", "14:00", "Ben Ito", null, null, "2027-01-11")];
   const base = { bookings: week, booked: 2, open: null, timeZone: TZ, days: WEEK };
-  assert.deepEqual(meetingsLine({ ...base, now: at("2026-12-28", "09:00") }), { line: "2 booked", next: "Next: Mon, Jan 4, 2027 · 2:00 PM · Ava Lopez" });
+  assert.deepEqual(meetingsLine({ ...base, now: at("2026-12-28", "09:00") }), { line: "2 booked", next: "Next: Mon, Jan 4 · 2:00 PM · Ava Lopez" });
   assert.deepEqual(meetingsLine({ ...base, now: at("2027-01-04", "15:00") }), { line: "2 booked", next: "Next after today: Mon, Jan 11" });
 });
 
