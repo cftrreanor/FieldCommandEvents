@@ -18,6 +18,7 @@ import {
   savePackageWebsite,
   savePassPrice,
   setPackageRetired,
+  setFreeLineShown,
   setPassShown,
   type Impact,
   type PackageDetails,
@@ -220,6 +221,15 @@ export function PackagesGrid({
       : () => savePackageWebsite(p.code, was, "Undo");
     return saveSwitch(p.code, () => savePackageWebsite(p.code, { ...was, recommended: on }, ""), message, undo);
   };
+  const toggleFreeLine = (p: Tier) => {
+    const show = p.free_line_shown === false;
+    return saveSwitch(
+      p.code,
+      () => setFreeLineShown(p.code, show, ""),
+      show ? `${p.name} is shown on the website as one line.${hiddenNote}` : `${p.name} is hidden from the website.`,
+      () => setFreeLineShown(p.code, !show, "Undo"),
+    );
+  };
   const togglePass = (p: Tier) => {
     const show = !p.show_on_website;
     const name = passLabel(p.event_types[0] ?? "");
@@ -325,8 +335,14 @@ export function PackagesGrid({
                 isFreePackage(p.code) ? (
                   p.retired_at ? (
                     note("Retired: never shown")
-                  ) : (
+                  ) : !("free_line_shown" in p) ? (
+                    // Before 20270303000000_free_line_switch.sql runs: always shown, as before.
                     note("Always shown as one line")
+                  ) : (
+                    <>
+                      <Switch on={p.free_line_shown !== false} label={`Show ${p.name} on the website`} busy={busy === p.code} onChange={() => toggleFreeLine(p)} />
+                      {p.free_line_shown !== false && <span className="mx-auto block max-w-40 text-xs">Shown as one line</span>}
+                    </>
                   )
                 ) : p.retired_at ? (
                   note("Retired: never shown")
@@ -343,7 +359,7 @@ export function PackagesGrid({
             {row(
               "Best for",
               (p) => {
-                if (isFreePackage(p.code)) return note("Not used: shown as one line");
+                if (isFreePackage(p.code)) return note("Not used");
                 const bf = bestFor(p);
                 return (
                   <button
@@ -692,8 +708,8 @@ function Editor({
             ? typedBestFor !== (pkg?.best_for ?? "")
             : choice !== now;
   const checking = needsCheck && changed && impact === null;
-  // Shown on the live pricing page (Free and Free Teacher are always lines on it).
-  const onPage = live && (pass ? !!pass.show_on_website : !!pkg && !pkg.retired_at && (!!pkg.show_on_website || isFreePackage(pkg.code)));
+  // Shown on the live pricing page (Free and Free Teacher as lines, by their own switch).
+  const onPage = live && (pass ? !!pass.show_on_website : !!pkg && !pkg.retired_at && (isFreePackage(pkg.code) ? pkg.free_line_shown !== false : !!pkg.show_on_website));
 
   const save = () =>
     startSave(async () => {

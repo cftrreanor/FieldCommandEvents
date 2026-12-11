@@ -14245,6 +14245,12 @@ begin
   exception when insufficient_privilege then ok := true;
   end;
   assert ok, 'pricing: a host can''t write website fields directly';
+  ok := false;
+  begin
+    perform public.admin_set_free_line_shown('free', false, null);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'pricing: a host can''t hide a free line';
 end $$;
 
 -- An admin: going live needs a package card; then shows packages and passes and moves Recommended.
@@ -14323,6 +14329,20 @@ begin
   assert (select array_agg(p ->> 'code' order by (p ->> 'sort')::int) from jsonb_array_elements(page -> 'free') p) = '{free_teacher,free}',
          'pricing: Free and Free Teacher come as their own lines';
   assert (select count(*) from jsonb_array_elements(page -> 'free') p where p ? 'price_year_cents') = 0, 'pricing: the free lines have no price';
+  -- The free lines' switch (20270303000000): hidden lines leave the page; only Free and Free Teacher have it; logged.
+  perform public.admin_set_free_line_shown('free_teacher', false, 'Not yet');
+  assert (select array_agg(p ->> 'code') from jsonb_array_elements(public.pricing_page() -> 'free') p) = '{free}',
+         'pricing: a hidden free line leaves the page';
+  assert exists (select 1 from public.admin_log where action = 'free_line_hidden' and details ->> 'code' = 'free_teacher'
+                   and details ->> 'note' = 'Not yet'), 'pricing: hiding a free line is logged';
+  ok := false;
+  begin
+    perform public.admin_set_free_line_shown('volunteer', false, null);
+  exception when raise_exception then ok := true;
+  end;
+  assert ok, 'pricing: the free-line switch is only for Free and Free Teacher';
+  perform public.admin_set_free_line_shown('free_teacher', true, null);
+  assert (select count(*) from jsonb_array_elements(public.pricing_page() -> 'free') p) = 2, 'pricing: a free line shows again';
 
   perform public.admin_set_pricing_page(true, 'January 1');
   assert public.pricing_page() ->> 'live' = 'true', 'pricing: an admin switches the page on';
