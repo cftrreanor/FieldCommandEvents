@@ -224,7 +224,10 @@ export function itemInvite(inv: LoadedItemInvite, gone: string[] = []): Calendar
 /** "Saturday, January 10" */
 const longDay = (day: string) => formatDate(day, { weekday: "long", month: "long", year: undefined });
 
-const ITEMS_CALENDAR_TIP = "The calendar invite in this email is for the event day and keeps your calendar up to date if anything changes.";
+// Only what's true (light check, Content 1): it updates when they add or cancel an item, the organizer takes them off
+// one or hides or changes a list (with its email), or the organizer changes the event's day or place in Event settings.
+const ITEMS_CALENDAR_TIP =
+  "This calendar invite is for the event day. It updates if what you're bringing changes or the organizer changes the day or place.";
 const UPDATED_TIP = "If you added our calendar invite, it updates automatically. If you added a copy to another calendar, please update it yourself.";
 const REMOVED_TIP =
   "If you added our calendar invite, it will be removed from your calendar (in Gmail, you may need to open this email first). If you added a copy to another calendar, please delete it.";
@@ -392,8 +395,8 @@ export async function sendSignupConfirmation(
       ...groupParagraph(group),
       itemsInvite
         ? single
-          ? "The calendar invite in this email is for your shift. What you're bringing gets its own email with a calendar invite for the event day. Both keep your calendar up to date if anything changes."
-          : "Each shift, and what you're bringing, gets its own email with a calendar invite, which keeps your calendar up to date if anything changes."
+          ? "The calendar invite in this email is for your shift. What you're bringing gets its own email with a calendar invite for the event day."
+          : "Each shift, and what you're bringing, gets its own email with a calendar invite."
         : single
           ? CALENDAR_TIP
           : "Each shift gets its own email with a calendar invite, which keeps your calendar up to date if anything changes.",
@@ -456,17 +459,26 @@ async function sendItemsInviteEmail(inv: LoadedItemInvite) {
 }
 
 /**
- * They canceled something they were bringing (My volunteering): the calendar invite now lists what's left, or is
- * removed when nothing is. `gone`: the item's name. `signupUrl`: the sign-up page while it's open.
+ * They canceled something they were bringing (My volunteering), or the organizer took them off it (`by`, owner II3):
+ * the calendar invite now lists what's left, or is removed when nothing is. `gone`: the item's name. `signupUrl`: the
+ * sign-up page while it's open.
  */
-export async function sendItemCanceled(volunteerId: string, gone: string, origin: string, signupUrl: string | null = null) {
+export async function sendItemCanceled(
+  volunteerId: string,
+  gone: string,
+  origin: string,
+  signupUrl: string | null = null,
+  by: "self" | "organizer" = "self",
+) {
   const inv = await loadItemInvite(volunteerId, origin);
   if (!inv) return false;
   const left = inv.items.length > 0;
   const { html, text } = emailLayout({
-    heading: `You're no longer bringing ${gone}`,
+    heading: by === "organizer" ? `You're no longer bringing ${gone} for ${inv.eventName}` : `You're no longer bringing ${gone}`,
     paragraphs: [
-      `Hi ${inv.volunteerName.split(" ")[0]}, thanks for letting the organizers of ${inv.eventName} know.`,
+      by === "organizer"
+        ? `Hi ${inv.volunteerName.split(" ")[0]}, the organizer of ${inv.eventName} took you off ${gone}, so you don't need to bring it.`
+        : `Hi ${inv.volunteerName.split(" ")[0]}, thanks for letting the organizers of ${inv.eventName} know.`,
       ...(left ? ["You're still bringing what's listed below. Your calendar invite now shows just these."] : []),
       left ? UPDATED_TIP : REMOVED_TIP,
     ],
@@ -476,7 +488,7 @@ export async function sendItemCanceled(volunteerId: string, gone: string, origin
   return sendEmail({
     to: inv.volunteerEmail,
     eventId: inv.eventId,
-    subject: `Canceled: ${gone} for ${inv.eventName}`,
+    subject: by === "organizer" ? `You're no longer bringing ${gone}: ${inv.eventName}` : `Canceled: ${gone} for ${inv.eventName}`,
     html,
     text,
     invite: itemInvite(inv, [gone]),
@@ -533,7 +545,12 @@ export async function itemInviteForChange(
   // Their own record first, then a teen's record reached at this address.
   const find = (column: "email" | "contact_email") => admin.from("volunteers").select("id").eq("event_id", eventId).eq(column, email).limit(5);
   const [own, reached] = await Promise.all([find("email"), find("contact_email")]);
-  const ids = [...(own.data ?? []), ...(reached.data ?? [])].map((r) => r.id as string);
+  const ids = [...new Set([...(own.data ?? []), ...(reached.data ?? [])].map((r) => r.id as string))];
+  // Once items are hidden, nobody here has any left, so which record had them can't be told apart. Only the one
+  // record reached at this address is canceled (it's the one whose items went: this email exists because of them).
+  // With two or more (a parent and a teen reached at their email), none is, so no CANCEL goes out for an invite that
+  // never existed (light check, Engineer 2).
+  if (change.kind === "items_hidden" && ids.length !== 1) return null;
   for (const id of ids) {
     const inv = await loadItemInvite(id, origin);
     if (!inv) continue;

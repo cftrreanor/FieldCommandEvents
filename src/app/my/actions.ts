@@ -168,7 +168,7 @@ export async function cancelMyItem(signupId: string): Promise<ActionState> {
     const ev = before.events as unknown as (SignupWindow & { slug: string }) | null;
     // Only while sign-up is open now (not waiting for its opening day).
     const signupUrl = ev && signupIsOpen(ev) ? `${origin}/e/${ev.slug}/volunteer` : null;
-    after(() => sendItemCanceled(before.volunteer_id as string, name, origin, signupUrl));
+    after(() => sendItemCanceled(before.volunteer_id as string, name, origin, signupUrl).catch((e) => console.error("Sending the item cancel email failed", e)));
   }
   revalidatePath("/my");
   return { ok: true };

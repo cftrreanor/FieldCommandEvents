@@ -1781,7 +1781,7 @@ export function SignupForm({
                         )}
                         {isPicked && (
                           <div className="mt-2 pl-8">
-                            <Field label="What you're bringing (optional)" hint="Only the event's organizers see this note.">
+                            <Field label="What you're bringing (optional)" hint="Only the event team sees this note.">
                               <Input
                                 value={pickedItems.get(it.id) ?? ""}
                                 onChange={(e) => setPickedItems((prev) => new Map(prev).set(it.id, e.target.value))}
