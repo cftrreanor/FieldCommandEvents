@@ -660,6 +660,16 @@ the scope, that shared parts aren't being redesigned, so the owner isn't surpris
   a bug, it goes to the shared issue, not into this piece.
 
 
+## L49. Every email the platform sends is on the admin emails list
+Any email or message the platform sends on its own (confirmations, reminders, invites, cancellations, updates)
+is listed in `src/lib/system-emails.ts`, so it shows on /admin/emails with a plain "Who gets it" line and wording
+an admin can change. The sender reads the saved wording (`customWords`/`loadSystemEmail`) and falls back to the
+built-in words. A new email isn't done until it's on that list.
+- **Why:** the admin list is where the owner sees and checks everything people receive. An email missing from
+  it is one nobody can find, review, or reword.
+- **Seen in:** item emails, 2026-12-11 (owner: "any email or communication sent from the platform should show
+  up in these lists"; the five bring-something emails were sent but never listed).
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails
@@ -706,6 +716,7 @@ before the panel sees it.
 - [ ] **L42** Every rule shows where the people it limits choose, in the same words the organizer set
 - [ ] **L43** Every change after publishing says who already signed up and whether they're told; rules that leave old sign-ups in place stay visible until dealt with
 - [ ] **L44** Every mock-up-vs-built pair compared; each difference fixed or logged as a builder choice for the owner
+- [ ] **L49** Every email the change sends is on the admin emails list (src/lib/system-emails.ts) and uses its saved wording
 - [ ] `npm run lint` passes (includes the automatic checks)
 
 ## L22. Nothing is red until someone has had a go

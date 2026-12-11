@@ -92,6 +92,13 @@ const volunteerFields: SystemEmailField[] = [
   { key: "at_venue", label: "“at” and the venue (blank when there's none)", sample: "at Lakeside Stadium" },
 ];
 const shiftRows = "Then: each shift's sign-up, time, and where to report";
+const itemFields: SystemEmailField[] = [
+  { key: "first_name", label: "Their first name", sample: "Sam" },
+  { key: "event_name", label: "Event name", sample: "Fall Fair" },
+  { key: "to_venue", label: "“to” and the venue (blank when there's none)", sample: "to Cedar Ridge Elementary" },
+];
+const itemRows = "Then: each thing they're bringing, its list, and where to drop it off";
+const itemsCalendarTip = "How their calendar invite for the event day works";
 
 const directorFields: SystemEmailField[] = [
   { key: "band_name", label: "Band or group name", sample: "Lakeside HS Marching Band" },
@@ -611,6 +618,106 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
       button_label: "View my shifts",
     },
     locked: [],
+  },
+  {
+    key: "volunteer_items_signup",
+    group: "Volunteers",
+    name: "Signed up to bring something",
+    description: "Goes to someone who signs up only to bring things. It comes with a calendar invite for the event day.",
+    fields: itemFields,
+    required: [],
+    starting: {
+      subject: "You're signed up: {{event_name}}",
+      heading: "You're signed up for {{event_name}}",
+      body: "Thanks, {{first_name}}. Here's what you're bringing {{to_venue}}.\n\nWe'll send a reminder the day before.",
+      button_label: "View or cancel my sign-ups",
+    },
+    locked: ["Anyone else they signed up, if anyone", itemsCalendarTip, itemRows],
+  },
+  {
+    key: "volunteer_items_reminder",
+    group: "Volunteers",
+    name: "Reminder of what they're bringing",
+    description: "Goes to each person bringing something, the day before the event.",
+    fields: itemFields,
+    required: [],
+    starting: {
+      subject: "Tomorrow: what you're bringing to {{event_name}}",
+      heading: "See you tomorrow at {{event_name}}",
+      body: "Hi {{first_name}}, a reminder of what you're bringing tomorrow {{to_venue}}.\n\nCan't bring it anymore? Please cancel below so someone else can sign up.",
+      button_label: "View or cancel my sign-ups",
+    },
+    locked: [itemRows],
+  },
+  {
+    key: "volunteer_items_invite",
+    group: "Volunteers",
+    name: "Calendar invite for what they're bringing",
+    description:
+      "Goes to someone who signs up for shifts and to bring things, right after their confirmation. It carries the calendar invite for the event day; each shift has its own.",
+    fields: [
+      { key: "first_name", label: "Their first name", sample: "Sam" },
+      { key: "event_name", label: "Event name", sample: "Fall Fair" },
+      { key: "event_day", label: "Event day", sample: "Sat, Oct 24" },
+    ],
+    required: [],
+    starting: {
+      subject: "Calendar invite: what you're bringing, {{event_day}}",
+      heading: "Calendar invite: what you're bringing",
+      body: "{{event_name}} · {{event_day}}",
+      button_label: "View or cancel my sign-ups",
+    },
+    locked: [itemsCalendarTip, itemRows],
+  },
+  {
+    key: "volunteer_item_canceled",
+    group: "Volunteers",
+    name: "Item canceled",
+    description:
+      "Goes to someone when they cancel something they were bringing, or the organizer takes them off it. Their calendar invite is updated, or removed when nothing is left.",
+    fields: [
+      { key: "first_name", label: "Their first name", sample: "Sam" },
+      { key: "event_name", label: "Event name", sample: "Fall Fair" },
+      { key: "item", label: "What they're no longer bringing", sample: "Brownies" },
+      {
+        key: "what_happened",
+        label: "What happened: they canceled, or the organizer took them off it",
+        sample: "thanks for letting the organizers of Fall Fair know",
+      },
+    ],
+    required: ["item"],
+    starting: {
+      subject: "Canceled: {{item}} for {{event_name}}",
+      heading: "You're no longer bringing {{item}}",
+      body: "Hi {{first_name}}, {{what_happened}}.",
+      button_label: "View my sign-ups",
+    },
+    locked: [
+      "What they're still bringing, if anything",
+      "How their calendar invite changes (updated, or removed when nothing is left)",
+      "Then: anything they're still bringing",
+    ],
+  },
+  {
+    key: "volunteer_items_updated",
+    group: "Volunteers",
+    name: "Event changed, for what they're bringing",
+    description:
+      "Goes to everyone bringing something when the organizer changes the event's day, place, or name. Their calendar invite is updated.",
+    fields: [
+      { key: "first_name", label: "Their first name", sample: "Sam" },
+      { key: "event_name", label: "Event name", sample: "Fall Fair" },
+      { key: "event_day", label: "Event day", sample: "Saturday, October 24" },
+      { key: "at_place", label: "“at” and the place (blank when there's none)", sample: "at Cedar Ridge Elementary" },
+    ],
+    required: [],
+    starting: {
+      subject: "Updated: what you're bringing to {{event_name}}",
+      heading: "Your event changed",
+      body: "Hi {{first_name}}, the organizers of {{event_name}} updated the event. It's on {{event_day}} {{at_place}}.",
+      button_label: "View or cancel my sign-ups",
+    },
+    locked: ["If you added our calendar invite, it updates automatically. If you added a copy to another calendar, please update it yourself.", itemRows],
   },
   {
     key: "director_registered",

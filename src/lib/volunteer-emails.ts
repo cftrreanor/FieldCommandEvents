@@ -283,7 +283,15 @@ export type SignupPerson = {
  */
 async function sendItemsConfirmation(items: ItemLine[], person: SignupPerson, origin: string, group: GroupLine[] = [], tz: string, multiDay: boolean) {
   const inv = items.length && person.volunteerId ? await loadItemInvite(person.volunteerId, origin) : null;
-  const email = composeItemsConfirmation(items, person, origin, group, tz, multiDay, inv);
+  const first = person.name.split(" ")[0];
+  const custom = items.length
+    ? customWords("volunteer_items_signup", await loadSystemEmail("volunteer_items_signup"), {
+        first_name: first,
+        event_name: person.eventName,
+        to_venue: person.venueName ? `to ${person.venueName}` : "",
+      })
+    : null;
+  const email = composeItemsConfirmation(items, person, origin, group, tz, multiDay, inv, custom);
   return sendEmail({ to: person.email, eventId: person.eventId, ...email });
 }
 
@@ -299,6 +307,8 @@ export function composeItemsConfirmation(
   tz: string,
   multiDay: boolean,
   inv: LoadedItemInvite | null,
+  /** An admin's saved wording (volunteer_items_signup), for someone bringing things. */
+  custom: ReturnType<typeof customWords> = null,
 ) {
   const withInvite = Boolean(inv?.items.length) && items.length > 0;
   const first = person.name.split(" ")[0];
@@ -313,27 +323,29 @@ export function composeItemsConfirmation(
   const venue = person.venueName || theirEntries[0]?.venue_address || null;
   const where = day ? ` for ${day}${venue ? `, at ${venue}` : ""}` : venue ? ` to help at ${venue}` : "";
   const { html, text } = emailLayout({
-    heading: onlyOthers ? `You signed up ${who} for ${person.eventName}` : `You're signed up for ${person.eventName}`,
+    heading: onlyOthers ? `You signed up ${who} for ${person.eventName}` : custom?.heading || `You're signed up for ${person.eventName}`,
     paragraphs: onlyOthers
       ? [`Thanks, ${first}. Here's who you signed up${where}.`, ...groupNotes(group)]
-      : [
-          `Thanks, ${first}. Here's what you're bringing${person.venueName ? ` to ${person.venueName}` : ""}.`,
-          ...groupParagraph(group),
-          "We'll send a reminder the day before.",
-          ...(withInvite ? [ITEMS_CALENDAR_TIP] : []),
-        ],
+      : custom
+        ? [...custom.paragraphs, ...groupParagraph(group), ...(withInvite ? [ITEMS_CALENDAR_TIP] : [])]
+        : [
+            `Thanks, ${first}. Here's what you're bringing${person.venueName ? ` to ${person.venueName}` : ""}.`,
+            ...groupParagraph(group),
+            "We'll send a reminder the day before.",
+            ...(withInvite ? [ITEMS_CALENDAR_TIP] : []),
+          ],
     rows: [...itemRows(items, withInvite ? inv : null, origin), ...groupRows(group, tz, origin, multiDay)],
     // With only people who have their own email, this link holds nothing of theirs: no button.
     ...(onlyOthers && group.every((g) => g.emailed)
       ? {}
-      : { button: { label: onlyOthers ? "Change or cancel their shifts" : "View or cancel my sign-ups", url: link } }),
+      : { button: { label: onlyOthers ? "Change or cancel their shifts" : custom?.button || "View or cancel my sign-ups", url: link } }),
     footer: onlyOthers
       ? `You're receiving this because you signed up ${who} to volunteer through ${brand.name}. This link is just for you; anyone you forward it to can change and cancel these shifts.`
       : // Someone who only picked items (spec 2026-12-07, screen 12): they didn't sign up to volunteer for a shift.
         `You're receiving this because you signed up to bring an item through ${brand.name}. Keep this link private. Anyone who has it can change your sign-ups.`,
   });
   return {
-    subject: onlyOthers ? `You signed up ${who}: ${person.eventName}` : `You're signed up: ${person.eventName}`,
+    subject: onlyOthers ? `You signed up ${who}: ${person.eventName}` : custom?.subject || `You're signed up: ${person.eventName}`,
     html,
     text,
     ...(withInvite && inv ? { invite: itemInvite(inv) } : {}),
@@ -342,17 +354,22 @@ export function composeItemsConfirmation(
 
 /** The day before: what someone signed up to bring. */
 export async function sendItemsReminder(items: ItemLine[], person: SignupPerson, origin: string) {
+  const custom = customWords("volunteer_items_reminder", await loadSystemEmail("volunteer_items_reminder"), {
+    first_name: person.name.split(" ")[0],
+    event_name: person.eventName,
+    to_venue: person.venueName ? `to ${person.venueName}` : "",
+  });
   const { html, text } = emailLayout({
-    heading: `See you tomorrow at ${person.eventName}`,
-    paragraphs: [
+    heading: custom?.heading || `See you tomorrow at ${person.eventName}`,
+    paragraphs: custom?.paragraphs ?? [
       `Hi ${person.name.split(" ")[0]}, a reminder of what you're bringing tomorrow${person.venueName ? ` to ${person.venueName}` : ""}.`,
       "Can't bring it anymore? Please cancel below so someone else can sign up.",
     ],
     rows: items.map(itemRow),
-    button: { label: "View or cancel my sign-ups", url: manageUrl(origin, { access_token: person.accessToken }) },
+    button: { label: custom?.button || "View or cancel my sign-ups", url: manageUrl(origin, { access_token: person.accessToken }) },
     footer: `You're receiving this because you signed up to bring an item through ${brand.name}.`,
   });
-  return sendEmail({ to: person.email, eventId: person.eventId, subject: `Tomorrow: what you're bringing to ${person.eventName}`, html, text });
+  return sendEmail({ to: person.email, eventId: person.eventId, subject: custom?.subject || `Tomorrow: what you're bringing to ${person.eventName}`, html, text });
 }
 
 /**
@@ -442,16 +459,21 @@ export async function sendSignupConfirmation(
 /** The short email that carries the all-day invite for what they're bringing, after a confirmation with shifts. */
 async function sendItemsInviteEmail(inv: LoadedItemInvite) {
   const day = formatDate(inv.day, { year: undefined });
+  const custom = customWords("volunteer_items_invite", await loadSystemEmail("volunteer_items_invite"), {
+    first_name: inv.volunteerName.split(" ")[0],
+    event_name: inv.eventName,
+    event_day: day,
+  });
   const msg = emailLayout({
-    heading: "Calendar invite: what you're bringing",
-    paragraphs: [`${inv.eventName} · ${day}`, ITEMS_CALENDAR_TIP],
+    heading: custom?.heading || "Calendar invite: what you're bringing",
+    paragraphs: [...(custom?.paragraphs ?? [`${inv.eventName} · ${day}`]), ITEMS_CALENDAR_TIP],
     rows: inv.items.map(itemRow),
-    button: { label: "View or cancel my sign-ups", url: inv.manageUrl },
+    button: { label: custom?.button || "View or cancel my sign-ups", url: inv.manageUrl },
   });
   return sendEmail({
     to: inv.volunteerEmail,
     eventId: inv.eventId,
-    subject: `Calendar invite: what you're bringing, ${day}`,
+    subject: custom?.subject || `Calendar invite: what you're bringing, ${day}`,
     html: msg.html,
     text: msg.text,
     invite: itemInvite(inv),
@@ -473,22 +495,31 @@ export async function sendItemCanceled(
   const inv = await loadItemInvite(volunteerId, origin);
   if (!inv) return false;
   const left = inv.items.length > 0;
+  const firstName = inv.volunteerName.split(" ")[0];
+  const happened =
+    by === "organizer"
+      ? `the organizer of ${inv.eventName} took you off ${gone}, so you don't need to bring it`
+      : `thanks for letting the organizers of ${inv.eventName} know`;
+  const custom = customWords("volunteer_item_canceled", await loadSystemEmail("volunteer_item_canceled"), {
+    first_name: firstName,
+    event_name: inv.eventName,
+    item: gone,
+    what_happened: happened,
+  });
   const { html, text } = emailLayout({
-    heading: by === "organizer" ? `You're no longer bringing ${gone} for ${inv.eventName}` : `You're no longer bringing ${gone}`,
+    heading: custom?.heading || (by === "organizer" ? `You're no longer bringing ${gone} for ${inv.eventName}` : `You're no longer bringing ${gone}`),
     paragraphs: [
-      by === "organizer"
-        ? `Hi ${inv.volunteerName.split(" ")[0]}, the organizer of ${inv.eventName} took you off ${gone}, so you don't need to bring it.`
-        : `Hi ${inv.volunteerName.split(" ")[0]}, thanks for letting the organizers of ${inv.eventName} know.`,
+      ...(custom?.paragraphs ?? [`Hi ${firstName}, ${happened}.`]),
       ...(left ? ["You're still bringing what's listed below. Your calendar invite now shows just these."] : []),
       left ? UPDATED_TIP : REMOVED_TIP,
     ],
     rows: inv.items.map(itemRow),
-    button: !left && signupUrl ? { label: "See what's still needed", url: signupUrl } : { label: "View my sign-ups", url: inv.manageUrl },
+    button: !left && signupUrl ? { label: "See what's still needed", url: signupUrl } : { label: custom?.button || "View my sign-ups", url: inv.manageUrl },
   });
   return sendEmail({
     to: inv.volunteerEmail,
     eventId: inv.eventId,
-    subject: by === "organizer" ? `You're no longer bringing ${gone}: ${inv.eventName}` : `Canceled: ${gone} for ${inv.eventName}`,
+    subject: custom?.subject || (by === "organizer" ? `You're no longer bringing ${gone}: ${inv.eventName}` : `Canceled: ${gone} for ${inv.eventName}`),
     html,
     text,
     invite: itemInvite(inv, [gone]),
@@ -505,23 +536,32 @@ export async function sendItemInviteUpdates(eventId: string, origin: string) {
     console.error("Reading who's bringing items failed", error);
     return;
   }
+  const saved = await loadSystemEmail("volunteer_items_updated");
   for (const volunteerId of new Set((data ?? []).map((r) => r.volunteer_id as string))) {
     const inv = await loadItemInvite(volunteerId, origin);
     if (!inv?.items.length) continue;
     const where = [inv.venueName, inv.venueAddress].filter(Boolean)[0];
+    const custom = customWords("volunteer_items_updated", saved, {
+      first_name: inv.volunteerName.split(" ")[0],
+      event_name: inv.eventName,
+      event_day: longDay(inv.day),
+      at_place: where ? `at ${where}` : "",
+    });
     const { html, text } = emailLayout({
-      heading: "Your event changed",
+      heading: custom?.heading || "Your event changed",
       paragraphs: [
-        `Hi ${inv.volunteerName.split(" ")[0]}, the organizers of ${inv.eventName} updated the event. It's on ${longDay(inv.day)}${where ? `, at ${where}` : ""}.`,
+        ...(custom?.paragraphs ?? [
+          `Hi ${inv.volunteerName.split(" ")[0]}, the organizers of ${inv.eventName} updated the event. It's on ${longDay(inv.day)}${where ? `, at ${where}` : ""}.`,
+        ]),
         UPDATED_TIP,
       ],
       rows: inv.items.map(itemRow),
-      button: { label: "View or cancel my sign-ups", url: inv.manageUrl },
+      button: { label: custom?.button || "View or cancel my sign-ups", url: inv.manageUrl },
     });
     await sendEmail({
       to: inv.volunteerEmail,
       eventId: inv.eventId,
-      subject: `Updated: what you're bringing to ${inv.eventName}`,
+      subject: custom?.subject || `Updated: what you're bringing to ${inv.eventName}`,
       html,
       text,
       invite: itemInvite(inv),
