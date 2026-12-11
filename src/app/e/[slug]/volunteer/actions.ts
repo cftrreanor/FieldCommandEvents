@@ -378,6 +378,7 @@ async function saveSignup(
             eventId,
             eventName: event.name,
             venueName: event.venue_name,
+            volunteerId,
           }
         : undefined,
       groupLines,

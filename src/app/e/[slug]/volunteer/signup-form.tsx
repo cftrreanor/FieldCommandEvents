@@ -140,8 +140,6 @@ export type PublicItem = {
   needed: number;
   /** The organizer's note for volunteers ("Drop off at the front office by 4 PM"), links tappable. */
   note?: string | null;
-  /** "Sam (Brownies)", first names only. */
-  coming: string[];
 };
 export type PublicStation = {
   id: string;
@@ -1794,7 +1792,7 @@ export function SignupForm({
                         )}
                         {isPicked && (
                           <div className="mt-2 pl-8">
-                            <Field label="What you're bringing (optional)" hint={me.minor ? undefined : "Others see your first name and this note."}>
+                            <Field label="What you're bringing (optional)" hint="Only the event team sees this note.">
                               <Input
                                 value={pickedItems.get(it.id) ?? ""}
                                 onChange={(e) => setPickedItems((prev) => new Map(prev).set(it.id, e.target.value))}
@@ -1804,11 +1802,6 @@ export function SignupForm({
                               />
                             </Field>
                           </div>
-                        )}
-                        {it.coming.length > 0 && (
-                          <p className="mt-1 pl-8 text-sm text-muted">
-                            {volWords(vol).Bringing}: {it.coming.join(", ")}
-                          </p>
                         )}
                       </li>
                     );
@@ -2363,7 +2356,7 @@ export function SignupForm({
               <div className="text-sm text-muted">
                 <Hint
                   name="How long details are kept"
-                  more={`${pickedItems.size > 0 ? "If you bring something, others see your first name (never for anyone under 18) and what you're bringing. " : ""}${retentionLine(keepsHistory, anyMinor)}`}
+                  more={retentionLine(keepsHistory, anyMinor)}
                 >
                   Organizers see contact details, and helpers on event day. {keepsHistory ? "Phone numbers deleted" : "Deleted"} {PHONE_DAYS} days after the event
                 </Hint>
@@ -2737,8 +2730,7 @@ export function SignupForm({
             <p className="text-center text-sm text-muted">{volWords(vol).Tick} the box above to confirm.</p>
           ) : null}
           <p className="text-sm text-muted">
-            Contact details are shared only with the event team.
-            {pickedItems.size > 0 ? " If you bring something, others see your first name (never for anyone under 18) and what you're bringing." : ""}{" "}
+            Contact details are shared only with the event team.{" "}
             {retentionLine(keepsHistory, anyMinor)}
           </p>
         </ActionPendingContext>
@@ -3122,7 +3114,6 @@ function BookerStep({
                           className="mt-2"
                         />
                       )}
-                      {it.coming.length > 0 && <p className="mt-1 text-sm text-muted">{volWords(vol).Bringing}: {it.coming.join(", ")}</p>}
                     </li>
                   );
                 })}

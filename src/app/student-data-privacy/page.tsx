@@ -287,8 +287,8 @@ export default function StudentDataPrivacyPage() {
               can change or delete them.
             </li>
             <li>
-              Items to bring: anyone with the sign-up link sees the first name of each adult bringing something and their note (like
-              &ldquo;Brownies&rdquo;). For volunteers under 18, only the note shows, never a name.
+              Items to bring: who&apos;s bringing what, and their note (like &ldquo;Brownies&rdquo;): the event&apos;s Hosts and Co-hosts,
+              and its Volunteer Leads. The sign-up page shows only how many of each item are still needed, never a name or a note.
             </li>
             <li>
               An organizer&apos;s volunteer history (who volunteered and how many shifts they kept): that organizer&apos;s Hosts and Co-hosts, and the

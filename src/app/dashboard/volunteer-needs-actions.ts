@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { friendlyDbError } from "@/lib/action-state";
 import { requireUser } from "@/lib/auth";
+import { getOrigin } from "@/lib/data";
 import { sendSignupChangeEmails } from "@/lib/signup-change-emails";
 import { createClient } from "@/lib/supabase/server";
 import { formatTimeRange } from "@/lib/time";
@@ -182,7 +183,8 @@ export async function setVolunteerNeeds(
   // The emails go after the answer; whatever doesn't send now, the daily sweep sends.
   if (r.batch) {
     const batch = r.batch;
-    after(() => sendSignupChangeEmails(batch).catch((e) => console.error("Sending sign-up change emails failed", e)));
+    const origin = await getOrigin();
+    after(() => sendSignupChangeEmails(batch, undefined, origin).catch((e) => console.error("Sending sign-up change emails failed", e)));
   }
   if (!onNewPage) revalidatePath(`/dashboard/events/${eventId}`, "layout");
   return { ok: true, changed: Boolean(r.changed), people: r.people ?? 0, signups: r.signups ?? 0, kept: r.kept ?? 0, noEmail: r.no_email_people ?? [] };

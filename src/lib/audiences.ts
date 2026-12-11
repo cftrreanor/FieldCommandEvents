@@ -581,7 +581,7 @@ export const audiences = {
     privacy: [
       { title: "No accounts, no ads", body: "Volunteers never make an account or see ads, and emails go out only for your event." },
       { title: "Your team", body: "Your organizers and Volunteer Leads (who run the check-in desk) see volunteers' names, emails, and phone numbers. Coordinators (who each run one sign-up) see them only on event day." },
-      { title: "Items to bring", body: "Other people signing up see what each person is bringing and the first names of adults, never the names of volunteers under 18." },
+      { title: "Items to bring", body: "Only your team sees who's bringing what and their notes. People signing up see how many of each item are still needed, never a name." },
       { title: "Under 18", body: "Volunteers under 18 are stored by first name and last initial, with a guardian's contact details. A record of the guardian's OK is kept." },
       { title: "Gone when it's over", body: "Volunteers' details are deleted 10 days after the event. With volunteer tracking (when your account includes it), adults' names, emails, and shift counts are kept until 2 years after their last event, so you can invite them back." },
     ],

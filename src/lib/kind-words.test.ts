@@ -16,7 +16,6 @@ test("band contests, fairs, and group events keep main's words", () => {
     assert.equal(w.bringMany, "things to bring", kind);
     assert.equal(w.aBring, "a thing to bring", kind);
     assert.equal(w.thing, "thing", kind);
-    assert.equal(w.Bringing, "Coming", kind);
     assert.equal(w.copy.title, "Duplicate event", kind);
     assert.equal(w.copy.Verb, "Duplicate", kind);
     assert.equal(w.copy.Past, "Duplicated", kind);
@@ -43,7 +42,6 @@ test("every kind but volunteer, conference, and meeting has exactly the same wor
 test("volunteer events have the volunteer setup's words", () => {
   const w = words("volunteer");
   assert.equal(w.BringList, "Items to bring");
-  assert.equal(w.Bringing, "Bringing");
   assert.equal(w.copy.title, "Copy event");
   assert.equal(w.tick, "check");
   assert.equal(w.startDate, "First day");

@@ -21,8 +21,6 @@ const VOLUNTEER = {
   BringList: "Items to bring",
   /** Shifts and the list together. */
   ShiftsAndBring: "Shifts and items to bring",
-  /** Who's bringing a thing, on the public sign-up page. */
-  Bringing: "Bringing",
   /** A checkbox. */
   tick: "check",
   Tick: "Check",
@@ -64,7 +62,6 @@ const MAIN: { [K in keyof typeof VOLUNTEER]: K extends "copy" ? { [C in keyof ty
   aBring: "a thing to bring",
   BringList: "Things to bring",
   ShiftsAndBring: "Shifts and things to bring",
-  Bringing: "Coming",
   tick: "tick",
   Tick: "Tick",
   ticked: "ticked",

@@ -20,7 +20,7 @@ import { asksChildName } from "@/lib/conference-settings";
 import { FILES_BUCKET } from "@/lib/event-files";
 import { formatDate, eachDate, isValidTimezone, utcToZonedDate, utcToZonedTime, zonedToUtc } from "@/lib/time";
 import { planShifts, toMinutes } from "@/lib/shift-plan";
-import { loadCalendarEntries, sendShiftUpdates } from "@/lib/volunteer-emails";
+import { loadCalendarEntries, sendItemCanceled, sendItemInviteUpdates, sendShiftUpdates } from "@/lib/volunteer-emails";
 import { tellAccountHostDatesMoved } from "@/lib/dates-moved";
 import { words } from "@/lib/kind-words";
 
@@ -302,6 +302,9 @@ export async function updateEvent(eventId: string, _prev: ActionState, formData:
   if (changed) {
     const { data: shiftRows } = await supabase.from("shifts").select("id").eq("event_id", eventId);
     await notifyVolunteersOfChanges((shiftRows ?? []).map((r) => r.id));
+    // Everyone bringing something: their all-day invite moves with the day, place, or name too (II1).
+    const origin = await getOrigin();
+    after(() => sendItemInviteUpdates(eventId, origin).catch((e) => console.error("Sending updated item invites failed", e)));
   }
 
   revalidatePath(`/dashboard/events/${eventId}`, "layout");
@@ -782,9 +785,18 @@ export async function deleteItem(eventId: string, itemId: string): Promise<Actio
 export async function removeItemSignup(eventId: string, signupId: string): Promise<ActionState> {
   await requireUser();
   const supabase = await createClient();
+  // Who and what, read first: they're emailed, with their calendar invite updated or removed (owner II3).
+  const { data: before } = await supabase.from("item_signups").select("volunteer_id, station_items(name)").eq("id", signupId).maybeSingle();
   const { data, error } = await supabase.from("item_signups").delete().eq("id", signupId).select("id");
   if (error) return { error: friendlyDbError(error) };
   if (!data?.length) return { error: "Only the event's hosts and Volunteer Leads can change this." };
+  if (before?.volunteer_id) {
+    const origin = await getOrigin();
+    const name = (before.station_items as unknown as { name: string } | null)?.name ?? "your item";
+    after(() =>
+      sendItemCanceled(before.volunteer_id as string, name, origin, null, "organizer").catch((e) => console.error("Sending the item removal email failed", e)),
+    );
+  }
   revalidatePath(`/dashboard/events/${eventId}`, "layout");
   return { ok: true, message: "Removed. That spot is open again." };
 }
