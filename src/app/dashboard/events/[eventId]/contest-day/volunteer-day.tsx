@@ -39,7 +39,10 @@ import {
   type DayStatus,
 } from "@/lib/volunteer-day";
 import { limitAfter, whenNoRefresh } from "@/lib/refresh-gate";
-import { setVolunteerStatus } from "./volunteer-actions";
+import { HELD_RETRY_MS, holdTap, settleTap, tapId, type HeldTap, type Settle, type TapKind } from "@/lib/held-taps";
+import { heldNow, setHeld, useHeld } from "@/lib/held-taps-store";
+import { keepPageOffline } from "@/lib/event-day-offline";
+import { setVolunteerStatus, type StatusResult } from "./volunteer-actions";
 
 export type DayPerson = {
   assignmentId: string;
@@ -101,17 +104,33 @@ const isWide = () => typeof window !== "undefined" && window.matchMedia(WIDE).ma
 
 // ---- Taps, Undo, and failures (EV11, EV12, EV26) ----------------------------------------------------------------
 
-type Act = { done: string; fail: string; tone: "here" | "noshow" | "plain" };
-const HERE: Act = { done: "Marked as here", fail: "Not marked as here", tone: "here" };
-const NO_SHOW: Act = { done: "Marked as no-show", fail: "Not marked as no-show", tone: "noshow" };
-const TO_WAITING: Act = { done: "Changed to not here yet", fail: "Not changed to not here yet", tone: "plain" };
-const TO_HERE: Act = { done: "Changed to here", fail: "Not changed to here", tone: "here" };
+type Act = { kind: TapKind; done: string; fail: string; tone: "here" | "noshow" | "plain" };
+const HERE: Act = { kind: "here", done: "Marked as here", fail: "Not marked as here", tone: "here" };
+const NO_SHOW: Act = { kind: "no_show", done: "Marked as no-show", fail: "Not marked as no-show", tone: "noshow" };
+const TO_WAITING: Act = { kind: "to_waiting", done: "Changed to not here yet", fail: "Not changed to not here yet", tone: "plain" };
+const TO_HERE: Act = { kind: "to_here", done: "Changed to here", fail: "Not changed to here", tone: "here" };
+const UNDONE: Act = { kind: "undo", done: "Undone", fail: "Not undone", tone: "plain" };
+const ACTS: Record<TapKind, Act> = { here: HERE, no_show: NO_SHOW, to_waiting: TO_WAITING, to_here: TO_HERE, undo: UNDONE };
+
+/** A held tap's line on its row (issue 475). */
+const HELD_LINE = "Saved on this phone · sends when you're back online";
+
+/** A refusal's words on the row: what didn't happen, then why. */
+function refusal(act: Act, r: Extract<StatusResult, { ok: false }>): string {
+  if (r.changed) {
+    const lead = act.fail.startsWith("Not changed") ? "Not changed" : act.fail;
+    return `${lead}. ${r.changedBy ?? "Someone else"} changed it a moment ago`;
+  }
+  return `${act.fail}. ${r.error}`;
+}
 
 type Mark = { status: DayStatus; at: string | null; base: string | null };
 type Recent = { from: DayStatus; to: DayStatus; at: string | null; act: Act; t0: number };
-/** A line on a person's row after a tap: a failure (red, with Try again when it can be retried), or `calm` when
- * someone else had already made the same change (B2: secondary text, no warning). */
-type Failed = { act: Act; message: string; retry: (() => void) | null; calm?: boolean };
+/** A line on a person's row after a tap: a refusal (red), or `calm` when someone else had already made the same
+ * change (B2: secondary text, no warning). */
+type Failed = { act: Act; message: string; calm?: boolean };
+
+type Send = (eventId: string, assignmentId: string, to: DayStatus, expect: DayStatus, expectAt: string | null) => Promise<StatusResult>;
 
 const tick = () => (typeof performance !== "undefined" ? performance.now() : 0);
 /** A copy without one key. */
@@ -137,6 +156,7 @@ export function VolunteerDay({
   serverNow,
   top,
   duty,
+  send = setVolunteerStatus,
 }: {
   eventId: string;
   /** "Event day", or "Contest day" for a band contest. */
@@ -157,6 +177,8 @@ export function VolunteerDay({
   top?: ReactNode;
   /** A band contest check-in job's Bands / Volunteers switch, as built. */
   duty?: ReactNode;
+  /** How a tap is saved (the server action; a stand-in for the throwaway mock-ups). */
+  send?: Send;
 }) {
   const now = useNow(serverNow);
   const { online, since } = useConnection();
@@ -168,86 +190,172 @@ export function VolunteerDay({
   const [saving, setSaving] = useState<string | null>(null);
   const [failed, setFailed] = useState<Record<string, Failed>>({});
   const [said, setSaid] = useState("");
+  // Refused because event day ended before a held tap could send: named at the top once the page is over (issue 475).
+  const [closedNames, setClosedNames] = useState<string[]>([]);
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   useEffect(() => {
     const t = timers.current;
     return () => Object.values(t).forEach(clearTimeout);
   }, []);
 
+  // Taps held on this phone (issue 475): offline, or a save that took longer than 8 seconds. They send on their own
+  // when the signal is back, and survive a reload.
+  const allHeld = useHeld();
+  const heldFor: Record<string, HeldTap> = {};
+  for (const h of allHeld) if (h.eventId === eventId) heldFor[h.assignmentId] = h;
+  // People whose tap is on its way to the server (so it isn't sent twice), and the one the background send is on.
+  const inflight = useRef(new Set<string>());
+  const [sending, setSending] = useState<string | null>(null);
+
   const statusOf = useCallback(
     (p: DayPerson): { status: DayStatus; at: string | null } => {
+      const h = heldNow().find((x) => x.eventId === eventId && x.assignmentId === p.assignmentId);
+      if (h) return { status: h.to, at: null };
       const m = marks[p.assignmentId];
       return m && m.base === p.statusAt ? m : { status: p.status, at: p.statusAt };
     },
-    [marks],
+    // `allHeld` changes whenever the held list does, so the counts follow it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [marks, eventId, allHeld],
   );
 
-  // Try again runs the same tap again (through a ref: the callback below can't name itself).
-  const again = useRef<(p: DayPerson, to: DayStatus, act: Act, undo?: Recent) => Promise<void>>(async () => {});
+  /** Sends one held tap and settles the list with the answer, whenever it comes. */
+  const attempt = useCallback(
+    async (t: HeldTap): Promise<{ r: StatusResult | null; settle: Settle }> => {
+      inflight.current.add(t.assignmentId);
+      const r = await send(eventId, t.assignmentId, t.to, t.expect, t.expectAt).catch(() => null);
+      inflight.current.delete(t.assignmentId);
+      const before = heldNow();
+      const { list, settle } = settleTap(before, t, r ? (r.ok ? r : { ok: false }) : null);
+      if (list !== before) setHeld(list);
+      return { r, settle };
+    },
+    [eventId, send],
+  );
+
+  /**
+   * The answer to a tap nobody is waiting on: a held tap sent when the signal came back, or a save that took longer
+   * than 8 seconds. Quiet when it saved; a refusal stays on the row until the next tap on it.
+   */
+  const background = useCallback((t: HeldTap, { r, settle }: { r: StatusResult | null; settle: Settle }) => {
+    const key = t.assignmentId;
+    const act = ACTS[t.kind];
+    if (!r) return;
+    if (!r.ok) {
+      if (settle.do !== "refused") return;
+      setRecent((x) => omit(x, key));
+      const message = refusal(act, r);
+      setFailed((f) => ({ ...f, [key]: { act, message } }));
+      setSaid(`${t.name}: ${message}`);
+      if (r.closed) setClosedNames((n) => (n.includes(t.name) ? n : [...n, t.name]));
+      return;
+    }
+    if (settle.do !== "done") return;
+    setMarks((m) => ({ ...m, [key]: { status: r.status, at: r.at, base: t.base } }));
+    if (r.by) {
+      setRecent((x) => omit(x, key));
+      const message = alreadyLine(r.by, first(t.name) || t.name, r.status);
+      setFailed((f) => ({ ...f, [key]: { act, message, calm: true } }));
+      setSaid(message);
+      return;
+    }
+    // Its Undo may still be showing: Undo now takes back what was saved.
+    setRecent((x) => (x[key] ? { ...x, [key]: { ...x[key], to: r.status, at: r.at } } : x));
+    setSaid(`Sent: ${t.name}, ${act.done.toLowerCase()}.`);
+  }, []);
+
   const run = useCallback(
     async (p: DayPerson, to: DayStatus, act: Act, undo?: Recent) => {
       const key = p.assignmentId;
       const cur = statusOf(p);
-      const expect = undo ? undo.to : cur.status;
-      const expectAt = undo ? undo.at : cur.at;
-      setSaving(key);
+      const held = heldNow().find((x) => x.eventId === eventId && x.assignmentId === key);
+      // Held already: the first tap's expectation stays, so a change someone made meanwhile is still caught.
+      const tap: HeldTap = {
+        id: tapId(),
+        eventId,
+        assignmentId: key,
+        name: p.name,
+        to,
+        expect: held ? held.expect : undo ? undo.to : cur.status,
+        expectAt: held ? held.expectAt : undo ? undo.at : cur.at,
+        base: held ? held.base : p.statusAt,
+        kind: act.kind,
+        t: Date.now(),
+      };
+      const next = holdTap(heldNow(), tap);
+      setHeld(next);
       setFailed((x) => omit(x, key));
+      clearTimeout(timers.current[key]);
+      if (undo) setRecent((x) => omit(x, key));
+      const giveUndo = () => {
+        if (undo) return;
+        setRecent((x) => ({ ...x, [key]: { from: cur.status, to, at: null, act, t0: tick() } }));
+        timers.current[key] = setTimeout(() => setRecent((x) => omit(x, key)), UNDO_MS);
+      };
+      const mine = next.find((x) => x.assignmentId === key);
+      if (!mine || mine.id !== tap.id) {
+        // Undone, or changed back, before it was sent: nothing to send.
+        if (!mine) setSaid(undo ? `Undone. ${p.name} is back where they were.` : `${p.name}: ${act.done.toLowerCase()}.`);
+        return;
+      }
+      const heldWords = `${p.name}: ${act.done.toLowerCase()}. Saved on this phone; it sends when you're back online.`;
+      if (!navigator.onLine || inflight.current.has(key)) {
+        // Offline (or an earlier tap on them is still on its way): held, and Undo works the same.
+        giveUndo();
+        setSaid(heldWords);
+        return;
+      }
+      setSaving(key);
       let late = false;
-      // The 8 seconds count from when the tap is sent: after a background refresh that's still loading (M3).
+      // The 8 seconds count from when the tap is sent: after a background refresh that's still loading (M3). Past them,
+      // the tap is held on the phone and goes on trying (issue 475), instead of "Didn't save. Try again" (EV12).
       const cancelLimit = limitAfter(whenNoRefresh(), SAVE_LIMIT_MS, () => {
         late = true;
         setSaving((s) => (s === key ? null : s));
-        setFailed((f) => ({ ...f, [key]: { act, message: `${act.fail}. Check your signal`, retry: () => void again.current(p, to, act, undo) } }));
-        setSaid(`${act.fail}: ${p.name}. Check your signal, then try again.`);
+        giveUndo();
+        setSaid(heldWords);
       });
-      const r = await setVolunteerStatus(eventId, key, to, expect, expectAt).catch(() => null);
+      const res = await attempt(mine);
       cancelLimit();
       if (late) {
-        // It saved after all: show it, without an Undo nobody is looking at.
-        if (r?.ok) {
-          setMarks((m) => ({ ...m, [key]: { status: r.status, at: r.at, base: p.statusAt } }));
-          setFailed((x) => omit(x, key));
-        }
+        background(mine, res);
         return;
       }
       setSaving(null);
+      const { r, settle } = res;
       if (!r) {
-        setFailed((f) => ({ ...f, [key]: { act, message: `${act.fail}. Check your signal`, retry: () => void again.current(p, to, act, undo) } }));
-        setSaid(`${act.fail}: ${p.name}. Check your signal, then try again.`);
+        // No signal after all: held.
+        giveUndo();
+        setSaid(heldWords);
         return;
       }
       if (!r.ok) {
         setRecent((x) => omit(x, key));
+        if (settle.do !== "refused") return;
+        const message = refusal(act, r);
+        setFailed((f) => ({ ...f, [key]: { act, message } }));
+        setSaid(`${p.name}: ${message}`);
         if (r.changed) {
-          // Someone else changed it since (state 38): what didn't happen, then who. The line stays on their row
-          // through the refresh, wherever they move, until the next tap on the row or 10 seconds.
-          const lead = act.fail.startsWith("Not changed") ? "Not changed" : act.fail;
-          const message = `${lead}. ${r.changedBy ?? "Someone else"} changed it a moment ago`;
-          setFailed((f) => ({ ...f, [key]: { act, message, retry: null } }));
-          setSaid(`${p.name}: ${message}`);
+          // Someone else changed it since (state 38). The line stays on their row through the refresh, wherever they
+          // move, until the next tap on the row or 10 seconds.
           clearTimeout(timers.current[`${key}:changed`]);
           timers.current[`${key}:changed`] = setTimeout(() => setFailed((x) => (x[key]?.message === message ? omit(x, key) : x)), UNDO_MS);
-          return;
         }
-        setFailed((f) => ({ ...f, [key]: { act, message: r.error, retry: null } }));
-        setSaid(`${act.fail}: ${p.name}. ${r.error}`);
         return;
       }
       setMarks((m) => ({ ...m, [key]: { status: r.status, at: r.at, base: p.statusAt } }));
-      clearTimeout(timers.current[key]);
       if (r.by) {
         // Someone else had already made this same change (B2): say who, calmly, with no Undo (it isn't this person's
         // to undo). The line stays for 10 seconds or until the next tap on the row.
         setRecent((x) => omit(x, key));
         const message = alreadyLine(r.by, first(p.name) || p.name, r.status);
-        setFailed((f) => ({ ...f, [key]: { act, message, retry: null, calm: true } }));
+        setFailed((f) => ({ ...f, [key]: { act, message, calm: true } }));
         setSaid(message);
         clearTimeout(timers.current[`${key}:changed`]);
         timers.current[`${key}:changed`] = setTimeout(() => setFailed((x) => (x[key]?.message === message ? omit(x, key) : x)), UNDO_MS);
         return;
       }
       if (undo) {
-        setRecent((x) => omit(x, key));
         setSaid(`Undone. ${p.name} is back where they were.`);
         return;
       }
@@ -255,22 +363,66 @@ export function VolunteerDay({
       setSaid(`${p.name}: ${act.done.toLowerCase()}. Undo is there for 10 seconds.`);
       timers.current[key] = setTimeout(() => setRecent((x) => omit(x, key)), UNDO_MS);
     },
-    [eventId, statusOf],
+    [eventId, statusOf, attempt, background],
   );
-  useEffect(() => {
-    again.current = run;
-  }, [run]);
 
   const takeBack = useCallback(
     (p: DayPerson) => {
       const e = recent[p.assignmentId];
-      if (!e || saving || tick() - e.t0 < UNDO_GUARD_MS) return;
-      void run(p, e.from, { done: "Undone", fail: "Not undone", tone: "plain" }, e);
+      if (!e || saving === p.assignmentId || tick() - e.t0 < UNDO_GUARD_MS) return;
+      void run(p, e.from, UNDONE, e);
     },
     [recent, run, saving],
   );
 
-  const kit: Kit = { now, online, live, statusOf, recent, saving, failed, run, takeBack, tz };
+  // Send what's held: now, when the phone says it's back online, when the page comes back on screen, and every 15
+  // seconds while anything is held (a weak signal can say "online" and still not get through). One at a time, in the
+  // order they were tapped; a send with no answer in 8 seconds stops the round until the next try.
+  const flushing = useRef(false);
+  const flush = useCallback(async () => {
+    if (flushing.current || !navigator.onLine) return;
+    flushing.current = true;
+    try {
+      for (;;) {
+        const t = heldNow().find((x) => x.eventId === eventId && !inflight.current.has(x.assignmentId));
+        if (!t) break;
+        setSending(t.assignmentId);
+        const sent = attempt(t).then((res) => {
+          background(t, res);
+          return res;
+        });
+        const res = await Promise.race([sent, new Promise<null>((ok) => setTimeout(() => ok(null), SAVE_LIMIT_MS))]);
+        if (!res || !res.r) break;
+      }
+    } finally {
+      flushing.current = false;
+      setSending(null);
+    }
+  }, [eventId, attempt, background]);
+  const anyHeld = Object.keys(heldFor).length > 0;
+  useEffect(() => {
+    if (!anyHeld) return;
+    const go = () => void flush();
+    const wake = () => document.visibilityState === "visible" && go();
+    go();
+    const id = setInterval(go, HELD_RETRY_MS);
+    window.addEventListener("online", go);
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("online", go);
+      document.removeEventListener("visibilitychange", wake);
+    };
+  }, [anyHeld, flush]);
+
+  // Keep this page on the phone so a reload with no signal still shows it (issue 475): until event day's phone
+  // numbers close (2 hours after the last shift), 24 hours at most; once the event is over, the copy is deleted.
+  const lastEnd = shifts.reduce((m, s) => Math.max(m, Date.parse(s.endsAt)), 0);
+  useEffect(() => {
+    keepPageOffline(live ? lastEnd + 2 * 60 * 60 * 1000 : 0);
+  }, [live, lastEnd]);
+
+  const kit: Kit = { now, live, statusOf, recent, saving, failed, run, takeBack, tz, held: heldFor, sending };
 
   // The day on screen: a multi-day event opens on the day the shift on now started (EV25), and keeps that pick.
   const multiDay = days.length > 1;
@@ -304,6 +456,11 @@ export function VolunteerDay({
         {said}
       </p>
       {live && !online && <OfflineLine since={since} tz={tz} />}
+      {!live && closedNames.length > 0 && (
+        <p role="alert" className="mb-2 rounded-lg border-2 border-danger bg-surface px-3 py-2 text-sm font-semibold text-danger">
+          Not sent: {closedNames.join(", ")}. Event day ended before {closedNames.length > 1 ? "they" : "it"} could send
+        </p>
+      )}
       <Link href={back.href} className="inline-flex min-h-11 items-center text-sm text-muted hover:text-foreground [overflow-wrap:anywhere]">
         ← Back to {back.label}
       </Link>
@@ -329,7 +486,7 @@ export function VolunteerDay({
           </div>
         )}
       </div>
-      {live && online && <p className="mt-1 text-sm text-muted">Each tap saves right away</p>}
+      {live && online && !anyHeld && <p className="mt-1 text-sm text-muted">Each tap saves right away</p>}
       <p className="mt-1 text-sm text-muted">
         <span className="md:hidden">
           <span className="font-semibold text-foreground">{job.name}</span>
@@ -430,7 +587,6 @@ export function VolunteerDay({
 
 type Kit = {
   now: number;
-  online: boolean;
   live: boolean;
   statusOf: (p: DayPerson) => { status: DayStatus; at: string | null };
   recent: Record<string, Recent>;
@@ -439,10 +595,14 @@ type Kit = {
   run: (p: DayPerson, to: DayStatus, act: Act, undo?: Recent) => Promise<void>;
   takeBack: (p: DayPerson) => void;
   tz: string;
+  /** Taps held on this phone, by person (issue 475). */
+  held: Record<string, HeldTap>;
+  /** The person whose held tap is being sent now. */
+  sending: string | null;
 };
 
 /**
- * Offline (EV12, EV23, EV27): one line pinned to the top of the screen wherever the person has scrolled; it goes away
+ * Offline (EV23; words: issue 475, replacing EV12 and EV27's "You can't mark people here"): one line pinned to the top of the screen wherever the person has scrolled; it goes away
  * by itself. Scroll padding keeps a focused row out from under it.
  */
 function OfflineLine({ since, tz }: { since: number | null; tz: string }) {
@@ -464,7 +624,7 @@ function OfflineLine({ since, tz }: { since: number | null; tz: string }) {
   return (
     <div ref={ref} data-offline-line className="sticky top-0 z-20 -mx-4 mb-2 bg-background px-4 pt-2 pb-2 sm:-mx-6 sm:px-6">
       <p role="status" className="rounded-lg border-2 border-danger bg-surface px-3 py-2 text-sm font-semibold text-danger shadow-sm">
-        Offline{at}. You can&apos;t mark people here.<span className="md:hidden"> You can still call and text.</span>
+        Offline{at}. Your taps are saved on this phone and send when you&apos;re back online.
       </p>
     </div>
   );
@@ -609,10 +769,14 @@ function PersonRow({ p, shift, kit, group, started }: { p: DayPerson; shift: Day
   const r = kit.recent[key];
   const failed = kit.failed[key];
   const saving = kit.saving === key;
-  // A refusal without Try again (someone else changed it) is only a line: the row keeps its group's layout.
-  const acting = group === "waiting" || !!r || !!failed?.retry;
+  // A refusal is only a line: the row keeps its group's layout.
+  const acting = group === "waiting" || !!r;
   const unsure = p.minor && !p.guardianConfirmed;
-  const busy = !kit.online || (kit.saving !== null && !saving);
+  const busy = kit.saving !== null && !saving;
+  // Held on this phone until the signal's back (issue 475).
+  const held = kit.held[key] && !saving ? (
+    <p className="text-sm text-muted">{kit.sending === key ? "Sending…" : HELD_LINE}</p>
+  ) : null;
 
   const status = r ? (
     <p className={`text-sm font-semibold ${r.act.tone === "here" ? "text-success" : r.act.tone === "noshow" ? "text-danger" : "text-muted"}`}>
@@ -639,7 +803,7 @@ function PersonRow({ p, shift, kit, group, started }: { p: DayPerson; shift: Day
           ? [{ label: "Mark as no-show", danger: true, onClick: () => void kit.run(p, "no_show", NO_SHOW) }]
           : [];
   // On a phone, Mark as no-show is the row's own button (EV27), never in the Contact drawer.
-  const usable = kit.online && kit.live && !r && !saving ? actions : [];
+  const usable = kit.live && !r && !saving ? actions : [];
   const phoneActions = group === "waiting" ? [] : usable;
 
   const main = "flex-1 sm:min-w-40 sm:flex-none";
@@ -649,6 +813,7 @@ function PersonRow({ p, shift, kit, group, started }: { p: DayPerson; shift: Day
         <div className="min-w-0">
           <Name p={p} check={group === "here"} muted={group === "no_show"} />
           {status}
+          {held}
           {shown && <ShownNumber p={p} onHide={() => setShown(false)} />}
         </div>
         <ContactMenu p={p} opens={phonesOpenLabel(shift.startsAt, kit.tz)} onShow={() => setShown(true)} wideActions={usable} phoneActions={phoneActions} />
@@ -662,15 +827,12 @@ function PersonRow({ p, shift, kit, group, started }: { p: DayPerson; shift: Day
         <Name p={p} />
         {unsure && <p className="text-sm font-medium">Check with the Host before {first(p.name)} starts</p>}
         {status}
+        {held}
         {shown && <ShownNumber p={p} onHide={() => setShown(false)} />}
       </div>
       <div className="flex items-center gap-2">
         {r ? (
           <UndoButton className={main} onClick={() => kit.takeBack(p)} label={`${r.act.done}, ${p.name}`} at={r.t0} saving={saving} />
-        ) : failed?.retry ? (
-          <Button type="button" className={main} onClick={failed.retry} disabled={!kit.online}>
-            Try again
-          </Button>
         ) : (
           group === "waiting" &&
           markable && (

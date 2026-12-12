@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui";
+import { forgetEventDay } from "@/lib/event-day-offline";
 
 const CHOICES = [
   { value: "local", label: "This device", hint: "Stay signed in on your other phones and computers" },
@@ -30,7 +31,16 @@ export function SignOutButton({ className }: { className?: string }) {
             aria-labelledby="sign-out-title"
             className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-xl border border-border bg-surface p-5 text-foreground shadow-xl backdrop:bg-black/40"
           >
-            <form action="/auth/signout" method="post">
+            <form
+              action="/auth/signout"
+              method="post"
+              onSubmit={(e) => {
+                // First delete the Event day copy and any taps held on this phone (issue 475), a second at most.
+                e.preventDefault();
+                const form = e.currentTarget;
+                void Promise.race([forgetEventDay(), new Promise((ok) => setTimeout(ok, 1000))]).then(() => form.submit());
+              }}
+            >
               <fieldset>
                 <legend id="sign-out-title" className="text-lg font-semibold">
                   Sign out

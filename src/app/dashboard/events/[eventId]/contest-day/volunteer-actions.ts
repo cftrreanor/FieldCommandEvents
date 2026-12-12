@@ -10,7 +10,7 @@ export type StatusResult =
   /** `by`: it was already so, and someone else made that change (B2): their name. */
   | { ok: true; status: DayStatus; at: string | null; by?: string }
   /** `changed`: someone else changed it since the page showed it (the message names them). */
-  | { ok: false; error: string; changed?: boolean; gone?: boolean; changedBy?: string };
+  | { ok: false; error: string; changed?: boolean; gone?: boolean; changedBy?: string; closed?: boolean };
 
 const STATUSES: DayStatus[] = ["here", "no_show", "waiting"];
 
@@ -43,6 +43,12 @@ export async function setVolunteerStatus(
     if (changed || gone) revalidatePath(`/dashboard/events/${eventId}/contest-day`);
     // The database names who changed it ("Vee Lead changed this a moment ago. …"); the page words it (state 38).
     const changedBy = changed ? (/^(.+?) changed this a moment ago/.exec(error.message)?.[1] ?? "Someone else") : undefined;
+    // Refused for permission: a tap held on the phone (issue 475) may have been sent after event day closed. Ask the
+    // same database rule the refusal used, so the page can say so plainly instead of "You don't have permission".
+    if (error.code === "42501") {
+      const { data: open } = await supabase.rpc("is_event_day", { ev: eventId });
+      if (open === false) return { ok: false, error: "Event day ended before it could send", closed: true };
+    }
     return { ok: false, error: changed || gone || error.code === "P0001" ? error.message : friendlyDbError(error), changed, gone, changedBy };
   }
   // No page re-render on a good tap (M3): the page already shows it, and the next background refresh brings the rest.
