@@ -76,3 +76,7 @@ Phone 390 in light and dark, desktop 1440, with made-up data: about 10 jobs on t
   function, and a security test.
 - The "Marked … · Undo" banner stays up for 10 seconds at most, the same as festival check-ins (the owner's limit is
   15). The marked button keeps "tap to undo" afterward.
+- The ⋯ contact menu on phones shows no phone numbers (owner, for privacy). It has one row: "Call Sam" on the left
+  (outlined) and "Text Sam" on the right (filled, the main action). For an under-18 it says "Call parent" and
+  "Text parent", with the parent's name only. Both buttons are still `tel:` and `sms:` links, so the number appears
+  once the phone's own app opens. "Copy number" is removed on phones. Tablet and desktop are waiting on the owner.
