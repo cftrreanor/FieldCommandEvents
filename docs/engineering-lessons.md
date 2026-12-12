@@ -20,6 +20,8 @@ its own file, `docs/design-lessons.md`.
   automatically (<check name>)". Parts the check can't cover stay written.
 - **Retiring:** a lesson not seen in any review for 30 days can be retired: drop its heading and its self-check line,
   and list it under "Retired and merged numbers".
+- **Principles first:** every lesson is a concrete check for one of the code principles (C1–C6) in
+  `docs/principles.md`. A new lesson that fits none goes to the owner as a possible new principle.
 - **Never** show this file to the reviewers. They review cold; this file only changes what we do before they look.
 
 ## E1. A new column gets the grants for everyone who reads it, and a test as that person

@@ -34,7 +34,7 @@ For a quick fix (design-review skill, "Keep small things small"), this list is a
 the changed screen once at phone and once at desktop, in light, plus one dark shot. Read the full
 lessons below only for mock-ups and full builds.
 
-- [ ] **L5** Words match what the rest of the app calls the same thing; brand voice followed
+- [ ] **L5** Words match what the rest of the app calls the same thing; brand voice followed; every button and link says what it will do, in people's words ("Check in", not "Mark in")
 - [ ] **L8** Nothing on screen promises what the code doesn't do
 - [ ] **L6** Dark mode still readable; greyed-out still looks greyed out
 - [ ] **L12** 44 px targets, nothing scrolls sideways on a phone
@@ -121,6 +121,8 @@ on one screen.
 - **Before naming:** check `docs/brand-voice.md` and grep the app for the word. A state the app already names
   (offline, loading, closed) uses that name ("Offline", decision 20).
 - Name each side by who it's for: "Volunteer check-in", "Band check-in stop".
+- Every button and link says what will happen when it's tapped, in the words people use: "Check in", not "Mark in"
+  (owner, 2026-12-12).
 - A page has one name, used on every button and link that opens it; a button's words name the page it opens. Across
   kinds of event, the same step has the same name, and a section on the event page is named like the step it opens.
 - When one button does two things, no other step may offer either one again, and "publish" always names its object.
@@ -356,6 +358,8 @@ Sort every line of explaining text three ways before drawing it:
 
 Budget: no paragraph of explaining text over two lines on a 390 px screen, and a section heading carries at most one
 line under it. Every fact and rule still exists, just one tap away. Count lines before and after in the spec.
+Meet the budget by cutting ideas, never grammar (owner, 2026-12-12): keep whole, clear phrases. Don't clip a phrase,
+drop its verb, or swap in shorthand just to save characters; if it won't fit clearly, move it behind the ⓘ.
 - A list of things to do (places to fix, steps to check) appears once, where it's acted on; other spots get one line
   pointing to it. Each status sentence appears once per screen. One problem shows one error, next to its field. A
   success banner never sits above unfinished work (nothing green above an amber blocker).
@@ -457,7 +461,7 @@ before the panel sees it.
 - [ ] **L2** Empty, first-time, failed, already-done, expired, half-done, closed, blocked, print, and through-the-day states exist; every unanswered choice has its result
 - [ ] **L3** Saving shows its states; nothing typed can be lost by any way out (Next, step links, Back, the phone's Back, tapping outside a drawer)
 - [ ] **L4** Every "can't" on screen has a database rule and a security test (or is planned); every give-back path runs the same check
-- [ ] **L5** No word means two things; no thing has two names (in emails too: "closed" never means canceled)
+- [ ] **L5** No word means two things; no thing has two names (in emails too: "closed" never means canceled); every button says what it will do, in people's words
 - [ ] **L6** Dark mode: greyed-out looks greyed out, empty boxes look empty (in light too), red buttons readable
 - [ ] **L7** Nothing faded that still works; one not-ready look; unavailable choices stay focusable with the reason outside; Back names where it goes
 - [ ] **L8** Every promise is true in the code; findings and "how it works today" checked against the code and every place a choice is recorded, and quoted
@@ -476,7 +480,7 @@ before the panel sees it.
 - [ ] **L32** Every cheaper option says what it covers and keeps yearly and one-time apart
 - [ ] **L34** Live numbers say when they were read; every total is counted in the database; a printable record says when it's still changing, and is final only when the app says so
 - [ ] **L35** Focus ring solid and offset everywhere; nothing red until someone has had a go, with the reason in words; no prefilled choices; a refused form's problem list is at the top and takes focus
-- [ ] **L37** Act-on text at most two lines; read-once text behind an ⓘ that opens in place; no repeats; line counts in the spec; each list and status once, one error per problem, no green above a blocker
+- [ ] **L37** Act-on text at most two lines, in whole, clear phrases (cut ideas, not grammar); read-once text behind an ⓘ that opens in place; no repeats; line counts in the spec; each list and status once, one error per problem, no green above a blocker
 - [ ] **L39** Links use the shared helper: short label, site once, no mid-word break, new-tab warning
 - [ ] **L41** After each action, the result and its Undo or next step show where the person is looking; a failure's title names the failure
 - [ ] **L42** Every rule shows where the people it limits choose, in the same words the organizer set; every change after publishing says who already signed up and whether they're told; rules that leave old sign-ups in place stay visible until dealt with

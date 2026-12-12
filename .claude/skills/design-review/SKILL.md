@@ -34,7 +34,8 @@ for approval in between. Quick fixes have one approval: the pull request.
    - The owner merges on GitHub, and Vercel puts it live.
    - Do the paperwork once, at the end, in the same pull request: `docs/PROJECT-CONTEXT.md`, one decision file in
      `docs/design-decisions/` for the whole PR (not one per review or departure), new lines in `docs/decided.md`, the
-     reviewer tally, and the lessons. Quick fixes skip all of it, except a `PROJECT-CONTEXT.md` line when what people
+     reviewer tally, the lessons, and the principles retro when there's something to raise (see
+     `docs/principles.md`, "How this page works"). Quick fixes skip all of it, except a `PROJECT-CONTEXT.md` line when what people
      can do changes.
 
 **One review round, at the mock-up stage** (owner, 2026-12-12). New features, new flows, and new
@@ -181,7 +182,7 @@ first. The panel's time is for new problems, not ones we've already learned.
 Run each reviewer as its **own subagent, in parallel**, using the Agent tool. Give each one only:
 - its brief from `roles.md` (copy the role's section in full),
 - `people.md`,
-- `docs/principles.md` (the company principles: judge the work against them),
+- `docs/principles.md` (the design and build principles: judge the work against them),
 - the relevant parts of `standards.md`,
 - the material and the brief from step 2,
 - the report format for findings (below).

@@ -19,7 +19,8 @@ live in the skill or doc a line points to, not here.
 - Builders build what was approved; a difference from the mock-up goes to the owner, in one list.
 - Paperwork happens once per PR, at the end (docs/PROJECT-CONTEXT.md, one decision file, decided.md, lessons).
   Review screenshots are git-ignored and never committed; the owner checks the Vercel preview link.
-- docs/principles.md is what good looks like here: design and build to it. Only the owner changes it.
+- docs/principles.md is what good looks like here: design and build to it. The owner can override any principle
+  (log it in decided.md), and changes come from a short end-of-PR retro, only when there's something to raise.
 - Before building anything people see, run the checklist in docs/design-lessons.md (quick-fix list for quick fixes,
   full self-check otherwise); before a migration, server action, or email, the one in docs/engineering-lessons.md.
 - Event kinds set up in steps follow docs/event-setup-pattern.md (step bar, step pages, saving, publishing, words).
