@@ -31,7 +31,7 @@ import { getEventAccess } from "@/lib/data";
 import { dayLabel, hasBands } from "@/lib/event-types";
 import { missing } from "@/lib/schema-check";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate, formatTime } from "@/lib/time";
+import { formatDate, formatTime, utcToZonedDate } from "@/lib/time";
 import {
   addBandNote,
   bandAction,
@@ -42,7 +42,8 @@ import {
 import { pushScheduleBack } from "../../../band-actions";
 import { DoneButton, LotSizeForm, NoteForm, PushBackForm, TapButton } from "./controls";
 import { AttentionList, DayTiles, StatusLine } from "./on-track";
-import { loadLeadStations } from "../lead-station-data";
+import { loadLeadStations, loadVolunteerDay } from "../lead-station-data";
+import { DayLoadFailed, VolunteerDay } from "./volunteer-day";
 import { LeadStations } from "../lead-stations";
 import { EventBannerSlot } from "@/components/event-banner-slot";
 import { folderTab, folderTabNote, folderTabRow } from "@/components/folder-tabs";
@@ -200,6 +201,49 @@ export default async function ContestDayPage({ params, searchParams }: PageProps
       </div>
     );
   if (volunteersView || !station) {
+    // On event day and after it, the volunteer event-day page (spec 2026-12-11-volunteer-event-day, EV1-EV28);
+    // before it, the built roster with numbers locked.
+    // Before the event-day window opens: when phone numbers unlock.
+    let unlock: string | null = null;
+    if (volunteersView) {
+      const day = await loadVolunteerDay(supabase, {
+        event,
+        job: volunteersView,
+        jobs: [
+          ...mine.map((c) => ({ id: c.id, name: c.name, icon: "station" as const, href: `${base}?${new URLSearchParams({ station: c.id, view: "volunteers" })}` })),
+          ...myOther.map((s) => ({ id: s.id, name: s.name, icon: "checkin" as const, href: `${base}?station=${s.id}` })),
+        ],
+      });
+      const back = { href: `/dashboard/events/${eventId}`, label: event.name };
+      if (day === "failed") return <DayLoadFailed title={dayLabel(event.event_type)} back={back} />;
+      if ("before" in day) {
+        unlock = day.before ?? null;
+      } else {
+        return (
+          <VolunteerDay
+            {...day}
+            eventId={eventId}
+            title={dayLabel(event.event_type)}
+            back={back}
+            coordinatorOnly={!access.canManage}
+            top={
+              <>
+                <EventBannerSlot eventId={eventId} audience="section_leads" tz={event.timezone} className="mt-4" />
+                {access.canManage && (
+                  <p className="mt-2 text-sm">
+                    <Link href={`/dashboard/events/${eventId}/announcements`} className={`font-medium text-brand underline-offset-4 hover:underline${bandsHere ? "" : " py-3"}`}>
+                      Broadcast message
+                    </Link>{" "}
+                    <span className="text-muted">({bandsHere ? "a band switch" : "a location change"}, a delay, an emergency)</span>
+                  </p>
+                )}
+              </>
+            }
+            duty={viewSwitch("volunteers")}
+          />
+        );
+      }
+    }
     const leadStations = volunteersView ? await loadLeadStations(supabase, [volunteersView], event) : [];
     return (
       // A volunteer event's Coordinator view follows the spacing standard (2026-12-09, SP1); band contests keep theirs.
@@ -210,8 +254,14 @@ export default async function ContestDayPage({ params, searchParams }: PageProps
           <LeadStations
             tight={!bandsHere}
             stations={leadStations}
-            eventDay={eventPhase(event, new Date()) === "day"}
-            unlockLabel={formatDate(event.starts_on, { year: undefined })}
+            eventDay={!unlock && eventPhase(event, new Date()) === "day"}
+            unlockLabel={
+              // EV29: numbers open at the start of the event's day ("Sat, Apr 24"), or earlier for a shift soon after
+              // midnight ("Fri, Apr 23 at 10:00 PM").
+              unlock && formatTime(unlock, event.timezone) !== "12:00 AM"
+                ? `${formatDate(utcToZonedDate(unlock, event.timezone), { year: undefined })} at ${formatTime(unlock, event.timezone)}`
+                : formatDate(unlock ? utcToZonedDate(unlock, event.timezone) : event.starts_on, { year: undefined })
+            }
           />
         </div>
       </div>

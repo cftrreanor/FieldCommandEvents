@@ -1,0 +1,61 @@
+Built-page checks, volunteer event day (issue 394), 2026-12-12
+
+1. scripts/design-lint.mjs (source rules: emoji, NumberInput, DateField/TimeField, greyed-out text, faded containers, and the rest)
+   Shipped files for this build (volunteer-day.tsx, job-bar.tsx, loading.tsx, volunteer-actions.ts, auto-refresh.tsx, event-day-nav.tsx, lead-station-data.ts, page.tsx): no problems.
+   Full output as run today:
+     src/app/qa/volunteer-event-day/final/people.tsx: 3 new "emoji" (L14 Line icons, not emoji). Use <LineIcon name="…" /> from src/components/line-icon.tsx.
+     src/app/qa/volunteer-event-day/final/people.tsx: 1 new "faded-container" (L7 Don't fade things people can still use). Keep it full strength and add a word (like "Ended"); fade only disabled controls (disabled:opacity-…).
+     
+     design-lint: 2 problem(s). See docs/design-lessons.md.
+   The two problems it lists are in src/app/qa/volunteer-event-day/final/people.tsx, the git-ignored mock-up source (not shipped). npm run lint passed on the build with that folder parked.
+
+2. Screen checks on every shot (156 shots), measured in the browser at the shot's width before the full-page capture
+   Nothing scrolls sideways: pass, 156 of 156
+   Text in fields 16 px or larger: pass (no fields on this page)
+   Tap targets 44 x 44 px or larger (buttons and links in the page, the job bar, and drawers; links inside running text exempt): 150 of 156 shots pass
+     20-vol-parking-volunteers-390-light.png: Bands 74x32; Volunteers 105x32
+     20-vol-parking-volunteers-390-dark.png: Bands 74x32; Volunteers 105x32
+     20-vol-parking-volunteers-820-light.png: Bands 74x32; Volunteers 105x32
+     20-vol-parking-volunteers-820-dark.png: Bands 74x32; Volunteers 105x32
+     20-vol-parking-volunteers-1440-light.png: Bands 74x32; Volunteers 105x32
+     20-vol-parking-volunteers-1440-dark.png: Bands 74x32; Volunteers 105x32
+     These are the Bands / Volunteers switch on the band contest Parking job, the existing switch the spec keeps as built (item 9, "The Bands / Volunteers switch stays as built"); it was 32 px tall before this build. Outside this build: suggested as a GitHub issue, not fixed here.
+   Every scripted tap found its button: pass
+
+3. Behavior seen while shooting (real server action through a stand-in database answer, no real data)
+   Round 1 only: Undo then showed a countdown and a bar. Round 2 removed both (EV35). Taps on Undo in its first second are ignored (read in the code; not tapped in these shots).
+   Saving… shows on the tapped button; after 8 seconds without an answer, "Not marked as here. Check your signal" and Try again (31).
+   A refused change shows the database's words on the row (38). On the real page the list then refreshes to the other person's change; the throwaway route's data is fixed, so the row stays.
+   Offline (Chrome network emulation): the line pins to the top while scrolling; Mark as here and No-show dim; Contact works.
+
+Still needs a real phone: the Contact drawer's swipe and back button, the bottom bar over the home indicator, Call/Text opening the dialer and messages, offline and back online on a real network, and bright-sun contrast.
+
+Round 2 (2026-12-12, after the designer's sign-off and owner decisions EV29-EV35)
+
+Reshot: 02, 14, 20, 26, 33, 34, 35, 38 at every size, and 01 at 390 dark and 820 light (50 shots). The other shots above are from round 1.
+Code checks on commit 2c5cddfc, with the git-ignored src/app/qa folders parked: npm run lint exit 0 (design-lint: no new problems), npm run typecheck exit 0, npm test exit 0 (259 of 259), npm run build exit 0, npm run test:db exit 0 (all database security tests passed).
+
+Nothing scrolls sideways: pass, 50 of 50
+Tap targets 44 x 44 px: 44 of 50 pass; the rest are shot 20's Bands / Volunteers switch (32 px tall, unchanged; its redesign is issue 476, EV30): 20-vol-parking-volunteers-390-light.png, 20-vol-parking-volunteers-390-dark.png, 20-vol-parking-volunteers-820-light.png, 20-vol-parking-volunteers-820-dark.png, 20-vol-parking-volunteers-1440-light.png, 20-vol-parking-volunteers-1440-dark.png
+Contrast, WCAG AA (new, N4): every visible piece of text against the background it sits on, mixing see-through layers; 4.5:1, or 3:1 for 24 px text or 18.66 px bold. Disabled controls are exempt (WCAG 1.4.3), and the stand-in site header is skipped. pass: 4248 text runs checked across 50 shots, none under its ratio
+Brand voice (new, N4; docs/brand-voice.md): no exclamation points on the page, and no closing period on buttons, links, headings, labels, or the status lines under names. pass, 50 of 50
+State 38: the line reads "Not marked as here. Angela Brooks changed it a moment ago" (two lines at 390), and after the page refreshes to Angela's change it stays on Sam Ortiz's row, now under Here (shot taken 3 seconds after the tap).
+Page height at 820 (01): 1893 px, the same as the approved mock-up; round 1 had 80 px more under the footer (N2).
+
+Round 3 (2026-12-12, built-page check fixes, owner decision EV36)
+
+Reshot: 17, 32, 38, and the new 38b at every size, and 06 at 390 light and dark (26 shots). 06 came out pixel-identical to round 1 (Saturday picked; Friday's shifts are over).
+Code checks on commit 5907edc9, with the git-ignored src/app/qa folders parked: npm run lint exit 0 (design-lint: no new problems), npm run typecheck exit 0, npm test exit 0 (266 of 266), npm run build exit 0, npm run test:db exit 0 (all database security tests passed).
+
+Nothing scrolls sideways: pass, 26 of 26
+Tap targets 44 x 44 px: pass, 26 of 26
+Contrast, WCAG AA: pass: 2678 text runs checked across 26 shots, none under its ratio
+Brand voice: pass, 26 of 26
+38 (B2): the same change by someone else reads "Angela Brooks marked Sam as here a moment ago" in the secondary style, no red, no warning icon, no Undo; Sam under Here (5 of 6). 38b: a real conflict keeps the red line, and after the refresh Sam is under No-show with it.
+32 (B1): an under-18 with no adult phone or email reads "No number or email on file", with no Email button.
+17: Undo with no countdown (EV35).
+
+M7, picking a job from the drawer (scripted in Chrome against the built JobBar, on a throwaway route): open the drawer, pick Ticket booth, watch the address for 4 seconds, then press Back once.
+  Before the fix: it bounced at 390 (More) and at 1440 (Your jobs): the address never left Parking, because closing the drawer took its own Back step after the tap's navigation and undid it.
+  After the fix, 390: landed on Ticket booth · Front gate and stayed for 4 seconds (/qa/ev-built?state=many&job=tickets); Back went to /qa/ev-built?state=many&job=parking&from=before (the page before: yes).
+  After the fix, 1440: landed on Ticket booth · Front gate and stayed for 4 seconds (/qa/ev-built?state=many&job=tickets); Back went to /qa/ev-built?state=many&job=parking&from=before (the page before: yes).

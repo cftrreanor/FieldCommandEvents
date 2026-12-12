@@ -1,0 +1,224 @@
+(The screenshots themselves aren't kept in the project: review screenshots are git-ignored, owner 2026-12-12.)
+Built volunteer event-day page (issue 394), shot from the real components (VolunteerDay, JobBar, DayLoadFailed, loading.tsx) on a throwaway git-ignored route with the mock-ups' made-up data.
+Spring Carnival, Sat, Apr 24, 2027, America/Chicago (Hill Country Marching Classic for 20 and 26). 390 x 844, 820 x 1180, 1440 x 900, 2x, light and dark.
+Full-page shots unless the state is a drawer, menu, or scroll position (those are the screen at that moment, like the mock-ups).
+Each line: built shot  ->  approved mock-up in docs/design-specs/2026-12-11-volunteer-event-day/ ("none at this size" = the mock-up set has no shot at that width and scheme; compare with the one named).
+
+
+01-vol-now: Parking at 7:20 PM: the Evening shift with Maya Chen and Sam Ortiz not here yet
+01-vol-now-390-dark.png  ->  01-vol-now-390-dark.png
+01-vol-now-390-light.png  ->  01-vol-now-390-light.png
+01-vol-now-820-dark.png  ->  none at this size; compare 01-vol-now-820-light.png (same width, other scheme), or 01-vol-now-390-dark.png
+01-vol-now-820-light.png  ->  01-vol-now-820-light.png
+01-vol-now-1440-dark.png  ->  none at this size; compare 01-vol-now-1440-light.png (same width, other scheme), or 01-vol-now-390-dark.png
+01-vol-now-1440-light.png  ->  01-vol-now-1440-light.png
+
+02-vol-undo: Just after Mark as here on Sam Ortiz: a plain "↶ Undo" in place (no countdown or bar, EV35), counts moved
+02-vol-undo-390-dark.png  ->  02-vol-undo-390-dark.png
+02-vol-undo-390-light.png  ->  02-vol-undo-390-light.png
+02-vol-undo-820-dark.png  ->  none at this size; compare 02-vol-undo-390-dark.png
+02-vol-undo-820-light.png  ->  none at this size; compare 02-vol-undo-390-light.png
+02-vol-undo-1440-dark.png  ->  none at this size; compare 02-vol-undo-390-dark.png
+02-vol-undo-1440-light.png  ->  none at this size; compare 02-vol-undo-390-light.png
+
+03-vol-everyone-here: Parking at 7:40 PM: everyone on the Evening shift is here
+03-vol-everyone-here-390-dark.png  ->  03-vol-everyone-here-390-dark.png
+03-vol-everyone-here-390-light.png  ->  03-vol-everyone-here-390-light.png
+03-vol-everyone-here-820-dark.png  ->  none at this size; compare 03-vol-everyone-here-390-dark.png
+03-vol-everyone-here-820-light.png  ->  none at this size; compare 03-vol-everyone-here-390-light.png
+03-vol-everyone-here-1440-dark.png  ->  none at this size; compare 03-vol-everyone-here-390-dark.png
+03-vol-everyone-here-1440-light.png  ->  none at this size; compare 03-vol-everyone-here-390-light.png
+
+04-vol-between-shifts: Parking at 8:40 PM: Cleanup is the Now card, "Starting soon · 9:00 PM"
+04-vol-between-shifts-390-dark.png  ->  04-vol-between-shifts-390-dark.png
+04-vol-between-shifts-390-light.png  ->  04-vol-between-shifts-390-light.png
+04-vol-between-shifts-820-dark.png  ->  none at this size; compare 04-vol-between-shifts-390-dark.png
+04-vol-between-shifts-820-light.png  ->  none at this size; compare 04-vol-between-shifts-390-light.png
+04-vol-between-shifts-1440-dark.png  ->  none at this size; compare 04-vol-between-shifts-390-dark.png
+04-vol-between-shifts-1440-light.png  ->  none at this size; compare 04-vol-between-shifts-390-light.png
+
+05-vol-late-night: Parking at 12:20 AM: Last cars out runs past midnight, "Ends 1:00 AM", earlier shifts under Earlier
+05-vol-late-night-390-dark.png  ->  05-vol-late-night-390-dark.png
+05-vol-late-night-390-light.png  ->  05-vol-late-night-390-light.png
+05-vol-late-night-820-dark.png  ->  none at this size; compare 05-vol-late-night-390-dark.png
+05-vol-late-night-820-light.png  ->  none at this size; compare 05-vol-late-night-390-light.png
+05-vol-late-night-1440-dark.png  ->  none at this size; compare 05-vol-late-night-390-dark.png
+05-vol-late-night-1440-light.png  ->  none at this size; compare 05-vol-late-night-390-light.png
+
+06-vol-multi-day: Two-day event (Fri, Apr 23 and Sat, Apr 24), Saturday picked
+06-vol-multi-day-390-dark.png  ->  06-vol-multi-day-390-dark.png
+06-vol-multi-day-390-light.png  ->  06-vol-multi-day-390-light.png
+06-vol-multi-day-820-dark.png  ->  none at this size; compare 06-vol-multi-day-390-dark.png
+06-vol-multi-day-820-light.png  ->  none at this size; compare 06-vol-multi-day-390-light.png
+06-vol-multi-day-1440-dark.png  ->  none at this size; compare 06-vol-multi-day-390-dark.png
+06-vol-multi-day-1440-light.png  ->  none at this size; compare 06-vol-multi-day-390-light.png
+
+07-vol-two-jobs-tickets: Ticket booth picked: Eli Brandt with Guardian not confirmed; Close out with no one signed up
+07-vol-two-jobs-tickets-390-dark.png  ->  07-vol-two-jobs-tickets-390-dark.png
+07-vol-two-jobs-tickets-390-light.png  ->  07-vol-two-jobs-tickets-390-light.png
+07-vol-two-jobs-tickets-820-dark.png  ->  none at this size; compare 07-vol-two-jobs-tickets-390-dark.png
+07-vol-two-jobs-tickets-820-light.png  ->  none at this size; compare 07-vol-two-jobs-tickets-390-light.png
+07-vol-two-jobs-tickets-1440-dark.png  ->  none at this size; compare 07-vol-two-jobs-tickets-390-dark.png
+07-vol-two-jobs-tickets-1440-light.png  ->  none at this size; compare 07-vol-two-jobs-tickets-390-light.png
+
+08-vol-five-jobs: Five jobs, Parking picked: More names Bake sale (phone); Your jobs (5) button (wide)
+08-vol-five-jobs-390-dark.png  ->  08-vol-five-jobs-390-dark.png
+08-vol-five-jobs-390-light.png  ->  08-vol-five-jobs-390-light.png
+08-vol-five-jobs-820-dark.png  ->  none at this size; compare 08-vol-five-jobs-390-dark.png
+08-vol-five-jobs-820-light.png  ->  none at this size; compare 08-vol-five-jobs-1440-light.png
+08-vol-five-jobs-1440-dark.png  ->  none at this size; compare 08-vol-five-jobs-1440-light.png (same width, other scheme), or 08-vol-five-jobs-390-dark.png
+08-vol-five-jobs-1440-light.png  ->  08-vol-five-jobs-1440-light.png
+
+09-vol-five-jobs-more-open: Phone: the More list open, "Showing" on Parking
+09-vol-five-jobs-more-open-390-dark.png  ->  09-vol-five-jobs-more-open-390-dark.png
+09-vol-five-jobs-more-open-390-light.png  ->  09-vol-five-jobs-more-open-390-light.png
+
+10-vol-five-jobs-list-open: Tablet and computer: the Your jobs drawer open
+10-vol-five-jobs-list-open-820-dark.png  ->  none at this size; compare 10-vol-five-jobs-list-open-1440-light.png
+10-vol-five-jobs-list-open-820-light.png  ->  none at this size; compare 10-vol-five-jobs-list-open-1440-light.png
+10-vol-five-jobs-list-open-1440-dark.png  ->  none at this size; compare 10-vol-five-jobs-list-open-1440-light.png (same width, other scheme), or 10-vol-five-jobs-list-open-1440-light.png
+10-vol-five-jobs-list-open-1440-light.png  ->  10-vol-five-jobs-list-open-1440-light.png
+
+11-vol-offline: Offline: the pinned line at the top, Mark as here dimmed, Contact live
+11-vol-offline-390-dark.png  ->  11-vol-offline-390-dark.png
+11-vol-offline-390-light.png  ->  11-vol-offline-390-light.png
+11-vol-offline-820-dark.png  ->  none at this size; compare 11-vol-offline-390-dark.png
+11-vol-offline-820-light.png  ->  none at this size; compare 11-vol-offline-390-light.png
+11-vol-offline-1440-dark.png  ->  none at this size; compare 11-vol-offline-390-dark.png
+11-vol-offline-1440-light.png  ->  none at this size; compare 11-vol-offline-390-light.png
+
+11b-vol-offline-scrolled: Offline, scrolled 700 px: the line stays pinned over the list
+11b-vol-offline-scrolled-390-dark.png  ->  11b-vol-offline-scrolled-390-dark.png
+11b-vol-offline-scrolled-390-light.png  ->  11b-vol-offline-scrolled-390-light.png
+11b-vol-offline-scrolled-820-dark.png  ->  none at this size; compare 11b-vol-offline-scrolled-390-dark.png
+11b-vol-offline-scrolled-820-light.png  ->  none at this size; compare 11b-vol-offline-scrolled-390-light.png
+11b-vol-offline-scrolled-1440-dark.png  ->  none at this size; compare 11b-vol-offline-scrolled-390-dark.png
+11b-vol-offline-scrolled-1440-light.png  ->  none at this size; compare 11b-vol-offline-scrolled-390-light.png
+
+13-vol-after-event: The day after: who came, numbers hidden (Coordinator)
+13-vol-after-event-390-dark.png  ->  13-vol-after-event-390-dark.png
+13-vol-after-event-390-light.png  ->  13-vol-after-event-390-light.png
+13-vol-after-event-820-dark.png  ->  none at this size; compare 13-vol-after-event-390-dark.png
+13-vol-after-event-820-light.png  ->  none at this size; compare 13-vol-after-event-390-light.png
+13-vol-after-event-1440-dark.png  ->  none at this size; compare 13-vol-after-event-390-dark.png
+13-vol-after-event-1440-light.png  ->  none at this size; compare 13-vol-after-event-390-light.png
+
+14-vol-loading: Loading (the built loading.tsx)
+14-vol-loading-390-dark.png  ->  14-vol-loading-390-dark.png
+14-vol-loading-390-light.png  ->  14-vol-loading-390-light.png
+14-vol-loading-820-dark.png  ->  none at this size; compare 14-vol-loading-390-dark.png
+14-vol-loading-820-light.png  ->  none at this size; compare 14-vol-loading-390-light.png
+14-vol-loading-1440-dark.png  ->  none at this size; compare 14-vol-loading-390-dark.png
+14-vol-loading-1440-light.png  ->  none at this size; compare 14-vol-loading-390-light.png
+
+15-vol-menu-adult: Contact for Sam Ortiz (phone drawer; wide one-row menu)
+15-vol-menu-adult-390-dark.png  ->  15-vol-menu-adult-390-dark.png
+15-vol-menu-adult-390-light.png  ->  15-vol-menu-adult-390-light.png
+15-vol-menu-adult-820-dark.png  ->  none at this size; compare 15-vol-menu-adult-390-dark.png
+15-vol-menu-adult-820-light.png  ->  none at this size; compare 15-vol-menu-adult-1440-light.png
+15-vol-menu-adult-1440-dark.png  ->  none at this size; compare 15-vol-menu-adult-1440-light.png (same width, other scheme), or 15-vol-menu-adult-390-dark.png
+15-vol-menu-adult-1440-light.png  ->  15-vol-menu-adult-1440-light.png
+
+16-vol-menu-under-18: Contact for Maya Chen, under 18: Call Daniel / Text Daniel
+16-vol-menu-under-18-390-dark.png  ->  16-vol-menu-under-18-390-dark.png
+16-vol-menu-under-18-390-light.png  ->  16-vol-menu-under-18-390-light.png
+16-vol-menu-under-18-820-dark.png  ->  none at this size; compare 16-vol-menu-under-18-390-dark.png
+16-vol-menu-under-18-820-light.png  ->  none at this size; compare 16-vol-menu-under-18-390-light.png
+16-vol-menu-under-18-1440-dark.png  ->  none at this size; compare 16-vol-menu-under-18-390-dark.png
+16-vol-menu-under-18-1440-light.png  ->  none at this size; compare 16-vol-menu-under-18-390-light.png
+
+17-vol-no-show: Just after No-show on Sam Ortiz (phone: the row button; wide: ⋯ then Mark as no-show)
+17-vol-no-show-390-dark.png  ->  17-vol-no-show-390-dark.png
+17-vol-no-show-390-light.png  ->  17-vol-no-show-390-light.png
+17-vol-no-show-820-dark.png  ->  none at this size; compare 17-vol-no-show-390-dark.png
+17-vol-no-show-820-light.png  ->  none at this size; compare 17-vol-no-show-390-light.png
+17-vol-no-show-1440-dark.png  ->  none at this size; compare 17-vol-no-show-390-dark.png
+17-vol-no-show-1440-light.png  ->  none at this size; compare 17-vol-no-show-390-light.png
+
+20-vol-parking-volunteers: Hill Country Marching Classic, Parking at 9:40 AM, Volunteers side
+20-vol-parking-volunteers-390-dark.png  ->  20-vol-parking-volunteers-390-dark.png
+20-vol-parking-volunteers-390-light.png  ->  20-vol-parking-volunteers-390-light.png
+20-vol-parking-volunteers-820-dark.png  ->  none at this size; compare 20-vol-parking-volunteers-390-dark.png
+20-vol-parking-volunteers-820-light.png  ->  none at this size; compare 20-vol-parking-volunteers-390-light.png
+20-vol-parking-volunteers-1440-dark.png  ->  none at this size; compare 20-vol-parking-volunteers-390-dark.png
+20-vol-parking-volunteers-1440-light.png  ->  none at this size; compare 20-vol-parking-volunteers-390-light.png
+
+26-vol-concessions: Hill Country Marching Classic, Concessions at 9:40 AM: everyone here, 1 open spot
+26-vol-concessions-390-dark.png  ->  26-vol-concessions-390-dark.png
+26-vol-concessions-390-light.png  ->  26-vol-concessions-390-light.png
+26-vol-concessions-820-dark.png  ->  none at this size; compare 26-vol-concessions-390-dark.png
+26-vol-concessions-820-light.png  ->  none at this size; compare 26-vol-concessions-390-light.png
+26-vol-concessions-1440-dark.png  ->  none at this size; compare 26-vol-concessions-390-dark.png
+26-vol-concessions-1440-light.png  ->  none at this size; compare 26-vol-concessions-390-light.png
+
+31-vol-didnt-save: Mark as here on Sam Ortiz not saved after 8 seconds: Not marked as here, Try again
+31-vol-didnt-save-390-dark.png  ->  31-vol-didnt-save-390-dark.png
+31-vol-didnt-save-390-light.png  ->  31-vol-didnt-save-390-light.png
+31-vol-didnt-save-820-dark.png  ->  none at this size; compare 31-vol-didnt-save-390-dark.png
+31-vol-didnt-save-820-light.png  ->  none at this size; compare 31-vol-didnt-save-390-light.png
+31-vol-didnt-save-1440-dark.png  ->  none at this size; compare 31-vol-didnt-save-390-dark.png
+31-vol-didnt-save-1440-light.png  ->  none at this size; compare 31-vol-didnt-save-390-light.png
+
+32-vol-menu-no-number: Contact for Lily Tran (made up), under 18, with no adult phone or email: "No number or email on file" (B1), 8:40 PM. Round 3: Lily is added to Cleanup, so it reads 0 of 5 here
+32-vol-menu-no-number-390-dark.png  ->  32-vol-menu-no-number-390-dark.png
+32-vol-menu-no-number-390-light.png  ->  32-vol-menu-no-number-390-light.png
+32-vol-menu-no-number-820-dark.png  ->  none at this size; compare 32-vol-menu-no-number-390-dark.png
+32-vol-menu-no-number-820-light.png  ->  none at this size; compare 32-vol-menu-no-number-390-light.png
+32-vol-menu-no-number-1440-dark.png  ->  none at this size; compare 32-vol-menu-no-number-390-dark.png
+32-vol-menu-no-number-1440-light.png  ->  none at this size; compare 32-vol-menu-no-number-390-light.png
+
+33-vol-after-undo: After Undo ends: Sam Ortiz in No-show · 1
+33-vol-after-undo-390-dark.png  ->  33-vol-after-undo-390-dark.png
+33-vol-after-undo-390-light.png  ->  33-vol-after-undo-390-light.png
+33-vol-after-undo-820-dark.png  ->  none at this size; compare 33-vol-after-undo-390-dark.png
+33-vol-after-undo-820-light.png  ->  none at this size; compare 33-vol-after-undo-390-light.png
+33-vol-after-undo-1440-dark.png  ->  none at this size; compare 33-vol-after-undo-390-dark.png
+33-vol-after-undo-1440-light.png  ->  none at this size; compare 33-vol-after-undo-390-light.png
+
+34-vol-menu-no-show-row: ⋯ on the No-show row (Sam Ortiz): Call, Text, Change to here
+34-vol-menu-no-show-row-390-dark.png  ->  34-vol-menu-no-show-row-390-dark.png
+34-vol-menu-no-show-row-390-light.png  ->  34-vol-menu-no-show-row-390-light.png
+34-vol-menu-no-show-row-820-dark.png  ->  none at this size; compare 34-vol-menu-no-show-row-390-dark.png
+34-vol-menu-no-show-row-820-light.png  ->  none at this size; compare 34-vol-menu-no-show-row-390-light.png
+34-vol-menu-no-show-row-1440-dark.png  ->  none at this size; compare 34-vol-menu-no-show-row-390-dark.png
+34-vol-menu-no-show-row-1440-light.png  ->  none at this size; compare 34-vol-menu-no-show-row-390-light.png
+
+35-vol-menu-here-row: ⋯ on a Here row (Andre Walker): Call, Text, Change to not here yet
+35-vol-menu-here-row-390-dark.png  ->  35-vol-menu-here-row-390-dark.png
+35-vol-menu-here-row-390-light.png  ->  35-vol-menu-here-row-390-light.png
+35-vol-menu-here-row-820-dark.png  ->  none at this size; compare 35-vol-menu-here-row-390-dark.png
+35-vol-menu-here-row-820-light.png  ->  none at this size; compare 35-vol-menu-here-row-390-light.png
+35-vol-menu-here-row-1440-dark.png  ->  none at this size; compare 35-vol-menu-here-row-390-dark.png
+35-vol-menu-here-row-1440-light.png  ->  none at this size; compare 35-vol-menu-here-row-390-light.png
+
+36-vol-saving: The moment after Mark as here on Sam Ortiz, while it saves: Saving…
+36-vol-saving-390-dark.png  ->  36-vol-saving-390-dark.png
+36-vol-saving-390-light.png  ->  36-vol-saving-390-light.png
+36-vol-saving-820-dark.png  ->  none at this size; compare 36-vol-saving-390-dark.png
+36-vol-saving-820-light.png  ->  none at this size; compare 36-vol-saving-390-light.png
+36-vol-saving-1440-dark.png  ->  none at this size; compare 36-vol-saving-390-dark.png
+36-vol-saving-1440-light.png  ->  none at this size; compare 36-vol-saving-390-light.png
+
+37-vol-load-failed: Couldn't load the day, with Try again
+37-vol-load-failed-390-dark.png  ->  37-vol-load-failed-390-dark.png
+37-vol-load-failed-390-light.png  ->  37-vol-load-failed-390-light.png
+37-vol-load-failed-820-dark.png  ->  none at this size; compare 37-vol-load-failed-390-dark.png
+37-vol-load-failed-820-light.png  ->  none at this size; compare 37-vol-load-failed-390-light.png
+37-vol-load-failed-1440-dark.png  ->  none at this size; compare 37-vol-load-failed-390-dark.png
+37-vol-load-failed-1440-light.png  ->  none at this size; compare 37-vol-load-failed-390-light.png
+
+38-vol-someone-changed: NEW, no mock-up: Mark as here on Sam Ortiz when someone else (Angela Brooks, made up) had already marked him here: a calm line, "Angela Brooks marked Sam as here a moment ago", no Undo (B2)
+38-vol-someone-changed-390-dark.png  ->  none (new state; no approved mock-up)
+38-vol-someone-changed-390-light.png  ->  none (new state; no approved mock-up)
+38-vol-someone-changed-820-dark.png  ->  none (new state; no approved mock-up)
+38-vol-someone-changed-820-light.png  ->  none (new state; no approved mock-up)
+38-vol-someone-changed-1440-dark.png  ->  none (new state; no approved mock-up)
+38-vol-someone-changed-1440-light.png  ->  none (new state; no approved mock-up)
+
+38b-vol-real-conflict: NEW, no mock-up: a real conflict. Angela Brooks marked Sam a no-show; then Mark as here on Sam is refused: he is under No-show with "Not marked as here. Angela Brooks changed it a moment ago" on his row
+38b-vol-real-conflict-390-dark.png  ->  none (new state; no approved mock-up)
+38b-vol-real-conflict-390-light.png  ->  none (new state; no approved mock-up)
+38b-vol-real-conflict-820-dark.png  ->  none (new state; no approved mock-up)
+38b-vol-real-conflict-820-light.png  ->  none (new state; no approved mock-up)
+38b-vol-real-conflict-1440-dark.png  ->  none (new state; no approved mock-up)
+38b-vol-real-conflict-1440-light.png  ->  none (new state; no approved mock-up)

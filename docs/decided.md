@@ -82,6 +82,10 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Import: email is optional; a different person on an email already used is skipped until the import cleanup ships (2026-12-06-volunteer-event BC1, BC5).
 - Coordinators view their job but can't edit it; Volunteer Leads edit jobs and shifts but not event details (2026-10-30-setup-redesign-mockup-v2).
 - Package-limit wording: "[Event] is using your one published event until [date]. To publish both, change your package." (2026-12-06-volunteer-event #18).
+- Event day (Coordinators): the tapped button becomes a plain "↶ Undo" for 10 seconds, with no countdown and no bar; the row stays put and every count moves at the tap (2026-12-11-volunteer-event-day EV11, EV17, EV35).
+- Event day: someone else's identical mark shows as a calm note ("Angela Brooks marked Sam as here a moment ago") with no Undo; red only when the changes conflict (2026-12-11-volunteer-event-day EV36).
+- Event day: computer layout is the tablet's, one column; no two-column layout (2026-12-11-volunteer-event-day EV24).
+- Event day: a no-show sends nothing and isn't shown to the volunteer; Mark as here opens 30 minutes before a shift (2026-12-11-volunteer-event-day EV21).
 
 ## Volunteer sign-up
 
@@ -158,6 +162,8 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 ## Privacy and who sees what
 
 - Phone numbers: Hosts and Volunteer Leads any day, Coordinators on event day only; for someone under 18, show the adult who signed them up, never the teen's number (2026-11-10-positioning #15, 2026-12-06-volunteer-event P2, C1).
+- On the event-day page, a Coordinator gets each shift's numbers from the start of that shift's own day (or 3 hours before it, if earlier) until it ends, so Saturday's stay hidden on Friday (2026-12-11-volunteer-event-day EV29, EV36).
+- An under-18 is reached only through an adult, by phone and by email: never their own address, else "No number or email on file" (2026-12-11-volunteer-event-day EV36).
 - The public item list shows no names and no notes; the team keeps "See who's bringing what" (2026-12-10-item-invite II2, replaces 2026-12-06-volunteer-event #43).
 - Volunteers' details are deleted 10 days after the event; history is kept 2 years only on packages with volunteer tracking (2026-11-10-positioning #5, 2026-11-09-issues-wording-admin #3).
 - The under-18 approval record is kept as proof of permission until the attorney sets a period (2026-11-29-privacy-page #1).

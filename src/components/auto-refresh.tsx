@@ -2,9 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { refreshEnded, refreshStarted } from "@/lib/refresh-gate";
 
 /** Don't refresh again on wake or focus if the page was just refreshed. */
 const MIN_GAP_MS = 5000;
+/** With `adaptive`: a refresh slower than this counts as slow, and after two slow ones in a row the page refreshes
+ * every 30 seconds until one is quick again (volunteer event day, EV21). */
+const SLOW_MS = 5000;
+const SLOW_SECONDS = 30;
 
 const onConnectionChange = (fn: () => void) => {
   window.addEventListener("online", fn);
@@ -21,7 +26,24 @@ const onConnectionChange = (fn: () => void) => {
  * up, someone switches back to the tab, or the connection comes back. With
  * `status`, shows when it last updated, or that there's no connection.
  */
-export function AutoRefresh({ seconds = 30, status = false, className = "" }: { seconds?: number; status?: boolean; className?: string }) {
+export function AutoRefresh({
+  seconds = 30,
+  status = false,
+  className = "",
+  paused = false,
+  adaptive = false,
+  variant = "block",
+}: {
+  seconds?: number;
+  status?: boolean;
+  className?: string;
+  /** Hold refreshes (a tap is saving: the page mustn't change under it). */
+  paused?: boolean;
+  /** Skip a refresh while one is still running, and slow to every 30 seconds after two slow ones. */
+  adaptive?: boolean;
+  /** "line": just the dot and "Updated just now" inside a sentence; the page shows its own offline line. */
+  variant?: "block" | "line";
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [updatedAt, setUpdatedAt] = useState(() => Date.now());
@@ -29,12 +51,40 @@ export function AutoRefresh({ seconds = 30, status = false, className = "" }: { 
   const online = useSyncExternalStore(onConnectionChange, () => navigator.onLine, () => true);
   const lastRefresh = useRef(0);
   const [wasPending, setWasPending] = useState(false);
+  const hold = useRef({ paused, pending });
+  useEffect(() => {
+    hold.current = { paused, pending };
+  });
+  // Slow refreshes in a row (adaptive): measured when each one finishes.
+  const slow = useRef(0);
+  useEffect(() => {
+    if (!adaptive || pending || lastRefresh.current === 0) return;
+    slow.current = Date.now() - lastRefresh.current > SLOW_MS ? slow.current + 1 : 0;
+  }, [adaptive, pending]);
+  // With `adaptive`, a tap waits for a refresh that's loading before its 8 seconds start (src/lib/refresh-gate.ts, M3).
+  const opened = useRef(0);
+  useEffect(() => {
+    if (pending) return;
+    for (; opened.current > 0; opened.current -= 1) refreshEnded();
+  }, [pending]);
+  useEffect(
+    () => () => {
+      for (; opened.current > 0; opened.current -= 1) refreshEnded();
+    },
+    [],
+  );
 
   useEffect(() => {
     const refresh = (force: boolean) => {
       if (document.visibilityState !== "visible" || !navigator.onLine) return;
+      if (hold.current.paused || (adaptive && hold.current.pending)) return;
       if (!force && Date.now() - lastRefresh.current < MIN_GAP_MS) return;
+      if (adaptive && slow.current >= 2 && Date.now() - lastRefresh.current < Math.max(seconds, SLOW_SECONDS) * 1000 - 500) return;
       lastRefresh.current = Date.now();
+      if (adaptive) {
+        opened.current += 1;
+        refreshStarted();
+      }
       startTransition(() => router.refresh());
     };
     const id = setInterval(() => refresh(true), seconds * 1000);
@@ -49,7 +99,7 @@ export function AutoRefresh({ seconds = 30, status = false, className = "" }: { 
       window.removeEventListener("focus", onWake);
       window.removeEventListener("online", onWake);
     };
-  }, [router, seconds]);
+  }, [router, seconds, adaptive]);
 
   // Keep "2 min ago" current.
   useEffect(() => {
@@ -65,6 +115,16 @@ export function AutoRefresh({ seconds = 30, status = false, className = "" }: { 
   }
 
   if (!status) return null;
+  if (variant === "line") {
+    if (!online) return null;
+    const mins = Math.floor((Math.max(now, updatedAt) - updatedAt) / 60000);
+    return (
+      <span className={`whitespace-nowrap ${className}`}>
+        <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full bg-success align-middle" />
+        {mins < 1 ? "Updated just now" : `Updated ${mins} min ago`}
+      </span>
+    );
+  }
   const minutes = Math.floor((Math.max(now, updatedAt) - updatedAt) / 60000);
   const at = new Date(updatedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   return (

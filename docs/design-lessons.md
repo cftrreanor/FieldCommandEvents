@@ -399,6 +399,9 @@ Publish. The organizer's side says it in the same words.
 Every state of an approved mock-up is built as drawn. A builder who can't or won't build it that way logs the
 difference as a choice for the owner; nothing approved is quietly dropped or changed (a field made required, a button
 left out, a published view never built). A status word is part of the approved picture: "Saved" must mean saved.
+- **Batches the owner approves:** when asking the owner to approve a list of fixes, name on its own anything people
+  would newly see (a countdown, a new layout, a new line of words), so a "Yes" to the list never approves something
+  the owner hasn't noticed.
 - **Reusing a built design:** when a piece reuses a design the owner already approved and merged, the panel still
   reviews every screen cold and flags the shared parts too. Before reporting, sort: fix what's new to this piece and any
   words that say something untrue; send shared findings to one issue for the owner to schedule. Say up front, in the

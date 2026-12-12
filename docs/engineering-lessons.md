@@ -81,6 +81,7 @@ helper the database matches, with a test that the two agree, including time zone
 - Every age rule is checked in the database for every way in (sign-up, group, import), and the page reads the same
   rule. Every privacy rule about under-18s is listed with every way data comes in (sign-up, group, import, organizer
   adds) and has a test for each.
+- What the page shows as read-only (an ended shift, an earlier day) the database refuses too, not only what it hides.
 - **Why:** when the page thinks sign-up is open and the database doesn't, a parent fills in the whole form and is
   turned away.
 - **Build with:** `src/lib/volunteer-signup.ts` and its test.
@@ -91,6 +92,8 @@ Don't read a count, then act on it in a second call. Lock the row (`for update`)
 depend on a part being on take a share lock.
 - The `delete`'s own `where` re-checks the condition (`checked_in_at is null and starts_at > now()`), so the compare
   catches a change. An Undo that deletes locks the row and re-checks "no sign-ups" in the delete's own `where`.
+- A "nothing to do, it's already so" answer says whose change it was. Only the caller's own retry gets Undo;
+  someone else's identical change is reported as theirs, or an Undo reverses their work.
 - **Why:** someone signs up in the gap and is cancelled without being told, or a thing with a sign-up is deleted.
 
 ## E8. Every change goes through its guarded function
@@ -143,7 +146,8 @@ re-saved) before release.
 ## E14. When a rule changes what a function returns, every reader follows it
 Tightening who sees a field (a phone number, an under-18's details) covers every page that reads it: other functions,
 direct table reads, and older pages that read the old field. Grep for every read of the table and the field, not only
-the new page's. A check that reads data on someone's behalf (booked families on a times change) uses access that can
+the new page's. A rule about reaching an under-18 covers every channel (phone, email, text), not only the one it was
+written for. A check that reads data on someone's behalf (booked families on a times change) uses access that can
 see all of it, not the signed-in person's, or a co-host's save drops rows unseen.
 - **Why:** a rule kept in one function leaks through the pages that read around it, or breaks the ones that read the
   old field.
@@ -162,7 +166,8 @@ When a page pushes its own history entries (a step-through), each entry carries 
 rebuild that step (an index, and the person's key, not their position). popstate ignores entries without the
 marker; landing on a step runs the same checks as reaching it by its button; leaving the flow (Confirm, removing
 someone, clearing picks) cleans up or skips the entries that no longer make sense, so one Back leaves. History is set
-up before the first entry is saved.
+up before the first entry is saved. A drawer that adds an entry for Back and holds a link closes first and then
+navigates, or its own `history.back()` undoes the link.
 - **Why:** otherwise Back reopens steps that no longer apply, sends stale picks, or takes many taps to leave.
 - **Check:** script a browser through Back and Forward from every step, after Confirm, after a remove, and after
   changing who's signing up.

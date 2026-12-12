@@ -1,0 +1,182 @@
+Event day, volunteer screens, after the light check (owner decisions EV11-EV26). Volunteer screens only.
+Spring Carnival: 10 jobs, 33 shifts, 83 made-up volunteers; Hill Country Marching Classic for 20 and 26. Clock in America/Chicago.
+390 x 844, 820 x 1180, 1440 x 900, light and dark. Every file below was shot in this pass.
+
+WHAT CHANGED IN THIS PASS (EV26 light check)
+- Counts move at the tap: header, "Not here yet · N", "Here · N", bottom bar, and job switch; the tapped row stays put during Undo but is counted where it's going; a no-show counts in neither; the header stays "4 of 6 here" and the No-show group heading shows the count (02, 17)
+- Undo: one style for every action, ignores taps for its first second, shows the time left ("↶ Undo · 9s" and a thin bar) (02, 17)
+- Wide job button: "Your jobs (5) · ◆ 3 not here in other jobs" (08, 10)
+- "⚠ Guardian not confirmed", one line "Check with the Host before Eli starts", Call Joanna first and filled (07)
+- "No-show" text button beside Contact on Not here yet rows once the shift has started (phones); wide keeps ⋯ with Mark as no-show
+- Within 30 minutes of the next shift it becomes the Now card, "Starting soon · 9:00 PM", and leaves Later today (04, 32)
+- "⚠ Not marked as here. Check your signal" with Try again in the Mark as here fill (31); NEW 36: Saving…
+- After midnight: "Ends 1:00 AM · 2 of 3 here" (05); "Done for today" in the bar after the last shift
+- Offline: "Offline since 7:20 PM. You can't mark people here. You can still call and text." (two lines on a phone; wide: "Offline since 7:20 PM. You can't mark people here.") (11, 11b)
+- "✓ Everyone's here" (03); "✓ Everyone's here · 1 open spot" and an honest header "4 of 4 here · 1 open spot" (26)
+- Dark mode: supporting text stays white, per DESIGN.md (owner, after the light check; the gray was dropped)
+- NEW 33: after Undo ends, a "No-show · 1" group (header "4 of 6 here"); NEW 34 and 35: ⋯ on No-show and Here rows with "Change to here" / "Change to not here yet"
+- Rows say "20 min late" instead of "Shift started 7:00 PM"; Later rows show no time
+- NEW 37: "Couldn't load the day" with Try again
+- More tab names the job that needs you ("◆ Bake sale") or "◆ 2 jobs need you" (08, 09)
+- Parking tab on 20: "1 band late · 2 not here"
+- Polish: Close out card without a stray divider (07); no lone "now." (13); Here lists A to Z; skeleton bar with 2 tabs (14); "noon" for 12:00 PM (20, 26); wide ⋯ opens a one-row menu inside its own row (15, 34, 35); "Marked as here" / "Marked as no-show"; "Call Daniel" / "Text Daniel" with "Daniel Chen, parent or guardian" (16)
+
+KEPT
+- Contact on phones and ⋯ on wide (EV3); the switch styles (EV8, EV9); the Bands side of 20 is untouched
+
+SCREENS
+- 01 Parking at 7:20 PM, 2 not here yet
+- 03 Parking at 7:40 PM, everyone on the Evening shift is here
+- 12 and 18-29 (band, choir, before the event): not re-shot; see ../event-day-final/ (unchanged neighbors: 18-band-parking-bands, 27-choir-stop)
+
+FILES
+01-vol-now-1440-dark.png  Spring Carnival, Coordinator of Parking and Ticket booth, Parking at 7:20 PM: the Evening shift with 2 people not here yet (desktop), dark
+01-vol-now-1440-light.png  Spring Carnival, Coordinator of Parking and Ticket booth, Parking at 7:20 PM: the Evening shift with 2 people not here yet (desktop)
+01-vol-now-390-dark.png  Spring Carnival, Coordinator of Parking and Ticket booth, Parking at 7:20 PM: the Evening shift with 2 people not here yet, dark
+01-vol-now-390-light.png  Spring Carnival, Coordinator of Parking and Ticket booth, Parking at 7:20 PM: the Evening shift with 2 people not here yet
+01-vol-now-820-dark.png  Spring Carnival, Coordinator of Parking and Ticket booth, Parking at 7:20 PM: the Evening shift with 2 people not here yet (tablet), dark
+01-vol-now-820-light.png  Spring Carnival, Coordinator of Parking and Ticket booth, Parking at 7:20 PM: the Evening shift with 2 people not here yet (tablet)
+02-vol-undo-1440-dark.png  Just after Mark as here on Sam Ortiz: Undo in place with the time left, the row stays put, every count already moved (desktop), dark
+02-vol-undo-1440-light.png  Just after Mark as here on Sam Ortiz: Undo in place with the time left, the row stays put, every count already moved (desktop)
+02-vol-undo-390-dark.png  Just after Mark as here on Sam Ortiz: Undo in place with the time left, the row stays put, every count already moved, dark
+02-vol-undo-390-light.png  Just after Mark as here on Sam Ortiz: Undo in place with the time left, the row stays put, every count already moved
+02-vol-undo-820-dark.png  Just after Mark as here on Sam Ortiz: Undo in place with the time left, the row stays put, every count already moved (tablet), dark
+02-vol-undo-820-light.png  Just after Mark as here on Sam Ortiz: Undo in place with the time left, the row stays put, every count already moved (tablet)
+03-vol-everyone-here-1440-dark.png  Parking at 7:40 PM: everyone on the Evening shift is here ("✓ Everyone's here") (desktop), dark
+03-vol-everyone-here-1440-light.png  Parking at 7:40 PM: everyone on the Evening shift is here ("✓ Everyone's here") (desktop)
+03-vol-everyone-here-390-dark.png  Parking at 7:40 PM: everyone on the Evening shift is here ("✓ Everyone's here"), dark
+03-vol-everyone-here-390-light.png  Parking at 7:40 PM: everyone on the Evening shift is here ("✓ Everyone's here")
+03-vol-everyone-here-820-dark.png  Parking at 7:40 PM: everyone on the Evening shift is here ("✓ Everyone's here") (tablet), dark
+03-vol-everyone-here-820-light.png  Parking at 7:40 PM: everyone on the Evening shift is here ("✓ Everyone's here") (tablet)
+04-vol-between-shifts-1440-dark.png  Parking at 8:40 PM: Cleanup starts within 30 minutes, so it is the Now card ("Starting soon · 9:00 PM") (desktop), dark
+04-vol-between-shifts-1440-light.png  Parking at 8:40 PM: Cleanup starts within 30 minutes, so it is the Now card ("Starting soon · 9:00 PM") (desktop)
+04-vol-between-shifts-390-dark.png  Parking at 8:40 PM: Cleanup starts within 30 minutes, so it is the Now card ("Starting soon · 9:00 PM"), dark
+04-vol-between-shifts-390-light.png  Parking at 8:40 PM: Cleanup starts within 30 minutes, so it is the Now card ("Starting soon · 9:00 PM")
+04-vol-between-shifts-820-dark.png  Parking at 8:40 PM: Cleanup starts within 30 minutes, so it is the Now card ("Starting soon · 9:00 PM") (tablet), dark
+04-vol-between-shifts-820-light.png  Parking at 8:40 PM: Cleanup starts within 30 minutes, so it is the Now card ("Starting soon · 9:00 PM") (tablet)
+05-vol-late-night-1440-dark.png  Parking at 12:20 AM: the shift that runs past midnight, earlier shifts under Earlier (desktop), dark
+05-vol-late-night-1440-light.png  Parking at 12:20 AM: the shift that runs past midnight, earlier shifts under Earlier (desktop)
+05-vol-late-night-390-dark.png  Parking at 12:20 AM: the shift that runs past midnight, earlier shifts under Earlier, dark
+05-vol-late-night-390-light.png  Parking at 12:20 AM: the shift that runs past midnight, earlier shifts under Earlier
+05-vol-late-night-820-dark.png  Parking at 12:20 AM: the shift that runs past midnight, earlier shifts under Earlier (tablet), dark
+05-vol-late-night-820-light.png  Parking at 12:20 AM: the shift that runs past midnight, earlier shifts under Earlier (tablet)
+06-vol-multi-day-1440-dark.png  A two-day event: the day picker with a solid fill, Saturday picked (desktop), dark
+06-vol-multi-day-1440-light.png  A two-day event: the day picker with a solid fill, Saturday picked (desktop)
+06-vol-multi-day-390-dark.png  A two-day event: the day picker with a solid fill, Saturday picked, dark
+06-vol-multi-day-390-light.png  A two-day event: the day picker with a solid fill, Saturday picked
+06-vol-multi-day-820-dark.png  A two-day event: the day picker with a solid fill, Saturday picked (tablet), dark
+06-vol-multi-day-820-light.png  A two-day event: the day picker with a solid fill, Saturday picked (tablet)
+07-vol-two-jobs-tickets-1440-dark.png  Two jobs, Ticket booth picked (Eli Brandt: Guardian not confirmed; Close out: no one signed up yet) (desktop), dark
+07-vol-two-jobs-tickets-1440-light.png  Two jobs, Ticket booth picked (Eli Brandt: Guardian not confirmed; Close out: no one signed up yet) (desktop)
+07-vol-two-jobs-tickets-390-dark.png  Two jobs, Ticket booth picked (Eli Brandt: Guardian not confirmed; Close out: no one signed up yet), dark
+07-vol-two-jobs-tickets-390-light.png  Two jobs, Ticket booth picked (Eli Brandt: Guardian not confirmed; Close out: no one signed up yet)
+07-vol-two-jobs-tickets-820-dark.png  Two jobs, Ticket booth picked (Eli Brandt: Guardian not confirmed; Close out: no one signed up yet) (tablet), dark
+07-vol-two-jobs-tickets-820-light.png  Two jobs, Ticket booth picked (Eli Brandt: Guardian not confirmed; Close out: no one signed up yet) (tablet)
+08-vol-five-jobs-1440-dark.png  Five jobs, Parking picked: More shows the worst status behind it (desktop), dark
+08-vol-five-jobs-1440-light.png  Five jobs, Parking picked: More shows the worst status behind it (desktop)
+08-vol-five-jobs-390-dark.png  Five jobs, Parking picked: More shows the worst status behind it, dark
+08-vol-five-jobs-390-light.png  Five jobs, Parking picked: More shows the worst status behind it
+08-vol-five-jobs-820-dark.png  Five jobs, Parking picked: More shows the worst status behind it (tablet), dark
+08-vol-five-jobs-820-light.png  Five jobs, Parking picked: More shows the worst status behind it (tablet)
+09-vol-five-jobs-more-open-390-dark.png  Five jobs: the More list open on a phone, "Showing" on the picked job, dark
+09-vol-five-jobs-more-open-390-light.png  Five jobs: the More list open on a phone, "Showing" on the picked job
+10-vol-five-jobs-list-open-1440-dark.png  Five jobs on tablet and desktop: the job list open, "Showing" on the picked job (desktop), dark
+10-vol-five-jobs-list-open-1440-light.png  Five jobs on tablet and desktop: the job list open, "Showing" on the picked job (desktop)
+10-vol-five-jobs-list-open-820-dark.png  Five jobs on tablet and desktop: the job list open, "Showing" on the picked job (tablet), dark
+10-vol-five-jobs-list-open-820-light.png  Five jobs on tablet and desktop: the job list open, "Showing" on the picked job (tablet)
+11-vol-offline-1440-dark.png  Parking while offline: one line at the top, Mark as here dimmed, Contact still works (desktop), dark
+11-vol-offline-1440-light.png  Parking while offline: one line at the top, Mark as here dimmed, Contact still works (desktop)
+11-vol-offline-390-dark.png  Parking while offline: one line at the top, Mark as here dimmed, Contact still works, dark
+11-vol-offline-390-light.png  Parking while offline: one line at the top, Mark as here dimmed, Contact still works
+11-vol-offline-820-dark.png  Parking while offline: one line at the top, Mark as here dimmed, Contact still works (tablet), dark
+11-vol-offline-820-light.png  Parking while offline: one line at the top, Mark as here dimmed, Contact still works (tablet)
+11b-vol-offline-scrolled-1440-dark.png  Offline, scrolled partway down: the offline line stays pinned to the top of the screen over the list (desktop), dark
+11b-vol-offline-scrolled-1440-light.png  Offline, scrolled partway down: the offline line stays pinned to the top of the screen over the list (desktop)
+11b-vol-offline-scrolled-390-dark.png  Offline, scrolled partway down: the offline line stays pinned to the top of the screen over the list, dark
+11b-vol-offline-scrolled-390-light.png  Offline, scrolled partway down: the offline line stays pinned to the top of the screen over the list
+11b-vol-offline-scrolled-820-dark.png  Offline, scrolled partway down: the offline line stays pinned to the top of the screen over the list (tablet), dark
+11b-vol-offline-scrolled-820-light.png  Offline, scrolled partway down: the offline line stays pinned to the top of the screen over the list (tablet)
+13-vol-after-event-1440-dark.png  The day after the event: who came, numbers hidden (desktop), dark
+13-vol-after-event-1440-light.png  The day after the event: who came, numbers hidden (desktop)
+13-vol-after-event-390-dark.png  The day after the event: who came, numbers hidden, dark
+13-vol-after-event-390-light.png  The day after the event: who came, numbers hidden
+13-vol-after-event-820-dark.png  The day after the event: who came, numbers hidden (tablet), dark
+13-vol-after-event-820-light.png  The day after the event: who came, numbers hidden (tablet)
+14-vol-loading-1440-dark.png  The page loading: skeleton and a skeleton bottom bar; screen readers hear "Loading the day" (desktop), dark
+14-vol-loading-1440-light.png  The page loading: skeleton and a skeleton bottom bar; screen readers hear "Loading the day" (desktop)
+14-vol-loading-390-dark.png  The page loading: skeleton and a skeleton bottom bar; screen readers hear "Loading the day", dark
+14-vol-loading-390-light.png  The page loading: skeleton and a skeleton bottom bar; screen readers hear "Loading the day"
+14-vol-loading-820-dark.png  The page loading: skeleton and a skeleton bottom bar; screen readers hear "Loading the day" (tablet), dark
+14-vol-loading-820-light.png  The page loading: skeleton and a skeleton bottom bar; screen readers hear "Loading the day" (tablet)
+15-vol-menu-adult-1440-dark.png  Contact for Sam Ortiz, an adult not here yet (phone: drawer; tablet and desktop: popover) (desktop), dark
+15-vol-menu-adult-1440-light.png  Contact for Sam Ortiz, an adult not here yet (phone: drawer; tablet and desktop: popover) (desktop)
+15-vol-menu-adult-390-dark.png  Contact for Sam Ortiz, an adult not here yet (phone: drawer; tablet and desktop: popover), dark
+15-vol-menu-adult-390-light.png  Contact for Sam Ortiz, an adult not here yet (phone: drawer; tablet and desktop: popover)
+15-vol-menu-adult-820-dark.png  Contact for Sam Ortiz, an adult not here yet (phone: drawer; tablet and desktop: popover) (tablet), dark
+15-vol-menu-adult-820-light.png  Contact for Sam Ortiz, an adult not here yet (phone: drawer; tablet and desktop: popover) (tablet)
+16-vol-menu-under-18-1440-dark.png  Contact for Maya Chen, under 18, not here yet (desktop), dark
+16-vol-menu-under-18-1440-light.png  Contact for Maya Chen, under 18, not here yet (desktop)
+16-vol-menu-under-18-390-dark.png  Contact for Maya Chen, under 18, not here yet, dark
+16-vol-menu-under-18-390-light.png  Contact for Maya Chen, under 18, not here yet
+16-vol-menu-under-18-820-dark.png  Contact for Maya Chen, under 18, not here yet (tablet), dark
+16-vol-menu-under-18-820-light.png  Contact for Maya Chen, under 18, not here yet (tablet)
+17-vol-no-show-1440-dark.png  Just after No-show on Sam Ortiz: Undo in place, "4 of 6 here · 1 no-show" (desktop), dark
+17-vol-no-show-1440-light.png  Just after No-show on Sam Ortiz: Undo in place, "4 of 6 here · 1 no-show" (desktop)
+17-vol-no-show-390-dark.png  Just after No-show on Sam Ortiz: Undo in place, "4 of 6 here · 1 no-show", dark
+17-vol-no-show-390-light.png  Just after No-show on Sam Ortiz: Undo in place, "4 of 6 here · 1 no-show"
+17-vol-no-show-820-dark.png  Just after No-show on Sam Ortiz: Undo in place, "4 of 6 here · 1 no-show" (tablet), dark
+17-vol-no-show-820-light.png  Just after No-show on Sam Ortiz: Undo in place, "4 of 6 here · 1 no-show" (tablet)
+20-vol-parking-volunteers-1440-dark.png  Hill Country Marching Classic, Parking at 9:40 AM: the Bands / Volunteers switch unchanged, Volunteers picked, drawn in the new volunteer style (desktop), dark
+20-vol-parking-volunteers-1440-light.png  Hill Country Marching Classic, Parking at 9:40 AM: the Bands / Volunteers switch unchanged, Volunteers picked, drawn in the new volunteer style (desktop)
+20-vol-parking-volunteers-390-dark.png  Hill Country Marching Classic, Parking at 9:40 AM: the Bands / Volunteers switch unchanged, Volunteers picked, drawn in the new volunteer style, dark
+20-vol-parking-volunteers-390-light.png  Hill Country Marching Classic, Parking at 9:40 AM: the Bands / Volunteers switch unchanged, Volunteers picked, drawn in the new volunteer style
+20-vol-parking-volunteers-820-dark.png  Hill Country Marching Classic, Parking at 9:40 AM: the Bands / Volunteers switch unchanged, Volunteers picked, drawn in the new volunteer style (tablet), dark
+20-vol-parking-volunteers-820-light.png  Hill Country Marching Classic, Parking at 9:40 AM: the Bands / Volunteers switch unchanged, Volunteers picked, drawn in the new volunteer style (tablet)
+26-vol-concessions-1440-dark.png  Hill Country Marching Classic: Concessions picked (volunteers only), in the new volunteer style (desktop), dark
+26-vol-concessions-1440-light.png  Hill Country Marching Classic: Concessions picked (volunteers only), in the new volunteer style (desktop)
+26-vol-concessions-390-dark.png  Hill Country Marching Classic: Concessions picked (volunteers only), in the new volunteer style, dark
+26-vol-concessions-390-light.png  Hill Country Marching Classic: Concessions picked (volunteers only), in the new volunteer style
+26-vol-concessions-820-dark.png  Hill Country Marching Classic: Concessions picked (volunteers only), in the new volunteer style (tablet), dark
+26-vol-concessions-820-light.png  Hill Country Marching Classic: Concessions picked (volunteers only), in the new volunteer style (tablet)
+31-vol-didnt-save-1440-dark.png  A Mark as here not saved after 8 seconds: "Not marked as here. Check your signal" and Try again (desktop), dark
+31-vol-didnt-save-1440-light.png  A Mark as here not saved after 8 seconds: "Not marked as here. Check your signal" and Try again (desktop)
+31-vol-didnt-save-390-dark.png  A Mark as here not saved after 8 seconds: "Not marked as here. Check your signal" and Try again, dark
+31-vol-didnt-save-390-light.png  A Mark as here not saved after 8 seconds: "Not marked as here. Check your signal" and Try again
+31-vol-didnt-save-820-dark.png  A Mark as here not saved after 8 seconds: "Not marked as here. Check your signal" and Try again (tablet), dark
+31-vol-didnt-save-820-light.png  A Mark as here not saved after 8 seconds: "Not marked as here. Check your signal" and Try again (tablet)
+32-vol-menu-no-number-1440-dark.png  NEW: Contact for Jason Carter, who has no number on file (Email instead) (desktop), dark
+32-vol-menu-no-number-1440-light.png  NEW: Contact for Jason Carter, who has no number on file (Email instead) (desktop)
+32-vol-menu-no-number-390-dark.png  NEW: Contact for Jason Carter, who has no number on file (Email instead), dark
+32-vol-menu-no-number-390-light.png  NEW: Contact for Jason Carter, who has no number on file (Email instead)
+32-vol-menu-no-number-820-dark.png  NEW: Contact for Jason Carter, who has no number on file (Email instead) (tablet), dark
+32-vol-menu-no-number-820-light.png  NEW: Contact for Jason Carter, who has no number on file (Email instead) (tablet)
+33-vol-after-undo-1440-dark.png  NEW: after Undo ends: Sam Ortiz in a No-show · 1 group, ⋯ on Here and No-show rows (desktop), dark
+33-vol-after-undo-1440-light.png  NEW: after Undo ends: Sam Ortiz in a No-show · 1 group, ⋯ on Here and No-show rows (desktop)
+33-vol-after-undo-390-dark.png  NEW: after Undo ends: Sam Ortiz in a No-show · 1 group, ⋯ on Here and No-show rows, dark
+33-vol-after-undo-390-light.png  NEW: after Undo ends: Sam Ortiz in a No-show · 1 group, ⋯ on Here and No-show rows
+33-vol-after-undo-820-dark.png  NEW: after Undo ends: Sam Ortiz in a No-show · 1 group, ⋯ on Here and No-show rows (tablet), dark
+33-vol-after-undo-820-light.png  NEW: after Undo ends: Sam Ortiz in a No-show · 1 group, ⋯ on Here and No-show rows (tablet)
+34-vol-menu-no-show-row-1440-dark.png  NEW: ⋯ on the No-show row: contact, and Change to here (desktop), dark
+34-vol-menu-no-show-row-1440-light.png  NEW: ⋯ on the No-show row: contact, and Change to here (desktop)
+34-vol-menu-no-show-row-390-dark.png  NEW: ⋯ on the No-show row: contact, and Change to here, dark
+34-vol-menu-no-show-row-390-light.png  NEW: ⋯ on the No-show row: contact, and Change to here
+34-vol-menu-no-show-row-820-dark.png  NEW: ⋯ on the No-show row: contact, and Change to here (tablet), dark
+34-vol-menu-no-show-row-820-light.png  NEW: ⋯ on the No-show row: contact, and Change to here (tablet)
+35-vol-menu-here-row-1440-dark.png  NEW: ⋯ on a Here row: contact, and Change to not here yet (desktop), dark
+35-vol-menu-here-row-1440-light.png  NEW: ⋯ on a Here row: contact, and Change to not here yet (desktop)
+35-vol-menu-here-row-390-dark.png  NEW: ⋯ on a Here row: contact, and Change to not here yet, dark
+35-vol-menu-here-row-390-light.png  NEW: ⋯ on a Here row: contact, and Change to not here yet
+35-vol-menu-here-row-820-dark.png  NEW: ⋯ on a Here row: contact, and Change to not here yet (tablet), dark
+35-vol-menu-here-row-820-light.png  NEW: ⋯ on a Here row: contact, and Change to not here yet (tablet)
+36-vol-saving-1440-dark.png  NEW: the moment after Mark as here, while it saves: Saving… (desktop), dark
+36-vol-saving-1440-light.png  NEW: the moment after Mark as here, while it saves: Saving… (desktop)
+36-vol-saving-390-dark.png  NEW: the moment after Mark as here, while it saves: Saving…, dark
+36-vol-saving-390-light.png  NEW: the moment after Mark as here, while it saves: Saving…
+36-vol-saving-820-dark.png  NEW: the moment after Mark as here, while it saves: Saving… (tablet), dark
+36-vol-saving-820-light.png  NEW: the moment after Mark as here, while it saves: Saving… (tablet)
+37-vol-load-failed-1440-dark.png  NEW: the first load failed: Couldn't load the day, with Try again (desktop), dark
+37-vol-load-failed-1440-light.png  NEW: the first load failed: Couldn't load the day, with Try again (desktop)
+37-vol-load-failed-390-dark.png  NEW: the first load failed: Couldn't load the day, with Try again, dark
+37-vol-load-failed-390-light.png  NEW: the first load failed: Couldn't load the day, with Try again
+37-vol-load-failed-820-dark.png  NEW: the first load failed: Couldn't load the day, with Try again (tablet), dark
+37-vol-load-failed-820-light.png  NEW: the first load failed: Couldn't load the day, with Try again (tablet)

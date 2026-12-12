@@ -1,0 +1,282 @@
+// Round 2 mock data (owner EV2): a band contest's Parking stop, and a choir festival's path. Made-up only.
+import type { Mark, Slot, DayRoom } from "@/lib/festival-day";
+import { PARKING, type MockJob } from "./data";
+
+// ---- Band contest: Saturday, Oct 23, 2027, Central time. Parking is due 60 minutes before warm-up. ----
+
+export const CONTEST = { name: "Hill Country Marching Classic", date: "2027-10-23", tz: "America/Chicago" };
+const at = (hh: number, mm: number) => `${CONTEST.date}T${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00-05:00`;
+const addMin = (iso: string, m: number) => new Date(new Date(iso).getTime() + m * 60000).toISOString();
+
+export type MockBand = {
+  id: string;
+  school_name: string;
+  band_name: string;
+  classification: string;
+  order: number;
+  warm_up_at: string;
+  bus_count: number;
+  box_truck_count: number;
+  truck_trailer_count: number;
+  semi_truck_count: number;
+  buses_at: string | null;
+  equipment_at: string | null;
+  equipment_spot: number | null;
+  away_at: string | null;
+  /** Round 3e: when they said they'd be back, and a note for the team (needs new columns). */
+  away_until?: string | null;
+  away_note?: string | null;
+  left_at: string | null;
+  scratched_at: string | null;
+  contest_day_conflicts: string | null;
+  special_needs: string | null;
+  notes: { id: string; body: string; who: string; at: string }[];
+  last: { label: string; who: string; at: string } | null;
+};
+
+const SCHOOLS = [
+  ["Cedar Ridge HS", "Cedar Ridge Raider Band", "5A"],
+  ["Lakeway HS", "Pride of Lakeway", "5A"],
+  ["Pflug Valley HS", "Valley Panther Band", "4A"],
+  ["Mesa Verde HS", "Mesa Verde Marching Mustangs", "6A"],
+  ["Bluebonnet HS", "Bluebonnet Band", "4A"],
+  ["San Gabriel HS", "Gabriel Regiment", "5A"],
+  ["Granite Falls HS", "Granite Falls Golden Band", "6A"],
+  ["Hays Creek HS", "Hays Creek Rebel Band", "5A"],
+  ["Elm Hollow HS", "Elm Hollow Band", "3A"],
+  ["Brazos Bend HS", "Brazos Bend Bulldog Band", "4A"],
+  ["Live Oak HS", "Live Oak Marching Owls", "5A"],
+  ["Copper Canyon HS", "Copper Canyon Band", "6A"],
+  ["Star Hill HS", "Star Hill Stallion Band", "4A"],
+  ["Riverbend HS", "Riverbend Marching Band", "5A"],
+  ["Pecan Grove HS", "Pecan Grove Band", "3A"],
+  ["Twin Lakes HS", "Twin Lakes Tiger Band", "6A"],
+  ["Westover HS", "Westover Warrior Band", "5A"],
+  ["Sandy Point HS", "Sandy Point Band", "4A"],
+] as const;
+
+let spot = 0;
+export const BANDS: MockBand[] = SCHOOLS.map(([school, band, cls], i) => {
+  const warm = addMin(at(9, 0), i * 15);
+  const due = addMin(warm, -60);
+  // On-site: 0–5 and 10; partly: 7 and 11 (buses, no equipment yet); late: 6; the rest not here yet.
+  const allHere = [0, 1, 2, 3, 4, 5, 10].includes(i);
+  const busesOnly = [7, 11].includes(i);
+  // Bands due later that came early (10 and 11) arrived at 9:12 and 9:21.
+  const early = i === 10 ? at(9, 12) : i === 11 ? at(9, 21) : null;
+  const buses_at = allHere || busesOnly ? (early ?? addMin(due, -12 + (i % 4))) : null;
+  const equipment_at = allHere ? (early ? addMin(early, 4) : addMin(due, -8 + (i % 3))) : null;
+  return {
+    id: `b${i}`,
+    school_name: school,
+    band_name: band,
+    classification: cls,
+    order: i + 1,
+    warm_up_at: warm,
+    bus_count: i % 5 === 0 ? 4 : i % 3 === 0 ? 3 : 2,
+    box_truck_count: i === 8 ? 0 : 1,
+    truck_trailer_count: i % 4 === 1 ? 1 : 0,
+    semi_truck_count: i === 3 || i === 15 ? 1 : 0,
+    buses_at,
+    equipment_at,
+    equipment_spot: equipment_at ? ++spot : null,
+    away_at: i === 2 ? at(9, 25) : null,
+    left_at: null,
+    scratched_at: null,
+    contest_day_conflicts: i === 6 ? "Our second bus leaves the school at 8:30 after the JV game; we may be a few minutes late." : null,
+    special_needs: null,
+    notes: i === 6 ? [{ id: "n1", body: "Director texted the volunteer desk: 15 minutes out", who: "Dana Ruiz", at: at(9, 34) }] : [],
+    last: buses_at ? { label: equipment_at ? "Equipment here" : "Buses here", who: i % 2 ? "You" : "Marcus Bell", at: (equipment_at ?? buses_at)! } : null,
+  };
+});
+export const LOT_SIZE = 20;
+/** 9:40 AM on contest day. */
+export const CONTEST_NOW = at(9, 40);
+
+/** The Parking stop's volunteer job (the Volunteers side), as minutes from midnight. */
+export const CONTEST_PARKING: MockJob = {
+  id: "contest-parking",
+  name: "Parking",
+  location: "Stadium south lot",
+  instructions: "Buses along the fence, equipment trucks in the numbered spots. Radios are at the press box.",
+  shifts: [
+    { id: "cp1", day: "sat", title: "Early arrivals", start: 6 * 60 + 30, end: 9 * 60, cap: 6, people: PARKING.shifts[1].people.slice(0, 5) },
+    {
+      id: "cp2",
+      day: "sat",
+      title: "Morning lot",
+      start: 9 * 60,
+      end: 12 * 60,
+      cap: 8,
+      people: [
+        { id: "cv1", name: "Rosa Delgado", phone: "+15555550170", arrived: null },
+        { id: "cv2", name: "Theo Banks", minor: true, guardianConfirmed: true, parent: "Monique Banks", phone: "+15555550171", arrived: null },
+        ...PARKING.shifts[0].people.map((p, k) => ({ ...p, id: `cv-a${k}`, arrived: k })),
+        { id: "cv3", name: "Ivan Petrov", phone: "+15555550172", arrived: 6 },
+        { id: "cv4", name: "Kayla Moss", phone: "+15555550173", arrived: 2 },
+      ],
+    },
+    { id: "cp3", day: "sat", title: "Midday lot", start: 12 * 60, end: 15 * 60, cap: 8, people: PARKING.shifts[3].people },
+    { id: "cp4", day: "sat", title: "Departures", start: 15 * 60, end: 18 * 60, cap: 6, people: PARKING.shifts[4].people },
+  ],
+};
+
+// ---- Choir festival: Saturday, Mar 20, 2027. Each choir's path: Warm-up room, Performance hall, Sight-reading
+// room, Clinic room, 20 minutes each, in that order. ----
+
+export const FESTIVAL = { name: "Spring Choir Festival", date: "2027-03-20", tz: "America/Chicago", day: "Saturday, March 20" };
+const fat = (hh: number, mm: number) => `${FESTIVAL.date}T${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00-05:00`;
+
+export const ROOMS: DayRoom[] = [
+  { id: "warm", name: "Warm-up room", note: "Band hall", path_order: 1 },
+  { id: "hall", name: "Performance hall", note: "Auditorium", path_order: 2 },
+  { id: "sight", name: "Sight-reading room", note: "Choir room", path_order: 3 },
+  { id: "clinic", name: "Clinic room", note: "Library", path_order: 4 },
+];
+
+export const CHOIRS = [
+  ["Riverside Chorale", "Riverside HS"],
+  ["Lakeview Treble Choir", "Lakeview HS"],
+  ["Cedar Hills Chamber Singers", "Cedar Hills HS"],
+  ["Oak Park Concert Choir", "Oak Park HS"],
+  ["Maple Grove Varsity Women", "Maple Grove HS"],
+  ["Pine Valley Men's Chorus", "Pine Valley HS"],
+  ["Brookside Mixed Choir", "Brookside HS"],
+  ["Harbor View Choraliers", "Harbor View HS"],
+  ["Summit Ridge A Cappella", "Summit Ridge HS"],
+  ["Westfield Bel Canto", "Westfield HS"],
+  ["Eastlake Madrigals", "Eastlake HS"],
+  ["Northgate Show Choir", "Northgate HS"],
+].map(([name, school], i) => ({ id: `c${i}`, name, school }));
+
+export const SLOTS: Slot[] = CHOIRS.flatMap((c, i) =>
+  ROOMS.map((r, k) => {
+    const start = new Date(new Date(fat(8, 30)).getTime() + (i * 20 + k * 20) * 60000).toISOString();
+    return { room_id: r.id, band_id: c.id, starts_at: start, ends_at: new Date(new Date(start).getTime() + 20 * 60000).toISOString() };
+  }),
+);
+
+const m = (band: number, room: string | null, kind: string, hh: number, mm: number, who = "Ana Flores"): Mark => ({
+  band_id: `c${band}`,
+  room_id: room,
+  kind,
+  created_at: fat(hh, mm),
+  actor_name: who,
+});
+
+/** The marks at 10:22 AM. */
+export const MARKS: Mark[] = [
+  // 0 and 1: done everywhere.
+  m(0, null, "done", 8, 20), m(0, "warm", "in", 8, 30), m(0, "warm", "done", 8, 50), m(0, "hall", "in", 8, 51), m(0, "hall", "done", 9, 10),
+  m(0, "sight", "in", 9, 11), m(0, "sight", "done", 9, 30), m(0, "clinic", "in", 9, 31), m(0, "clinic", "done", 9, 50),
+  m(1, null, "done", 8, 40), m(1, "warm", "in", 8, 50), m(1, "warm", "done", 9, 10), m(1, "hall", "in", 9, 11), m(1, "hall", "done", 9, 30),
+  m(1, "sight", "in", 9, 31), m(1, "sight", "done", 9, 50), m(1, "clinic", "in", 9, 51), m(1, "clinic", "done", 10, 10),
+  // 2: in the Clinic room.
+  m(2, null, "done", 9, 0), m(2, "warm", "in", 9, 10), m(2, "warm", "done", 9, 30), m(2, "hall", "in", 9, 31), m(2, "hall", "done", 9, 50),
+  m(2, "sight", "in", 9, 51), m(2, "sight", "done", 10, 10), m(2, "clinic", "in", 10, 12),
+  // 3 (Oak Park): not here yet; due in the Warm-up room at 9:30, here at 9:50.
+  // 4 (Maple Grove): in the Performance hall.
+  m(4, null, "done", 9, 35), m(4, "warm", "in", 9, 50), m(4, "warm", "done", 10, 10), m(4, "hall", "in", 10, 12, "You"),
+  // 5 (Pine Valley): in the Warm-up room, here next.
+  m(5, null, "done", 9, 58), m(5, "warm", "in", 10, 11),
+  // 6 and 7: arrived, waiting for warm-up.
+  m(6, null, "done", 10, 5), m(7, null, "done", 10, 18),
+];
+
+/** After the hand-off at 10:31 (Maple Grove done here, Pine Valley in), and Maple Grove in Sight-reading at 10:34. */
+export const MARKS_MOVED: Mark[] = [
+  ...MARKS,
+  m(5, "warm", "done", 10, 30),
+  m(4, "hall", "done", 10, 31, "You"),
+  m(5, "hall", "in", 10, 31, "You"),
+  m(4, "sight", "in", 10, 34),
+];
+
+export const FEST_NOW = { e: fat(10, 22), g: fat(10, 36) };
+
+/** Midday (12:00 PM): every band due by now has arrived (buses and equipment), so the list is calm. */
+export const MIDDAY = at(12, 0);
+export const AWAY_OVERDUE = at(12, 45);
+let s2 = 0;
+export const BANDS_MIDDAY: MockBand[] = BANDS.map((b) => {
+  const due = new Date(new Date(b.warm_up_at).getTime() - 60 * 60000).toISOString();
+  if (due > new Date(MIDDAY).toISOString() || b.equipment_at) return { ...b, away_at: null, equipment_spot: b.equipment_at ? ++s2 : null };
+  const came = new Date(new Date(due).getTime() - 6 * 60000).toISOString();
+  return {
+    ...b,
+    away_at: null,
+    buses_at: b.buses_at ?? came,
+    equipment_at: b.box_truck_count + b.truck_trailer_count + b.semi_truck_count > 0 ? came : null,
+    equipment_spot: b.box_truck_count + b.truck_trailer_count + b.semi_truck_count > 0 ? ++s2 : null,
+    last: { label: "Equipment here", who: "Marcus Bell", at: came },
+  };
+});
+/** Elm Hollow HS (b8) went to lunch at 12:00, back by 12:30. */
+export const withElmAway = (bands: MockBand[]) =>
+  bands.map((b) => (b.id === "b8" ? { ...b, away_at: at(12, 0), away_until: at(12, 30), away_note: "Lunch in town", last: { label: "Away", who: "You", at: at(12, 0) } } : b));
+
+// ---- Round 3g: a Coordinator who leads only Parking (12:20 PM, and 12:40 PM when nothing needs them) ----
+
+export const ONLY_NOW = at(12, 20);
+export const ONLY_CLEAR = at(12, 40);
+const crew = (late: boolean) => ({
+  id: "mid",
+  day: "sat" as const,
+  title: "Midday lot",
+  start: 12 * 60,
+  end: 15 * 60,
+  cap: 7,
+  people: [
+    { id: "m1", name: "Rosa Delgado", phone: "+15555550170", arrived: late ? null : 24 },
+    { id: "m2", name: "Theo Banks", minor: true, guardianConfirmed: true, parent: "Monique Banks", phone: "+15555550171", arrived: late ? null : 27 },
+    { id: "m3", name: "Ivan Petrov", phone: "+15555550172", arrived: 0 },
+    { id: "m4", name: "Kayla Moss", phone: "+15555550173", arrived: 3 },
+    { id: "m5", name: "Desmond Fry", phone: "+15555550174", arrived: 0 },
+    { id: "m6", name: "Lucia Ferreira", phone: "+15555550175", arrived: 5 },
+    { id: "m7", name: "Grant Hollis", phone: "+15555550176", arrived: 1 },
+  ],
+});
+export const CREW_NOW = crew(true);
+export const CREW_CLEAR = crew(false);
+/** 12:40: Sandy Point HS parked at 12:22, and Elm Hollow is back from lunch. */
+export const BANDS_CLEAR: MockBand[] = BANDS_MIDDAY.map((b) =>
+  b.id === "b17" ? { ...b, buses_at: at(12, 22), equipment_at: at(12, 24), equipment_spot: 17, last: { label: "Equipment here", who: "You", at: at(12, 24) } } : b,
+);
+
+// ---- Round 3n: a second job for the same Coordinator, volunteers only (everyone here at 12:20) ----
+export const CONCESSIONS = {
+  id: "concessions",
+  name: "Concessions",
+  location: "North gate stand",
+  instructions: "Cash box and card reader are in the stand. Restock from the press box cooler.",
+  shifts: [
+    {
+      id: "cn1", day: "sat" as const, title: "Morning stand", start: 9 * 60, end: 12 * 60, cap: 5,
+      people: [
+        { id: "n1", name: "Helen Okafor", phone: "+15555550180", arrived: 0 },
+        { id: "n2", name: "Paul Strand", phone: "+15555550181", arrived: 4 },
+        { id: "n3", name: "Mira Castillo", phone: "+15555550182", arrived: 2 },
+        { id: "n4", name: "Dev Raman", phone: "+15555550183", arrived: 9 },
+      ],
+    },
+    {
+      id: "cn2", day: "sat" as const, title: "Lunch rush", start: 12 * 60, end: 15 * 60, cap: 6,
+      people: [
+        { id: "n5", name: "Tara Quinn", phone: "+15555550184", arrived: 0 },
+        { id: "n6", name: "Wes Albright", phone: "+15555550185", arrived: 3 },
+        { id: "n7", name: "Nadia Haddad", minor: true, guardianConfirmed: true, parent: "Samir Haddad", phone: "+15555550186", arrived: 6 },
+        { id: "n8", name: "Owen Pike", phone: "+15555550187", arrived: 1 },
+        { id: "n9", name: "June Ferris", phone: "+15555550188", arrived: 12 },
+        { id: "n10", name: "Ray Coleman", phone: "+15555550189", arrived: 0 },
+      ],
+    },
+    {
+      id: "cn3", day: "sat" as const, title: "Afternoon stand", start: 15 * 60, end: 18 * 60, cap: 5,
+      people: [
+        { id: "n11", name: "Lena Vogt", phone: "+15555550190", arrived: null },
+        { id: "n12", name: "Abe Morrow", phone: "+15555550191", arrived: null },
+        { id: "n13", name: "Cora Benson", phone: "+15555550192", arrived: null },
+      ],
+    },
+  ],
+};

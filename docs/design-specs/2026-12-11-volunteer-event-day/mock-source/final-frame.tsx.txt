@@ -1,0 +1,228 @@
+"use client";
+
+// The final event-day frame (owner-approved rules). Phone: the bottom bar picks the job; the page names the job and
+// place; a duty switch only when the job has duties besides volunteers. Tablet and desktop (768 px and up): a job
+// switch at 2+ jobs, then the job's panel with underline duty tabs. Throwaway mock.
+
+import Link from "next/link";
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { AutoRefresh } from "../auto-refresh-mock";
+import { JobBar, type JobTab } from "../jobbar";
+import { JobPanel } from "../options";
+import { SegmentSwitch, type Segment } from "../segment-switch";
+
+const q = "(min-width: 768px)";
+const onConn = (fn: () => void) => {
+  window.addEventListener("online", fn);
+  window.addEventListener("offline", fn);
+  return () => {
+    window.removeEventListener("online", fn);
+    window.removeEventListener("offline", fn);
+  };
+};
+const sub = (fn: () => void) => {
+  const m = window.matchMedia(q);
+  m.addEventListener("change", fn);
+  return () => m.removeEventListener("change", fn);
+};
+
+/**
+ * Owner (V11): the offline line stays pinned to the top of the screen while scrolling (the site header isn't sticky,
+ * so top 0), and goes away by itself when the connection is back. Scroll padding keeps a focused row out from under it.
+ */
+function OfflineLine({ wide }: { wide: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const set = () => root.style.setProperty("scroll-padding-top", `${el.offsetHeight + 12}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("scroll-padding-top");
+    };
+  }, []);
+  return (
+    <div ref={ref} data-offline-line className="sticky top-0 z-20 -mx-4 mb-2 bg-background px-4 pt-2 pb-2 sm:-mx-6 sm:px-6">
+      <p role="status" className="rounded-lg border-2 border-danger bg-surface px-3 py-2 text-sm font-semibold text-danger shadow-sm">
+        <AutoRefresh v2 wide={wide} seconds={10} status />
+      </p>
+    </div>
+  );
+}
+
+export function Frame({
+  title,
+  back,
+  tapLine = true,
+  fresh = true,
+  jobs,
+  current,
+  jobName,
+  place,
+  duties,
+  duty,
+  cardOnPhone = false,
+  openMore = false,
+  openList = false,
+  v2 = false,
+  loading = false,
+  children,
+}: {
+  title: string;
+  back: string;
+  tapLine?: boolean;
+  fresh?: boolean;
+  jobs: JobTab[];
+  current: string;
+  jobName?: string;
+  place?: string;
+  duties?: Segment[];
+  duty?: string;
+  cardOnPhone?: boolean;
+  openMore?: boolean;
+  openList?: boolean;
+  /** Issue 394 redraw (EV12, item 9): merged place and update line, offline line at the top. */
+  v2?: boolean;
+  /** Loading skeleton: screen readers hear "Loading the day"; phones get a skeleton bottom bar. */
+  loading?: boolean;
+  children: ReactNode;
+}) {
+  const wide = useSyncExternalStore(sub, () => window.matchMedia(q).matches, () => false);
+  const online = useSyncExternalStore(onConn, () => navigator.onLine, () => true);
+  if (v2) {
+    return (
+      <div>
+        {fresh && !online && <OfflineLine wide={wide} />}
+        <Link href="#" className="inline-flex min-h-11 items-center text-sm text-muted hover:text-foreground [overflow-wrap:anywhere]">
+          ← Back to {back}
+        </Link>
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">{title}</h1>
+          <div data-title-aside className="contents" />
+        </div>
+        {loading ? (
+          <div aria-busy="true">
+            <p role="status" className="sr-only">Loading the day</p>
+            <div aria-hidden className="mt-2 h-4 w-48 motion-safe:animate-pulse rounded bg-border" />
+            <div aria-hidden className="mt-2 h-4 w-64 motion-safe:animate-pulse rounded bg-border" />
+            {children}
+            <nav data-day-tabs aria-hidden className="fixed inset-x-0 bottom-0 z-30 flex h-20 items-center gap-2 border-t border-border bg-surface px-3 md:hidden">
+              {Array.from({ length: Math.min(Math.max(jobs.length, 1), 4) }, (_, i) => i).map((i) => (
+                <div key={i} className="flex h-14 flex-1 flex-col items-center justify-center gap-1.5">
+                  <div className="size-6 motion-safe:animate-pulse rounded-full bg-border" />
+                  <div className="h-3 w-16 motion-safe:animate-pulse rounded bg-border" />
+                </div>
+              ))}
+            </nav>
+            <div className="h-16 md:hidden" />
+          </div>
+        ) : (
+          <>
+            {tapLine && online && <p className="mt-1 text-sm text-muted">Each tap saves right away</p>}
+            {(jobName && !wide) || (fresh && online) ? (
+              <p className="mt-1 text-sm text-muted">
+                {!wide && jobName && (
+                  <>
+                    <span className="font-semibold text-foreground">{jobName}</span>
+                    {place && <> · {place}</>}
+                    {fresh && online && " · "}
+                  </>
+                )}
+                {fresh && online && <AutoRefresh v2 seconds={10} status />}
+              </p>
+            ) : null}
+            {body()}
+          </>
+        )}
+      </div>
+    );
+  }
+  function body() {
+    return wide ? (
+      <>
+        {jobs.length > 1 && (
+          <div className="mt-5">
+            <SegmentSwitch key="jobs" label="Your jobs" current={current} items={jobs} openList={openList} v2 />
+          </div>
+        )}
+        {duties && jobName ? (
+          <JobPanel name={jobName} place={place ?? ""} tabs={duties} current={duty ?? duties[0].id}>
+            {children}
+          </JobPanel>
+        ) : jobName ? (
+          <section aria-labelledby="job-name" className="mt-4 rounded-xl border border-border bg-surface px-4 pb-4">
+            <h2 id="job-name" className="pt-3 text-lg leading-tight font-semibold">
+              {jobName} {place && <span className="font-normal text-muted">· {place}</span>}
+            </h2>
+            {children}
+          </section>
+        ) : (
+          children
+        )}
+      </>
+    ) : (
+      <>
+        {duties && (
+          <div className="mt-4">
+            <SegmentSwitch key="duty" label="Show" current={duty ?? duties[0].id} items={duties} />
+          </div>
+        )}
+        {cardOnPhone ? <div className="mt-3 rounded-xl border border-border bg-surface px-4 pb-4">{children}</div> : children}
+        <JobBar title={title} jobs={jobs} current={current} openMore={openMore} v2 />
+      </>
+    );
+  }
+  return (
+    <div>
+      <Link href="#" className="inline-flex min-h-11 items-center text-sm text-muted hover:text-foreground [overflow-wrap:anywhere]">
+        ← Back to {back}
+      </Link>
+      <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">{title}</h1>
+      {tapLine && <p className="mt-1 text-sm text-muted">Tap a button once; it saves right away.</p>}
+      {!wide && jobName && (
+        <p className="mt-1 text-sm">
+          <span className="font-semibold">{jobName}</span> {place && <span className="text-muted">· {place}</span>}
+        </p>
+      )}
+      {fresh && <AutoRefresh seconds={10} status className="mt-1" />}
+
+      {wide ? (
+        <>
+          {jobs.length > 1 && (
+            <div className="mt-5">
+              <SegmentSwitch key="jobs" label="Your jobs" current={current} items={jobs} openList={openList} />
+            </div>
+          )}
+          {duties && jobName ? (
+            <JobPanel name={jobName} place={place ?? ""} tabs={duties} current={duty ?? duties[0].id}>
+              {children}
+            </JobPanel>
+          ) : jobName ? (
+            <section aria-labelledby="job-name" className="mt-4 rounded-xl border border-border bg-surface px-4 pb-4">
+              <h2 id="job-name" className="pt-3 text-lg leading-tight font-semibold">
+                {jobName} {place && <span className="font-normal text-muted">· {place}</span>}
+              </h2>
+              {children}
+            </section>
+          ) : (
+            children
+          )}
+        </>
+      ) : (
+        <>
+          {duties && (
+            <div className="mt-4">
+              <SegmentSwitch key="duty" label="Show" current={duty ?? duties[0].id} items={duties} />
+            </div>
+          )}
+          {cardOnPhone ? <div className="mt-3 rounded-xl border border-border bg-surface px-4 pb-4">{children}</div> : children}
+        </>
+      )}
+      <JobBar title={title} jobs={jobs} current={current} openMore={openMore} />
+    </div>
+  );
+}

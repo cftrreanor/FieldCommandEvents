@@ -1,0 +1,51 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { friendlyDbError } from "@/lib/action-state";
+import { requireUser } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import type { DayStatus } from "@/lib/volunteer-day";
+
+export type StatusResult =
+  /** `by`: it was already so, and someone else made that change (B2): their name. */
+  | { ok: true; status: DayStatus; at: string | null; by?: string }
+  /** `changed`: someone else changed it since the page showed it (the message names them). */
+  | { ok: false; error: string; changed?: boolean; gone?: boolean; changedBy?: string };
+
+const STATUSES: DayStatus[] = ["here", "no_show", "waiting"];
+
+/**
+ * Mark a volunteer here, no-show, or not here yet on one shift, from the event-day page (EV1, EV4, EV26). The
+ * database decides who may (set_volunteer_status): a Coordinator for their own jobs inside the event-day window;
+ * hosts, co-hosts and Volunteer Leads for anyone at the event. `expect` and `expectAt` are what the page showed, so a
+ * change someone made since is refused, never overwritten. Nothing is sent to anyone (EV21).
+ */
+export async function setVolunteerStatus(
+  eventId: string,
+  assignmentId: string,
+  to: DayStatus,
+  expect: DayStatus,
+  expectAt: string | null,
+): Promise<StatusResult> {
+  await requireUser();
+  if (!STATUSES.includes(to) || !STATUSES.includes(expect)) return { ok: false, error: "Something went wrong. Reload the page and try again." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("set_volunteer_status", {
+    p_assignment: assignmentId,
+    p_to: to,
+    p_expect: expect,
+    p_expect_at: expectAt,
+  });
+  if (error) {
+    // Refused because of a change since, or they've left the shift: the page reloads to show what's true now.
+    const changed = error.hint === "changed";
+    const gone = error.hint === "gone";
+    if (changed || gone) revalidatePath(`/dashboard/events/${eventId}/contest-day`);
+    // The database names who changed it ("Vee Lead changed this a moment ago. …"); the page words it (state 38).
+    const changedBy = changed ? (/^(.+?) changed this a moment ago/.exec(error.message)?.[1] ?? "Someone else") : undefined;
+    return { ok: false, error: changed || gone || error.code === "P0001" ? error.message : friendlyDbError(error), changed, gone, changedBy };
+  }
+  // No page re-render on a good tap (M3): the page already shows it, and the next background refresh brings the rest.
+  const r = (data ?? {}) as { status?: DayStatus; at?: string | null; mine?: boolean; by?: string };
+  return { ok: true, status: r.status ?? to, at: r.at ?? null, by: r.mine === false ? (r.by ?? "Someone else") : undefined };
+}
