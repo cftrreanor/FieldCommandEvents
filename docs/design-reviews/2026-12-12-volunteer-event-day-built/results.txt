@@ -1,0 +1,31 @@
+Built-page checks, volunteer event day (issue 394), 2026-12-12
+
+1. scripts/design-lint.mjs (source rules: emoji, NumberInput, DateField/TimeField, greyed-out text, faded containers, and the rest)
+   Shipped files for this build (volunteer-day.tsx, job-bar.tsx, loading.tsx, volunteer-actions.ts, auto-refresh.tsx, event-day-nav.tsx, lead-station-data.ts, page.tsx): no problems.
+   Full output as run today:
+     src/app/qa/volunteer-event-day/final/people.tsx: 3 new "emoji" (L14 Line icons, not emoji). Use <LineIcon name="…" /> from src/components/line-icon.tsx.
+     src/app/qa/volunteer-event-day/final/people.tsx: 1 new "faded-container" (L7 Don't fade things people can still use). Keep it full strength and add a word (like "Ended"); fade only disabled controls (disabled:opacity-…).
+     
+     design-lint: 2 problem(s). See docs/design-lessons.md.
+   The two problems it lists are in src/app/qa/volunteer-event-day/final/people.tsx, the git-ignored mock-up source (not shipped). npm run lint passed on the build with that folder parked.
+
+2. Screen checks on every shot (156 shots), measured in the browser at the shot's width before the full-page capture
+   Nothing scrolls sideways: pass, 156 of 156
+   Text in fields 16 px or larger: pass (no fields on this page)
+   Tap targets 44 x 44 px or larger (buttons and links in the page, the job bar, and drawers; links inside running text exempt): 150 of 156 shots pass
+     20-vol-parking-volunteers-390-light.png: Bands 74x32; Volunteers 105x32
+     20-vol-parking-volunteers-390-dark.png: Bands 74x32; Volunteers 105x32
+     20-vol-parking-volunteers-820-light.png: Bands 74x32; Volunteers 105x32
+     20-vol-parking-volunteers-820-dark.png: Bands 74x32; Volunteers 105x32
+     20-vol-parking-volunteers-1440-light.png: Bands 74x32; Volunteers 105x32
+     20-vol-parking-volunteers-1440-dark.png: Bands 74x32; Volunteers 105x32
+     These are the Bands / Volunteers switch on the band contest Parking job, the existing switch the spec keeps as built (item 9, "The Bands / Volunteers switch stays as built"); it was 32 px tall before this build. Outside this build: suggested as a GitHub issue, not fixed here.
+   Every scripted tap found its button: pass
+
+3. Behavior seen while shooting (real server action through a stand-in database answer, no real data)
+   Undo shows "Undo · 10s" for the first second and "Undo · 9s" after it (shots taken 1.6 s after the save); its bar empties. Taps on Undo in its first second are ignored (read in the code; not tapped in these shots).
+   Saving… shows on the tapped button; after 8 seconds without an answer, "Not marked as here. Check your signal" and Try again (31).
+   A refused change shows the database's words on the row (38). On the real page the list then refreshes to the other person's change; the throwaway route's data is fixed, so the row stays.
+   Offline (Chrome network emulation): the line pins to the top while scrolling; Mark as here and No-show dim; Contact works.
+
+Still needs a real phone: the Contact drawer's swipe and back button, the bottom bar over the home indicator, Call/Text opening the dialer and messages, offline and back online on a real network, and bright-sun contrast.
