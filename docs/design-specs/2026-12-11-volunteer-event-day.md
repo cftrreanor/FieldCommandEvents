@@ -67,3 +67,12 @@ These are mock-ups to look at. Whether they join this piece's build is the owner
 
 Phone 390 in light and dark, desktop 1440, with made-up data: about 10 jobs on the event, the Coordinator leading 2,
 30+ shifts, and 50+ volunteers.
+
+### Owner comments, round 3 (2026-12-12)
+
+- "Away, coming back" opens a drawer that asks when the band will be back (30 minutes, 1 hour, 2 hours, or a time
+  they pick), with an optional note. The card then shows "Away · back by" that time. If no one marks them back by then,
+  the band moves into Late. Building this needs a new column for the return time, an update to the contest-day action
+  function, and a security test.
+- The "Marked … · Undo" banner stays up for 10 seconds at most, the same as festival check-ins (the owner's limit is
+  15). The marked button keeps "tap to undo" afterward.
