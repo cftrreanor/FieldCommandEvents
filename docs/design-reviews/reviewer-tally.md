@@ -46,3 +46,4 @@ owner for dropping from that kind of check (owner, 2026-12-06: `docs/design-deci
 | 2026-12-10 | Sign-up start built check | — | — | — | 6 (6) | 2 (2) | — |
 | 2026-12-11 | Email editor (Signed up) light check | — | — | — | — | 8 (8) | — |
 | 2026-12-12 | Event-day Coordinator page mock-up panel | 2 (10) | 9 (19) | 5 (12) | 11 (15) | 1 (12) | — |
+| 2026-12-12 | Event-day volunteer screens light check | 1 (7) | 4 (13) | 1 (9) | — | 3 (10) | — |
