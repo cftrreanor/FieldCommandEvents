@@ -12335,6 +12335,10 @@ select sh.id, 'dc000000-0000-0000-0000-0000000008c2' from public.shifts sh join 
 insert into public.volunteer_assignments (shift_id, volunteer_id)
 select sh.id, 'dc000000-0000-0000-0000-0000000008c3' from public.shifts sh join public.stations st on st.id = sh.station_id
  where sh.event_id = current_setting('dup.c1')::uuid and st.name = 'Trail crew';
+-- Event day now runs from 3 hours before the first shift to 2 hours after the last (20270304000000): put today's
+-- copy's shifts around the moment the tests run, so "on the event day" holds whatever the clock says.
+update public.shifts set starts_at = now() - interval '1 hour', ends_at = now() + interval '2 hours'
+ where event_id = current_setting('dup.c2')::uuid;
 set role authenticated;
 set request.jwt.claims = '{"sub":"000000dc-0000-0000-0000-000000000005","email":"dccoord@example.com"}';
 do $$
@@ -12822,6 +12826,9 @@ drop function if exists public.volunteer_part_signups(uuid, text);
 -- (And My team redefines Free's team_add_reason with its make-room words. Run twice: safe to run again.)
 \ir ../migrations/20270227000000_my_team.sql
 \ir ../migrations/20270227000000_my_team.sql
+-- (And volunteer event day redefines station_roster: no-shows and numbers from the current shift on. Run twice.)
+\ir ../migrations/20270304000000_volunteer_event_day.sql
+\ir ../migrations/20270304000000_volunteer_event_day.sql
 do $$
 declare sm jsonb := (select summary from public.event_copies where event_id = current_setting('dup.cp')::uuid);
 begin
@@ -19211,5 +19218,324 @@ end $$;
 delete from public.events where organization_id = 'c5300000-0000-0000-0000-0000000000a1';
 delete from public.organizations where id = 'c5300000-0000-0000-0000-0000000000a1';
 delete from public.plan_tiers where code = 'cs3_test';
+
+-- ---------------------------------------------------------------------------
+-- Volunteer event day: the Coordinator page (20270304000000_volunteer_event_day.sql, issue 394, EV1-EV28)
+-- ---------------------------------------------------------------------------
+-- Made-up people. e1: a volunteer event on now (Coordinator Cody leads Parking, not Tickets). e2: a band contest on
+-- now (Cody leads its Concessions, not its Gate). e3: shifts ended 3 hours ago (window closed). e4: shifts 5 hours
+-- off (window not open). e5: a fixed late-night shift for the 12:20 AM window. e6: its last calendar day was
+-- yesterday, but a shift runs past midnight now.
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('e7d00000-0000-0000-0000-000000000001', 'evhost@example.com',   '{"full_name":"Hal Host"}'),
+  ('e7d00000-0000-0000-0000-000000000002', 'evcohost@example.com', '{"full_name":"Cora Cohost"}'),
+  ('e7d00000-0000-0000-0000-000000000003', 'evcoord@example.com',  '{"full_name":"Cody Coord"}'),
+  ('e7d00000-0000-0000-0000-000000000004', 'evlead@example.com',   '{"full_name":"Vee Lead"}'),
+  ('e7d00000-0000-0000-0000-000000000005', 'evvol@example.com',    '{"full_name":"Sam Ortiz"}');
+set session_replication_role = replica;
+insert into public.organizations (id, name, slug, subscription_status, free_until) values
+  ('e7d00000-0000-0000-0000-0000000000a1', 'Carnival Boosters', 'ev-boosters', 'comped', current_date + 200);
+insert into public.organization_members (organization_id, user_id, role) values
+  ('e7d00000-0000-0000-0000-0000000000a1', 'e7d00000-0000-0000-0000-000000000001', 'owner');
+insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on, window_start, window_end,
+                           venue_address, volunteer_signup_open, uses_shifts, uses_items)
+select ('e7d00000-0000-0000-0000-0000000000e' || n)::uuid, 'e7d00000-0000-0000-0000-0000000000a1', 'Spring Carnival ' || n, 'ev-carnival-' || n,
+       'published', (case when n = 2 then 'band_contest' else 'volunteer' end)::public.event_type, 'America/Chicago',
+       (now() at time zone 'America/Chicago')::date + d, (now() at time zone 'America/Chicago')::date + d,
+       now(), now() + interval '6 hours', '1 Carnival Way', true, true, false
+  from (values (1, 0), (2, 0), (3, 0), (4, 0), (5, 400), (6, -1)) as x(n, d);
+update public.events set starts_on = '2027-04-24', ends_on = '2027-04-24' where id = 'e7d00000-0000-0000-0000-0000000000e5';
+insert into public.event_staff (event_id, user_id, role)
+select ('e7d00000-0000-0000-0000-0000000000e' || n)::uuid, u::uuid, r::public.event_staff_role
+  from (values (1), (2), (3), (4), (6)) as e(n),
+       (values ('e7d00000-0000-0000-0000-000000000002', 'co_host'), ('e7d00000-0000-0000-0000-000000000004', 'volunteer_director'),
+               ('e7d00000-0000-0000-0000-000000000003', 'section_lead')) as s(u, r);
+insert into public.stations (id, event_id, name, signup_kind) values
+  ('e7d00000-0000-0000-0000-0000000000b1', 'e7d00000-0000-0000-0000-0000000000e1', 'Parking', 'shifts'),
+  ('e7d00000-0000-0000-0000-0000000000b2', 'e7d00000-0000-0000-0000-0000000000e1', 'Ticket booth', 'shifts'),
+  ('e7d00000-0000-0000-0000-0000000000b3', 'e7d00000-0000-0000-0000-0000000000e2', 'Gate', 'shifts'),
+  ('e7d00000-0000-0000-0000-0000000000b4', 'e7d00000-0000-0000-0000-0000000000e2', 'Concessions', 'shifts'),
+  ('e7d00000-0000-0000-0000-0000000000b5', 'e7d00000-0000-0000-0000-0000000000e3', 'Parking', 'shifts'),
+  ('e7d00000-0000-0000-0000-0000000000b6', 'e7d00000-0000-0000-0000-0000000000e4', 'Parking', 'shifts'),
+  ('e7d00000-0000-0000-0000-0000000000b7', 'e7d00000-0000-0000-0000-0000000000e5', 'Parking', 'shifts'),
+  ('e7d00000-0000-0000-0000-0000000000b8', 'e7d00000-0000-0000-0000-0000000000e6', 'Parking', 'shifts');
+insert into public.station_leads (station_id, user_id, event_id) values
+  ('e7d00000-0000-0000-0000-0000000000b1', 'e7d00000-0000-0000-0000-000000000003', 'e7d00000-0000-0000-0000-0000000000e1'),
+  ('e7d00000-0000-0000-0000-0000000000b4', 'e7d00000-0000-0000-0000-000000000003', 'e7d00000-0000-0000-0000-0000000000e2'),
+  ('e7d00000-0000-0000-0000-0000000000b5', 'e7d00000-0000-0000-0000-000000000003', 'e7d00000-0000-0000-0000-0000000000e3'),
+  ('e7d00000-0000-0000-0000-0000000000b6', 'e7d00000-0000-0000-0000-000000000003', 'e7d00000-0000-0000-0000-0000000000e4'),
+  ('e7d00000-0000-0000-0000-0000000000b8', 'e7d00000-0000-0000-0000-000000000003', 'e7d00000-0000-0000-0000-0000000000e6');
+insert into public.shifts (id, station_id, event_id, title, starts_at, ends_at, max_capacity) values
+  -- e1 Parking: on now, starting in 20 minutes, in 2 hours, and one that ended.
+  ('e7d00000-0000-0000-0000-0000000005a1', 'e7d00000-0000-0000-0000-0000000000b1', 'e7d00000-0000-0000-0000-0000000000e1', 'Evening', now() - interval '20 minutes', now() + interval '70 minutes', 6),
+  ('e7d00000-0000-0000-0000-0000000005a2', 'e7d00000-0000-0000-0000-0000000000b1', 'e7d00000-0000-0000-0000-0000000000e1', 'Cleanup', now() + interval '20 minutes', now() + interval '2 hours', 6),
+  ('e7d00000-0000-0000-0000-0000000005a3', 'e7d00000-0000-0000-0000-0000000000b1', 'e7d00000-0000-0000-0000-0000000000e1', 'Last cars out', now() + interval '2 hours', now() + interval '4 hours', 3),
+  ('e7d00000-0000-0000-0000-0000000005a4', 'e7d00000-0000-0000-0000-0000000000b1', 'e7d00000-0000-0000-0000-0000000000e1', 'Afternoon', now() - interval '5 hours', now() - interval '3 hours', 4),
+  ('e7d00000-0000-0000-0000-0000000005b1', 'e7d00000-0000-0000-0000-0000000000b2', 'e7d00000-0000-0000-0000-0000000000e1', 'Tickets', now() - interval '20 minutes', now() + interval '70 minutes', 4),
+  ('e7d00000-0000-0000-0000-0000000005c1', 'e7d00000-0000-0000-0000-0000000000b3', 'e7d00000-0000-0000-0000-0000000000e2', 'Gate', now() - interval '20 minutes', now() + interval '70 minutes', 4),
+  ('e7d00000-0000-0000-0000-0000000005c2', 'e7d00000-0000-0000-0000-0000000000b4', 'e7d00000-0000-0000-0000-0000000000e2', 'Concessions', now() - interval '20 minutes', now() + interval '70 minutes', 4),
+  ('e7d00000-0000-0000-0000-0000000005d1', 'e7d00000-0000-0000-0000-0000000000b5', 'e7d00000-0000-0000-0000-0000000000e3', 'Done', now() - interval '6 hours', now() - interval '3 hours', 4),
+  ('e7d00000-0000-0000-0000-0000000005e1', 'e7d00000-0000-0000-0000-0000000000b6', 'e7d00000-0000-0000-0000-0000000000e4', 'Later', now() + interval '5 hours', now() + interval '7 hours', 4),
+  ('e7d00000-0000-0000-0000-0000000005f1', 'e7d00000-0000-0000-0000-0000000000b7', 'e7d00000-0000-0000-0000-0000000000e5', 'Evening', '2027-04-24 19:00 America/Chicago', '2027-04-24 21:00 America/Chicago', 4),
+  ('e7d00000-0000-0000-0000-0000000005f2', 'e7d00000-0000-0000-0000-0000000000b7', 'e7d00000-0000-0000-0000-0000000000e5', 'Last cars out', '2027-04-24 23:00 America/Chicago', '2027-04-25 01:00 America/Chicago', 4),
+  ('e7d00000-0000-0000-0000-0000000005a9', 'e7d00000-0000-0000-0000-0000000000b8', 'e7d00000-0000-0000-0000-0000000000e6', 'Last cars out', now() - interval '80 minutes', now() + interval '40 minutes', 4);
+insert into public.volunteers (id, event_id, full_name, email, phone)
+select ('e7d00000-0000-0000-0000-0000000007' || k)::uuid, ('e7d00000-0000-0000-0000-0000000000e' || e)::uuid, nm, em, ph
+  from (values ('a1', 1, 'Sam Ortiz', 'evvol@example.com', '+15552010101'),
+               ('a2', 1, 'Maya Chen', 'maya.chen@example.com', '+15552010102'),
+               ('a3', 1, 'Fatima Alvarez', 'fatima@example.com', '+15552010103'),
+               ('a4', 1, 'Erin Schmidt', 'erin@example.com', '+15552010104'),
+               ('a5', 1, 'Andre Walker', 'andre@example.com', '+15552010105'),
+               ('b1', 1, 'Grace Patel', 'grace@example.com', '+15552010106'),
+               ('c1', 2, 'Theo Banks', 'theo@example.com', '+15552010107'),
+               ('c2', 2, 'Rosa Delgado', 'rosa@example.com', '+15552010108'),
+               ('d1', 3, 'Luis Washington', 'luis@example.com', '+15552010109'),
+               ('e1', 4, 'Mei Dubois', 'mei@example.com', '+15552010110'),
+               ('a9', 6, 'Nicole Lopez', 'nicole@example.com', '+15552010111')) as v(k, e, nm, em, ph);
+insert into public.volunteer_assignments (id, shift_id, volunteer_id) values
+  ('e7d00000-0000-0000-0000-000000000aa1', 'e7d00000-0000-0000-0000-0000000005a1', 'e7d00000-0000-0000-0000-0000000007a1'),
+  ('e7d00000-0000-0000-0000-000000000aa2', 'e7d00000-0000-0000-0000-0000000005a1', 'e7d00000-0000-0000-0000-0000000007a2'),
+  ('e7d00000-0000-0000-0000-000000000aa3', 'e7d00000-0000-0000-0000-0000000005a2', 'e7d00000-0000-0000-0000-0000000007a3'),
+  ('e7d00000-0000-0000-0000-000000000aa4', 'e7d00000-0000-0000-0000-0000000005a3', 'e7d00000-0000-0000-0000-0000000007a4'),
+  ('e7d00000-0000-0000-0000-000000000aa5', 'e7d00000-0000-0000-0000-0000000005a4', 'e7d00000-0000-0000-0000-0000000007a5'),
+  ('e7d00000-0000-0000-0000-000000000ab1', 'e7d00000-0000-0000-0000-0000000005b1', 'e7d00000-0000-0000-0000-0000000007b1'),
+  ('e7d00000-0000-0000-0000-000000000ac1', 'e7d00000-0000-0000-0000-0000000005c1', 'e7d00000-0000-0000-0000-0000000007c1'),
+  ('e7d00000-0000-0000-0000-000000000ac2', 'e7d00000-0000-0000-0000-0000000005c2', 'e7d00000-0000-0000-0000-0000000007c2'),
+  ('e7d00000-0000-0000-0000-000000000ad1', 'e7d00000-0000-0000-0000-0000000005d1', 'e7d00000-0000-0000-0000-0000000007d1'),
+  ('e7d00000-0000-0000-0000-000000000ae1', 'e7d00000-0000-0000-0000-0000000005e1', 'e7d00000-0000-0000-0000-0000000007e1'),
+  ('e7d00000-0000-0000-0000-000000000aa9', 'e7d00000-0000-0000-0000-0000000005a9', 'e7d00000-0000-0000-0000-0000000007a9');
+set session_replication_role = origin;
+
+-- The new columns: nobody reads or writes them directly (only through station_roster and set_volunteer_status), and
+-- check-in is no longer a direct update (E1, E8).
+do $$ begin
+  assert not has_column_privilege('authenticated', 'public.volunteer_assignments', 'no_show_at', 'select'), 'ev: no_show_at isn''t readable directly';
+  assert not has_column_privilege('anon', 'public.volunteer_assignments', 'no_show_at', 'select'), 'ev: anon can''t read no_show_at';
+  assert not has_column_privilege('authenticated', 'public.volunteer_assignments', 'status_changed_by', 'select'), 'ev: status_changed_by isn''t readable directly';
+  assert not has_column_privilege('authenticated', 'public.volunteer_assignments', 'no_show_at', 'update'), 'ev: no_show_at isn''t writable directly';
+  assert not has_column_privilege('authenticated', 'public.volunteer_assignments', 'checked_in_at', 'update'), 'ev: checked_in_at isn''t writable directly';
+  assert has_column_privilege('authenticated', 'public.volunteer_assignments', 'checked_in_at', 'select'), 'ev: checked_in_at is still readable';
+  assert has_column_privilege('service_role', 'public.volunteer_assignments', 'no_show_at', 'select'), 'ev: the server reads no_show_at';
+end $$;
+
+-- The event-day window, by the clock (F11): 3 hours before the first shift to 2 hours after the last; 12:20 AM after
+-- a shift that runs past midnight is still event day.
+do $$
+declare ev uuid := 'e7d00000-0000-0000-0000-0000000000e5';
+begin
+  assert not public.is_event_day_at(ev, '2027-04-24 15:59 America/Chicago'), 'ev window: closed 3 hours before the first shift';
+  assert public.is_event_day_at(ev, '2027-04-24 16:00 America/Chicago'), 'ev window: open 3 hours before the first shift';
+  assert public.is_event_day_at(ev, '2027-04-25 00:20 America/Chicago'), 'ev window: 12:20 AM during the late shift is event day';
+  assert public.is_event_day_at(ev, '2027-04-25 02:59 America/Chicago'), 'ev window: open until 2 hours after the last shift';
+  assert not public.is_event_day_at(ev, '2027-04-25 03:00 America/Chicago'), 'ev window: closed 2 hours after the last shift';
+  assert not public.is_event_day_at(ev, '2027-04-25 09:00 America/Chicago'), 'ev window: the morning after is not event day';
+  -- An event with no shifts keeps its calendar days.
+  perform set_config('session_replication_role', 'replica', true);
+  delete from public.shifts where station_id = 'e7d00000-0000-0000-0000-0000000000b7';
+  perform set_config('session_replication_role', 'origin', true);
+  assert public.is_event_day_at(ev, '2027-04-24 08:00 America/Chicago'), 'ev window: no shifts, the calendar day';
+  assert not public.is_event_day_at(ev, '2027-04-25 00:20 America/Chicago'), 'ev window: no shifts, the calendar day only';
+  assert not public.is_event_day_at(ev, '2027-04-23 23:59 America/Chicago'), 'ev window: no shifts, not the day before';
+  -- Live: e6's calendar day was yesterday, but its late shift is on now.
+  assert not public.is_event_calendar_day('e7d00000-0000-0000-0000-0000000000e6'), 'ev window: e6''s calendar day is over';
+  assert public.is_event_day('e7d00000-0000-0000-0000-0000000000e6'), 'ev window: e6 is still event day during its late shift';
+  assert not public.is_event_day('e7d00000-0000-0000-0000-0000000000e3'), 'ev window: e3 closed 2 hours after its last shift';
+  assert not public.is_event_day('e7d00000-0000-0000-0000-0000000000e4'), 'ev window: e4 hasn''t opened';
+  assert public.is_event_day('e7d00000-0000-0000-0000-0000000000e1'), 'ev window: e1 is on';
+end $$;
+
+-- The Coordinator: their own job on event day, nothing else.
+set role authenticated;
+set request.jwt.claims = '{"sub":"e7d00000-0000-0000-0000-000000000003","email":"evcoord@example.com"}';
+do $$
+declare
+  r   jsonb;
+  ok  boolean;
+  rec record;
+begin
+  -- Mark as here on their job's shift on now.
+  r := public.set_volunteer_status('e7d00000-0000-0000-0000-000000000aa1', 'here', 'waiting', null);
+  assert r ->> 'status' = 'here' and r ->> 'at' is not null, 'ev: a Coordinator marks their own job''s volunteer as here';
+  perform set_config('ev.a1at', r ->> 'at', false);
+  -- A retry of the same mark (a slow answer) changes nothing.
+  assert public.set_volunteer_status('e7d00000-0000-0000-0000-000000000aa1', 'here', 'waiting', null) ->> 'at' = r ->> 'at', 'ev: a retry is a no-op';
+  -- Undo, with what they saw.
+  r := public.set_volunteer_status('e7d00000-0000-0000-0000-000000000aa1', 'waiting', 'here', (r ->> 'at')::timestamptz);
+  assert r ->> 'status' = 'waiting', 'ev: Undo puts them back to not here yet';
+
+  -- Another job at the same event: refused.
+  ok := false;
+  begin
+    perform public.set_volunteer_status('e7d00000-0000-0000-0000-000000000ab1', 'here', 'waiting', null);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'ev: a Coordinator can''t mark another job''s volunteer';
+  -- Another event's job (a band contest's Gate): refused; their own job there (Concessions): works (E4, other kinds).
+  ok := false;
+  begin
+    perform public.set_volunteer_status('e7d00000-0000-0000-0000-000000000ac1', 'here', 'waiting', null);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'ev: a Coordinator can''t mark a job they don''t lead at another event';
+  assert public.set_volunteer_status('e7d00000-0000-0000-0000-000000000ac2', 'here', 'waiting', null) ->> 'status' = 'here',
+         'ev: a band contest''s Concessions Coordinator marks their volunteer';
+  -- Outside the window: after (e3) and before (e4).
+  ok := false;
+  begin
+    perform public.set_volunteer_status('e7d00000-0000-0000-0000-000000000ad1', 'here', 'waiting', null);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'ev: refused after the event-day window';
+  ok := false;
+  begin
+    perform public.set_volunteer_status('e7d00000-0000-0000-0000-000000000ae1', 'here', 'waiting', null);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'ev: refused before the event-day window';
+  -- 12:20 AM after a late shift (e6): still works.
+  assert public.set_volunteer_status('e7d00000-0000-0000-0000-000000000aa9', 'here', 'waiting', null) ->> 'status' = 'here',
+         'ev: a Coordinator marks during a shift past midnight';
+
+  -- No-show refused before the shift starts; Mark as here from 30 minutes before, not earlier.
+  ok := false;
+  begin
+    perform public.set_volunteer_status('e7d00000-0000-0000-0000-000000000aa3', 'no_show', 'waiting', null);
+  exception when sqlstate 'P0001' then ok := sqlerrm like 'A no-show can be marked once the shift has started%';
+  end;
+  assert ok, 'ev: no-show refused before the shift starts';
+  ok := false;
+  begin
+    perform public.set_volunteer_status('e7d00000-0000-0000-0000-000000000aa4', 'here', 'waiting', null);
+  exception when sqlstate 'P0001' then ok := sqlerrm like 'Mark as here opens 30 minutes%';
+  end;
+  assert ok, 'ev: Mark as here refused more than 30 minutes before the shift';
+  r := public.set_volunteer_status('e7d00000-0000-0000-0000-000000000aa3', 'here', 'waiting', null);
+  assert r ->> 'status' = 'here', 'ev: Mark as here works 20 minutes before the shift';
+  perform public.set_volunteer_status('e7d00000-0000-0000-0000-000000000aa3', 'waiting', 'here', (r ->> 'at')::timestamptz);
+
+  -- No-show once started, never with checked-in; Change to here clears it.
+  r := public.set_volunteer_status('e7d00000-0000-0000-0000-000000000aa2', 'no_show', 'waiting', null);
+  assert r ->> 'status' = 'no_show', 'ev: no-show once the shift has started';
+  r := public.set_volunteer_status('e7d00000-0000-0000-0000-000000000aa2', 'here', 'no_show', (r ->> 'at')::timestamptz);
+  assert r ->> 'status' = 'here', 'ev: Change to here';
+  perform set_config('ev.a2at', r ->> 'at', false);
+
+  -- Phone numbers (EV21): their job's current and later shifts only, never an ended one.
+  select * into rec from public.station_roster('e7d00000-0000-0000-0000-0000000000b1') where volunteer_name = 'Maya Chen';
+  assert rec.phone = '+15552010102' and not rec.contact_locked and rec.checked_in_at is not null and rec.no_show_at is null
+         and rec.status_changed_at = current_setting('ev.a2at')::timestamptz, 'ev: the roster has the shift on now, with its number and status';
+  select * into rec from public.station_roster('e7d00000-0000-0000-0000-0000000000b1') where volunteer_name = 'Erin Schmidt';
+  assert rec.phone = '+15552010104' and rec.email is not null, 'ev: a later shift keeps its number';
+  select * into rec from public.station_roster('e7d00000-0000-0000-0000-0000000000b1') where volunteer_name = 'Andre Walker';
+  assert rec.phone is null and rec.email is null and rec.contact_locked, 'ev: an ended shift has no number for a Coordinator';
+  select * into rec from public.station_roster('e7d00000-0000-0000-0000-0000000000b5');
+  assert rec.phone is null and rec.contact_locked, 'ev: no numbers after the window';
+  select * into rec from public.station_roster('e7d00000-0000-0000-0000-0000000000b6');
+  assert rec.phone is null and rec.contact_locked, 'ev: no numbers before the window';
+  select * into rec from public.station_roster('e7d00000-0000-0000-0000-0000000000b8');
+  assert rec.phone = '+15552010111', 'ev: numbers at 12:20 AM during a shift past midnight';
+
+  -- Their jobs' counts only.
+  assert (select count(*) from public.lead_job_status('e7d00000-0000-0000-0000-0000000000e1')) = 1, 'ev: job status for their own job only';
+  select * into rec from public.lead_job_status('e7d00000-0000-0000-0000-0000000000e1');
+  assert rec.station_id = 'e7d00000-0000-0000-0000-0000000000b1' and rec.on_now and rec.not_here = 1 and rec.came = 1 and rec.signed_up = 5,
+         'ev: Parking: on now, Sam not here yet, Maya came: ' || row_to_json(rec)::text;
+
+  -- No direct reads of the no-show, and no direct check-in.
+  ok := false;
+  begin
+    perform no_show_at from public.volunteer_assignments limit 1;
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'ev: a Coordinator can''t read no_show_at directly';
+end $$;
+
+-- Undo is safe: a Volunteer Lead changed it since, so the Coordinator's Undo is refused and names them.
+set request.jwt.claims = '{"sub":"e7d00000-0000-0000-0000-000000000004","email":"evlead@example.com"}';
+do $$
+declare r jsonb;
+begin
+  r := public.set_volunteer_status('e7d00000-0000-0000-0000-000000000aa2', 'no_show', 'here', current_setting('ev.a2at')::timestamptz);
+  assert r ->> 'status' = 'no_show', 'ev: a Volunteer Lead changes any volunteer at the event';
+  assert public.set_volunteer_status('e7d00000-0000-0000-0000-000000000ab1', 'here', 'waiting', null) ->> 'status' = 'here',
+         'ev: a Volunteer Lead marks a job they don''t lead';
+end $$;
+set request.jwt.claims = '{"sub":"e7d00000-0000-0000-0000-000000000003","email":"evcoord@example.com"}';
+do $$
+declare ok boolean := false;
+begin
+  begin
+    perform public.set_volunteer_status('e7d00000-0000-0000-0000-000000000aa2', 'waiting', 'here', current_setting('ev.a2at')::timestamptz);
+  exception when sqlstate 'P0001' then ok := sqlerrm = 'Vee Lead changed this a moment ago. The list now shows their change';
+  end;
+  assert ok, 'ev: Undo refused when someone else changed the mark since, naming them';
+end $$;
+
+-- Hosts and co-hosts still work, at any job and outside the window; the desk's check-in clears a no-show.
+set request.jwt.claims = '{"sub":"e7d00000-0000-0000-0000-000000000001","email":"evhost@example.com"}';
+do $$
+declare rec record;
+begin
+  assert public.set_volunteer_status('e7d00000-0000-0000-0000-000000000ad1', 'here', 'waiting', null) ->> 'status' = 'here',
+         'ev: a host marks after the window';
+  perform public.check_in_volunteer('e7d00000-0000-0000-0000-000000000aa2', true);
+  select * into rec from public.station_roster('e7d00000-0000-0000-0000-0000000000b1') where volunteer_name = 'Maya Chen';
+  assert rec.checked_in_at is not null and rec.no_show_at is null, 'ev: the desk''s check-in clears a no-show';
+  select * into rec from public.station_roster('e7d00000-0000-0000-0000-0000000000b1') where volunteer_name = 'Andre Walker';
+  assert rec.phone = '+15552010105', 'ev: a host still sees every shift''s numbers';
+  begin
+    update public.volunteer_assignments set checked_in_at = now() where id = 'e7d00000-0000-0000-0000-000000000aa4';
+    raise exception 'FAIL: a direct check-in update';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+set request.jwt.claims = '{"sub":"e7d00000-0000-0000-0000-000000000002","email":"evcohost@example.com"}';
+do $$ begin
+  assert public.set_volunteer_status('e7d00000-0000-0000-0000-000000000ab1', 'waiting', 'here',
+         (select status_changed_at from public.station_roster('e7d00000-0000-0000-0000-0000000000b2') limit 1)) ->> 'status' = 'waiting',
+         'ev: a co-host changes any volunteer at the event';
+end $$;
+
+-- The volunteer themself: no marking, and no no-show to read (EV21).
+set request.jwt.claims = '{"sub":"e7d00000-0000-0000-0000-000000000005","email":"evvol@example.com"}';
+do $$
+declare ok boolean := false;
+begin
+  begin
+    perform public.set_volunteer_status('e7d00000-0000-0000-0000-000000000aa1', 'here', 'waiting', null);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'ev: a volunteer can''t mark anyone';
+  assert (select count(*) from public.lead_job_status('e7d00000-0000-0000-0000-0000000000e1')) = 0, 'ev: a volunteer has no job status';
+  ok := false;
+  begin
+    perform no_show_at from public.volunteer_assignments where volunteer_id = 'e7d00000-0000-0000-0000-0000000007a1';
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'ev: a volunteer can''t read their own no-show';
+end $$;
+set role anon;
+set request.jwt.claims = '';
+do $$
+declare ok boolean := false;
+begin
+  begin
+    perform public.set_volunteer_status('e7d00000-0000-0000-0000-000000000aa1', 'here', 'waiting', null);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'ev: anon can''t mark anyone';
+  ok := false;
+  begin
+    perform public.lead_job_status('e7d00000-0000-0000-0000-0000000000e1');
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'ev: anon can''t read job status';
+end $$;
+reset role;
+delete from public.events where organization_id = 'e7d00000-0000-0000-0000-0000000000a1';
+delete from public.organization_members where organization_id = 'e7d00000-0000-0000-0000-0000000000a1';
+delete from public.organizations where id = 'e7d00000-0000-0000-0000-0000000000a1';
+delete from auth.users where id::text like 'e7d00000-0000-0000-0000-00000000000_';
 
 \echo 'All database security tests passed.'
