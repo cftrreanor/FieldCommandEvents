@@ -1,3 +1,4 @@
+(The screenshots themselves aren't kept in the project: review screenshots are git-ignored, owner 2026-12-12.)
 Built volunteer event-day page (issue 394), shot from the real components (VolunteerDay, JobBar, DayLoadFailed, loading.tsx) on a throwaway git-ignored route with the mock-ups' made-up data.
 Spring Carnival, Sat, Apr 24, 2027, America/Chicago (Hill Country Marching Classic for 20 and 26). 390 x 844, 820 x 1180, 1440 x 900, 2x, light and dark.
 Full-page shots unless the state is a drawer, menu, or scroll position (those are the screen at that moment, like the mock-ups).
