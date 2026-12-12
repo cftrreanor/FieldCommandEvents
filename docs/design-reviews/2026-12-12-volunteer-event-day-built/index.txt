@@ -158,7 +158,7 @@ Each line: built shot  ->  approved mock-up in docs/design-specs/2026-12-11-volu
 31-vol-didnt-save-1440-dark.png  ->  none at this size; compare 31-vol-didnt-save-390-dark.png
 31-vol-didnt-save-1440-light.png  ->  none at this size; compare 31-vol-didnt-save-390-light.png
 
-32-vol-menu-no-number: Contact for Jason Carter (no number on file, Email Jason), 8:40 PM
+32-vol-menu-no-number: Contact for Lily Tran (made up), under 18, with no adult phone or email: "No number or email on file" (B1), 8:40 PM. Round 3: Lily is added to Cleanup, so it reads 0 of 5 here
 32-vol-menu-no-number-390-dark.png  ->  32-vol-menu-no-number-390-dark.png
 32-vol-menu-no-number-390-light.png  ->  32-vol-menu-no-number-390-light.png
 32-vol-menu-no-number-820-dark.png  ->  none at this size; compare 32-vol-menu-no-number-390-dark.png
@@ -206,10 +206,18 @@ Each line: built shot  ->  approved mock-up in docs/design-specs/2026-12-11-volu
 37-vol-load-failed-1440-dark.png  ->  none at this size; compare 37-vol-load-failed-390-dark.png
 37-vol-load-failed-1440-light.png  ->  none at this size; compare 37-vol-load-failed-390-light.png
 
-38-vol-someone-changed: NEW, no mock-up: Mark as here on Sam Ortiz refused because someone else (Angela Brooks, made up) marked him here a moment ago; after the refresh he is under Here, with "Not marked as here. Angela Brooks changed it a moment ago" on his row
+38-vol-someone-changed: NEW, no mock-up: Mark as here on Sam Ortiz when someone else (Angela Brooks, made up) had already marked him here: a calm line, "Angela Brooks marked Sam as here a moment ago", no Undo (B2)
 38-vol-someone-changed-390-dark.png  ->  none (new state; no approved mock-up)
 38-vol-someone-changed-390-light.png  ->  none (new state; no approved mock-up)
 38-vol-someone-changed-820-dark.png  ->  none (new state; no approved mock-up)
 38-vol-someone-changed-820-light.png  ->  none (new state; no approved mock-up)
 38-vol-someone-changed-1440-dark.png  ->  none (new state; no approved mock-up)
 38-vol-someone-changed-1440-light.png  ->  none (new state; no approved mock-up)
+
+38b-vol-real-conflict: NEW, no mock-up: a real conflict. Angela Brooks marked Sam a no-show; then Mark as here on Sam is refused: he is under No-show with "Not marked as here. Angela Brooks changed it a moment ago" on his row
+38b-vol-real-conflict-390-dark.png  ->  none (new state; no approved mock-up)
+38b-vol-real-conflict-390-light.png  ->  none (new state; no approved mock-up)
+38b-vol-real-conflict-820-dark.png  ->  none (new state; no approved mock-up)
+38b-vol-real-conflict-820-light.png  ->  none (new state; no approved mock-up)
+38b-vol-real-conflict-1440-dark.png  ->  none (new state; no approved mock-up)
+38b-vol-real-conflict-1440-light.png  ->  none (new state; no approved mock-up)
