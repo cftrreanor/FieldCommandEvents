@@ -83,3 +83,7 @@ Phone 390 in light and dark, desktop 1440, with made-up data: about 10 jobs on t
 - Who can check people in (owner confirmed on the canvas): the Account Host, hosts, co-hosts, and Volunteer Leads
   keep checking in any volunteer at the event (`check_in_volunteer` uses `can_manage_volunteers`). EV1 adds
   Coordinators, limited to the jobs they lead. The security tests cover both.
+- Leads only one job (owner on the canvas): no switches at all. This applies when the person isn't an organizer
+  (`canManage`) and leads exactly one station. For a band contest's Parking it's one page: "Needs you" (late bands
+  and volunteers not here), then Bands, then Volunteers on this shift (screens 43–44). The page loads the bands and
+  the `station_roster` together; there's no new data rule.
