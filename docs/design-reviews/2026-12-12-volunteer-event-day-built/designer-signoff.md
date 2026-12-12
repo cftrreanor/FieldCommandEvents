@@ -92,3 +92,56 @@ not the full set.
 
 Still needs a real phone (as the builder noted): the drawer's swipe and back button, the bar over the home
 indicator, Call and Text, offline on a real network, and bright sun.
+
+## Round 2 (2026-12-12, after EV29–EV35)
+
+Re-checked: 02, 14, 20, 26, 33, 34, 35, and 38 at all six sizes, and 01 at 390 dark and 820 light. Each one was put
+next to its mock-up and its round 1 shot, with a pixel comparison as before. Targets now: EV33 keeps D3, D6, and D7 as
+built; EV35 removes the Undo countdown, so mock-up 02's "· 9s" and bar are no longer the target; EV30 moves D1 and D2
+to issue 476; EV31 accepts no skeleton bottom bar while loading.
+
+| Shot | Result | Notes |
+|------|--------|-------|
+| 01, 390 dark | Pass | N1 fixed: the picked tab is light brand blue; matches the mock-up pixel for pixel |
+| 01, 820 light | Pass | N2 fixed: no blank space under the page; matches the mock-up pixel for pixel |
+| 02 | Pass | "↶ Undo" with no seconds and no bar at every size (EV35); the row and counts as approved |
+| 14 | Pass | "Event day" and a back-link line (D8); no skeleton bottom bar, accepted (EV31) |
+| 20 | Pass | N3 fixed: Bands / Volunteers sits inside the Parking panel at 820 and 1440. The old 32 px switch and the missing "1 band late" are issue 476 (EV30), not this build |
+| 26 | Pass | Same as 20 for the Parking tab's band count (EV30); the rest matches |
+| 33 | Pass | D4 fixed: the No-show name is muted in light mode; matches the mock-up pixel for pixel at 390 and 820 |
+| 34 | Pass | Phone matches pixel for pixel; the wide one-row menu sits inside Sam's row |
+| 35 | Pass | Drawer and wide menu as approved |
+| 38 | Pass | "Not marked as here. Angela Brooks changed it a moment ago", two lines at 390, and it stays on Sam's row after the refresh moves him under Here. It sits in the same style as 31 |
+
+The round 2 checks the builder added (N4) pass: AA contrast on 4,248 pieces of text and brand voice, on all 50 shots.
+The only targets under 44 px are the old switch on 20 (issue 476).
+
+### The builder's two questions
+
+- **(a) The page opens when phone numbers do, and the before-window line shows the date, or the date and time.** The
+  rule is right: one moment for "the day has started", which matches EV29. One wording change, because "event day"
+  plus the day before reads as a contradiction ("unlock on event day (Fri, Apr 23 at 10:00 PM)"), and "unlock" is
+  system talk. Use:
+  - opening at midnight: **"Phone numbers show from Sat, Apr 24."**
+  - opening earlier: **"Phone numbers show from Fri, Apr 23 at 10:00 PM."**
+
+  The line is on the before-event page (12), which the panel hasn't reviewed in this round, so the owner should see it
+  there.
+- **(b) "Not undone. Angela Brooks changed it a moment ago".** Accept. It follows the same "what didn't happen, then
+  who" pattern as the other refusals ("Not marked as here", "Not changed"), fits two lines, and the refreshed row shows
+  what's true now.
+
+### New in round 2
+
+- **N5 (severity 2). In 38, the red line sits under a ✓.** Sam is now under Here with a ✓ because Angela marked him
+  here, but the line beneath says "⚠ Not marked as here". Both are true, but at a glance it reads as "he isn't here".
+  When the other person's change is the same as what was tapped, say that instead, in the plain status style (no
+  warning icon, not red):
+  - **"Angela Brooks marked Sam as here a moment ago"**
+  - **"Angela Brooks marked Sam as a no-show a moment ago"**
+
+  Keep the red "Not marked as here. Angela Brooks changed it a moment ago" for when their change is different from
+  the tap. This is a small fix in the build; it goes to the owner only if the row can't tell which case it is.
+
+**Sign-off:** the volunteer screens match the approved design, with the decisions above. Fix N5 before the panel's
+look, or log it as a known item if the owner prefers. Nothing else blocks.
