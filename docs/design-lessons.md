@@ -4,7 +4,8 @@ What the design review panel keeps finding, written as rules so we stop getting 
 same thing twice. Each lesson came from at least two reviews (listed under "Seen in").
 
 **How this file is used** (see `.claude/skills/design-review/SKILL.md`):
-- **Before** mocking up or building anything people see: read it.
+- **Quick fixes:** use only the quick-fix checklist just below.
+- **Before** mocking up or building anything else people see: read it.
 - **Before** every panel or light check: go through the self-check at the end, and fix what fails.
 - **After** every review: a finding seen for the second time becomes a lesson here. A lesson that
   gets dinged again gets a sharper rule, or an automatic check.
@@ -12,6 +13,22 @@ same thing twice. Each lesson came from at least two reviews (listed under "Seen
   before they look.
 
 Lessons marked **Checked automatically** fail `npm run lint` (scripts/design-lint.mjs).
+
+## Quick-fix checklist
+
+For a quick fix (design-review skill, "Keep small things small"), this list is all you need. Check
+the changed screen once at phone and once at desktop, in light, plus one dark shot. Read the full
+lessons below only for mock-ups and built-page checks.
+
+- [ ] **L5** Words match what the rest of the app calls the same thing; brand voice followed
+- [ ] **L8** Nothing on screen promises what the code doesn't do
+- [ ] **L6** Dark mode still readable; greyed-out still looks greyed out
+- [ ] **L12** 44 px targets, nothing scrolls sideways on a phone
+- [ ] **L13** Still one filled button; anything destructive is apart and confirmed
+- [ ] **L14** No emoji
+- [ ] **L15** Looks like its sibling pages
+- [ ] **L49** Any email the fix touches is on the admin emails list
+- [ ] `npm run lint` passes (includes the automatic checks)
 
 ---
 

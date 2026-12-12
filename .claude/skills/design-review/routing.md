@@ -21,7 +21,7 @@ the owner for dropping from that kind of check.
 
 | Change | Size | Reviewers |
 |---|---|---|
-| **Quick fix:** wording changes, moving one element, or a fix the owner already decided | Quick fix | No panel; Claude's own screenshot check |
+| **Quick fix:** wording changes, moving one element, a bug people can see on one page, a small visual fix (color, spacing, icon), or a fix the owner already decided | Quick fix | No panel; Claude's own screenshot check against the quick-fix checklist |
 | Kickoff of a brand-new feature | Full panel | All seven roles + consultant |
 | Mock-ups of a new feature, new page, new flow, or a new event type | Mock-up panel | UX + UI + Content + Engineer + consultant |
 | Built pages that match the approved mock-ups | Built-page check | Engineer + consultant |
@@ -29,7 +29,7 @@ the owner for dropping from that kind of check.
 | Reordering steps, changing what a page leads with, or adding or removing a step | Mock-up panel | UX + UI + Content + Engineer + consultant |
 | **Wording only,** new or not yet decided: in-app labels, buttons, help text, errors, or empty states | Light check | Content Manager |
 | **Wording that customers see first:** website, emails, sign-up pages, or pricing and plan names | Light check | Content Manager + Marketing Manager |
-| **Visual only:** color, spacing, icons, badges, or dark mode | Light check | UI Designer |
+| **Visual only,** across several pages: color, spacing, icons, badges, or dark mode | Light check | UI Designer |
 | A layout change with the same steps | Light check | UX Designer + UI Designer |
 | Adding one field or setting | Light check | UX Designer + Content Manager + Software Engineer + Product Owner |
 | Anything touching children's details, phone numbers, or who can see what | Add to any size | Software Engineer, always |

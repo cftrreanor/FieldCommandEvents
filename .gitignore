@@ -44,3 +44,9 @@ next-env.d.ts
 # supabase local
 supabase/.branches
 supabase/.temp
+
+# design review screenshots: working files, never committed (owner, 2026-12-12)
+/docs/design-reviews/**/*.png
+/docs/design-reviews/**/*.jpg
+/docs/design-reviews/**/*.jpeg
+/docs/design-reviews/**/*.webp

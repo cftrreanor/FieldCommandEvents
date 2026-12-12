@@ -29,13 +29,31 @@ which phase the work is in whenever you report on it, and don't start the next p
    - The owner merges on GitHub, and Vercel puts it live.
    - Update `docs/PROJECT-CONTEXT.md` in the same pull request.
 
-Every design goes through this panel twice:
-1. **Mock-ups, before building.** Problems are cheap to fix here.
-2. **Screenshots of the built pages, before the PR goes out.** This catches drift from the
-   mock-ups.
+**New features, new flows, and new pages** go through review twice: mock-ups before building, and
+screenshots of the built pages before the PR goes out. **Everything else is reviewed once or not at
+all** (see "Keep small things small" below and `routing.md`).
 
-A finding rated **3 or 4 ("blocks people")** stops the build or the PR until the owner decides
-what to do about it. The owner decided this and will revisit how it's going.
+A finding rated **Now** (or Harm 3) stops the build or the PR until the owner decides what to do
+about it. Nothing else stops the work.
+
+## Keep small things small (owner, 2026-12-12)
+
+From Nov 20 to Dec 11, 185 of 295 commits were reviews, checks, decisions, screenshots, or lessons,
+and the quick-fix size was never used. Small fixes were taking hours. So:
+
+1. **Start from the smallest size.** Pick the smallest row in `routing.md` that fits, and say which
+   in one line. Move up only when a rule in "Moving up" says so, never "to be safe".
+2. **A quick fix takes minutes, not rounds.** No mock-ups, no panel, no decision log, no lessons
+   update. Make the change, run the code checks, look at one phone and one desktop screenshot
+   against the quick-fix checklist at the top of `docs/design-lessons.md`, and say in the PR that
+   it was a quick fix.
+3. **One follow-up check per phase, at most.** After the owner's decisions and the fixes, run one
+   light check on what changed. If it finds something rated Now, bring it to the owner; don't
+   start another round on your own. Anything else from a follow-up goes into the issue batch.
+4. **The owner decides only what blocks the scope.** In-scope Now findings come to the owner one by
+   one. Next and Later findings, and anything out of scope, go into GitHub issues in one batch at
+   the end, with no decision log entry.
+5. **Screenshots aren't committed.** See step 2.
 
 Reference files in this folder:
 - `people.md`: the six people every design is checked against.
@@ -97,8 +115,8 @@ before starting, for example: "Light check: wording only. Content Manager + Mark
   Product Manager, Product Owner, and Marketing Manager otherwise join only for website pages and
   pricing (owner, 2026-12-06: `docs/design-decisions/2026-12-06-panel-size.md`).
 - After every check, add a row to `docs/design-reviews/reviewer-tally.md` (see `routing.md`).
-- If you aren't sure, go one size up, unless the change fits a one-line scope that touches one page; then pick the
-  smaller size (Scope first, rule 4).
+- If you aren't sure, pick the smaller size. The "Moving up" rules catch anything that turns out
+  bigger.
 - A light check moves up to a mock-up panel if any reviewer rates a finding 3 or higher, or if the
   change turns out to touch more than one page's flow.
 
@@ -119,7 +137,10 @@ Reviewers see the work, not our reasons for it.
   plus **tablet (820 px, portrait iPad)** for new screens and whenever the layout changes at that
   width. Front desks and teachers often use tablets, and tablet is where layouts most often break.
 - **Built pages:** take screenshots of every screen at each width above, in **light and dark**. Use the scratchpad mock server or demo data, never real people's data. Save
-  them in `docs/design-reviews/YYYY-MM-DD-<slug>/`.
+  them in `docs/design-reviews/YYYY-MM-DD-<slug>/`, which git ignores: screenshots are working
+  files for the reviewers and are **not committed** (the folder grew to 659 MB and slowed every
+  session). The owner sees the built pages on the Vercel preview link. The PR lists which screens
+  and widths were checked.
 - **The brief:** what it's for and who uses it, in two or three plain sentences: the job, not the
   design choices. If the PM and PO brief exists (step 0 of a full panel), use that.
 
@@ -205,21 +226,23 @@ For a full panel, publish the report as a shareable page as well, and give the o
 
 ## 6. The owner decides
 
-Every finding rated 2 or higher gets one of these decisions from the owner:
+Every in-scope finding rated **Now** (or Harm 3) gets one of these decisions from the owner. Next
+and Later findings go into GitHub issues in one batch (Scope first, rule 3), without a decision each:
 - **Take the advice:** do the suggested fix.
 - **Fix it differently:** the owner and Claude work out another fix, and the log notes what it is.
 - **Keep as is:** with a written reason.
 
-Add a decision log entry in `docs/design-decisions/` (see its README). Findings rated 3 or 4
-can't be built or shipped until they have a decision. Don't make these decisions for the owner.
+Add a decision log entry in `docs/design-decisions/` (see its README). Now findings can't be
+built or shipped until they have a decision. Don't make these decisions for the owner.
 
-After fixes, run a **light check** on just the changed parts, using the roles that raised the
-findings. The owner may skip it (as on 2026-12-08, BC6): then the automatic checks, security tests included, must pass
+After fixes, run **one light check** on just the changed parts, using the roles that raised the
+findings. That's the last round for this phase (Keep small things small, rule 3). The owner may skip it (as on 2026-12-08, BC6): then the automatic checks, security tests included, must pass
 before the owner sees screenshots.
 
 ## 7. Update the lessons
 
-After the owner decides, open `docs/design-lessons.md`:
+Skip this step for quick fixes and light checks that found nothing rated Now. Otherwise, after the
+owner decides, open `docs/design-lessons.md`:
 - A finding that matches a lesson: add this review to its "Seen in". If the lesson was already
   there and still got dinged, sharpen its rule, or add an automatic check to
   `scripts/design-lint.mjs` when a computer can catch it.
