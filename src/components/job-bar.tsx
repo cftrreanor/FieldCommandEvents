@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type MouseEvent } from "react";
 import { SetupDrawer } from "@/components/setup-drawer";
 import { Icon } from "@/components/event-day-nav";
 import { moreNote, notHereIn } from "@/lib/volunteer-day";
@@ -18,6 +19,27 @@ const Status = ({ t, className = "" }: { t: { note: string; needs: boolean }; cl
 
 /** The job list in the shared drawer: every job with its status, "✓ Showing" on the one on screen. */
 function JobList({ jobs, current, onPick }: { jobs: JobTab[]; current: string; onPick: () => void }) {
+  const router = useRouter();
+  // M7: closing the drawer takes its Back entry off the history (history.back()), which used to land after the
+  // tap's navigation and undo it, so the old job came back. Close first, wait for that step back, then go: the new
+  // job shows, and Back returns to the page before.
+  const pick = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    const go = () => router.push(href, { scroll: false });
+    const drawerEntry = Boolean((history.state as { setupDrawer?: string } | null)?.setupDrawer);
+    onPick();
+    if (!drawerEntry) return go();
+    let done = false;
+    const once = () => {
+      if (done) return;
+      done = true;
+      window.removeEventListener("popstate", once);
+      go();
+    };
+    window.addEventListener("popstate", once);
+    setTimeout(once, 400);
+  };
   return (
     <ul className="-mx-1 divide-y divide-border">
       {jobs.map((t) => {
@@ -27,7 +49,7 @@ function JobList({ jobs, current, onPick }: { jobs: JobTab[]; current: string; o
             <Link
               href={t.href}
               scroll={false}
-              onClick={onPick}
+              onClick={(e) => pick(e, t.href)}
               aria-current={here ? "page" : undefined}
               className={`flex min-h-14 items-center justify-between gap-3 rounded-md px-3 py-2 text-foreground no-underline ${here ? "bg-brand-soft dark:bg-[#1b3a57]" : "hover:bg-background"}`}
             >

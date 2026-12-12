@@ -7,7 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import type { DayStatus } from "@/lib/volunteer-day";
 
 export type StatusResult =
-  | { ok: true; status: DayStatus; at: string | null }
+  /** `by`: it was already so, and someone else made that change (B2): their name. */
+  | { ok: true; status: DayStatus; at: string | null; by?: string }
   /** `changed`: someone else changed it since the page showed it (the message names them). */
   | { ok: false; error: string; changed?: boolean; gone?: boolean; changedBy?: string };
 
@@ -44,7 +45,7 @@ export async function setVolunteerStatus(
     const changedBy = changed ? (/^(.+?) changed this a moment ago/.exec(error.message)?.[1] ?? "Someone else") : undefined;
     return { ok: false, error: changed || gone || error.code === "P0001" ? error.message : friendlyDbError(error), changed, gone, changedBy };
   }
-  revalidatePath(`/dashboard/events/${eventId}/contest-day`);
-  const r = (data ?? {}) as { status?: DayStatus; at?: string | null };
-  return { ok: true, status: r.status ?? to, at: r.at ?? null };
+  // No page re-render on a good tap (M3): the page already shows it, and the next background refresh brings the rest.
+  const r = (data ?? {}) as { status?: DayStatus; at?: string | null; mine?: boolean; by?: string };
+  return { ok: true, status: r.status ?? to, at: r.at ?? null, by: r.mine === false ? (r.by ?? "Someone else") : undefined };
 }

@@ -12832,6 +12832,10 @@ drop function if exists public.volunteer_part_signups(uuid, text);
 -- (And the phone window redefines station_roster again: a Coordinator's numbers from the start of the day, EV29.)
 \ir ../migrations/20270305000000_volunteer_phone_window.sql
 \ir ../migrations/20270305000000_volunteer_phone_window.sql
+-- (And the built-check fixes redefine station_roster and set_volunteer_status again: numbers shift by shift, an
+-- under-18's email, already-so by whom. Run twice.)
+\ir ../migrations/20270306000000_volunteer_day_check_fixes.sql
+\ir ../migrations/20270306000000_volunteer_day_check_fixes.sql
 do $$
 declare sm jsonb := (select summary from public.event_copies where event_id = current_setting('dup.cp')::uuid);
 begin
@@ -19434,10 +19438,14 @@ begin
   assert rec.phone is null and rec.email is null and rec.contact_locked, 'ev: an ended shift has no number for a Coordinator';
   select * into rec from public.station_roster('e7d00000-0000-0000-0000-0000000000b5');
   assert rec.phone is null and rec.contact_locked, 'ev: no numbers after the window';
-  -- EV29: e4 is today on the calendar, its first shift 5 hours off: numbers show (from the start of the day), though
-  -- marking there is still refused (the event-day window, above).
+  -- EV29, shift by shift (M1): e4's shift is 5 hours off. Its numbers show from the start of its own day, so now if
+  -- it starts today (event time zone), not yet if that's after midnight. Marking there is still refused (above).
   select * into rec from public.station_roster('e7d00000-0000-0000-0000-0000000000b6');
-  assert rec.phone = '+15552010110' and not rec.contact_locked, 'ev: numbers from the start of the event''s calendar day (EV29)';
+  if (now() at time zone 'America/Chicago')::date = ((now() + interval '5 hours') at time zone 'America/Chicago')::date then
+    assert rec.phone = '+15552010110' and not rec.contact_locked, 'ev: numbers from the start of the shift''s day (EV29, M1)';
+  else
+    assert rec.phone is null and rec.contact_locked, 'ev: a shift tomorrow: not yet (M1)';
+  end if;
   select * into rec from public.station_roster('e7d00000-0000-0000-0000-0000000000b8');
   assert rec.phone = '+15552010111', 'ev: numbers at 12:20 AM during a shift past midnight';
 
@@ -19579,6 +19587,120 @@ begin
   assert has_function_privilege('authenticated', 'public.event_phone_window(uuid)', 'execute'), 'ev29: the page reads the phone window';
 end $$;
 
+
+-- =============================================================================
+-- Built-page check fixes (EV36, 20270306000000_volunteer_day_check_fixes.sql): numbers shift by shift (M1), an
+-- under-18's email only an adult's (B1), and already-so by whom (B2).
+-- =============================================================================
+reset role;
+-- M1, by the clock: each shift opens from the start of its own day (or 3 hours before it, if earlier).
+do $$
+declare tz text := 'America/Chicago';
+begin
+  -- A Fri-Sat event: on Friday at noon, Saturday's 9 AM shift is hidden; it opens at midnight.
+  assert not public.shift_phones_open('2027-04-24 09:00 America/Chicago', '2027-04-24 12:00 America/Chicago', tz, '2027-04-23 12:00 America/Chicago'),
+         'm1: Friday at noon, Saturday''s numbers are hidden';
+  assert public.shift_phones_open('2027-04-23 13:00 America/Chicago', '2027-04-23 17:00 America/Chicago', tz, '2027-04-23 12:00 America/Chicago'),
+         'm1: Friday at noon, Friday''s numbers show';
+  assert public.shift_phones_open('2027-04-24 09:00 America/Chicago', '2027-04-24 12:00 America/Chicago', tz, '2027-04-24 00:00 America/Chicago'),
+         'm1: Saturday''s open at the start of Saturday';
+  -- A 1 AM shift: from 10 PM the night before.
+  assert public.shift_phones_open('2027-04-24 01:00 America/Chicago', '2027-04-24 04:00 America/Chicago', tz, '2027-04-23 22:00 America/Chicago'),
+         'm1: a 1 AM shift, from 10 PM the night before';
+  assert not public.shift_phones_open('2027-04-24 01:00 America/Chicago', '2027-04-24 04:00 America/Chicago', tz, '2027-04-23 21:59 America/Chicago'),
+         'm1: a 1 AM shift, not at 9:59 PM';
+  -- Until 2 hours after it ends.
+  assert public.shift_phones_open('2027-04-24 09:00 America/Chicago', '2027-04-24 12:00 America/Chicago', tz, '2027-04-24 13:59 America/Chicago'),
+         'm1: open until 2 hours after the shift';
+  assert not public.shift_phones_open('2027-04-24 09:00 America/Chicago', '2027-04-24 12:00 America/Chicago', tz, '2027-04-24 14:00 America/Chicago'),
+         'm1: closed 2 hours after the shift';
+  -- A setup shift a week early opens only its own day: on that day, Saturday's numbers are still hidden.
+  assert public.shift_phones_open('2027-04-17 10:00 America/Chicago', '2027-04-17 12:00 America/Chicago', tz, '2027-04-17 08:00 America/Chicago'),
+         'm1: the setup shift''s own day';
+  assert not public.shift_phones_open('2027-04-24 18:00 America/Chicago', '2027-04-24 21:00 America/Chicago', tz, '2027-04-17 11:00 America/Chicago'),
+         'm1: during setup a week early, the event day''s numbers stay hidden';
+  assert not has_function_privilege('anon', 'public.shift_phones_open(timestamptz, timestamptz, text, timestamptz)', 'execute'), 'm1: anon can''t call it';
+end $$;
+
+set session_replication_role = replica;
+-- M1 live: a Parking shift tomorrow at noon on Cody's job.
+insert into public.shifts (id, station_id, event_id, title, starts_at, ends_at, max_capacity) values
+  ('e7d00000-0000-0000-0000-0000000005c9', 'e7d00000-0000-0000-0000-0000000000b1', 'e7d00000-0000-0000-0000-0000000000e1', 'Tomorrow',
+   (((now() at time zone 'America/Chicago')::date + 1)::timestamp + time '12:00') at time zone 'America/Chicago',
+   (((now() at time zone 'America/Chicago')::date + 1)::timestamp + time '15:00') at time zone 'America/Chicago', 4);
+-- B1: under-18s on the Ticket booth: one with only their own email, one signed up by a parent, one whose emails go to
+-- a guardian's address. B2: three more on Cody's Parking shift on now.
+insert into public.volunteers (id, event_id, full_name, email, phone, minor, contact_id, contact_email) values
+  ('e7d00000-0000-0000-0000-0000000007f1', 'e7d00000-0000-0000-0000-0000000000e1', 'Ana Reyes', 'ana.reyes@example.com', '+15552010121', false, null, null),
+  ('e7d00000-0000-0000-0000-0000000007f2', 'e7d00000-0000-0000-0000-0000000000e1', 'Teo O.', 'teo.own@example.com', null, true, null, null),
+  ('e7d00000-0000-0000-0000-0000000007f3', 'e7d00000-0000-0000-0000-0000000000e1', 'Lucas R.', 'lucas.teen@example.com', null, true, 'e7d00000-0000-0000-0000-0000000007f1', null),
+  ('e7d00000-0000-0000-0000-0000000007f4', 'e7d00000-0000-0000-0000-0000000000e1', 'Eli B.', 'eli.teen@example.com', null, true, null, 'joanna.brandt@example.com'),
+  ('e7d00000-0000-0000-0000-0000000007f5', 'e7d00000-0000-0000-0000-0000000000e1', 'Ryan Ramirez', 'ryan@example.com', '+15552010125', false, null, null),
+  ('e7d00000-0000-0000-0000-0000000007f6', 'e7d00000-0000-0000-0000-0000000000e1', 'Mei Dubois', 'mei.d@example.com', '+15552010126', false, null, null),
+  ('e7d00000-0000-0000-0000-0000000007f7', 'e7d00000-0000-0000-0000-0000000000e1', 'Jason Carter', 'jason@example.com', '+15552010127', false, null, null),
+  ('e7d00000-0000-0000-0000-0000000007f8', 'e7d00000-0000-0000-0000-0000000000e1', 'Nicole Lopez', 'nicole.l@example.com', '+15552010128', false, null, null);
+insert into public.volunteer_assignments (id, shift_id, volunteer_id) values
+  ('e7d00000-0000-0000-0000-000000000af2', 'e7d00000-0000-0000-0000-0000000005b1', 'e7d00000-0000-0000-0000-0000000007f2'),
+  ('e7d00000-0000-0000-0000-000000000af3', 'e7d00000-0000-0000-0000-0000000005b1', 'e7d00000-0000-0000-0000-0000000007f3'),
+  ('e7d00000-0000-0000-0000-000000000af4', 'e7d00000-0000-0000-0000-0000000005b1', 'e7d00000-0000-0000-0000-0000000007f4'),
+  ('e7d00000-0000-0000-0000-000000000af5', 'e7d00000-0000-0000-0000-0000000005a1', 'e7d00000-0000-0000-0000-0000000007f5'),
+  ('e7d00000-0000-0000-0000-000000000af6', 'e7d00000-0000-0000-0000-0000000005a1', 'e7d00000-0000-0000-0000-0000000007f6'),
+  ('e7d00000-0000-0000-0000-000000000af7', 'e7d00000-0000-0000-0000-0000000005a1', 'e7d00000-0000-0000-0000-0000000007f7'),
+  ('e7d00000-0000-0000-0000-000000000af8', 'e7d00000-0000-0000-0000-0000000005c9', 'e7d00000-0000-0000-0000-0000000007f8');
+set session_replication_role = origin;
+
+-- B1, as the Host (who sees every address): an under-18's own email never shows.
+set role authenticated;
+set request.jwt.claims = '{"sub":"e7d00000-0000-0000-0000-000000000001","email":"evhost@example.com"}';
+do $$
+declare rec record;
+begin
+  select * into rec from public.station_roster('e7d00000-0000-0000-0000-0000000000b2') where volunteer_name = 'Teo O.';
+  assert rec.email is null, 'b1: an under-18 with only their own email: no email (' || coalesce(rec.email, 'null') || ')';
+  select * into rec from public.station_roster('e7d00000-0000-0000-0000-0000000000b2') where volunteer_name = 'Lucas R.';
+  assert rec.email = 'ana.reyes@example.com', 'b1: an under-18 signed up by a parent: the parent''s email (' || coalesce(rec.email, 'null') || ')';
+  select * into rec from public.station_roster('e7d00000-0000-0000-0000-0000000000b2') where volunteer_name = 'Eli B.';
+  assert rec.email = 'joanna.brandt@example.com', 'b1: an under-18 whose emails go to a guardian: that address';
+  select * into rec from public.station_roster('e7d00000-0000-0000-0000-0000000000b2') where volunteer_name = 'Grace Patel';
+  assert rec.email = 'grace@example.com', 'b1: an adult keeps their own email';
+end $$;
+
+-- M1 live, as Cody: today's shift on now has numbers; tomorrow's doesn't yet.
+set request.jwt.claims = '{"sub":"e7d00000-0000-0000-0000-000000000003","email":"evcoord@example.com"}';
+do $$
+declare rec record;
+begin
+  select * into rec from public.station_roster('e7d00000-0000-0000-0000-0000000000b1') where volunteer_name = 'Ryan Ramirez';
+  assert rec.phone = '+15552010125' and not rec.contact_locked, 'm1: the shift on now has its numbers';
+  select * into rec from public.station_roster('e7d00000-0000-0000-0000-0000000000b1') where volunteer_name = 'Nicole Lopez';
+  assert rec.phone is null and rec.email is null and rec.contact_locked, 'm1: tomorrow''s shift: no numbers yet';
+end $$;
+
+-- B2: Vee (a Volunteer Lead) marks Ryan here and Mei a no-show; Cody marks Jason here.
+set request.jwt.claims = '{"sub":"e7d00000-0000-0000-0000-000000000004","email":"evlead@example.com"}';
+select public.set_volunteer_status('e7d00000-0000-0000-0000-000000000af5', 'here', 'waiting', null);
+select public.set_volunteer_status('e7d00000-0000-0000-0000-000000000af6', 'no_show', 'waiting', null);
+set request.jwt.claims = '{"sub":"e7d00000-0000-0000-0000-000000000003","email":"evcoord@example.com"}';
+do $$
+declare r jsonb; r2 jsonb; ok boolean := false;
+begin
+  -- Cody taps Mark as here on Ryan from a page that still showed him not here: already so, by Vee. No change.
+  r := public.set_volunteer_status('e7d00000-0000-0000-0000-000000000af5', 'here', 'waiting', null);
+  assert r ->> 'status' = 'here' and (r ->> 'mine')::boolean = false and r ->> 'by' = 'Vee Lead',
+         'b2: the same change by someone else says who, and isn''t the caller''s: ' || r::text;
+  -- A true retry: Cody marks Jason here, then the same tap arrives again. It's Cody's, with the same time.
+  r := public.set_volunteer_status('e7d00000-0000-0000-0000-000000000af7', 'here', 'waiting', null);
+  r2 := public.set_volunteer_status('e7d00000-0000-0000-0000-000000000af7', 'here', 'waiting', null);
+  assert (r2 ->> 'mine')::boolean and r2 ->> 'by' is null and r2 ->> 'at' = r ->> 'at', 'b2: a retry is the caller''s own: ' || r2::text;
+  -- A real conflict: Mei is a no-show (Vee); Cody's Mark as here is refused, naming Vee.
+  begin
+    perform public.set_volunteer_status('e7d00000-0000-0000-0000-000000000af6', 'here', 'waiting', null);
+  exception when others then
+    ok := sqlerrm like 'Vee Lead changed this a moment ago%';
+  end;
+  assert ok, 'b2: a different change by someone else is refused and named';
+end $$;
+reset role;
 
 reset role;
 delete from public.events where organization_id = 'e7d00000-0000-0000-0000-0000000000a1';

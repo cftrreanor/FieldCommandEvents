@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { refreshEnded, refreshStarted } from "@/lib/refresh-gate";
 
 /** Don't refresh again on wake or focus if the page was just refreshed. */
 const MIN_GAP_MS = 5000;
@@ -60,6 +61,18 @@ export function AutoRefresh({
     if (!adaptive || pending || lastRefresh.current === 0) return;
     slow.current = Date.now() - lastRefresh.current > SLOW_MS ? slow.current + 1 : 0;
   }, [adaptive, pending]);
+  // With `adaptive`, a tap waits for a refresh that's loading before its 8 seconds start (src/lib/refresh-gate.ts, M3).
+  const opened = useRef(0);
+  useEffect(() => {
+    if (pending) return;
+    for (; opened.current > 0; opened.current -= 1) refreshEnded();
+  }, [pending]);
+  useEffect(
+    () => () => {
+      for (; opened.current > 0; opened.current -= 1) refreshEnded();
+    },
+    [],
+  );
 
   useEffect(() => {
     const refresh = (force: boolean) => {
@@ -68,6 +81,10 @@ export function AutoRefresh({
       if (!force && Date.now() - lastRefresh.current < MIN_GAP_MS) return;
       if (adaptive && slow.current >= 2 && Date.now() - lastRefresh.current < Math.max(seconds, SLOW_SECONDS) * 1000 - 500) return;
       lastRefresh.current = Date.now();
+      if (adaptive) {
+        opened.current += 1;
+        refreshStarted();
+      }
       startTransition(() => router.refresh());
     };
     const id = setInterval(() => refresh(true), seconds * 1000);

@@ -153,6 +153,8 @@ export async function loadVolunteerDay(
           email: v.email ?? null,
           status,
           statusAt: v.status_changed_at ?? null,
+          // A Coordinator before this shift's numbers open (M1): the page says when they will.
+          locked: Boolean(v.contact_locked) && Date.parse(sh.ends_at) > now,
         };
       }),
   }));

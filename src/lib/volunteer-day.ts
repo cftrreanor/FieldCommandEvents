@@ -4,7 +4,7 @@
 // in supabase/migrations/20270304000000_volunteer_event_day.sql (event_day_window, set_volunteer_status,
 // lead_job_status).
 
-import { utcToZonedDate } from "./time.ts";
+import { formatDate, utcToZonedDate, utcToZonedTime, zonedToUtc } from "./time.ts";
 
 /** A volunteer's status on one shift: here, no-show, or not here yet. */
 export type DayStatus = "here" | "no_show" | "waiting";
@@ -161,12 +161,26 @@ export function moreNote(hidden: { label: string; needs: boolean }[]): { note: s
 }
 
 /**
+ * The event day a shift shows under (M5): the day it starts, in the event's time zone; a shift dated outside the
+ * event's days (12:30 AM after the last day, the evening before the first) goes under the nearest one, so it's
+ * always reachable from the day picker.
+ */
+export function shiftDay(startsAt: string, days: string[], tz: string): string {
+  const d = utcToZonedDate(startsAt, tz);
+  if (days.length === 0 || days.includes(d)) return d;
+  if (d < days[0]) return days[0];
+  if (d > days[days.length - 1]) return days[days.length - 1];
+  // Between two event days (a gap in a multi-day event): the day before.
+  return days.filter((x) => x < d).pop() ?? days[0];
+}
+
+/**
  * The day a multi-day event's page opens on (EV25, item 10): the day the shift on now started (so a shift past
  * midnight stays under its own day), else today, else the nearest event day.
  */
 export function openingDay(days: string[], shifts: PlanShift[], now: number, tz: string): string {
   const on = shifts.find((s) => Date.parse(s.startsAt) <= now && now < Date.parse(s.endsAt));
-  if (on) return utcToZonedDate(on.startsAt, tz);
+  if (on) return shiftDay(on.startsAt, days, tz);
   const today = utcToZonedDate(new Date(now).toISOString(), tz);
   if (days.includes(today)) return today;
   return today < days[0] ? days[0] : days[days.length - 1];
@@ -175,3 +189,28 @@ export function openingDay(days: string[], shifts: PlanShift[], now: number, tz:
 /** The section name for a day's ended shifts: "Earlier today", or after midnight "Earlier". */
 export const earlierHeading = (day: string, now: number, tz: string) =>
   utcToZonedDate(new Date(now).toISOString(), tz) > day ? "Earlier" : "Earlier today";
+
+/**
+ * When someone else had already made the same change (B2): "Angela Brooks marked Sam as here a moment ago", "… marked
+ * Sam as a no-show …", "… changed Sam to not here yet …". No closing period, like the other status lines.
+ */
+export function alreadyLine(by: string, name: string, status: DayStatus): string {
+  const what = status === "here" ? `marked ${name} as here` : status === "no_show" ? `marked ${name} as a no-show` : `changed ${name} to not here yet`;
+  return `${by} ${what} a moment ago`;
+}
+
+/**
+ * When a Coordinator gets one shift's phone numbers (M1, EV29 shift by shift; station_roster's shift_phones_open()):
+ * the start of that shift's own day in the event's time zone, or 3 hours before it starts if that's earlier.
+ */
+export function phonesOpenAt(startsAt: string, tz: string): string {
+  const dayStart = zonedToUtc(utcToZonedDate(startsAt, tz), "00:00", tz).getTime();
+  return new Date(Math.min(dayStart, Date.parse(startsAt) - 3 * 3_600_000)).toISOString();
+}
+
+/** "Sat, Apr 24", or "Fri, Apr 23 at 10:00 PM" when it opens before midnight (a shift soon after midnight). */
+export function phonesOpenLabel(startsAt: string, tz: string): string {
+  const at = phonesOpenAt(startsAt, tz);
+  const date = formatDate(utcToZonedDate(at, tz), { year: undefined });
+  return utcToZonedTime(at, tz) === "00:00" ? date : `${date} at ${clock(at, tz)}`;
+}

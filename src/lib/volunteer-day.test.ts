@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  alreadyLine,
   canMarkHere,
   canMarkNoShow,
   clock,
@@ -14,6 +15,9 @@ import {
   moreNote,
   notHereIn,
   openingDay,
+  phonesOpenAt,
+  phonesOpenLabel,
+  shiftDay,
   shiftCounts,
   timeRange,
   undoWords,
@@ -132,3 +136,31 @@ test("Undo says just Undo: no countdown or other number on the button or its lab
     assert.doesNotMatch(`${w.text} ${w.label}`, /\d/);
   }
 });
+
+test("someone else already made the same change: a calm line naming them (B2)", () => {
+  assert.equal(alreadyLine("Angela Brooks", "Sam", "here"), "Angela Brooks marked Sam as here a moment ago");
+  assert.equal(alreadyLine("Angela Brooks", "Sam", "no_show"), "Angela Brooks marked Sam as a no-show a moment ago");
+  assert.equal(alreadyLine("Angela Brooks", "Sam", "waiting"), "Angela Brooks changed Sam to not here yet a moment ago");
+});
+
+test("phone numbers open shift by shift: the start of its day, or 3 hours before it if earlier (M1)", () => {
+  assert.equal(phonesOpenAt(at(SAT, "18:00"), TZ), at(SAT, "00:00"));
+  assert.equal(phonesOpenLabel(at(SAT, "18:00"), TZ), "Sat, Apr 24");
+  // A 1 AM shift: 10 PM the night before.
+  assert.equal(phonesOpenAt(at(SAT, "01:00"), TZ), at("2027-04-23", "22:00"));
+  assert.equal(phonesOpenLabel(at(SAT, "01:00"), TZ), "Fri, Apr 23 at 10:00 PM");
+  // A setup shift a week early opens only its own day.
+  assert.equal(phonesOpenAt(at("2027-04-17", "10:00"), TZ), at("2027-04-17", "00:00"));
+});
+
+test("a shift outside the event's days shows under the nearest one (M5)", () => {
+  const days = ["2027-04-23", SAT];
+  assert.equal(shiftDay(at(SAT, "19:00"), days, TZ), SAT);
+  assert.equal(shiftDay(at(SUN, "00:30"), days, TZ), SAT, "12:30 AM after the last day: the last day");
+  assert.equal(shiftDay(at("2027-04-22", "18:00"), days, TZ), "2027-04-23", "the evening before: the first day");
+  assert.equal(shiftDay(at("2027-04-23", "18:00"), days, TZ), "2027-04-23");
+  // The Now card's day for a 12:30 AM shift on now.
+  const late = [{ id: "x", startsAt: at(SUN, "00:30"), endsAt: at(SUN, "02:00") }];
+  assert.equal(openingDay(days, late, t(SUN, "01:00"), TZ), SAT);
+});
+

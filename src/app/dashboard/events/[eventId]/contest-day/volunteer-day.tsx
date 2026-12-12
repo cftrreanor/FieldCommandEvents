@@ -33,8 +33,12 @@ import {
   shiftCounts,
   timeRange,
   undoWords,
+  alreadyLine,
+  phonesOpenLabel,
+  shiftDay,
   type DayStatus,
 } from "@/lib/volunteer-day";
+import { limitAfter, whenNoRefresh } from "@/lib/refresh-gate";
 import { setVolunteerStatus } from "./volunteer-actions";
 
 export type DayPerson = {
@@ -50,6 +54,8 @@ export type DayPerson = {
   status: DayStatus;
   /** When the status last changed (sent back with a change, so a change made since is refused). */
   statusAt: string | null;
+  /** A Coordinator, before this shift's phone numbers open (M1): no number or email yet, and the page says when. */
+  locked?: boolean;
 };
 
 export type DayShift = { id: string; title: string; startsAt: string; endsAt: string; capacity: number; people: DayPerson[] };
@@ -103,7 +109,9 @@ const TO_HERE: Act = { done: "Changed to here", fail: "Not changed to here", ton
 
 type Mark = { status: DayStatus; at: string | null; base: string | null };
 type Recent = { from: DayStatus; to: DayStatus; at: string | null; act: Act; t0: number };
-type Failed = { act: Act; message: string; retry: (() => void) | null };
+/** A line on a person's row after a tap: a failure (red, with Try again when it can be retried), or `calm` when
+ * someone else had already made the same change (B2: secondary text, no warning). */
+type Failed = { act: Act; message: string; retry: (() => void) | null; calm?: boolean };
 
 const tick = () => (typeof performance !== "undefined" ? performance.now() : 0);
 /** A copy without one key. */
@@ -185,14 +193,15 @@ export function VolunteerDay({
       setSaving(key);
       setFailed((x) => omit(x, key));
       let late = false;
-      const limit = setTimeout(() => {
+      // The 8 seconds count from when the tap is sent: after a background refresh that's still loading (M3).
+      const cancelLimit = limitAfter(whenNoRefresh(), SAVE_LIMIT_MS, () => {
         late = true;
         setSaving((s) => (s === key ? null : s));
         setFailed((f) => ({ ...f, [key]: { act, message: `${act.fail}. Check your signal`, retry: () => void again.current(p, to, act, undo) } }));
         setSaid(`${act.fail}: ${p.name}. Check your signal, then try again.`);
-      }, SAVE_LIMIT_MS);
+      });
       const r = await setVolunteerStatus(eventId, key, to, expect, expectAt).catch(() => null);
-      clearTimeout(limit);
+      cancelLimit();
       if (late) {
         // It saved after all: show it, without an Undo nobody is looking at.
         if (r?.ok) {
@@ -226,6 +235,17 @@ export function VolunteerDay({
       }
       setMarks((m) => ({ ...m, [key]: { status: r.status, at: r.at, base: p.statusAt } }));
       clearTimeout(timers.current[key]);
+      if (r.by) {
+        // Someone else had already made this same change (B2): say who, calmly, with no Undo (it isn't this person's
+        // to undo). The line stays for 10 seconds or until the next tap on the row.
+        setRecent((x) => omit(x, key));
+        const message = alreadyLine(r.by, first(p.name) || p.name, r.status);
+        setFailed((f) => ({ ...f, [key]: { act, message, retry: null, calm: true } }));
+        setSaid(message);
+        clearTimeout(timers.current[`${key}:changed`]);
+        timers.current[`${key}:changed`] = setTimeout(() => setFailed((x) => (x[key]?.message === message ? omit(x, key) : x)), UNDO_MS);
+        return;
+      }
       if (undo) {
         setRecent((x) => omit(x, key));
         setSaid(`Undone. ${p.name} is back where they were.`);
@@ -250,13 +270,16 @@ export function VolunteerDay({
     [recent, run, saving],
   );
 
-  const kit: Kit = { now, online, live, statusOf, recent, saving, failed, run, takeBack };
+  const kit: Kit = { now, online, live, statusOf, recent, saving, failed, run, takeBack, tz };
 
   // The day on screen: a multi-day event opens on the day the shift on now started (EV25), and keeps that pick.
   const multiDay = days.length > 1;
-  const [day, setDay] = useState(() => (multiDay ? openingDay(days, shifts, serverNow, tz) : days[0]));
-  const todays = multiDay ? shifts.filter((s) => utcToZonedDate(s.startsAt, tz) === day) : shifts;
+  // It follows today (and a shift running past midnight) until the person picks a day by hand (M4).
+  const [picked, setPicked] = useState<string | null>(null);
   const liveDay = multiDay ? openingDay(days, shifts, now, tz) : days[0];
+  const day = picked ?? liveDay;
+  // A shift dated outside the event's days shows under the nearest one (M5).
+  const todays = multiDay ? shifts.filter((s) => shiftDay(s.startsAt, days, tz) === day) : shifts;
   const showLive = live && day === liveDay;
   const plan = dayPlan(todays, now);
   const nowCards = showLive ? (plan.current.length > 0 ? plan.current : plan.soon ? [plan.soon] : []) : [];
@@ -294,7 +317,7 @@ export function VolunteerDay({
                 key={d}
                 type="button"
                 aria-pressed={day === d}
-                onClick={() => setDay(d)}
+                onClick={() => setPicked(d)}
                 className={`min-h-11 rounded-md px-2 text-[13px] leading-tight font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:px-3 sm:text-sm ${
                   day === d ? "bg-brand text-brand-foreground" : "border border-field-border bg-surface text-foreground"
                 }`}
@@ -415,6 +438,7 @@ type Kit = {
   failed: Record<string, Failed>;
   run: (p: DayPerson, to: DayStatus, act: Act, undo?: Recent) => Promise<void>;
   takeBack: (p: DayPerson) => void;
+  tz: string;
 };
 
 /**
@@ -595,6 +619,8 @@ function PersonRow({ p, shift, kit, group, started }: { p: DayPerson; shift: Day
       {r.act.tone === "here" && "✓ "}
       {r.act.done}
     </p>
+  ) : failed?.calm ? (
+    <p className="text-sm text-muted">{failed.message}</p>
   ) : failed ? (
     <p className="text-sm font-semibold text-danger">
       <LineIcon name="warning" inline />
@@ -625,7 +651,7 @@ function PersonRow({ p, shift, kit, group, started }: { p: DayPerson; shift: Day
           {status}
           {shown && <ShownNumber p={p} onHide={() => setShown(false)} />}
         </div>
-        <ContactMenu p={p} onShow={() => setShown(true)} wideActions={usable} phoneActions={phoneActions} />
+        <ContactMenu p={p} opens={phonesOpenLabel(shift.startsAt, kit.tz)} onShow={() => setShown(true)} wideActions={usable} phoneActions={phoneActions} />
       </li>
     );
   }
@@ -660,7 +686,7 @@ function PersonRow({ p, shift, kit, group, started }: { p: DayPerson; shift: Day
             </Button>
           )
         )}
-        <ContactMenu p={p} labelled onShow={() => setShown(true)} wideActions={usable} phoneActions={phoneActions} />
+        <ContactMenu p={p} labelled opens={phonesOpenLabel(shift.startsAt, kit.tz)} onShow={() => setShown(true)} wideActions={usable} phoneActions={phoneActions} />
         {started && !r && !failed && !saving && group === "waiting" && (
           <button
             type="button"
@@ -734,8 +760,11 @@ function ContactMenu({
   wideActions,
   phoneActions,
   labelled = false,
+  opens,
 }: {
   p: DayPerson;
+  /** When this shift's numbers open, for a locked row ("Sat, Apr 24"). */
+  opens?: string;
   onShow: () => void;
   wideActions: Action[];
   phoneActions: Action[];
@@ -761,7 +790,9 @@ function ContactMenu({
   }, [open]);
 
   const callFirst = p.minor && !p.guardianConfirmed;
-  const emailTo = p.minor ? first(p.adult) || first(p.name) : first(p.name);
+  // An under-18's email is only ever an adult's (B1): "Email Daniel", or "Email parent" without a name.
+  const emailTo = p.minor ? first(p.adult) || "parent" : first(p.name);
+  const nothing = p.locked && opens ? `Phone numbers show from ${opens}` : p.email ? "No number on file" : "No number or email on file";
   const pair = p.tel ? (
     <div className="grid grid-cols-2 gap-2">
       <a href={`tel:${p.tel}`} className={callFirst ? filled : item}>
@@ -773,7 +804,7 @@ function ContactMenu({
     </div>
   ) : (
     <div className="space-y-2">
-      <p className="text-sm text-muted">No number on file</p>
+      <p className="text-sm text-muted">{nothing}</p>
       {p.email && (
         <a href={`mailto:${p.email}`} className={item}>
           Email {emailTo}
@@ -834,7 +865,7 @@ function ContactMenu({
             </button>
           ) : (
             <>
-              <span className="px-1 text-sm text-muted">No number on file</span>
+              <span className="px-1 text-sm text-muted">{nothing}</span>
               {p.email && (
                 <a href={`mailto:${p.email}`} className="inline-flex min-h-11 items-center rounded-md border border-field-border px-3 text-sm font-semibold text-foreground no-underline">
                   Email {emailTo}
@@ -892,7 +923,7 @@ function LaterShift({ shift: s, tz }: { shift: DayShift; tz: string }) {
       {body && (
         <ul className="divide-y divide-border">
           {people.map((p) => (
-            <LaterRow key={p.assignmentId} p={p} />
+            <LaterRow key={p.assignmentId} p={p} opens={phonesOpenLabel(s.startsAt, tz)} />
           ))}
         </ul>
       )}
@@ -901,7 +932,7 @@ function LaterShift({ shift: s, tz }: { shift: DayShift; tz: string }) {
   );
 }
 
-function LaterRow({ p }: { p: DayPerson }) {
+function LaterRow({ p, opens }: { p: DayPerson; opens: string }) {
   const [shown, setShown] = useState(false);
   return (
     <li className="flex items-center justify-between gap-3 px-3 py-2">
@@ -909,7 +940,7 @@ function LaterRow({ p }: { p: DayPerson }) {
         <Name p={p} />
         {shown && <ShownNumber p={p} onHide={() => setShown(false)} />}
       </div>
-      <ContactMenu p={p} onShow={() => setShown(true)} wideActions={[]} phoneActions={[]} />
+      <ContactMenu p={p} opens={opens} onShow={() => setShown(true)} wideActions={[]} phoneActions={[]} />
     </li>
   );
 }
