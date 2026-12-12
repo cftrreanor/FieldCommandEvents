@@ -86,7 +86,6 @@ Phone 390 in light and dark, desktop 1440, with made-up data: about 10 jobs on t
 - Leads only one job (owner, corrected on the canvas): no job switch. The Bands / Volunteers switch stays whenever
   the job has duties besides volunteer check-in (it switches between their event duties and volunteer management).
   A volunteer-only job has no switch. The one-page layout in screens 43–44 was dropped.
-- Call and Text show only on touch screens (`(pointer: coarse)`), on the owner's ask to show them only where the device
-  can call; a page can't detect calling directly. Computers get Show number and Mark as no-show only. Show number
-  appears whenever the pointer is fine, including a narrow computer window that gets the drawer. Touch tablets get
-  Call, Text, and Show number.
+- Call and Text appear on phones only (owner, 2026-12-12: "we don't do call or text on the tablet and desktop
+  viewports"). Tablet and desktop get Show number and Mark as no-show only. The rule is screen width, not device
+  type.
