@@ -110,8 +110,8 @@ computer, light and dark). Anything the build does differently from them goes to
    - **Here · N**, sorted A to Z, with ✓ and a light ⋯ ("Change to not here yet"; on wide also "Show number").
    - **No-show · N** after Undo ends, with ⋯ (Call, Text on phones; "Change to here").
    - Everyone here: "✓ Everyone's here", plus "· 1 open spot" when one is open.
-3. **Tap and Undo (EV11, EV26):** the tapped button turns into "↶ Undo · 9s" in place for 10 seconds, with a thin bar
-   that empties; taps on it are ignored for the first second. The row stays put until Undo ends, but every count
+3. **Tap and Undo (EV11, EV26, EV35):** the tapped button turns into "↶ Undo" in place for 10 seconds, with no
+   countdown (no seconds, no bar); taps on it are ignored for the first second. The row stays put until Undo ends, but every count
    (header, section labels, bottom bar, job bar) changes at the tap. The status line reads "✓ Marked as here" or
    "Marked as no-show". Screen readers hear it. The same Undo follows "Change to here" / "Change to not here yet".
 4. **Saving and failure:** while saving, the button reads "Saving…" and the other Mark as here buttons dim. After
