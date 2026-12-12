@@ -472,6 +472,14 @@ select:has(> option[value=""][disabled]:checked) option {
 :root:has([data-today-card]) [data-day-spacer] {
   display: none;
 }
+/* A Coordinator's volunteer event-day page (spec 2026-12-11-volunteer-event-day, EV9, EV24): its own job bar on
+   phones and job switch from 768 px replace the day bar there (its bottom tabs, the room kept for them, and the
+   computer's row of buttons along the top). */
+:root:has([data-lead-day]) [data-day-tabs]:not([data-job-bar]),
+:root:has([data-lead-day]) [data-day-spacer],
+:root:has([data-lead-day]) [data-day-top] {
+  display: none;
+}
 :root[data-keyboard="up"] .kb-one-line {
   flex-wrap: nowrap;
 }

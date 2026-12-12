@@ -19467,7 +19467,7 @@ declare ok boolean := false;
 begin
   begin
     perform public.set_volunteer_status('e7d00000-0000-0000-0000-000000000aa2', 'waiting', 'here', current_setting('ev.a2at')::timestamptz);
-  exception when sqlstate 'P0001' then ok := sqlerrm = 'Vee Lead changed this a moment ago. The list now shows their change';
+  exception when sqlstate 'P0001' then ok := sqlerrm = 'Vee Lead changed this a moment ago. The list now shows their change.';
   end;
   assert ok, 'ev: Undo refused when someone else changed the mark since, naming them';
 end $$;

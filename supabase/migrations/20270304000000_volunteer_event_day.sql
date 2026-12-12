@@ -161,7 +161,7 @@ begin
    where va.id = p_assignment
      for update of va;
   if not found then
-    raise exception 'They''re no longer on this shift. Reload the page' using errcode = 'P0001', hint = 'gone';
+    raise exception 'They''re no longer on this shift. Reload the page.' using errcode = 'P0001', hint = 'gone';
   end if;
   -- Hosts, co-hosts and Volunteer Leads: any volunteer at their event. A Coordinator: their own jobs, on event day.
   if not (public.can_manage_volunteers(a.event_id)
@@ -177,7 +177,7 @@ begin
   -- Someone changed it since the page showed it: refuse, and say who.
   if cur <> p_expect or a.status_changed_at is distinct from p_expect_at then
     select nullif(full_name, '') into who from profiles where id = a.status_changed_by;
-    raise exception '% changed this a moment ago. The list now shows their change',
+    raise exception '% changed this a moment ago. The list now shows their change.',
                     case when a.status_changed_by = auth.uid() then 'You'
                          else coalesce(who, 'Someone else') end
           using errcode = 'P0001', hint = 'changed';

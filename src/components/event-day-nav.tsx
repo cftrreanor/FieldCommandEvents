@@ -115,7 +115,7 @@ export function DayBar({ day }: { day: DayActions }) {
   return (
     <>
       {!onHome && (
-        <nav aria-label={day.title} className="mb-5 hidden rounded-lg border-2 border-brand bg-surface px-3 py-2.5 lg:block print:hidden">
+        <nav data-day-top aria-label={day.title} className="mb-5 hidden rounded-lg border-2 border-brand bg-surface px-3 py-2.5 lg:block print:hidden">
           <div className="flex flex-wrap items-center gap-2">
             <span className="mr-1 text-sm font-semibold">
               <span className="text-brand">Today</span> · {day.title}
@@ -234,7 +234,8 @@ const PATHS: Record<DayIcon | "more", string> = {
   more: "M5 12h.01M12 12h.01M19 12h.01",
 };
 
-function Icon({ name, className = "" }: { name: DayIcon | "more"; className?: string }) {
+/** The day bar's line icons (also the Coordinator's job bar, src/components/job-bar.tsx). */
+export function Icon({ name, className = "" }: { name: DayIcon | "more"; className?: string }) {
   return (
     <svg aria-hidden viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={name === "more" ? 3 : 1.75} strokeLinecap="round" strokeLinejoin="round">
       <path d={PATHS[name]} />
