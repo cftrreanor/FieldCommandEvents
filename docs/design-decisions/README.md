@@ -26,5 +26,8 @@ The three decisions:
 - **Keep as is:** the reason is written in the notes. A future reviewer who raises the same
   thing should be pointed here.
 
+Any decision that will come up again also gets one line in `docs/decided.md`, the short list every
+session reads before asking the owner anything.
+
 Findings rated 3 or 4 can't be built or shipped until they have a decision. Only the owner
 decides. Claude suggests, but never fills in a decision on the owner's behalf.

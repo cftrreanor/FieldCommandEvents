@@ -114,7 +114,7 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
 25. **Promise only what the app does,** and say who sees personal details and when they're deleted. [L8, L16]
 
 ## 7. Every screen
-26. **Phone (390 px), tablet (820 px), and desktop (1440 px), light and dark,** every time, with 44 px tap
+26. **Built pages work at phone (390 px), tablet (820 px), and desktop (1440 px), light and dark,** with 44 px tap
     targets and nothing hidden off-screen. [L12]
 27. **Status is never shown by color alone,** and controls stay readable in dark mode. Dashed borders mean
     "optional" or "an empty slot" only: a disabled button is solid and muted, and a locked choice is solid and
@@ -170,4 +170,4 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
   `bottom-[var(--pin-bottom,0px)]`; its must-fill boxes say `required` or `aria-required`; its sign-up page marks
   its main button `data-enter-main`; checked with a 300 px keyboard over a 390 × 844 page, on its side, and Enter at
   1024 px unchanged (L40).
-- [ ] Mock-ups and screenshots at three widths, light and dark, through the design-review skill.
+- [ ] Mock-ups at phone width in light mode through the design-review skill; built pages checked at three widths, light and dark.
