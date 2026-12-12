@@ -8,7 +8,9 @@ description: Run the design review panel on a mock-up, a flow, or screenshots of
 ## The three phases: Design → Build → Launch
 
 The owner decided (2026-12-06) that every piece of work people see moves through three named phases. Tell the owner
-which phase the work is in whenever you report on it, and don't start the next phase until the owner approves.
+which phase the work is in whenever you report on it. The owner approves **twice** (owner, 2026-12-12): the design, at
+the end of Design, and the pull request, by merging it. Build runs straight on from an approved design, with no stop
+for approval in between. Quick fixes have one approval: the pull request.
 
 1. **Design:**
    - A kickoff for new features.
@@ -25,12 +27,15 @@ which phase the work is in whenever you report on it, and don't start the next p
      automatic checks pass. Any difference people would see is fixed, or brought to the owner in one list.
    - If the change touches children's details, phone numbers, or who can see what, the Engineer reviews the code
      (a code check, not a design round).
-   - Ends when the owner has seen the built screenshots.
+   - Ends when the checks pass; it goes straight on to Launch, with no stop for the owner's approval.
 3. **Launch:**
    - Open the pull request. It ends with the owner's steps: any database update to paste into the Supabase SQL Editor (exact file names, in order), done just before merging.
    - Vercel's preview link lets the owner try it on a phone.
    - The owner merges on GitHub, and Vercel puts it live.
-   - Update `docs/PROJECT-CONTEXT.md` in the same pull request.
+   - Do the paperwork once, at the end, in the same pull request: `docs/PROJECT-CONTEXT.md`, one decision file in
+     `docs/design-decisions/` for the whole PR (not one per review or departure), new lines in `docs/decided.md`, the
+     reviewer tally, and the lessons. Quick fixes skip all of it, except a `PROJECT-CONTEXT.md` line when what people
+     can do changes.
 
 **One review round, at the mock-up stage** (owner, 2026-12-12). New features, new flows, and new
 pages get the panel on their mock-ups, before anything is built, where changes are cheap. Built
@@ -80,7 +85,9 @@ rules, and check-in. To keep to the ask:
 
 1. **Scope in one line, up front.** Write what the owner asked for in one line at the top of the spec ("More options
    works on a phone"). Every question, finding, and fix is measured against it.
-2. **Rate when, not just how bad.** Every finding gets the priority rating in `docs/priority-rating.md` (Harm, Reach,
+2. **Rate when, not just how bad.** A finding gets the priority rating in `docs/priority-rating.md` only when it
+   stays in scope and might block, or when it becomes an issue; findings that are fixed on the spot or dropped aren't
+   scored (owner, 2026-12-12). The rating is Harm, Reach,
    Mistakes, Blocking, each 1–3; 10–12 Now, 7–9 Next, 4–6 Later; Harm 3 never below Next). Score Reach from
    `docs/feature-usage.md`. This replaces the 0–4 severity for deciding what's fixed before launch (owner trial,
    2026-12-08).
@@ -123,7 +130,8 @@ before starting, for example: "Light check: wording only. Content Manager + Mark
 - **Full panel** (all seven roles plus the consultant) is only for a brand-new feature's kickoff.
   Product Manager, Product Owner, and Marketing Manager otherwise join only for website pages and
   pricing (owner, 2026-12-06: `docs/design-decisions/2026-12-06-panel-size.md`).
-- After every check, add a row to `docs/design-reviews/reviewer-tally.md` (see `routing.md`).
+- Once per pull request, not after every check, add a row to `docs/design-reviews/reviewer-tally.md` (see
+  `routing.md`). Skip it for quick fixes.
 - If you aren't sure, pick the smaller size. The "Moving up" rules catch anything that turns out
   bigger.
 - A light check moves up to a mock-up panel if any reviewer rates a finding 3 or higher, or if the
@@ -136,15 +144,13 @@ Reviewers see the work, not our reasons for it.
 - **Mock-ups:** export each artboard or board as an image, or give the reviewer the published
   page to read. Cover every state that matters (empty, editing, saved, error, full, event day,
   over). Use the "Every state" boards on the design canvas when they exist.
-- **Light and dark, every time.** Every review covers both modes, for mock-ups and built pages
-  alike, at full panel and light check. If a mock-up only exists in one mode, make the other
-  before reviewing, or list it as a finding.
-- **Phone states and realistic data.** Mock-ups and screenshots include a **keyboard-open** shot for each form (at
-  phone width), every drawer **closed and open**, realistic data (8–15 jobs or stations, 30+ shifts, 50+ volunteers,
-  some full, some partly filled, some empty), and both the **draft and published** states where they differ.
-- **Widths.** Mock-ups and built pages are reviewed at **phone (390 px)** and **desktop (1440 px)**,
-  plus **tablet (820 px, portrait iPad)** for new screens and whenever the layout changes at that
-  width. Front desks and teachers often use tablets, and tablet is where layouts most often break.
+- **Mock-ups are light (owner, 2026-12-12).** First-round mock-ups are **phone width (390 px), light
+  mode**, one screen per state that matters, with realistic data (8–15 jobs or stations, 30+ shifts,
+  50+ volunteers, some full, some partly filled, some empty). Add desktop only when the desktop
+  layout is what's being decided. No dark, tablet, keyboard-open, or drawer-open shots at this stage.
+- **The build covers the rest.** Dark mode, tablet (820 px), desktop (1440 px), keyboard-open, drawers
+  open and closed, and draft and published states are checked on the built pages, by Claude's own
+  built check and the automatic tests, not by drawing them all as mock-ups first.
 - **Built pages:** take screenshots of every screen at each width above, in **light and dark**. Use the scratchpad mock server or demo data, never real people's data. Save
   them in `docs/design-reviews/YYYY-MM-DD-<slug>/`, which git ignores: screenshots are working
   files for the reviewers and are **not committed** (the folder grew to 659 MB and slowed every
@@ -175,6 +181,7 @@ first. The panel's time is for new problems, not ones we've already learned.
 Run each reviewer as its **own subagent, in parallel**, using the Agent tool. Give each one only:
 - its brief from `roles.md` (copy the role's section in full),
 - `people.md`,
+- `docs/principles.md` (the company principles: judge the work against them),
 - the relevant parts of `standards.md`,
 - the material and the brief from step 2,
 - the report format for findings (below).
@@ -188,17 +195,14 @@ That is the whole point of this panel. Each brief's "Do not read" list names `do
 screenshot taking, re-checks) can run on a lighter model; design, engineering, privacy, and the
 consultant stay on the strongest.
 
-**What to photograph.** Every screen gets phone and desktop shots (plus tablet per step 2), each in
-light and dark.
-- **Full coverage** (every screen) for the first full-panel review of a design and for the final
-  screenshots before a PR.
+**What to photograph.** Mock-ups: phone, light (step 2). Built pages, for Claude's own check: every
+screen at phone and desktop in light, plus one dark and one tablet shot per screen.
+- **Full coverage** (every screen) for the first panel review of a design.
 - **Follow-up light checks** photograph only the screens that changed, plus one unchanged
   neighbor for each so reviewers can compare. List the changed screens in the brief. Keep the
   earlier screenshot folder for reference, but don't ask reviewers to reopen it.
 
-**Coverage.** The UI Designer opens every screenshot in the set (every screen, width, and mode).
-Every other reviewer, the consultant included, opens each screen at phone and desktop in light,
-plus one dark shot per screen. Each reviewer ends with the list of screenshots it opened. If a
+**Coverage.** Every reviewer opens every mock-up in the set. Each reviewer ends with the list of screenshots it opened. If a
 required screenshot is missing from a reviewer's list, say so in the report.
 
 Every finding needs:

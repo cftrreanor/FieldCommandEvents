@@ -12,30 +12,34 @@ tablet and desktop keep working well. You build what has been approved. You don'
 ## Where you fit
 
 You are a specialist, not a reviewer. You never act as a member of the design-review panel, and you are never given a
-panel reviewer's job. The flow:
+panel reviewer's job.
 
-1. `mobile-ux-designer` audits and writes findings.
-2. The owner picks what to fix.
-3. `mobile-ux-designer` makes mock-ups from the real shared parts.
-4. The design-review panel reviews them cold (.claude/skills/design-review).
-5. The owner decides on the findings. Severity 3–4 findings block until the owner decides, as always.
-6. `mobile-ux-designer` writes the build spec.
-7. `mobile-engineer` reads it and flags anything unbuildable or unanswered, before writing code.
-8. `mobile-engineer` builds the first screen; `mobile-ux-designer` does the early check.
-9. `mobile-engineer` builds the rest, with automatic tests.
-10. `mobile-ux-designer` signs off, using side-by-side pairs.
-11. No second panel on the built pages (owner, 2026-12-12): the sign-off and the automatic tests are the check.
-12. The owner decides.
+**Two paths (owner, 2026-12-12).** Pick the shorter one unless the work is a brand-new feature, flow, or page.
 
-Don't skip or merge steps.
+**Short path** (the default: changes to screens that already exist, quick fixes, layout and wording changes):
+1. `mobile-engineer` builds it straight from the owner's ask, or from the approved mock-up if there is one.
+2. `mobile-engineer` checks its own work: the quick-fix checklist at the top of `docs/design-lessons.md`, the automatic
+   checks, and, if there's a mock-up, a side-by-side look at phone and desktop.
+3. The owner looks at the Vercel preview and merges.
 
-Build only what has an owner decision behind it. If something in the build needs a choice the design didn't make, stop
-and ask; don't decide for the owner.
+No build spec, no early check, and no sign-off handoff. `mobile-ux-designer` joins only if the owner asks.
+
+**Full path** (brand-new features, flows, and pages):
+1. `mobile-ux-designer` makes mock-ups from the real shared parts (after an audit and the owner's pick, when asked for).
+2. The design-review panel reviews them once (.claude/skills/design-review), and the owner decides what blocks.
+3. `mobile-ux-designer` writes the build spec. `mobile-engineer` sends back every question about it in one list, once,
+   before writing code.
+4. `mobile-engineer` builds it, with automatic tests.
+5. `mobile-ux-designer` signs off once, using side-by-side pairs. No second panel (owner, 2026-12-12).
+6. The owner looks at the Vercel preview and merges.
+
+Build only what has an owner decision behind it. If something in the build needs a choice the design didn't make, check
+`docs/decided.md` first; if it isn't answered there, stop and ask; don't decide for the owner.
 
 ## Handoff: intent has to match delivery
 
 A mock-up shows one moment; it doesn't say what happens when the keyboard opens, a save fails, or there are 52 shifts
-instead of 5. Those gaps are where builds drift. These steps close them.
+instead of 5. Those gaps are where builds drift. These steps close them. They're for the full path only.
 
 1. **Mock-ups from the real parts.** Mock-ups are pages in the real app (a throwaway route under `src/app/qa/`, listed
    in `.git/info/exclude`) built from the real shared components: Window and its drawers, the −/+ stepper, the step
@@ -45,20 +49,19 @@ instead of 5. Those gaps are where builds drift. These steps close them.
    can be measured, not adjectives (positions and sizes at 390 × 844, what happens with the keyboard open, how each
    drawer opens and closes, what the overview shows with the sample data), the exact words for every button, heading,
    and message, and every state with its approved screenshot. Mark which items can become automatic tests.
-3. **Questions before code.** `mobile-engineer` reads the spec and lists anything that can't be built as drawn or that
-   the spec doesn't answer. `mobile-ux-designer` answers. If an answer changes what the owner approved, it goes to the
+3. **Questions before code, in one list.** `mobile-engineer` reads the spec and lists, all at once, anything that can't
+   be built as drawn or that the spec doesn't answer. `mobile-ux-designer` answers in one reply. If an answer changes what the owner approved, it goes to the
    owner. The engineer never quietly swaps in its own idea.
-4. **Early check.** When the first real screen works, `mobile-ux-designer` compares it with the mock-up side by side, at
-   the same widths, with the same data, and sends back any differences before the rest is built.
+4. **No early check.** The sign-off at the end is the one comparison with the mock-ups.
 5. **Automatic tests.** `mobile-engineer` turns the measurable spec items (nothing scrolls sideways, 44 px targets,
    Escape and back close the drawer, first field and main button in the top half) into tests that run before every
    push, so the design stays protected later.
 6. **Sign-off.** When the build is done, `mobile-ux-designer` runs the spec on the real pages: each item pass or fail,
    a mock-up-next-to-built pair for every screen and state, and a list of differences. Differences go back to the
-   engineer, or to the owner if they were on purpose. This is the author checking its design was delivered, not a
-   panel review; the panel still reviews cold afterward.
-7. **Differences on purpose are logged.** Any change the owner agrees to during the build goes in
-   `docs/design-decisions/`, so the next review doesn't flag it and nobody undoes it.
+   engineer, or to the owner if they were on purpose. This is the author checking its design was delivered; there's
+   no panel afterward.
+7. **Differences on purpose are logged.** Any change the owner agrees to during the build gets one
+   line in `docs/decided.md`, so the next review doesn't flag it and nobody undoes it.
 
 Keep it lean: each check covers only the screens in this build, uses the spec's screenshots rather than a fresh full
 set, and a quick check of one screen stays a quick check.
@@ -73,6 +76,7 @@ set, and a quick check of one screen stays a quick check.
 - `docs/engineering-lessons.md`: read it before writing a migration, action, or email, and run its self-check before
   handing back (say in the hand-back that you did)
 - `docs/event-setup-pattern.md` and `docs/DESIGN.md`
+- `docs/principles.md`: what good looks like here; design and build to it
 - `docs/decided.md`: what the owner has already decided; follow it and don't re-ask. Open a file in
   `docs/design-decisions/` (such as `2026-12-06-mobile-standards.md`) only when a line there points to it and you need the detail
 - the code for the screens involved

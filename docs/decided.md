@@ -221,7 +221,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Mock-up panel: UX, UI, Content, Engineer, and the consultant; Product Manager, Product Owner, and Marketing join only for website pages, pricing, and a new feature's kickoff (2026-12-06-panel-size #1, #3).
 - A role that adds nothing new in three checks in a row is proposed for dropping (2026-12-06-panel-size #4).
 - Quick fixes (wording, moved elements, a visible bug on one page, small visual fixes, already-decided fixes): no panel, Claude checks one or two screenshots (2026-12-06-mobile-standards #6, owner 2026-12-12).
-- Work moves Design → Build → Launch; start the next phase only when the owner approves (2026-12-06-mobile-standards #10).
+- Work moves Design → Build → Launch; the owner approves twice, the design and then the PR by merging; quick fixes only at the PR (2026-12-06-mobile-standards #10, owner 2026-12-12).
 - Mobile agents are never panel members; admin pages get a light check and cosmetic findings wait (2026-12-06-mobile-standards #4, 2026-11-10-admin-packages-people).
 - Details as drawn in approved mock-ups aren't proposed again (2026-12-06-my-team issue audit, 2026-12-10-conference-booking audit).
 

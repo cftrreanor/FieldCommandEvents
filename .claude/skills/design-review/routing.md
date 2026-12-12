@@ -15,7 +15,7 @@ trimmed by docs/design-decisions/2026-12-06-panel-size.md):
 Product Manager, Product Owner, and Marketing Manager join only for website pages, pricing, plans and what's
 included, and a brand-new feature's kickoff. The consultant joins any check where a finding is rated 3 or 4.
 
-**Keep the tally.** After every check, add a row to `docs/design-reviews/reviewer-tally.md`: for each reviewer, how
+**Keep the tally.** Once per pull request (not after every check, and never for quick fixes), add a row to `docs/design-reviews/reviewer-tally.md`: for each reviewer, how
 many findings rated 2 or higher only they raised. A role that adds nothing new in three checks in a row is proposed to
 the owner for dropping from that kind of check.
 
