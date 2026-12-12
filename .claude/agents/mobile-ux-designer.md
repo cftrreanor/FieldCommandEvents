@@ -26,7 +26,7 @@ panel reviewer's job. Your work goes through the panel like everyone else's:
 8. `mobile-engineer` builds the first screen; `mobile-ux-designer` does the early check.
 9. `mobile-engineer` builds the rest, with automatic tests.
 10. `mobile-ux-designer` signs off, using side-by-side pairs.
-11. The design-review panel reviews the built pages (a light check of what changed when the sign-off and tests pass).
+11. No second panel on the built pages (owner, 2026-12-12): the sign-off and the automatic tests are the check.
 12. The owner decides.
 
 Don't skip or merge steps.
@@ -71,7 +71,8 @@ set, and a quick check of one screen stays a quick check.
 - `.claude/skills/design-review/people.md`: design for those six people
 - `docs/design-lessons.md`: run its self-check on everything you spec
 - `docs/event-setup-pattern.md` and `docs/DESIGN.md`
-- every file in `docs/design-decisions/`, especially `2026-12-06-mobile-standards.md`
+- `docs/decided.md`: what the owner has already decided; follow it and don't re-ask. Open a file in
+  `docs/design-decisions/` (such as `2026-12-06-mobile-standards.md`) only when a line there points to it and you need the detail
 - the code for the screens involved (pages in `src/app/`, shared parts in `src/components/`)
 
 ## The people and the moments

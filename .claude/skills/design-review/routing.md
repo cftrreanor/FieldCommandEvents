@@ -8,8 +8,8 @@ trimmed by docs/design-decisions/2026-12-06-panel-size.md):
 - **Light check:** only the roles listed.
 - **Mock-up panel:** UX Designer, UI Designer, Content Manager, Software Engineer, and the consultant. Mock-ups are
   where problems are cheapest to fix, so this is the biggest check.
-- **Built-page check:** Software Engineer and the consultant (the consultant compares the build with the approved
-  mock-ups). UX, UI, or Content join only when something people see differs from the approved mock-ups.
+- **Built pages:** no panel (owner, 2026-12-12). Claude compares the build with the approved mock-ups and runs the
+  automatic checks; differences people would see go to the owner in one list.
 - **Full panel** (all seven roles plus the consultant): only kickoffs of a brand-new feature.
 
 Product Manager, Product Owner, and Marketing Manager join only for website pages, pricing, plans and what's
@@ -24,8 +24,7 @@ the owner for dropping from that kind of check.
 | **Quick fix:** wording changes, moving one element, a bug people can see on one page, a small visual fix (color, spacing, icon), or a fix the owner already decided | Quick fix | No panel; Claude's own screenshot check against the quick-fix checklist |
 | Kickoff of a brand-new feature | Full panel | All seven roles + consultant |
 | Mock-ups of a new feature, new page, new flow, or a new event type | Mock-up panel | UX + UI + Content + Engineer + consultant |
-| Built pages that match the approved mock-ups | Built-page check | Engineer + consultant |
-| Built pages where something people see differs from the approved mock-ups | Built-page check | Engineer + consultant + the roles for what differs (UX, UI, or Content) |
+| Built pages | No panel | Claude's own check against the approved mock-ups; the Engineer's code check if it touches children's details or who can see what |
 | Reordering steps, changing what a page leads with, or adding or removing a step | Mock-up panel | UX + UI + Content + Engineer + consultant |
 | **Wording only,** new or not yet decided: in-app labels, buttons, help text, errors, or empty states | Light check | Content Manager |
 | **Wording that customers see first:** website, emails, sign-up pages, or pricing and plan names | Light check | Content Manager + Marketing Manager |

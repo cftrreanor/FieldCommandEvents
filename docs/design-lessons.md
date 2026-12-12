@@ -18,7 +18,7 @@ Lessons marked **Checked automatically** fail `npm run lint` (scripts/design-lin
 
 For a quick fix (design-review skill, "Keep small things small"), this list is all you need. Check
 the changed screen once at phone and once at desktop, in light, plus one dark shot. Read the full
-lessons below only for mock-ups and built-page checks.
+lessons below only for mock-ups and full builds.
 
 - [ ] **L5** Words match what the rest of the app calls the same thing; brand voice followed
 - [ ] **L8** Nothing on screen promises what the code doesn't do

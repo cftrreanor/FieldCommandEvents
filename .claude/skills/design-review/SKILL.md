@@ -21,7 +21,10 @@ which phase the work is in whenever you report on it, and don't start the next p
    - All checks pass: `npm run lint && npm run typecheck && npm test && npm run test:db && npm run build`.
    - The code is committed and pushed to the work branch.
    - Screenshots of the built pages cover every state in the mock-ups.
-   - The built-page check runs, and anything rated 3 or 4 goes to the owner.
+   - Claude's own built check, not a panel: compare each built screen with its approved mock-up, and make sure the
+     automatic checks pass. Any difference people would see is fixed, or brought to the owner in one list.
+   - If the change touches children's details, phone numbers, or who can see what, the Engineer reviews the code
+     (a code check, not a design round).
    - Ends when the owner has seen the built screenshots.
 3. **Launch:**
    - Open the pull request. It ends with the owner's steps: any database update to paste into the Supabase SQL Editor (exact file names, in order), done just before merging.
@@ -29,9 +32,11 @@ which phase the work is in whenever you report on it, and don't start the next p
    - The owner merges on GitHub, and Vercel puts it live.
    - Update `docs/PROJECT-CONTEXT.md` in the same pull request.
 
-**New features, new flows, and new pages** go through review twice: mock-ups before building, and
-screenshots of the built pages before the PR goes out. **Everything else is reviewed once or not at
-all** (see "Keep small things small" below and `routing.md`).
+**One review round, at the mock-up stage** (owner, 2026-12-12). New features, new flows, and new
+pages get the panel on their mock-ups, before anything is built, where changes are cheap. Built
+pages get no second panel: Claude compares them with the approved mock-ups, and the owner checks
+the Vercel preview. **Everything else is reviewed once or not at all** (see "Keep small things
+small" below and `routing.md`).
 
 A finding rated **Now** (or Harm 3) stops the build or the PR until the owner decides what to do
 about it. Nothing else stops the work.
@@ -54,6 +59,10 @@ and the quick-fix size was never used. Small fixes were taking hours. So:
    one. Next and Later findings, and anything out of scope, go into GitHub issues in one batch at
    the end, with no decision log entry.
 5. **Screenshots aren't committed.** See step 2.
+6. **Settled is settled.** Reviewers still review cold and never see `docs/decided.md`. But when
+   you consolidate (step 4), drop any finding that conflicts with a line in `docs/decided.md`, and
+   list the dropped ones in one line at the end of the report ("Dropped as already decided: …").
+   They never come to the owner as questions.
 
 Reference files in this folder:
 - `people.md`: the six people every design is checked against.
@@ -79,9 +88,9 @@ rules, and check-in. To keep to the ask:
    labeled `priority: now`, `priority: next`, or `priority: later`, with the scores and a link back. The owner picks
    from that list.
 4. **Size the review to the change.** A small change to screens gets mock-ups, one check, and the owner's OK. The full
-   sequence (mock-up panel, light check, built check, re-check) is for big or risky pieces (section 1).
+   sequence (kickoff, mock-up panel, one light check) is for big or risky pieces (section 1).
 5. **Builders build what was approved.** Every difference from an approved mock-up is fixed or brought to the owner as
-   a question before the built check (design lesson L44).
+   a question before the owner sees the build (design lesson L44).
 
 ## 0. Kickoff, before anything is drawn (new features)
 
@@ -109,8 +118,8 @@ before starting, for example: "Light check: wording only. Content Manager + Mark
 - **Light check** is for small tweaks. It uses only the roles that row names.
 - **Mock-up panel** is for mock-ups of new features, new flows, and new pages: UX, UI, Content,
   Engineer, and the consultant.
-- **Built-page check** is for built pages: the Engineer and the consultant. UX, UI, or Content join
-  only for what people see that differs from the approved mock-ups.
+- **Built pages** get no panel: Claude's own built check (section "The three phases", Build), plus
+  the Engineer's code check when the change touches children's details or who can see what.
 - **Full panel** (all seven roles plus the consultant) is only for a brand-new feature's kickoff.
   Product Manager, Product Owner, and Marketing Manager otherwise join only for website pages and
   pricing (owner, 2026-12-06: `docs/design-decisions/2026-12-06-panel-size.md`).
@@ -152,8 +161,8 @@ Write down what is **not** being reviewed (out of scope), so reviewers don't wan
   field and main button in the top half of a 390 × 844 screen) are checked by `scripts/design-lint.mjs`
   and the tests written from the build spec, not by reviewers' eyes. Give reviewers the results.
 - When a build has a spec in `docs/design-specs/`, the designer's sign-off (each spec item pass or
-  fail, mock-up-next-to-built pairs, differences) comes before the panel sees the built pages. If
-  the sign-off and the tests pass, the built-page round is a light check of what changed.
+  fail, mock-up-next-to-built pairs, differences) is the built check. If
+  the sign-off and the tests pass, the build goes to the owner with no panel.
 
 ## 2b. Self-check against the lessons
 
@@ -170,7 +179,7 @@ Run each reviewer as its **own subagent, in parallel**, using the Agent tool. Gi
 - the material and the brief from step 2,
 - the report format for findings (below).
 
-**Never give a reviewer** `docs/design-lessons.md`, `docs/engineering-lessons.md`, the chat history, our design rationale, earlier review findings, or
+**Never give a reviewer** `docs/design-lessons.md`, `docs/engineering-lessons.md`, `docs/decided.md`, the chat history, our design rationale, earlier review findings, or
 the other reviewers' output. A reviewer that knows why we chose something tends to agree with it.
 That is the whole point of this panel. Each brief's "Do not read" list names `docs/design-lessons.md`, `docs/engineering-lessons.md`,
 `docs/design-reviews/*.md`, `docs/design-decisions/`, and earlier screenshot folders.
@@ -205,6 +214,7 @@ Each reviewer also lists **what's working well**, so good patterns don't get "fi
 
 ## 4. Consolidate
 
+- Drop findings that conflict with `docs/decided.md` (Keep small things small, rule 6).
 - Merge duplicates, and note how many reviewers found each one (for example 3 of 8).
 - Keep single-reviewer findings, since those are often the most valuable.
 - Where reviewers disagree, show both views and give a one-line recommendation.
@@ -232,7 +242,11 @@ and Later findings go into GitHub issues in one batch (Scope first, rule 3), wit
 - **Fix it differently:** the owner and Claude work out another fix, and the log notes what it is.
 - **Keep as is:** with a written reason.
 
-Add a decision log entry in `docs/design-decisions/` (see its README). Now findings can't be
+Before bringing a finding to the owner, check `docs/decided.md`; if it's answered there, apply that
+answer. Bring all the owner's questions in one round.
+
+Add a decision log entry in `docs/design-decisions/` (see its README), and add a line to
+`docs/decided.md` for any decision that will come up again. Now findings can't be
 built or shipped until they have a decision. Don't make these decisions for the owner.
 
 After fixes, run **one light check** on just the changed parts, using the roles that raised the
