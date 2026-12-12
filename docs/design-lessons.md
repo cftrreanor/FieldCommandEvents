@@ -696,6 +696,20 @@ note, a bar while editing with nobody signed up, opening sign-up, duplicating), 
   conference screens, about 25 in the live app; owner: "log it as an issue (and a principle) for future
   building").
 
+## L51. Reviewer suggestions are checked against the owner's decisions, and anything new on screen is named
+Before a reviewer's suggestion goes into a batch for the owner, check it against docs/design-decisions/ and DESIGN.md.
+If it reverses an owner decision, bring it as its own question naming that decision. When asking the owner to approve
+a batch of fixes, list separately anything people would newly see (a countdown, a new layout, a new line of words), so
+a "Yes" to the batch never approves something the owner hasn't noticed.
+- **Why:** a "Yes" to a list of 28 fixes isn't a decision about the one that changes the screen. The owner found each
+  of these only on the canvas or in screenshots, and each cost a round.
+- **Seen in:** volunteer event-day, 2026-12-12: the panel's two-column computer layout, accepted with the batch (owner:
+  "This is the first time I'm seeing this layout. I don't like it", EV24); a gray dark-mode text that went against
+  my-events item 21 (EV27); and the Undo countdown from the light check (owner: "when in the world did a countdown
+  creep in?", EV35).
+- **Check:** for each fix in a batch, ask "would the owner see something they haven't approved?" and "does an earlier
+  decision say otherwise?"; either one makes it its own question.
+
 ## Self-check before a review
 
 Go through every screen, in light **and dark**, at phone **and** desktop. Fix anything that fails
@@ -743,6 +757,7 @@ before the panel sees it.
 - [ ] **L43** Every change after publishing says who already signed up and whether they're told; rules that leave old sign-ups in place stay visible until dealt with
 - [ ] **L44** Every mock-up-vs-built pair compared; each difference fixed or logged as a builder choice for the owner
 - [ ] **L50** Email is mentioned only where the organizer chooses to send one, or affected people would expect one
+- [ ] **L51** Every reviewer suggestion checked against owner decisions; anything new on screen asked about on its own
 - [ ] **L49** Every email the change sends is on the admin emails list (src/lib/system-emails.ts) and uses its saved wording
 - [ ] `npm run lint` passes (includes the automatic checks)
 

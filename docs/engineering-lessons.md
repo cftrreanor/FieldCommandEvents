@@ -104,6 +104,7 @@ helper the database matches, with a test that the two agree, including time zone
 - **Again in:** More options light check, 2026-12-08 (import kept a teen's own phone number, breaking "never the teen's
   number" that the roster keeps). **Sharper rule:** every privacy rule about under-18s is listed with every way data
   comes in (sign-up, group, import, organizer adds) and has a test for each.
+- **Again in:** volunteer event-day built check, 2026-12-12 (the page offers marking only on the Now card, but `set_volunteer_status` let a Coordinator change ended and earlier-day shifts; Engineer, severity 2, issue 484).
 
 ## E7. Check-then-act happens in one step
 Don't read a count, then act on it in a second call. Lock the row (`for update`), or do it in one statement
@@ -119,6 +120,7 @@ depend on a part being on take a share lock.
 - **Again in:** volunteer fixes mock-ups, 2026-12-08 (Undo of a just-saved job would check for sign-ups, then delete,
   and deleting cascades to sign-ups). **Sharper rule:** an Undo that deletes locks the row and re-checks "no sign-ups"
   in the delete's own `where`.
+- **Again in:** volunteer event-day built check, 2026-12-12 (the "already so" branch treated someone else's identical change as the caller's retry and returned Undo, which then reversed the other person's mark; a no-op answer must say whose change it was; Engineer, severity 2, with the consultant at 3).
 
 ## E8. Every change goes through its guarded function
 When a change needs a confirm, an email, or a check, grant only what creating a row needs (`insert`), and make every
@@ -196,6 +198,7 @@ the new page's.
   limits.
 - **Again in:** conference setup light check, 2026-12-09 (a times change checks booked families with the signed-in
   person's access, but only the teacher can read bookings, so a co-host's save drops families unseen; Engineer, Next).
+- **Again in:** volunteer event-day built check, 2026-12-12 (the roster never sent an under-18's own phone, but sent their own email under a button labeled with the parent's name; a rule about a minor's contact covers every channel; Engineer, severity 3).
 
 ## E15. An email address isn't a person
 Rows or sign-ups that share an email can be different people (a parent and a teen). Nothing merges people, their
@@ -216,6 +219,7 @@ someone, clearing picks) cleans up or skips the entries that no longer make sens
   before Next set up history, so Back reloaded the page).
 - **Check:** script a browser through Back and Forward from every step, after Confirm, after a remove, and after
   changing who's signing up.
+- **Again in:** volunteer event-day built check, 2026-12-12 (a drawer that adds a history entry for Back ran `history.back()` on close while a link in it navigated, so picking a job bounced back; close first, then go; Engineer, confirmed by the builder).
 
 ## Self-check before handing back a build
 
