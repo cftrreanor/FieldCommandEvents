@@ -1,0 +1,308 @@
+// Final event-day set (owner-approved rules), one route: /qa/volunteer-event-day/final?state=… Throwaway mock
+// (src/app/qa/ is git-ignored). Static: no database, no sign-in. Made-up people only.
+import "../mock.css";
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { HeaderBar, headerLinkClass } from "@/components/logo";
+import { LeadStations, type LeadStation } from "@/app/dashboard/events/[eventId]/lead-stations";
+import { EventDayBoard } from "../board";
+import { PeopleBoard } from "./people";
+import { ParkingBands } from "../band-board";
+import { FestivalBoard, RoomStop } from "../festival";
+import type { JobTab } from "../jobbar";
+import { EVENT, PARKING, PARKING_TWO_DAY, TICKETS, TICKETS_TWO_DAY, clock, type MockJob } from "../data";
+import { AWAY_OVERDUE, BANDS, BANDS_MIDDAY, CONCESSIONS, CONTEST, CONTEST_NOW, CONTEST_PARKING, FESTIVAL, FEST_NOW, MARKS, MARKS_MOVED, MIDDAY, ROOMS, withElmAway } from "../data2";
+import { Frame } from "./frame";
+
+export const metadata: Metadata = { title: "Event day, final set", robots: { index: false } };
+
+const h = (hh: number, mm = 0) => hh * 60 + mm;
+const Q = "/qa/volunteer-event-day/final?state=";
+const SAM = PARKING.shifts[2].people.filter((p) => p.name === "Sam Ortiz").map((p) => p.id);
+const LATE_COMERS = PARKING.shifts[2].people.filter((p) => p.name === "Sam Ortiz" || p.name === "Maya Chen").map((p) => p.id);
+
+type V = { t: number; job?: "parking" | "tickets"; phase: "before" | "day" | "after" | "loading" | "loadfail"; multiDay?: boolean; arrived?: string[]; barArrived?: string[]; many?: boolean; noShow?: string[] };
+const VOL: Record<string, V> = {
+  "v-now": { t: h(19, 20), phase: "day" },
+  "v-undo": { t: h(19, 20), phase: "day" },
+  "v-everyone": { t: h(19, 40), phase: "day", arrived: LATE_COMERS },
+  "v-between": { t: h(20, 40), phase: "day", arrived: LATE_COMERS },
+  "v-late": { t: h(24, 20), phase: "day", arrived: LATE_COMERS },
+  "v-multiday": { t: h(19, 20), phase: "day", multiDay: true },
+  "v-tickets": { t: h(19, 20), job: "tickets", phase: "day" },
+  "v-many": { t: h(19, 20), phase: "day", many: true },
+  "v-offline": { t: h(19, 20), phase: "day" },
+  "v-before": { t: 0, phase: "before" },
+  "v-after": { t: h(40), phase: "after", arrived: LATE_COMERS },
+  "v-loading": { t: h(19, 20), phase: "loading" },
+  "v-menu-adult": { t: h(19, 20), phase: "day" },
+  "v-menu-minor": { t: h(19, 20), phase: "day" },
+  "v-noshow": { t: h(19, 20), phase: "day" },
+  // Issue 394 new states
+  "v-failed": { t: h(19, 20), phase: "day" },
+  "v-menu-nonumber": { t: h(20, 40), phase: "day", arrived: LATE_COMERS },
+  // EV26 new states
+  "v-settled": { t: h(19, 20), phase: "day", noShow: SAM, barArrived: SAM },
+  "v-saving": { t: h(19, 20), phase: "day" },
+  "v-loadfail": { t: h(19, 20), phase: "loadfail" },
+};
+
+/** "2 not here", "All here", "Next 9:00 PM", or after the event "24 of 25 came". */
+function volNote(j: MockJob, t: number, phase: V["phase"], arrived: string[]): { note: string; needs?: boolean } {
+  const sat = j.shifts.filter((s) => s.day === "sat");
+  const came = (s: (typeof sat)[number], at: number) => s.people.filter((p) => arrived.includes(p.id) || (p.arrived !== null && s.start + p.arrived <= at)).length;
+  if (phase === "after") {
+    const all = j.shifts.reduce((n, s) => n + s.people.length, 0);
+    return { note: `${j.shifts.reduce((n, s) => n + came(s, Infinity), 0)} of ${all} came` };
+  }
+  const now = sat.find((s) => s.start <= t && t < s.end);
+  if (now) {
+    const missing = now.people.length - came(now, t);
+    return missing > 0 ? { note: `${missing} not here`, needs: true } : { note: "All here" };
+  }
+  const next = sat.find((s) => s.start > t);
+  return next ? { note: `Next ${clock(next.start)}` } : { note: "Shifts over" };
+}
+
+export default async function FinalMock({ searchParams }: { searchParams: Promise<{ state?: string; job?: string; open?: string }> }) {
+  const { state = "v-now", job: jobParam, open } = await searchParams;
+
+  // ---- Spring Carnival (a volunteer event): this Coordinator leads Parking and Ticket booth ----
+  const v = VOL[state];
+  if (v) {
+    const base = v.multiDay ? [PARKING_TWO_DAY, TICKETS_TWO_DAY] : [PARKING, TICKETS];
+    const jobId = jobParam === "tickets" || jobParam === "parking" ? jobParam : (v.job ?? "parking");
+    const job = base.find((j) => j.id === jobId)!;
+    const href = (id: string) => `${Q}${state}&job=${id}`;
+    const jobs: JobTab[] = base.map((j) => ({
+      id: j.id,
+      label: j.name,
+      href: href(j.id),
+      icon: "checkin" as const,
+      ...volNote(j, v.t, v.phase, v.barArrived ?? v.arrived ?? []),
+    })).map((j) => (j.note === "All here" ? { ...j, note: "✓ All here" } : j.note === "Shifts over" ? { ...j, note: "Done for today" } : j));
+    if (v.many)
+      jobs.push(
+        { id: "face", label: "Face painting", note: "✓ All here", href: "#", icon: "checkin" },
+        { id: "games", label: "Games", note: "Next 8:00 PM", href: "#", icon: "checkin" },
+        { id: "bake", label: "Bake sale", note: "1 not here", needs: true, href: "#", icon: "checkin" },
+      );
+    if (v.phase === "loading") {
+      return (
+        <Shell bar ev2>
+          <Frame title="Event day" back={EVENT.name} jobs={jobs} current={job.id} tapLine={false} fresh={false} v2 loading>
+            <div aria-hidden className="mt-4 space-y-4">
+              {[0, 1, 2].map((n) => (
+                <div key={n} className="h-32 rounded-lg border border-border bg-surface motion-safe:animate-pulse" />
+              ))}
+            </div>
+          </Frame>
+        </Shell>
+      );
+    }
+    if (v.phase === "loadfail") {
+      return (
+        <Shell ev2>
+          <Frame title="Event day" back={EVENT.name} jobs={[]} current="" tapLine={false} fresh={false} v2>
+            <div role="alert" className="mt-4 rounded-lg border-2 border-border bg-surface px-4 py-4">
+              <p className="font-semibold">Couldn&apos;t load the day</p>
+              <p className="mt-1 text-sm text-muted">Check your signal, then try again.</p>
+              <button type="button" className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground sm:w-auto">
+                Try again
+              </button>
+            </div>
+          </Frame>
+        </Shell>
+      );
+    }
+    if (v.phase === "before") {
+      return (
+        <Shell ev2>
+          <Frame title="Event day" back={EVENT.name} jobs={[]} current="" tapLine={false} fresh={false}>
+            <div className="mt-4">
+              <LeadStations tight stations={base.map(builtStation)} eventDay={false} unlockLabel={EVENT.date} />
+            </div>
+          </Frame>
+        </Shell>
+      );
+    }
+    const after = v.phase === "after";
+    return (
+      <Shell bar ev2>
+        <Frame
+          title="Event day"
+          back={EVENT.name}
+          jobs={jobs}
+          current={job.id}
+          jobName={job.name}
+          place={job.location}
+          tapLine={!after}
+          fresh={!after}
+          openMore={open === "more"}
+          openList={open === "list"}
+          v2
+        >
+          <PeopleBoard key={`${state}-${job.id}`} job={job} t={v.t} phase={after ? "after" : "day"} multiDay={v.multiDay} arrivedLater={v.arrived} initNoShow={v.noShow} liveId={job.id} />
+        </Frame>
+      </Shell>
+    );
+  }
+
+  // ---- Hill Country Marching Classic (a band contest): Parking (bands and volunteers) and Concessions ----
+  const B: Record<string, { now: string; bands: typeof BANDS; t: number; bandNote: { note: string; needs?: boolean }; focus?: string; duty?: "bands" | "volunteers"; conc?: boolean }> = {
+    "b-bands": { now: CONTEST_NOW, bands: BANDS, t: h(9, 40), bandNote: { note: "1 late", needs: true } },
+    "b-tap": { now: CONTEST_NOW, bands: BANDS, t: h(9, 40), bandNote: { note: "1 late", needs: true } },
+    "b-volunteers": { now: CONTEST_NOW, bands: BANDS, t: h(9, 40), bandNote: { note: "1 late", needs: true }, duty: "volunteers" },
+    "b-late": { now: CONTEST_NOW, bands: BANDS, t: h(9, 40), bandNote: { note: "1 late", needs: true }, focus: "b6" },
+    "b-away-drawer": { now: MIDDAY, bands: BANDS_MIDDAY, t: h(12), bandNote: { note: "Next due 12:15 PM" } },
+    "b-away-kb": { now: MIDDAY, bands: BANDS_MIDDAY, t: h(12), bandNote: { note: "Next due 12:15 PM" } },
+    "b-away-card": { now: "2027-10-23T12:05:00-05:00", bands: withElmAway(BANDS_MIDDAY), t: h(12, 5), bandNote: { note: "1 away" } },
+    "b-overdue": { now: AWAY_OVERDUE, bands: withElmAway(BANDS_MIDDAY), t: h(12, 45), bandNote: { note: "2 late", needs: true } },
+    "b-concessions": { now: CONTEST_NOW, bands: BANDS, t: h(9, 40), bandNote: { note: "1 late", needs: true }, conc: true },
+    // Owner (2026-12-12): the Volunteers side redrawn in the new volunteer style. The old states above stay as shot.
+    "v-parking-volunteers": { now: CONTEST_NOW, bands: BANDS, t: h(9, 40), bandNote: { note: "1 late", needs: true }, duty: "volunteers" },
+    "v-concessions": { now: CONTEST_NOW, bands: BANDS, t: h(9, 40), bandNote: { note: "1 late", needs: true }, conc: true },
+  };
+  const b = B[state];
+  if (b) {
+    const vol = volNote(CONTEST_PARKING, b.t, "day", []);
+    const parts = [b.bandNote.needs && (state.startsWith("v-") ? b.bandNote.note.replace(" late", " band late") : b.bandNote.note), vol.needs && vol.note].filter(Boolean) as string[];
+    const parkingNote = parts.length ? { note: parts.join(" · "), needs: true } : b.bandNote;
+    const stem = state === "b-volunteers" ? "b-bands" : state;
+    const jobs: JobTab[] = [
+      { id: "parking", label: "Parking", href: `${Q}${stem}`, icon: "station", ...parkingNote },
+      { id: "concessions", label: "Concessions", href: `${Q}b-concessions`, icon: "checkin", ...volNote(CONCESSIONS, b.t, "day", []) },
+    ];
+    const duties = [
+      { id: "bands", label: "Bands", href: `${Q}${stem}`, ...b.bandNote },
+      { id: "volunteers", label: "Volunteers", href: `${Q}b-volunteers`, ...vol },
+    ];
+    if (state.startsWith("v-")) {
+      const tick = (n: { note: string; needs?: boolean }) => (n.note === "All here" ? { ...n, note: "✓ All here" } : n);
+      const vJobs: JobTab[] = [
+        { id: "parking", label: "Parking", href: `${Q}v-parking-volunteers`, icon: "station", ...parkingNote },
+        { id: "concessions", label: "Concessions", href: `${Q}v-concessions`, icon: "checkin", ...tick(volNote(CONCESSIONS, b.t, "day", [])) },
+      ];
+      const vDuties = [
+        { id: "bands", label: "Bands", href: `${Q}b-bands`, ...b.bandNote },
+        { id: "volunteers", label: "Volunteers", href: `${Q}v-parking-volunteers`, ...tick(vol) },
+      ];
+      return (
+        <Shell bar ev2>
+          {b.conc ? (
+            <Frame title="Contest day" back={CONTEST.name} jobs={vJobs} current="concessions" jobName="Concessions" place={CONCESSIONS.location} v2>
+              <PeopleBoard key={state} job={CONCESSIONS as MockJob} t={b.t} />
+            </Frame>
+          ) : (
+            <Frame title="Contest day" back={CONTEST.name} jobs={vJobs} current="parking" jobName="Parking" place={CONTEST_PARKING.location} duties={vDuties} duty="volunteers" v2>
+              <PeopleBoard key={state} job={CONTEST_PARKING} t={b.t} />
+            </Frame>
+          )}
+        </Shell>
+      );
+    }
+    if (b.conc) {
+      return (
+        <Shell bar>
+          <Frame title="Contest day" back={CONTEST.name} jobs={jobs} current="concessions" jobName="Concessions" place={CONCESSIONS.location} cardOnPhone>
+            <EventDayBoard job={CONCESSIONS} t={b.t} bare />
+          </Frame>
+        </Shell>
+      );
+    }
+    const volunteers = b.duty === "volunteers";
+    return (
+      <Shell bar>
+        <Frame
+          title="Contest day"
+          back={CONTEST.name}
+          jobs={jobs}
+          current="parking"
+          jobName="Parking"
+          place={CONTEST_PARKING.location}
+          duties={duties}
+          duty={volunteers ? "volunteers" : "bands"}
+          cardOnPhone={volunteers}
+        >
+          {volunteers ? <EventDayBoard job={CONTEST_PARKING} t={b.t} bare /> : <ParkingBands key={state} bands={b.bands} now={new Date(b.now).toISOString()} focus={b.focus} />}
+        </Frame>
+      </Shell>
+    );
+  }
+
+  // ---- Spring Choir Festival: a room Coordinator's stop (one job), and the organizer's day view ----
+  if (state.startsWith("f-")) {
+    if (state === "f-day") {
+      return (
+        <Shell>
+          <Frame title="Event day" back={FESTIVAL.name} jobs={[]} current="">
+            <FestivalBoard marks={MARKS} now={new Date(FEST_NOW.e).toISOString()} />
+          </Frame>
+        </Shell>
+      );
+    }
+    const room = ROOMS[1];
+    const moved = state === "f-moved";
+    return (
+      <Shell>
+        <Frame title="Event day" back={FESTIVAL.name} jobs={[]} current="" jobName={room.name} place={`Stop ${room.path_order} of ${ROOMS.length} · ${room.note}`}>
+          <div className="mt-4">
+            <RoomStop
+              key={state}
+              roomId={room.id}
+              marks={moved ? MARKS_MOVED : MARKS}
+              now={new Date(moved ? FEST_NOW.g : state === "f-tap" ? "2027-03-20T10:31:00-05:00" : FEST_NOW.e).toISOString()}
+              openDone={moved}
+            />
+          </div>
+        </Frame>
+      </Shell>
+    );
+  }
+  return <Shell>Unknown state</Shell>;
+}
+
+function builtStation(j: MockJob): LeadStation {
+  return {
+    id: j.id,
+    name: j.name,
+    checkpoint: null,
+    location: j.location,
+    instructions: j.instructions,
+    shifts: j.shifts.map((s) => ({
+      id: s.id,
+      title: s.title,
+      time: `${clock(s.start)} – ${clock(s.end)} CDT`,
+      capacity: s.cap,
+      now: false,
+      over: false,
+      volunteers: s.people.map((p) => ({
+        assignmentId: p.id,
+        name: p.name,
+        phone: null,
+        phoneDisplay: null,
+        checkedIn: false,
+        minor: Boolean(p.minor),
+        signedUpBy: p.minor ? (p.parent ?? null) : null,
+        guardianConfirmed: p.guardianConfirmed,
+      })),
+    })),
+  };
+}
+
+function Shell({ children, bar = false, ev2 = false }: { children: ReactNode; bar?: boolean; ev2?: boolean }) {
+  return (
+    <div className="flex flex-1 flex-col">
+      <HeaderBar href="#">
+        <span className={headerLinkClass}>My events</span>
+        <span className={`${headerLinkClass} hidden lg:block`}>My volunteering</span>
+        <span className={`${headerLinkClass} hidden lg:block`}>Account</span>
+        <span className={`${headerLinkClass} lg:hidden`}>Menu</span>
+      </HeaderBar>
+      <main data-ev2={ev2 || undefined} className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
+        {children}
+      </main>
+      {bar && <div aria-hidden data-day-spacer className="h-16 md:hidden" />}
+    </div>
+  );
+}

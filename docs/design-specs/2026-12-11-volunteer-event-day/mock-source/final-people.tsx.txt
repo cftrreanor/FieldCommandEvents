@@ -1,0 +1,661 @@
+"use client";
+
+// The volunteers list for event day (owner decisions EV11, EV12, EV21, EV26). The tapped button turns into Undo for 10
+// seconds and the row holds still, but every count moves at the tap. "Contact" and "No-show" on phones, ⋯ on wide;
+// the next shift becomes the Now card 30 minutes before it starts. Throwaway: nothing here is imported by the app.
+
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { Button } from "@/components/ui";
+import { SetupDrawer } from "@/components/setup-drawer";
+import { InfoLine } from "@/app/dashboard/team/team-parts";
+import { PHONE_SEEN_MORE } from "@/lib/group-signup";
+import { EVENT, clock, pretty, range, type MockJob, type MockShift, type Person } from "../data";
+import { publishLive } from "../jobbar";
+import { UndoButton, useInPlace, type Act } from "./undo";
+
+const onConnection = (fn: () => void) => {
+  window.addEventListener("online", fn);
+  window.addEventListener("offline", fn);
+  return () => {
+    window.removeEventListener("online", fn);
+    window.removeEventListener("offline", fn);
+  };
+};
+export const useOnline = () => useSyncExternalStore(onConnection, () => navigator.onLine, () => true);
+const wideQ = "(min-width: 768px)";
+const onWide = (fn: () => void) => {
+  const m = window.matchMedia(wideQ);
+  m.addEventListener("change", fn);
+  return () => m.removeEventListener("change", fn);
+};
+export const useWide = () => useSyncExternalStore(onWide, () => window.matchMedia(wideQ).matches, () => false);
+
+const EARLY = 30; // The next shift becomes the Now card 30 minutes before it starts (EV21, EV26).
+
+const HERE: Act = { done: "Marked as here", fail: "Not marked as here", tone: "here" };
+const NO_SHOW: Act = { done: "Marked as no-show", fail: "Not marked as no-show", tone: "noshow" };
+const TO_WAITING: Act = { done: "Changed to not here yet", fail: "Not changed", tone: "plain" };
+const TO_HERE: Act = { done: "Changed to here", fail: "Not changed", tone: "here" };
+
+const spots = (n: number) => `${n} open ${n === 1 ? "spot" : "spots"}`;
+/** "20 min late", "1 hr 20 min late". */
+function late(min: number) {
+  if (min <= 0) return "Due now";
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return `${h ? `${h} hr${m ? " " : ""}` : ""}${m ? `${m} min` : ""} late`;
+}
+
+type Group = "missing" | "here" | "noshow";
+
+export function PeopleBoard({
+  job,
+  t,
+  phase = "day",
+  multiDay = false,
+  arrivedLater = [],
+  initNoShow = [],
+  liveId,
+}: {
+  job: MockJob;
+  t: number;
+  phase?: "day" | "after";
+  multiDay?: boolean;
+  arrivedLater?: string[];
+  initNoShow?: string[];
+  /** Tell the bottom bar and job switch this job's status, so they change at the tap too. */
+  liveId?: string;
+}) {
+  const [marked, setMarked] = useState<string[]>(arrivedLater);
+  const [unmarked, setUnmarked] = useState<string[]>([]);
+  const [noShow, setNoShow] = useState<string[]>(initNoShow);
+  const [day, setDay] = useState<"fri" | "sat">("sat");
+  const online = useOnline();
+  const u = useInPlace();
+  const [slot, setSlot] = useState<Element | null>(null);
+  useEffect(() => setSlot(document.querySelector("[data-title-aside]")), []);
+
+  const isHere = (s: MockShift, p: Person) =>
+    !unmarked.includes(p.id) && (marked.includes(p.id) || (p.arrived !== null && s.start + p.arrived <= t));
+  /** Where a person really is: counts always use this, at the moment of the tap. */
+  const real = (s: MockShift, p: Person): Group => (noShow.includes(p.id) ? "noshow" : isHere(s, p) ? "here" : "missing");
+
+  const today = job.shifts.filter((s) => s.day === day);
+  const live = day === "sat" && phase === "day";
+  const current = live ? today.find((s) => s.start <= t && t < s.end) : undefined;
+  const upcoming = live ? today.filter((s) => s.start > t) : [];
+  const soon = !current && upcoming[0] && upcoming[0].start - t <= EARLY ? upcoming[0] : undefined;
+  const now = current ?? soon;
+  const later = upcoming.filter((s) => s !== soon);
+  const earlier = today.filter((s) => (day === "fri" || phase === "after" ? true : s.end <= t));
+  const next = upcoming[0];
+
+  const set = (p: Person, g: Group) => {
+    setNoShow((n) => (g === "noshow" ? [...n.filter((x) => x !== p.id), p.id] : n.filter((x) => x !== p.id)));
+    setMarked((m) => (g === "here" ? [...m.filter((x) => x !== p.id), p.id] : m.filter((x) => x !== p.id)));
+    setUnmarked((m) => (g === "missing" ? [...m.filter((x) => x !== p.id), p.id] : m.filter((x) => x !== p.id)));
+  };
+  const move = (s: MockShift, p: Person, to: Group, act: Act) => {
+    const from = real(s, p);
+    u.run(p.id, p.name, act, () => set(p, to), () => set(p, from), from);
+  };
+  const kit: Kit = { online, u, move, real };
+
+  // The bar's status for this job, from the same counts as the card.
+  const missingNow = current ? current.people.filter((p) => real(current, p) === "missing").length : 0;
+  const status = current
+    ? missingNow > 0
+      ? { note: `${missingNow} not here`, needs: true }
+      : { note: "✓ All here" }
+    : next
+      ? { note: `Next ${clock(next.start)}` }
+      : { note: "Done for today" };
+  useEffect(() => {
+    if (liveId && phase === "day") publishLive(liveId, status);
+  }, [liveId, phase, status.note, status.needs]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div>
+      {u.liveRegion}
+      {multiDay &&
+        slot &&
+        createPortal(
+          // Owner (06): the day picker sits beside the page title, so it doesn't add a row.
+          <div role="group" aria-label="Day" className="-my-1 flex shrink-0 gap-1.5 sm:gap-2">
+            {(
+              [
+                ["fri", EVENT.friday, ""],
+                ["sat", EVENT.date, "(today)"],
+              ] as const
+            ).map(([d, label, extra]) => (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={day === d}
+                onClick={() => setDay(d)}
+                className={`min-h-11 rounded-md px-2 text-[13px] leading-tight font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:px-3 sm:text-sm ${
+                  day === d ? "bg-brand text-brand-foreground" : "border border-field-border bg-surface text-foreground"
+                }`}
+              >
+                {label}
+                {extra && <span className="block sm:ml-1 sm:inline">{extra}</span>}
+              </button>
+            ))}
+          </div>,
+          slot,
+        )}
+
+      {phase === "after" && (
+        <p className="mt-3 rounded-lg bg-brand-soft px-3 py-2 text-sm dark:bg-[#1b3a57]">The event is over. Phone numbers are hidden&nbsp;now.</p>
+      )}
+
+      {now ? (
+        <NowShift shift={now} t={t} soon={now === soon} kit={kit} />
+      ) : (
+        live && (
+          <section aria-labelledby="now-heading" className="mt-4 sm:mt-5">
+            <h3 id="now-heading" className="text-base font-semibold">
+              Now
+            </h3>
+            <div className="mt-2 rounded-lg border-2 border-border bg-background px-3 py-3">
+              {next ? (
+                <>
+                  <p className="font-semibold">No shift right now</p>
+                  <p className="text-sm">
+                    Next: {next.title} at {clock(next.start)} · <span className="tabular-nums">{next.people.length}</span> signed up
+                  </p>
+                </>
+              ) : (
+                <p className="font-semibold">Done for today</p>
+              )}
+            </div>
+          </section>
+        )
+      )}
+      <details className="group mt-3 rounded-lg border border-border px-3 sm:mt-4">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium">
+          <span aria-hidden className="text-xs text-muted transition-transform group-open:rotate-90">
+            ▶
+          </span>
+          Instructions
+        </summary>
+        <p className="pb-3 text-sm whitespace-pre-line text-muted">{job.instructions}</p>
+      </details>
+
+      {later.length > 0 && (
+        <>
+          <h3 className="mt-5 text-base font-semibold">Later today</h3>
+          <div className="mt-2 space-y-3">
+            {later.map((s) => (
+              <LaterShift key={s.id} shift={s} />
+            ))}
+          </div>
+        </>
+      )}
+      {earlier.length > 0 && (
+        <>
+          <h3 className="mt-5 text-base font-semibold">{day === "fri" ? EVENT.friday : phase === "after" ? "Every shift" : t >= 1440 ? "Earlier" : "Earlier today"}</h3>
+          <ul className="mt-2 divide-y divide-border overflow-hidden rounded-lg border border-border">
+            {earlier.map((s) => (
+              <EarlierShift key={s.id} shift={s} isHere={isHere} />
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+type Kit = {
+  online: boolean;
+  u: ReturnType<typeof useInPlace>;
+  move: (s: MockShift, p: Person, to: Group, act: Act) => void;
+  real: (s: MockShift, p: Person) => Group;
+};
+
+function NowShift({ shift: s, t, soon, kit }: { shift: MockShift; t: number; soon: boolean; kit: Kit }) {
+  const byName = [...s.people].sort((a, b) => a.name.localeCompare(b.name));
+  // A row stays in the group it was tapped in while its Undo shows (EV11); the counts don't wait (EV26).
+  const shown = (p: Person): Group => (kit.u.recent(p.id)?.from as Group | undefined) ?? kit.real(s, p);
+  const count = (g: Group) => byName.filter((p) => kit.real(s, p) === g).length;
+  const rows = (g: Group) => byName.filter((p) => shown(p) === g);
+  const missing = rows("missing");
+  const here = rows("here");
+  const gone = rows("noshow");
+  const gaps = s.cap - s.people.length;
+  const started = t >= s.start;
+  const overnight = s.end > 1440 && s.start < 1440;
+  return (
+    <section aria-labelledby="now-heading" className="mt-4 sm:mt-5">
+      <h3 id="now-heading" className="text-base font-semibold">
+        {soon ? `Starting soon · ${clock(s.start)}` : "Now"}
+      </h3>
+      <div className="mt-2 rounded-lg border-2 border-brand">
+        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-t-[18px] bg-brand-soft px-3 py-2.5 dark:bg-[#1b3a57]">
+          <h4 className="font-semibold">
+            <span className="whitespace-nowrap">{range(s).replace(" (next day)", "")}</span> · {s.title}
+          </h4>
+          <p className="text-sm font-semibold whitespace-nowrap">
+            {overnight && <span className="font-normal">Ends {clock(s.end)} · </span>}
+            <span className="tabular-nums">
+              {count("here")} of {s.people.length}
+            </span>{" "}
+            here
+            {gaps > 0 && <span className="font-normal"> · {spots(gaps)}</span>}
+          </p>
+        </header>
+
+        {missing.length > 0 ? (
+          <>
+            <h4 className="px-3 pt-3 text-sm font-semibold">
+              <span aria-hidden className="text-warning">
+                ◆{" "}
+              </span>
+              Not here yet · <span className="tabular-nums">{count("missing")}</span>
+            </h4>
+            <ul className="divide-y divide-border">
+              {missing.map((p) => (
+                <PersonRow key={p.id} p={p} shift={s} t={t} kit={kit} group="missing" started={started} />
+              ))}
+            </ul>
+          </>
+        ) : (
+          count("missing") === 0 && (
+            <p className="px-3 pt-3 font-semibold text-success">
+              ✓ Everyone&apos;s here{gaps > 0 && <span className="whitespace-nowrap"> · {spots(gaps)}</span>}
+            </p>
+          )
+        )}
+
+        {here.length > 0 && (
+          <>
+            <h4 className="px-3 pt-4 text-sm font-semibold">
+              Here · <span className="tabular-nums">{count("here")}</span>
+            </h4>
+            <ul className="divide-y divide-border">
+              {here.map((p) => (
+                <PersonRow key={p.id} p={p} shift={s} t={t} kit={kit} group="here" started={started} />
+              ))}
+            </ul>
+          </>
+        )}
+        {gone.length > 0 && (
+          <>
+            <h4 className="mt-2 border-t border-border px-3 pt-3 text-sm font-semibold">
+              No-show · <span className="tabular-nums">{count("noshow")}</span>
+            </h4>
+            <ul className="divide-y divide-border">
+              {gone.map((p) => (
+                <PersonRow key={p.id} p={p} shift={s} t={t} kit={kit} group="noshow" started={started} />
+              ))}
+            </ul>
+          </>
+        )}
+        <div className="border-t border-border px-3 py-1 text-sm text-muted">
+          <InfoLine name="About phone numbers" line={<span>Who sees phone numbers</span>}>
+            <p>{PHONE_SEEN_MORE}</p>
+          </InfoLine>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** "Under 18", "✓ Guardian confirmed", or "⚠ Guardian not confirmed": flat chips beside the name. */
+export function Tags({ p }: { p: Person }) {
+  if (!p.minor) return null;
+  const chip = "inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold";
+  return (
+    <>
+      <span className={`${chip} bg-background ring-1 ring-border`}>Under 18</span>
+      {p.guardianConfirmed ? (
+        <span className={`${chip} bg-success-soft text-success`}>✓ Guardian confirmed</span>
+      ) : (
+        <span className={`${chip} bg-warning-soft text-warning`}>
+          <span aria-hidden>⚠&nbsp;</span>Guardian not confirmed
+        </span>
+      )}
+    </>
+  );
+}
+
+const first = (name?: string) => (name ?? "").split(" ")[0];
+
+/**
+ * One row for every group. Not here yet: Mark as here (Undo for 10 seconds after), then Contact and, once the shift
+ * has started, No-show (phones), or ⋯ (wide). Here and No-show: the name, and ⋯ to contact or change it.
+ */
+function PersonRow({ p, shift, t, kit, group, started }: { p: Person; shift: MockShift; t: number; kit: Kit; group: Group; started: boolean }) {
+  const [shown, setShown] = useState(false);
+  const wide = useWide();
+  const { u, online } = kit;
+  const r = u.recent(p.id);
+  const failed = u.failed(p.id);
+  const saving = u.saving(p.id);
+  const acting = group === "missing" || !!r || !!failed;
+  const unsure = p.minor && !p.guardianConfirmed;
+  const busy = !online || (u.busy && !saving);
+
+  const status = r ? (
+    <p className={`text-sm font-semibold ${r.act.tone === "here" ? "text-success" : r.act.tone === "noshow" ? "text-danger" : "text-muted"}`}>
+      {r.act.tone === "here" && "✓ "}
+      {r.act.done}
+    </p>
+  ) : failed ? (
+    <p className="text-sm font-semibold text-danger">
+      <span aria-hidden>⚠ </span>
+      {failed.act.fail}. Check your signal
+    </p>
+  ) : group === "missing" && started ? (
+    <p className="text-sm text-muted">{late(t - shift.start)}</p>
+  ) : null;
+
+  const actions =
+    group === "here"
+      ? [{ label: "Change to not here yet", onClick: () => kit.move(shift, p, "missing", TO_WAITING) }]
+      : group === "noshow"
+        ? [{ label: "Change to here", onClick: () => kit.move(shift, p, "here", TO_HERE) }]
+        : wide && started
+          ? [{ label: "Mark as no-show", danger: true, onClick: () => kit.move(shift, p, "noshow", NO_SHOW) }]
+          : [];
+
+  const main = "flex-1 sm:min-w-40 sm:flex-none";
+  if (!acting) {
+    return (
+      <li className="flex items-center justify-between gap-3 px-3 py-2">
+        <div className="min-w-0">
+          <Name p={p} check={group === "here"} muted={group === "noshow"} />
+          {status}
+          {shown && <ShownNumber p={p} onHide={() => setShown(false)} />}
+        </div>
+        <ContactMenu p={p} onShow={() => setShown(true)} actions={online ? actions : []} />
+      </li>
+    );
+  }
+  return (
+    <li className="grid gap-2 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4">
+      <div className="min-w-0">
+        <Name p={p} />
+        {unsure && <p className="text-sm font-medium">Check with the Host before {first(p.name)} starts</p>}
+        {status}
+        {shown && <ShownNumber p={p} onHide={() => setShown(false)} />}
+      </div>
+      <div className="flex items-center gap-2">
+        {r ? (
+          <UndoButton className={main} onClick={() => u.takeBack(p.id)} label={`${r.act.done}, ${p.name}`} at={r.at} />
+        ) : failed ? (
+          <Button type="button" className={main} onClick={failed.retry}>
+            Try again
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            className={`${main} aria-disabled:cursor-not-allowed ${busy ? "opacity-50" : ""}`}
+            aria-label={saving ? `Saving: ${p.name}` : `Mark ${p.name} as here`}
+            aria-disabled={busy || saving || undefined}
+            onClick={() => !busy && !saving && kit.move(shift, p, "here", HERE)}
+          >
+            {saving ? "Saving…" : "Mark as here"}
+          </Button>
+        )}
+        <ContactMenu p={p} labelled onShow={() => setShown(true)} actions={online && !r ? actions : []} />
+        {!wide && started && !r && !failed && !saving && group === "missing" && (
+          <button
+            type="button"
+            disabled={!online}
+            aria-label={`No-show: ${p.name}`}
+            onClick={() => kit.move(shift, p, "noshow", NO_SHOW)}
+            className="inline-flex min-h-11 shrink-0 items-center px-1.5 text-sm font-semibold text-danger underline underline-offset-2 disabled:opacity-50"
+          >
+            No-show
+          </button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function Name({ p, muted = false, check = false }: { p: Person; muted?: boolean; check?: boolean }) {
+  return (
+    <p className={`flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold ${muted ? "text-muted" : ""}`}>
+      {check && (
+        <span aria-hidden className="font-semibold text-success">
+          ✓
+        </span>
+      )}
+      <span>{p.name}</span>
+      <Tags p={p} />
+    </p>
+  );
+}
+
+function ShownNumber({ p, onHide }: { p: Person; onHide: () => void }) {
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted select-text max-md:hidden">
+      <span>
+        {p.minor && `${p.parent}, parent or guardian · `}
+        <span className="font-medium whitespace-nowrap text-foreground tabular-nums">{p.phone ? pretty(p.phone) : "No number on file"}</span>
+      </span>
+      <button type="button" onClick={onHide} className="-my-2 inline-flex min-h-11 items-center px-1 font-medium text-brand underline underline-offset-2 dark:text-foreground">
+        Hide<span className="sr-only"> {p.minor ? `${p.parent}'s` : `${p.name}'s`} number</span>
+      </button>
+    </p>
+  );
+}
+
+type Action = { label: string; onClick: () => void; danger?: boolean };
+
+/**
+ * Phone: "Contact" (on rows to act on) or ⋯, opening the bottom drawer: Call | Text, then any change. Tablet and
+ * desktop: ⋯ opens a one-row menu beside it, inside its own row: Show number, then any change (EV3, EV26).
+ * Under 18: the parent's number, named ("Call Daniel"); with the guardian not confirmed, Call comes first and filled.
+ */
+export function ContactMenu({ p, onShow, actions = [], labelled = false }: { p: Person; onShow?: () => void; actions?: Action[]; labelled?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const wide = useWide();
+  const ref = useRef<HTMLDivElement>(null);
+  const who = p.minor ? first(p.parent) : first(p.name);
+  const base = "flex min-h-12 w-full items-center justify-center gap-3 rounded-md px-3 text-[15px] font-semibold";
+  const item = `${base} border border-field-border bg-surface hover:border-brand`;
+  const filled = `${base} bg-brand text-brand-foreground hover:bg-brand-hover`;
+  const close = () => setOpen(false);
+  useEffect(() => {
+    if (!open || !wide) return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && close();
+    const down = (e: PointerEvent) => ref.current && !ref.current.contains(e.target as Node) && close();
+    document.addEventListener("keydown", key);
+    document.addEventListener("pointerdown", down);
+    return () => {
+      document.removeEventListener("keydown", key);
+      document.removeEventListener("pointerdown", down);
+    };
+  }, [open, wide]);
+
+  const callFirst = p.minor && !p.guardianConfirmed;
+  const pair = p.phone ? (
+    <div className="grid grid-cols-2 gap-2">
+      <a href={`tel:${p.phone}`} className={`${callFirst ? filled : item} no-underline`}>
+        Call {who}
+      </a>
+      <a href={`sms:${p.phone}`} className={`${callFirst ? item : filled} no-underline`}>
+        Text {who}
+      </a>
+    </div>
+  ) : (
+    <div className="space-y-2">
+      <p className="text-sm text-muted">No number on file</p>
+      {p.email && (
+        <a href={`mailto:${p.email}`} className={`${item} no-underline`}>
+          Email {first(p.name)}
+        </a>
+      )}
+    </div>
+  );
+  const run = (a: Action) => {
+    close();
+    a.onClick();
+  };
+  const phoneLabel = labelled && !wide;
+  const sub = p.minor ? `${p.parent}, parent or guardian` : undefined;
+  return (
+    <div ref={ref} className="relative shrink-0">
+      <button
+        type="button"
+        data-contact={p.name}
+        aria-label={phoneLabel ? undefined : `Contact ${p.name}`}
+        aria-haspopup={wide ? "menu" : "dialog"}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={
+          phoneLabel
+            ? "inline-flex min-h-11 items-center justify-center rounded-md border border-field-border bg-surface px-3 text-sm font-semibold hover:border-brand"
+            : labelled
+              ? "inline-flex size-11 items-center justify-center rounded-md border border-field-border bg-surface text-xl leading-none font-bold hover:border-brand"
+              : "inline-flex size-11 items-center justify-center rounded-md text-xl leading-none font-bold text-muted hover:bg-background hover:text-foreground"
+        }
+      >
+        {phoneLabel ? (
+          <>
+            Contact<span className="sr-only"> {p.name}</span>
+          </>
+        ) : (
+          <span aria-hidden>⋯</span>
+        )}
+      </button>
+      {wide ? (
+        open && (
+          // One row, inside the row it belongs to (EV26 polish): it never half-covers the next row.
+          <div
+            data-popover
+            role="menu"
+            aria-label={p.name}
+            className="absolute top-1/2 right-full z-30 mr-2 flex -translate-y-1/2 items-center gap-2 rounded-lg border border-border bg-surface p-1.5 whitespace-nowrap shadow-lg"
+          >
+            {p.phone ? (
+              onShow && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    close();
+                    onShow();
+                  }}
+                  className="inline-flex min-h-11 items-center rounded-md border border-field-border px-3 text-sm font-semibold hover:border-brand"
+                >
+                  {p.minor ? `Show ${who}'s number` : "Show number"}
+                </button>
+              )
+            ) : (
+              <>
+                <span className="px-1 text-sm text-muted">No number on file</span>
+                {p.email && (
+                  <a role="menuitem" href={`mailto:${p.email}`} className="inline-flex min-h-11 items-center rounded-md border border-field-border px-3 text-sm font-semibold no-underline">
+                    Email {first(p.name)}
+                  </a>
+                )}
+              </>
+            )}
+            {actions.map((a) => (
+              <button
+                key={a.label}
+                type="button"
+                role="menuitem"
+                onClick={() => run(a)}
+                className={`inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold ${a.danger ? "text-danger hover:bg-danger/5" : "border border-field-border hover:border-brand"}`}
+              >
+                {a.label}
+              </button>
+            ))}
+          </div>
+        )
+      ) : (
+        <SetupDrawer open={open} title={p.name} sub={sub} onClose={close}>
+          <div className="space-y-3">
+            {pair}
+            {actions.length > 0 && <hr className="border-border" />}
+            {actions.map((a) => (
+              <button
+                key={a.label}
+                type="button"
+                onClick={() => run(a)}
+                className={`flex min-h-12 w-full items-center justify-center rounded-md px-3 text-[15px] font-semibold ${a.danger ? "text-danger hover:bg-danger/5" : "border border-field-border hover:border-brand"}`}
+              >
+                {a.label}
+              </button>
+            ))}
+          </div>
+        </SetupDrawer>
+      )}
+    </div>
+  );
+}
+
+/** Later today: the shift and its people; the start time is in the heading only (EV26). */
+function LaterShift({ shift: s }: { shift: MockShift }) {
+  const people = [...s.people].sort((a, b) => a.name.localeCompare(b.name));
+  const gaps = s.cap - s.people.length;
+  const body = people.length > 0;
+  return (
+    <section aria-label={`${s.title}, ${range(s)}`} className="rounded-lg border border-border">
+      <header className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 ${body ? "border-b border-border" : ""}`}>
+        <h4 className="text-sm font-semibold">
+          <span className="whitespace-nowrap">{range(s)}</span> · {s.title}
+        </h4>
+        <p className="text-sm whitespace-nowrap text-muted tabular-nums">
+          {people.length === 0 ? `No one signed up yet · ${spots(gaps)}` : `${s.people.length} of ${s.cap} spots filled`}
+        </p>
+      </header>
+      {body && (
+        <ul className="divide-y divide-border">
+          {people.map((p) => (
+            <LaterRow key={p.id} p={p} />
+          ))}
+        </ul>
+      )}
+      {gaps > 0 && body && <p className="border-t border-border px-3 py-2 text-sm text-muted">{spots(gaps)}</p>}
+    </section>
+  );
+}
+
+function LaterRow({ p }: { p: Person }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <li className="flex items-center justify-between gap-3 px-3 py-2">
+      <div className="min-w-0">
+        <Name p={p} />
+        {shown && <ShownNumber p={p} onHide={() => setShown(false)} />}
+      </div>
+      <ContactMenu p={p} onShow={() => setShown(true)} />
+    </li>
+  );
+}
+
+function EarlierShift({ shift: s, isHere }: { shift: MockShift; isHere: (s: MockShift, p: Person) => boolean }) {
+  const people = [...s.people].sort((a, b) => a.name.localeCompare(b.name));
+  const came = people.filter((p) => isHere(s, p)).length;
+  return (
+    <li>
+      <details className="group">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+          <span aria-hidden className="text-xs text-muted transition-transform group-open:rotate-90">
+            ▶
+          </span>
+          <span className="min-w-0">
+            <span className="font-medium whitespace-nowrap">{range(s)}</span>{" "}
+            <span className="whitespace-nowrap text-muted tabular-nums">· {people.length === 0 ? "No one signed up" : `${came} of ${people.length} came`}</span>
+          </span>
+        </summary>
+        <ul className="divide-y divide-border border-t border-border bg-background">
+          <li className="px-3 py-2 text-sm text-muted">{s.title}</li>
+          {people.map((p) => (
+            <li key={p.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+              <span>{p.name}</span>
+              {isHere(s, p) ? <span className="font-semibold text-success">✓ Came</span> : <span className="text-muted">Didn&apos;t check in</span>}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </li>
+  );
+}

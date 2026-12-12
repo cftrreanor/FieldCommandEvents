@@ -1,0 +1,117 @@
+"use client";
+
+// EV11, EV12, EV17, EV26: the tapped button itself turns into Undo for 10 seconds, in the same place, and its row holds
+// still until then. Undo ignores taps for its first second (so a double tap can't take the mark back) and shows the
+// time left. No banner: a polite live region says what happened. A tap that hasn't saved after 8 seconds says so in
+// place with Try again. (?fail=1 on the mock URL makes every tap hang, to draw "Saving…" and that state.) Throwaway.
+
+import { useCallback, useEffect, useRef, useState } from "react";
+
+export const UNDO_MS = 10_000;
+export const LIMIT_MS = 8_000;
+export const GUARD_MS = 1_000;
+
+/** `done`: the status line while Undo shows ("Marked as here"). `fail`: what didn't happen ("Not marked as here"). */
+export type Act = { done: string; fail: string; tone: "here" | "noshow" | "plain" };
+type Entry = { undo: () => void; act: Act; who: string; from?: string; at: number };
+type Failed = { retry: () => void; act: Act };
+
+const tick = () => (typeof performance !== "undefined" ? performance.now() : 0);
+
+export function useInPlace() {
+  const [recent, setRecent] = useState<Record<string, Entry>>({});
+  const [saving, setSaving] = useState<string | null>(null);
+  const [failed, setFailed] = useState<Record<string, Failed>>({});
+  const [live, setLive] = useState("");
+  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  useEffect(() => () => Object.values(timers.current).forEach(clearTimeout), []);
+
+  const drop = useCallback((key: string) => {
+    setRecent((r) => {
+      const { [key]: _, ...rest } = r;
+      return rest;
+    });
+  }, []);
+
+  /** Do the tap. `from` remembers which group the row was in, so it can stay there for the Undo time. */
+  const run = useCallback(
+    (key: string, who: string, act: Act, apply: () => void, undo: () => void, from?: string) => {
+      const go = () => {
+        const hang = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("fail") === "1";
+        setSaving(key);
+        setFailed((f) => {
+          const { [key]: _, ...rest } = f;
+          return rest;
+        });
+        if (hang) {
+          timers.current[`f${key}`] = setTimeout(() => {
+            setSaving((s) => (s === key ? null : s));
+            setFailed((f) => ({ ...f, [key]: { retry: go, act } }));
+            setLive(`${act.fail}: ${who}. Check your signal, then try again.`);
+          }, LIMIT_MS);
+          return;
+        }
+        apply();
+        setSaving(null);
+        setRecent((r) => ({ ...r, [key]: { undo, act, who, from, at: tick() } }));
+        setLive(`${who}: ${act.done.toLowerCase()}. Undo is there for 10 seconds.`);
+        clearTimeout(timers.current[key]);
+        timers.current[key] = setTimeout(() => drop(key), UNDO_MS);
+      };
+      go();
+    },
+    [drop],
+  );
+
+  const takeBack = useCallback(
+    (key: string) => {
+      const e = recent[key];
+      if (!e || tick() - e.at < GUARD_MS) return;
+      e.undo();
+      clearTimeout(timers.current[key]);
+      drop(key);
+      setLive(`Undone. ${e.who} is back where they were.`);
+    },
+    [recent, drop],
+  );
+
+  const liveRegion = (
+    <p role="status" aria-live="polite" className="sr-only">
+      {live}
+    </p>
+  );
+  return {
+    run,
+    takeBack,
+    recent: (key: string): Entry | undefined => recent[key],
+    saving: (key: string) => saving === key,
+    busy: saving !== null,
+    failed: (key: string): Failed | undefined => failed[key],
+    liveRegion,
+  };
+}
+
+/** The Undo that takes the tapped button's place: the same size, one style for every action, with the time left. */
+export function UndoButton({ onClick, className = "", label, at }: { onClick: () => void; className?: string; label: string; at: number }) {
+  const [now, setNow] = useState(tick);
+  useEffect(() => {
+    const id = setInterval(() => setNow(tick()), 250);
+    return () => clearInterval(id);
+  }, []);
+  const left = Math.max(1, Math.ceil((UNDO_MS - (now - at)) / 1000));
+  const guarded = now - at < GUARD_MS;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Undo: ${label}, ${left} seconds left`}
+      aria-disabled={guarded || undefined}
+      className={`relative inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 overflow-hidden rounded-md border-2 border-brand bg-surface px-4 text-sm font-semibold text-brand hover:bg-brand-soft dark:border-foreground dark:text-foreground ${className}`}
+    >
+      <span aria-hidden>↶</span> Undo <span className="font-medium tabular-nums">· {left}s</span>
+      <span aria-hidden className="absolute inset-x-0 bottom-0 h-1 bg-brand/25 dark:bg-foreground/25">
+        <span className="block h-full bg-brand dark:bg-foreground" style={{ width: `${Math.max(0, 100 - ((now - at) / UNDO_MS) * 100)}%` }} />
+      </span>
+    </button>
+  );
+}

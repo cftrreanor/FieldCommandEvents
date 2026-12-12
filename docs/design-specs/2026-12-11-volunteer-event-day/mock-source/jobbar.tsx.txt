@@ -1,0 +1,155 @@
+"use client";
+
+// Round 3n (owner): the event-day bar picks the job. Phone: the bottom tab bar, one tab per job with its status.
+// Tablet and desktop (md and up): no bar; the page shows option A (job switch, then the job's panel with tabs).
+// With one job the bar is hidden. A mock copy of DayBar (src/components/event-day-nav.tsx). Throwaway.
+
+import Link from "next/link";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { SetupDrawer } from "@/components/setup-drawer";
+
+export type JobTab = { id: string; label: string; note: string; needs?: boolean; href: string; icon: "station" | "checkin" };
+
+const PATHS = {
+  checkin: "M9 4h6v3H9zM7 5.5H5.5V20h13V5.5H17M9 13.5l2 2 4-4.5",
+  station: "M12 21s-6-5.5-6-10.5a6 6 0 0 1 12 0C18 15.5 12 21 12 21zM12 12.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+};
+const Icon = ({ name, className }: { name: JobTab["icon"] | "more"; className: string }) => (
+  <svg aria-hidden viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={name === "more" ? 3 : 1.75} strokeLinecap="round" strokeLinejoin="round">
+    <path d={PATHS[name]} />
+  </svg>
+);
+// EV26: the page's own counts drive the bar, so the bar changes at the tap with the card.
+type Live = Record<string, { note: string; needs?: boolean }>;
+let liveNotes: Live = {};
+const listeners = new Set<() => void>();
+export function publishLive(id: string, n: { note: string; needs?: boolean }) {
+  liveNotes = { ...liveNotes, [id]: n };
+  listeners.forEach((f) => f());
+}
+export function useLive(): Live {
+  return useSyncExternalStore(
+    (f) => {
+      listeners.add(f);
+      return () => listeners.delete(f);
+    },
+    () => liveNotes,
+    () => liveNotes,
+  );
+}
+export function withLive<T extends { id: string; note: string; needs?: boolean }>(items: T[], live: Live): T[] {
+  return items.map((j) => (live[j.id] ? { ...j, note: live[j.id].note, needs: live[j.id].needs } : j));
+}
+/** "3 not here" across the jobs given, for "◆ 3 not here in other jobs". */
+export const notHere = (items: { note: string }[]) => items.reduce((n, j) => n + Number(/^(\d+) not here/.exec(j.note)?.[1] ?? 0), 0);
+
+const Status = ({ t, className = "" }: { t: JobTab; className?: string }) => (
+  <span className={`${className} tabular-nums ${t.needs ? "font-semibold text-warning" : "font-medium text-muted"}`}>
+    {t.needs && <span aria-hidden>◆ </span>}
+    {t.note}
+  </span>
+);
+
+export function JobBar({ title, jobs: given, current, openMore = false, v2 = false }: { title: string; jobs: JobTab[]; current: string; openMore?: boolean; v2?: boolean }) {
+  const live = useLive();
+  const jobs = v2 ? withLive(given, live) : given;
+  const many = jobs.length > 1;
+  const [more, setMore] = useState(openMore);
+  // Room for four tabs: with more jobs, three and More (as the built bar).
+  const overflow = jobs.length > 4;
+  const tabs = overflow ? jobs.slice(0, 3) : jobs;
+  const moreNeeds = overflow && jobs.slice(3).some((j) => j.needs);
+  // EV26: More names the job that needs you, or how many do ("◆ Bake sale", "◆ 2 jobs need you").
+  const needing = v2 && overflow ? jobs.slice(3).filter((j) => j.needs) : [];
+  const worst = needing.length === 1 ? needing[0].label : needing.length > 1 ? `${needing.length} jobs need you` : undefined;
+  useEffect(() => {
+    if (!many) return;
+    document.documentElement.style.setProperty("--day-bar", "5rem");
+    return () => {
+      document.documentElement.style.removeProperty("--day-bar");
+    };
+  }, [many]);
+  if (!many) return null;
+  return (
+    <>
+      <nav
+        data-day-tabs
+        aria-label={`${title}: your jobs`}
+        className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-brand bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+      >
+        <ul className="mx-auto flex max-w-xl">
+          {tabs.map((t) => {
+            const here = t.id === current;
+            return (
+              <li key={t.id} className="min-w-0 flex-1">
+                <Link
+                  href={t.href}
+                  scroll={false}
+                  aria-current={here ? "page" : undefined}
+                  className={`flex min-h-[4.75rem] no-underline flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center leading-tight ${here ? "text-brand" : "text-foreground"}`}
+                >
+                  <span className={`flex h-7 w-12 items-center justify-center rounded-full ${here ? "bg-brand-soft dark:bg-[#1b3a57]" : ""}`}>
+                    <Icon name={t.icon} className="size-5" />
+                  </span>
+                  <span className={`text-[13px] ${here ? "font-bold" : "font-semibold"}`}>{t.label}</span>
+                  <Status t={t} className="text-xs" />
+                </Link>
+              </li>
+            );
+          })}
+          {overflow && (
+            <li className="min-w-0 flex-1">
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={more}
+                onClick={() => setMore(true)}
+                className="flex min-h-[4.75rem] w-full flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center leading-tight"
+              >
+                <span className="flex h-7 w-12 items-center justify-center">
+                  <Icon name="more" className="size-5" />
+                </span>
+                <span className="text-[13px] font-semibold">More</span>
+                <span className={`text-xs tabular-nums ${moreNeeds ? "font-semibold text-warning" : "font-medium text-muted"}`}>
+                  {moreNeeds && <span aria-hidden>◆ </span>}
+                  {worst ?? `${jobs.length - 3} jobs`}
+                </span>
+              </button>
+            </li>
+          )}
+        </ul>
+      </nav>
+      {overflow && (
+        <SetupDrawer open={more} title="Your jobs" onClose={() => setMore(false)}>
+          <ul className="-mx-1 divide-y divide-border">
+            {jobs.map((t) => {
+              const here = t.id === current;
+              return (
+                <li key={t.id}>
+                  <Link
+                    href={t.href}
+                    scroll={false}
+                    onClick={() => setMore(false)}
+                    aria-current={here ? "page" : undefined}
+                    className={`flex min-h-14 items-center justify-between gap-3 rounded-md px-3 py-2 text-foreground no-underline ${here ? "bg-brand-soft dark:bg-[#1b3a57]" : "hover:bg-background"}`}
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <Icon name={t.icon} className="size-5 shrink-0 text-brand dark:text-foreground" />
+                      <span className="min-w-0">
+                        <span className="block text-[15px] font-semibold">{t.label}</span>
+                        <Status t={t} className="block text-[13px]" />
+                      </span>
+                    </span>
+                    {here && <span className="shrink-0 text-sm font-semibold">{v2 ? "✓ Showing" : "✓ Open now"}</span>}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </SetupDrawer>
+      )}
+      <div aria-hidden className="h-4 md:hidden" />
+    </>
+  );
+}

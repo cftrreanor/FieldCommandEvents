@@ -1,0 +1,3 @@
+@reference "../../globals.css";
+@source "./";
+@tailwind utilities;
