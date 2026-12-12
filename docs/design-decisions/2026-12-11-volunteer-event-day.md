@@ -1,7 +1,7 @@
 # Decisions: volunteer event day, the Coordinator page (2026-12-11)
 
 Spec: docs/design-specs/2026-12-11-volunteer-event-day.md
-Review: mock-up panel running (2026-12-12)
+Review: docs/design-reviews/2026-12-12-volunteer-event-day.md (mock-up panel, 2026-12-12)
 
 | # | Question | Decision | Notes |
 |---|---|---|---|
@@ -15,3 +15,11 @@ Review: mock-up panel running (2026-12-12)
 | EV8 | How jobs and duties are picked | 2+ jobs: a segmented switch picks the job, and underline tabs inside the job's panel pick its duty (option A, screen 51). One job with two duties: a segmented switch picks the duty (screens 43–44). One duty: neither. Option B (heading picker) and screen 52 set aside. Underline tabs are a new pattern for choices inside a panel | Owner, 2026-12-12 (canvas): "if they have 2 shifts that they are leading at the same time, I am okay with this pattern of the sliders being for the jobs or shifts and the tabs being for the management of that job or shift. But if they only have one job that has 2 responsibilities ... it would be sliders between the management of that job or shift" |
 | EV9 | Phone job picking | On phones the bottom bar (DayBar) picks the job. Each tab is the job's name with its status ("◆ 1 late · 2 not here", "All here"). The page has only the duty switch. Tablet and desktop use option A (EV8). The bar hides from 768 px and up, and when there's only one job (answers question 15) | Owner, 2026-12-12: "I would have what we've done with the tabs for the jobs be those CTAs"; "the work that we have done ... can still be used for tablet and desktop viewports"; approved screens 55–59 with the recommendations below |
 | EV10 | Open questions 1–14 and 20 | Owner took the recommendations: (1) no summary tiles on event day; (2) a filled Mark as here for each person not here yet; (3) no Mark as here after the shift ends; (4) after the event, hide "Tap a button once" and the freshness line; (5) fold later bands; (6) director contact for Coordinators later, as an issue; (7) late bands are red, with a red tab note; (8) fix the festival `headingOnly` bug as a separate small fix; (9) a smaller Bands / Volunteers switch; (10) at 4+ jobs, a button and drawer on tablet and desktop; (11) numbers behind ⋯ (now EV3); (12) a "Not sure" choice in the Away drawer, with no back-by time, that never turns Late; (13) the away note is for the team only, not directors; (14) away bands counting as "Behind" on the Overview, as an issue; (20) a "Parking · Stadium south lot" line under the heading | Owner, 2026-12-12: "Use recommendations". Question 16 was answered separately (EV4, issue 474) |
+| EV11 | Panel 1: confirmation and Undo can't be seen after a tap, rows move | Fix it differently: the button that was tapped turns into Undo for 10 seconds, and the row stays where it is until then | Owner, 2026-12-12: "Can we make the same CTA an Undo?" |
+| EV12 | Panel 2: offline | Take the advice: one honest line ("Marking needs a connection"), an 8-second limit with "Didn't save. Try again". Holding taps on the phone becomes an issue (Next) | Owner, 2026-12-12: "Okay" |
+| EV13 | Panel 4: long band list | Take the advice: later bands as one-line rows that open, and "Find a band" | Owner, 2026-12-12: "I can get behind this idea" |
+| EV14 | Panel 5: band summary line | Take the advice: each band counted once, most urgent first, zeros left out | Owner, 2026-12-12: "Approved" |
+| EV15 | Panel 6: choir buttons | Take the advice: "Maple Grove done, bring in Pine Valley" and "Maple Grove done, room empty" | Owner, 2026-12-12: "Approved" |
+| EV16 | Panel 7: green to-do buttons | Take the advice: blue for to-do, green only for done | Owner, 2026-12-12: "Approved" |
+| EV17 | Panel 8: band "tap to undo" stays forever | Fix it differently: Undo lasts only 10 seconds; after that the done item is status text | Owner, 2026-12-12: "Make the undo only last for 10 seconds" |
+| EV18 | Panel 9: buses arriving in parts | Keep as is | Owner, 2026-12-12: "several buses don't arrive at one time in real life, they wait" |
