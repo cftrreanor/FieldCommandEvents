@@ -6,10 +6,14 @@ export default function DayLoading() {
       <p role="status" className="sr-only">
         Loading the day
       </p>
-      <div aria-hidden className="space-y-2 motion-safe:animate-pulse">
-        <div className="h-4 w-40 rounded bg-border" />
-        <div className="h-9 w-48 rounded bg-border" />
-        <div className="h-4 w-48 rounded bg-border" />
+      {/* The back link's place, then the page title, which is known before the data (D8). No skeleton bottom bar:
+          the owner accepted that (EV31). */}
+      <div aria-hidden className="flex min-h-11 items-center motion-safe:animate-pulse">
+        <div className="h-4 w-44 rounded bg-border" />
+      </div>
+      <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">Event day</h1>
+      <div aria-hidden className="mt-2 space-y-2 motion-safe:animate-pulse">
+        <div className="h-4 w-44 rounded bg-border" />
         <div className="h-4 w-64 rounded bg-border" />
       </div>
       <div aria-hidden className="mt-4 space-y-4">

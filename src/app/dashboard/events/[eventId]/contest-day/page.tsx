@@ -255,7 +255,13 @@ export default async function ContestDayPage({ params, searchParams }: PageProps
             tight={!bandsHere}
             stations={leadStations}
             eventDay={!unlock && eventPhase(event, new Date()) === "day"}
-            unlockLabel={unlock ? `${formatDate(utcToZonedDate(unlock, event.timezone), { year: undefined })} at ${formatTime(unlock, event.timezone)}` : formatDate(event.starts_on, { year: undefined })}
+            unlockLabel={
+              // EV29: numbers open at the start of the event's day ("Sat, Apr 24"), or earlier for a shift soon after
+              // midnight ("Fri, Apr 23 at 10:00 PM").
+              unlock && formatTime(unlock, event.timezone) !== "12:00 AM"
+                ? `${formatDate(utcToZonedDate(unlock, event.timezone), { year: undefined })} at ${formatTime(unlock, event.timezone)}`
+                : formatDate(unlock ? utcToZonedDate(unlock, event.timezone) : event.starts_on, { year: undefined })
+            }
           />
         </div>
       </div>

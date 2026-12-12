@@ -32,6 +32,7 @@ import {
   overnight,
   shiftCounts,
   timeRange,
+  undoWords,
   type DayStatus,
 } from "@/lib/volunteer-day";
 import { setVolunteerStatus } from "./volunteer-actions";
@@ -208,6 +209,17 @@ export function VolunteerDay({
       }
       if (!r.ok) {
         setRecent((x) => omit(x, key));
+        if (r.changed) {
+          // Someone else changed it since (state 38): what didn't happen, then who. The line stays on their row
+          // through the refresh, wherever they move, until the next tap on the row or 10 seconds.
+          const lead = act.fail.startsWith("Not changed") ? "Not changed" : act.fail;
+          const message = `${lead}. ${r.changedBy ?? "Someone else"} changed it a moment ago`;
+          setFailed((f) => ({ ...f, [key]: { act, message, retry: null } }));
+          setSaid(`${p.name}: ${message}`);
+          clearTimeout(timers.current[`${key}:changed`]);
+          timers.current[`${key}:changed`] = setTimeout(() => setFailed((x) => (x[key]?.message === message ? omit(x, key) : x)), UNDO_MS);
+          return;
+        }
         setFailed((f) => ({ ...f, [key]: { act, message: r.error, retry: null } }));
         setSaid(`${act.fail}: ${p.name}. ${r.error}`);
         return;
@@ -304,13 +316,15 @@ export function VolunteerDay({
         {live && <AutoRefresh seconds={10} status variant="line" paused={saving !== null} adaptive />}
       </p>
       {top}
-      {duty}
+      {/* The Bands / Volunteers switch: under the header on a phone; inside the job's panel on wide (option A, EV24). */}
+      {duty && <div className="md:hidden">{duty}</div>}
       <JobSwitch jobs={tabs} current={job.id} className="mt-5" />
 
       <section aria-labelledby="job-name" className="md:mt-4 md:rounded-xl md:border md:border-border md:bg-surface md:px-4 md:pb-4">
         <h2 id="job-name" className="pt-3 text-lg leading-tight font-semibold max-md:sr-only">
           {job.name} {place && <span className="font-normal text-muted">· {place}</span>}
         </h2>
+        {duty && <div className="max-md:hidden">{duty}</div>}
 
         {phase === "after" && coordinatorOnly && (
           <p className="mt-3 rounded-lg bg-brand-soft px-3 py-2 text-sm dark:bg-[#1b3a57]">The event is over. Phone numbers are hidden&nbsp;now.</p>
@@ -544,7 +558,8 @@ function Tags({ p }: { p: DayPerson }) {
   );
 }
 
-function Name({ p, check = false }: { p: DayPerson; check?: boolean }) {
+/** `muted`: a no-show's name, in the supporting color (white in dark mode, EV27), so that group reads apart (D4). */
+function Name({ p, check = false, muted = false }: { p: DayPerson; check?: boolean; muted?: boolean }) {
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
       {check && (
@@ -552,7 +567,7 @@ function Name({ p, check = false }: { p: DayPerson; check?: boolean }) {
           ✓
         </span>
       )}
-      <span>{p.name}</span>
+      <span className={muted ? "text-muted" : undefined}>{p.name}</span>
       <Tags p={p} />
     </p>
   );
@@ -570,7 +585,8 @@ function PersonRow({ p, shift, kit, group, started }: { p: DayPerson; shift: Day
   const r = kit.recent[key];
   const failed = kit.failed[key];
   const saving = kit.saving === key;
-  const acting = group === "waiting" || !!r || !!failed;
+  // A refusal without Try again (someone else changed it) is only a line: the row keeps its group's layout.
+  const acting = group === "waiting" || !!r || !!failed?.retry;
   const unsure = p.minor && !p.guardianConfirmed;
   const busy = !kit.online || (kit.saving !== null && !saving);
 
@@ -605,7 +621,7 @@ function PersonRow({ p, shift, kit, group, started }: { p: DayPerson; shift: Day
     return (
       <li className="flex items-center justify-between gap-3 px-3 py-2">
         <div className="min-w-0">
-          <Name p={p} check={group === "here"} />
+          <Name p={p} check={group === "here"} muted={group === "no_show"} />
           {status}
           {shown && <ShownNumber p={p} onHide={() => setShown(false)} />}
         </div>
@@ -661,33 +677,32 @@ function PersonRow({ p, shift, kit, group, started }: { p: DayPerson; shift: Day
   );
 }
 
-/** The Undo that takes the tapped button's place: the same size, with the time left and a bar that empties (EV26). */
+/**
+ * The Undo that takes the tapped button's place, the same size: a plain "↶ Undo" for 10 seconds, no countdown and no
+ * bar (EV35). Taps in its first second are ignored (EV26).
+ */
 function UndoButton({ onClick, className = "", label, at, saving }: { onClick: () => void; className?: string; label: string; at: number; saving: boolean }) {
-  const [now, setNow] = useState(at);
+  const [guarded, setGuarded] = useState(() => tick() - at < UNDO_GUARD_MS);
   useEffect(() => {
-    const id = setInterval(() => setNow(tick()), 250);
-    return () => clearInterval(id);
-  }, []);
-  const left = Math.max(1, Math.ceil((UNDO_MS - (now - at)) / 1000));
-  const guarded = now - at < UNDO_GUARD_MS;
+    const id = setTimeout(() => setGuarded(false), Math.max(0, UNDO_GUARD_MS - (tick() - at)));
+    return () => clearTimeout(id);
+  }, [at]);
+  const words = undoWords(label);
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={saving ? `Saving: ${label}` : `Undo: ${label}, ${left} seconds left`}
+      aria-label={saving ? `Saving: ${label}` : words.label}
       aria-disabled={guarded || saving || undefined}
-      className={`relative inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 overflow-hidden rounded-md border-2 border-brand bg-surface px-4 text-sm font-semibold text-brand hover:bg-brand-soft dark:border-foreground dark:text-foreground ${className}`}
+      className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md border-2 border-brand bg-surface px-4 text-sm font-semibold text-brand hover:bg-brand-soft dark:border-foreground dark:text-foreground ${className}`}
     >
       {saving ? (
         "Saving…"
       ) : (
         <>
-          <span aria-hidden>↶</span> Undo <span className="font-medium tabular-nums">· {left}s</span>
+          <span aria-hidden>↶</span> {words.text}
         </>
       )}
-      <span aria-hidden className="absolute inset-x-0 bottom-0 h-1 bg-brand/25 dark:bg-foreground/25">
-        <span className="block h-full bg-brand dark:bg-foreground" style={{ width: `${Math.max(0, 100 - ((now - at) / UNDO_MS) * 100)}%` }} />
-      </span>
     </button>
   );
 }

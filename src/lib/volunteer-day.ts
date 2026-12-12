@@ -15,6 +15,12 @@ export const EARLY_MINUTES = 30;
 export const UNDO_MS = 10_000;
 /** Taps on Undo are ignored for this long, so a double tap can't take the mark back (EV26). */
 export const UNDO_GUARD_MS = 1_000;
+
+/**
+ * What Undo says (EV35): just "Undo" for its 10 seconds, with no countdown on the button or in its screen-reader label.
+ * `done` is what the tap did, with the name ("Marked as here, Sam Ortiz").
+ */
+export const undoWords = (done: string) => ({ text: "Undo", label: `Undo: ${done}` });
 /** A tap that hasn't saved after this long says so, with Try again (EV12). */
 export const SAVE_LIMIT_MS = 8_000;
 /** Event day opens this long before the first shift and closes this long after the last (F11; the database agrees). */

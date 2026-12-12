@@ -12829,6 +12829,9 @@ drop function if exists public.volunteer_part_signups(uuid, text);
 -- (And volunteer event day redefines station_roster: no-shows and numbers from the current shift on. Run twice.)
 \ir ../migrations/20270304000000_volunteer_event_day.sql
 \ir ../migrations/20270304000000_volunteer_event_day.sql
+-- (And the phone window redefines station_roster again: a Coordinator's numbers from the start of the day, EV29.)
+\ir ../migrations/20270305000000_volunteer_phone_window.sql
+\ir ../migrations/20270305000000_volunteer_phone_window.sql
 do $$
 declare sm jsonb := (select summary from public.event_copies where event_id = current_setting('dup.cp')::uuid);
 begin
@@ -19431,8 +19434,10 @@ begin
   assert rec.phone is null and rec.email is null and rec.contact_locked, 'ev: an ended shift has no number for a Coordinator';
   select * into rec from public.station_roster('e7d00000-0000-0000-0000-0000000000b5');
   assert rec.phone is null and rec.contact_locked, 'ev: no numbers after the window';
+  -- EV29: e4 is today on the calendar, its first shift 5 hours off: numbers show (from the start of the day), though
+  -- marking there is still refused (the event-day window, above).
   select * into rec from public.station_roster('e7d00000-0000-0000-0000-0000000000b6');
-  assert rec.phone is null and rec.contact_locked, 'ev: no numbers before the window';
+  assert rec.phone = '+15552010110' and not rec.contact_locked, 'ev: numbers from the start of the event''s calendar day (EV29)';
   select * into rec from public.station_roster('e7d00000-0000-0000-0000-0000000000b8');
   assert rec.phone = '+15552010111', 'ev: numbers at 12:20 AM during a shift past midnight';
 
@@ -19532,10 +19537,54 @@ begin
   end;
   assert ok, 'ev: anon can''t read job status';
 end $$;
+-- =============================================================================
+-- EV29: when a Coordinator sees phone numbers (20270305000000_volunteer_phone_window.sql). From the start of the
+-- event's calendar day, or 3 hours before the first shift if that's earlier, to 2 hours after the last shift. Marking
+-- keeps the event-day window (3 hours before the first shift).
+-- =============================================================================
+reset role;
+set session_replication_role = replica;
+insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on, window_start, window_end,
+                           venue_address, volunteer_signup_open, uses_shifts, uses_items)
+values ('e7d00000-0000-0000-0000-0000000000e7', 'e7d00000-0000-0000-0000-0000000000a1', 'Spring Carnival 7', 'ev-carnival-7', 'published', 'volunteer',
+        'America/Chicago', '2027-04-24', '2027-04-24', now(), now() + interval '6 hours', '1 Carnival Way', true, true, false),
+       ('e7d00000-0000-0000-0000-0000000000e8', 'e7d00000-0000-0000-0000-0000000000a1', 'Spring Carnival 8', 'ev-carnival-8', 'published', 'volunteer',
+        'America/Chicago', '2027-04-24', '2027-04-24', now(), now() + interval '6 hours', '1 Carnival Way', true, true, false);
+insert into public.stations (id, event_id, name, signup_kind) values
+  ('e7d00000-0000-0000-0000-0000000000b9', 'e7d00000-0000-0000-0000-0000000000e7', 'Parking', 'shifts'),
+  ('e7d00000-0000-0000-0000-0000000000ba', 'e7d00000-0000-0000-0000-0000000000e8', 'Parking', 'shifts');
+insert into public.shifts (id, station_id, event_id, title, starts_at, ends_at, max_capacity) values
+  -- e7: a 6 PM first shift; the last ends at 9 PM.
+  ('e7d00000-0000-0000-0000-0000000005b7', 'e7d00000-0000-0000-0000-0000000000b9', 'e7d00000-0000-0000-0000-0000000000e7', 'Evening', '2027-04-24 18:00 America/Chicago', '2027-04-24 21:00 America/Chicago', 4),
+  -- e8: a 1 AM first shift on the event's day.
+  ('e7d00000-0000-0000-0000-0000000005b8', 'e7d00000-0000-0000-0000-0000000000ba', 'e7d00000-0000-0000-0000-0000000000e8', 'Overnight', '2027-04-24 01:00 America/Chicago', '2027-04-24 04:00 America/Chicago', 4);
+set session_replication_role = origin;
+
+do $$
+declare e7 uuid := 'e7d00000-0000-0000-0000-0000000000e7'; e8 uuid := 'e7d00000-0000-0000-0000-0000000000e8';
+begin
+  assert public.is_phone_window_at(e7, '2027-04-24 07:00 America/Chicago'), 'ev29: 7 AM on event day, 6 PM first shift: numbers show';
+  assert public.is_phone_window_at(e7, '2027-04-24 00:00 America/Chicago'), 'ev29: from the start of the calendar day';
+  assert not public.is_event_day_at(e7, '2027-04-24 07:00 America/Chicago'), 'ev29: marking still waits for 3 hours before the first shift';
+  assert public.is_phone_window_at(e8, '2027-04-23 23:30 America/Chicago'), 'ev29: 11:30 PM the day before a 1 AM first shift: numbers show';
+  assert not public.is_phone_window_at(e8, '2027-04-23 21:59 America/Chicago'), 'ev29: not before 3 hours ahead of the 1 AM shift';
+  assert not public.is_phone_window_at(e7, '2027-04-23 12:00 America/Chicago'), 'ev29: noon the day before: no numbers';
+  assert not public.is_phone_window_at(e8, '2027-04-23 12:00 America/Chicago'), 'ev29: noon the day before a 1 AM shift: no numbers';
+  assert public.is_phone_window_at(e7, '2027-04-24 22:59 America/Chicago'), 'ev29: open until 2 hours after the last shift';
+  assert not public.is_phone_window_at(e7, '2027-04-24 23:30 America/Chicago'), 'ev29: 2 h 30 min after the last shift: no numbers';
+  assert not public.is_phone_window_at(e8, '2027-04-24 06:30 America/Chicago'), 'ev29: 2 h 30 min after a 1 AM shift: no numbers';
+  -- Who may call it: signed-in people and the server, never anonymous visitors.
+  assert not has_function_privilege('anon', 'public.is_phone_window(uuid)', 'execute'), 'ev29: anon can''t ask about the phone window';
+  assert not has_function_privilege('anon', 'public.event_phone_window(uuid)', 'execute'), 'ev29: anon can''t read the phone window';
+  assert has_function_privilege('authenticated', 'public.event_phone_window(uuid)', 'execute'), 'ev29: the page reads the phone window';
+end $$;
+
+
 reset role;
 delete from public.events where organization_id = 'e7d00000-0000-0000-0000-0000000000a1';
 delete from public.organization_members where organization_id = 'e7d00000-0000-0000-0000-0000000000a1';
 delete from public.organizations where id = 'e7d00000-0000-0000-0000-0000000000a1';
 delete from auth.users where id::text like 'e7d00000-0000-0000-0000-00000000000_';
+
 
 \echo 'All database security tests passed.'

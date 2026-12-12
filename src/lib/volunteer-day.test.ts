@@ -16,6 +16,7 @@ import {
   openingDay,
   shiftCounts,
   timeRange,
+  undoWords,
   windowPhase,
 } from "./volunteer-day.ts";
 
@@ -121,4 +122,13 @@ test("the job bar's More and the wide switch's other-jobs count", () => {
   assert.deepEqual(moreNote([{ label: "Games", needs: true }, { label: "Bake sale", needs: true }]), { note: "2 jobs need you", needs: true });
   assert.deepEqual(moreNote([{ label: "Games", needs: false }, { label: "Bake sale", needs: false }]), { note: "2 jobs", needs: false });
   assert.equal(notHereIn([{ note: "2 not here" }, { note: "✓ All here" }, { note: "1 not here" }]), 3);
+});
+
+test("Undo says just Undo: no countdown or other number on the button or its label (EV35)", () => {
+  for (const done of ["Marked as here, Sam Ortiz", "Marked as no-show, Sam Ortiz", "Changed to here, Maya Chen", "Changed to not here yet, Andre Walker"]) {
+    const w = undoWords(done);
+    assert.equal(w.text, "Undo");
+    assert.equal(w.label, `Undo: ${done}`);
+    assert.doesNotMatch(`${w.text} ${w.label}`, /\d/);
+  }
 });

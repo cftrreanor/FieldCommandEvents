@@ -9,7 +9,7 @@ import type { DayStatus } from "@/lib/volunteer-day";
 export type StatusResult =
   | { ok: true; status: DayStatus; at: string | null }
   /** `changed`: someone else changed it since the page showed it (the message names them). */
-  | { ok: false; error: string; changed?: boolean; gone?: boolean };
+  | { ok: false; error: string; changed?: boolean; gone?: boolean; changedBy?: string };
 
 const STATUSES: DayStatus[] = ["here", "no_show", "waiting"];
 
@@ -40,7 +40,9 @@ export async function setVolunteerStatus(
     const changed = error.hint === "changed";
     const gone = error.hint === "gone";
     if (changed || gone) revalidatePath(`/dashboard/events/${eventId}/contest-day`);
-    return { ok: false, error: changed || gone || error.code === "P0001" ? error.message : friendlyDbError(error), changed, gone };
+    // The database names who changed it ("Vee Lead changed this a moment ago. …"); the page words it (state 38).
+    const changedBy = changed ? (/^(.+?) changed this a moment ago/.exec(error.message)?.[1] ?? "Someone else") : undefined;
+    return { ok: false, error: changed || gone || error.code === "P0001" ? error.message : friendlyDbError(error), changed, gone, changedBy };
   }
   revalidatePath(`/dashboard/events/${eventId}/contest-day`);
   const r = (data ?? {}) as { status?: DayStatus; at?: string | null };

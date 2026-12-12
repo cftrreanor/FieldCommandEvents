@@ -58,11 +58,20 @@ export function JobBar({ title, jobs, current }: { title: string; jobs: JobTab[]
   const overflow = jobs.length > 4;
   const tabs = overflow ? jobs.slice(0, 3) : jobs;
   const behind = moreNote(jobs.slice(3));
+  // The space kept under the page for the bar (the feedback line's margin, pinned bars): 5rem only while this bar
+  // shows (two or more jobs, under 768 px), none otherwise, since the DayBar is hidden on this page (N2). What was
+  // there before comes back when the page goes.
   useEffect(() => {
-    if (!many) return;
-    document.documentElement.style.setProperty("--day-bar", "5rem");
+    const root = document.documentElement.style;
+    const before = root.getPropertyValue("--day-bar");
+    const wide = window.matchMedia("(min-width: 768px)");
+    const set = () => root.setProperty("--day-bar", many && !wide.matches ? "5rem" : "0px");
+    set();
+    wide.addEventListener("change", set);
     return () => {
-      document.documentElement.style.removeProperty("--day-bar");
+      wide.removeEventListener("change", set);
+      if (before) root.setProperty("--day-bar", before);
+      else root.removeProperty("--day-bar");
     };
   }, [many]);
   if (!many) return null;
@@ -83,7 +92,7 @@ export function JobBar({ title, jobs, current }: { title: string; jobs: JobTab[]
                   href={t.href}
                   scroll={false}
                   aria-current={here ? "page" : undefined}
-                  className={`flex min-h-[4.75rem] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center leading-tight no-underline ${here ? "text-brand dark:text-foreground" : "text-foreground"}`}
+                  className={`flex min-h-[4.75rem] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center leading-tight no-underline ${here ? "text-brand" : "text-foreground"}`}
                 >
                   <span className={`flex h-7 w-12 items-center justify-center rounded-full ${here ? "bg-brand-soft dark:bg-[#1b3a57]" : ""}`}>
                     <Icon name={t.icon} className="size-5" />

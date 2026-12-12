@@ -93,8 +93,9 @@ type JobRow = { station_id: string; on_now: boolean; not_here: number; next_star
 
 /**
  * The volunteer event-day page for one job (spec 2026-12-11-volunteer-event-day, EV1-EV28): its shifts and who's on
- * them with each person's status, the event-day window's phase (event_day_window(), the same rule as the database's
- * is_event_day), and every job's status line for the job bar (lead_job_status(): counts only). Before the window opens:
+ * them with each person's status, the phase of the window when a Coordinator sees phone numbers (event_phone_window(),
+ * EV29: from the start of the event's calendar day, or 3 hours before the first shift if earlier, to 2 hours after the
+ * last; the same rule as station_roster), and every job's status line for the job bar (lead_job_status(): counts only). Before the window opens:
  * `{ before }`, the time it opens, so the page keeps the built roster with numbers locked. A failed read: "failed" (the
  * page says so, with Try again); a database that needs an update goes to /update-needed (missing()).
  */
@@ -112,7 +113,7 @@ export async function loadVolunteerDay(
 ) {
   const tz = event.timezone;
   const [win, shiftRes, rosterRes, jobRes] = await Promise.all([
-    supabase.rpc("event_day_window", { ev: event.id }).maybeSingle<{ opens: string; closes: string }>(),
+    supabase.rpc("event_phone_window", { ev: event.id }).maybeSingle<{ opens: string; closes: string }>(),
     supabase.from("shifts").select("id, title, starts_at, ends_at, max_capacity").eq("station_id", job.id).order("starts_at"),
     supabase.rpc("station_roster", { p_station_id: job.id }),
     jobs.length > 1 ? supabase.rpc("lead_job_status", { ev: event.id }) : Promise.resolve({ data: [] as JobRow[], error: null }),
