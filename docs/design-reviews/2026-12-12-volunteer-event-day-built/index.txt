@@ -12,7 +12,7 @@ Each line: built shot  ->  approved mock-up in docs/design-specs/2026-12-11-volu
 01-vol-now-1440-dark.png  ->  none at this size; compare 01-vol-now-1440-light.png (same width, other scheme), or 01-vol-now-390-dark.png
 01-vol-now-1440-light.png  ->  01-vol-now-1440-light.png
 
-02-vol-undo: Just after Mark as here on Sam Ortiz: Undo in place with the time left, counts moved
+02-vol-undo: Just after Mark as here on Sam Ortiz: a plain "↶ Undo" in place (no countdown or bar, EV35), counts moved
 02-vol-undo-390-dark.png  ->  02-vol-undo-390-dark.png
 02-vol-undo-390-light.png  ->  02-vol-undo-390-light.png
 02-vol-undo-820-dark.png  ->  none at this size; compare 02-vol-undo-390-dark.png
@@ -206,7 +206,7 @@ Each line: built shot  ->  approved mock-up in docs/design-specs/2026-12-11-volu
 37-vol-load-failed-1440-dark.png  ->  none at this size; compare 37-vol-load-failed-390-dark.png
 37-vol-load-failed-1440-light.png  ->  none at this size; compare 37-vol-load-failed-390-light.png
 
-38-vol-someone-changed: NEW, no mock-up: Mark as here refused because someone else (Angela Brooks, made up) changed Sam Ortiz a moment ago
+38-vol-someone-changed: NEW, no mock-up: Mark as here on Sam Ortiz refused because someone else (Angela Brooks, made up) marked him here a moment ago; after the refresh he is under Here, with "Not marked as here. Angela Brooks changed it a moment ago" on his row
 38-vol-someone-changed-390-dark.png  ->  none (new state; no approved mock-up)
 38-vol-someone-changed-390-light.png  ->  none (new state; no approved mock-up)
 38-vol-someone-changed-820-dark.png  ->  none (new state; no approved mock-up)
