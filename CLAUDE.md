@@ -23,6 +23,9 @@ live in the skill or doc a line points to, not here.
   (log it in decided.md), and changes come from a short end-of-PR retro, only when there's something to raise.
 - Before building anything people see, run the checklist in docs/design-lessons.md (quick-fix list for quick fixes,
   full self-check otherwise); before a migration, server action, or email, the one in docs/engineering-lessons.md.
+- One session per task (usually one PR); follow-ups on that PR stay in it. Suggest a fresh session when the owner
+  switches topics or a session gets long. Before it ends, write anything worth keeping into the repo (decided.md,
+  PROJECT-CONTEXT.md, an issue), not just the chat.
 - Event kinds set up in steps follow docs/event-setup-pattern.md (step bar, step pages, saving, publishing, words).
 
 ## Code rules
