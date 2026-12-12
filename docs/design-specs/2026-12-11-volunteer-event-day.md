@@ -80,3 +80,6 @@ Phone 390 in light and dark, desktop 1440, with made-up data: about 10 jobs on t
   (outlined) and "Text Sam" on the right (filled, the main action). For an under-18 it says "Call parent" and
   "Text parent", with the parent's name only. Both buttons are still `tel:` and `sms:` links, so the number appears
   once the phone's own app opens. "Copy number" is removed on phones. Tablet and desktop are waiting on the owner.
+- Who can check people in (owner confirmed on the canvas): the Account Host, hosts, co-hosts, and Volunteer Leads
+  keep checking in any volunteer at the event (`check_in_volunteer` uses `can_manage_volunteers`). EV1 adds
+  Coordinators, limited to the jobs they lead. The security tests cover both.
