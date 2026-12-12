@@ -5,7 +5,8 @@ can tell the page is current, and keeps phone numbers through a late shift.
 
 Issue: [cftrreanor/FieldCommandEvents#394](https://github.com/cftrreanor/FieldCommandEvents/issues/394), from the
 Phase 0 findings F4, F5, F6, F11, and F12 (`docs/design-decisions/2026-12-07-mobile-foundation-closed.md`).
-Phase: **Design** (mock-ups).
+Phase: **Build** (design approved by the owner, EV28, 2026-12-12). The section "What to build" at the end is the
+approved design and replaces the earlier sections where they differ. Band and choir parts moved to issue 476 (EV22).
 
 ## Where this page is
 
@@ -89,3 +90,78 @@ Phone 390 in light and dark, desktop 1440, with made-up data: about 10 jobs on t
 - Call and Text appear on phones only (owner, 2026-12-12: "we don't do call or text on the tablet and desktop
   viewports"). Tablet and desktop get Show number and Mark as no-show only. The rule is screen width, not device
   type.
+
+## What to build (approved 2026-12-12, EV1–EV28)
+
+Volunteers only (EV22). The approved mock-ups are in `docs/design-specs/2026-12-11-volunteer-event-day/` (phone and
+computer, light and dark). Anything the build does differently from them goes to the owner as a question first.
+
+### The page (LeadStations on `/dashboard/events/[eventId]/contest-day`, Volunteers side)
+
+1. **Header:** "Event day" (band contests keep "Contest day"), "Each tap saves right away", then one line
+   "Parking · North lot, by the gym · ● Updated just now". Instructions folds with ▶. "Who sees phone numbers ⓘ"
+   (`PHONE_SEEN_BY`) stays.
+2. **Now card:** the shift on now, header "7:00–8:30 PM · Evening" and "4 of 6 here". After midnight the count line says
+   "Ends 1:00 AM". Within 30 minutes of the next shift, with nothing on now, it shows that shift as
+   "Starting soon · 9:00 PM" with its rows (and Mark as here works for them).
+   - **Not here yet · N** first. Each row: name, "20 min late" (live), Under 18 and guardian chips, then Mark as here
+     (filled) and, on phones, Contact. Once the shift has started, a red "No-show" text button sits on the row (phones).
+     Tablet and computer use ⋯ (Show number, Mark as no-show).
+   - **Here · N**, sorted A to Z, with ✓ and a light ⋯ ("Change to not here yet"; on wide also "Show number").
+   - **No-show · N** after Undo ends, with ⋯ (Call, Text on phones; "Change to here").
+   - Everyone here: "✓ Everyone's here", plus "· 1 open spot" when one is open.
+3. **Tap and Undo (EV11, EV26):** the tapped button turns into "↶ Undo · 9s" in place for 10 seconds, with a thin bar
+   that empties; taps on it are ignored for the first second. The row stays put until Undo ends, but every count
+   (header, section labels, bottom bar, job bar) changes at the tap. The status line reads "✓ Marked as here" or
+   "Marked as no-show". Screen readers hear it. The same Undo follows "Change to here" / "Change to not here yet".
+4. **Saving and failure:** while saving, the button reads "Saving…" and the other Mark as here buttons dim. After
+   8 seconds without saving: "⚠ Not marked as here. Check your signal" (or "Not marked as no-show") with Try again in
+   the same fill. Pause the 10-second refresh while a tap is pending; skip a refresh while one is running and slow to
+   30 seconds after two slow ones.
+5. **Offline (EV12, EV23, EV27):** one line pinned to the top of the screen while offline: phone "Offline since
+   7:20 PM. You can't mark people here. You can still call and text.", wide "Offline since 7:20 PM. You can't mark
+   people here." Mark as here is dimmed; Contact still works; "Each tap saves right away" hides. Space is kept so a
+   focused row isn't under the line. It goes away by itself. (Holding taps offline is issue 475.)
+6. **Contact (EV3):** phones only, a drawer with "Call Sam" (left, outlined) and "Text Sam" (right, filled); for an
+   under-18 "Call Daniel" / "Text Daniel" with "Daniel Chen, parent or guardian". No number on the screen. No number
+   on file: "No number on file" plus "Email Jason" if there's an email. Tablet and computer: ⋯ with Show number (one at
+   a time) and Mark as no-show. No Mark as no-show in the phone Contact drawer (it's on the row).
+7. **Guardian (EV26):** "✓ Guardian confirmed", or "⚠ Guardian not confirmed" with "Check with the Host before Eli
+   starts" under the name and "Call [parent]" first and filled in his Contact drawer. (Whether they belong on the list
+   is issue 477.)
+8. **Later and earlier shifts:** Later today in time order (no repeated start time on rows; "No one signed up yet ·
+   2 open spots" on one line); Earlier today (after midnight "Earlier") folded to "7:00–9:00 PM · 8 of 8 came".
+   Times use "noon" and one spacing ("7:00–8:30 PM", "11:00 PM–1:00 AM (next day)").
+9. **Jobs (EV7–EV9, EV24):** on phones the bottom bar (DayBar) picks the job: the job's name and status ("◆ 2 not here",
+   "✓ All here", "Next 8:00 PM", "Done for today"; on a band job "1 band late · 2 not here"). Five or more jobs: three
+   tabs plus More, which names the worst job ("◆ Bake sale") or "◆ 2 jobs need you", and opens a list with "✓ Showing".
+   The bar hides from 768 px up and with one job. Tablet and computer (same layout, one column): option A, the job
+   switch on top ("Your jobs (5) · ◆ 3 not here in other jobs" with a drawer at 4+), the job panel below. The picked
+   tab has no underline. One job: no job switch. The Bands / Volunteers switch stays as built.
+10. **Days:** a two-day event has a day picker beside the title, today picked and solid; a shift running past midnight
+    shows under the day it started, and the page opens on that day while it's on.
+11. **States:** loading (skeleton with the real tab count, "Loading the day" for screen readers), couldn't load
+    ("Couldn't load the day" / "Check your signal, then try again." / Try again), after the event ("The event is over.
+    Phone numbers are hidden now." for Coordinators only; no tap line or freshness line).
+12. **Dark mode:** supporting text stays white (EV27).
+
+### Database (each with grants and security tests)
+
+- **Coordinator marking (EV1):** one function to set a volunteer's status on a shift (here, no-show, not here yet),
+  allowed for `can_manage_volunteers(event)` or a Coordinator who leads that shift's job, only inside the event-day
+  window. Refused before the shift starts for no-show; refused for another job, another event, after the window, for
+  volunteers and anonymous users.
+- **No-show (EV4):** `no_show_at` / `no_show_by` on the volunteer's shift, never set together with checked-in; marking
+  here clears it. Nothing is sent and the volunteer doesn't see it (EV21). History changes are issue 474.
+- **Undo is safe:** Undo and changes send the time and person they expect; if someone else changed it since, they're
+  refused and say who.
+- **Event-day window (F11):** from a few hours before the first shift to about two hours after the last shift ends,
+  not the calendar date, in `is_event_day()` and the page's phase. Tests at 12:20 AM.
+- **Phone numbers (EV21):** the roster sends numbers only for shifts from the current one onward, and only inside the
+  window.
+- **Mark as here from 30 minutes before a shift starts (EV21).**
+
+### Not in this build
+
+Band parking and choir changes (issue 476), holding taps offline (475), guardian rule (477), open spots later today
+(478), dark-mode gray (479), volunteer history no-shows (474).
