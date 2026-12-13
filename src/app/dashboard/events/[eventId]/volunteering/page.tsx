@@ -57,8 +57,6 @@ import { JobsStep, type StepJob } from "./jobs-step";
 import { toMinutes } from "@/lib/volunteer-setup";
 import { words } from "@/lib/kind-words";
 import { jobHref, oldStationRedirect } from "@/lib/volunteer-links";
-import { KioskButton, KioskEndedNote, KioskLine, type KioskStatus } from "./kiosk-card";
-import { loadEventBrand } from "@/lib/event-brand";
 
 export async function generateMetadata({ params }: PageProps<"/dashboard/events/[eventId]/volunteering">): Promise<Metadata> {
   const { eventId } = await params;
@@ -83,7 +81,7 @@ const HOST_LABEL = { owner: "Host", admin: "Co-host" } as const;
 /** Volunteer sign-up and one tab per station (section) with its own shift schedule. */
 export default async function VolunteeringPage({ params, searchParams }: PageProps<"/dashboard/events/[eventId]/volunteering">) {
   const { eventId } = await params;
-  const { station: tab, more, job: jobParam, kiosk: kioskParam } = await searchParams;
+  const { station: tab, more, job: jobParam } = await searchParams;
   const access = await getEventAccess(eventId);
   if (!access.canManage) redirect(`/dashboard/events/${eventId}`);
   const user = await requireUser();
@@ -341,22 +339,6 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
   const dayHere = access.isHost && (event.event_type === "volunteer" || event.event_type === "fair");
   const draftOpensOn = !published && event.volunteer_signup_open ? signupOpensLaterOn(event) : null;
   const previewHref = `/e/${event.slug}/volunteer`;
-  // The sign-up kiosk (spec 2026-12-13): a volunteer event's, while sign-up is open; its last run, and whether it ended
-  // in the last 2 hours (screen 18 shows then, or right after End kiosk).
-  const kioskHere = event.event_type === "volunteer" && published && state === "open";
-  const kioskRow =
-    event.event_type === "volunteer" && published
-      ? ((await supabase.rpc("kiosk_status", { p_event: eventId })).data as { id: string; started_at: string; ended_at: string | null; people: number } | null)
-      : null;
-  const kioskStatus: KioskStatus = kioskRow ? { running: !kioskRow.ended_at, startedAt: kioskRow.started_at, people: kioskRow.people } : null;
-  const kioskEnded =
-    kioskRow?.ended_at && (kioskParam === "ended" || new Date(kioskRow.ended_at).getTime() > Date.parse(new Date().toISOString()) - 2 * 60 * 60 * 1000) ? kioskRow : null;
-  const kioskBrand = kioskHere
-    ? {
-        orgName: ((await supabase.from("organizations").select("name").eq("id", event.organization_id).maybeSingle()).data?.name as string | undefined) ?? "",
-        hasLogo: Boolean((await loadEventBrand(event.slug)).logoPath),
-      }
-    : null;
 
   const nameOf = (userId: string | null) => {
     if (!userId) return null;
@@ -530,8 +512,6 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
         </p>
       )}
 
-      {kioskEnded && <KioskEndedNote eventId={eventId} people={kioskEnded.people} runId={kioskEnded.id} />}
-
       {/* A volunteer event's draft publishes from its last step (the event page), so its sign-up link waits until then. */}
       {!(jobsHere && !published) && (
         <Card className="mt-6">
@@ -560,15 +540,6 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                 >
                   Preview page
                 </a>
-                {(kioskBrand || kioskStatus?.running) && (
-                  <KioskButton
-                    eventId={eventId}
-                    eventName={event.name}
-                    orgName={kioskBrand?.orgName ?? ""}
-                    hasLogo={Boolean(kioskBrand?.hasLogo)}
-                    running={Boolean(kioskStatus?.running)}
-                  />
-                )}
                 <Link
                   href={`/dashboard/events/${eventId}/volunteers`}
                   className="inline-flex min-h-11 items-center rounded-md border border-border bg-surface px-3 text-sm font-medium hover:bg-background"
@@ -605,7 +576,6 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                   )
                 )}
               </div>
-              {(kioskHere || kioskStatus?.running) && <KioskLine status={kioskStatus} tz={event.timezone} />}
               {/* On its own line, and quiet while sign-up is open, so it isn't tapped by mistake. */}
               {event.status === "published" && access.isHost && state !== "later" && (
                 <div className="mt-2">

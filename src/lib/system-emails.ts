@@ -317,8 +317,8 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
     starting: {
       subject: "The sign-up kiosk PIN for {{event_name}} stopped working",
       heading: "The sign-up kiosk PIN stopped working",
-      body: "Someone typed a wrong PIN 10 times on the sign-up kiosk for {{event_name}} that you started {{started}}. The PIN no longer works there, and the kiosk is still running.\n\nTo end it, choose End kiosk on the event's Volunteering page, or sign in as the organizer on that device.",
-      button_label: "Go to Volunteering",
+      body: "Someone typed a wrong PIN 10 times on the sign-up kiosk for {{event_name}} that you started {{started}}. The PIN no longer works there, and the kiosk is still running.\n\nTo end it, choose End kiosk on the event's page, under Links to share, or sign in as the organizer on that device.",
+      button_label: "Go to the event",
     },
     locked: [],
   },

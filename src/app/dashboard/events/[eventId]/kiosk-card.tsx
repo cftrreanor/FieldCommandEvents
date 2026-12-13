@@ -9,11 +9,12 @@ import { InfoButton, InfoPanel } from "@/app/dashboard/team/team-parts";
 import { endKiosk, startKiosk } from "@/app/kiosk/actions";
 import { KIOSK_PATH, validPin } from "@/lib/kiosk-rules";
 
-// The sign-up kiosk on the Volunteering page's Sign-up link card (spec 2026-12-13, screens 01, 01b, 02): Start sign-up
+// The sign-up kiosk in the event page's Links to share, Sign-up page row (spec 2026-12-13, screens 01, 01b, 02; moved there by the owner, 2026-12-13): Start sign-up
 // kiosk and its drawer, or End kiosk while one runs on another device.
 
-const OUTLINE = "inline-flex min-h-11 items-center rounded-md border border-field-border bg-surface px-3 text-sm font-semibold hover:border-brand";
-const DANGER_OUTLINE = "inline-flex min-h-11 items-center rounded-md border border-danger bg-surface px-3 text-sm font-semibold text-danger hover:bg-danger/5";
+// Links to share's "Sign-up page" row (owner, 2026-12-13): the row's other actions are links, so these match them.
+const START = "inline-flex min-h-11 items-center whitespace-nowrap font-medium text-brand underline-offset-4 hover:underline";
+const END = "inline-flex min-h-11 items-center whitespace-nowrap font-medium text-danger underline underline-offset-4";
 const FILLED =
   "inline-flex min-h-11 w-full items-center justify-center rounded-md bg-brand px-4 text-base font-semibold text-brand-foreground hover:bg-brand-hover";
 
@@ -41,7 +42,7 @@ export function KioskButton({
       <button
         type="button"
         disabled={ending}
-        className={DANGER_OUTLINE}
+        className={END}
         onClick={async () => {
           const ok = await confirmDialog({
             title: "End the sign-up kiosk?",
@@ -54,7 +55,7 @@ export function KioskButton({
           const res = await endKiosk(eventId);
           setEnding(false);
           if (res.error) await confirmDialog({ title: "Couldn't end the kiosk", message: res.error, confirmLabel: "OK" });
-          router.push(`/dashboard/events/${eventId}/volunteering?kiosk=ended`, { scroll: false });
+          router.push(`/dashboard/events/${eventId}?kiosk=ended#share`, { scroll: false });
           router.refresh();
         }}
       >
@@ -63,7 +64,7 @@ export function KioskButton({
     );
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={OUTLINE}>
+      <button type="button" onClick={() => setOpen(true)} className={START}>
         Start sign-up kiosk
       </button>
       <StartDrawer open={open} onClose={() => setOpen(false)} eventId={eventId} eventName={eventName} orgName={orgName} hasLogo={hasLogo} />
@@ -76,12 +77,12 @@ export function KioskLine({ status, tz }: { status: KioskStatus; tz: string }) {
   if (status?.running) {
     const at = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date(status.startedAt));
     return (
-      <p className="mt-2 text-sm text-muted">
+      <p className="text-sm text-muted">
         A kiosk is running on another device, started {at}. {status.people} {status.people === 1 ? "person has" : "people have"} signed up on it.
       </p>
     );
   }
-  return <p className="mt-2 text-sm text-muted">For a meeting: pass one device around, or set it at the door.</p>;
+  return <p className="text-sm text-muted">For a meeting: pass one device around, or set it at the door.</p>;
 }
 
 /** 18: the kiosk just ended, how many signed up on it, and the list of them. */
