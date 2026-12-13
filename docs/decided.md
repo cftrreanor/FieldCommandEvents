@@ -224,6 +224,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - One review round, at the mock-up stage; built pages get no second panel, just Claude's check against the approved mock-ups and the owner's look at the Vercel preview (owner, 2026-12-12).
 - Start from the smallest review size; at most one follow-up check; only in-scope Now findings come to the owner, the rest go to GitHub issues in one batch (owner, 2026-12-12).
 - Review screenshots aren't committed (owner, 2026-12-12).
+- No pull request just to log something: a "merged" note or other after-the-fact paperwork rides along in the next real PR, because every PR costs a Vercel deployment (owner, 2026-12-13).
 - The kickoff with the full panel stays for brand-new features (owner, 2026-12-12).
 - Mock-up panel: UX, UI, Content, Engineer, and the consultant; Product Manager, Product Owner, and Marketing join only for website pages, pricing, and a new feature's kickoff (2026-12-06-panel-size #1, #3).
 - A role that adds nothing new in three checks in a row is proposed for dropping (2026-12-06-panel-size #4).
