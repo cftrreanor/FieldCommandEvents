@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { eventPhase, kindLabel, sortStations, type CheckpointKind } from "@/lib/contest-day";
@@ -32,8 +33,10 @@ type Row = {
 };
 
 /** The volunteer desk on the day of the event: a list of jobs, check-in, walk-ups and no-shows. */
-export default async function VolunteersPage({ params }: PageProps<"/dashboard/events/[eventId]/volunteers">) {
+export default async function VolunteersPage({ params, searchParams }: PageProps<"/dashboard/events/[eventId]/volunteers">) {
   const { eventId } = await params;
+  const { kiosk: kioskParam } = await searchParams;
+  const kioskRun = typeof kioskParam === "string" ? kioskParam : null;
   const access = await getEventAccess(eventId);
   if (!access.canManage) redirect(`/dashboard/events/${eventId}`);
 
@@ -72,6 +75,15 @@ export default async function VolunteersPage({ params }: PageProps<"/dashboard/e
   const dayBefore = new Date(Date.parse(`${event.starts_on}T00:00:00Z`) - 864e5).toISOString().slice(0, 10);
   const open = today >= dayBefore && today <= event.ends_on;
   const rows = rosters.flatMap((r) => (r.data ?? []) as Row[]);
+  // Who signed up on a sign-up kiosk (spec 2026-12-13, 18): a "Kiosk" tag on their rows, and "See who signed up" lists
+  // only one kiosk's people (?kiosk=<run>).
+  const { data: kioskPeople } = await supabase.from("volunteers").select("id, kiosk_run_id").eq("event_id", eventId).not("kiosk_run_id", "is", null);
+  const kioskRunOf = new Map(((kioskPeople ?? []) as { id: string; kiosk_run_id: string }[]).map((v) => [v.id, v.kiosk_run_id]));
+  const { data: kioskAssignments } = kioskRunOf.size
+    ? await supabase.from("volunteer_assignments").select("id, volunteer_id").in("volunteer_id", [...kioskRunOf.keys()])
+    : { data: [] };
+  const assignmentRun = new Map(((kioskAssignments ?? []) as { id: string; volunteer_id: string }[]).map((a) => [a.id, kioskRunOf.get(a.volunteer_id)]));
+  const kioskCount = kioskRun ? new Set([...kioskRunOf].filter(([, run]) => run === kioskRun).map(([id]) => id)).size : 0;
   const shifts = (shiftData ?? []) as ShiftRow[];
 
   // Same station order as everywhere else: the bands' check-in path first.
@@ -99,7 +111,7 @@ export default async function VolunteersPage({ params }: PageProps<"/dashboard/e
           now: started && !over,
           over,
           volunteers: rows
-            .filter((r) => r.shift_id === sh.id)
+            .filter((r) => r.shift_id === sh.id && (!kioskRun || assignmentRun.get(r.assignment_id) === kioskRun))
             .map((r) => {
               const p = rosterPhone(r);
               return {
@@ -114,12 +126,18 @@ export default async function VolunteersPage({ params }: PageProps<"/dashboard/e
                 signedUpBy: r.signed_up_by,
                 guardianConfirmed: r.guardian_confirmed,
                 checkedIn: Boolean(r.checked_in_at),
+                kiosk: assignmentRun.has(r.assignment_id),
               };
             })
             .sort((a, b) => a.name.localeCompare(b.name)),
         };
       }),
   }));
+
+  // Filtered to one kiosk: only the shifts and jobs its people signed up for.
+  const shown = kioskRun
+    ? stations.map((st) => ({ ...st, shifts: st.shifts.filter((sh) => sh.volunteers.length > 0) })).filter((st) => st.shifts.length > 0)
+    : stations;
 
   // A volunteer event follows the spacing standard (2026-12-09, SP1); other kinds keep their spacing for now.
   const sp1 = event.event_type === "volunteer";
@@ -129,7 +147,7 @@ export default async function VolunteersPage({ params }: PageProps<"/dashboard/e
       <DeskBreadcrumb
         eventHref={`/dashboard/events/${eventId}`}
         eventName={event.name}
-        jobIds={stations.length > 1 ? stations.map((st) => st.id) : []}
+        jobIds={shown.length > 1 ? shown.map((st) => st.id) : []}
         tight={sp1}
       />
       <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">Volunteer check-in</h1>
@@ -147,8 +165,16 @@ export default async function VolunteersPage({ params }: PageProps<"/dashboard/e
         <p>Someone new wants to help? Add them as a walk-up on a shift with open spots.</p>
       </Info>
       <AutoRefresh seconds={10} status className={sp1 ? "mb-3 sm:mb-4" : "-mt-4 mb-6"} />
+      {kioskRun && (
+        <p className="mb-3 rounded-lg border border-brand/25 bg-brand-soft px-4 py-2 text-sm">
+          Showing the {kioskCount} {kioskCount === 1 ? "person" : "people"} who signed up on the kiosk.{" "}
+          <Link href={`/dashboard/events/${eventId}/volunteers`} className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4 dark:text-foreground">
+            Show everyone
+          </Link>
+        </p>
+      )}
       <Desk
-        stations={stations}
+        stations={shown}
         eventDay={eventDay}
         open={open}
         opensOn={formatDate(dayBefore)}

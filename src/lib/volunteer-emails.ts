@@ -270,6 +270,8 @@ export type SignupPerson = {
   venueName: string | null;
   /** Their record, for the calendar invite covering everything they're bringing (owner II1). */
   volunteerId?: string;
+  /** Signed up on a sign-up kiosk (issue 491): the email says it was a shared device, and is the only way back. */
+  sharedDevice?: boolean;
 };
 
 /**
@@ -288,6 +290,7 @@ async function sendItemsConfirmation(items: ItemLine[], person: SignupPerson, or
     group: part("group"),
     calendar: part("calendar"),
     footer: part("footer"),
+    shared: person.sharedDevice ? part("shared_device") : "",
   });
   return sendEmail({ to: person.email, eventId: person.eventId, ...email });
 }
@@ -307,7 +310,7 @@ export function composeItemsConfirmation(
   /** An admin's saved wording (volunteer_items_signup), for someone bringing things. */
   custom: ReturnType<typeof customWords> = null,
   /** Its sentences added when they apply, and its footer (src/lib/system-emails.ts); the built-in words when left out. */
-  parts: { group: string; calendar: string; footer: string } = {
+  parts: { group: string; calendar: string; footer: string; shared?: string } = {
     group: group.length ? `You also signed up ${otherPeople(group)}.` : "",
     calendar: ITEMS_CALENDAR_TIP,
     footer: `You're receiving this because you signed up to bring an item through ${brand.name}.`,
@@ -328,14 +331,20 @@ export function composeItemsConfirmation(
   const { html, text } = emailLayout({
     heading: onlyOthers ? `You signed up ${who} for ${person.eventName}` : custom?.heading || `You're signed up for ${person.eventName}`,
     paragraphs: onlyOthers
-      ? [`Thanks, ${first}. Here's who you signed up${where}.`, ...groupNotes(group)]
+      ? [`Thanks, ${first}. Here's who you signed up${where}.`, ...groupNotes(group), ...(parts.shared ? [parts.shared] : [])]
       : custom
-        ? [...custom.paragraphs, ...groupParagraph(group, parts.group), ...(withInvite && parts.calendar ? [parts.calendar] : [])]
+        ? [
+            ...custom.paragraphs,
+            ...groupParagraph(group, parts.group),
+            ...(withInvite && parts.calendar ? [parts.calendar] : []),
+            ...(parts.shared ? [parts.shared] : []),
+          ]
         : [
             `Thanks, ${first}. Here's what you're bringing${person.venueName ? ` to ${person.venueName}` : ""}.`,
             ...groupParagraph(group, parts.group),
             "We'll send a reminder the day before.",
             ...(withInvite && parts.calendar ? [parts.calendar] : []),
+            ...(parts.shared ? [parts.shared] : []),
           ],
     rows: [...itemRows(items, withInvite ? inv : null, origin), ...groupRows(group, tz, origin, multiDay)],
     // With only people who have their own email, this link holds nothing of theirs: no button.
@@ -423,6 +432,8 @@ export async function sendSignupConfirmation(
       ...(others.length && part("others") ? [part("others")] : []),
       ...groupParagraph(group, part("group")),
       ...(calendarNote ? [calendarNote] : []),
+      // Signed up on a sign-up kiosk: nothing was kept on that device, so this email is the way back (issue 491).
+      ...(person?.sharedDevice && part("shared_device") ? [part("shared_device")] : []),
     ],
     rows: [...entries.map((e) => shiftRow(e, tz, origin, multiDay)), ...itemRows(items, itemsInvite ? inv : null, origin), ...groupRows(group, tz, origin, multiDay)],
     button: { label: custom?.button || (items.length ? "View or cancel my sign-up" : "View or cancel my shifts"), url: manageUrl(origin, first) },

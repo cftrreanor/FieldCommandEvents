@@ -12836,6 +12836,9 @@ drop function if exists public.volunteer_part_signups(uuid, text);
 -- under-18's email, already-so by whom. Run twice.)
 \ir ../migrations/20270306000000_volunteer_day_check_fixes.sql
 \ir ../migrations/20270306000000_volunteer_day_check_fixes.sql
+-- (And the kiosk replaces sign_up_group with p_kiosk_run; the replays above skip the old signature. Run twice.)
+\ir ../migrations/20270307000000_volunteer_kiosk.sql
+\ir ../migrations/20270307000000_volunteer_kiosk.sql
 do $$
 declare sm jsonb := (select summary from public.event_copies where event_id = current_setting('dup.cp')::uuid);
 begin
@@ -17687,7 +17690,7 @@ do $$ declare ok boolean := false; begin
   assert ok, 'needs: the old sign-up path refuses a hidden job';
 end $$;
 reset role;
-do $$ declare def text := pg_get_functiondef('public.sign_up_group(uuid, text, text, text, uuid[], boolean, int, jsonb, jsonb, text)'::regprocedure); begin
+do $$ declare def text := pg_get_functiondef('public.sign_up_group(uuid, text, text, text, uuid[], boolean, int, jsonb, jsonb, text, uuid)'::regprocedure); begin
   assert position('for share' in def) > 0 and position('for share' in def) < position('Sign-ups with this email wait for each other' in def),
     'needs: sign_up_group locks the event before the email lock';
 end $$;
@@ -19707,6 +19710,189 @@ delete from public.events where organization_id = 'e7d00000-0000-0000-0000-00000
 delete from public.organization_members where organization_id = 'e7d00000-0000-0000-0000-0000000000a1';
 delete from public.organizations where id = 'e7d00000-0000-0000-0000-0000000000a1';
 delete from auth.users where id::text like 'e7d00000-0000-0000-0000-00000000000_';
+
+
+-- ---------------------------------------------------------------------------
+-- Volunteer sign-up kiosk (issue 491; 20270307000000_volunteer_kiosk.sql): who starts and ends one, the device's side
+-- through the server only, sign_up_group's run check and pace, the run kept on everyone saved, and the PIN's locks.
+-- Everything here is undone at the end.
+-- ---------------------------------------------------------------------------
+reset role;
+do $$ begin
+  assert not has_table_privilege('anon', 'public.kiosk_runs', 'select'), 'the public can''t read kiosk runs';
+  assert not has_table_privilege('authenticated', 'public.kiosk_runs', 'select'), 'organizers read runs only through kiosk_status';
+  assert not has_column_privilege('anon', 'public.volunteers', 'kiosk_run_id', 'select'), 'the public can''t read the kiosk tag';
+  assert has_column_privilege('authenticated', 'public.volunteers', 'kiosk_run_id', 'select'), 'organizers read the kiosk tag';
+  assert not has_function_privilege('authenticated', 'public.sign_up_group(uuid, text, text, text, uuid[], boolean, int, jsonb, jsonb, text, uuid)', 'execute'),
+         'only the server signs up a group, kiosk or not';
+  assert not has_function_privilege('anon', 'public.kiosk_pin_try(uuid, text)', 'execute'), 'only the server tries a PIN';
+  assert not has_function_privilege('authenticated', 'public.kiosk_device(uuid, text)', 'execute'), 'only the server reads a device''s run';
+  assert not has_function_privilege('authenticated', 'public.kiosk_end_on_device(uuid, text, text, uuid)', 'execute'), 'only the server ends from the device';
+  assert to_regprocedure('public.sign_up_group(uuid, text, text, text, uuid[], boolean, int, jsonb, jsonb, text)') is null,
+         'the old sign_up_group signature is gone';
+end $$;
+
+do $$
+declare
+  org   uuid := (select organization_id from public.events where id = '10000000-0000-0000-0000-00000000000a');
+  ev    uuid := 'a1910000-0000-0000-0000-000000000001';
+  other uuid := 'a1910000-0000-0000-0000-000000000002';
+  st    uuid := 'a1910000-0000-0000-0000-0000000000a1';
+  sh    uuid := 'a1910000-0000-0000-0000-0000000000b1';
+  sh2   uuid := 'a1910000-0000-0000-0000-0000000000b2';
+  tok   text := repeat('a', 64);
+  pin   text := 'scrypt$' || repeat('b', 64);
+  run   uuid;
+  r     jsonb;
+  t     record;
+  n     int;
+  ok    boolean;
+begin
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}', true);
+  begin
+    insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on,
+                               window_start, window_end, venue_address, volunteer_signup_open, uses_shifts)
+    values (ev, org, 'Kiosk Carnival', 'kiosk-carnival', 'published', 'volunteer', 'America/Chicago', current_date + 12, current_date + 12,
+            now() + interval '12 days', now() + interval '12 days 6 hours', '1 Main St', true, true),
+           (other, org, 'Other Carnival', 'kiosk-other', 'published', 'volunteer', 'America/Chicago', current_date + 12, current_date + 12,
+            now() + interval '12 days', now() + interval '12 days 6 hours', '1 Main St', true, true);
+    insert into public.stations (id, event_id, name, station_type) values (st, ev, 'Bake sale', 'passive');
+    insert into public.shifts (id, station_id, event_id, title, starts_at, ends_at, max_capacity) values
+      (sh, st, ev, 'Morning', now() + interval '12 days', now() + interval '12 days 2 hours', 10),
+      (sh2, st, ev, 'Afternoon', now() + interval '12 days 3 hours', now() + interval '12 days 5 hours', 10);
+    insert into public.event_staff (event_id, user_id, role) values
+      (ev, '00000000-0000-0000-0000-000000000002', 'volunteer_director'),
+      (ev, '00000000-0000-0000-0000-000000000003', 'section_lead');
+
+    -- A Coordinator can't start one, and a stranger sees no status.
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000003","email":"lead@example.com"}', true);
+    ok := false;
+    begin
+      perform public.start_kiosk(ev, tok, pin, true);
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'a Coordinator can''t start a kiosk';
+    assert public.kiosk_status(ev) is null, 'a Coordinator sees no kiosk status';
+    ok := false;
+    begin
+      perform public.end_kiosk(ev);
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'a Coordinator can''t end a kiosk';
+
+    -- A Volunteer Lead starts one; a second at once is refused.
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","email":"director@example.com"}', true);
+    run := public.start_kiosk(ev, tok, pin, true);
+    ok := false;
+    begin
+      perform public.start_kiosk(ev, tok, pin, true);
+    exception when sqlstate 'P0001' then ok := true;
+    end;
+    assert ok, 'one running kiosk per event';
+    assert (public.kiosk_status(ev) ->> 'people')::int = 0 and public.kiosk_status(ev) ->> 'ended_at' is null, 'the card shows it running';
+    reset role;
+
+    -- The server signs people up on it; the run is kept on the booker and on the person they add.
+    set local role service_role;
+    r := public.sign_up_group(ev, 'Dana Whitfield', 'dana.k@example.com', '+15125550142', array[sh], false, null, '[]',
+           jsonb_build_array(jsonb_build_object('name', 'Lee Whitfield', 'minor', false, 'email', '', 'phone', '', 'shift_ids', jsonb_build_array(sh))),
+           null, run);
+    assert (select count(*) from public.volunteers where kiosk_run_id = run) = 2, 'the booker and the person added carry the run';
+    -- Pace: a second sign-up within 20 seconds is refused, and saves nothing.
+    ok := false;
+    begin
+      perform public.sign_up_group(ev, 'Ray Moss', 'ray.k@example.com', '+15125550143', array[sh2], false, null, '[]', '[]', null, run);
+    exception when sqlstate 'P0008' then ok := true;
+    end;
+    assert ok and not exists (select 1 from public.volunteers where email = 'ray.k@example.com'), 'one kiosk sign-up per 20 seconds';
+    update public.kiosk_runs set signup_times = array[now() - interval '30 seconds'] where id = run;
+    perform public.sign_up_group(ev, 'Ray Moss', 'ray.k@example.com', '+15125550143', array[sh2], false, null, '[]', '[]', null, run);
+    -- 60 an hour.
+    update public.kiosk_runs set signup_times = array(select now() - interval '30 minutes' from generate_series(1, 60)) where id = run;
+    ok := false;
+    begin
+      perform public.sign_up_group(ev, 'Sue Park', 'sue.k@example.com', '+15125550144', array[sh2], false, null, '[]', '[]', null, run);
+    exception when sqlstate 'P0008' then ok := true;
+    end;
+    assert ok, 'at most 60 kiosk sign-ups an hour';
+    update public.kiosk_runs set signup_times = '{}' where id = run;
+    -- Someone already on the list keeps the run they came from (none): a later kiosk sign-up doesn't take them over.
+    insert into public.volunteers (event_id, full_name, email, phone) values (ev, 'Old Timer', 'old.k@example.com', '+15125550145');
+    update public.volunteers set kiosk_run_id = null where email = 'old.k@example.com';
+    -- A run for another event is refused.
+    ok := false;
+    begin
+      perform public.sign_up_group(other, 'Sue Park', 'sue.k@example.com', '+15125550144', array[]::uuid[], false, null, '[]', '[]', null, run);
+    exception when sqlstate 'P0007' then ok := true;
+    end;
+    assert ok, 'a kiosk run only signs people up for its own event';
+    -- The device's run reads back only with its secret.
+    assert (select count(*) from public.kiosk_device(run, tok)) = 1, 'the device''s secret finds its run';
+    assert (select count(*) from public.kiosk_device(run, repeat('c', 64))) = 0, 'a wrong secret finds nothing';
+
+    -- PIN: each try is counted before it's compared. Five wrong lock it; while locked it's refused.
+    for n in 1..5 loop
+      select * into t from public.kiosk_pin_try(run, tok);
+    end loop;
+    assert t.locked_until > now() and not t.pin_off, 'locked after 5 wrong tries';
+    ok := false;
+    begin
+      perform public.kiosk_pin_try(run, tok);
+    exception when sqlstate 'P0009' then ok := true;
+    end;
+    assert ok, 'no tries while locked';
+    assert (select tries_total from public.kiosk_runs where id = run) = 5, 'a refused try isn''t counted';
+    ok := false;
+    begin
+      perform public.kiosk_pin_try(run, repeat('c', 64));
+    exception when sqlstate 'P0007' then ok := true;
+    end;
+    assert ok, 'a PIN try needs the device''s secret';
+    -- After the lock, five more: the PIN stops working, and the organizer's email can be claimed once.
+    update public.kiosk_runs set locked_until = now() - interval '1 second' where id = run;
+    for n in 1..5 loop
+      select * into t from public.kiosk_pin_try(run, tok);
+    end loop;
+    assert t.pin_off and t.tries_total = 10, 'the PIN stops working after 10 tries in all';
+    ok := false;
+    begin
+      perform public.kiosk_pin_try(run, tok);
+    exception when sqlstate 'P0010' then ok := true;
+    end;
+    assert ok, 'no PIN tries once it''s off';
+    assert (select count(*) from public.kiosk_claim_pin_email(run)) = 1, 'the email is claimed';
+    assert (select count(*) from public.kiosk_claim_pin_email(run)) = 0, 'and only once while it''s being sent';
+    perform public.kiosk_pin_email_done(run, true);
+    update public.kiosk_runs set pin_email_claimed_at = now() - interval '1 minute' where id = run;
+    assert (select count(*) from public.kiosk_claim_pin_email(null)) = 0, 'a sent email isn''t sent again';
+    reset role;
+
+    -- The host ends it from a laptop; the count is people, added people included.
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}', true);
+    assert public.end_kiosk(ev) = 3, 'ending it says 3 people signed up on it';
+    assert public.kiosk_status(ev) ->> 'ended_at' is not null, 'the card shows it ended';
+    assert (select count(*) from public.volunteers where kiosk_run_id is not null and event_id = ev) = 3, 'the organizer reads the Kiosk tag';
+    reset role;
+    set local role service_role;
+    ok := false;
+    begin
+      perform public.sign_up_group(ev, 'Sue Park', 'sue.k@example.com', '+15125550144', array[sh2], false, null, '[]', '[]', null, run);
+    exception when sqlstate 'P0007' then ok := true;
+    end;
+    assert ok, 'an ended kiosk signs nobody up';
+    -- A normal sign-up (no run) still works and carries no tag.
+    perform public.sign_up_group(ev, 'Sue Park', 'sue.k@example.com', '+15125550144', array[sh2]);
+    assert (select kiosk_run_id is null from public.volunteers where email = 'sue.k@example.com'), 'a normal sign-up has no kiosk tag';
+    reset role;
+
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  assert not exists (select 1 from public.events where id = ev), 'the kiosk checks leave nothing behind';
+end $$;
+reset role;
 
 
 \echo 'All database security tests passed.'

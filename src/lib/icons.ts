@@ -16,6 +16,7 @@ export const ICON_PATHS = {
   // Notes and warnings.
   warning: "M12 4 2.5 20h19L12 4zM12 10v4M12 17h.01",
   lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
+  mail: "M3 6h18v12H3zM3.5 6.5 12 13l8.5-6.5",
   id: "M3 6h18v12H3zM8.5 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5.5 15.5a3 3 0 0 1 6 0M14 10h4M14 13h4",
   phone: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z",
   note: "M5 4h10l4 4v12H5zM15 4v4h4M8 12h8M8 16h5",

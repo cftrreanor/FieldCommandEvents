@@ -160,6 +160,9 @@ export const ITEMS_CALENDAR_TIP =
 export const UPDATED_TIP = "If you added our calendar invite, it updates automatically. If you added a copy to another calendar, please update it yourself.";
 export const REMOVED_TIP =
   "If you added our calendar invite, it will be removed from your calendar (in Gmail, you may need to open this email first). If you added a copy to another calendar, please delete it.";
+/** A sign-up made on a sign-up kiosk (issue 491): nothing was kept on that shared device. */
+export const SHARED_DEVICE_NOTE =
+  "You signed up on a shared sign-up device, so nothing was saved on it. Keep this email: it's how you change or cancel your sign-up.";
 export const GROUP_NOTE_EMAILED = "Anyone with an email gets their own confirmation.";
 /** After "You also signed up …": what happens for people with no email of their own. `some`: some others did give one. */
 export const groupNoteNotEmailed = (some: boolean) =>
@@ -208,9 +211,9 @@ function reminderCase(label: string, rows: PreviewRow[], vars: Record<string, st
     ],
   };
 }
-function itemsSignupCase(label: string, group: boolean): PreviewCase {
+function itemsSignupCase(label: string, group: boolean, shared = false): PreviewCase {
   return {
-    key: group ? "group" : "items",
+    key: shared ? "kiosk" : group ? "group" : "items",
     label,
     blocks: [
       { kind: "body" },
@@ -218,6 +221,7 @@ function itemsSignupCase(label: string, group: boolean): PreviewCase {
         ? ([{ kind: "part", key: "group" }, { kind: "fixed", text: GROUP_NOTE_EMAILED }] as PreviewBlock[])
         : []),
       { kind: "part", key: "calendar" },
+      ...(shared ? ([{ kind: "part", key: "shared_device" }] as PreviewBlock[]) : []),
       { kind: "rows", rows: group ? [ITEM_1, { title: "Jordan L.", detail: "Concessions · 4:00–6:00 PM" }] : [ITEM_1, ITEM_2] },
       { kind: "button", label: "View or cancel my sign-ups" },
       { kind: "footer", part: "footer", tail: "Keep this link private. Anyone who has it can change your sign-ups." },
@@ -296,6 +300,25 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
       heading: "Your free {{plan}} lasts through {{free_until}}",
       body: "Hi {{first_name}}. The free {{plan}} for {{organization}} on {{brand}} lasts through {{free_until}}.\n\nAfter that, events you've published stay live, and your team stays as it is. New events publish under the Free package until you choose a package. Nothing renews or charges on its own.\n\nReply to this email, and a person on our team will help you choose the package that fits the events you run.",
       button_label: "Go to your dashboard",
+    },
+    locked: [],
+  },
+  {
+    key: "kiosk_pin_off",
+    group: "Hosts",
+    name: "Sign-up kiosk PIN stopped working",
+    description:
+      "Goes to the organizer who started a sign-up kiosk (one device passed around a meeting or set at the door) when someone typed a wrong PIN 10 times on it. The PIN stops working and the kiosk keeps running until the organizer ends it. Sent once; the daily job retries it if it didn't go.",
+    fields: [
+      { key: "event_name", label: "Event name", sample: "Spring Carnival" },
+      { key: "started", label: "When the kiosk was started", sample: "Sat, Apr 24 at 7:05 PM" },
+    ],
+    required: [],
+    starting: {
+      subject: "The sign-up kiosk PIN for {{event_name}} stopped working",
+      heading: "The sign-up kiosk PIN stopped working",
+      body: "Someone typed a wrong PIN 10 times on the sign-up kiosk for {{event_name}} that you started {{started}}. The PIN no longer works there, and the kiosk is still running.\n\nTo end it, choose End kiosk on the event's Volunteering page, or sign in as the organizer on that device.",
+      button_label: "Go to Volunteering",
     },
     locked: [],
   },
@@ -690,6 +713,7 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
       { key: "cal_several", label: "Calendar note: Several shifts", when: "When they signed up for two or more shifts. Each comes in its own email", required: true, starting: CAL_SEVERAL },
       { key: "cal_one_items", label: "Calendar note: One shift and things to bring", when: "When they signed up for one shift and to bring something with a calendar invite", required: true, starting: CAL_ONE_ITEMS },
       { key: "cal_several_items", label: "Calendar note: Several shifts and things to bring", when: "When they signed up for two or more shifts and to bring something with a calendar invite", required: true, starting: CAL_SEVERAL_ITEMS },
+      { key: "shared_device", label: "Signed up on a shared device", when: "When they signed up on a sign-up kiosk (one device passed around a meeting or set at the door)", starting: SHARED_DEVICE_NOTE },
       { key: "footer", label: "Footer", when: "Always", required: true, place: "footer", starting: "You're receiving this because you signed up to volunteer through {{brand}}.", then: "“This link is just for you; anyone you forward it to can view and cancel your shifts.” (or “your sign-up”)" },
     ],
     cases: [
@@ -702,6 +726,7 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
         this_shift: "these shifts",
       }),
       signupCase("cal_one", "Others on the same shifts", [SHIFT_1], {}, [{ kind: "part", key: "others" }]),
+      signupCase("cal_one", "Signed up on a sign-up kiosk", [SHIFT_1], {}, [{ kind: "part", key: "shared_device" }]),
       signupCase("cal_one", "Other people they signed up", [SHIFT_1, THEIR_SHIFT, { title: "Jordan L.", detail: "Concessions · 4:00–6:00 PM" }], {}, [
         { kind: "part", key: "group" },
         { kind: "fixed", text: GROUP_NOTE_EMAILED },
@@ -1014,6 +1039,7 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
     parts: [
       { key: "group", label: "Other people they signed up", when: "When they signed up other people too", starting: "You also signed up {{other_people}}.", then: GROUP_NOTES_THEN },
       { key: "calendar", label: "Calendar note", when: "When what they're bringing has a calendar invite", required: true, starting: ITEMS_CALENDAR_TIP },
+      { key: "shared_device", label: "Signed up on a shared device", when: "When they signed up on a sign-up kiosk (one device passed around a meeting or set at the door)", starting: SHARED_DEVICE_NOTE },
       {
         key: "footer",
         label: "Footer",
@@ -1027,6 +1053,7 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
     cases: [
       itemsSignupCase("Bringing things", false),
       itemsSignupCase("Other people they signed up", true),
+      itemsSignupCase("Signed up on a sign-up kiosk", false, true),
     ],
   },
   {
