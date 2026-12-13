@@ -141,7 +141,6 @@ export default async function VolunteerSignupPage({
           startsAt: s.starts_at,
           endsAt: s.ends_at,
           spotsLeft: s.max_capacity - s.registered_count,
-          capacity: s.max_capacity,
           adultsOnly: st.adults_only || Boolean((s as { adults_only?: boolean }).adults_only),
           minAge: (s as { min_age?: number | null }).min_age ?? null,
           adultsNeeded: adultsNeeded.get(s.id) ?? 0,

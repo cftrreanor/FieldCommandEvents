@@ -33,13 +33,6 @@ export function ageTags(st: PublicStation) {
   return ages.map((a) => `Ages ${a} and up`);
 }
 
-/** VS6: less than half full, that is, open spots more than half of all its spots. Never a full job. */
-export function needsPeople(st: PublicStation) {
-  const total = st.shifts.reduce((n, s) => n + (s.capacity ?? 0), 0);
-  const open = st.shifts.reduce((n, s) => n + Math.max(s.spotsLeft, 0), 0);
-  return total > 0 && open > 0 && open * 2 > total;
-}
-
 /** A job's hours, first start to last end: "4:00–8:00 PM" (with the day when its shifts run over more than one). */
 export function jobHours(shifts: PublicShift[], tz: string) {
   if (!shifts.length) return "";
@@ -237,7 +230,6 @@ export function JobRow({
   where,
   count,
   full,
-  needs,
   tags,
   ruledOut,
   mine,
@@ -247,7 +239,6 @@ export function JobRow({
   where: string;
   count: string;
   full: boolean;
-  needs: boolean;
   tags: string[];
   /** "Not for Sam: ages 12 and up". */
   ruledOut?: string | null;
@@ -255,7 +246,7 @@ export function JobRow({
   mine?: string | null;
   onOpen: () => void;
 }) {
-  const label = [name, where, count, needs ? "Needs people" : "", ...tags, ruledOut ?? "", mine ? mine.replace(/^✓ /, "") : ""].filter(Boolean).join(", ");
+  const label = [name, where, count, ...tags, ruledOut ?? "", mine ? mine.replace(/^✓ /, "") : ""].filter(Boolean).join(", ");
   return (
     <li>
       <button
@@ -272,7 +263,6 @@ export function JobRow({
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-semibold">{name}</span>
-            {needs && <Tag>Needs people</Tag>}
             {tags.map((t) => (
               <Tag key={t}>{t}</Tag>
             ))}

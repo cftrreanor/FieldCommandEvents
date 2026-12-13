@@ -46,7 +46,6 @@ import {
   Tag,
   ageTags,
   jobHours,
-  needsPeople,
   pickedWords,
   shortWhen,
 } from "./step-parts";
@@ -131,8 +130,6 @@ export type PublicShift = {
   minAge: number | null;
   /** Spots saved for adults (18+) that the shift still needs: under-18s can't take them. */
   adultsNeeded: number;
-  /** All of the shift's spots (max_capacity), for the job list's "Needs people" tag (VS6). */
-  capacity?: number;
 };
 /** Something to bring (Desserts), how many are still needed, and who's bringing what so far. */
 export type PublicItem = {
@@ -1588,7 +1585,6 @@ export function SignupForm({
                   where={st.location ? `${st.placeLabel ?? "Drop-off"}: ${st.location}` : ""}
                   count={left <= 0 ? "All covered" : `${left} still needed`}
                   full={left <= 0}
-                  needs={false}
                   tags={st.adults_only ? ["Adults only (18+)"] : []}
                   ruledOut={me.minor && st.adults_only && n === 0 ? "Not for you: adults only" : null}
                   mine={n ? `✓ ${n} ${n === 1 ? "item" : "items"} picked` : null}
@@ -1613,7 +1609,6 @@ export function SignupForm({
                 where={jobHours(st.shifts, tz)}
                 count={open <= 0 ? "Full" : `${open} open ${open === 1 ? "spot" : "spots"}`}
                 full={open <= 0}
-                needs={!kiosk && open > 0 && needsPeople(st)}
                 tags={ageTags(st)}
                 ruledOut={ruled}
                 mine={n ? `✓ ${n} ${n === 1 ? "shift" : "shifts"} picked` : null}
@@ -3952,7 +3947,6 @@ function JobRow({
   where,
   count,
   full,
-  needs,
   tags,
   ruledOut,
   mine,
@@ -3962,13 +3956,12 @@ function JobRow({
   where: string;
   count: string;
   full: boolean;
-  needs: boolean;
   tags: string[];
   ruledOut?: string | null;
   mine?: string | null;
   onOpen: () => void;
 }) {
-  const label = [name, where, count, needs ? "Needs people" : "", ...tags, ruledOut ?? "", mine ? mine.replace(/^✓ /, "") : ""].filter(Boolean).join(", ");
+  const label = [name, where, count, ...tags, ruledOut ?? "", mine ? mine.replace(/^✓ /, "") : ""].filter(Boolean).join(", ");
   return (
     <li>
       <button
@@ -3983,7 +3976,6 @@ function JobRow({
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-semibold">{name}</span>
-            {needs && !ruledOut && <Tag>Needs people</Tag>}
             {ruledOut && <Tag>{ruledOut.split(":")[0]}</Tag>}
             {tags.map((t) => (
               <Tag key={t}>{t}</Tag>
