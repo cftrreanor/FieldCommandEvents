@@ -9,7 +9,7 @@ import { Card } from "@/components/ui";
 import { brand as product } from "@/lib/brand";
 import type { EventFile } from "@/lib/event-files";
 import { fileMeta } from "@/lib/file-meta";
-import { ERASE_COUNTDOWN_S, IDLE_MS, PAUSED_RESET_MS, RESET_MS, SPOTS_REFRESH_MS, lockedWords } from "@/lib/kiosk-rules";
+import { ERASE_COUNTDOWN_S, IDLE_MS, KIOSK_PATH, PAUSED_RESET_MS, RESET_MS, SPOTS_REFRESH_MS, lockedWords } from "@/lib/kiosk-rules";
 import { SignupForm } from "../e/[slug]/volunteer/signup-form";
 import type { SignupState } from "../e/[slug]/volunteer/save-signup";
 import { FILLED, OUTLINE } from "../e/[slug]/volunteer/step-parts";
@@ -594,6 +594,8 @@ function PinPad({ eventId, start, onCancel }: { eventId: string; start: { off: b
   const [digits, setDigits] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The right PIN: the organizer's event page is loading (owner, 2026-12-13), so the screen says so.
+  const [leaving, setLeaving] = useState(false);
   const [off, setOff] = useState(start.off);
   const [lockedUntil, setLockedUntil] = useState<Date | null>(() => {
     const at = start.lockedUntil ? new Date(start.lockedUntil) : null;
@@ -618,6 +620,7 @@ function PinPad({ eventId, start, onCancel }: { eventId: string; start: { off: b
     setBusy(false);
     setDigits("");
     if ("to" in res && res.to) {
+      if (res.to !== KIOSK_PATH) setLeaving(true);
       window.location.replace(res.to);
       return;
     }
@@ -635,6 +638,13 @@ function PinPad({ eventId, start, onCancel }: { eventId: string; start: { off: b
     if (next.length === 4) void send(next);
   };
   const KEY = "flex min-h-14 items-center justify-center rounded-lg border border-border bg-surface text-xl font-medium disabled:opacity-40";
+  if (leaving)
+    return (
+      <div role="status" className="mx-auto flex min-h-[60vh] max-w-sm flex-col items-center justify-center gap-4 px-4 py-8 text-center">
+        <span aria-hidden className="size-10 animate-spin rounded-full border-4 border-brand border-t-transparent motion-reduce:animate-none" />
+        <p className="text-lg font-semibold">Taking you back to the event</p>
+      </div>
+    );
   return (
     <div className="mx-auto max-w-sm px-4 py-8 text-center">
       <h1 className="text-2xl font-semibold">Organizer PIN</h1>
@@ -649,6 +659,12 @@ function PinPad({ eventId, start, onCancel }: { eventId: string; start: { off: b
           </span>
         ))}
       </div>
+      {busy && (
+        <p role="status" className="mt-4 flex items-center justify-center gap-2 text-sm text-muted">
+          <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-brand border-t-transparent motion-reduce:animate-none" />
+          Checking the PIN
+        </p>
+      )}
       {(locked || error) && (
         <p role="alert" className="mt-4 text-sm font-semibold">
           {off ? "Too many tries. The PIN no longer works on this device." : lockedUntil ? lockedWords(lockedUntil) : error}
