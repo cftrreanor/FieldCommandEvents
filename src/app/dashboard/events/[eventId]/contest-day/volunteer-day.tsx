@@ -249,9 +249,37 @@ export function VolunteerDay({
     [eventId, send],
   );
 
+  // Closing the loop (owner, 2026-12-13: "we need to close the loop with them to let them know things sent"): what the
+  // held taps came to, shown at the top once the last one is answered ("✓ Back online. 2 taps sent").
+  const tally = useRef<{ sent: number; notSent: string[] }>({ sent: 0, notSent: [] });
+  // Whether the phone went offline with taps waiting ("Back online." leads the line), or it was only a weak signal.
+  const [wentOffline, setWentOffline] = useState(false);
+  if (!online && anyHeld && !wentOffline) setWentOffline(true);
+  const offlineRef = useRef(false);
+  useEffect(() => {
+    offlineRef.current = wentOffline;
+  }, [wentOffline]);
+  const [result, setResult] = useState<{ sent: number; notSent: string[]; back: boolean } | null>(null);
+  const counted = useCallback(
+    (outcome: "sent" | "notSent", name: string) => {
+      const t = tally.current;
+      if (outcome === "sent") t.sent += 1;
+      else if (!t.notSent.includes(name)) t.notSent.push(name);
+      if (heldNow().some(mineHere)) return;
+      const shown = { sent: t.sent, notSent: t.notSent, back: offlineRef.current };
+      tally.current = { sent: 0, notSent: [] };
+      setWentOffline(false);
+      setResult(shown);
+      clearTimeout(timers.current["result"]);
+      timers.current["result"] = setTimeout(() => setResult(null), shown.notSent.length > 0 ? 10_000 : 4_000);
+    },
+    [mineHere],
+  );
+
   /**
    * The answer to a tap nobody is waiting on: a held tap sent when the signal came back, or a save that took longer
-   * than 8 seconds. Quiet when it saved; a refusal stays on the row until the next tap on it.
+   * than 8 seconds. Quiet on the row when it saved; a refusal stays on the row until the next tap on it. The top line
+   * says what they came to once the last one is answered.
    */
   const background = useCallback((t: HeldTap, { r, settle }: { r: StatusResult | null; settle: Settle }) => {
     const key = t.assignmentId;
@@ -259,6 +287,7 @@ export function VolunteerDay({
     if (!r) return;
     if (!r.ok) {
       if (settle.do !== "refused") return;
+      counted("notSent", t.name);
       setRecent((x) => omit(x, key));
       setFailed((f) => ({ ...f, [key]: { act, refused: r, held: true } }));
       if (r.closed) setClosedNames((n) => (n.includes(t.name) ? n : [...n, t.name]));
@@ -266,6 +295,7 @@ export function VolunteerDay({
       return;
     }
     if (settle.do !== "done") return;
+    counted("sent", t.name);
     setMarks((m) => ({ ...m, [key]: { status: r.status, at: r.at, base: t.base } }));
     if (r.by) {
       setRecent((x) => omit(x, key));
@@ -277,7 +307,7 @@ export function VolunteerDay({
     // Its Undo may still be showing: Undo now takes back what was saved.
     setRecent((x) => (x[key] ? { ...x, [key]: { ...x[key], to: r.status, at: r.at } } : x));
     setSaid(`Sent: ${t.name}, ${act.done.toLowerCase()}.`);
-  }, []);
+  }, [counted]);
 
   // Send what's held: now, when the phone says it's back online, when the page comes back on screen, and every 15
   // seconds while anything is held (a weak signal can say "online" and still not get through). One at a time, in the
@@ -478,7 +508,11 @@ export function VolunteerDay({
       <p role="status" aria-live="polite" className="sr-only">
         {said}
       </p>
-      {live && (!online || waiting) && <OfflineLine since={online ? null : since} weak={online} tz={tz} />}
+      {live && (!online || waiting) ? (
+        <OfflineLine since={online ? null : since} weak={online} sending={sending !== null ? Object.keys(heldFor).length : 0} back={wentOffline} tz={tz} />
+      ) : (
+        live && result && <SentLine {...result} />
+      )}
       {!live && closedNames.length > 0 && (
         <p role="alert" className="mb-2 rounded-lg border-2 border-danger bg-surface px-3 py-2 text-sm font-semibold text-danger">
           Not sent: {closedNames.join(", ")}. Event day ended before {closedNames.length > 1 ? "they" : "it"} could send
@@ -624,11 +658,11 @@ type Kit = {
   sending: string | null;
 };
 
-/**
- * Offline (EV23; words: issue 475, replacing EV12 and EV27's "You can't mark people here"): one line pinned to the top of the screen wherever the person has scrolled; it goes away
- * by itself. Scroll padding keeps a focused row out from under it.
- */
-function OfflineLine({ since, weak, tz }: { since: number | null; weak: boolean; tz: string }) {
+const taps = (n: number) => `${n} ${n === 1 ? "tap" : "taps"}`;
+
+/** One line pinned to the top of the screen wherever the person has scrolled. Scroll padding keeps a focused row out
+ * from under it. */
+function PinnedLine({ tone, children }: { tone: "danger" | "plain" | "success"; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -643,18 +677,54 @@ function OfflineLine({ since, weak, tz }: { since: number | null; weak: boolean;
       root.style.removeProperty("scroll-padding-top");
     };
   }, []);
-  const at = since ? ` since ${formatTime(new Date(since).toISOString(), tz)}` : "";
+  const look = tone === "danger" ? "border-danger text-danger" : tone === "success" ? "border-success text-success" : "border-border text-foreground";
   return (
     <div ref={ref} data-offline-line className="sticky top-0 z-20 -mx-4 mb-2 bg-background px-4 pt-2 pb-2 sm:-mx-6 sm:px-6">
-      <p role="status" className="rounded-lg border-2 border-danger bg-surface px-3 py-2 text-sm font-semibold text-danger shadow-sm">
-        {weak ? (
-          // The phone says it's online, but a tap is waiting: a weak signal (issue 475, owner: the smaller version).
-          <>Weak signal. Your taps are saved on this phone and send as soon as they get through.</>
-        ) : (
-          <>Offline{at}. Your taps are saved on this phone and send when you&apos;re back online.</>
-        )}
+      <p role="status" className={`rounded-lg border-2 bg-surface px-3 py-2 text-sm font-semibold shadow-sm ${look}`}>
+        {children}
       </p>
     </div>
+  );
+}
+
+/**
+ * Offline (EV23; words: issue 475, replacing EV12 and EV27's "You can't mark people here"), a weak signal, or held
+ * taps sending once the signal is back. It goes away by itself.
+ */
+function OfflineLine({ since, weak, sending, back, tz }: { since: number | null; weak: boolean; sending: number; back: boolean; tz: string }) {
+  if (weak && sending > 0) {
+    return (
+      <PinnedLine tone="plain">
+        {back ? "Back online. " : ""}Sending {taps(sending)}…
+      </PinnedLine>
+    );
+  }
+  const at = since ? ` since ${formatTime(new Date(since).toISOString(), tz)}` : "";
+  return (
+    <PinnedLine tone="danger">
+      {weak ? (
+        // The phone says it's online, but a tap is waiting: a weak signal (issue 475, owner: the smaller version).
+        <>Weak signal. Your taps are saved on this phone and send as soon as they get through.</>
+      ) : (
+        <>Offline{at}. Your taps are saved on this phone and send when you&apos;re back online.</>
+      )}
+    </PinnedLine>
+  );
+}
+
+/**
+ * The loop closed (owner, 2026-12-13): what the held taps came to, for 4 seconds ("✓ Back online. 2 taps sent"), or
+ * 10 when any weren't sent ("Back online. 2 taps sent, 1 not sent: Dana Whitfield"; her row says why).
+ */
+function SentLine({ sent, notSent, back }: { sent: number; notSent: string[]; back: boolean }) {
+  const lead = back ? "Back online. " : "";
+  if (notSent.length === 0) return <PinnedLine tone="success">✓ {lead}{taps(sent)} sent</PinnedLine>;
+  const names = notSent.length < 3 ? notSent.join(" and ") : `${notSent.slice(0, -1).join(", ")}, and ${notSent[notSent.length - 1]}`;
+  return (
+    <PinnedLine tone="danger">
+      {lead}
+      {sent > 0 ? `${taps(sent)} sent, ${notSent.length} not sent` : `${taps(notSent.length)} not sent`}: {names}
+    </PinnedLine>
   );
 }
 
