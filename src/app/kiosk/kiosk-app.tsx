@@ -661,7 +661,7 @@ function PinPad({ eventId, start, onCancel }: { eventId: string; start: { off: b
           </a>
         </p>
       )}
-      <div className={`mt-5 grid grid-cols-3 gap-2 ${locked ? "opacity-40" : ""}`}>
+      <div className="mt-5 grid grid-cols-3 gap-2">
         {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
           <button key={d} type="button" disabled={locked || busy} onClick={() => press(d)} className={KEY}>
             {d}
