@@ -3,6 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { endKioskAfterSignIn } from "@/lib/kiosk";
 import { safeNext } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/server";
 
@@ -68,6 +69,8 @@ export async function signInWithPassword(_prev: LoginState, formData: FormData):
   }
   // Passwords set before the Account page tracked it: note it now, so Account shows "You have a password".
   if (!data.user?.user_metadata?.has_password) await supabase.auth.updateUser({ data: { has_password: true } });
+  // A fresh sign-in on a device running the sign-up kiosk: an organizer who can run its volunteers ends it.
+  await endKioskAfterSignIn(supabase);
   redirect(safeNext(formData.get("next")) ?? "/dashboard");
 }
 

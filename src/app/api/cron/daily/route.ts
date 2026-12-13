@@ -18,6 +18,7 @@ import { deliverBandInvites, type InviteEvent } from "@/lib/band-invite-send";
 import { sendVisitorReportEmails } from "@/lib/visitor-report-emails";
 import { flushCampaignDigests, sendCampaignReminders } from "@/lib/campaign-server";
 import { sendFreePeriodReminders } from "@/lib/free-period-reminder";
+import { sendKioskPinOffEmails } from "@/lib/kiosk";
 
 // Once a day (vercel.json): email Hosts and Co-hosts to save a school visitor
 // event's check-in report (lib/visitor-report-emails), remind parents to bring their photo ID the day
@@ -85,6 +86,8 @@ async function runDailyJob() {
   // Two weeks before an account's free pilot or trial ends, its Account Host hears (the website promises it).
   const freePeriod = await sendFreePeriodReminders(admin, origin, started + 150_000);
   if (freePeriod.unsent) console.error(`Daily job: ${freePeriod.unsent} free period reminder(s) not sent`);
+  // A sign-up kiosk whose PIN stopped working: the organizer's email, if it didn't go out at the time.
+  const kioskPinEmails = await sendKioskPinOffEmails(origin);
 
   // Events starting tomorrow in their own time zone (look a day either side, then check).
   const shift = (days: number) => new Date(started + days * 86_400_000).toISOString().slice(0, 10);
@@ -380,6 +383,7 @@ async function runDailyJob() {
     offerDigests,
     offerReminders,
     freePeriodRemindersSent: freePeriod.sent,
+    kioskPinEmailsSent: kioskPinEmails,
     freePeriodRemindersUnsent: freePeriod.unsent,
   });
 }

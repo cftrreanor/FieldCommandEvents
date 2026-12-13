@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { KIOSK_COOKIE, kioskLocks } from "@/lib/kiosk-rules";
 import { QA_COOKIE, isQa, qaOpenPath, reviewerFromCookie } from "@/lib/qa";
 import { updateSession } from "@/lib/supabase/proxy";
 
@@ -25,6 +26,14 @@ async function route(request: NextRequest) {
   if (pathname !== "/auth/callback" && (searchParams.has("code") || searchParams.has("token_hash"))) {
     const url = request.nextUrl.clone();
     url.pathname = "/auth/callback";
+    return NextResponse.redirect(url);
+  }
+  // A device running the sign-up kiosk: the signed-in pages lead back to it, until the PIN or a fresh sign-in ends it
+  // (spec 2026-12-13). /kiosk/check looks the run up; an ended one lets go of the device and opens the page.
+  if (request.cookies.has(KIOSK_COOKIE) && kioskLocks(pathname)) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/kiosk/check";
+    url.search = `?next=${encodeURIComponent(pathname + request.nextUrl.search)}`;
     return NextResponse.redirect(url);
   }
   return updateSession(request);

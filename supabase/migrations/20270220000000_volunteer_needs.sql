@@ -665,6 +665,10 @@ declare
   def text;
   was text;
 begin
+  -- Gone once the kiosk update (20270307000000) replaced it with p_kiosk_run: nothing to change then.
+  if to_regprocedure('public.sign_up_group(uuid, text, text, text, uuid[], boolean, int, jsonb, jsonb, text)') is null then
+    return;
+  end if;
   def := pg_get_functiondef('public.sign_up_group(uuid, text, text, text, uuid[], boolean, int, jsonb, jsonb, text)'::regprocedure);
   if position('volunteer_part_open' in def) = 0 then
     was := def;

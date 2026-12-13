@@ -1,7 +1,9 @@
 "use client";
 
 import { adultsKeptLine } from "@/lib/report-to";
-import { Linkified } from "@/components/linkified";
+import { EmailedNote, NoteText, useKiosk } from "@/components/kiosk-mode";
+import { KIOSK_DIDNT_SAVE } from "@/lib/kiosk-rules";
+import { LineIcon } from "@/components/line-icon";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { startTransition, useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -310,14 +312,19 @@ export function SignupForm({
   zone?: string;
 }) {
   const [state, formAction, sending] = useActionState(action, {});
+  // The sign-up kiosk (src/app/kiosk): its own cookie proves the device, so there's no bot check, and no confirmation
+  // screen here (the kiosk shows its own).
+  const kiosk = useKiosk();
   // Confirm tapped before the security check finished: wait for it (the button shows it's working) and then send,
   // rather than coming back with "Please wait a moment" (owner, 2026-12-10).
   const [checking, setChecking] = useState(false);
   const pending = sending || checking;
   const sendChecked = async (form: HTMLFormElement) => {
-    setChecking(true);
-    await waitForBotCheck(form);
-    setChecking(false);
+    if (!kiosk) {
+      setChecking(true);
+      await waitForBotCheck(form);
+      setChecking(false);
+    }
     const data = new FormData(form);
     startTransition(() => formAction(data));
   };
@@ -657,6 +664,31 @@ export function SignupForm({
 
   const shiftList = stations.flatMap((st) => st.shifts.map((sh) => ({ ...sh, station: st })));
   const shiftById = new Map(shiftList.map((s) => [s.id, s]));
+  // The kiosk: its screen 11 gets the first name, the masked email, and what was picked (from here: the server returns
+  // nothing else); an ended kiosk or closed sign-up goes to its own screen; anything picked or typed makes Start over
+  // ask first; and the open spots it fetches every 30 seconds stand in for the page's.
+  useEffect(() => {
+    if (!kiosk) return;
+    if (state.kiosk) {
+      const line = (id: string) => ({ title: shiftById.get(id)?.station.name ?? "A shift", detail: shortWhen(shiftById.get(id)?.when ?? "") });
+      const picked = [
+        ...mine.map(line),
+        ...stations.flatMap((st) => st.items.filter((it) => pickedItems.has(it.id)).map((it) => ({ title: `Bringing ${it.name}`, detail: st.name }))),
+        ...people.flatMap((p) => p.shifts.map((id) => ({ ...line(id), title: `${p.name.trim().split(/\s+/)[0]}: ${line(id).title}` }))),
+      ];
+      kiosk.done(state.kiosk, picked);
+    } else if (state.kioskStop) kiosk.stop(state.kioskStop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
+  const typed = Boolean(mine.length || carry.length || pickedItems.size || people.length || me.name || me.email || me.phone || me.age || me.minor || consent);
+  useEffect(() => {
+    kiosk?.dirty(typed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typed]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (kiosk?.spots) setLatest(kiosk.spots);
+  }, [kiosk?.spots]);
   const shiftsOf = (who: number) => (who === BOOKER ? mine : (people[who]?.shifts ?? []));
   const ageOf = (who: number) => {
     const p = who === BOOKER ? me : people[who];
@@ -1581,7 +1613,7 @@ export function SignupForm({
                 where={jobHours(st.shifts, tz)}
                 count={open <= 0 ? "Full" : `${open} open ${open === 1 ? "spot" : "spots"}`}
                 full={open <= 0}
-                needs={open > 0 && needsPeople(st)}
+                needs={!kiosk && open > 0 && needsPeople(st)}
                 tags={ageTags(st)}
                 ruledOut={ruled}
                 mine={n ? `✓ ${n} ${n === 1 ? "shift" : "shifts"} picked` : null}
@@ -1758,9 +1790,10 @@ export function SignupForm({
               )}
               {st.instructions && (
                 <p className="mt-1 text-sm whitespace-pre-line text-muted">
-                  <Linkified text={st.instructions} />
+                  <NoteText text={st.instructions} />
                 </p>
               )}
+              {kiosk && <EmailedNote items={isItems} />}
               {isItems ? (
                 <ul className="mt-3 space-y-2">
                   {st.items.map((it) => {
@@ -1788,7 +1821,7 @@ export function SignupForm({
                         </label>
                         {it.note && (
                           <p className="pl-8 text-sm text-muted">
-                            <Linkified text={it.note} />
+                            <NoteText text={it.note} />
                           </p>
                         )}
                         {isPicked && (
@@ -1946,6 +1979,12 @@ export function SignupForm({
               <section className="mt-3">
                 {heading(asParent ? "Your details (parent or guardian)" : "Your details")}
                 {asParent && <p className="mt-1 text-sm text-muted">You&apos;re the contact for each child you add</p>}
+                {kiosk && (
+                  <p className="mt-1 flex gap-2 text-sm text-muted">
+                    <LineIcon name="lock" className="mt-0.5 size-4" />
+                    <span>Shared sign-up device. We&apos;ll email your sign-up with all its notes, and this device won&apos;t remember you.</span>
+                  </p>
+                )}
                 {showQ && (
                   <div className="mt-3 rounded-lg border border-border bg-surface p-4 shadow-card sm:p-5">
                   <fieldset aria-describedby={qMissing ? "who-works-error" : undefined} className="m-0 min-w-0 border-0 p-0">
@@ -2308,6 +2347,13 @@ export function SignupForm({
               </label>
             </div>
             <div className="space-y-3">
+              {/* The kiosk offline (15): what they typed stays, and Confirm comes back by itself. */}
+              {kiosk && !kiosk.online && (
+                <p role="status" className="sticky top-0 z-10 flex gap-2 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2.5 text-sm font-medium">
+                  <LineIcon name="warning" className="mt-0.5 size-5" />
+                  <span>Offline. What you typed is still here. Confirm works again once the connection is back.</span>
+                </p>
+              )}
               {signingLine}
               <div>
                 {heading("Last step: check and confirm")}
@@ -2351,7 +2397,7 @@ export function SignupForm({
                 </label>
               )}
               {/* Eager: the review's first tap is often Confirm, so the check starts when the review opens. */}
-              <BotCheck eager />
+              {!kiosk && <BotCheck eager />}
               <FormMessage error={state.error} />
               {/* T13: one short footer; the rest behind ⓘ. */}
               <div className="text-sm text-muted">
@@ -2377,7 +2423,11 @@ export function SignupForm({
                 const waiting = disabled || blocked || (anyMinor && !consent);
                 return (
                   <div className="space-y-1 sm:flex sm:flex-row-reverse sm:items-center sm:justify-between sm:gap-4 sm:space-y-0">
-                    {waiting ? (
+                    {kiosk && !kiosk.online ? (
+                      <button type="button" aria-disabled className={`${NOT_READY} w-full text-base sm:w-auto sm:min-w-72`}>
+                        Waiting for the connection…
+                      </button>
+                    ) : waiting ? (
                       <button
                         type="button"
                         onClick={() => {
@@ -2390,7 +2440,7 @@ export function SignupForm({
                       </button>
                     ) : (
                       <SubmitButton className="w-full text-base sm:w-auto sm:min-w-72" pendingText="Signing everyone up…">
-                        {label}
+                        {kiosk && state.error === KIOSK_DIDNT_SAVE ? "Try again" : label}
                       </SubmitButton>
                     )}
                     {hint && (
@@ -2711,7 +2761,7 @@ export function SignupForm({
               </span>
             </label>
           )}
-          <BotCheck eager />
+          {!kiosk && <BotCheck eager />}
           <FormMessage error={state.error} />
           <SubmitButton className="w-full text-base" disabled={disabled || blocked || (anyMinor && !consent)} pendingText="Signing everyone up…">
             {/* Only children: "Sign up Riley", "Sign up Riley and Sam". */}
@@ -3101,7 +3151,7 @@ function BookerStep({
                       )}
                       {vol && it.note && (
                         <p className="pl-8 text-sm text-muted">
-                          <Linkified text={it.note} />
+                          <NoteText text={it.note} />
                         </p>
                       )}
                       {isPicked && (
@@ -3414,6 +3464,23 @@ function AskAnAdult({ pageLink, vol, shifts = [], onParent, child }: { pageLink:
   const path = `${pageLink}?${query}`;
   const link = typeof window === "undefined" ? path : `${window.location.origin}${path}`;
   const copyWords = copied === "yes" ? "Send it to your parent or guardian." : copied === "failed" ? "Couldn't copy. Show this screen to your parent or guardian." : "";
+  // The kiosk (09): no link to send from a shared device. The parent can take over here, or an organizer helps.
+  const kiosk = useKiosk();
+  if (kiosk)
+    return (
+      <div role="status" className="rounded-lg border border-brand/25 bg-brand-soft p-4">
+        <p className="font-semibold">A parent or guardian needs to sign you up</p>
+        {onParent && (
+          <button type="button" onClick={onParent} className={`${FILLED} mt-3 w-full px-4`}>
+            {child ? `I'm ${child}'s parent: sign ${child} up here` : "I'm their parent: sign them up here"}
+          </button>
+        )}
+        <p className="mt-3 text-sm">Parent not here? Ask an organizer for help. Nothing was saved.</p>
+        <button type="button" onClick={kiosk.restart} className={`${OUTLINE} mt-3 w-full px-4`}>
+          Start a new sign-up
+        </button>
+      </div>
+    );
   return (
     <div role="status" className="rounded-lg border border-brand/25 bg-brand-soft p-4">
       <p className="font-semibold">A parent or guardian needs to sign you up</p>
@@ -3605,7 +3672,7 @@ function Clamped({ text }: { text: string }) {
   return (
     <div className="mt-1">
       <p className={`text-sm whitespace-pre-line text-muted ${all || !long ? "" : "line-clamp-3"}`}>
-        <Linkified text={text} />
+        <NoteText text={text} />
       </p>
       {long && (
         <button

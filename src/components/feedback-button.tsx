@@ -42,6 +42,8 @@ export function FeedbackButton() {
     return () => window.removeEventListener(OPEN_EVENT, onOpen);
   }, []);
 
+  // The sign-up kiosk is a shared device: no way off it, and no form that names anyone (spec 2026-12-13, 03).
+  if (pathname?.startsWith("/kiosk")) return null;
   return (
     <>
       <button

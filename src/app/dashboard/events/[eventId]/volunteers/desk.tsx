@@ -39,6 +39,8 @@ export type DeskVolunteer = {
   /** A minor whose parent or guardian confirmed at sign-up. */
   guardianConfirmed?: boolean;
   checkedIn: boolean;
+  /** Signed up on a sign-up kiosk (spec 2026-12-13, 18). */
+  kiosk?: boolean;
 };
 
 export type DeskShift = {
@@ -939,6 +941,7 @@ function VolunteerRow({
           {v.name}
           <VolunteerTags minor={v.minor} guardianConfirmed={v.guardianConfirmed} />
           {v.walkUp && <span className="ml-2 rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-semibold">Walk-up</span>}
+          {v.kiosk && <span className="ml-2 rounded-full bg-surface px-2 py-0.5 text-[11px] font-semibold ring-1 ring-border">Kiosk</span>}
         </p>
         {v.signedUpBy && <p className="truncate text-xs text-muted">Booked by {v.signedUpBy}</p>}
         {where &&
