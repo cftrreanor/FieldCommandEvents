@@ -119,13 +119,13 @@ export async function kioskPinOffEmail(v: { eventName: string; started: string; 
     heading: "The sign-up kiosk PIN stopped working",
     paragraphs: [
       `Someone typed a wrong PIN 10 times on the sign-up kiosk for ${v.eventName} that you started ${v.started}. The PIN no longer works there, and the kiosk is still running.`,
-      "To end it, choose End kiosk on the event's Volunteering page, or sign in as the organizer on that device.",
+      "To end it, choose End kiosk on the event's page, under Links to share, or sign in as the organizer on that device.",
     ],
   };
   const { html, text } = emailLayout({
     heading: custom?.heading || built.heading,
     paragraphs: custom?.paragraphs ?? built.paragraphs,
-    button: { label: custom?.button || "Go to Volunteering", url: v.url },
+    button: { label: custom?.button || "Go to the event", url: v.url },
   });
   return { subject: custom?.subject || built.subject, html, text };
 }
@@ -150,7 +150,7 @@ export async function sendKioskPinOffEmails(origin: string, runId: string | null
     const ok = r.email
       ? await sendEmail({
           to: r.email,
-          ...(await kioskPinOffEmail({ eventName: r.event_name, started, url: `${origin}/dashboard/events/${r.event_id}/volunteering` })),
+          ...(await kioskPinOffEmail({ eventName: r.event_name, started, url: `${origin}/dashboard/events/${r.event_id}#share` })),
           eventId: r.event_id,
           fromApp: true,
         })

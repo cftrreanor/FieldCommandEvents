@@ -656,7 +656,7 @@ function PinPad({ eventId, start, onCancel }: { eventId: string; start: { off: b
       )}
       {locked && (
         <p className="mt-1">
-          <a href={`/login?next=${encodeURIComponent(`/dashboard/events/${eventId}/volunteering`)}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">
+          <a href={`/login?next=${encodeURIComponent(`/dashboard/events/${eventId}`)}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4">
             Forgot the PIN? Sign in as the organizer to end the kiosk
           </a>
         </p>

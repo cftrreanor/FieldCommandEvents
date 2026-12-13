@@ -42,7 +42,7 @@ export async function startKiosk(eventId: string, _prev: StartState, formData: F
   return { started: true };
 }
 
-/** "End kiosk" (01b): from the Volunteering page, for a device that's lost or left running. */
+/** "End kiosk" (01b): from the event page (Links to share), for a device that's lost or left running. */
 export async function endKiosk(eventId: string): Promise<{ error?: string; people?: number }> {
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("end_kiosk", { p_event: eventId });
@@ -51,7 +51,7 @@ export async function endKiosk(eventId: string): Promise<{ error?: string; peopl
     console.error("end_kiosk failed", error);
     return { error: "We couldn't end the kiosk. Please try again." };
   }
-  revalidatePath(`/dashboard/events/${eventId}/volunteering`);
+  revalidatePath(`/dashboard/events/${eventId}`);
   return { people: (data as number | null) ?? 0 };
 }
 
@@ -91,8 +91,8 @@ export async function kioskPin(_prev: PinState, formData: FormData): Promise<Pin
       return { error: "Something went wrong. Please try again." };
     }
     await clearKioskCookie();
-    revalidatePath(`/dashboard/events/${run.eventId}/volunteering`);
-    return { to: `/dashboard/events/${run.eventId}/volunteering?kiosk=ended` };
+    revalidatePath(`/dashboard/events/${run.eventId}`);
+    return { to: `/dashboard/events/${run.eventId}?kiosk=ended#share` };
   }
   if (row?.pin_off) {
     // The 10th wrong PIN: the organizer who started it hears about it (claimed once; the daily job retries).

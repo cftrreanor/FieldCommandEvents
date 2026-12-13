@@ -79,6 +79,8 @@ import { PublishOrgLine } from "@/components/org-page-switch";
 import { loadEventOrgPage } from "@/lib/org-page-summary";
 import { bringWords, copyStepLabel, copyWords, copyStepPath, listAnd as listWords, mapsAndDocuments, newDateBlocker, newDateStepLabel, places, plural as pluralWords } from "@/lib/duplicate-words";
 import { words as kindWords } from "@/lib/kind-words";
+import { KioskButton, KioskEndedNote, KioskLine, type KioskStatus } from "./kiosk-card";
+import { loadEventBrand } from "@/lib/event-brand";
 
 export const metadata: Metadata = { title: "Event setup" };
 // Publishing a copy sends its Coordinators' invitations after it publishes, in small batches: room for a long list.
@@ -443,6 +445,33 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   const base = `/dashboard/events/${eventId}`;
   // Volunteer sign-up switched on and waiting for its day (in the event's time zone), or null.
   const signupLater = published && event.volunteer_signup_open ? signupOpensLaterOn(event) : null;
+  // The sign-up kiosk (spec 2026-12-13; on the Sign-up page row, owner 2026-12-13): a volunteer event's, while its
+  // sign-up is open, for anyone who manages volunteers. Its last run, and whether it ended in the last 2 hours (18 shows
+  // then, or right after End kiosk).
+  const kioskRow =
+    needsRow && published && access.canManage
+      ? ((await supabase.rpc("kiosk_status", { p_event: eventId })).data as { id: string; started_at: string; ended_at: string | null; people: number } | null)
+      : null;
+  const kioskStatus: KioskStatus = kioskRow ? { running: !kioskRow.ended_at, startedAt: kioskRow.started_at, people: kioskRow.people } : null;
+  const kioskEnded =
+    kioskRow?.ended_at && (query.kiosk === "ended" || new Date(kioskRow.ended_at).getTime() > Date.parse(new Date().toISOString()) - 2 * 60 * 60 * 1000)
+      ? kioskRow
+      : null;
+  const kioskCanStart =
+    Boolean(needsRow) && published && access.canManage && !past && event.volunteer_signup_open && !signupLater && !allPartsClosed;
+  const kioskRunning = Boolean(kioskStatus?.running);
+  const kioskBrand = kioskCanStart && !kioskRunning
+    ? {
+        orgName: ((await supabase.from("organizations").select("name").eq("id", event.organization_id).maybeSingle()).data?.name as string | undefined) ?? "",
+        hasLogo: Boolean((await loadEventBrand(event.slug)).logoPath),
+      }
+    : null;
+  const kioskButton =
+    kioskCanStart || kioskRunning ? (
+      <KioskButton eventId={eventId} eventName={event.name} orgName={kioskBrand?.orgName ?? ""} hasLogo={Boolean(kioskBrand?.hasLogo)} running={kioskRunning} />
+    ) : undefined;
+  const kioskLine = kioskCanStart || kioskRunning ? <KioskLine status={kioskStatus} tz={event.timezone} /> : undefined;
+
   const shareRows: ShareRow[] = [
     groupsHere
       ? {
@@ -529,6 +558,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
                   {event.volunteer_signup_open ? "Close sign-up" : "Open sign-up"}
                 </ActionButton>
               ) : undefined,
+            kiosk: kioskButton,
+            below: kioskLine,
           },
         ]
       : !conferenceHere && stations.length > 0
@@ -1570,7 +1601,13 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
         ) : (
           published &&
           access.canManage &&
-          !(fest && (fest.regOpen || !fest.posted)) && <ShareLinks rows={shareRows} qrs={shareQrs} slug={event.slug} canFix={access.isHost} tight={sp1} />
+          !(fest && (fest.regOpen || !fest.posted)) && (
+            <>
+              {/* 18: the kiosk just ended, how many signed up on it, and who. */}
+              {kioskEnded && <KioskEndedNote eventId={eventId} people={kioskEnded.people} runId={kioskEnded.id} />}
+              <ShareLinks rows={shareRows} qrs={shareQrs} slug={event.slug} canFix={access.isHost} tight={sp1} />
+            </>
+          )
         )}
 
         {/* A published copy: anyone not emailed, below Links to share, until each is sent or removed. */}
@@ -2202,6 +2239,10 @@ type ShareRow = {
   fix?: { label: string; href: string };
   /** The row's own switch (a volunteer event's Close sign-up). */
   control?: ReactNode;
+  /** Start sign-up kiosk or End kiosk, after the row's links (wraps to its own line on a phone). */
+  kiosk?: ReactNode;
+  /** A line under the row (the kiosk's: what it's for, or the one running). */
+  below?: ReactNode;
   /**
    * A volunteer event's links: a copy button that says it copied (spec 2026-12-08 B5; built check B8), with its words,
    * what it says once copied, and the blocked box's label. Others keep CopyLink.
@@ -2267,12 +2308,14 @@ function ShareLinks({ rows, qrs, slug, canFix, tight = false }: { rows: ShareRow
                   )}
                   {canFix && r.control}
                 </span>
+                {r.kiosk}
               </div>
             ) : (
               <p className="text-sm leading-6">
                 <span className="block break-all font-mono text-[13px] text-muted">{r.url.replace(/^https?:\/\//, "")}</span>
                 <span className="text-muted">{r.off}</span>
                 {canFix && r.control && <span className="mt-1 block">{r.control}</span>}
+                {r.kiosk && <span className="mt-1 block">{r.kiosk}</span>}
                 {canFix && !r.control && r.fix && (
                   <>
                     {" · "}
@@ -2283,6 +2326,7 @@ function ShareLinks({ rows, qrs, slug, canFix, tight = false }: { rows: ShareRow
                 )}
               </p>
             )}
+            {r.below && <div className={`sm:col-span-2 ${tight && r.on ? "pb-2" : ""}`}>{r.below}</div>}
             {/* Where "Couldn't copy the link" opens, under the row's links (spec 2026-12-08 B5). */}
             {r.volunteerCopy && r.on && <div id={`copy-box-${i}`} className="empty:hidden sm:col-span-2" />}
           </li>

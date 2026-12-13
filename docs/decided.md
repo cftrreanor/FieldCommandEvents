@@ -103,6 +103,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - The kiosk's Bring something path reuses today's item pages; no new mock-ups (owner, 2026-12-13; VK3).
 - "Needs people" is dropped on the kiosk; the rest of sign-up has an issue (owner, 2026-12-13; VK4).
 - The kiosk's welcome is today's public event page; branding works as today (owner, 2026-12-13; VK5, VK6).
+- Start sign-up kiosk and End kiosk sit in the event page's Links to share, Sign-up page row (owner, 2026-12-13; VK9).
 - On the kiosk, people are told the sign-up's notes come by email: job and item pages, Your details, Signed up (owner, 2026-12-13; VK7).
 
 ## Band contests
