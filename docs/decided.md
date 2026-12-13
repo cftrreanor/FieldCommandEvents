@@ -85,6 +85,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Event day (Coordinators): the tapped button becomes a plain "↶ Undo" for 10 seconds, with no countdown and no bar; the row stays put and every count moves at the tap (2026-12-11-volunteer-event-day EV11, EV17, EV35).
 - Event day: someone else's identical mark shows as a calm note ("Angela Brooks marked Sam as here a moment ago") with no Undo; red only when the changes conflict (2026-12-11-volunteer-event-day EV36).
 - Event day: computer layout is the tablet's, one column; no two-column layout (2026-12-11-volunteer-event-day EV24).
+- Event day: with no signal, or a save over 8 seconds, taps are held on the phone ("Waiting to send") and send on their own; the pinned line says "Offline since…" or "Weak signal…" with how many taps wait ("2 taps are saved on this phone…"); once the signal is back the line says "Sending 2 taps…", then "✓ Back online. 2 taps sent" (or who wasn't sent); the page copy for an offline reload is kept until event day's numbers close and deleted on sign-out (2026-12-13-event-day-offline EO1, EO2, EO4–EO6).
 - Event day: a no-show sends nothing and isn't shown to the volunteer; Mark as here opens 30 minutes before a shift (2026-12-11-volunteer-event-day EV21).
 
 ## Volunteer sign-up
