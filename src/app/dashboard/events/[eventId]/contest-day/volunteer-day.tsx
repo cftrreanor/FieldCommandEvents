@@ -217,7 +217,8 @@ export function VolunteerDay({
   for (const h of allHeld) if (mineHere(h)) heldFor[h.assignmentId] = h;
   const anyHeld = Object.keys(heldFor).length > 0;
   // Held and not saving right now: what the top line and the row say is waiting (a tap in its first 8 seconds isn't).
-  const waiting = Object.keys(heldFor).some((k) => !saving[k]);
+  const waitingCount = Object.keys(heldFor).filter((k) => !saving[k]).length;
+  const waiting = waitingCount > 0;
   // People whose tap is on its way to the server in this tab (so it isn't sent twice), and the one being sent.
   const inflight = useRef(new Set<string>());
   const [sending, setSending] = useState<string | null>(null);
@@ -509,7 +510,7 @@ export function VolunteerDay({
         {said}
       </p>
       {live && (!online || waiting) ? (
-        <OfflineLine since={online ? null : since} weak={online} sending={sending !== null ? Object.keys(heldFor).length : 0} back={wentOffline} tz={tz} />
+        <OfflineLine since={online ? null : since} weak={online} count={waitingCount} sending={sending !== null ? Object.keys(heldFor).length : 0} back={wentOffline} tz={tz} />
       ) : (
         live && result && <SentLine {...result} />
       )}
@@ -691,7 +692,22 @@ function PinnedLine({ tone, children }: { tone: "danger" | "plain" | "success"; 
  * Offline (EV23; words: issue 475, replacing EV12 and EV27's "You can't mark people here"), a weak signal, or held
  * taps sending once the signal is back. It goes away by itself.
  */
-function OfflineLine({ since, weak, sending, back, tz }: { since: number | null; weak: boolean; sending: number; back: boolean; tz: string }) {
+function OfflineLine({
+  since,
+  weak,
+  count,
+  sending,
+  back,
+  tz,
+}: {
+  since: number | null;
+  weak: boolean;
+  /** Taps waiting on this phone (owner, 2026-12-13): "2 taps are saved…", or "Your taps are saved…" with none yet. */
+  count: number;
+  sending: number;
+  back: boolean;
+  tz: string;
+}) {
   if (weak && sending > 0) {
     return (
       <PinnedLine tone="plain">
@@ -700,13 +716,16 @@ function OfflineLine({ since, weak, sending, back, tz }: { since: number | null;
     );
   }
   const at = since ? ` since ${formatTime(new Date(since).toISOString(), tz)}` : "";
+  const saved = count === 0 ? "Your taps are saved on this phone and send" : count === 1 ? "1 tap is saved on this phone and sends" : `${count} taps are saved on this phone and send`;
   return (
     <PinnedLine tone="danger">
       {weak ? (
         // The phone says it's online, but a tap is waiting: a weak signal (issue 475, owner: the smaller version).
-        <>Weak signal. Your taps are saved on this phone and send as soon as they get through.</>
+        <>Weak signal. {saved} as soon as {count === 1 ? "it gets" : "they get"} through.</>
       ) : (
-        <>Offline{at}. Your taps are saved on this phone and send when you&apos;re back online.</>
+        <>
+          Offline{at}. {saved} when you&apos;re back online.
+        </>
       )}
     </PinnedLine>
   );
