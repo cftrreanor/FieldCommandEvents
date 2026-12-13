@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { enterMoves } from "@/components/enter-moves";
+import { lockPageScroll } from "@/lib/page-scroll-lock";
 
 /**
  * The setup drawer (volunteer setup, R2: shared by every kind of event set up in steps). From the bottom of the
@@ -15,6 +16,9 @@ import { enterMoves } from "@/components/enter-moves";
  * Android the page itself shrinks). A multi-screen drawer's question pins to the top of the scrolling part
  * (`data-question`, globals.css). The keyboard's Enter key moves through the boxes in order and the last does
  * `onEnter`, the drawer's main action (src/components/enter-moves.ts).
+ *
+ * The page behind holds still while it's open (src/lib/page-scroll-lock.ts), and a drawer with no foot keeps its last
+ * buttons clear of the iPhone's home bar (issue 483).
  */
 export function SetupDrawer({
   open,
@@ -146,6 +150,13 @@ export function SetupDrawer({
     };
   }, [open, id]);
 
+  // The page behind doesn't scroll while it's open, and is back where it was after (iOS Safari, issue 483). After the
+  // history entry above, so the browser saves the page's real scroll with it and Back returns there.
+  useEffect(() => {
+    if (!open) return;
+    return lockPageScroll();
+  }, [open]);
+
   // Focus stays inside: Tab from the last control goes to the first, and Shift+Tab the other way.
   const trap = (e: React.KeyboardEvent<HTMLDialogElement>) => {
     if (e.key !== "Tab") return;
@@ -203,7 +214,10 @@ export function SetupDrawer({
         {...enterMoves({ action: onEnter && enter, hint: enterHint })}
         ref={body}
         data-drawer-body
-        className="min-h-0 flex-1 scroll-pb-8 overflow-y-auto overscroll-contain px-5 pt-1 pb-5 [&:has([data-question])]:scroll-pt-14">
+        // With no foot, the body's end clears the iPhone's home bar, except over the keyboard, which hides the home bar.
+        className={`min-h-0 flex-1 scroll-pb-8 overflow-y-auto overscroll-contain px-5 pt-1 [&:has([data-question])]:scroll-pt-14 ${
+          foot || asking ? "pb-5" : "pb-[max(1.25rem,env(safe-area-inset-bottom))] [:root[data-keyboard=up]_&]:pb-5"
+        }`}>
         {children}
       </div>
       {(foot || asking) && <div data-drawer-foot className="border-t border-border px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{asking ?? foot}</div>}
