@@ -98,6 +98,12 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - The sheet is a step-through with one layout at every width; jobs under half full get "Needs people"; age limits show to everyone (2026-12-09-volunteer-signup VS4–VS6, VS10).
 - With both parts, "Save and pick more" returns to "How would you like to help?"; a part with one job or list goes straight to its page (2026-12-09-volunteer-signup VS8, VS13).
 - The pinned bar is hidden on "How would you like to help?" until something is picked (2026-12-10-signup-start SS11).
+- The sign-up kiosk runs with no time limit, ended only by the PIN on the device or End kiosk on the Volunteering page (owner, 2026-12-13; 2026-12-13-volunteer-kiosk VK1).
+- Kiosk sign-ups get a small "Kiosk" tag per person in the volunteer list (owner, 2026-12-13; VK2).
+- The kiosk's Bring something path reuses today's item pages; no new mock-ups (owner, 2026-12-13; VK3).
+- "Needs people" is dropped on the kiosk; the rest of sign-up has an issue (owner, 2026-12-13; VK4).
+- The kiosk's welcome is today's public event page; branding works as today (owner, 2026-12-13; VK5, VK6).
+- On the kiosk, people are told the sign-up's notes come by email: job and item pages, Your details, Signed up (owner, 2026-12-13; VK7).
 
 ## Band contests
 
