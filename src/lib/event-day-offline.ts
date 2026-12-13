@@ -30,7 +30,7 @@ function pageFiles(): string[] {
  * Keep this page on the phone until `until` (ms; 24 hours from now at most), or, with `until` of 0 or less, delete
  * the copy (the event is over). Quietly does nothing where service workers aren't allowed.
  */
-export function keepPageOffline(until: number) {
+export function keepPageOffline(until: number): (() => void) | undefined {
   if (!supported()) return;
   const url = location.pathname + location.search;
   if (until <= Date.now()) {
@@ -47,8 +47,14 @@ export function keepPageOffline(until: number) {
     .register(EVENT_DAY_SW, { scope: EVENT_DAY_SCOPE })
     .then(tell)
     .catch(() => {});
-  // Files the page loads a little later (a drawer's code) join the copy too.
-  setTimeout(() => void tell(), 10_000);
+  // Files the page loads a little later (a drawer's code) join the copy, and every 5 minutes the copy is fetched again,
+  // so a reload with no signal shows a recent list.
+  const first = setTimeout(() => void tell(), 10_000);
+  const again = setInterval(() => navigator.onLine && void tell(), 5 * 60 * 1000);
+  return () => {
+    clearTimeout(first);
+    clearInterval(again);
+  };
 }
 
 /** Signing out: delete the page copy and anything held on this phone (owner, 2026-12-12). Never throws. */

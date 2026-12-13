@@ -4,6 +4,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui";
 import { forgetEventDay } from "@/lib/event-day-offline";
+import { useHeld } from "@/lib/held-taps-store";
 
 const CHOICES = [
   { value: "local", label: "This device", hint: "Stay signed in on your other phones and computers" },
@@ -16,6 +17,8 @@ const CHOICES = [
  */
 export function SignOutButton({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
+  // Event-day taps still waiting on this phone (issue 475): signing out deletes them, so say so first.
+  const waiting = useHeld().length;
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)}>
@@ -67,6 +70,12 @@ export function SignOutButton({ className }: { className?: string }) {
                   ))}
                 </div>
               </fieldset>
+              {waiting > 0 && (
+                <p role="alert" className="mt-4 rounded-lg border-2 border-warning bg-warning-soft px-3 py-2 text-sm font-medium">
+                  {waiting === 1 ? "1 event-day tap hasn't" : `${waiting} event-day taps haven't`} sent yet. Signing out deletes{" "}
+                  {waiting === 1 ? "it" : "them"}. Stay signed in until you have a signal.
+                </p>
+              )}
               <div className="mt-5 flex justify-end gap-2">
                 <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
                   Never mind

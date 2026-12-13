@@ -1,20 +1,25 @@
 // Event day with no signal (issue 475; src/lib/event-day-offline.ts). Registered by the Coordinator's Event day page
 // with the scope /dashboard/events/. It keeps a copy of that page and the app files it loaded, and serves the copy
 // only when the network doesn't answer, so a reload with no signal still shows the last good page. Everything else
-// goes to the network untouched. The copy is kept only until the time the page gives (when event day's phone
-// numbers close, 24 hours at most), and is deleted once the event is over, on sign-out, or when the page answers that
-// the person isn't signed in.
+// goes to the network untouched.
+//
+// Only the page itself asks for a copy ("keep", with the time it may be kept until: when event day's phone numbers
+// close, 24 hours at most). The copy is refreshed every few minutes while the page is open, deleted once out of date,
+// once the event is over ("forget"), on sign-out, and when the page answers that the person isn't signed in or allowed.
 
 const PAGES = "event-day-pages-v1";
 const FILES = "event-day-files-v1";
 const UNTIL = "x-event-day-until";
+const SAVED = "x-event-day-saved";
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** A kept copy older than this is fetched again when the page says "keep". */
+const FRESH_MS = 5 * 60 * 1000;
 /** How long a reload waits for the network before showing the copy. */
 const WAIT_MS = 6000;
 const PAGE = /^\/dashboard\/events\/[^/]+\/contest-day\/?$/;
 
 self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+self.addEventListener("activate", (event) => event.waitUntil(purge().then(() => self.clients.claim())));
 
 self.addEventListener("message", (event) => {
   const d = event.data || {};
@@ -25,10 +30,14 @@ self.addEventListener("message", (event) => {
   }
 });
 
-/** A copy of a response with the time it may be kept until. */
-async function stamped(res, until) {
+const until = (res) => Number(res.headers.get(UNTIL) || 0);
+const saved = (res) => Number(res.headers.get(SAVED) || 0);
+
+/** A copy of a response with the time it may be kept until and when it was saved. */
+async function stamped(res, keepUntil, savedAt = Date.now()) {
   const headers = new Headers(res.headers);
-  headers.set(UNTIL, String(until));
+  headers.set(UNTIL, String(keepUntil));
+  headers.set(SAVED, String(savedAt));
   return new Response(await res.blob(), { status: res.status, statusText: res.statusText, headers });
 }
 
@@ -36,20 +45,35 @@ function isPage(url) {
   return url.origin === self.location.origin && PAGE.test(url.pathname);
 }
 
-async function keep(path, until, files) {
+/** Deletes every copy that's out of date; with none left, the app files go too. */
+async function purge() {
+  const pages = await caches.open(PAGES);
+  const keys = await pages.keys();
+  let left = 0;
+  for (const req of keys) {
+    const res = await pages.match(req);
+    if (!res || until(res) <= Date.now()) await pages.delete(req);
+    else left += 1;
+  }
+  if (left === 0) await caches.delete(FILES);
+}
+
+async function keep(path, keepUntil, files) {
   const url = new URL(path, self.location.origin);
-  if (!isPage(url)) return;
+  if (!isPage(url) || keepUntil <= Date.now()) return;
   const pages = await caches.open(PAGES);
   const have = await pages.match(url.href);
-  if (have) {
-    await pages.put(url.href, await stamped(have, until));
+  if (have && Date.now() - saved(have) < FRESH_MS) {
+    await pages.put(url.href, await stamped(have, keepUntil, saved(have)));
   } else {
-    // The first visit, before this worker was looking after the page: fetch a copy now.
+    // The first visit, or a copy a few minutes old: fetch it now (the page has kept itself up to date since).
     try {
       const res = await fetch(url.href, { credentials: "same-origin", redirect: "manual" });
-      if (res.ok && res.type === "basic") await pages.put(url.href, await stamped(res, until));
+      if (res.ok && res.type === "basic") await pages.put(url.href, await stamped(res, keepUntil));
+      else if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 500)) await pages.delete(url.href);
+      else if (have) await pages.put(url.href, await stamped(have, keepUntil, saved(have)));
     } catch {
-      // No signal: the next visit keeps it.
+      if (have) await pages.put(url.href, await stamped(have, keepUntil, saved(have)));
     }
   }
   const store = await caches.open(FILES);
@@ -66,6 +90,7 @@ async function keep(path, until, files) {
         }
       }),
   );
+  await purge();
 }
 
 /** The kept copy of a page, if it's still in date. */
@@ -73,7 +98,7 @@ async function copyOf(href) {
   const pages = await caches.open(PAGES);
   const res = await pages.match(href);
   if (!res) return null;
-  if (Number(res.headers.get(UNTIL) || 0) <= Date.now()) {
+  if (until(res) <= Date.now()) {
     await pages.delete(href);
     return null;
   }
@@ -87,10 +112,12 @@ async function page(request, event) {
     event.waitUntil(
       (async () => {
         const pages = await caches.open(PAGES);
+        const old = await pages.match(href);
+        // Only a copy the page asked for is refreshed; a page load never starts one by itself.
+        if (!old) return;
         if (copy.ok && !copy.redirected && copy.type === "basic") {
-          const old = await pages.match(href);
-          const until = old ? Number(old.headers.get(UNTIL) || 0) : Date.now() + DAY_MS;
-          if (until > Date.now()) await pages.put(href, await stamped(copy, until));
+          if (until(old) > Date.now()) await pages.put(href, await stamped(copy, until(old)));
+          else await pages.delete(href);
         } else if (copy.redirected || (copy.status >= 300 && copy.status < 500)) {
           // Signed out, or no longer allowed: the copy goes.
           await pages.delete(href);

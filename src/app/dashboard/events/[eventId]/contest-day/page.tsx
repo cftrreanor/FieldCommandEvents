@@ -223,6 +223,7 @@ export default async function ContestDayPage({ params, searchParams }: PageProps
           <VolunteerDay
             {...day}
             eventId={eventId}
+            userId={user.id}
             title={dayLabel(event.event_type)}
             back={back}
             coordinatorOnly={!access.canManage}

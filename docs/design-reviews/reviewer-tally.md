@@ -48,3 +48,4 @@ owner for dropping from that kind of check (owner, 2026-12-06: `docs/design-deci
 | 2026-12-12 | Event-day Coordinator page mock-up panel | 2 (10) | 9 (19) | 5 (12) | 11 (15) | 1 (12) | — |
 | 2026-12-12 | Event-day volunteer screens light check | 1 (7) | 4 (13) | 1 (9) | — | 3 (10) | — |
 | 2026-12-12 | Event-day volunteer screens built-page check | — | — | — | 9 (10) | 8 (9) | Designer sign-off 0 (1) |
+| 2026-12-12 | Event day with no signal mock-up panel | 1 (8) | 1 (6) | 0 (7) | 6 (9) | 1 (7) | — |
