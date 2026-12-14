@@ -103,7 +103,7 @@ export function ConferenceStepBar({
       </Link>
     );
   return (
-    <nav aria-label="Event setup" className="mb-5 print:hidden">
+    <nav aria-label="Event setup" className="pb-px lg:mb-5 lg:pb-0 print:hidden">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         {/* The header names the step and its place, nothing more (3.2). */}
         <p className="text-sm">

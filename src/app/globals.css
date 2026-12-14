@@ -626,13 +626,8 @@ html:has([data-sheet-bar]) body {
 }
 
 /* Header bar to the first line is 16 px (32 from sm) on every dashboard page: the main's own py-4 sm:py-8 (spacing
-   standard, issue 429). On pages marked data-sp1, below lg the step bar ends in its strip, whose 44 px links already
-   carry 12 px of air, so 12 more makes the 24 between sections. */
-@media (max-width: 1023.98px) {
-  main:has([data-sp1]) nav[aria-label="Event setup"] {
-    margin-bottom: 0.75rem;
-  }
-}
+   standard, issue 429). Below lg the setup step bar ends in its strip with no margin: the strip's 44 px links and the
+   back link under it carry their own air, 31 px together, and the step bar adds 1 to make 32 (owner, 2026-12-14). */
 
 /* Phones and tablets: the setup bar is pinned along the bottom, so keyboard focus and links to a
    spot on the page stop above it instead of behind it. */

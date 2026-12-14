@@ -71,7 +71,7 @@ function VolunteerSetupSteps({ eventId, kind, facts, preview = false }: StepsPro
   // Nothing checked yet on Details: only Details is known, so no count and no strip (spec R1, panel Sev 1).
   if (unanswered && here === 0) {
     return (
-      <nav aria-label="Event setup" className="mb-5 print:hidden">
+      <nav aria-label="Event setup" className="pb-px lg:mb-5 lg:pb-0 print:hidden">
         <p className="text-sm">
           <span className="font-semibold">Step 1:</span> {steps[0].label}
         </p>
@@ -210,7 +210,7 @@ function VolunteerSetupSteps({ eventId, kind, facts, preview = false }: StepsPro
   // Other steps that need work, named (this step's own needs are on the page itself).
   const otherNeeds = needsWork.filter((s) => s !== steps[here]);
   return (
-    <nav aria-label="Event setup" className="mb-5 print:hidden">
+    <nav aria-label="Event setup" className="pb-px lg:mb-5 lg:pb-0 print:hidden">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <p className="text-sm">
           <span className="font-semibold">
