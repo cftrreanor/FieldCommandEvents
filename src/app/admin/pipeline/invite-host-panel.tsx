@@ -75,6 +75,8 @@ export function InviteHostPanel({
           title={waiting ? "Host invitation" : "Invite a host"}
           sub="They'll start on this package once they set up their account."
           onClose={close}
+          // Closing keeps what's typed (the form stays on the page), so there's nothing to discard.
+          guard={false}
           enterHint="send"
           // The keyboard's Enter in the last box sends it, as Enter in any box always did.
           onEnter={() => {
