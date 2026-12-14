@@ -401,7 +401,7 @@ export function PreviewDialog({
             )
           }
         >
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" variant="secondary" onClick={onClose}>
             Back to the form
           </Button>
           <Button type="button" disabled={busy} onClick={onTurnOn}>
