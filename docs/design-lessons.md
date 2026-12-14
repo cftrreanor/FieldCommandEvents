@@ -81,6 +81,9 @@ registered), full, closed and reopened, ended or past, and the blocked version.
   between, after the last, nothing booked, over) and check the biggest button still matches the job.
 - **Unanswered:** every choice box that can be left unanswered has its "left unanswered" result drawn, and every
   answer switch shows what's kept.
+- **Finishes later:** when something finishes later (a held tap, a queued send), its done and not-done states ship
+  with it, never as a Later: what's waiting and how many, sending, sent, and failed. Left as polish, they come back
+  after the PR is open.
 - **Why:** the missing state is where people get stuck, and builders guess it differently.
 
 ## L3. Saving never loses work
@@ -461,7 +464,7 @@ Go through every screen, in light **and dark**, at phone **and** desktop. Fix an
 before the panel sees it.
 
 - [ ] **L1** Every number agrees with every other number, on this screen and the others; each comes from one helper or one value; every number on a card has the same noun after it, totals say "spots"; mock-up numbers and the story across screens are worked out from the sample data
-- [ ] **L2** Empty, first-time, failed, already-done, expired, half-done, closed, blocked, print, and through-the-day states exist; every unanswered choice has its result
+- [ ] **L2** Empty, first-time, failed, already-done, expired, half-done, closed, blocked, print, and through-the-day states exist; every unanswered choice has its result; anything that finishes later ships its waiting, sent, and failed states with it
 - [ ] **L3** Saving shows its states; nothing typed can be lost by any way out (Next, step links, Back, the phone's Back, tapping outside a drawer)
 - [ ] **L4** Every "can't" on screen has a database rule and a security test (or is planned); every give-back path runs the same check
 - [ ] **L5** No word means two things; no thing has two names (in emails too: "closed" never means canceled); every button says what it will do, in people's words
