@@ -98,9 +98,9 @@ function DialogButton({
 const OUTLINE = "inline-flex min-h-11 w-full items-center justify-center rounded-md border px-3 text-sm font-semibold";
 
 /** The optional note added to the email the family gets. */
-function NoteField({ who, hint }: { who: string; hint?: string }) {
+function NoteField({ who, hint }: { who: string; hint?: string | null }) {
   return (
-    <Field label="Add a note to the email (optional)" hint={hint ?? `${who} sees it in the email we send, under your name.`}>
+    <Field label="Add a note to the email (optional)" hint={hint === null ? undefined : (hint ?? `${who} sees it in the email we send, under your name.`)}>
       <Textarea name="note" rows={3} maxLength={1000} placeholder="e.g. Sorry for the change. Something came up at that time." />
     </Field>
   );
@@ -206,7 +206,7 @@ export function RescheduleButton({
           </div>
         )}
       </fieldset>
-      <NoteField who={who} hint="It goes in their new invite, under your name." />
+      <NoteField who={who} hint={null} />
     </DialogButton>
   );
 }
