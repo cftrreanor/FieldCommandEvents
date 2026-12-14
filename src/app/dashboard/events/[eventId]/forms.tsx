@@ -1016,6 +1016,8 @@ export function CoordinatorPicker({
               onClose={close}
               // One way out: Done at the bottom (light check K9; Escape, the phone's Back, and a tap outside close it too).
               showClose={false}
+              // Each pick is in the sign-up as it's made: nothing to lose.
+              guard={false}
               foot={
                 <DrawerFoot>
                   <Button type="button" onClick={close}>

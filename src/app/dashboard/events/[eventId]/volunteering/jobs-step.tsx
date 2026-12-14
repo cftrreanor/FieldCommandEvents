@@ -1102,6 +1102,7 @@ function JobTextDrawer({
       title="What they do"
       sub={job.name}
       onClose={close}
+      guard={false}
       asking={
         asking ? (
           <div className="space-y-3">
@@ -1628,7 +1629,7 @@ function EditShiftDrawer({
       </div>
     ) : undefined;
   return (
-    <SetupDrawer open={open} title={title} onClose={() => (ask ? setAsk(null) : tryClose())} foot={foot} asking={asking}>
+    <SetupDrawer open={open} title={title} onClose={() => (ask ? setAsk(null) : tryClose())} foot={foot} asking={asking} guard={false}>
       <div className="grid gap-4">
         {multiDay && <Segments label="Day" items={event.days.map((d) => ({ value: d.iso, label: d.label }))} value={v.day} onChange={(day) => set({ day })} />}
         <div className="grid grid-cols-2 gap-3">
@@ -1956,6 +1957,7 @@ function AddJobFlow({
       onEnter={step < 5 && !asking ? nextStep : undefined}
       foot={foot}
       asking={asking ? ask : undefined}
+      guard={false}
     >
       {step === 1 && (
         <div className="grid gap-3">

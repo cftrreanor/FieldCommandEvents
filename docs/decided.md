@@ -30,6 +30,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Small numbers get −/+ steppers (44 px) beside a NumberInput; no browser spinner arrows (2026-12-06-mobile-standards #1).
 - Drawers: bottom on phones, side from 820 px sliding over the page, one shared Window; never a drawer on a drawer; day-of essentials never in one (2026-12-06-mobile-standards #2, 2026-12-06-my-team #6).
 - Every pop-up uses the one shared window: from the bottom on phones; from 820 px questions are a small box in the middle, forms and lists the side drawer, wide previews a wide box (2026-12-14-shared-window SW1–SW2).
+- Any window with something typed asks "Discard your changes?" before a tap outside, Escape, Back, or Close throws it away; built into the shared window (2026-12-14-shared-window SW5).
 - Tab rows and side-scrolling never hide items or status; long lists inside an event get an overview with a "Needs work" filter, but My events has no such filter (2026-12-06-mobile-standards #3, 2026-12-06-my-events #3).
 - One pinned bottom bar with one filled main button; "not ready" goes in the status text (2026-12-06-volunteer-event #2, 2026-12-07-mobile-foundation-closed).
 - One muted "not ready yet" button style everywhere, Book and Reschedule included (2026-12-10-conference-booking CK2, CK4, 2026-11-08-meetings-start).

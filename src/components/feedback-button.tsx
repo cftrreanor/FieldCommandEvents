@@ -65,7 +65,7 @@ export function FeedbackButton() {
           Send feedback
         </button>
       </p>
-      <SetupDrawer open={isOpen} title={sent ? "Thanks, we got it" : "Send us feedback"} onClose={close}>
+      <SetupDrawer open={isOpen} title={sent ? "Thanks, we got it" : "Send us feedback"} onClose={close} guard={!sent}>
         <FeedbackForm
           key={round}
           page={pathname}
