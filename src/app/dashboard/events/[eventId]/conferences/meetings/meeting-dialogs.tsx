@@ -32,6 +32,7 @@ function DialogButton({
   action,
   shape,
   foot,
+  footNote,
   children,
 }: {
   label: string;
@@ -43,6 +44,8 @@ function DialogButton({
   shape: "side" | "center";
   /** The buttons: the way out first, then the action (stacked full width on phones, the action on top). */
   foot: (close: () => void) => ReactNode;
+  /** A line right above the buttons: what pressing the action does ("We'll email … a new invite."). */
+  footNote?: ReactNode;
   /** The window's middle, which scrolls. */
   children: ReactNode;
 }) {
@@ -71,7 +74,15 @@ function DialogButton({
           sub={sub}
           onClose={close}
           foot={
-            <DrawerFoot stack note={<ActionFormMessage />}>
+            <DrawerFoot
+              stack
+              note={
+                <>
+                  {footNote && <p className="text-sm leading-6 text-muted">{footNote}</p>}
+                  <ActionFormMessage />
+                </>
+              }
+            >
               {foot(close)}
             </DrawerFoot>
           }
@@ -87,9 +98,9 @@ function DialogButton({
 const OUTLINE = "inline-flex min-h-11 w-full items-center justify-center rounded-md border px-3 text-sm font-semibold";
 
 /** The optional note added to the email the family gets. */
-function NoteField({ who }: { who: string }) {
+function NoteField({ who, hint }: { who: string; hint?: string }) {
   return (
-    <Field label="Add a note to the email (optional)" hint={`${who} sees it in the email we send, under your name.`}>
+    <Field label="Add a note to the email (optional)" hint={hint ?? `${who} sees it in the email we send, under your name.`}>
       <Textarea name="note" rows={3} maxLength={1000} placeholder="e.g. Sorry for the change. Something came up at that time." />
     </Field>
   );
@@ -102,7 +113,6 @@ function NoteField({ who }: { who: string }) {
  */
 export function RescheduleButton({
   who,
-  them,
   current,
   slots,
   days,
@@ -110,8 +120,6 @@ export function RescheduleButton({
 }: {
   /** "Ava Lopez's family", or the person's name. */
   who: string;
-  /** "the family", or "them". */
-  them: string;
   /** The meeting's time now, as it reads. */
   current: string;
   slots: OpenSlot[];
@@ -129,16 +137,18 @@ export function RescheduleButton({
       // On phones, outlined buttons with room between them (text links were hard to tap).
       className={`${OUTLINE} border-field-border bg-surface text-brand hover:bg-background dark:text-foreground`}
       action={action}
-      // A form someone works in: a drawer from the side on a laptop.
-      shape="side"
+      // Pick a time and add a note: a box in the middle on a laptop, like Cancel (owner, 2026-12-14).
+      shape="center"
+      // The action stays one word; what it sends is said right above it (owner, 2026-12-14).
+      footNote={`We'll email ${who} a new invite.`}
       foot={(close) => (
         <>
-          {/* The way out names what you keep (L13). */}
+          {/* The way out names what you keep (SW3). */}
           <Button type="button" variant="secondary" onClick={close}>
-            Never mind
+            Keep original time
           </Button>
           {/* Muted until a time is picked, like Book (owner CK4: the one "not ready" style); tapping it early says what's missing. */}
-          <SubmitButton pendingText="Moving…">Reschedule and email {them}</SubmitButton>
+          <SubmitButton pendingText="Moving…">Reschedule</SubmitButton>
         </>
       )}
     >
@@ -196,7 +206,7 @@ export function RescheduleButton({
           </div>
         )}
       </fieldset>
-      <NoteField who={who} />
+      <NoteField who={who} hint="It goes in their new invite, under your name." />
     </DialogButton>
   );
 }
