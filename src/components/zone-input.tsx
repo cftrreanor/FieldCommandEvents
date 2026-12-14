@@ -13,7 +13,7 @@ export function ZoneInput({ zones, defaultValue }: { zones: readonly string[]; d
   return (
     <div className="space-y-2">
       <Input ref={ref} name="zone" maxLength={60} defaultValue={defaultValue ?? ""} placeholder="Type a zone, or pick one below" />
-      <div className="flex flex-wrap gap-1.5" aria-label="Zone suggestions">
+      <div className="flex flex-wrap gap-2" aria-label="Zone suggestions">
         {zones.map((z) => (
           <button
             key={z}

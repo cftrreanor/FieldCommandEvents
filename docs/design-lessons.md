@@ -35,6 +35,7 @@ the changed screen once at phone and once at desktop, in light, plus one dark sh
 lessons below only for mock-ups and full builds.
 
 - [ ] **L5** Words match what the rest of the app calls the same thing; brand voice followed; every button and link says what it will do, in people's words ("Check in", not "Mark in")
+- [ ] **Spacing** By 4s on the ladder in docs/DESIGN.md (Spacing); `npm run lint` passes the spacing check
 - [ ] **L8** Nothing on screen promises what the code doesn't do
 - [ ] **L6** Dark mode still readable; greyed-out still looks greyed out
 - [ ] **L12** 44 px targets, nothing scrolls sideways on a phone
@@ -480,6 +481,7 @@ before the panel sees it.
 - [ ] **L5** No word means two things; no thing has two names (in emails too: "closed" never means canceled); every button says what it will do, in people's words
 - [ ] **L6** Dark mode: greyed-out looks greyed out, empty boxes look empty (in light too), red buttons readable
 - [ ] **L7** Nothing faded that still works; one not-ready look; unavailable choices stay focusable with the reason outside; Back names where it goes
+- [ ] **Spacing** Every gap by 4s on the ladder in docs/DESIGN.md (Spacing), from the shared parts; `npm run lint` passes the spacing check
 - [ ] **L8** Every promise is true in the code; findings and "how it works today" checked against the code and every place a choice is recorded, and quoted
 - [ ] **L9** Amber only for what's due or blocking
 - [ ] **L10** No link to an empty page; every blocker names its fix and links to a visible, editable box, counted under its own page

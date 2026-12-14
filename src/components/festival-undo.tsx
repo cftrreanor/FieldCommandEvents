@@ -68,7 +68,7 @@ export function useTaps() {
       {/* Always in the page, so screen readers hear each change. */}
       <div role="status" aria-live="polite">
         {done && (
-          <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md bg-brand-soft px-4 py-1.5 text-sm ring-1 ring-brand/25">
+          <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md bg-brand-soft px-4 py-2 text-sm ring-1 ring-brand/25">
             <span>{done.text}</span>
             {done.undo && (
               <button

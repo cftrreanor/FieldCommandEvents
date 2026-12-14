@@ -21,7 +21,7 @@ export function PhoneFrame({
   sizes?: string;
 }) {
   return (
-    <div className={`rounded-[2rem] bg-header p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.12)] sm:p-2 dark:ring-2 dark:ring-field-border ${className}`}>
+    <div className={`rounded-[2rem] bg-header p-2 shadow-[0_8px_24px_rgba(0,0,0,0.12)] sm:p-2 dark:ring-2 dark:ring-field-border ${className}`}>
       <div className="overflow-hidden rounded-[1.6rem] bg-background">
         <Image
           src={src}

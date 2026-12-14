@@ -114,7 +114,7 @@ export function JobBar({ title, jobs, current }: { title: string; jobs: JobTab[]
                   href={t.href}
                   scroll={false}
                   aria-current={here ? "page" : undefined}
-                  className={`flex min-h-[4.75rem] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center leading-tight no-underline ${here ? "text-brand" : "text-foreground"}`}
+                  className={`flex min-h-[4.75rem] flex-col items-center justify-center gap-0.5 px-1 py-2 text-center leading-tight no-underline ${here ? "text-brand" : "text-foreground"}`}
                 >
                   <span className={`flex h-7 w-12 items-center justify-center rounded-full ${here ? "bg-brand-soft dark:bg-[#1b3a57]" : ""}`}>
                     <Icon name={t.icon} className="size-5" />
@@ -132,7 +132,7 @@ export function JobBar({ title, jobs, current }: { title: string; jobs: JobTab[]
                 aria-haspopup="dialog"
                 aria-expanded={more}
                 onClick={() => setMore(true)}
-                className="flex min-h-[4.75rem] w-full flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-center leading-tight"
+                className="flex min-h-[4.75rem] w-full flex-col items-center justify-center gap-0.5 px-1 py-2 text-center leading-tight"
               >
                 <span className="flex h-7 w-12 items-center justify-center">
                   <Icon name="more" className="size-5" />
@@ -181,7 +181,7 @@ export function JobSwitch({ jobs, current, className = "" }: { jobs: JobTab[]; c
               {now.note}
             </span>
           </span>
-          <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold">
+          <span className="flex shrink-0 items-center gap-1 text-sm font-semibold">
             Your jobs ({jobs.length})
             {others > 0 && (
               <span className="tabular-nums">
@@ -212,7 +212,7 @@ export function JobSwitch({ jobs, current, className = "" }: { jobs: JobTab[]; c
                 href={s.href}
                 scroll={false}
                 aria-current={on ? "page" : undefined}
-                className={`flex min-h-12 flex-col items-center justify-center rounded-lg px-2 py-1.5 text-center no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                className={`flex min-h-12 flex-col items-center justify-center rounded-lg px-2 py-2 text-center no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
                   on ? "bg-brand text-brand-foreground shadow-sm" : "text-foreground hover:bg-background"
                 }`}
               >

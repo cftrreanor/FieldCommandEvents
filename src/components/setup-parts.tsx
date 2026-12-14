@@ -52,7 +52,7 @@ export function Stepper({
   const on = "border-field-border bg-surface text-foreground hover:border-brand hover:bg-brand-soft";
   const off = "cursor-not-allowed border-field-border bg-background text-disabled";
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1">
       <label htmlFor={id} className={srLabel ? "sr-only" : "text-sm font-semibold"}>
         {label}
       </label>
@@ -93,7 +93,7 @@ export function Segments({ label, items, value, onChange }: { label: string; ite
       <div
         role="group"
         aria-label={label}
-        className="mt-1.5 grid gap-1 rounded-lg border border-field-border bg-surface p-1"
+        className="mt-1 grid gap-1 rounded-lg border border-field-border bg-surface p-1"
         style={{ gridTemplateColumns: `repeat(${Math.min(items.length, 4)}, minmax(0, 1fr))` }}
       >
         {items.map((it) => (
@@ -201,7 +201,7 @@ export function Ideas({ storageKey, lead, items, chip }: { storageKey: string; l
       {state === "open" && (
         <div id={id} className="rounded-md border border-border bg-background p-3">
           <p className="text-sm text-muted">{lead}</p>
-          <div className="mt-1.5 flex flex-wrap gap-2">{items.map(chip)}</div>
+          <div className="mt-2 flex flex-wrap gap-2">{items.map(chip)}</div>
           <button
             type="button"
             onClick={() => {
@@ -249,8 +249,8 @@ export function DoneNote({
   className?: string;
 }) {
   return (
-    <div role="status" className={`flex items-center justify-between gap-3 rounded-lg border border-success/40 bg-success/10 px-4 py-1.5 text-sm ${className}`}>
-      <span className="py-1.5">
+    <div role="status" className={`flex items-center justify-between gap-3 rounded-lg border border-success/40 bg-success/10 px-4 py-2 text-sm ${className}`}>
+      <span className="py-2">
         <span aria-hidden className="text-success">
           ✓{" "}
         </span>
@@ -394,7 +394,7 @@ export function SetupBar({
     </button>
   );
   return (
-    <div data-step-bar className="sticky bottom-[var(--pin-bottom,0px)] z-10 -mx-4 mt-auto border-t border-field-border bg-surface px-4 py-2.5 sm:-mx-6 sm:px-6 lg:mx-0 lg:rounded-lg lg:border print:hidden">
+    <div data-step-bar className="sticky bottom-[var(--pin-bottom,0px)] z-10 -mx-4 mt-auto border-t border-field-border bg-surface px-4 py-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:rounded-lg lg:border print:hidden">
       <div className={stacked ? "flex flex-col gap-2 sm:min-h-11 sm:flex-row sm:items-center sm:gap-3" : `flex min-h-11 gap-3 ${wide ? "flex-col sm:flex-row sm:items-center" : "items-center"}`}>
         {stacked || link ? (
           <div className="min-w-0 flex-1 text-sm leading-5">

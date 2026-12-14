@@ -45,8 +45,8 @@ typography:
     fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, monospace"
 
 spacing:
-  base: 8px
-  scale: [2, 4, 8, 12, 16, 24, 32, 64]
+  base: 4px    # every gap is a multiple of 4 (owner, 2026-12-14); 2 only to line an icon up with its text or inside a badge
+  scale: [4, 8, 12, 16, 24, 32, 64]
 
 radius:
   sm: 8px    # small controls, tags
@@ -87,6 +87,32 @@ font weights, radius, shadows, focus ring, reduced motion), the fonts in
 
 Status colors always come with a text label; never rely on color alone. No
 other accent colors.
+
+## Spacing
+
+By 4s, on one ladder, so related things always sit closer than unrelated ones (spec
+`docs/design-specs/2026-12-09-spacing-standard.md`, owner SP1 and SP2):
+
+| Between | Phone | From `sm` | Tailwind |
+|---|---|---|---|
+| The same fact (an icon and its words, two lines of one address) | 0–4 | same | `gap-1`, `mt-1` |
+| A label and its box; a box and its hint or error | 4 | 4 | the Field component (`gap-1`) |
+| A heading and its first line (eyebrow, subtitle, hint) | 4 | 4 | `mt-1` |
+| A heading and what it introduces (a list, a card, fields) | 8 | 12 | `mt-2 sm:mt-3` |
+| Buttons, chips, and outlined rows | 8 | 8 | `gap-2`, `space-y-2` |
+| Blocks in a section; content and the button under it; cards | 12 | 16 | `space-y-3 sm:space-y-4` |
+| Fields in a form; a sub-heading and what's above it | 16 | 16 | `space-y-4`, `mt-4` |
+| Sections | 24 | 32 | `mt-6 sm:mt-8` |
+| Header bar and the first line; page sides | 16 | 32 / 16 | the page wrapper (`py-4 sm:py-8`, `px-4`) |
+
+- Card padding 16, 24 from `sm` (the Card component). One padding per card: when its rows pad themselves, the card has
+  none. A list row is at least 44 tall with 8 above and below.
+- A 44 px text link already carries about 12 px of air above and below its words; that counts toward the gap.
+- Headings `text-lg` and larger use `leading-tight`.
+- Build from the shared parts (Field, Card, the page wrappers, SetupDrawer and DrawerFoot): they carry these gaps, so
+  a new page gets them without choosing. `npm run lint` refuses a new half step (6, 10, 14 px…) outside the marketing
+  pages, which keep their own roomier spacing (owner, 2026-12-14). Older pages still have some; each area's issue
+  brings it onto the ladder, and the check's count for those files only goes down.
 
 ## Type
 

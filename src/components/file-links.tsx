@@ -20,7 +20,7 @@ export function FileLinks({
             href={fileHref(f.id)}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-background"
+            className="flex items-center justify-between gap-3 px-3 py-2 hover:bg-background"
           >
             <span className="min-w-0">
               <span className="block truncate font-medium text-brand">{f.label}</span>

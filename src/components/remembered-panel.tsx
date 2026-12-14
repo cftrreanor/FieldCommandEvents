@@ -72,7 +72,7 @@ export function RememberedPanel({
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={() => save(id, !open)}
-          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md border border-border bg-surface px-3 text-sm font-medium hover:bg-background"
+          className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md border border-border bg-surface px-3 text-sm font-medium hover:bg-background"
         >
           {open ? hideLabel : showLabel}
           <span aria-hidden className={`text-xs transition-transform ${open ? "rotate-180" : ""}`}>

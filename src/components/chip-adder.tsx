@@ -125,7 +125,7 @@ export function ChipAdder({
             Add
           </button>
         </div>
-        <p id={hintId} className="mt-1.5 text-sm text-muted">
+        <p id={hintId} className="mt-1 text-sm text-muted">
           {room <= 0 ? `That's the most you can add (${max}).` : "Type your own. Separate more than one with commas, then select Add."}
         </p>
       </div>

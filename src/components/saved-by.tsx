@@ -42,7 +42,7 @@ export async function SavedBy({
     .sort((a, b) => b.savedAt.localeCompare(a.savedAt))[0];
   if (!save || (save.isYou && save.managers < 2)) return null;
   return (
-    <p className={`flex items-start gap-1.5 text-xs leading-5 text-muted ${className}`}>
+    <p className={`flex items-start gap-1 text-xs leading-5 text-muted ${className}`}>
       <svg aria-hidden viewBox="0 0 16 16" className="mt-0.5 size-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5">
         <circle cx="8" cy="8" r="6.25" />
         <path d="m5.5 8.2 1.7 1.7 3.3-3.6" strokeLinecap="round" strokeLinejoin="round" />

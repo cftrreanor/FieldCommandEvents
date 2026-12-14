@@ -357,7 +357,7 @@ export function NameEdit({
       <form
         ref={form}
         noValidate
-        className="grid gap-1.5"
+        className="grid gap-1"
         onSubmit={(e) => {
           e.preventDefault();
           if (!asking) void trySave();
@@ -400,7 +400,7 @@ export function NameEdit({
           </p>
         )}
         {below && (
-          <div id={helpId} className="grid gap-1.5">
+          <div id={helpId} className="grid gap-1">
             {below}
           </div>
         )}

@@ -37,7 +37,7 @@ export function NoteText({ text }: { text: string }) {
 /** "No need to remember this": on the kiosk's job and item pages, the organizer's notes come by email (owner, 2026-12-13). */
 export function EmailedNote({ items }: { items: boolean }) {
   return (
-    <p className="mt-3 flex gap-2 rounded-lg bg-brand-soft px-3 py-2.5 text-sm">
+    <p className="mt-3 flex gap-2 rounded-lg bg-brand-soft px-3 py-2 text-sm">
       <LineIcon name="mail" className="mt-0.5 size-5 text-brand dark:text-foreground" />
       <span>
         No need to remember this. We&apos;ll email it to you:{" "}

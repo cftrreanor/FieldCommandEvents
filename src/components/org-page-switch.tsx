@@ -40,7 +40,7 @@ export function SwitchButton({
       aria-checked={on}
       aria-disabled={locked || undefined}
       onClick={() => !locked && onToggle?.(!on)}
-      className={`inline-flex min-h-11 items-center gap-2.5 text-left ${locked ? "cursor-not-allowed" : ""}`}
+      className={`inline-flex min-h-11 items-center gap-2 text-left ${locked ? "cursor-not-allowed" : ""}`}
     >
       <span
         aria-hidden
@@ -53,7 +53,7 @@ export function SwitchButton({
         />
       </span>
       <span className={`text-sm font-medium ${locked ? "text-muted" : ""}`}>
-        {locked && <LineIcon name="lock" inline className="mr-1.5 size-4 text-muted" />}
+        {locked && <LineIcon name="lock" inline className="mr-1 size-4 text-muted" />}
         {SWITCH_LABEL}
         {name && <span className="sr-only">: {name}</span>}
         <span className="font-normal"> · {on ? "On" : "Off"}</span>

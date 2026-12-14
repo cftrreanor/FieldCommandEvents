@@ -48,7 +48,7 @@ export function EventHeading({
   const inner = (
     <>
       {eyebrow && <p className="mb-1 text-sm font-medium text-muted">{eyebrow}</p>}
-      <h1 className={`${compact ? "text-2xl sm:text-3xl" : "text-4xl sm:text-5xl"} font-medium tracking-tight [overflow-wrap:anywhere]`}>{title}</h1>
+      <h1 className={`${compact ? "text-2xl sm:text-3xl" : "text-4xl sm:text-5xl"} font-medium leading-tight tracking-tight [overflow-wrap:anywhere]`}>{title}</h1>
       {children}
     </>
   );

@@ -45,6 +45,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Our own date and time pickers everywhere; a tap brings up the keyboard and the list or calendar together; any typed time is saved (2026-11-11-date-time-pickers, owner change).
 - Keyboard Enter-moves-on is phones only; laptops keep Enter to save. "Save changes" shows only once there's something to save (2026-12-07-keyboard #5, #8, #13).
 - Spacing standard: volunteer sign-up first, then volunteer organizer pages and My team; the rest is its own piece (2026-12-09-volunteer-signup SP1).
+- Spacing goes by 4s on the ladder in docs/DESIGN.md; the shared parts carry it and `npm run lint` refuses new half steps. Admin follows it; marketing pages are an exception (2026-12-14-spacing-groundwork SP2–SP3).
 - Tablet has no footer "Send feedback"; the side Feedback tab is the entry point (2026-11-09-layout-fixes, Keep as is).
 - Admin pages don't need 44 px targets or a polish pass; real bugs only (2026-11-11-packages, 2026-11-10-admin-packages-people).
 

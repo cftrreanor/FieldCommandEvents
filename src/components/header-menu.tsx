@@ -49,7 +49,7 @@ export function HeaderMenu({ children, label = "Menu", dot }: { children: React.
         </svg>
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 flex min-w-64 flex-col rounded-xl border border-white/15 bg-header p-1.5 shadow-lg">
+        <div className="absolute right-0 top-full z-50 mt-2 flex min-w-64 flex-col rounded-xl border border-white/15 bg-header p-2 shadow-lg">
           {children}
         </div>
       )}
