@@ -81,6 +81,9 @@ registered), full, closed and reopened, ended or past, and the blocked version.
   between, after the last, nothing booked, over) and check the biggest button still matches the job.
 - **Unanswered:** every choice box that can be left unanswered has its "left unanswered" result drawn, and every
   answer switch shows what's kept.
+- **Finishes later:** when something finishes later (a held tap, a queued send), its done and not-done states ship
+  with it, never as a Later: what's waiting and how many, sending, sent, and failed. Left as polish, they come back
+  after the PR is open.
 - **Why:** the missing state is where people get stuck, and builders guess it differently.
 
 ## L3. Saving never loses work
@@ -406,6 +409,10 @@ left out, a published view never built). A status word is part of the approved p
   reviews every screen cold and flags the shared parts too. Before reporting, sort: fix what's new to this piece and any
   words that say something untrue; send shared findings to one issue for the owner to schedule. Say up front, in the
   scope, that shared parts aren't being redesigned.
+- **Drawn on today's page:** a change to an existing page is mocked up on a screenshot of that page as it is today,
+  for the kind of event it's for, keeping its components; the build checks that each new button actually shows for
+  that kind of event (a page can skip a whole section for one kind). Drawn from memory, a control can land where
+  nobody sees it.
 - **Why:** the owner approves pictures; a built page that differs undoes a decision without asking, and a long list
   about already-approved parts surprises the owner.
 - **Check:** open every `mock-vs-built` pair and list each difference; each is fixed or logged as a builder choice. For
@@ -461,7 +468,7 @@ Go through every screen, in light **and dark**, at phone **and** desktop. Fix an
 before the panel sees it.
 
 - [ ] **L1** Every number agrees with every other number, on this screen and the others; each comes from one helper or one value; every number on a card has the same noun after it, totals say "spots"; mock-up numbers and the story across screens are worked out from the sample data
-- [ ] **L2** Empty, first-time, failed, already-done, expired, half-done, closed, blocked, print, and through-the-day states exist; every unanswered choice has its result
+- [ ] **L2** Empty, first-time, failed, already-done, expired, half-done, closed, blocked, print, and through-the-day states exist; every unanswered choice has its result; anything that finishes later ships its waiting, sent, and failed states with it
 - [ ] **L3** Saving shows its states; nothing typed can be lost by any way out (Next, step links, Back, the phone's Back, tapping outside a drawer)
 - [ ] **L4** Every "can't" on screen has a database rule and a security test (or is planned); every give-back path runs the same check
 - [ ] **L5** No word means two things; no thing has two names (in emails too: "closed" never means canceled); every button says what it will do, in people's words
@@ -487,7 +494,7 @@ before the panel sees it.
 - [ ] **L39** Links use the shared helper: short label, site once, no mid-word break, new-tab warning
 - [ ] **L41** After each action, the result and its Undo or next step show where the person is looking; a failure's title names the failure
 - [ ] **L42** Every rule shows where the people it limits choose, in the same words the organizer set; every change after publishing says who already signed up and whether they're told; rules that leave old sign-ups in place stay visible until dealt with
-- [ ] **L44** Every mock-up-vs-built pair compared; each difference fixed or logged as a builder choice for the owner; findings on shared, already-merged parts go to one issue
+- [ ] **L44** Every mock-up-vs-built pair compared; each difference fixed or logged as a builder choice for the owner; findings on shared, already-merged parts go to one issue; each new button shows for the event kind it's for, checked on today's page
 - [ ] **L45** A full choice still shows its step, labeled full; a step with only one choice is skipped, keeping the way back and context
 - [ ] **L49** Every email the change sends is on the admin emails list (src/lib/system-emails.ts) and uses its saved wording
 - [ ] `npm run lint` passes (includes the automatic checks)

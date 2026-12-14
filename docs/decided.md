@@ -239,6 +239,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Work moves Design → Build → Launch; the owner approves twice, the design and then the PR by merging; quick fixes only at the PR (2026-12-06-mobile-standards #10, owner 2026-12-12).
 - Mobile agents are never panel members; admin pages get a light check and cosmetic findings wait (2026-12-06-mobile-standards #4, 2026-11-10-admin-packages-people).
 - Details as drawn in approved mock-ups aren't proposed again (2026-12-06-my-team issue audit, 2026-12-10-conference-booking audit).
+- A change after the owner says "Start the build" is typed by the owner into the build session itself, or the build pauses until it's in; it isn't relayed from another session (2026-12-13-volunteer-kiosk retro).
 
 ## Not now / later
 
