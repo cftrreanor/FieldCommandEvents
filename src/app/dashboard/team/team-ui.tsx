@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { CopyLink } from "@/components/copy-link";
+import { SetupDrawer } from "@/components/setup-drawer";
 import { SubmitButton } from "@/components/submit-button";
 import { Button } from "@/components/ui";
 import type { ActionState } from "@/lib/action-state";
@@ -24,56 +25,40 @@ export function focusSection(from: HTMLElement | null) {
   requestAnimationFrame(() => heading.focus());
 }
 
-/** A window opened by a button, closed by Escape, a click outside, or its way-out button. */
+/** A window opened by a button, closed by Escape, the phone's Back, a tap outside, or its way-out button. */
 export function useWindow() {
-  const ref = useRef<HTMLDialogElement>(null);
+  const [isOpen, setOpen] = useState(false);
   const [key, setKey] = useState(0);
   return {
-    ref,
+    isOpen,
     key,
     open: () => {
       // A fresh form each time it opens.
       setKey((k) => k + 1);
-      ref.current?.showModal();
+      setOpen(true);
     },
-    close: () => ref.current?.close(),
+    close: () => setOpen(false),
   };
 }
 
+/** A question window on the shared window (src/components/setup-drawer.tsx): from the bottom on phones, a box in the middle from 820 px. */
 export function Window({
-  dialogRef,
+  open,
   formKey,
   close,
   title,
   children,
 }: {
-  dialogRef: RefObject<HTMLDialogElement | null>;
+  open: boolean;
   formKey: number;
   close: () => void;
   title: string;
   children: ReactNode;
 }) {
-  const id = useId();
-  const heading = useRef<HTMLHeadingElement>(null);
-  // Opening rebuilds the form (a fresh one each time), which drops the focus showModal() gave it: put it on the
-  // window's question, so screen readers hear it and keyboards start inside the window.
-  useEffect(() => {
-    if (formKey && dialogRef.current?.open) heading.current?.focus();
-  }, [formKey, dialogRef]);
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby={id}
-      onClick={(e) => e.target === e.currentTarget && close()}
-      className="team-window m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-border p-0 text-left text-foreground shadow-elevated"
-    >
-      <div key={formKey} className="p-6">
-        <h2 id={id} ref={heading} tabIndex={-1} className="text-lg font-semibold leading-7 outline-none [overflow-wrap:anywhere]">
-          {title}
-        </h2>
-        {children}
-      </div>
-    </dialog>
+    <SetupDrawer open={open} shape="center" title={title} onClose={close}>
+      <div key={formKey}>{children}</div>
+    </SetupDrawer>
   );
 }
 
@@ -101,8 +86,8 @@ export function Points({ items }: { items: ReactNode[] }) {
 /** The way out (outlined, naming what you keep), then the action. */
 export function WindowButtons({ keep, close, children }: { keep: string; close: () => void; children: ReactNode }) {
   return (
-    // On phones: full width, the action on top; wider: one row, the way out first.
-    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&>*]:w-full sm:[&>*]:w-auto">
+    // On phones: full width, the action on top; from 820 px (the window's own switch): one row, the way out first.
+    <div className="flex flex-col-reverse gap-2 [&>*]:w-full min-[820px]:flex-row min-[820px]:justify-end min-[820px]:[&>*]:w-auto">
       <Button type="button" variant="secondary" onClick={close}>
         {keep}
       </Button>

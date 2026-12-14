@@ -5,8 +5,10 @@ import { enterMoves } from "@/components/enter-moves";
 import { lockPageScroll } from "@/lib/page-scroll-lock";
 
 /**
- * The setup drawer (volunteer setup, R2: shared by every kind of event set up in steps). From the bottom of the
- * screen under 820 px, from the side over the page from 820 px. A confirm lives in its own foot (`asking`), never
+ * The app's one window (owner 2026-12-06 mobile standards #2; every pop-up since 2026-12-14). From the bottom of the
+ * screen under 820 px. From 820 px a drawer (`shape="side"`, the default: forms and lists someone works in) slides in
+ * from the side over the page, and a question (`shape="center"`: yes or no, pick one, a short note) is a small box in
+ * the middle (`size` sets its width). A question has no Close in its head: its foot's outlined button is the way out. A confirm lives in its own foot (`asking`), never
  * as a window on top of it. Escape, the phone's Back, a tap outside, and Close all ask the page to close it
  * (`onClose`), which decides whether to close or to ask first. Focus stays inside while it's open (B11) and goes
  * back to the button that opened it.
@@ -32,6 +34,9 @@ export function SetupDrawer({
   closeLabel = "Close",
   onEnter,
   enterHint,
+  shape = "side",
+  size = "md",
+  showClose,
 }: {
   open: boolean;
   title: string;
@@ -49,6 +54,12 @@ export function SetupDrawer({
   onEnter?: () => void | Promise<unknown>;
   /** The last box's key word: "go" (default) or "send". */
   enterHint?: "go" | "send";
+  /** From 820 px: "side" slides in from the right, full height; "center" is a box in the middle. Phones: both from the bottom. */
+  shape?: "side" | "center";
+  /** A centered box's width from 820 px: md 28rem, lg 36rem, xl 48rem (a preview or a gallery). */
+  size?: "md" | "lg" | "xl";
+  /** The Close button in the head. Default: on for a drawer, off for a question (its foot has the way out). */
+  showClose?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -73,7 +84,9 @@ export function SetupDrawer({
     if (open && !d.open) {
       opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       d.showModal();
-      heading.current?.focus();
+      // The title first, so screen readers hear the question; or what the window marks to start on (a confirm's way
+      // out, so Enter straight after it opens never takes the action; an ask's first box).
+      (d.querySelector<HTMLElement>("[data-autofocus]") ?? heading.current)?.focus();
     }
     if (!open && d.open) {
       d.close();
@@ -82,6 +95,15 @@ export function SetupDrawer({
       if (back?.isConnected) back.focus();
     }
   }, [open]);
+
+  // Taken off the page while open (a window shown only while mounted): focus still goes back to what opened it.
+  useEffect(
+    () => () => {
+      const back = opener.current;
+      if (back?.isConnected) setTimeout(() => back.isConnected && back.focus(), 0);
+    },
+    [],
+  );
 
   // The scrolling part fades at an edge with more beyond it, instead of cutting a line in half (quick check C7). Not at
   // the top under a pinned question, which has its own edge.
@@ -187,7 +209,10 @@ export function SetupDrawer({
       }}
       onKeyDown={trap}
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      className="setup-drawer team-window mx-0 mt-auto mb-[var(--kb,0px)] max-h-[calc(var(--vvh,100dvh)-0.75rem)] w-full max-w-none flex-col rounded-t-[24px] border border-field-border p-0 text-left text-foreground shadow-elevated open:flex min-[820px]:mt-[var(--vvtop,0px)] min-[820px]:mb-0 min-[820px]:mr-0 min-[820px]:ml-auto min-[820px]:h-[var(--vvh,100dvh)] min-[820px]:max-h-none min-[820px]:w-[28rem] min-[820px]:rounded-none min-[820px]:rounded-l-[24px]"
+      data-shape={shape}
+      className={`setup-drawer team-window mx-0 mt-auto mb-[var(--kb,0px)] max-h-[calc(var(--vvh,100dvh)-0.75rem)] w-full max-w-none flex-col rounded-t-[24px] border border-field-border p-0 text-left text-foreground shadow-elevated open:flex ${
+        shape === "side" ? SIDE : `${CENTER} ${WIDTH[size]}`
+      }`}
     >
       <div data-drawer-head className="px-5 pt-2 min-[820px]:pt-4">
         <div aria-hidden data-drawer-handle className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-field-border min-[820px]:hidden" />
@@ -199,6 +224,7 @@ export function SetupDrawer({
             </h2>
             {sub && <p className="text-sm text-muted">{sub}</p>}
           </div>
+          {(showClose ?? shape === "side") && (
           <button
             type="button"
             onClick={onClose}
@@ -206,6 +232,7 @@ export function SetupDrawer({
           >
             {closeLabel}
           </button>
+          )}
         </div>
       </div>
       <div
@@ -225,12 +252,27 @@ export function SetupDrawer({
   );
 }
 
-/** The drawer's usual foot: an outline way out and the one filled action; half the width each on phones. */
-export function DrawerFoot({ children, note, after }: { children: ReactNode; note?: ReactNode; after?: ReactNode }) {
+const SIDE =
+  "min-[820px]:mt-[var(--vvtop,0px)] min-[820px]:mb-0 min-[820px]:mr-0 min-[820px]:ml-auto min-[820px]:h-[var(--vvh,100dvh)] min-[820px]:max-h-none min-[820px]:w-[28rem] min-[820px]:rounded-none min-[820px]:rounded-l-[24px]";
+const CENTER =
+  "min-[820px]:m-auto min-[820px]:max-h-[calc(var(--vvh,100dvh)-2rem)] min-[820px]:w-[calc(100%-2rem)] min-[820px]:rounded-xl";
+const WIDTH = { md: "min-[820px]:max-w-md", lg: "min-[820px]:max-w-xl", xl: "min-[820px]:max-w-3xl" } as const;
+
+/**
+ * The drawer's usual foot: an outline way out and the one filled action; half the width each on phones. With `stack`
+ * (labels too long to sit side by side), full width on phones, the last button on top, nearest the thumb.
+ */
+export function DrawerFoot({ children, note, after, stack = false }: { children: ReactNode; note?: ReactNode; after?: ReactNode; stack?: boolean }) {
   return (
     <div className="space-y-3">
       {note}
-      <div className="flex gap-3 [&>*]:flex-1 min-[820px]:justify-end min-[820px]:[&>*]:flex-none">{children}</div>
+      <div
+        className={`flex gap-3 min-[820px]:flex-row min-[820px]:flex-wrap min-[820px]:justify-end min-[820px]:[&>*]:flex-none ${
+          stack ? "flex-col-reverse [&>*]:w-full min-[820px]:[&>*]:w-auto" : "[&>*]:flex-1"
+        }`}
+      >
+        {children}
+      </div>
       {after}
     </div>
   );
