@@ -144,7 +144,7 @@ export function RescheduleButton({
       foot={(close) => (
         <>
           {/* The way out names what you keep (SW3). */}
-          <Button type="button" variant="secondary" onClick={close}>
+          <Button type="button" variant="secondary" data-autofocus onClick={close}>
             Keep original time
           </Button>
           {/* Muted until a time is picked, like Book (owner CK4: the one "not ready" style); tapping it early says what's missing. */}
@@ -224,7 +224,7 @@ export function CancelMeetingButton({ who, them, action }: { who: string; them: 
       shape="center"
       foot={(close) => (
         <>
-          <Button type="button" variant="secondary" onClick={close}>
+          <Button type="button" variant="secondary" data-autofocus onClick={close}>
             Keep the meeting
           </Button>
           <SubmitButton variant="warn" pendingText="Canceling…">

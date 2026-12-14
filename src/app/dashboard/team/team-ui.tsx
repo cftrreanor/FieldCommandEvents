@@ -88,7 +88,7 @@ export function WindowButtons({ keep, close, children }: { keep: string; close: 
   return (
     // On phones: full width, the action on top; from 820 px (the window's own switch): one row, the way out first.
     <div className="flex flex-col-reverse gap-2 [&>*]:w-full min-[820px]:flex-row min-[820px]:justify-end min-[820px]:[&>*]:w-auto">
-      <Button type="button" variant="secondary" onClick={close}>
+      <Button type="button" variant="secondary" data-autofocus onClick={close}>
         {keep}
       </Button>
       {children}

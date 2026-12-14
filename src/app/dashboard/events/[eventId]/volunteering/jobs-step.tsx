@@ -979,13 +979,13 @@ function JobPanel({
         foot={
           signedUp > 0 ? (
             <DrawerFoot>
-              <button type="button" onClick={() => setDrawer(null)} className={OUTLINE}>
+              <button type="button" data-autofocus onClick={() => setDrawer(null)} className={OUTLINE}>
                 Keep the job
               </button>
             </DrawerFoot>
           ) : (
             <DrawerFoot>
-              <button type="button" onClick={() => setDrawer(null)} className={OUTLINE}>
+              <button type="button" data-autofocus onClick={() => setDrawer(null)} className={OUTLINE}>
                 Keep the job
               </button>
               <button

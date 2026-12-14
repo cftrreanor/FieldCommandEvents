@@ -80,12 +80,18 @@ export function SetupDrawer({
   // Something typed or chosen since it opened, and whether it's asking to discard it.
   const touched = useRef(false);
   const [discarding, setDiscarding] = useState(false);
+  const lastBox = useRef<HTMLElement | null>(null);
   const guardRef = useRef(guard);
   const discardingRef = useRef(discarding);
   // Every way out but the page's own buttons: ask first when there's something to lose; asked already, keep editing.
   const requestClose = () => {
     if (discardingRef.current) return setDiscarding(false);
-    if (guardRef.current && touched.current) return setDiscarding(true);
+    if (guardRef.current && touched.current) {
+      // Keep editing goes back to the box they were in.
+      const at = document.activeElement;
+      lastBox.current = at instanceof HTMLElement && ref.current?.contains(at) ? at : null;
+      return setDiscarding(true);
+    }
     onCloseRef.current();
   };
   useEffect(() => {
@@ -286,7 +292,12 @@ export function SetupDrawer({
       </div>
       {(foot || asking || discarding) && (
         <div data-drawer-foot className="border-t border-border px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          {discarding ? <DiscardAsk onKeep={() => setDiscarding(false)} onDiscard={() => { setDiscarding(false); onClose(); }} /> : (asking ?? foot)}
+          {discarding ? <DiscardAsk
+              onKeep={() => {
+                setDiscarding(false);
+                const box = lastBox.current;
+                requestAnimationFrame(() => box?.isConnected && box.focus());
+              }} onDiscard={() => { setDiscarding(false); onClose(); }} /> : (asking ?? foot)}
         </div>
       )}
     </dialog>
@@ -319,18 +330,28 @@ export function DrawerFoot({ children, note, after, stack = false }: { children:
   );
 }
 
-/** Asked in the window's own foot (L3): "Keep editing" first and filled, so a second stray tap keeps the work. */
+/** Asked in the window's own foot (L3), laid out like any foot: on phones "Keep editing" filled on top, nearest the
+ * thumb; from 820 px one row, Discard on the left and Keep editing on the right. Keep editing is focused, so a second
+ * stray tap or Enter keeps the work. */
 function DiscardAsk({ onKeep, onDiscard }: { onKeep: () => void; onDiscard: () => void }) {
   return (
-    <div role="alert" className="space-y-2">
-      <p className="text-sm font-semibold">Discard your changes?</p>
-      <p className="text-sm text-muted">What you typed or chose isn&apos;t saved</p>
-      <Button type="button" data-autofocus autoFocus onClick={onKeep} className="w-full">
-        Keep editing
-      </Button>
-      <Button type="button" variant="danger" onClick={onDiscard} className="w-full">
-        Discard changes
-      </Button>
+    <div role="alert">
+      <DrawerFoot
+        stack
+        note={
+          <div>
+            <p className="text-sm font-semibold">Discard your changes?</p>
+            <p className="text-sm text-muted">What you entered here will be lost.</p>
+          </div>
+        }
+      >
+        <Button type="button" variant="danger" onClick={onDiscard}>
+          Discard changes
+        </Button>
+        <Button type="button" data-autofocus autoFocus onClick={onKeep}>
+          Keep editing
+        </Button>
+      </DrawerFoot>
     </div>
   );
 }

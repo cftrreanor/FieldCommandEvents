@@ -138,7 +138,7 @@ export function SaveTimesWindow({
       onClose={onClose}
       actions={
         <>
-          <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
+          <Button type="button" variant="secondary" data-autofocus onClick={onClose} disabled={busy}>
             {keepLabel}
           </Button>
           <Button type="button" variant={danger ? "warn" : "primary"} onClick={() => onSave(n > 0 && email)} disabled={busy} aria-busy={busy}>

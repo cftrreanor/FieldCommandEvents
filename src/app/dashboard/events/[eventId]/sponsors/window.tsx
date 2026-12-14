@@ -64,7 +64,7 @@ export function ConfirmWindow({
       actions={
         <>
           {disabled && disabledReason && <p className="self-center text-sm text-muted min-[820px]:mr-auto">{disabledReason}</p>}
-          <Button type="button" variant="secondary" onClick={onKeep}>
+          <Button type="button" variant="secondary" data-autofocus onClick={onKeep}>
             {keepLabel}
           </Button>
           <Button type="button" variant="warn" onClick={onConfirm} disabled={disabled}>

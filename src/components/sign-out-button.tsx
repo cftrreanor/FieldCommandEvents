@@ -38,7 +38,7 @@ export function SignOutButton({ className }: { className?: string }) {
             onClose={() => setOpen(false)}
             foot={
               <DrawerFoot stack>
-                <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+                <Button type="button" variant="secondary" data-autofocus onClick={() => setOpen(false)}>
                   Stay signed in
                 </Button>
                 <Button type="submit" form={formId}>
