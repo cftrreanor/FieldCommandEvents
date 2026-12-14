@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
-import { ActionForm, useFieldErrors } from "@/components/action-form";
+import { useState, type ReactNode } from "react";
+import { ActionForm, ActionFormMessage, useFieldErrors } from "@/components/action-form";
+import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { SubmitButton } from "@/components/submit-button";
 import { Field, Input, Select } from "@/components/ui";
 import type { ActionState } from "@/lib/action-state";
@@ -22,14 +23,15 @@ export type InviteDefaults = {
   template: string;
 };
 
-/** A request from a sign-up offer: the blue note at the top of the panel and its warnings (UI 7). */
+/** A request from a sign-up offer: the blue note at the top of the drawer and its warnings (UI 7). */
 export type InviteOffer = { label: string; note: string; warnings: string[] };
 
 /**
- * "Invite a host": a panel from the right with who they are, the package and
+ * "Invite a host": the shared side drawer (src/components/setup-drawer.tsx) with who they are, the package and
  * free period they'll start on, and the welcome email. Sending saves it all
  * and emails them in one step, so nothing is sent before it's set up.
  */
+const FORM_ID = "invite-host-form";
 export function InviteHostPanel({
   action,
   templates,
@@ -58,58 +60,50 @@ export function InviteHostPanel({
   /** Today as a Chicago date (src/lib/site-pricing.ts pilotToday): the suggested date and its hint follow the calendar. */
   today: string;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const close = () => dialog.current?.close();
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
   return (
     <>
-      <button type="button" onClick={() => dialog.current?.showModal()} className={buttonClassName}>
+      <button type="button" onClick={() => setOpen(true)} className={buttonClassName}>
         {label}
       </button>
-      <dialog
-        ref={dialog}
-        aria-labelledby="invite-host-title"
-        className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-md border-l border-border bg-background p-0 text-foreground shadow-elevated transition-transform duration-200 ease-out backdrop:bg-[#0d1422]/50 starting:open:translate-x-full"
-        onClick={(e) => {
-          // A click on the backdrop closes it.
-          if (e.target === e.currentTarget) close();
-        }}
-      >
-        <div className="flex h-full flex-col">
-          <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
-            <div>
-              <h2 id="invite-host-title" className="text-lg font-semibold">
-                {waiting ? "Host invitation" : "Invite a host"}
-              </h2>
-              <p className="mt-0.5 text-sm text-muted">They&apos;ll start on this package once they set up their account.</p>
-            </div>
-            <button
-              type="button"
-              aria-label="Close"
-              onClick={close}
-              className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-2xl text-muted hover:text-foreground"
-            >
-              ×
-            </button>
-          </div>
-          <ActionForm action={action} resetOnSuccess={false} onSuccess={close} className="flex min-h-0 flex-1 flex-col">
-            <InviteFields templates={templates} defaults={defaults} names={names} packages={packages} offer={offer} today={today} />
-            <div className="space-y-2 border-t border-border px-5 py-4">
-              <SubmitButton name="intent" value="send" className="w-full" pendingText="Sending…">
-                {waiting ? "Send the invitation again" : "Send invitation"}
-              </SubmitButton>
+      {/* The form holds the whole drawer, so its buttons in the pinned foot still submit it and show "Sending…". It
+          stays on the page while closed, so what was typed is still there when it's opened again. */}
+      <ActionForm id={FORM_ID} action={action} resetOnSuccess={false} onSuccess={close} messageInside className="contents">
+        <SetupDrawer
+          open={open}
+          title={waiting ? "Host invitation" : "Invite a host"}
+          sub="They'll start on this package once they set up their account."
+          onClose={close}
+          enterHint="send"
+          // The keyboard's Enter in the last box sends it, as Enter in any box always did.
+          onEnter={() => {
+            const form = document.getElementById(FORM_ID);
+            const send = form instanceof HTMLFormElement ? form.querySelector<HTMLButtonElement>('button[value="send"]') : null;
+            // Not again while it's sending.
+            if (form instanceof HTMLFormElement && send && !send.disabled) form.requestSubmit(send);
+          }}
+          foot={
+            <DrawerFoot stack>
               {waiting ? (
-                <SubmitButton name="intent" value="save" variant="secondary" className="w-full" pendingText="Saving…">
+                <SubmitButton name="intent" value="save" variant="secondary" pendingText="Saving…">
                   Save without sending
                 </SubmitButton>
               ) : (
-                <SubmitButton name="intent" value="later" variant="secondary" className="w-full" pendingText="Saving…">
+                <SubmitButton name="intent" value="later" variant="secondary" pendingText="Saving…">
                   Save and invite later
                 </SubmitButton>
               )}
-            </div>
-          </ActionForm>
-        </div>
-      </dialog>
+              <SubmitButton name="intent" value="send" pendingText="Sending…">
+                {waiting ? "Send the invitation again" : "Send invitation"}
+              </SubmitButton>
+            </DrawerFoot>
+          }
+        >
+          <ActionFormMessage className="mb-4" />
+          <InviteFields templates={templates} defaults={defaults} names={names} packages={packages} offer={offer} today={today} />
+        </SetupDrawer>
+      </ActionForm>
     </>
   );
 }
@@ -139,7 +133,7 @@ function InviteFields({
   // Free Teacher has no end date: the date is optional, and left blank they start with no free period.
   const noEnd = pkg === "free_teacher";
   return (
-    <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+    <div className="space-y-4">
       {offer && (
         <div className="rounded-sm border-l-4 border-brand bg-brand-soft px-3 py-2 text-sm dark:border-foreground">
           <p className="font-semibold">{offer.label}</p>
@@ -169,7 +163,7 @@ function InviteFields({
           ))}
         </Select>
       </Field>
-      {/* Each on its own row: the panel is narrow, and a date box beside the status cut the year off. */}
+      {/* Each on its own row: the drawer is narrow, and a date box beside the status cut the year off. */}
       {noEnd ? (
         // Free Teacher has no pilot: a date set anyway is a free period; left blank, no free period.
         <input type="hidden" name="status" value={hasFreeDay(defaults.status) ? defaults.status : "comped"} />

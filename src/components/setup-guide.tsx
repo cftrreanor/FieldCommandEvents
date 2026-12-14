@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { SetupDrawer } from "@/components/setup-drawer";
 import { currentChecklist } from "@/app/dashboard/events/[eventId]/setup-actions";
 import type { SetupChecklist, SetupStep } from "@/lib/setup-checklist";
 
@@ -12,7 +13,7 @@ import type { SetupChecklist, SetupStep } from "@/lib/setup-checklist";
  * step) that slides up a drawer.
  */
 export function SetupGuide({ checklist }: { checklist: SetupChecklist }) {
-  const drawer = useRef<HTMLDialogElement>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const { progress, complete } = checklist;
   const { justDone, celebrate } = useJustDone(checklist, true);
 
@@ -45,7 +46,7 @@ export function SetupGuide({ checklist }: { checklist: SetupChecklist }) {
           <Segments segments={checklist.segments} className="px-4 pt-2.5" />
           <button
             type="button"
-            onClick={() => drawer.current?.showModal()}
+            onClick={() => setDrawerOpen(true)}
             aria-haspopup="dialog"
             className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-2 text-left"
           >
@@ -60,7 +61,7 @@ export function SetupGuide({ checklist }: { checklist: SetupChecklist }) {
           </div>
         </div>
       )}
-      <ChecklistDrawer drawer={drawer} checklist={checklist} justDone={justDone} />
+      <ChecklistDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} checklist={checklist} justDone={justDone} />
     </>
   );
 }
@@ -230,7 +231,7 @@ export function SetupStrip({
 }
 
 function StripBar({ checklist, pathname }: { checklist: SetupChecklist; pathname: string }) {
-  const drawer = useRef<HTMLDialogElement>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const { justDone, celebrate } = useJustDone(checklist, true);
   const { progress, inProgress } = checklist;
   // Part-way through something? That's where to pick up; otherwise, what's next.
@@ -277,7 +278,7 @@ function StripBar({ checklist, pathname }: { checklist: SetupChecklist; pathname
           </p>
           <button
             type="button"
-            onClick={() => drawer.current?.showModal()}
+            onClick={() => setDrawerOpen(true)}
             aria-haspopup="dialog"
             className="inline-flex min-h-10 shrink-0 items-center rounded-md px-2 font-medium text-brand hover:bg-brand-soft"
           >
@@ -286,7 +287,7 @@ function StripBar({ checklist, pathname }: { checklist: SetupChecklist; pathname
         </div>
         <Segments segments={checklist.segments} className="px-3 pb-2.5 sm:px-4" />
       </div>
-      <ChecklistDrawer drawer={drawer} checklist={checklist} justDone={justDone} everywhere />
+      <ChecklistDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} checklist={checklist} justDone={justDone} />
     </>
   );
 }
@@ -307,38 +308,47 @@ function Segments({ segments, className = "" }: { segments: SetupChecklist["segm
   );
 }
 
-/** The full checklist in a sheet that slides up (phones), or a centered panel (computers, from the strip). */
+/**
+ * The full checklist in the shared window (src/components/setup-drawer.tsx): from the bottom on phones, from the side
+ * from 820 px (opened from the phone bar, or from the strip on any screen).
+ */
 function ChecklistDrawer({
-  drawer,
+  open,
+  onClose,
   checklist,
   justDone,
-  everywhere = false,
 }: {
-  drawer: RefObject<HTMLDialogElement | null>;
+  open: boolean;
+  onClose: () => void;
   checklist: SetupChecklist;
   justDone: Set<string>;
-  /** Opened from the strip, so on computers too. */
-  everywhere?: boolean;
 }) {
+  const router = useRouter();
+  // A tap on a step: closing the window takes its Back entry off the history (history.back()), which would land after
+  // the tap's navigation and undo it (as in src/components/job-bar.tsx, M7). Close first, wait for that step back,
+  // then go.
+  const pick = (e: MouseEvent<HTMLAnchorElement>) => {
+    onClose();
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    if (!(history.state as { setupDrawer?: string } | null)?.setupDrawer) return;
+    e.preventDefault();
+    const url = new URL(e.currentTarget.href);
+    const href = `${url.pathname}${url.search}${url.hash}`;
+    let done = false;
+    const once = () => {
+      if (done) return;
+      done = true;
+      window.removeEventListener("popstate", once);
+      router.push(href);
+    };
+    window.addEventListener("popstate", once);
+    setTimeout(once, 400);
+  };
   return (
-    <dialog
-      ref={drawer}
-      aria-label="Event setup checklist"
-      onClick={(e) => e.target === e.currentTarget && drawer.current?.close()}
-      className={`mx-0 mt-auto mb-0 max-h-[85vh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-border bg-surface p-0 text-foreground shadow-elevated backdrop:bg-[#071a31]/50 ${
-        everywhere ? "sm:m-auto sm:max-w-md sm:rounded-2xl" : "lg:hidden"
-      }`}
-    >
-      <div className="px-5 pb-8 pt-3">
-        <div aria-hidden className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-border sm:hidden" />
-        <div className="flex justify-end">
-          <button type="button" onClick={() => drawer.current?.close()} className="min-h-11 rounded-md px-3 text-sm font-medium text-muted hover:text-foreground">
-            Close
-          </button>
-        </div>
-        <Steps checklist={checklist} justDone={justDone} onNavigate={() => drawer.current?.close()} />
-      </div>
-    </dialog>
+    <SetupDrawer open={open} title="Event setup" sub={checklist.progress.label} onClose={onClose}>
+      <Segments segments={checklist.segments} className="mb-4 pt-1" />
+      <Steps checklist={checklist} justDone={justDone} header={false} onNavigate={pick} />
+    </SetupDrawer>
   );
 }
 
@@ -365,7 +375,8 @@ function Steps({
 }: {
   checklist: SetupChecklist;
   justDone: Set<string>;
-  onNavigate?: () => void;
+  /** A tap on a step's link (the drawer closes first). */
+  onNavigate?: (e: MouseEvent<HTMLAnchorElement>) => void;
   /** The narrow computer panel: a step's description shows on the next step only. */
   compact?: boolean;
   /** The title and progress (left out where they're pinned above the list). */
@@ -410,7 +421,7 @@ function Steps({
 /** Settings steps sit apart from the main list, so the ones publishing waits on say so. */
 const NEEDED_PILL = new Set(["details"]);
 
-type StepProps = { next: SetupStep | null; justDone: Set<string>; onNavigate?: () => void; compact?: boolean };
+type StepProps = { next: SetupStep | null; justDone: Set<string>; onNavigate?: (e: MouseEvent<HTMLAnchorElement>) => void; compact?: boolean };
 
 /** Open steps first (and any just finished, so its moment is seen); the rest fold into one line you can open. */
 function Group({ title, steps, ...props }: { title: string; steps: SetupStep[] } & StepProps) {

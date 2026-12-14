@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { ActionForm } from "@/components/action-form";
 import { confirmDialog } from "@/components/confirm-dialog";
+import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { SubmitButton } from "@/components/submit-button";
 import { toast } from "@/components/toaster";
 import { Badge, Button, Field, Input, Select, Textarea } from "@/components/ui";
@@ -348,19 +349,25 @@ export function ZoneHeader({
       )}
       {asking &&
         createPortal(
-          <dialog
-            ref={(d) => {
-              if (d && !d.open) d.showModal();
-            }}
-            onCancel={(e) => pending && e.preventDefault()}
-            onClose={() => setAsking(false)}
-            aria-labelledby="delete-zone-title"
-            className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-border bg-surface p-6 text-foreground shadow-elevated backdrop:bg-[#071a31]/50"
+          <SetupDrawer
+            open
+            shape="center"
+            size="lg"
+            title={`Delete “${name}”?`}
+            // Escape, the phone's Back, and a tap outside are the way out too, except while it's deleting.
+            onClose={() => !pending && setAsking(false)}
+            foot={
+              <DrawerFoot stack>
+                <Button type="button" variant="secondary" data-autofocus disabled={pending} onClick={() => setAsking(false)}>
+                  Never mind
+                </Button>
+                <Button type="button" variant="danger" disabled={pending} aria-busy={pending} onClick={() => go(deleteBooths ? null : moveTo)}>
+                  {pending ? "Deleting…" : deleteBooths ? "Delete zone and booths" : "Move booths and delete zone"}
+                </Button>
+              </DrawerFoot>
+            }
           >
-            <h2 id="delete-zone-title" className="text-xl font-semibold">
-              Delete “{name}”?
-            </h2>
-            <p className="mt-3 leading-7 text-muted">
+            <p className="leading-7 text-muted">
               It has {booths} {plural}. Every booth needs a zone, so choose what happens to {booths === 1 ? "it" : "them"}.
             </p>
             <fieldset className="mt-4 space-y-2">
@@ -388,15 +395,7 @@ export function ZoneHeader({
                 </span>
               </label>
             </fieldset>
-            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button type="button" variant="ghost" disabled={pending} onClick={() => setAsking(false)}>
-                Never mind
-              </Button>
-              <Button type="button" variant="danger" disabled={pending} aria-busy={pending} onClick={() => go(deleteBooths ? null : moveTo)}>
-                {pending ? "Deleting…" : deleteBooths ? "Delete zone and booths" : "Move booths and delete zone"}
-              </Button>
-            </div>
-          </dialog>,
+          </SetupDrawer>,
           document.body,
         )}
     </div>

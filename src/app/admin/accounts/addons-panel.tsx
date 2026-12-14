@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { toast } from "@/components/toaster";
 import { Button } from "@/components/ui";
 import type { ActionState } from "@/lib/action-state";
@@ -37,13 +38,14 @@ export function SponsorsAddOn({
 }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
+  // The turn-off question: the shared window's question shape (src/components/setup-drawer.tsx).
+  const [asking, setAsking] = useState(false);
 
   const flip = (next: boolean) =>
     start(async () => {
       setError(null);
       const result = await action(next);
-      dialog.current?.close();
+      setAsking(false);
       if (result.error) setError(result.error);
       else if (result.message) toast(result.message);
     });
@@ -63,7 +65,7 @@ export function SponsorsAddOn({
           aria-checked={on}
           aria-labelledby="addon-sponsors"
           disabled={pending}
-          onClick={() => (on ? dialog.current?.showModal() : flip(true))}
+          onClick={() => (on ? setAsking(true) : flip(true))}
           className="-my-2.5 inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 disabled:cursor-wait disabled:opacity-70"
         >
           <span aria-hidden className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 ${on ? "border-brand bg-brand" : "border-field-border bg-background"}`}>
@@ -83,49 +85,46 @@ export function SponsorsAddOn({
         </p>
       )}
 
-      <dialog
-        ref={dialog}
-        aria-labelledby="addon-off-title"
-        onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
-        className="team-window m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-border p-0 text-foreground shadow-elevated"
-      >
-        <div className="p-6">
-          <h2 id="addon-off-title" className="text-xl font-semibold">
-            Turn off Sponsors for {account}?
-          </h2>
-          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6">
-            {upcoming.length ? (
-              <>
-                <li>
-                  Sponsors stop showing right away on {plural(upcoming.length, "upcoming event")}:{" "}
-                  {upcoming.map((u, i) => (
-                    <span key={`${u.name}-${i}`}>
-                      {i > 0 && (i === upcoming.length - 1 ? "; and " : "; ")}
-                      <span className="font-semibold">{u.name}</span> ({u.date}), {u.showing} showing
-                    </span>
-                  ))}
-                </li>
-                <li>{upcoming.length === 1 ? "Its" : "Their"} organizers see a line on the event page saying sponsors are off and kept</li>
-              </>
-            ) : (
-              <li>No upcoming events are showing sponsors now</li>
-            )}
-            <li>
-              {sponsors === 1 ? "The 1 sponsor is kept" : sponsors ? `All ${sponsors} sponsors are kept` : "Any sponsors added later are kept"}, so turning it back
-              on shows them again
-            </li>
-            <li>Nobody is emailed</li>
-          </ul>
-          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button type="button" variant="secondary" onClick={() => dialog.current?.close()} autoFocus>
+      <SetupDrawer
+        open={asking}
+        shape="center"
+        title={`Turn off Sponsors for ${account}?`}
+        onClose={() => setAsking(false)}
+        foot={
+          <DrawerFoot stack>
+            <Button type="button" variant="secondary" onClick={() => setAsking(false)} data-autofocus>
               Keep Sponsors on
             </Button>
             <Button type="button" variant="secondary" disabled={pending} onClick={() => flip(false)}>
               {pending ? "Turning off…" : "Turn off Sponsors"}
             </Button>
-          </div>
-        </div>
-      </dialog>
+          </DrawerFoot>
+        }
+      >
+        <ul className="list-disc space-y-2 pl-5 text-sm leading-6">
+          {upcoming.length ? (
+            <>
+              <li>
+                Sponsors stop showing right away on {plural(upcoming.length, "upcoming event")}:{" "}
+                {upcoming.map((u, i) => (
+                  <span key={`${u.name}-${i}`}>
+                    {i > 0 && (i === upcoming.length - 1 ? "; and " : "; ")}
+                    <span className="font-semibold">{u.name}</span> ({u.date}), {u.showing} showing
+                  </span>
+                ))}
+              </li>
+              <li>{upcoming.length === 1 ? "Its" : "Their"} organizers see a line on the event page saying sponsors are off and kept</li>
+            </>
+          ) : (
+            <li>No upcoming events are showing sponsors now</li>
+          )}
+          <li>
+            {sponsors === 1 ? "The 1 sponsor is kept" : sponsors ? `All ${sponsors} sponsors are kept` : "Any sponsors added later are kept"}, so turning it back
+            on shows them again
+          </li>
+          <li>Nobody is emailed</li>
+        </ul>
+      </SetupDrawer>
     </>
   );
 }

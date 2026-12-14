@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ActionForm, ActionFormMessage } from "@/components/action-form";
+import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { SubmitButton } from "@/components/submit-button";
 import { Button, Field, Select, Textarea } from "@/components/ui";
 import type { ActionState } from "@/lib/action-state";
@@ -16,24 +17,21 @@ export type OpenSlot = { value: string; day: string; label: string };
 /** The days a typed-in time can be on (the event's dates, in its time zone). */
 export type DayRange = { min: string; max: string; zone: string };
 
-const dialogClass =
-  // team-window: in dark mode a raised color with a visible edge, over a darker page (globals.css).
-  "team-window m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-border p-0 text-foreground shadow-elevated open:flex open:flex-col " +
-  // Phones: a bottom sheet, like the setup drawer (components/setup-drawer.tsx, mobile standards 2). It sits on the
-  // keyboard (--kb) and is never taller than what's visible (--vvh), so its title and buttons stay in view (L40).
-  "max-sm:mx-0 max-sm:mt-auto max-sm:mb-[var(--kb,0px)] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 " +
-  "max-h-[calc(var(--vvh,100dvh)-0.75rem)]";
-
 /**
- * A button that opens a dialog; the dialog closes on its own Cancel, a click outside, or a successful save. On phones
- * it opens from the bottom edge: the title (and `sub`) stay at the top, the middle scrolls, and the buttons stay at the
- * bottom. From 640 px it's the centered window.
+ * A button that opens a window on the shared window (src/components/setup-drawer.tsx): from the bottom on phones; from
+ * 820 px a form slides in from the side (`shape="side"`) and a question is a box in the middle (`shape="center"`). The
+ * title (and `sub`) stay at the top, the middle scrolls, and the buttons stay at the bottom, with the server's message
+ * right above them (so it shows with the keyboard up). It closes on its way-out button, Escape, the phone's Back, a tap
+ * outside, or a successful save. The form goes around the whole window, so the buttons in its foot send it.
  */
 function DialogButton({
   label,
   title,
   sub,
   className,
+  action,
+  shape,
+  foot,
   children,
 }: {
   label: string;
@@ -41,18 +39,16 @@ function DialogButton({
   /** A line under the title that stays with it ("Now: …"). */
   sub?: string;
   className?: string;
-  children: (close: () => void) => ReactNode;
+  action: Action;
+  shape: "side" | "center";
+  /** The buttons: the way out first, then the action (stacked full width on phones, the action on top). */
+  foot: (close: () => void) => ReactNode;
+  /** The window's middle, which scrolls. */
+  children: ReactNode;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   // A fresh form each time it opens.
   const [opened, setOpened] = useState(0);
-  useEffect(() => {
-    const el = dialog.current;
-    if (!el) return;
-    if (open && !el.open) el.showModal();
-    if (!open && el.open) el.close();
-  }, [open]);
   const close = () => setOpen(false);
   return (
     <>
@@ -66,41 +62,24 @@ function DialogButton({
       >
         {label}
       </button>
-      <dialog
-        ref={dialog}
-        aria-label={title}
-        onClose={close}
-        onClick={(e) => e.target === e.currentTarget && close()}
-        className={dialogClass}
-      >
-        {open && (
-          <div key={opened} className="flex min-h-0 flex-1 flex-col">
-            {/* The sheet's head: it never scrolls away under the keyboard, and a rule ends it on phones. */}
-            <div className={sub ? "border-b border-border pb-2 sm:border-0" : ""}>
-              <h2 className="px-4 pt-4 text-xl font-semibold leading-tight sm:px-6 sm:pt-6">{title}</h2>
-              {sub && <p className="mt-1 px-4 text-sm text-muted sm:px-6">{sub}</p>}
-            </div>
-            {children(close)}
-          </div>
-        )}
-      </dialog>
+      <ActionForm key={opened} action={action} resetOnSuccess={false} onSuccess={close} messageInside className="contents">
+        <SetupDrawer
+          open={open}
+          shape={shape}
+          size="lg"
+          title={title}
+          sub={sub}
+          onClose={close}
+          foot={
+            <DrawerFoot stack note={<ActionFormMessage />}>
+              {foot(close)}
+            </DrawerFoot>
+          }
+        >
+          {open && <div className="space-y-3 pb-1 sm:space-y-4">{children}</div>}
+        </SetupDrawer>
+      </ActionForm>
     </>
-  );
-}
-
-/** The window's middle, which scrolls. */
-function Body({ children }: { children: ReactNode }) {
-  return <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-4 pt-3 sm:space-y-4 sm:px-6">{children}</div>;
-}
-
-/** The window's foot: the server's message right above the buttons (so it shows with the keyboard up), then the buttons,
- * stacked full width with the main one first on phones, side by side at the right from 640 px. */
-function Foot({ children }: { children: ReactNode }) {
-  return (
-    <div className="border-t border-border pb-[env(safe-area-inset-bottom)] sm:border-0 sm:pb-0">
-      <ActionFormMessage className="mx-4 mt-3 sm:mx-6" />
-      <div className="grid gap-2 px-4 py-3 sm:flex sm:flex-row-reverse sm:justify-start sm:px-6 sm:pb-6 sm:pt-0">{children}</div>
-    </div>
   );
 }
 
@@ -149,78 +128,75 @@ export function RescheduleButton({
       sub={`Now: ${current}`}
       // On phones, outlined buttons with room between them (text links were hard to tap).
       className={`${OUTLINE} border-field-border bg-surface text-brand hover:bg-background dark:text-foreground`}
-    >
-      {(close) => (
-        <ActionForm action={action} resetOnSuccess={false} onSuccess={close} messageInside className="flex min-h-0 flex-1 flex-col">
-          <Body>
-            <fieldset className="space-y-1">
-              <legend className="sr-only">New time</legend>
-              <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
-                <input
-                  type="radio"
-                  name="how"
-                  value="open"
-                  checked={how === "open"}
-                  onChange={() => setHow("open")}
-                  disabled={!slots.length}
-                  className="team-radio"
-                />
-                Pick an open time{!slots.length && <span className="font-normal text-muted"> (none left)</span>}
-              </label>
-              {how === "open" && (
-                <Select name="slot" required aria-label="Open time" defaultValue="">
-                  <option value="" disabled>
-                    Choose a time
-                  </option>
-                  {byDay.map((d) => (
-                    <optgroup key={d} label={d}>
-                      {slots
-                        .filter((s) => s.day === d)
-                        .map((s) => (
-                          <option key={s.value} value={s.value}>
-                            {s.label}
-                          </option>
-                        ))}
-                    </optgroup>
-                  ))}
-                </Select>
-              )}
-              <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
-                <input type="radio" name="how" value="custom" checked={how === "custom"} onChange={() => setHow("custom")} className="team-radio" />
-                Type in a {oneDay ? "time" : "day and time"}
-              </label>
-              {how === "custom" && (
-                <div className="space-y-1">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {oneDay ? (
-                      <input type="hidden" name="date" value={days.min} />
-                    ) : (
-                      <Field label="Day">
-                        <DateField name="date" required min={days.min} max={days.max} />
-                      </Field>
-                    )}
-                    <Field label={`Start time (${days.zone})`}>
-                      <TimeField name="time" required step={5} />
-                    </Field>
-                  </div>
-                  <p className="text-sm text-muted">Any time {oneDay ? "that day" : "on the event's days"}, even outside your open hours. It can&apos;t overlap another meeting.</p>
-                </div>
-              )}
-            </fieldset>
-            <NoteField who={who} />
-          </Body>
-          <Foot>
-            {/* Muted until a time is picked, like Book (owner CK4: the one "not ready" style); tapping it early says what's missing. */}
-            <SubmitButton pendingText="Moving…" className="w-full sm:w-auto">
-              Reschedule and email {them}
-            </SubmitButton>
-            {/* The way out names what you keep (L13). */}
-            <Button type="button" variant="secondary" onClick={close} className="w-full sm:w-auto">
-              Never mind
-            </Button>
-          </Foot>
-        </ActionForm>
+      action={action}
+      // A form someone works in: a drawer from the side on a laptop.
+      shape="side"
+      foot={(close) => (
+        <>
+          {/* The way out names what you keep (L13). */}
+          <Button type="button" variant="secondary" onClick={close}>
+            Never mind
+          </Button>
+          {/* Muted until a time is picked, like Book (owner CK4: the one "not ready" style); tapping it early says what's missing. */}
+          <SubmitButton pendingText="Moving…">Reschedule and email {them}</SubmitButton>
+        </>
       )}
+    >
+      <fieldset className="space-y-1">
+        <legend className="sr-only">New time</legend>
+        <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
+          <input
+            type="radio"
+            name="how"
+            value="open"
+            checked={how === "open"}
+            onChange={() => setHow("open")}
+            disabled={!slots.length}
+            className="team-radio"
+          />
+          Pick an open time{!slots.length && <span className="font-normal text-muted"> (none left)</span>}
+        </label>
+        {how === "open" && (
+          <Select name="slot" required aria-label="Open time" defaultValue="">
+            <option value="" disabled>
+              Choose a time
+            </option>
+            {byDay.map((d) => (
+              <optgroup key={d} label={d}>
+                {slots
+                  .filter((s) => s.day === d)
+                  .map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {s.label}
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
+          </Select>
+        )}
+        <label className="flex min-h-11 items-center gap-3 text-sm font-medium">
+          <input type="radio" name="how" value="custom" checked={how === "custom"} onChange={() => setHow("custom")} className="team-radio" />
+          Type in a {oneDay ? "time" : "day and time"}
+        </label>
+        {how === "custom" && (
+          <div className="space-y-1">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {oneDay ? (
+                <input type="hidden" name="date" value={days.min} />
+              ) : (
+                <Field label="Day">
+                  <DateField name="date" required min={days.min} max={days.max} />
+                </Field>
+              )}
+              <Field label={`Start time (${days.zone})`}>
+                <TimeField name="time" required step={5} />
+              </Field>
+            </div>
+            <p className="text-sm text-muted">Any time {oneDay ? "that day" : "on the event's days"}, even outside your open hours. It can&apos;t overlap another meeting.</p>
+          </div>
+        )}
+      </fieldset>
+      <NoteField who={who} />
     </DialogButton>
   );
 }
@@ -233,26 +209,25 @@ export function CancelMeetingButton({ who, them, action }: { who: string; them: 
       title={`Cancel the meeting with ${who}?`}
       // Quieter than Reschedule in both modes (dark mode's muted text is white, lesson L6).
       className={`${OUTLINE} border-danger/60 bg-surface text-danger hover:bg-danger/10`}
-    >
-      {(close) => (
-        <ActionForm action={action} resetOnSuccess={false} onSuccess={close} messageInside className="flex min-h-0 flex-1 flex-col">
-          <Body>
-            <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
-              <li>We email {them} that it&apos;s canceled, with an update for their calendar.</li>
-              <li>Their details are deleted, and the time opens up again.</li>
-            </ul>
-            <NoteField who={who} />
-          </Body>
-          <Foot>
-            <SubmitButton variant="warn" pendingText="Canceling…" className="w-full sm:w-auto">
-              Cancel and email {them}
-            </SubmitButton>
-            <Button type="button" variant="secondary" onClick={close} className="w-full sm:w-auto">
-              Keep the meeting
-            </Button>
-          </Foot>
-        </ActionForm>
+      action={action}
+      // A question with a short note: a box in the middle on a laptop.
+      shape="center"
+      foot={(close) => (
+        <>
+          <Button type="button" variant="secondary" onClick={close}>
+            Keep the meeting
+          </Button>
+          <SubmitButton variant="warn" pendingText="Canceling…">
+            Cancel and email {them}
+          </SubmitButton>
+        </>
       )}
+    >
+      <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
+        <li>We email {them} that it&apos;s canceled, with an update for their calendar.</li>
+        <li>Their details are deleted, and the time opens up again.</li>
+      </ul>
+      <NoteField who={who} />
     </DialogButton>
   );
 }

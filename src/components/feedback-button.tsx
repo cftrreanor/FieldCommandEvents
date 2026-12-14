@@ -1,11 +1,12 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 import { feedbackWho, sendFeedback, type FeedbackState } from "@/app/feedback-actions";
 import { ActionPendingContext } from "@/components/action-form";
 import { BotCheck } from "@/components/bot-check";
 import { SubmitButton } from "@/components/submit-button";
+import { SetupDrawer } from "@/components/setup-drawer";
 import { Button, Field, FormMessage, Input, Textarea } from "@/components/ui";
 
 const KINDS = [
@@ -20,22 +21,25 @@ const OPEN_EVENT = "open-feedback";
  * Feedback from every page. On wide screens (1280 px and up, where it sits in the margin): a small tab on the
  * right edge, clear of the save bars pinned to the bottom of setup pages. On phones and tablets, where a tab
  * would cover content (panel, 2026-11-10): a "Send feedback" line at the very end of the page, and a menu item
- * (FeedbackLink). Both open the same short form.
+ * (FeedbackLink). Both open the same short form, in the shared window (src/components/setup-drawer.tsx): from the
+ * bottom on phones, from the side from 820 px.
  */
 export function FeedbackButton() {
   const pathname = usePathname();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
   // A fresh form each time it opens after a send.
   const [round, setRound] = useState(0);
+  // The form sent: the window's title says thanks.
+  const [sent, setSent] = useState(false);
   const [who, setWho] = useState<{ email: string | null } | null>(null);
   const open = async () => {
-    dialog.current?.showModal();
+    setIsOpen(true);
     setWho(await feedbackWho());
   };
-  const close = () => dialog.current?.close();
+  const close = () => setIsOpen(false);
   useEffect(() => {
     const onOpen = () => {
-      dialog.current?.showModal();
+      setIsOpen(true);
       void feedbackWho().then(setWho);
     };
     window.addEventListener(OPEN_EVENT, onOpen);
@@ -61,14 +65,19 @@ export function FeedbackButton() {
           Send feedback
         </button>
       </p>
-      <dialog
-        ref={dialog}
-        aria-labelledby="feedback-title"
-        onClick={(e) => e.target === e.currentTarget && close()}
-        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-border bg-surface p-0 text-foreground shadow-elevated backdrop:bg-[#071a31]/50"
-      >
-        <FeedbackForm key={round} page={pathname} signedInAs={who?.email ?? null} onClose={close} onAnother={() => setRound((n) => n + 1)} />
-      </dialog>
+      <SetupDrawer open={isOpen} title={sent ? "Thanks, we got it" : "Send us feedback"} onClose={close}>
+        <FeedbackForm
+          key={round}
+          page={pathname}
+          signedInAs={who?.email ?? null}
+          onClose={close}
+          onSent={() => setSent(true)}
+          onAnother={() => {
+            setSent(false);
+            setRound((n) => n + 1);
+          }}
+        />
+      </SetupDrawer>
     </>
   );
 }
@@ -86,25 +95,28 @@ function FeedbackForm({
   page,
   signedInAs,
   onClose,
+  onSent,
   onAnother,
 }: {
   page: string;
   signedInAs: string | null;
   onClose: () => void;
+  /** The form went through: the window's title becomes the thanks. */
+  onSent: () => void;
   onAnother: () => void;
 }) {
   const [state, formAction, pending] = useActionState<FeedbackState, FormData>(sendFeedback, {});
+  useEffect(() => {
+    if (state.ok) onSent();
+  }, [state.ok, onSent]);
   const [kind, setKind] = useState<string>("bug");
   const [shot, setShot] = useState<File | null>(null);
   const [shotError, setShotError] = useState<string | null>(null);
 
   if (state.ok) {
     return (
-      <div className="space-y-3 p-6 text-center" role="status">
+      <div className="space-y-3 py-2 text-center" role="status">
         <p className="text-3xl font-bold text-success">✓</p>
-        <h2 id="feedback-title" className="text-xl font-semibold">
-          Thanks, we got it
-        </h2>
         <p className="text-sm text-muted">
           {state.sentTo ? `We emailed you a copy at ${state.sentTo}. ` : ""}We read every message.
         </p>
@@ -128,7 +140,7 @@ function FeedbackForm({
 
   return (
     <form
-      className="space-y-4 p-6"
+      className="space-y-4 pb-1"
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
@@ -139,14 +151,6 @@ function FeedbackForm({
       }}
     >
       <ActionPendingContext value={pending}>
-        <div className="flex items-start justify-between gap-3">
-          <h2 id="feedback-title" className="text-xl font-semibold">
-            Send us feedback
-          </h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="min-h-9 px-2 text-xl leading-none text-muted hover:text-foreground">
-            ×
-          </button>
-        </div>
         {/* Bot trap: hidden from people, tempting to scripts. */}
         <div aria-hidden className="absolute left-[-9999px] h-0 w-0 overflow-hidden">
           <label>

@@ -83,6 +83,26 @@ export function shareDialog(share: Share): Promise<void> {
 }
 
 /**
+ * Close the window, then answer. Closing takes the window's Back entry off the history (history.back()); a page that
+ * goes somewhere right after "yes" would have that step back land after its navigation and undo it (M7,
+ * src/components/job-bar.tsx). So the answer waits for the step back (at most 400 ms).
+ */
+function answer(resolve: () => void) {
+  const drawerEntry = Boolean((history.state as { setupDrawer?: string } | null)?.setupDrawer);
+  show(null);
+  if (!drawerEntry) return resolve();
+  let done = false;
+  const once = () => {
+    if (done) return;
+    done = true;
+    window.removeEventListener("popstate", once);
+    resolve();
+  };
+  window.addEventListener("popstate", once);
+  setTimeout(once, 400);
+}
+
+/**
  * Shows the window asked for, once per page (in the root layout): the shared window's question shape, from the bottom
  * on phones and a small box in the middle from 820 px (src/components/setup-drawer.tsx).
  */
@@ -96,10 +116,7 @@ export function DialogHost() {
   const close = () => {
     const r = current;
     if (!r) return;
-    show(null);
-    if (r.kind === "confirm") r.resolve(false);
-    else if (r.kind === "ask") r.resolve(null);
-    else r.resolve();
+    answer(() => (r.kind === "confirm" ? r.resolve(false) : r.kind === "ask" ? r.resolve(null) : r.resolve()));
   };
 
   const r = shown;
@@ -128,10 +145,8 @@ function DialogBody({ request: r }: { request: Request }) {
       onSubmit={(e) => {
         e.preventDefault();
         if (current?.id !== r.id) return;
-        show(null);
-        if (r.kind === "confirm") r.resolve(true);
-        else if (r.kind === "ask") r.resolve(Object.fromEntries([...new FormData(e.currentTarget)].map(([k, v]) => [k, String(v)])));
-        else r.resolve();
+        const values = Object.fromEntries([...new FormData(e.currentTarget)].map(([k, v]) => [k, String(v)]));
+        answer(() => (r.kind === "confirm" ? r.resolve(true) : r.kind === "ask" ? r.resolve(values) : r.resolve()));
       }}
     >
       {r.kind === "confirm" && r.message && <p className="text-muted">{r.message}</p>}

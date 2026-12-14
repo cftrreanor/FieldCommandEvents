@@ -2,7 +2,8 @@
 
 import { EventTypeIcon } from "./event-type-icon";
 import Link from "next/link";
-import { useId, useRef } from "react";
+import { useState } from "react";
+import { SetupDrawer } from "@/components/setup-drawer";
 import { EVENT_TYPES } from "@/lib/event-types";
 import type { TypeNote } from "@/lib/plan";
 
@@ -142,47 +143,22 @@ export function NewEventButton({
   lead?: string;
   groups?: PickerGroups;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  // The page can have two New event buttons (header and empty state): each dialog's title needs its own id.
-  const titleId = useId();
+  const [open, setOpen] = useState(false);
   const buttonClass =
     className ??
     "inline-flex min-h-11 items-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground transition hover:bg-brand-hover";
   return (
     <>
-      <button type="button" onClick={() => dialog.current?.showModal()} className={buttonClass}>
+      <button type="button" onClick={() => setOpen(true)} className={buttonClass}>
         New event
       </button>
-      <dialog
-        ref={dialog}
-        aria-labelledby={titleId}
-        // Pinned near the top, so it grows downward when a section opens instead of jumping.
-        className="mx-auto mb-auto mt-[5vh] max-h-[90vh] w-[calc(100%-2rem)] max-w-3xl rounded-2xl border border-border bg-background p-0 text-foreground shadow-elevated backdrop:bg-[#0d1422]/75"
-        onClick={(e) => {
-          // A click on the backdrop closes it.
-          if (e.target === e.currentTarget) dialog.current?.close();
-        }}
-      >
-        <div className="px-5 pb-5 sm:px-6 sm:pb-6">
-          {/* The question and close button stay in view while the cards scroll. */}
-          <div className="sticky top-0 z-10 -mx-5 flex items-center justify-between gap-4 border-b border-border bg-background px-5 pb-3 pt-5 sm:-mx-6 sm:px-6 sm:pt-6">
-            <h2 id={titleId} className="text-2xl font-semibold">
-              What kind of event is this?
-            </h2>
-            <button
-              type="button"
-              aria-label="Close"
-              onClick={() => dialog.current?.close()}
-              className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-2xl text-muted hover:text-foreground"
-            >
-              ×
-            </button>
-          </div>
-          <div className="mt-5">
-            <EventTypeChoices included={included} notes={notes} lead={lead} groups={groups} />
-          </div>
+      {/* A gallery of cards: the shared window's wide centered box from 820 px, from the bottom on phones
+          (src/components/setup-drawer.tsx). Its head (question and Close) stays in view while the cards scroll. */}
+      <SetupDrawer open={open} shape="center" size="xl" showClose title="What kind of event is this?" onClose={() => setOpen(false)}>
+        <div className="pt-2 pb-1">
+          <EventTypeChoices included={included} notes={notes} lead={lead} groups={groups} />
         </div>
-      </dialog>
+      </SetupDrawer>
     </>
   );
 }

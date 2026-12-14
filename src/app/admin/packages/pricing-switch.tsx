@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
+import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { Field, Input } from "@/components/ui";
 import type { Tier } from "@/lib/package-names";
 import { SCHEDULE_PILOT_END_LABEL, SCHOOL_PILOT_END_LABEL, type PilotPhase } from "@/lib/pilot";
@@ -123,10 +124,6 @@ function Confirm({
   phase: PilotPhase;
   onClose: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
   const router = useRouter();
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -141,21 +138,41 @@ function Confirm({
         return setError("Couldn't save. Check your connection and try again.");
       }
       router.refresh();
-      dialog.current?.close();
+      onClose();
     });
 
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="pricing-switch-title"
+    // The shared window's question shape (src/components/setup-drawer.tsx): shown only while asking, so it opens on
+    // mount. Escape, the phone's Back, a tap outside, and the way-out button all close it.
+    <SetupDrawer
+      open
+      shape="center"
+      size="lg"
+      title={toLive ? "Put the pricing page live?" : "Hide the pricing page?"}
       onClose={onClose}
-      className="m-auto w-[min(560px,calc(100vw-2rem))] rounded-lg border border-field-border bg-surface p-5 text-foreground shadow-elevated backdrop:bg-[#071a31]/55"
+      foot={
+        <DrawerFoot stack>
+          <button
+            type="button"
+            data-autofocus
+            onClick={onClose}
+            className="inline-flex min-h-11 items-center justify-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold"
+          >
+            {toLive ? "Keep it hidden" : "Keep it live"}
+          </button>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={save}
+            className="inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground disabled:cursor-wait"
+          >
+            {saving ? "Saving…" : toLive ? "Put it live" : "Hide it"}
+          </button>
+        </DrawerFoot>
+      }
     >
-      <h2 id="pricing-switch-title" className="text-lg font-semibold">
-        {toLive ? "Put the pricing page live?" : "Hide the pricing page?"}
-      </h2>
       {/* Only what this switch really changes: the pilot words change on their own after the pilot ends (owner decision 2). */}
-      <p className="mt-2 text-sm">What changes across the site:</p>
+      <p className="text-sm">What changes across the site:</p>
       {toLive ? (
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">
           <li>Anyone can open the Packages and prices page and see {contents}, with their prices</li>
@@ -205,23 +222,6 @@ function Confirm({
           {error}
         </p>
       )}
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <button
-          type="button"
-          onClick={() => dialog.current?.close()}
-          className="inline-flex min-h-11 items-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold"
-        >
-          {toLive ? "Keep it hidden" : "Keep it live"}
-        </button>
-        <button
-          type="button"
-          disabled={saving}
-          onClick={save}
-          className="inline-flex min-h-11 items-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground disabled:cursor-wait"
-        >
-          {saving ? "Saving…" : toLive ? "Put it live" : "Hide it"}
-        </button>
-      </div>
-    </dialog>
+    </SetupDrawer>
   );
 }
