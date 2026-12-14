@@ -39,7 +39,7 @@ export function SignOutButton({ className }: { className?: string }) {
             foot={
               <DrawerFoot stack>
                 <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
-                  Never mind
+                  Stay signed in
                 </Button>
                 <Button type="submit" form={formId}>
                   Sign out

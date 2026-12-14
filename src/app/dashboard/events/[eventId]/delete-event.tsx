@@ -44,7 +44,7 @@ export function DeleteEventButton({
             <DrawerFoot stack note={<ActionFormMessage />}>
               {/* The first focus, so Enter straight after it opens never deletes. */}
               <Button type="button" variant="secondary" data-autofocus onClick={close}>
-                Cancel
+                Keep the event
               </Button>
               <SubmitButton variant="warn" disabled={!sure} pendingText="Deleting…">
                 Delete event

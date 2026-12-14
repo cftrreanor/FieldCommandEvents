@@ -22,12 +22,14 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Visitor check-in: "Not checked in", never "didn't come"; "Send to the front office" for the stop mark everywhere (2026-11-14-visitor-attendance #5, built).
 - No connection reads "Offline", the same word everywhere (2026-12-06-my-events #20).
 - Job lists say "Open spots"; the rename button is "Edit" (2026-12-09-volunteer-signup VS7, 2026-12-06-volunteer-event VF6).
+- Way out: "Cancel" for a form or drawer; a question names what you keep ("Keep Gold", "Stay signed in"); "Never mind" only when nothing can be named; never "Cancel" on a question (2026-12-14-shared-window SW3).
 
 ## Layout and phones
 
 - Every flow, setup included, must be fully doable on a phone without making desktop worse (2026-12-06-mobile-standards).
 - Small numbers get −/+ steppers (44 px) beside a NumberInput; no browser spinner arrows (2026-12-06-mobile-standards #1).
 - Drawers: bottom on phones, side from 820 px sliding over the page, one shared Window; never a drawer on a drawer; day-of essentials never in one (2026-12-06-mobile-standards #2, 2026-12-06-my-team #6).
+- Every pop-up uses the one shared window: from the bottom on phones; from 820 px questions are a small box in the middle, forms and lists the side drawer, wide previews a wide box (2026-12-14-shared-window SW1–SW2).
 - Tab rows and side-scrolling never hide items or status; long lists inside an event get an overview with a "Needs work" filter, but My events has no such filter (2026-12-06-mobile-standards #3, 2026-12-06-my-events #3).
 - One pinned bottom bar with one filled main button; "not ready" goes in the status text (2026-12-06-volunteer-event #2, 2026-12-07-mobile-foundation-closed).
 - One muted "not ready yet" button style everywhere, Book and Reschedule included (2026-12-10-conference-booking CK2, CK4, 2026-11-08-meetings-start).

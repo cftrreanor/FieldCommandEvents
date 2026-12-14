@@ -359,7 +359,7 @@ export function ZoneHeader({
             foot={
               <DrawerFoot stack>
                 <Button type="button" variant="secondary" data-autofocus disabled={pending} onClick={() => setAsking(false)}>
-                  Never mind
+                  Keep the zone
                 </Button>
                 <Button type="button" variant="danger" disabled={pending} aria-busy={pending} onClick={() => go(deleteBooths ? null : moveTo)}>
                   {pending ? "Deleting…" : deleteBooths ? "Delete zone and booths" : "Move booths and delete zone"}

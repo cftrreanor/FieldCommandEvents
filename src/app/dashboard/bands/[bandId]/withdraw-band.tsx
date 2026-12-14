@@ -63,7 +63,7 @@ export function WithdrawBandButton({
             <DrawerFoot stack note={<ActionFormMessage />}>
               {/* The first focus, so Enter straight after it opens never withdraws. */}
               <Button type="button" variant="secondary" data-autofocus onClick={close}>
-                Cancel
+                Stay registered
               </Button>
               <SubmitButton variant="warn" disabled={!sure} pendingText="Withdrawing…">
                 Withdraw {one}
