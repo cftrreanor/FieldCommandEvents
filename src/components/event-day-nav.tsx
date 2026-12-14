@@ -78,7 +78,7 @@ function ActionTile({ action: a, here, onNavigate }: { action: DayAction; here: 
         openTarget(a.href);
       }}
       aria-current={here ? "page" : undefined}
-      className={`flex min-h-14 items-start gap-3 rounded-md border px-3 py-2.5 hover:border-brand ${
+      className={`flex min-h-14 items-start gap-3 rounded-md border px-3 py-2 hover:border-brand ${
         here ? "border-brand bg-brand-soft" : "border-border bg-surface"
       }`}
     >
@@ -136,7 +136,7 @@ export function DayBar({ day }: { day: DayActions }) {
   return (
     <>
       {!onHome && (
-        <nav data-day-top aria-label={day.title} className="mb-5 hidden rounded-lg border-2 border-brand bg-surface px-3 py-2.5 lg:block print:hidden">
+        <nav data-day-top aria-label={day.title} className="mb-5 hidden rounded-lg border-2 border-brand bg-surface px-3 py-2 lg:block print:hidden">
           <div className="flex flex-wrap items-center gap-2">
             <span className="mr-1 text-sm font-semibold">
               <span className="text-brand">Today</span> · {day.title}
@@ -149,7 +149,7 @@ export function DayBar({ day }: { day: DayActions }) {
                   href={a.href}
                   onClick={() => openTarget(a.href)}
                   aria-current={here ? "page" : undefined}
-                  className={`inline-flex min-h-10 items-center gap-2 rounded-md border px-3 text-sm font-semibold hover:border-brand ${
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm font-semibold hover:border-brand ${
                     here ? "border-brand bg-brand-soft" : "border-border"
                   }`}
                 >

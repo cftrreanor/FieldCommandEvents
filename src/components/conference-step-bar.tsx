@@ -103,7 +103,7 @@ export function ConferenceStepBar({
       </Link>
     );
   return (
-    <nav aria-label="Event setup" className="mb-5 print:hidden">
+    <nav aria-label="Event setup" className="pb-px lg:mb-5 lg:pb-0 print:hidden">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         {/* The header names the step and its place, nothing more (3.2). */}
         <p className="text-sm">
@@ -119,6 +119,16 @@ export function ConferenceStepBar({
       </div>
       {/* Under 1024 px: the strip's parts are the links (each 44 px tall), named with their status for screen readers. */}
       <div className="lg:hidden">
+        {/* "See all steps" and "Event settings" share one row, right under the step's name (owner, 2026-12-14). */}
+        <div className="flex items-center justify-between gap-3">
+          <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand dark:text-foreground">
+            <span aria-hidden className={`inline-block transition-transform ${all ? "rotate-90" : ""}`}>
+              ›
+            </span>
+            {all ? "Hide steps" : "See all steps"}
+          </button>
+          {settingsLink("inline-flex")}
+        </div>
         <ol className="flex gap-1">
           {steps.map((s, i) => (
             <li key={s.key} className="flex-1">
@@ -153,16 +163,6 @@ export function ConferenceStepBar({
             })}
           </p>
         )}
-        {/* "See all steps" and "Event settings" share one row, so the step's first box stays high. */}
-        <div className="flex items-center justify-between gap-3">
-          <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-brand dark:text-foreground">
-            <span aria-hidden className={`inline-block transition-transform ${all ? "rotate-90" : ""}`}>
-              ›
-            </span>
-            {all ? "Hide steps" : "See all steps"}
-          </button>
-          {settingsLink("inline-flex")}
-        </div>
         {all && (
           <ol className="divide-y divide-border rounded-lg border border-border bg-surface">
             {steps.map((s, i) => {

@@ -63,7 +63,7 @@ export function SignOutButton({ className }: { className?: string }) {
                   {CHOICES.map((c) => (
                     <label
                       key={c.value}
-                      className="flex cursor-pointer items-start gap-3 rounded-lg border border-border px-3 py-2.5 hover:border-brand/50 has-[:checked]:border-brand has-[:checked]:bg-brand-soft"
+                      className="flex cursor-pointer items-start gap-3 rounded-lg border border-border px-3 py-2 hover:border-brand/50 has-[:checked]:border-brand has-[:checked]:bg-brand-soft"
                     >
                       <input
                         type="radio"

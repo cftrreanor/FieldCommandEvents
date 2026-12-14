@@ -103,7 +103,7 @@ function TypeCards({ types, notes, trial }: { types: readonly TypeChoice[]; note
               </span>
               <span className="mt-2 text-lg font-semibold sm:mt-3">{t.label}</span>
               {note && (
-                <span className={`mt-1 flex items-start gap-1.5 text-sm leading-6 ${NOTE_TONE[note.tone]}`}>
+                <span className={`mt-1 flex items-start gap-1 text-sm leading-6 ${NOTE_TONE[note.tone]}`}>
                   {note.tone === "warn" && <LockIcon />}
                   {note.text}
                 </span>

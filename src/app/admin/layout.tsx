@@ -98,7 +98,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
             My dashboard
           </Link>
         </div>
-        <main className="px-4 py-5 sm:px-6">{children}</main>
+        <main className="px-4 py-4 sm:px-6 sm:py-8">{children}</main>
       </div>
     </div>
   );

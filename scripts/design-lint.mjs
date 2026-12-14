@@ -60,6 +60,14 @@ const RULES = [
     // A whole block faded with opacity (not a disabled control, not an animation state).
     pattern: /(?<![:\w-])opacity-(?:40|50|60|70)\b/g,
     fix: "Keep it full strength and add a word (like \"Ended\"); fade only disabled controls (disabled:opacity-…).",
+  },  {
+    id: "spacing-grid",
+    lesson: "Spacing goes by 4s (docs/DESIGN.md, Spacing; issue 429)",
+    // A gap of 6, 10, 14 px… (a half step: gap-1.5, py-2.5, mt-3.5). 2 px (…-0.5) stays for lining an icon up with its
+    // text and a badge's own padding. Marketing pages are an approved exception (owner, 2026-12-14).
+    pattern: /(?<![\w-])-?(?:m[xytrblse]?|p[xytrblse]?|gap(?:-[xy])?|space-[xy]|scroll-[mp][xytrblse]?|inset(?:-[xy])?|top|right|bottom|left)-\d*[1-9]\.5\b/g,
+    skip: /^src\/(?:app\/(?:page\.tsx|pilot-form\.tsx|pricing\/|tmea\/|band-contests\/|choir-festivals\/|meetings\/page\.tsx|parent-teacher-conferences\/|school-[a-z-]+\/|volunteer-events\/|student-data-privacy\/|qa\/)|components\/(?:audience-page|site-[a-z-]+)\.tsx)/,
+    fix: "Use the next whole step on the ladder: 4 for the same fact or a label and its box, 8 between buttons, chips, or rows, 12 between blocks, 16 between sub-sections, 24 between sections (docs/DESIGN.md, Spacing).",
   },
 ];
 
@@ -76,6 +84,7 @@ for (const path of files(join(ROOT, "src"))) {
   const text = readFileSync(path, "utf8");
   const rel = relative(ROOT, path);
   for (const rule of RULES) {
+    if (rule.skip?.test(rel)) continue;
     const n = (text.match(rule.pattern) ?? []).length;
     if (n) (counts[rule.id] ??= {})[rel] = n;
   }

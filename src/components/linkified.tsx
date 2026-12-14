@@ -11,7 +11,7 @@ export function Linkified({ text }: { text: string }) {
       {linkParts(text).map((p, i) =>
         "href" in p ? (
           <span key={i}>
-            <a href={p.href} target="_blank" rel={LINK_REL} className="py-3.5 font-semibold text-brand underline underline-offset-4 dark:text-foreground">
+            <a href={p.href} target="_blank" rel={LINK_REL} className="py-3 font-semibold text-brand underline underline-offset-4 dark:text-foreground">
               {p.label.split(/(?<=[/.])/).map((bit, j) => (
                 <span key={j}>
                   {j > 0 && <wbr />}

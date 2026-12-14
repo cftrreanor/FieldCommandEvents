@@ -209,7 +209,7 @@ export function MainSetupSteps({
         return opened.length > 0 ? <p className="mt-1 text-sm text-muted sm:hidden">Opened: {opened.map((s) => s.label).join(", ")}</p> : null;
       })()}
       <details className="group sm:hidden">
-        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-brand">
+        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-medium text-brand">
           <span aria-hidden className="inline-block transition-transform group-open:rotate-90">
             ›
           </span>

@@ -98,7 +98,7 @@ export function NewDateNote({
       id={id}
       data-new-date={spot}
       data-unmarked={old || undefined}
-      className={`mt-1.5 flex scroll-mt-4 gap-1.5 text-sm font-medium text-warning ${className}`}
+      className={`mt-1 flex scroll-mt-4 gap-1 text-sm font-medium text-warning ${className}`}
     >
       <span aria-hidden>◆</span>
       <span>

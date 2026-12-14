@@ -290,7 +290,7 @@ export function SpreadsheetImport({
                     ))}
                   </Select>
                   {shout(f) && (
-                    <span id={`${id}-${f.key}-missing`} className="flex items-start gap-1.5 text-sm font-semibold text-danger">
+                    <span id={`${id}-${f.key}-missing`} className="flex items-start gap-1 text-sm font-semibold text-danger">
                       <span aria-hidden>▲</span>
                       <span>{f.missing}</span>
                     </span>

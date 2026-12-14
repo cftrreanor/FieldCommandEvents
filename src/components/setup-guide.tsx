@@ -43,7 +43,7 @@ export function SetupGuide({ checklist }: { checklist: SetupChecklist }) {
       {!complete && (
         <div data-setup-bar className="fixed inset-x-0 bottom-0 z-30 border-t border-field-border bg-surface shadow-[0_-4px_12px_rgb(0_0_0/0.08)] lg:hidden print:hidden">
           <div className="mx-auto max-w-2xl">
-          <Segments segments={checklist.segments} className="px-4 pt-2.5" />
+          <Segments segments={checklist.segments} className="px-4 pt-2" />
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
@@ -285,7 +285,7 @@ function StripBar({ checklist, pathname }: { checklist: SetupChecklist; pathname
             Checklist <span aria-hidden>&nbsp;›</span>
           </button>
         </div>
-        <Segments segments={checklist.segments} className="px-3 pb-2.5 sm:px-4" />
+        <Segments segments={checklist.segments} className="px-3 pb-2 sm:px-4" />
       </div>
       <ChecklistDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} checklist={checklist} justDone={justDone} />
     </>
@@ -524,7 +524,7 @@ function Step({ step: st, next, justDone, onNavigate, compact = false }: { step:
           </span>
           {/* Pills on their own row, so they wrap inside the narrow sidebar instead of running past its edge. */}
           {(isNext || (!st.done && (!st.required || NEEDED_PILL.has(st.id)))) && (
-            <span className="mt-1 flex flex-wrap gap-1.5">
+            <span className="mt-1 flex flex-wrap gap-2">
               {isNext && <span className="rounded-full bg-brand px-2 py-0.5 text-[11px] font-semibold text-brand-foreground">Next</span>}
               {st.required && !st.done && NEEDED_PILL.has(st.id) && (
                 <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-semibold text-warning">Needed to publish</span>

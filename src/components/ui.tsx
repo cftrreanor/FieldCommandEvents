@@ -54,7 +54,7 @@ export function Field({
   className?: string;
 }) {
   return (
-    <label className={cx("flex flex-col gap-1.5", className)}>
+    <label className={cx("flex flex-col gap-1", className)}>
       {/* data-field-label: where a required answer's asterisk goes (globals.css). */}
       <span data-field-label className="text-sm font-semibold">
         {label}
@@ -107,7 +107,7 @@ export function Badge({
   return (
     <span
       className={cx(
-        "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold",
+        "inline-flex items-center rounded-full px-3 py-0.5 text-xs font-semibold",
         tone === "neutral" && "bg-background text-muted ring-1 ring-border",
         tone === "info" && "bg-brand-soft text-foreground ring-1 ring-brand/25",
         tone === "accent" && "bg-accent-soft text-foreground ring-1 ring-accent/30",

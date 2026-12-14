@@ -120,7 +120,7 @@ export function AutoRefresh({
     const mins = Math.floor((Math.max(now, updatedAt) - updatedAt) / 60000);
     return (
       <span className={`whitespace-nowrap ${className}`}>
-        <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full bg-success align-middle" />
+        <span aria-hidden className="mr-1 inline-block size-2 rounded-full bg-success align-middle" />
         {mins < 1 ? "Updated just now" : `Updated ${mins} min ago`}
       </span>
     );
@@ -131,7 +131,7 @@ export function AutoRefresh({
     <p className={`text-xs print:hidden ${online ? "text-muted" : "font-semibold text-danger"} ${className}`}>
       {online ? (
         <>
-          <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full bg-success align-middle" />
+          <span aria-hidden className="mr-1 inline-block size-2 rounded-full bg-success align-middle" />
           Updates on its own · {minutes < 1 ? "Updated just now" : `Updated ${minutes} min ago`}
         </>
       ) : (

@@ -41,7 +41,7 @@ export function PackageCardTop({ p, underPrice }: { p: Card; underPrice?: ReactN
       {underPrice}
       <div className="mt-3">
         <p className="text-sm font-semibold">{f.allKinds ? "Every kind of event" : `${f.kinds.length} of ${WEBSITE_KINDS.length} kinds of event`}</p>
-        <ul className="mt-1 flex flex-wrap gap-1.5" aria-label={`Kinds of event ${p.name} includes`}>
+        <ul className="mt-1 flex flex-wrap gap-2" aria-label={`Kinds of event ${p.name} includes`}>
           {f.kinds.map((k) => (
             <li key={k.value} title={k.label} className="inline-flex size-8 items-center justify-center rounded-md bg-brand-soft text-brand dark:text-foreground">
               <LineIcon name={icon(k.value)} className="size-5" />

@@ -133,7 +133,7 @@ function Shell({ children, day = false }: { children: ReactNode; day?: boolean }
           ☰
         </span>
       </HeaderBar>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-10">{children}</main>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-4 sm:px-6 sm:py-8">{children}</main>
       {day && <div aria-hidden className="h-16 lg:hidden" />}
     </div>
   );

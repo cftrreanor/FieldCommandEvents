@@ -302,7 +302,7 @@ function VenueSearch({
                   id={`${listId}-${i}`}
                   role="option"
                   aria-selected={i === active}
-                  className={`cursor-pointer px-4 py-2.5 ${i === active ? "bg-brand-soft" : ""}`}
+                  className={`cursor-pointer px-4 py-2 ${i === active ? "bg-brand-soft" : ""}`}
                   onMouseEnter={() => setActive(i)}
                   onMouseDown={(e) => {
                     e.preventDefault(); // Keep focus so blur doesn't close the list first.
@@ -313,7 +313,7 @@ function VenueSearch({
                   {s.secondary && <span className="block text-sm text-muted">{s.secondary}</span>}
                 </li>
               ))}
-              <li className="border-t border-border px-4 py-1.5 text-right text-xs text-muted" aria-hidden>
+              <li className="border-t border-border px-4 py-2 text-right text-xs text-muted" aria-hidden>
                 Powered by Google
               </li>
             </ul>
