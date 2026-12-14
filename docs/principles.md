@@ -43,7 +43,8 @@ says what will happen when it's tapped, in the words people use: "Check in", not
 ## 3. Never lose what someone typed
 
 Saving is visible and predictable, and works the same way on sibling pages. Leaving, Back, or tapping outside a drawer
-never throws work away.
+never throws work away. This protection lives in the shared parts (the window asks before discarding), so every new screen
+has it without remembering, and it asks only when something would really be lost.
 *Checks:* L3 saving never loses work, L15 the same kind of page looks the same (sibling steps save the same way).
 
 ## 4. Promise only what the app does
