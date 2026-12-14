@@ -242,7 +242,7 @@ export const NeedBoxes = forwardRef<HTMLInputElement, {
             // Owner row 31: "You can't undo this" centered under the red button, normal weight. A red button with a
             // note stacks on phones (red first, so its long name stays on one line); side by side from 820 px.
             <div className={`flex gap-3 min-[820px]:flex-row min-[820px]:items-start min-[820px]:justify-end min-[820px]:[&>*]:flex-none ${c.danger ? "flex-col-reverse" : "[&>*]:flex-1"}`}>
-              <button type="button" onClick={() => setAsking(null)} disabled={working} className={OUTLINE}>
+              <button type="button" data-autofocus onClick={() => setAsking(null)} disabled={working} className={OUTLINE}>
                 {c.keep}
               </button>
               <div className="flex flex-col items-stretch">

@@ -1,14 +1,18 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui";
 import { enterMoves } from "@/components/enter-moves";
 import { lockPageScroll } from "@/lib/page-scroll-lock";
 
 /**
- * The setup drawer (volunteer setup, R2: shared by every kind of event set up in steps). From the bottom of the
- * screen under 820 px, from the side over the page from 820 px. A confirm lives in its own foot (`asking`), never
+ * The app's one window (owner 2026-12-06 mobile standards #2; every pop-up since 2026-12-14). From the bottom of the
+ * screen under 820 px. From 820 px a drawer (`shape="side"`, the default: forms and lists someone works in) slides in
+ * from the side over the page, and a question (`shape="center"`: yes or no, pick one, a short note) is a small box in
+ * the middle (`size` sets its width). A question has no Close in its head: its foot's outlined button is the way out. A confirm lives in its own foot (`asking`), never
  * as a window on top of it. Escape, the phone's Back, a tap outside, and Close all ask the page to close it
- * (`onClose`), which decides whether to close or to ask first. Focus stays inside while it's open (B11) and goes
+ * (`onClose`), which decides whether to close or to ask first. With something typed or chosen, the window asks first
+ * itself ("Discard your changes?", `guard`). Focus stays inside while it's open (B11) and goes
  * back to the button that opened it.
  *
  * With the phone keyboard up (spec docs/design-specs/2026-12-07-keyboard.md) it sits right on the keyboard, foot and
@@ -32,6 +36,10 @@ export function SetupDrawer({
   closeLabel = "Close",
   onEnter,
   enterHint,
+  shape = "side",
+  size = "md",
+  showClose,
+  guard = true,
 }: {
   open: boolean;
   title: string;
@@ -49,6 +57,15 @@ export function SetupDrawer({
   onEnter?: () => void | Promise<unknown>;
   /** The last box's key word: "go" (default) or "send". */
   enterHint?: "go" | "send";
+  /** From 820 px: "side" slides in from the right, full height; "center" is a box in the middle. Phones: both from the bottom. */
+  shape?: "side" | "center";
+  /** A centered box's width from 820 px: md 28rem, lg 36rem, xl 48rem (a preview or a gallery). */
+  size?: "md" | "lg" | "xl";
+  /** The Close button in the head. Default: on for a drawer, off for a question (its foot has the way out). */
+  showClose?: boolean;
+  /** Ask before Escape, a tap outside, the phone's Back, or Close throws away something typed or chosen in it (L3).
+   * Off for a window that saves as you go, one with nothing to lose, or one whose page asks its own way (`asking`). */
+  guard?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -60,8 +77,27 @@ export function SetupDrawer({
   const acting = useRef(false);
   const body = useRef<HTMLDivElement>(null);
   const id = useId();
+  // Something typed or chosen since it opened, and whether it's asking to discard it.
+  const touched = useRef(false);
+  const [discarding, setDiscarding] = useState(false);
+  const lastBox = useRef<HTMLElement | null>(null);
+  const guardRef = useRef(guard);
+  const discardingRef = useRef(discarding);
+  // Every way out but the page's own buttons: ask first when there's something to lose; asked already, keep editing.
+  const requestClose = () => {
+    if (discardingRef.current) return setDiscarding(false);
+    if (guardRef.current && touched.current) {
+      // Keep editing goes back to the box they were in.
+      const at = document.activeElement;
+      lastBox.current = at instanceof HTMLElement && ref.current?.contains(at) ? at : null;
+      return setDiscarding(true);
+    }
+    onCloseRef.current();
+  };
   useEffect(() => {
     onCloseRef.current = onClose;
+    guardRef.current = guard;
+    discardingRef.current = discarding;
     openRef.current = open;
     onEnterRef.current = onEnter;
   });
@@ -71,9 +107,13 @@ export function SetupDrawer({
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) {
+      touched.current = false;
+      setDiscarding(false);
       opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       d.showModal();
-      heading.current?.focus();
+      // The title first, so screen readers hear the question; or what the window marks to start on (a confirm's way
+      // out, so Enter straight after it opens never takes the action; an ask's first box).
+      (d.querySelector<HTMLElement>("[data-autofocus]") ?? heading.current)?.focus();
     }
     if (!open && d.open) {
       d.close();
@@ -82,6 +122,15 @@ export function SetupDrawer({
       if (back?.isConnected) back.focus();
     }
   }, [open]);
+
+  // Taken off the page while open (a window shown only while mounted): focus still goes back to what opened it.
+  useEffect(
+    () => () => {
+      const back = opener.current;
+      if (back?.isConnected) setTimeout(() => back.isConnected && back.focus(), 0);
+    },
+    [],
+  );
 
   // The scrolling part fades at an edge with more beyond it, instead of cutting a line in half (quick check C7). Not at
   // the top under a pinned question, which has its own edge.
@@ -118,6 +167,10 @@ export function SetupDrawer({
   // The phone's Back closes it: an entry in the history while it's open, taken back off when it closes another way.
   // (Taken off a moment later, and only if it's still shut, so a remount while open keeps its entry.)
   const alive = useRef(true);
+  const requestCloseRef = useRef(requestClose);
+  useEffect(() => {
+    requestCloseRef.current = requestClose;
+  });
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -132,7 +185,7 @@ export function SetupDrawer({
     const onPop = () => {
       if (history.state?.setupDrawer === key) return;
       poppedHere = true;
-      onCloseRef.current();
+      requestCloseRef.current();
       // The page asked first instead of closing: keep Back working for the next try.
       setTimeout(() => {
         if (openRef.current && alive.current) {
@@ -158,6 +211,16 @@ export function SetupDrawer({
   }, [open]);
 
   // Focus stays inside: Tab from the last control goes to the first, and Shift+Tab the other way.
+  // Typed or chosen counts; a search box or a field marked data-no-guard (it saves itself) doesn't.
+  const markTouched = (e: React.SyntheticEvent<HTMLDialogElement>) => {
+    const el = e.target as HTMLElement;
+    if (el instanceof HTMLInputElement && el.type === "search") return;
+    if (el.closest("[data-no-guard]")) return;
+    // In a question, a choice is part of the answer; only typing (a note) is worth asking about.
+    if (shape === "center" && (el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && (el.type === "radio" || el.type === "checkbox")))) return;
+    touched.current = true;
+  };
+
   const trap = (e: React.KeyboardEvent<HTMLDialogElement>) => {
     if (e.key !== "Tab") return;
     const all = [...e.currentTarget.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])")].filter(
@@ -183,11 +246,16 @@ export function SetupDrawer({
       data-setup-drawer
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        requestClose();
       }}
       onKeyDown={trap}
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-      className="setup-drawer team-window mx-0 mt-auto mb-[var(--kb,0px)] max-h-[calc(var(--vvh,100dvh)-0.75rem)] w-full max-w-none flex-col rounded-t-[24px] border border-field-border p-0 text-left text-foreground shadow-elevated open:flex min-[820px]:mt-[var(--vvtop,0px)] min-[820px]:mb-0 min-[820px]:mr-0 min-[820px]:ml-auto min-[820px]:h-[var(--vvh,100dvh)] min-[820px]:max-h-none min-[820px]:w-[28rem] min-[820px]:rounded-none min-[820px]:rounded-l-[24px]"
+      onClick={(e) => e.target === e.currentTarget && requestClose()}
+      onInput={markTouched}
+      onChange={markTouched}
+      data-shape={shape}
+      className={`setup-drawer team-window mx-0 mt-auto mb-[var(--kb,0px)] max-h-[calc(var(--vvh,100dvh)-0.75rem)] w-full max-w-none flex-col rounded-t-[24px] border border-field-border p-0 text-left text-foreground shadow-elevated open:flex ${
+        shape === "side" ? SIDE : `${CENTER} ${WIDTH[size]}`
+      }`}
     >
       <div data-drawer-head className="px-5 pt-2 min-[820px]:pt-4">
         <div aria-hidden data-drawer-handle className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-field-border min-[820px]:hidden" />
@@ -199,13 +267,15 @@ export function SetupDrawer({
             </h2>
             {sub && <p className="text-sm text-muted">{sub}</p>}
           </div>
+          {(showClose ?? shape === "side") && (
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             className="-mr-2 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md px-3 text-sm font-semibold text-brand hover:bg-brand-soft dark:text-foreground"
           >
             {closeLabel}
           </button>
+          )}
         </div>
       </div>
       <div
@@ -220,18 +290,68 @@ export function SetupDrawer({
         }`}>
         {children}
       </div>
-      {(foot || asking) && <div data-drawer-foot className="border-t border-border px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{asking ?? foot}</div>}
+      {(foot || asking || discarding) && (
+        <div data-drawer-foot className="border-t border-border px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {discarding ? <DiscardAsk
+              onKeep={() => {
+                setDiscarding(false);
+                const box = lastBox.current;
+                requestAnimationFrame(() => box?.isConnected && box.focus());
+              }} onDiscard={() => { setDiscarding(false); onClose(); }} /> : (asking ?? foot)}
+        </div>
+      )}
     </dialog>
   );
 }
 
-/** The drawer's usual foot: an outline way out and the one filled action; half the width each on phones. */
-export function DrawerFoot({ children, note, after }: { children: ReactNode; note?: ReactNode; after?: ReactNode }) {
+const SIDE =
+  "min-[820px]:mt-[var(--vvtop,0px)] min-[820px]:mb-0 min-[820px]:mr-0 min-[820px]:ml-auto min-[820px]:h-[var(--vvh,100dvh)] min-[820px]:max-h-none min-[820px]:w-[28rem] min-[820px]:rounded-none min-[820px]:rounded-l-[24px]";
+const CENTER =
+  "min-[820px]:m-auto min-[820px]:max-h-[calc(var(--vvh,100dvh)-2rem)] min-[820px]:w-[calc(100%-2rem)] min-[820px]:rounded-xl";
+const WIDTH = { md: "min-[820px]:max-w-md", lg: "min-[820px]:max-w-xl", xl: "min-[820px]:max-w-3xl" } as const;
+
+/**
+ * The drawer's usual foot: an outline way out and the one filled action; half the width each on phones. With `stack`
+ * (labels too long to sit side by side), full width on phones, the last button on top, nearest the thumb.
+ */
+export function DrawerFoot({ children, note, after, stack = false }: { children: ReactNode; note?: ReactNode; after?: ReactNode; stack?: boolean }) {
   return (
     <div className="space-y-3">
       {note}
-      <div className="flex gap-3 [&>*]:flex-1 min-[820px]:justify-end min-[820px]:[&>*]:flex-none">{children}</div>
+      <div
+        className={`flex gap-3 min-[820px]:flex-row min-[820px]:flex-wrap min-[820px]:justify-end min-[820px]:[&>*]:flex-none ${
+          stack ? "flex-col-reverse [&>*]:w-full min-[820px]:[&>*]:w-auto" : "[&>*]:flex-1"
+        }`}
+      >
+        {children}
+      </div>
       {after}
+    </div>
+  );
+}
+
+/** Asked in the window's own foot (L3), laid out like any foot: on phones "Keep editing" filled on top, nearest the
+ * thumb; from 820 px one row, Discard on the left and Keep editing on the right. Keep editing is focused, so a second
+ * stray tap or Enter keeps the work. */
+function DiscardAsk({ onKeep, onDiscard }: { onKeep: () => void; onDiscard: () => void }) {
+  return (
+    <div role="alert">
+      <DrawerFoot
+        stack
+        note={
+          <div>
+            <p className="text-sm font-semibold">Discard your changes?</p>
+            <p className="text-sm text-muted">What you entered here will be lost.</p>
+          </div>
+        }
+      >
+        <Button type="button" variant="danger" onClick={onDiscard}>
+          Discard changes
+        </Button>
+        <Button type="button" data-autofocus autoFocus onClick={onKeep}>
+          Keep editing
+        </Button>
+      </DrawerFoot>
     </div>
   );
 }

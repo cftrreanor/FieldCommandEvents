@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { Button, Field, Input } from "@/components/ui";
 import type { Share } from "@/lib/action-state";
 
@@ -81,85 +82,93 @@ export function shareDialog(share: Share): Promise<void> {
   return new Promise((resolve) => show({ kind: "share", ...share, resolve }));
 }
 
-/** Shows the window asked for, once per page (in the root layout). */
+/**
+ * Close the window, then answer. Closing takes the window's Back entry off the history (history.back()); a page that
+ * goes somewhere right after "yes" would have that step back land after its navigation and undo it (M7,
+ * src/components/job-bar.tsx). So the answer waits for the step back (at most 400 ms).
+ */
+function answer(resolve: () => void) {
+  const drawerEntry = Boolean((history.state as { setupDrawer?: string } | null)?.setupDrawer);
+  show(null);
+  if (!drawerEntry) return resolve();
+  let done = false;
+  const once = () => {
+    if (done) return;
+    done = true;
+    window.removeEventListener("popstate", once);
+    resolve();
+  };
+  window.addEventListener("popstate", once);
+  setTimeout(once, 400);
+}
+
+/**
+ * Shows the window asked for, once per page (in the root layout): the shared window's question shape, from the bottom
+ * on phones and a small box in the middle from 820 px (src/components/setup-drawer.tsx).
+ */
 export function DialogHost() {
   const request = useSyncExternalStore(subscribe, () => current, () => null);
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = dialog.current;
-    if (!el) return;
-    if (request && !el.open) {
-      el.showModal();
-      // A confirm window starts on its way out ("Never mind"), so Enter straight after it opens never takes the
-      // action (a red Delete included); an ask window starts in its first box.
-      el.querySelector<HTMLElement>("[data-autofocus]")?.focus();
-    }
-    if (!request && el.open) el.close();
-  }, [request]);
+  // The last request stays drawn while the window closes, so its words don't vanish first.
+  const [shown, setShown] = useState<Request | null>(null);
+  if (request && request !== shown) setShown(request);
 
-  // Every way out (Escape, a click outside, the back-out button) answers "no".
+  // Every way out (Escape, the phone's Back, a tap outside, the back-out button) answers "no".
   const close = () => {
     const r = current;
     if (!r) return;
-    show(null);
-    if (r.kind === "confirm") r.resolve(false);
-    else if (r.kind === "ask") r.resolve(null);
-    else r.resolve();
+    answer(() => (r.kind === "confirm" ? r.resolve(false) : r.kind === "ask" ? r.resolve(null) : r.resolve()));
   };
 
+  const r = shown;
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="app-dialog-title"
-      onCancel={(e) => {
-        e.preventDefault();
-        close();
-      }}
-      onClick={(e) => e.target === e.currentTarget && close()}
-      className="team-window m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-border p-0 text-foreground shadow-elevated"
+    <SetupDrawer
+      open={Boolean(request)}
+      shape="center"
+      size={r?.kind === "share" ? "lg" : "md"}
+      title={r?.title ?? ""}
+      onClose={close}
+      foot={r ? <DialogFoot key={r.id} request={r} close={close} /> : null}
     >
-      {request && <DialogBody key={request.id} request={request} close={close} />}
-    </dialog>
+      {r && <DialogBody key={r.id} request={r} />}
+    </SetupDrawer>
   );
 }
 
-function DialogBody({ request: r, close }: { request: Request; close: () => void }) {
-  const [copied, setCopied] = useState(false);
+const FORM_ID = "app-dialog-form";
+
+function DialogBody({ request: r }: { request: Request }) {
   return (
     <form
+      id={FORM_ID}
       method="dialog"
-      className="p-6"
+      className="pb-1 text-sm leading-6"
       onSubmit={(e) => {
         e.preventDefault();
-        show(null);
-        if (r.kind === "confirm") r.resolve(true);
-        else if (r.kind === "ask") r.resolve(Object.fromEntries([...new FormData(e.currentTarget)].map(([k, v]) => [k, String(v)])));
-        else r.resolve();
+        if (current?.id !== r.id) return;
+        const values = Object.fromEntries([...new FormData(e.currentTarget)].map(([k, v]) => [k, String(v)]));
+        answer(() => (r.kind === "confirm" ? r.resolve(true) : r.kind === "ask" ? r.resolve(values) : r.resolve()));
       }}
     >
-      <h2 id="app-dialog-title" className="text-xl font-semibold">
-        {r.title}
-      </h2>
-      {r.kind === "confirm" && r.message && <p className="mt-3 leading-7 text-muted">{r.message}</p>}
+      {r.kind === "confirm" && r.message && <p className="text-muted">{r.message}</p>}
       {r.kind === "confirm" && r.bullets?.length ? (
-        <ul className="mt-3 list-disc space-y-1 pl-5 leading-7">
+        <ul className={`list-disc space-y-1 pl-5 ${r.message ? "mt-3" : ""}`}>
           {r.bullets.map((b) => (
             <li key={b}>{b}</li>
           ))}
         </ul>
       ) : null}
       {r.kind === "ask" && (
-        <div className="mt-4 space-y-3">
+        <div className="space-y-3">
           {r.fields.map((f, i) => (
             <Field key={f.name} label={f.label}>
-              <Input name={f.name} type={f.type ?? "text"} defaultValue={f.defaultValue} placeholder={f.placeholder} autoFocus={i === 0} required />
+              <Input name={f.name} type={f.type ?? "text"} defaultValue={f.defaultValue} placeholder={f.placeholder} data-autofocus={i === 0 ? true : undefined} required />
             </Field>
           ))}
         </div>
       )}
       {r.kind === "share" && (
-        <div className="mt-3 space-y-4">
-          {r.note && <p className="leading-7 text-muted">{r.note}</p>}
+        <div className="space-y-4">
+          {r.note && <p className="text-muted">{r.note}</p>}
           <input
             readOnly
             value={r.url}
@@ -171,7 +180,7 @@ function DialogBody({ request: r, close }: { request: Request; close: () => void
             <div className="flex items-center gap-4">
               {/* eslint-disable-next-line @next/next/no-img-element -- a data URL made on the server */}
               <img src={r.qr} alt="QR code for the link" width={96} height={96} className="shrink-0 rounded-md border border-border bg-white p-1" />
-              <p className="text-sm leading-6 text-muted">
+              <p className="text-muted">
                 For flyers, slides, and signs.{" "}
                 <a href={r.qr} download={r.qrName ?? "qr-code.png"} className="font-medium text-brand underline-offset-4 hover:underline">
                   Download QR code
@@ -187,85 +196,95 @@ function DialogBody({ request: r, close }: { request: Request; close: () => void
           value={r.text}
           rows={Math.min(6, Math.max(2, Math.ceil(r.text.length / 45)))}
           onFocus={(e) => e.currentTarget.select()}
-          autoFocus
+          data-autofocus
           aria-label={r.title}
-          className="mt-4 w-full rounded-sm border border-field-border bg-background px-3 py-2 text-sm"
+          className="w-full rounded-sm border border-field-border bg-background px-3 py-2 text-sm"
         />
       )}
-      {/* Phones: one footer for every window, full width and stacked, the main button on top and the quiet way out
-          below. The way out comes first in the page's order (and takes the first focus), so on wider screens Tab
-          follows the buttons left to right: "Never mind", then the action. */}
-      <div
-        className={
-          r.kind === "confirm" || r.kind === "ask"
-            ? "mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"
-            : "mt-6 flex flex-wrap justify-end gap-2"
-        }
-      >
-        {r.kind === "confirm" && r.cancelIsMain ? (
-          <>
-            <Button type="submit" variant="secondary" className="max-sm:w-full">
-              {r.confirmLabel || "Continue"}
-            </Button>
-            <Button type="button" data-autofocus onClick={close} className="max-sm:w-full">
-              {r.cancelLabel || "Never mind"}
-            </Button>
-          </>
-        ) : r.kind === "share" ? (
-          <>
-            <a
-              href={r.url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex min-h-11 items-center rounded-md px-4 text-sm font-semibold text-muted hover:text-foreground"
-            >
-              Open page ↗
-            </a>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(r.url);
-                  setCopied(true);
-                } catch {
-                  // Blocked: the link above is ready to select and copy by hand.
-                }
-              }}
-            >
-              {copied ? "Copied" : "Copy link"}
-            </Button>
-            <Button type="submit">Done</Button>
-          </>
-        ) : r.kind === "copy" ? (
-          <>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(r.text);
-                  setCopied(true);
-                } catch {
-                  // Still blocked: the text is selected, ready to copy by hand.
-                }
-              }}
-            >
-              {copied ? "Copied" : "Copy"}
-            </Button>
-            <Button type="submit">Done</Button>
-          </>
-        ) : (
-          <>
-            <Button type="button" variant="ghost" data-autofocus={r.kind === "confirm" ? true : undefined} onClick={close} className="max-sm:w-full">
-              {(r.kind === "confirm" && r.cancelLabel) || "Never mind"}
-            </Button>
-            <Button type="submit" variant={r.kind === "confirm" && r.danger ? "warn" : undefined} className="max-sm:w-full">
-              {r.confirmLabel || (r.kind === "ask" ? "Add" : "Continue")}
-            </Button>
-          </>
-        )}
-      </div>
     </form>
+  );
+}
+
+/**
+ * One foot for every window: the quiet way out first in the page's order (and, for a confirm, the first focus, so
+ * Enter straight after it opens never takes the action, a red Delete included), then the action. Phones: full width
+ * and stacked, the action on top nearest the thumb.
+ */
+function DialogFoot({ request: r, close }: { request: Request; close: () => void }) {
+  const [copied, setCopied] = useState(false);
+  if (r.kind === "share")
+    return (
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <a
+          href={r.url}
+          target="_blank"
+          rel="noreferrer"
+          className="mr-auto inline-flex min-h-11 items-center rounded-md px-1 text-sm font-semibold text-muted hover:text-foreground"
+        >
+          Open page ↗
+        </a>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(r.url);
+              setCopied(true);
+            } catch {
+              // Blocked: the link above is ready to select and copy by hand.
+            }
+          }}
+        >
+          {copied ? "Copied" : "Copy link"}
+        </Button>
+        <Button type="submit" form={FORM_ID}>
+          Done
+        </Button>
+      </div>
+    );
+  if (r.kind === "copy")
+    return (
+      <div className="flex justify-end gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(r.text);
+              setCopied(true);
+            } catch {
+              // Still blocked: the text is selected, ready to copy by hand.
+            }
+          }}
+        >
+          {copied ? "Copied" : "Copy"}
+        </Button>
+        <Button type="submit" form={FORM_ID}>
+          Done
+        </Button>
+      </div>
+    );
+  return (
+    <DrawerFoot stack>
+      {r.kind === "confirm" && r.cancelIsMain ? (
+        <>
+          <Button type="submit" form={FORM_ID} variant="secondary">
+            {r.confirmLabel || "Continue"}
+          </Button>
+          <Button type="button" data-autofocus onClick={close}>
+            {r.cancelLabel || "Never mind"}
+          </Button>
+        </>
+      ) : (
+        <>
+          <Button type="button" variant="secondary" data-autofocus={r.kind === "confirm" ? true : undefined} onClick={close}>
+            {(r.kind === "confirm" && r.cancelLabel) || "Never mind"}
+          </Button>
+          <Button type="submit" form={FORM_ID} variant={r.kind === "confirm" && r.danger ? "warn" : undefined}>
+            {r.confirmLabel || (r.kind === "ask" ? "Add" : "Continue")}
+          </Button>
+        </>
+      )}
+    </DrawerFoot>
   );
 }

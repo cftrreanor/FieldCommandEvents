@@ -104,6 +104,7 @@ export function EmailsToYou({
         title="Your daily summary"
         sub="One email a day, on days with changes"
         onClose={close}
+        guard={false}
         asking={
           asking === "off" ? (
             <div className="space-y-3">

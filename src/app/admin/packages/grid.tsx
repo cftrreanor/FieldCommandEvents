@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { NumberInput } from "@/components/number-input";
+import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { Field, Input } from "@/components/ui";
 import { EVENT_TYPES } from "@/lib/event-types";
 import type { Tier } from "@/lib/package-names";
@@ -605,7 +606,7 @@ export function PackagesGrid({
   );
 }
 
-/** The editor for one box, in a window: the choice, who it affects, a note, and Save. */
+/** The editor for one box, in the shared side drawer: the choice, who it affects, a note, and Save. */
 function Editor({
   editing,
   live,
@@ -621,10 +622,6 @@ function Editor({
   onClose: () => void;
   onSaved: (message: string, undo?: Undo) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
   const [note, setNote] = useState("");
   const yesNoKind = editing.kind === "event_staff" || editing.kind === "volunteer_history" || editing.kind === "weekly_hours";
   const [error, setError] = useState<string | null>(null);
@@ -858,18 +855,33 @@ function Editor({
   };
 
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="pkg-editor-title"
+    // The shared side drawer (src/components/setup-drawer.tsx), shown only while editing, so it opens on mount.
+    <SetupDrawer
+      open
+      title={title}
       onClose={onClose}
-      className="m-auto w-[min(560px,calc(100vw-2rem))] rounded-lg border border-field-border bg-surface p-5 text-foreground shadow-elevated backdrop:bg-[#071a31]/55"
+      foot={
+        <DrawerFoot>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex min-h-11 items-center justify-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold"
+          >
+            Keep as is
+          </button>
+          <button
+            type="button"
+            disabled={!changed || saving || checking || !!problem}
+            onClick={save}
+            className="inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground disabled:cursor-not-allowed disabled:border disabled:border-field-border disabled:bg-transparent disabled:text-disabled"
+          >
+            {saving ? "Saving…" : checking ? "Checking…" : "Save change"}
+          </button>
+        </DrawerFoot>
+      }
     >
-      <h2 id="pkg-editor-title" className="text-lg font-semibold">
-        {title}
-      </h2>
-
       {(editing.kind === "type" || yesNoKind) && (
-        <fieldset className="mt-3 space-y-2">
+        <fieldset className="space-y-2">
           <legend className="sr-only">{title}</legend>
           {options.map((o) => (
             <label
@@ -937,7 +949,7 @@ function Editor({
               </>
             }
           >
-            <Input value={bestForText} maxLength={120} onChange={(e) => setBestForText(e.target.value)} autoFocus />
+            <Input value={bestForText} maxLength={120} onChange={(e) => setBestForText(e.target.value)} data-autofocus />
           </Field>
           {/* Brand-soft, so the panel shows on the window's surface in light mode too (UI 4). */}
           <p className="rounded-md border border-border bg-brand-soft p-3 text-sm">
@@ -967,30 +979,13 @@ function Editor({
           {error}
         </p>
       )}
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <button
-          type="button"
-          onClick={() => dialog.current?.close()}
-          className="inline-flex min-h-11 items-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold"
-        >
-          Keep as is
-        </button>
-        <button
-          type="button"
-          disabled={!changed || saving || checking || !!problem}
-          onClick={save}
-          className="inline-flex min-h-11 items-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground disabled:cursor-not-allowed disabled:border disabled:border-field-border disabled:bg-transparent disabled:text-disabled"
-        >
-          {saving ? "Saving…" : checking ? "Checking…" : "Save change"}
-        </button>
-      </div>
 
       {editing.kind === "details" && pkg && !CANT_RETIRE.includes(pkg.code) && <RetireSection pkg={pkg} note={note} onSaved={onSaved} />}
-    </dialog>
+    </SetupDrawer>
   );
 }
 
-/** Retire a package, or bring it back: at the bottom of its name-and-prices window. */
+/** Retire a package, or bring it back: at the bottom of its name-and-prices drawer, above Save. */
 function RetireSection({ pkg, note, onSaved }: { pkg: Tier; note: string; onSaved: (message: string, undo?: Undo) => void }) {
   const [busy, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -1031,10 +1026,6 @@ function RetireSection({ pkg, note, onSaved }: { pkg: Tier; note: string; onSave
 
 /** A new package: a name, and the package it copies. Prices start "Not set"; no account is moved onto it. */
 function NewPackage({ packages, onClose, onCreated }: { packages: Tier[]; onClose: () => void; onCreated: (message: string) => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
   const [name, setName] = useState("");
   const [from, setFrom] = useState(packages.find((p) => p.code === "event")?.code ?? packages[0]?.code ?? "");
   const [note, setNote] = useState("");
@@ -1050,18 +1041,35 @@ function NewPackage({ packages, onClose, onCreated }: { packages: Tier[]; onClos
       onCreated(`${name.trim()} is created, copied from ${fromName}. Set its prices by selecting its name.`);
     });
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="new-package-title"
-      onClose={onClose}
-      className="m-auto w-[min(560px,calc(100vw-2rem))] rounded-lg border border-field-border bg-surface p-5 text-foreground shadow-elevated backdrop:bg-[#071a31]/55"
+    // The shared window, from the side (a form): shown while mounted; Escape, Back, a tap outside, and Close leave it.
+    <SetupDrawer
+      open
+      title="New package"
+      onClose={() => !saving && onClose()}
+      foot={
+        <DrawerFoot>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className="inline-flex min-h-11 items-center justify-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={tooShort || !from || saving}
+            onClick={create}
+            className="inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground disabled:cursor-not-allowed disabled:border disabled:border-field-border disabled:bg-transparent disabled:text-disabled"
+          >
+            {saving ? "Creating…" : "Create package"}
+          </button>
+        </DrawerFoot>
+      }
     >
-      <h2 id="new-package-title" className="text-lg font-semibold">
-        New package
-      </h2>
-      <div className="mt-3 space-y-3">
+      <div className="space-y-3">
         <Field label="Name" hint="The name accounts and invitations will show. You can change it later.">
-          <Input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} autoFocus />
+          <Input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} data-autofocus />
         </Field>
         <Field label="Start from" hint="It starts with everything this package includes. Change any of it in the grid after.">
           <select
@@ -1089,23 +1097,6 @@ function NewPackage({ packages, onClose, onCreated }: { packages: Tier[]; onClos
           {error}
         </p>
       )}
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <button
-          type="button"
-          onClick={() => dialog.current?.close()}
-          className="inline-flex min-h-11 items-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          disabled={tooShort || !from || saving}
-          onClick={create}
-          className="inline-flex min-h-11 items-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground disabled:cursor-not-allowed disabled:border disabled:border-field-border disabled:bg-transparent disabled:text-disabled"
-        >
-          {saving ? "Creating…" : "Create package"}
-        </button>
-      </div>
-    </dialog>
+    </SetupDrawer>
   );
 }

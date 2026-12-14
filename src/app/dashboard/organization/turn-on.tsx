@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { OrgBody, OrgHeading, type ShiftFacts } from "@/app/o/[slug]/parts";
 import { LineIcon } from "@/components/line-icon";
 import { useLeaveGuard, useUnadded } from "@/components/pending-edits";
+import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { toast } from "@/components/toaster";
 import { Badge, Button, Card, Field, Input } from "@/components/ui";
 import { brandThemeCss } from "@/lib/brand-color";
@@ -116,6 +117,18 @@ function TurnOnForm({
   // Leaving with the form filled in asks first: nothing is saved until Turn on page.
   useLeaveGuard("Turning on your organization page");
   useEffect(() => heading.current?.focus(), []);
+  // "Turn on page" in the preview: done once the preview has closed and given focus back, so a problem's box keeps
+  // the focus it's given.
+  const turnOnAfterPreview = useRef(false);
+  const submitRef = useRef<() => Promise<void>>(async () => {});
+  useEffect(() => {
+    if (preview || !turnOnAfterPreview.current) return;
+    const t = setTimeout(() => {
+      turnOnAfterPreview.current = false;
+      void submitRef.current();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [preview]);
 
   const all = events.length > 0 && checked.size === events.length;
   const chosen = events.filter((e) => checked.has(e.id));
@@ -160,6 +173,10 @@ function TurnOnForm({
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    submitRef.current = submit;
+  });
 
   // What the page will show, said before turning on (nothing selected is fine).
   const helpWords = help.length ? `${help.length} ${help.length === 1 ? "way" : "ways"} to help` : null;
@@ -309,9 +326,9 @@ function TurnOnForm({
           look={look}
           busy={busy}
           onTurnOn={() => {
-            // Back to the form first, so a problem shows next to its box.
+            // Back to the form first, so a problem shows next to its box (submitted once the preview has closed).
+            turnOnAfterPreview.current = true;
             setPreview(false);
-            void submit();
           }}
           onClose={() => setPreview(false)}
         />
@@ -326,7 +343,8 @@ export type PreviewEvent = { id: string; why: string | null; listing: OrgListing
 /**
  * The page as it will look with exactly what's selected (only the organizer sees this): built from the public page's
  * own parts (src/app/o/[slug]/parts.tsx), in the group's color with its logo, with only the selected events that
- * would show today, and buttons that go nowhere. "Turn on page" is inside it too.
+ * would show today, and buttons that go nowhere. "Turn on page" is inside it too. In the shared window's wide centered
+ * box (src/components/setup-drawer.tsx), from the bottom on phones; shown only while previewing, so it opens on mount.
  */
 export function PreviewDialog({
   name,
@@ -349,11 +367,6 @@ export function PreviewDialog({
   onTurnOn: () => void;
   onClose: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current;
-    if (d && !d.open) d.showModal();
-  }, []);
   const byId = new Map(preview.map((p) => [p.id, p]));
   const picked = chosen.map((e) => byId.get(e.id)).filter((p): p is PreviewEvent => Boolean(p));
   const shown = picked.filter((p) => !p.why);
@@ -363,26 +376,42 @@ export function PreviewDialog({
   const groupName = name.trim() || "Your group's name";
   const heading = <OrgHeading name={groupName} logo={look.logo} band={Boolean(look.color)} />;
   return (
-    <dialog
-      ref={ref}
-      aria-labelledby="org-preview-title"
+    <SetupDrawer
+      open
+      shape="center"
+      size="xl"
+      title="Preview of your page"
+      sub="Only you can see this. Its buttons don't open anything here."
+      showClose
+      closeLabel="Close preview"
       onClose={onClose}
-      onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
-      className="team-window m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-3xl overflow-y-auto rounded-xl border border-border p-0 text-foreground shadow-elevated"
+      foot={
+        <DrawerFoot
+          note={
+            hidden.length > 0 && (
+              <p className="text-sm leading-6 text-muted">
+                Selected but not on the page today:{" "}
+                {hidden.map((p, i) => (
+                  <span key={p.id}>
+                    {i > 0 && "; "}
+                    <span className="font-medium text-foreground [overflow-wrap:anywhere]">{p.listing.name}</span> ({p.why})
+                  </span>
+                ))}
+              </p>
+            )
+          }
+        >
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Back to the form
+          </Button>
+          <Button type="button" disabled={busy} onClick={onTurnOn}>
+            {busy ? "Turning on…" : "Turn on page"}
+          </Button>
+        </DrawerFoot>
+      }
     >
-      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border bg-surface px-4 py-3 sm:px-6">
-        <div>
-          <h2 id="org-preview-title" className="text-lg font-semibold">
-            Preview of your page
-          </h2>
-          <p className="text-sm text-muted">Only you can see this. Its buttons don&apos;t open anything here.</p>
-        </div>
-        <Button type="button" variant="secondary" onClick={() => ref.current?.close()}>
-          Close preview
-        </Button>
-      </div>
-      {/* The page itself, as visitors will see it today. */}
-      <div className="org-preview flex flex-col bg-background">
+      {/* The page itself, as visitors will see it today, edge to edge in the window's body. */}
+      <div className="org-preview -mx-5 -mt-1 -mb-5 flex flex-col bg-background">
         {look.color && <style>{brandThemeCss(".org-preview", look.color)}</style>}
         {look.color && (
           <div className="bg-[var(--band)] text-white">
@@ -402,27 +431,6 @@ export function PreviewDialog({
           />
         </div>
       </div>
-      <div className="sticky bottom-0 space-y-2 border-t border-border bg-surface px-4 py-3 sm:px-6">
-        {hidden.length > 0 && (
-          <p className="text-sm leading-6 text-muted">
-            Selected but not on the page today:{" "}
-            {hidden.map((p, i) => (
-              <span key={p.id}>
-                {i > 0 && "; "}
-                <span className="font-medium text-foreground [overflow-wrap:anywhere]">{p.listing.name}</span> ({p.why})
-              </span>
-            ))}
-          </p>
-        )}
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" disabled={busy} onClick={onTurnOn}>
-            {busy ? "Turning on…" : "Turn on page"}
-          </Button>
-          <Button type="button" variant="ghost" onClick={() => ref.current?.close()}>
-            Back to the form
-          </Button>
-        </div>
-      </div>
-    </dialog>
+    </SetupDrawer>
   );
 }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { Button } from "@/components/ui";
 
 /** Sent by a form once its save went through or didn't (ActionForm, the file form). */
@@ -124,11 +124,24 @@ export function LeaveStepLink({
     go();
   };
 
-  // Close the window too: the link stays on screen when only the page's search changes (a zone's tab).
+  // Close the window too: the link stays on screen when only the page's search changes (a zone's tab). Closing takes
+  // the window's Back entry off the history (history.back()), which would land after this navigation and undo it
+  // (as in src/components/job-bar.tsx, M7): close first, wait for that step back, then go.
   const go = () => {
+    const push = () => router.push(href, { scroll: scroll ?? true });
+    const drawerEntry = Boolean((history.state as { setupDrawer?: string } | null)?.setupDrawer);
     setSaving(false);
     setAsking(false);
-    router.push(href, { scroll: scroll ?? true });
+    if (!drawerEntry) return push();
+    let done = false;
+    const once = () => {
+      if (done) return;
+      done = true;
+      window.removeEventListener("popstate", once);
+      push();
+    };
+    window.addEventListener("popstate", once);
+    setTimeout(once, 400);
   };
 
   return (
@@ -146,35 +159,31 @@ export function LeaveStepLink({
       >
         {children}
       </Link>
-      {asking &&
-        createPortal(
-          <dialog
-            ref={(d) => {
-              if (d && !d.open) d.showModal();
-            }}
-            onCancel={(e) => saving && e.preventDefault()}
-            onClose={() => setAsking(false)}
-            onClick={(e) => e.target === e.currentTarget && !saving && setAsking(false)}
-            aria-labelledby="leave-step-title"
-            className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-border bg-surface p-6 text-foreground shadow-elevated backdrop:bg-[#071a31]/50"
-          >
-            <h2 id="leave-step-title" className="text-xl font-semibold">
-              Save your changes first?
-            </h2>
-            <p className="mt-3 leading-7 text-muted">
-              {"changed" in words ? words.changed : "You changed something on this step and didn't save it."} {words.then}
-            </p>
-            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&>button]:whitespace-nowrap">
-              <Button type="button" variant="danger" disabled={saving} onClick={go}>
-                {words.discard}
-              </Button>
-              <Button type="button" disabled={saving} aria-busy={saving} onClick={() => void saveAndGo()}>
-                {saving ? "Saving…" : words.save}
-              </Button>
-            </div>
-          </dialog>,
-          document.body,
-        )}
+      {/* The shared window's question shape (src/components/setup-drawer.tsx). While saving it stays open: every way
+          out (Escape, the phone's Back, a tap outside) does nothing until the save is done. */}
+      <SetupDrawer
+        open={asking}
+        shape="center"
+        size="lg"
+        title="Save your changes first?"
+        onClose={() => {
+          if (!saving) setAsking(false);
+        }}
+        foot={
+          <DrawerFoot stack>
+            <Button type="button" variant="danger" disabled={saving} onClick={go}>
+              {words.discard}
+            </Button>
+            <Button type="button" disabled={saving} aria-busy={saving} onClick={() => void saveAndGo()}>
+              {saving ? "Saving…" : words.save}
+            </Button>
+          </DrawerFoot>
+        }
+      >
+        <p className="leading-7 text-muted">
+          {"changed" in words ? words.changed : "You changed something on this step and didn't save it."} {words.then}
+        </p>
+      </SetupDrawer>
     </>
   );
 }

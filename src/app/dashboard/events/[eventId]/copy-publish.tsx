@@ -3,9 +3,10 @@
 import { signupOpensClock, signupWhen } from "@/lib/volunteer-signup";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { publishCopy } from "@/app/dashboard/duplicate-actions";
 import { LineIcon } from "@/components/line-icon";
+import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { toast } from "@/components/toaster";
 import { Button } from "@/components/ui";
 import { listAnd } from "@/lib/duplicate-words";
@@ -23,7 +24,8 @@ export type Version = "now" | "later" | "plain" | "register";
  * does in that version (open sign-up now or later; a contest's or festival's registration, now or on its opening
  * day), lists copied steps nobody has opened, and names, checked, who'll be emailed an invitation. Every other
  * Publish button on a never-published copy comes here (?publish=…) and opens this window. Publishing runs first, as the signed-in person (the plan is checked); then the checked
- * invitations go. Nobody is emailed twice.
+ * invitations go. Nobody is emailed twice. The window is the shared window's question shape (src/components/setup-drawer.tsx):
+ * from the bottom on phones, a box in the middle from 820 px.
  */
 export function CopyPublish({
   eventId,
@@ -65,8 +67,7 @@ export function CopyPublish({
   host: { name: string; email: string };
 }) {
   const router = useRouter();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
+  const [shown, setShown] = useState(false);
   const [version, setVersion] = useState<Version>("now");
   const [checked, setChecked] = useState<string[]>(people.map((p) => p.id));
   const [busy, setBusy] = useState(false);
@@ -81,7 +82,11 @@ export function CopyPublish({
     setChecked(people.map((p) => p.id));
     setFailure(null);
     setDropped(false);
-    if (!dialog.current?.open) dialog.current?.showModal();
+    setShown(true);
+  };
+  // Escape, the phone's Back, and a tap outside close it, except while it's publishing.
+  const close = () => {
+    if (!busy) setShown(false);
   };
   // Another Publish button (Jobs and shifts, Band registration, Event settings) sent them here to choose.
   const query = useSearchParams();
@@ -152,7 +157,7 @@ export function CopyPublish({
       } catch {
         toast(r.message ?? "Published.");
       }
-      dialog.current?.close();
+      setShown(false);
       router.push(`/dashboard/events/${eventId}?published=1&copy=1`);
     } catch {
       // No answer: it may have published. Say so, and offer only what the page can then do: see it as it is now.
@@ -204,108 +209,23 @@ export function CopyPublish({
         </div>
       )}
 
-      <dialog
-        ref={dialog}
-        aria-labelledby={titleId}
-        onCancel={(e) => busy && e.preventDefault()}
-        onClick={(e) => !busy && e.target === e.currentTarget && dialog.current?.close()}
-        className="team-window m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-hidden rounded-xl border border-border p-0 text-left text-foreground shadow-elevated"
-      >
-        <div className="flex max-h-[calc(100dvh-2rem)] flex-col">
-          <div className="min-h-0 flex-1 overflow-y-auto p-6">
-            <h2 id={titleId} className="text-xl font-semibold leading-7 [overflow-wrap:anywhere]">
-              {title}
-            </h2>
-            <p className="mt-3 leading-7 text-muted">{sentence}</p>
-
-            {unopened.length > 0 && (
-              <div className="mt-4 rounded-md border border-border bg-background px-3 py-2 text-sm leading-6">
-                <p>
-                  {/* Other kinds keep main's "Copied: check it ·" (owner row 46). */}
-                  <span className="font-semibold">{words(kind).copiedCheck}</span>
-                  {kind === "volunteer" ? " " : " · "}
-                  {unopened.map((u, i) => (
-                    <span key={u.label}>
-                      {i > 0 && (i === unopened.length - 1 ? (unopened.length > 2 ? ", and " : " and ") : ", ")}
-                      <Link href={u.href} className="font-semibold text-brand underline underline-offset-4">
-                        {u.label}
-                      </Link>
-                    </span>
-                  ))}
-                </p>
-                <p className="text-muted">You can still publish, and change any of it after.</p>
-              </div>
+      <SetupDrawer
+        open={shown}
+        shape="center"
+        size="lg"
+        title={title}
+        onClose={close}
+        // Pinned to the bottom of the window, so the buttons stay in reach on a phone.
+        foot={
+          <DrawerFoot stack>
+            {!dropped && (
+              // The first focus, so Enter straight after it opens never publishes or emails anyone.
+              <Button type="button" variant="secondary" data-autofocus disabled={busy} onClick={close} className="shrink-0 whitespace-nowrap">
+                Keep it a draft
+              </Button>
             )}
-
-            {(people.length > 0 || blocked.length > 0 || alreadySent.length > 0) && (
-              <fieldset className="mt-4">
-                <legend className="text-sm font-semibold">Email an invitation to</legend>
-                {people.length > 0 ? (
-                  <ul className="mt-2 divide-y divide-border rounded-lg border border-border">
-                    {people.map((p) => (
-                      <li key={p.id}>
-                        <label className="flex min-h-11 items-start gap-3 px-3 py-3 text-sm">
-                          <input
-                            type="checkbox"
-                            checked={checked.includes(p.id)}
-                            disabled={busy}
-                            onChange={() => setChecked((t) => (t.includes(p.id) ? t.filter((x) => x !== p.id) : [...t, p.id]))}
-                            className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--brand)]"
-                          />
-                          <span className="min-w-0">
-                            <span className="block font-medium">
-                              {p.name} · <span className="font-normal">{listAnd(p.jobs)}</span>
-                            </span>
-                            <span className="block text-muted [overflow-wrap:anywhere]">{p.email}</span>
-                            {p.expired && <span className="block text-muted">Their invitation expired: this sends a new one</span>}
-                          </span>
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-2 text-sm text-muted">Nobody to email now.</p>
-                )}
-                {alreadySent.length > 0 && (
-                  <p className="mt-2 text-sm leading-6">
-                    Already invited: {listAnd(alreadySent.map((s) => (s.sentOn ? `${s.name} (sent ${formatDate(s.sentOn, { weekday: undefined, year: undefined })})` : s.name)))}.
-                    Publishing won&apos;t email them again while {alreadySent.length === 1 ? "that invitation" : "those invitations"}{" "}
-                    still {alreadySent.length === 1 ? "works" : "work"}.
-                  </p>
-                )}
-                {blocked.length > 0 && (
-                  <ul className="mt-2 space-y-1 text-sm leading-6">
-                    {blocked.map((b) => (
-                      <li key={b.name}>
-                        <span className="font-medium">{b.name} can&apos;t be emailed now:</span> <span className="text-muted">{b.why}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {people.length > 0 && (
-                  <p className="mt-2 text-sm leading-6 text-muted">
-                    Anyone left unchecked stays in Team setup as &ldquo;Not emailed yet&rdquo;, to send later. They can&apos;t help run it until they accept. Your public
-                    page isn&apos;t affected. The email names you{host.name ? `, ${host.name},` : ""} and gives your address ({host.email}) for replies.
-                  </p>
-                )}
-              </fieldset>
-            )}
-
-            {busy && (
-              <p aria-live="polite" className="mt-4 text-sm font-medium">
-                {going.length ? `Publishing, then sending ${going.length === 1 ? "1 invitation" : `${going.length} invitations`}…` : "Publishing…"}
-              </p>
-            )}
-            {failure && (
-              <div role="alert" className="mt-4 rounded-md border border-danger/40 bg-danger/5 px-3 py-2 text-sm leading-6 text-danger">
-                <p>{failure}</p>
-              </div>
-            )}
-          </div>
-          {/* Pinned to the bottom of the window, so the buttons stay in reach on a phone. */}
-          <div className="flex shrink-0 flex-col gap-2 border-t border-border p-4 sm:flex-row-reverse sm:justify-start sm:px-6">
             {busy ? (
-              <button type="button" aria-disabled className={`${go} cursor-wait max-sm:w-full`}>
+              <button type="button" aria-disabled className={`${go} cursor-wait`}>
                 <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-success-foreground border-t-transparent motion-reduce:animate-none" />
                 {going.length ? "Publishing and sending…" : "Publishing…"}
               </button>
@@ -315,24 +235,105 @@ export function CopyPublish({
                 onClick={
                   dropped
                     ? () => {
-                        dialog.current?.close();
+                        setShown(false);
                         router.refresh();
                       }
                     : submit
                 }
-                className={`${go} max-sm:w-full`}
+                className={go}
               >
                 {dropped ? "See the event" : failure ? "Try again" : label}
               </button>
             )}
-            {!dropped && (
-              <Button type="button" variant="secondary" disabled={busy} onClick={() => dialog.current?.close()} className="shrink-0 whitespace-nowrap max-sm:w-full">
-                Keep it a draft
-              </Button>
-            )}
+          </DrawerFoot>
+        }
+      >
+        <p className="leading-7 text-muted">{sentence}</p>
+
+        {unopened.length > 0 && (
+          <div className="mt-4 rounded-md border border-border bg-background px-3 py-2 text-sm leading-6">
+            <p>
+              {/* Other kinds keep main's "Copied: check it ·" (owner row 46). */}
+              <span className="font-semibold">{words(kind).copiedCheck}</span>
+              {kind === "volunteer" ? " " : " · "}
+              {unopened.map((u, i) => (
+                <span key={u.label}>
+                  {i > 0 && (i === unopened.length - 1 ? (unopened.length > 2 ? ", and " : " and ") : ", ")}
+                  <Link href={u.href} className="font-semibold text-brand underline underline-offset-4">
+                    {u.label}
+                  </Link>
+                </span>
+              ))}
+            </p>
+            <p className="text-muted">You can still publish, and change any of it after.</p>
           </div>
-        </div>
-      </dialog>
+        )}
+
+        {(people.length > 0 || blocked.length > 0 || alreadySent.length > 0) && (
+          <fieldset className="mt-4">
+            <legend className="text-sm font-semibold">Email an invitation to</legend>
+            {people.length > 0 ? (
+              <ul className="mt-2 divide-y divide-border rounded-lg border border-border">
+                {people.map((p) => (
+                  <li key={p.id}>
+                    <label className="flex min-h-11 items-start gap-3 px-3 py-3 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={checked.includes(p.id)}
+                        disabled={busy}
+                        onChange={() => setChecked((t) => (t.includes(p.id) ? t.filter((x) => x !== p.id) : [...t, p.id]))}
+                        className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--brand)]"
+                      />
+                      <span className="min-w-0">
+                        <span className="block font-medium">
+                          {p.name} · <span className="font-normal">{listAnd(p.jobs)}</span>
+                        </span>
+                        <span className="block text-muted [overflow-wrap:anywhere]">{p.email}</span>
+                        {p.expired && <span className="block text-muted">Their invitation expired: this sends a new one</span>}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-muted">Nobody to email now.</p>
+            )}
+            {alreadySent.length > 0 && (
+              <p className="mt-2 text-sm leading-6">
+                Already invited: {listAnd(alreadySent.map((s) => (s.sentOn ? `${s.name} (sent ${formatDate(s.sentOn, { weekday: undefined, year: undefined })})` : s.name)))}.
+                Publishing won&apos;t email them again while {alreadySent.length === 1 ? "that invitation" : "those invitations"}{" "}
+                still {alreadySent.length === 1 ? "works" : "work"}.
+              </p>
+            )}
+            {blocked.length > 0 && (
+              <ul className="mt-2 space-y-1 text-sm leading-6">
+                {blocked.map((b) => (
+                  <li key={b.name}>
+                    <span className="font-medium">{b.name} can&apos;t be emailed now:</span> <span className="text-muted">{b.why}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {people.length > 0 && (
+              <p className="mt-2 text-sm leading-6 text-muted">
+                Anyone left unchecked stays in Team setup as &ldquo;Not emailed yet&rdquo;, to send later. They can&apos;t help run it until they accept. Your public
+                page isn&apos;t affected. The email names you{host.name ? `, ${host.name},` : ""} and gives your address ({host.email}) for replies.
+              </p>
+            )}
+          </fieldset>
+        )}
+
+        {busy && (
+          <p aria-live="polite" className="mt-4 text-sm font-medium">
+            {going.length ? `Publishing, then sending ${going.length === 1 ? "1 invitation" : `${going.length} invitations`}…` : "Publishing…"}
+          </p>
+        )}
+        {failure && (
+          <div role="alert" className="mt-4 rounded-md border border-danger/40 bg-danger/5 px-3 py-2 text-sm leading-6 text-danger">
+            <p>{failure}</p>
+          </div>
+        )}
+      </SetupDrawer>
     </>
   );
 }

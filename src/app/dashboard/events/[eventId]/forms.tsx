@@ -16,6 +16,7 @@ import { OVERLAPS, clockLabel, durationLabel, planShifts, toMinutes } from "@/li
 import { onRetry, setPending, useUnadded } from "@/components/pending-edits";
 import { StepNotice, useStepEdits } from "./volunteering/station-steps";
 import { copyDialog } from "@/components/confirm-dialog";
+import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { CALM_NOTE, CO_HOST_POWERS } from "@/lib/team-words";
 import { TimeField } from "@/components/time-field";
 import { NewDateNote, useNewDatePlace, useNewDatePlaces } from "@/components/new-date-note";
@@ -919,7 +920,9 @@ function ItemRow({ item: it, autosave }: { item: EditableItem; autosave: boolean
  * A sign-up's Coordinators: who leads it, as chips, and "+ Add", which opens a
  * window to pick people from the team or invite someone new by email (the
  * invitation also shows in Event settings → Team). Picks are saved with the
- * sign-up's Save button; an invitation goes out right away.
+ * sign-up's Save button; an invitation goes out right away. The window is the shared
+ * window's drawer (src/components/setup-drawer.tsx): from the bottom on phones, from
+ * the side from 820 px.
  */
 export function CoordinatorPicker({
   label,
@@ -951,7 +954,7 @@ export function CoordinatorPicker({
   const [picked, setPicked] = useState<string[]>(initial);
   // The window is only on the page while it's open.
   const [open, setOpen] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
+  const close = () => setOpen(false);
   const nameOf = (id: string) => options.find((o) => o.id === id)?.label ?? "Team member";
   const toggle = (id: string) => {
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
@@ -1004,65 +1007,65 @@ export function CoordinatorPicker({
       <p className="mt-1 text-sm text-muted">They see who&apos;s signed up, and volunteers&apos; phone numbers on event day. Volunteers contact the first one.</p>
       {open &&
         createPortal(
-          <dialog
-            ref={(el) => {
-              dialog.current = el;
-              if (el && !el.open) el.showModal();
-            }}
-            onClose={() => setOpen(false)}
-            aria-label={`Add ${label}`}
-            onClick={(e) => e.target === e.currentTarget && dialog.current?.close()}
-            onInput={stop}
-            onChange={stop}
-            onSubmit={stop}
-            className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl border border-border bg-surface p-0 text-foreground shadow-elevated backdrop:bg-[#071a31]/50"
-          >
-            <div className="space-y-6 p-5">
-              {/* One way out: Done at the bottom (light check K9; Escape and the backdrop close it too). */}
-              <h2 className="text-lg font-semibold">Add {label}</h2>
-              <section>
-                <h3 className="text-sm font-semibold">From your team</h3>
-                {options.length ? (
-                  <div className="mt-2 space-y-1.5">
-                    {options.map((o) => (
-                      <label key={o.id} className="flex min-h-10 items-center gap-3 rounded-lg border border-border px-3 py-2 text-sm hover:border-brand">
-                        <input type="checkbox" checked={picked.includes(o.id)} onChange={() => toggle(o.id)} className="h-5 w-5 shrink-0 accent-[var(--brand)]" />
-                        {o.label}
-                      </label>
-                    ))}
-                    <p className="text-xs text-muted">{formId ? "Your picks save automatically." : "Click Save sign-up afterward to keep these."}</p>
-                  </div>
-                ) : (
-                  <p className="mt-1 text-sm text-muted">No one on the team yet. Invite someone below.</p>
-                )}
-              </section>
-              <section className="border-t border-border pt-5">
-                <h3 className="text-sm font-semibold">Invite someone new</h3>
-                {closed ? (
-                  <p className={`mt-2 ${CALM_NOTE}`}>{closed}</p>
-                ) : (
-                  <>
-                    <p className="mt-0.5 text-sm text-muted">
-                      We email them an invitation. One tap accepts it, and they lead this sign-up. They also appear in Event settings → Team.
-                    </p>
-                    <ActionForm action={invite} className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
-                      <Field label="Their email" className="flex-1">
-                        <Input name="email" type="email" inputMode="email" autoComplete="off" required />
-                      </Field>
-                      <SubmitButton pendingText="Sending…" className="sm:mb-0.5">
-                        Send invitation
-                      </SubmitButton>
-                    </ActionForm>
-                  </>
-                )}
-              </section>
-              <div className="flex justify-end">
-                <Button type="button" onClick={() => dialog.current?.close()}>
-                  Done
-                </Button>
+          // Events stop here: the window sits outside this form on the page (React still passes them up), so typing in
+          // it doesn't count as editing the sign-up.
+          <div className="contents" onInput={stop} onChange={stop} onSubmit={stop}>
+            <SetupDrawer
+              open
+              title={`Add ${label}`}
+              onClose={close}
+              // One way out: Done at the bottom (light check K9; Escape, the phone's Back, and a tap outside close it too).
+              showClose={false}
+              // Each pick is in the sign-up as it's made: nothing to lose.
+              guard={false}
+              foot={
+                <DrawerFoot>
+                  <Button type="button" onClick={close}>
+                    Done
+                  </Button>
+                </DrawerFoot>
+              }
+            >
+              <div className="space-y-6">
+                <section>
+                  <h3 className="text-sm font-semibold">From your team</h3>
+                  {options.length ? (
+                    <div className="mt-2 space-y-1.5">
+                      {options.map((o) => (
+                        <label key={o.id} className="flex min-h-10 items-center gap-3 rounded-lg border border-border px-3 py-2 text-sm hover:border-brand">
+                          <input type="checkbox" checked={picked.includes(o.id)} onChange={() => toggle(o.id)} className="h-5 w-5 shrink-0 accent-[var(--brand)]" />
+                          {o.label}
+                        </label>
+                      ))}
+                      <p className="text-xs text-muted">{formId ? "Your picks save automatically." : "Click Save sign-up afterward to keep these."}</p>
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-sm text-muted">No one on the team yet. Invite someone below.</p>
+                  )}
+                </section>
+                <section className="border-t border-border pt-5">
+                  <h3 className="text-sm font-semibold">Invite someone new</h3>
+                  {closed ? (
+                    <p className={`mt-2 ${CALM_NOTE}`}>{closed}</p>
+                  ) : (
+                    <>
+                      <p className="mt-0.5 text-sm text-muted">
+                        We email them an invitation. One tap accepts it, and they lead this sign-up. They also appear in Event settings → Team.
+                      </p>
+                      <ActionForm action={invite} className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
+                        <Field label="Their email" className="flex-1">
+                          <Input name="email" type="email" inputMode="email" autoComplete="off" required />
+                        </Field>
+                        <SubmitButton pendingText="Sending…" className="sm:mb-0.5">
+                          Send invitation
+                        </SubmitButton>
+                      </ActionForm>
+                    </>
+                  )}
+                </section>
               </div>
-            </div>
-          </dialog>,
+            </SetupDrawer>
+          </div>,
           document.body,
         )}
     </div>

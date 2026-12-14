@@ -274,7 +274,6 @@ export function MeetingList({
             <div className="grid grid-cols-2 gap-2 border-t border-border px-4 py-2 print:hidden sm:flex sm:justify-end [&>button]:sm:w-auto">
               <RescheduleButton
                 who={whoOf(r.booking)}
-                them={r.booking.child ? "the family" : "them"}
                 current={r.booking.when}
                 slots={slots}
                 days={days}

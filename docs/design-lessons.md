@@ -102,7 +102,7 @@ at a time, so two co-hosts don't undo each other.
   the same thing with an open box, in the same words. List every way out and test each.
 - A drawer with anything typed or chosen asks "Discard this …?" inside the same drawer, with "Keep editing" first,
   before tap-outside, Back, or Close closes it. A leave question always offers "Keep editing", and Escape keeps editing.
-- **Build with:** `src/components/pending-edits.ts` (`setPending`, `useLeaveGuard`).
+- **Build with:** `src/components/pending-edits.ts` (`setPending`, `useLeaveGuard`). In a window, `SetupDrawer` asks by itself (`guard`, on by default); turn it off only where nothing can be lost (picks that apply as made, a form that stays on the page while closed and keeps its typing, a window that already sent) or the page asks its own way.
 - **Why:** "Saved" while something wasn't is the worst kind of surprise.
 
 ## L4. The screen's rules are the database's rules

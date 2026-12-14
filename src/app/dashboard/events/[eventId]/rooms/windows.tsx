@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { Button } from "@/components/ui";
 import { directorsOf } from "@/lib/rooms";
 import type { Conflict } from "./schedule-plan";
@@ -9,7 +10,11 @@ import type { Conflict } from "./schedule-plan";
 // title, an outlined way out that names what you keep, and on phones full-width buttons with the safe one nearest
 // the thumb (L13).
 
-/** A window that shows while `open`. Escape, a click outside, and the way-out button all call `onClose`. */
+/**
+ * A window that shows while `open`, on the shared window (src/components/setup-drawer.tsx): from the bottom on phones;
+ * from 820 px a question is a box in the middle (the default) and a form slides in from the side (`shape="side"`).
+ * Escape, the phone's Back, a tap outside, and the way-out button all call `onClose`.
+ */
 export function Window({
   open,
   title,
@@ -17,6 +22,7 @@ export function Window({
   children,
   actions,
   wide = false,
+  shape = "center",
 }: {
   open: boolean;
   title: string;
@@ -24,40 +30,19 @@ export function Window({
   children: ReactNode;
   actions: ReactNode;
   wide?: boolean;
+  shape?: "side" | "center";
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const id = useId();
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (open && !el.open) {
-      el.showModal();
-      heading.current?.focus();
-    }
-    if (!open && el.open) el.close();
-  }, [open]);
   return (
-    <dialog
-      ref={ref}
-      aria-labelledby={id}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-      className={`team-window m-auto w-[calc(100%-2rem)] ${wide ? "max-w-xl" : "max-w-lg"} rounded-xl border border-border p-0 text-left text-foreground shadow-elevated`}
+    <SetupDrawer
+      open={open}
+      title={title}
+      onClose={onClose}
+      shape={shape}
+      size={wide ? "lg" : "md"}
+      foot={open ? <DrawerFoot stack>{actions}</DrawerFoot> : null}
     >
-      {open && (
-        <div className="p-5 sm:p-6">
-          <h2 id={id} ref={heading} tabIndex={-1} className="text-lg leading-7 font-semibold outline-none [overflow-wrap:anywhere]">
-            {title}
-          </h2>
-          <div className="mt-2 space-y-3 text-sm leading-6">{children}</div>
-          <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:flex-wrap sm:justify-end">{actions}</div>
-        </div>
-      )}
-    </dialog>
+      {open && <div className="space-y-3 pb-1 text-sm leading-6">{children}</div>}
+    </SetupDrawer>
   );
 }
 
@@ -153,7 +138,7 @@ export function SaveTimesWindow({
       onClose={onClose}
       actions={
         <>
-          <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
+          <Button type="button" variant="secondary" data-autofocus onClick={onClose} disabled={busy}>
             {keepLabel}
           </Button>
           <Button type="button" variant={danger ? "warn" : "primary"} onClick={() => onSave(n > 0 && email)} disabled={busy} aria-busy={busy}>

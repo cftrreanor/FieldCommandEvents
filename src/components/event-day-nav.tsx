@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState, type MouseEvent } from "react";
+import { SetupDrawer } from "@/components/setup-drawer";
 import type { DayAction, DayActions, DayIcon } from "@/lib/event-day-actions";
 
 /**
@@ -68,12 +69,12 @@ export function DayRail({ day }: { day: DayActions }) {
   );
 }
 
-function ActionTile({ action: a, here, onNavigate }: { action: DayAction; here: boolean; onNavigate?: () => void }) {
+function ActionTile({ action: a, here, onNavigate }: { action: DayAction; here: boolean; onNavigate?: (e: MouseEvent<HTMLAnchorElement>, href: string) => void }) {
   return (
     <Link
       href={a.href}
-      onClick={() => {
-        onNavigate?.();
+      onClick={(e) => {
+        onNavigate?.(e, a.href);
         openTarget(a.href);
       }}
       aria-current={here ? "page" : undefined}
@@ -97,12 +98,32 @@ function ActionTile({ action: a, here, onNavigate }: { action: DayAction; here: 
  */
 export function DayBar({ day }: { day: DayActions }) {
   const { pathname, isHere } = useHere(day);
-  const more = useRef<HTMLDialogElement>(null);
+  const router = useRouter();
+  const [moreOpen, setMoreOpen] = useState(false);
   const home = `/dashboard/events/${day.eventId}`;
   const onHome = pathname === home;
   // A phone has room for four tabs: with more jobs than that, three and "More".
   const tabs = day.actions.length > 4 ? day.actions.slice(0, 3) : day.actions;
   const overflow = day.actions.length > 4;
+
+  // A tap in "More": closing the window takes its Back entry off the history (history.back()), which would land after
+  // the tap's navigation and undo it (as in src/components/job-bar.tsx, M7). Close first, wait for that step back,
+  // then go.
+  const pick = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
+    setMoreOpen(false);
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    if (!(history.state as { setupDrawer?: string } | null)?.setupDrawer) return;
+    e.preventDefault();
+    let done = false;
+    const once = () => {
+      if (done) return;
+      done = true;
+      window.removeEventListener("popstate", once);
+      router.push(href);
+    };
+    window.addEventListener("popstate", once);
+    setTimeout(once, 400);
+  };
 
   // Bars pinned to the bottom of a page (Publish) sit above the tab bar.
   useEffect(() => {
@@ -174,7 +195,7 @@ export function DayBar({ day }: { day: DayActions }) {
             <li className="flex-1">
               <button
                 type="button"
-                onClick={() => more.current?.showModal()}
+                onClick={() => setMoreOpen(true)}
                 aria-haspopup="dialog"
                 className="flex min-h-16 w-full flex-col items-center justify-center gap-1 px-1 text-xs font-semibold"
               >
@@ -187,36 +208,22 @@ export function DayBar({ day }: { day: DayActions }) {
           )}
         </ul>
       </nav>
-      <dialog
-        ref={more}
-        aria-label={day.title}
-        onClick={(e) => e.target === e.currentTarget && more.current?.close()}
-        className="mx-0 mt-auto mb-0 max-h-[85vh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-border bg-surface p-0 text-foreground shadow-elevated backdrop:bg-[#071a31]/50 lg:hidden"
-      >
-        <div className="px-5 pb-8 pt-3">
-          <div aria-hidden className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-border" />
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold">
-              <span className="text-brand">Today</span> · {day.title}
-            </h2>
-            <button type="button" onClick={() => more.current?.close()} className="min-h-11 rounded-md px-3 text-sm font-medium text-muted hover:text-foreground">
-              Close
-            </button>
-          </div>
-          <ul className="mt-3 space-y-2">
-            {day.actions.map((a) => (
-              <li key={a.id}>
-                <ActionTile action={a} here={isHere(a)} onNavigate={() => more.current?.close()} />
-              </li>
-            ))}
-            <li>
-              <Link href={home} onClick={() => more.current?.close()} className="flex min-h-11 items-center px-3 text-sm font-medium text-brand">
-                Event page
-              </Link>
+      {/* Phone and tablet: every job of the day, in the shared window (src/components/setup-drawer.tsx): from the
+          bottom on phones, from the side on a tablet. */}
+      <SetupDrawer open={moreOpen} title={`Today · ${day.title}`} onClose={() => setMoreOpen(false)}>
+        <ul className="space-y-2">
+          {day.actions.map((a) => (
+            <li key={a.id}>
+              <ActionTile action={a} here={isHere(a)} onNavigate={pick} />
             </li>
-          </ul>
-        </div>
-      </dialog>
+          ))}
+          <li>
+            <Link href={home} onClick={(e) => pick(e, home)} className="flex min-h-11 items-center px-3 text-sm font-medium text-brand">
+              Event page
+            </Link>
+          </li>
+        </ul>
+      </SetupDrawer>
     </>
   );
 }

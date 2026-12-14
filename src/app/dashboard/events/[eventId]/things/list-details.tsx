@@ -204,6 +204,7 @@ export function ListDetails({
         open={open}
         title={`Details for ${name}`}
         onClose={close}
+        guard={false}
         asking={
           asking ? (
             <div className="space-y-3">

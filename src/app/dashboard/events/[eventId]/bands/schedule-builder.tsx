@@ -26,6 +26,7 @@ import { RoundRows, RowEditor, type Row } from "./schedule-view";
 import { confirmDialog, confirmFromText, shareDialog } from "@/components/confirm-dialog";
 import { folderTab, folderTabNote, folderTabRow } from "@/components/folder-tabs";
 import { LineIcon } from "@/components/line-icon";
+import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { TimeField } from "@/components/time-field";
 
 export type { FinalsSlot, OrderBand, ScheduleBreak };
@@ -1052,34 +1053,32 @@ function TabPanel({ title, intro, breaks, children }: { title: string; intro: st
   );
 }
 
-/** Another tab, with something here changed and not saved: save it first, or switch without it. */
+/**
+ * Another tab, with something here changed and not saved: save it first, or switch without it. The shared window's
+ * question shape (src/components/setup-drawer.tsx); Escape, the phone's Back, and a tap outside stay on this tab, except
+ * while it's saving.
+ */
 function SwitchTabDialog({ saving, onClose, onDiscard, onSave }: { saving: boolean; onClose: () => void; onDiscard: () => void; onSave: () => void }) {
   return createPortal(
-    <dialog
-      ref={(d) => {
-        if (d && !d.open) d.showModal();
-      }}
-      onCancel={(e) => saving && e.preventDefault()}
-      onClose={onClose}
-      onClick={(e) => e.target === e.currentTarget && !saving && onClose()}
-      aria-labelledby="switch-tab-title"
-      className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-border bg-surface p-6 text-foreground shadow-elevated backdrop:bg-[#071a31]/50"
+    <SetupDrawer
+      open
+      shape="center"
+      size="lg"
+      title="Save your changes first?"
+      onClose={() => !saving && onClose()}
+      foot={
+        <DrawerFoot stack>
+          <Button type="button" variant="danger" disabled={saving} onClick={onDiscard} className="whitespace-nowrap">
+            Discard changes and switch
+          </Button>
+          <Button type="button" disabled={saving} aria-busy={saving} onClick={onSave} className="whitespace-nowrap">
+            {saving ? "Saving…" : "Save and switch"}
+          </Button>
+        </DrawerFoot>
+      }
     >
-      <h2 id="switch-tab-title" className="text-xl font-semibold">
-        Save your changes first?
-      </h2>
-      <p className="mt-3 leading-7 text-muted">
-        You changed something here and didn&apos;t save it. Save it before you switch tabs, or switch without it.
-      </p>
-      <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&>button]:whitespace-nowrap">
-        <Button type="button" variant="danger" disabled={saving} onClick={onDiscard}>
-          Discard changes and switch
-        </Button>
-        <Button type="button" disabled={saving} aria-busy={saving} onClick={onSave}>
-          {saving ? "Saving…" : "Save and switch"}
-        </Button>
-      </div>
-    </dialog>,
+      <p className="leading-7 text-muted">You changed something here and didn&apos;t save it. Save it before you switch tabs, or switch without it.</p>
+    </SetupDrawer>,
     document.body,
   );
 }

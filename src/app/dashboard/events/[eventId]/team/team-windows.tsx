@@ -48,7 +48,7 @@ export function ChoiceWindowButton({
   pendingText: string;
   danger?: boolean;
 }) {
-  const { ref, key, open, close } = useWindow();
+  const { isOpen, key, open, close } = useWindow();
   const trigger = useRef<HTMLButtonElement>(null);
   const one = choices.length === 1;
   const [pick, setPick] = useState(one ? choices[0].value : "");
@@ -68,7 +68,7 @@ export function ChoiceWindowButton({
       >
         {children}
       </Button>
-      <Window dialogRef={ref} formKey={key} close={close} title={title}>
+      <Window open={isOpen} formKey={key} close={close} title={title}>
         <ActionForm
           action={action}
           onSuccess={() => {
@@ -76,7 +76,7 @@ export function ChoiceWindowButton({
             if (danger) focusSection(trigger.current);
           }}
           resetOnSuccess={false}
-          className="mt-3 space-y-4"
+          className="space-y-4 pb-1"
         >
           <input type="hidden" name="pick" value={pick} />
           {!one && (

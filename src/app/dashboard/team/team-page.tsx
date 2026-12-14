@@ -1155,6 +1155,8 @@ function TeamDrawer({ d, view, onClose, asking }: { d: D | null; view: DrawerVie
       onClose={onClose}
       foot={view?.foot}
       asking={asking}
+      // It asks its own way ("Discard this invitation?", useDiscard).
+      guard={false}
       // The phone keyboard's Send key in the last box (the email) sends, as the drawer's button does (L40). When Send
       // isn't ready yet (no role chosen), the keyboard closes instead, so the choice and its reason are in view.
       onEnter={view?.form ? () => submitForm(view.form!) : undefined}
