@@ -36,14 +36,18 @@ setup included, has to be fully doable on a phone, and tablet and desktop still 
 
 People skim. What someone has to act on is short and stays on screen; explanations they read once sit behind an ⓘ.
 Cut repeats. Plain words, our brand voice. Don't fragment a phrase just to have a shorter character count: a
-complete, clear sentence beats a clipped one that makes people guess. Every button and link (every call to action)
-says what will happen when it's tapped, in the words people use: "Check in", not "Mark in".
+complete, clear sentence beats a clipped one that makes people guess. Buttons and links stay short, a word or two
+naming the action in the words people use ("Reschedule", "Check in"). They can be short because the screen around them
+already makes the result clear: what the person filled in or picked, the window's title, or one line right above the
+button for anything they couldn't otherwise know (who's emailed, what changes, what can't be undone). If someone would
+have to guess what tapping does, add that line, not more words on the button. Say each thing once.
 *Checks:* L37 say it once, and short on phones; L5 one word per thing.
 
 ## 3. Never lose what someone typed
 
 Saving is visible and predictable, and works the same way on sibling pages. Leaving, Back, or tapping outside a drawer
-never throws work away.
+never throws work away. This protection lives in the shared parts (the window asks before discarding), so every new screen
+has it without remembering, and it asks only when something would really be lost.
 *Checks:* L3 saving never loses work, L15 the same kind of page looks the same (sibling steps save the same way).
 
 ## 4. Promise only what the app does

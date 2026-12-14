@@ -174,6 +174,8 @@ one step", "the order is filled in", "add a plan", "last year's contest".
   the approved mock-ups (an approved picture is the decision), issues (open and closed) and PRs with their comments,
   migrations (grep for the table or function), code comments that cite an owner decision, and specs. Quote what you
   found. When a choice turns up only outside the log, write it into the log.
+- Before telling the owner something now works everywhere ("every question starts on its way out"), check every place
+  it applies, not one example (shared window, 2026-12-14: only some did).
 - **Why:** a broken promise costs more trust than a modest one earns, and re-asking a settled choice costs the owner's.
 - **Check:** for each promise, find the code that keeps it.
 
@@ -363,6 +365,10 @@ Budget: no paragraph of explaining text over two lines on a 390 px screen, and a
 line under it. Every fact and rule still exists, just one tap away. Count lines before and after in the spec.
 Meet the budget by cutting ideas, never grammar (owner, 2026-12-12): keep whole, clear phrases. Don't clip a phrase,
 drop its verb, or swap in shorthand just to save characters; if it won't fit clearly, move it behind the ⓘ.
+- **Thumb test for every button** (owner, 2026-12-14): cover the button and ask whether the rest of the window (title,
+  what was filled in or picked, the line above it) says what tapping does and who's affected. If not, add one line
+  above the button, never more words on it. Reschedule: "We'll email Ava Lopez's family a new invite." above
+  "Reschedule"; a lone "Send" needs "Sends to 42 volunteers".
 - A list of things to do (places to fix, steps to check) appears once, where it's acted on; other spots get one line
   pointing to it. Each status sentence appears once per screen. One problem shows one error, next to its field. A
   success banner never sits above unfinished work (nothing green above an amber blocker).
@@ -490,7 +496,7 @@ before the panel sees it.
 - [ ] **L32** Every cheaper option says what it covers and keeps yearly and one-time apart
 - [ ] **L34** Live numbers say when they were read; every total is counted in the database; a printable record says when it's still changing, and is final only when the app says so
 - [ ] **L35** Focus ring solid and offset everywhere; nothing red until someone has had a go, with the reason in words; no prefilled choices; a refused form's problem list is at the top and takes focus
-- [ ] **L37** Act-on text at most two lines, in whole, clear phrases (cut ideas, not grammar); read-once text behind an ⓘ that opens in place; no repeats; line counts in the spec; each list and status once, one error per problem, no green above a blocker
+- [ ] **L37** Every button passes the thumb test (the window says what it does and who's affected, the button stays a word or two); act-on text at most two lines, in whole, clear phrases (cut ideas, not grammar); read-once text behind an ⓘ that opens in place; no repeats; line counts in the spec; each list and status once, one error per problem, no green above a blocker
 - [ ] **L39** Links use the shared helper: short label, site once, no mid-word break, new-tab warning
 - [ ] **L41** After each action, the result and its Undo or next step show where the person is looking; a failure's title names the failure
 - [ ] **L42** Every rule shows where the people it limits choose, in the same words the organizer set; every change after publishing says who already signed up and whether they're told; rules that leave old sign-ups in place stay visible until dealt with
