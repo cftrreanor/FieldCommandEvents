@@ -157,6 +157,9 @@ Reviewers see the work, not our reasons for it.
   files for the reviewers and are **not committed** (the folder grew to 659 MB and slowed every
   session). The owner sees the built pages on the Vercel preview link. The PR lists which screens
   and widths were checked.
+- **Real parts in their real role.** A stand-in page may simplify the page behind, but each component under review
+  shows what it shows in the app (the event-day tab bar holds event tools, not job names). A stand-in that changes
+  what a part shows produces findings about a problem the app doesn't have (shared window, 2026-12-14).
 - **The brief:** what it's for and who uses it, in two or three plain sentences: the job, not the
   design choices. If the PM and PO brief exists (step 0 of a full panel), use that.
 
