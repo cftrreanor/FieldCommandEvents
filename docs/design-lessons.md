@@ -409,6 +409,10 @@ left out, a published view never built). A status word is part of the approved p
   reviews every screen cold and flags the shared parts too. Before reporting, sort: fix what's new to this piece and any
   words that say something untrue; send shared findings to one issue for the owner to schedule. Say up front, in the
   scope, that shared parts aren't being redesigned.
+- **Drawn on today's page:** a change to an existing page is mocked up on a screenshot of that page as it is today,
+  for the kind of event it's for, keeping its components; the build checks that each new button actually shows for
+  that kind of event (a page can skip a whole section for one kind). Drawn from memory, a control can land where
+  nobody sees it.
 - **Why:** the owner approves pictures; a built page that differs undoes a decision without asking, and a long list
   about already-approved parts surprises the owner.
 - **Check:** open every `mock-vs-built` pair and list each difference; each is fixed or logged as a builder choice. For
@@ -490,7 +494,7 @@ before the panel sees it.
 - [ ] **L39** Links use the shared helper: short label, site once, no mid-word break, new-tab warning
 - [ ] **L41** After each action, the result and its Undo or next step show where the person is looking; a failure's title names the failure
 - [ ] **L42** Every rule shows where the people it limits choose, in the same words the organizer set; every change after publishing says who already signed up and whether they're told; rules that leave old sign-ups in place stay visible until dealt with
-- [ ] **L44** Every mock-up-vs-built pair compared; each difference fixed or logged as a builder choice for the owner; findings on shared, already-merged parts go to one issue
+- [ ] **L44** Every mock-up-vs-built pair compared; each difference fixed or logged as a builder choice for the owner; findings on shared, already-merged parts go to one issue; each new button shows for the event kind it's for, checked on today's page
 - [ ] **L45** A full choice still shows its step, labeled full; a step with only one choice is skipped, keeping the way back and context
 - [ ] **L49** Every email the change sends is on the admin emails list (src/lib/system-emails.ts) and uses its saved wording
 - [ ] `npm run lint` passes (includes the automatic checks)
