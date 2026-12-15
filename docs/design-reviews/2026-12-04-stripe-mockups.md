@@ -74,7 +74,7 @@ except where they depend on a choice above.
 - **Fix:** the invoice route in decision 5; in the email, Reply-To is the Account Host, plus "Not expecting this?
   Check with Dana at … before you pay", and "Questions? Ask Dana" as on 03c.
 
-### 6. A Host who isn't the Account Host hits a dead end at Publish · 3 of 8
+### 6. A Co-host hits a dead end at Publish · 3 of 8
 - **Where:** 06a is drawn only for the Account Host; 02 covers packages, not passes
 - **Fix:** for anyone else, 06a's main button is "Ask Dana for a band contest pass" and comes back to Publish. Then a
   sent state ("Asked Dana on Dec 10. You can ask again tomorrow."), and the email Dana gets (listed in
@@ -193,7 +193,7 @@ teacher-rate request.
 
 - **Product Manager, Software Engineer, Marketing Manager, UX Designer (2026-12-04):** the monthly loophole, the
   "trial" wording, the false "nothing renews" line, the pay link running out or paid twice, the Account Host handoff,
-  failed-payment rules, and the dead end for a Host who isn't the Account Host.
+  failed-payment rules, and the dead end for a Co-host.
 - **UI Designer:** no blockers; the Pay button's place on the order page is the biggest layout issue, then tap
   sizes, the spinner, the cancel dialog, and the admin table.
 - **Content Manager:** "trial" (rated 3); otherwise one word used two ways: "renew", "check", "monthly payment", and
