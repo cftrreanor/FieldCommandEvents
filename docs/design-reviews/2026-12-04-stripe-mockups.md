@@ -19,6 +19,8 @@ and a link that lasts longer than 14 days. After that, move the Pay button up un
 
 ## Waiting for the owner
 
+**All answered 2026-12-15:** see docs/design-decisions/2026-12-04-stripe-payments.md, decisions 12–20 (the six choices) and B1–B12 (the blocking problems).
+
 These are real choices; nothing below them can be drawn until they're made.
 
 1. **One month of monthly can stand in for a pass or a year** (PM). A group could pay one month, publish everything,
