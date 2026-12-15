@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Admin: package and payment</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 -apple-system,"Segoe UI",Inter,system-ui,sans-serif;color:#111827;background:#f3f4f6}
+.frame{width:1100px;padding:28px;background:#f3f4f6}
+.cap{font-size:13px;font-weight:600;color:#6b7280;margin:0 0 10px}
+.shell{display:grid;grid-template-columns:170px 1fr;background:#fff;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;position:relative}
+nav{background:#f9fafb;border-right:1px solid #e5e7eb;padding:14px 12px;font-size:12.5px;color:#374151}
+nav b{display:block;font-size:13px;margin-bottom:14px}
+nav div{padding:4px 6px;border-radius:4px}nav .on{background:#e5e7eb;font-weight:600}
+nav .g{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:#9ca3af;margin:12px 0 4px;padding:0 6px}
+main{padding:18px 22px 26px}
+.hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:1px solid #e5e7eb;padding-bottom:12px;margin-bottom:16px}
+h1{font-size:19px;margin:0}.sub{color:#6b7280;font-size:13px}
+.cols{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}
+.panel{border:1px solid #e5e7eb;border-radius:6px;background:#fff;margin-bottom:14px}
+.panel h2{margin:0;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#6b7280;padding:8px 12px;border-bottom:1px solid #e5e7eb}
+.panel .b{padding:12px}
+dl{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;margin:0}
+dt{color:#6b7280}dd{margin:0}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:999px;background:#e0f2fe;color:#075985}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{font:inherit;font-weight:600;font-size:13px;padding:8px 12px;border-radius:6px;border:1px solid #d1d5db;background:#fff;color:#111827;min-height:36px}
+.btn.p{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.btn.d{background:#b91c1c;border-color:#b91c1c;color:#fff}
+.btn.off{color:#9ca3af;background:#f9fafb}
+.note{font-size:12.5px;color:#4b5563;margin-top:6px}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:7px 12px;border-top:1px solid #f1f5f9}th{font-size:11px;color:#6b7280;font-weight:600;border-top:0}
+.scrim{position:absolute;inset:0;background:rgba(17,24,39,.45);display:flex;align-items:flex-start;justify-content:center;padding-top:60px}
+.dlg{width:520px;background:#fff;border-radius:10px;box-shadow:0 20px 50px rgba(0,0,0,.25);overflow:hidden}
+.dlg .t{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid #e5e7eb;font-weight:700;font-size:16px}
+.x{width:32px;height:32px;border-radius:6px;border:1px solid #e5e7eb;display:grid;place-items:center;color:#6b7280;font-weight:400}
+.dlg .c{padding:16px 18px}
+label.f{display:block;font-weight:600;font-size:13px;margin:0 0 4px}
+.in{border:1px solid #d1d5db;border-radius:6px;padding:8px 10px;width:100%;font:inherit;background:#fff}
+.effect{margin-top:14px;border-radius:6px;background:#eff6ff;border:1px solid #bfdbfe;padding:10px 12px}
+.effect b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#1e40af;margin-bottom:3px}
+.opt{border:1px solid #d1d5db;border-radius:8px;padding:12px;margin-bottom:10px;display:grid;grid-template-columns:22px 1fr;gap:8px}
+.opt.sel{border:2px solid #1d4ed8;background:#f8faff;padding:11px}
+.r{width:16px;height:16px;border-radius:50%;border:2px solid #9ca3af;margin-top:2px}.sel .r{border:5px solid #1d4ed8}
+.opt h4{margin:0 0 2px;font-size:14px}.opt p{margin:0;color:#4b5563;font-size:13px}
+.sum{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:13px;margin-top:6px}
+.sum .tot{font-weight:700;border-top:1px solid #e5e7eb;padding-top:4px}
+.ft{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid #e5e7eb;background:#f9fafb}
+.lock{border-radius:6px;background:#f9fafb;border:1px dashed #d1d5db;padding:10px 12px;font-size:13px;color:#374151;margin-top:10px}
+.test{background:#fef3c7;color:#78350f;font-size:12px;font-weight:600;padding:6px 22px}
+</style></head><body>
+
+<template id="nav"><nav><b>Field Command admin</b><div>Home</div><div class="g">People and accounts</div><div>Follow-ups</div><div>Pricing requests</div><div class="on">Accounts</div><div>Packages</div><div class="g">Communications</div><div>System emails</div><div>Activity</div></nav></template>
+
+<!-- 1: monthly account, overview -->
+<div class="frame" id="s1"><p class="cap">1 · A monthly account: the Package and payment panel</p>
+<div class="shell"><nav></nav><main>
+<div class="hd"><div><h1>Westfield PTO</h1><div class="sub">Account Host: Dana Whitfield · PTO · Texas</div></div></div>
+<div class="cols"><div>
+<div class="panel"><h2>Package and payment</h2><div class="b">
+<dl><dt>Package</dt><dd>Event Command <span class="badge">Monthly</span></dd>
+<dt>Free period</dt><dd>Free through Jun 30, 2027</dd>
+<dt>Monthly charge</dt><dd>$125, first charge Jul 1, 2027, then the 1st of each month</dd>
+<dt>Card</dt><dd>Visa ending 4242 (Dana Whitfield's)</dd>
+<dt>Stripe</dt><dd><u>Open in Stripe ↗</u></dd></dl>
+<div class="btns"><button class="btn">Change free period</button><button class="btn off">Change package</button><button class="btn">Cancel monthly payment</button></div>
+<div class="lock"><b>Change package is off while Westfield pays monthly.</b> Cancel monthly first, or ask Dana to switch on her order page.</div>
+</div></div>
+<div class="panel"><h2>Payments</h2><table><tr><th>Date</th><th>What</th><th>Amount</th><th>Status</th></tr>
+<tr><td>Mar 4, 2027</td><td>Monthly started (card saved)</td><td>$0 today</td><td>Card saved</td></tr></table></div>
+</div><div>
+<div class="panel"><h2>Usage</h2><div class="b"><dl><dt>Licenses</dt><dd>6 in use, Event Command has unlimited</dd><dt>Published</dt><dd>3 events, 2 still to come</dd></dl></div></div>
+<div class="panel"><h2>Timeline</h2><div class="b" style="font-size:13px;color:#374151">Mar 4 · Dana started monthly (card saved)<br>Feb 10 · Joined from the pilot sign-up</div></div>
+</div></div></main></div></div>
+
+<!-- 2: change free period on monthly -->
+<div class="frame" id="s2"><p class="cap">2 · Change free period on a monthly account: the Stripe change is shown before you save</p>
+<div class="shell"><nav></nav><main style="min-height:560px">
+<div class="hd"><div><h1>Westfield PTO</h1><div class="sub">Account Host: Dana Whitfield · PTO · Texas</div></div></div>
+<div class="scrim"><div class="dlg"><div class="t">Change free period<span class="x">✕</span></div><div class="c">
+<label class="f">Free through</label><input class="in" value="Jul 31, 2027">
+<div class="effect"><b>What changes</b>Westfield pays monthly. The first charge moves from <strong>Jul 1</strong> to <strong>Aug 1, 2027</strong>, in Field Command and in Stripe. Nothing is charged today.</div>
+<label class="f" style="margin-top:14px">Note (optional)</label><input class="in" placeholder="e.g. Extra month for helping test the band contest">
+<p class="note">Dana sees the new dates on her Account page. She isn't emailed.</p>
+</div><div class="ft"><button class="btn">Cancel</button><button class="btn p">Save new free period</button></div></div></div>
+</main></div></div>
+
+<!-- 3: cancel monthly -->
+<div class="frame" id="s3"><p class="cap">3 · Cancel monthly payment from admin</p>
+<div class="shell"><nav></nav><main style="min-height:560px">
+<div class="hd"><div><h1>Westfield PTO</h1><div class="sub">Account Host: Dana Whitfield · PTO · Texas</div></div></div>
+<div class="scrim"><div class="dlg"><div class="t">Cancel Westfield's monthly payment?<span class="x">✕</span></div><div class="c">
+<div class="effect" style="margin-top:0"><b>What changes</b>The Jul 1 charge is called off in Stripe, and nothing more is charged. Event Command stays on through the free period, <strong>Jun 30, 2027</strong>, then Westfield moves to Free.</div>
+<div class="effect"><b>Refund</b>Nothing to refund: no charge has been made yet.</div>
+<label class="f" style="margin-top:14px">Reason, for the activity log</label><input class="in" placeholder="e.g. Dana asked by phone">
+<p class="note">Dana gets the "Monthly payment canceled" email, saying it was canceled by Field Command at her request.</p>
+</div><div class="ft"><button class="btn p">Keep monthly payment</button><button class="btn d">Cancel monthly payment</button></div></div></div>
+</main></div></div>
+
+<!-- 4: yearly downgrade -->
+<div class="frame" id="s4"><p class="cap">4 · A yearly account moving to a smaller package: you choose when</p>
+<div class="shell"><nav></nav><main style="min-height:700px">
+<div class="hd"><div><h1>Lincoln Band Boosters</h1><div class="sub">Account Host: Sam Ortiz · Booster club · Texas</div></div></div>
+<div class="scrim" style="padding-top:36px"><div class="dlg" style="width:560px"><div class="t">Change package<span class="x">✕</span></div><div class="c">
+<p style="margin:0 0 10px;color:#374151">Lincoln paid <strong>$1,000</strong> for <strong>Event Command</strong>, Jul 1, 2026 through Jun 30, 2027. Today is Oct 20: 8 whole months left.</p>
+<label class="f">New package</label><input class="in" value="Volunteer Command ($240 a year)">
+<p class="f" style="margin:14px 0 6px">When</p>
+<div class="opt sel"><span class="r"></span><div><h4>At the end of the paid year</h4><p>Event Command stays on through Jun 30, 2027. Nothing is refunded. Sam's renewal offers Volunteer Command at $240.</p></div></div>
+<div class="opt"><span class="r"></span><div><h4>Now, with a refund of the difference</h4><p>Volunteer Command starts today, through Jun 30, 2027.</p>
+<div class="sum"><span>Event Command for 8 months ($1,000 × 8/12)</span><span>$666.67</span><span>Volunteer Command for 8 months ($240 × 8/12)</span><span>− $160.00</span><span class="tot">Refunded to the card that paid</span><span class="tot">$506.67</span></div></div></div>
+<div class="effect"><b>What changes</b>Nothing in Stripe until Jun 30: yearly has no charge scheduled.</div>
+</div><div class="ft"><button class="btn">Cancel</button><button class="btn p">Change at end of year</button></div></div></div>
+</main></div></div>
+
+<!-- 5: yearly upgrade -->
+<div class="frame" id="s5"><p class="cap">5 · A yearly account moving to a bigger package: the difference for the months left</p>
+<div class="shell"><nav></nav><main style="min-height:660px">
+<div class="hd"><div><h1>Lincoln Band Boosters</h1><div class="sub">Account Host: Sam Ortiz · Booster club · Texas</div></div></div>
+<div class="scrim" style="padding-top:36px"><div class="dlg" style="width:560px"><div class="t">Change package<span class="x">✕</span></div><div class="c">
+<p style="margin:0 0 10px;color:#374151">Lincoln paid <strong>$1,000</strong> for <strong>Event Command</strong>, Jul 1, 2026 through Jun 30, 2027. Today is Oct 20: 8 whole months left.</p>
+<label class="f">New package</label><input class="in" value="Competition Command ($2,500 a year)">
+<div class="sum" style="margin-top:12px"><span>Competition Command for 8 months ($2,500 × 8/12)</span><span>$1,666.67</span><span>Event Command for 8 months, already paid ($1,000 × 8/12)</span><span>− $666.67</span><span class="tot">Difference due</span><span class="tot">$1,000.00</span></div>
+<p class="f" style="margin:14px 0 6px">How</p>
+<div class="opt sel"><span class="r"></span><div><h4>Send Sam a pay link for $1,000</h4><p>Competition Command switches on when it's paid. The year still ends Jun 30, 2027.</p></div></div>
+<div class="opt"><span class="r"></span><div><h4>Switch now, no charge</h4><p>For a goodwill upgrade. Recorded in the activity log.</p></div></div>
+</div><div class="ft"><button class="btn">Cancel</button><button class="btn p">Send pay link</button></div></div></div>
+</main></div></div>
+
+<script>{const n=document.getElementById('nav').innerHTML;document.querySelectorAll('nav').forEach(e=>e.outerHTML=n)}</script>
+</body></html>
