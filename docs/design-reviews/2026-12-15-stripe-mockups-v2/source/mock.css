@@ -269,3 +269,7 @@ ul.plain li+li{margin-top:4px}
 .adm .tile.warn{border-color:rgba(133,70,0,.35);background:var(--warning-soft)}
 .adm .tst{display:inline-block;border:1px solid var(--field-border);color:var(--muted);border-radius:3px;font-size:12px;font-weight:600;padding:0 6px;background:#fff}
 .stripe .box.stack>div.box.split{padding:0;border-radius:0}
+
+.adm .atabs{display:flex;gap:24px;border-bottom:1px solid var(--border);margin:-8px 0 20px}
+.adm .atabs span{padding:8px 0;font-size:14px;color:var(--muted)}
+.adm .atabs span.on{color:var(--text,#111);font-weight:600;border-bottom:2px solid currentColor;margin-bottom:-1px}

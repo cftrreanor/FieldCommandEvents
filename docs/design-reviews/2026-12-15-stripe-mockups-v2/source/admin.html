@@ -16,6 +16,7 @@
 <!-- shared Westfield monthly account page -->
 <template id="westfield"><div class="search">Search accounts, people, events</div>
 <div class="ph"><div><h1>Westfield PTO</h1><div class="s">Account Host: Dana Whitfield · PTO · Melissa, Texas</div></div><span class="tg info">Monthly</span></div>
+<div class="atabs"><span>Overview</span><span class="on">Payments</span></div>
 <div class="cols"><div>
 <div class="pnl"><h2>Package and payment</h2><div class="b">
   <dl class="akv">
@@ -24,7 +25,6 @@
     <dt>Monthly charge</dt><dd>$135.31 on the 1st ($125.00 plus $10.31 sales tax)</dd>
     <dt>Next charge</dt><dd>Apr 1, 2028</dd>
     <dt>Card</dt><dd>Visa ending 4242 (Dana Whitfield's)</dd>
-    <dt>Sales tax</dt><dd>Melissa, TX 8.25% · no certificate</dd>
     <dt>Refund due if canceled</dt><dd>None this month: Spring Carnival was published Mar 5, 2028</dd>
     <dt>Stripe</dt><dd><u>Open in Stripe</u> (new tab)</dd>
   </dl>
@@ -39,9 +39,8 @@
   <tr><td colspan="4" class="mute">6 more, back to the first charge on Jul 1, 2027</td></tr>
 </table></div>
 </div><div>
-<div class="pnl"><h2>Usage</h2><div class="b"><dl class="akv" style="grid-template-columns:90px 1fr"><dt>Licenses</dt><dd>6 in use (Event Command: unlimited)</dd><dt>Published</dt><dd>4 events, 2 still to come through Jun 12, 2028</dd></dl></div></div>
-<div class="pnl"><h2>Timeline</h2><div class="b tl">
-  <div>Dana published Spring Carnival<div class="d">Mar 5, 2028</div></div>
+<div class="pnl"><h2>Tax and rates</h2><div class="b"><dl class="akv" style="grid-template-columns:90px 1fr"><dt>Sales tax</dt><dd>Melissa, TX 8.25% · no certificate</dd><dt>Teacher rate</dt><dd>Not used</dd><dt>Offer</dt><dd>School pilot (ended Jun 30, 2027)</dd></dl></div></div>
+<div class="pnl"><h2>Payment timeline</h2><div class="b tl">
   <div>$135.31 monthly charge paid<div class="d">Mar 1, 2028</div></div>
   <div>Dana started a yearly checkout and left it unfinished<div class="d">Feb 14, 2028 · not a payment</div></div>
   <div>$135.31 monthly charge paid<div class="d">Feb 1, 2028</div></div>
@@ -49,8 +48,26 @@
 </div></div>
 </div></div></template>
 
+<!-- ============ 11a overview ============ -->
+<section class="screen wide" data-id="11a" data-name="admin-account-overview" data-title="Admin account page: Overview tab keeps one payment line" data-who="Owner, Mar 20, 2028, 1100 px">
+<div class="adm"><nav data-on="acct"></nav><main>
+<div class="search">Search accounts, people, events</div>
+<div class="ph"><div><h1>Westfield PTO</h1><div class="s">Account Host: Dana Whitfield · PTO · Melissa, Texas</div></div><span class="tg info">Monthly</span></div>
+<div class="atabs"><span class="on">Overview</span><span>Payments</span></div>
+<div class="cols"><div>
+<div class="pnl"><h2>Package <u style="text-transform:none;letter-spacing:0;font-weight:400">See Payments</u></h2><div class="b"><p>Event Command, monthly · $135.31 on the 1st · next charge Apr 1, 2028 · card OK</p></div></div>
+<div class="pnl"><h2>Events (4)</h2><div class="b mute">Same as today: the events list</div></div>
+<div class="pnl"><h2>Timeline</h2><div class="b mute">Same as today, without payment entries (they're on Payments)</div></div>
+</div><div>
+<div class="pnl"><h2>Usage</h2><div class="b"><dl class="akv" style="grid-template-columns:90px 1fr"><dt>Licenses</dt><dd>6 in use (Event Command: unlimited)</dd><dt>Published</dt><dd>4 events, 2 still to come through Jun 12, 2028</dd></dl></div></div>
+<div class="pnl"><h2>Hosts (3)</h2><div class="b mute">Same as today</div></div>
+<div class="pnl"><h2>Details</h2><div class="b mute">Same as today</div></div>
+</div></div>
+</main></div>
+</section>
+
 <!-- ============ 11a ============ -->
-<section class="screen wide" data-id="11a" data-name="admin-account-monthly" data-title="Admin account page: Package and payment, monthly" data-who="Owner, Mar 20, 2028, 1100 px">
+<section class="screen wide" data-id="11a" data-name="admin-account-monthly" data-title="Admin account page: Payments tab, monthly" data-who="Owner, Mar 20, 2028, 1100 px">
 <div class="adm"><nav data-on="acct"></nav><main data-tpl="westfield"></main></div>
 </section>
 
