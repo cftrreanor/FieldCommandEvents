@@ -59,7 +59,7 @@
     /* Dark mode uses white for all text, supporting text included: no grey. */
     --foreground: #ffffff;
     --muted: #ffffff;
-    --disabled: #8da2b8;
+    --disabled: #ffffff;
     --on-dark-mute: #ffffff;
     --border: #253a51;
     --field-border: #5f7489;
@@ -196,7 +196,7 @@
   .event-band {
     --focus: #ffffff;
     --muted: #ffffff;
-    --disabled: #8da2b8;
+    --disabled: #ffffff;
     --brand: #ffffff;
     --danger: #ffffff;
   }
@@ -332,14 +332,14 @@ form[data-missing] label:has([data-picker-box]:invalid:placeholder-shown)::after
 }
 
 /* Example text in an empty box never looks typed (lesson L27): quieter than an answer, and in italics. In dark
-   mode it's a softer blue-grey (7.9:1 on a box, 6.9:1 on a raised window): the one allowed exception to "no
-   grey in dark mode" (owner, 2026-11-11). Outside any layer, so it holds over every box's own classes. */
+   mode it's white like every other word: the italics alone set it apart (no grey text in dark mode, owner,
+   2026-12-15). Outside any layer, so it holds over every box's own classes. */
 :root {
   --placeholder: #5b6b7b;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --placeholder: #a3b5c9;
+    --placeholder: #ffffff;
   }
 }
 ::placeholder {
@@ -358,12 +358,31 @@ select:has(> option[value=""][disabled]:checked) option {
 }
 
 /* Dark mode: no grey text, so anything faded with opacity elsewhere (past
-   events, finished shifts, small notes) shows at full strength. Outside any
-   layer, so it wins over the utility classes. */
+   events, finished shifts, scratched bands, days and options that can't be
+   picked, small notes) shows at full strength. Outside any layer, so it wins
+   over the utility classes. */
 @media (prefers-color-scheme: dark) {
   .opacity-90,
   .opacity-80,
-  .opacity-70 {
+  .opacity-70,
+  .opacity-60,
+  .opacity-50,
+  .opacity-40 {
+    opacity: 1;
+  }
+  /* A control faded when it's off (disabled:opacity-…, aria-disabled:opacity-…) shows "off" by shape instead, like
+     OFF in components/setup-parts.tsx: a background fill and a field-border edge, never by fading (owner,
+     2026-12-15). The not-allowed or wait cursor stays. */
+  [class*="disabled:opacity-"]:is(:disabled, [aria-disabled="true"]) {
+    opacity: 1;
+    border: 1px solid var(--field-border);
+    background: var(--background);
+    color: var(--disabled);
+    box-shadow: none;
+    filter: none;
+  }
+  /* A row that fades when the box inside it is off (has-[:disabled]:opacity-…): full strength; the box shows it. */
+  [class*="has-[:disabled]:opacity-"]:has(:disabled) {
     opacity: 1;
   }
 }

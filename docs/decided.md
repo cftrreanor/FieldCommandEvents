@@ -35,7 +35,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - One pinned bottom bar with one filled main button; "not ready" goes in the status text (2026-12-06-volunteer-event #2, 2026-12-07-mobile-foundation-closed).
 - One muted "not ready yet" button style everywhere, Book and Reschedule included (2026-12-10-conference-booking CK2, CK4, 2026-11-08-meetings-start).
 - Exception: festival event-day group cards each keep a solid next-tap button (2026-11-11-group-festivals round 2).
-- Dark mode has no grey supporting text; the one exception is example text in empty boxes, a softer blue-grey in italics (2026-11-07-my-team-part-3 #6, 2026-11-11-group-festivals round 2, 2026-12-06-my-events #21).
+- Dark mode has no grey text, no exceptions: placeholders are white in italics ("e.g. …"), disabled is white and shows "off" by a fill and field-border edge, never by fading (owner, 2026-12-15; replaces the 2026-11-11 placeholder exception).
 - Dashed means optional or an empty slot only; disabled is solid and muted; locked is solid and muted with a lock (2026-11-08-setup-alignment small items #5).
 - Red only for Delete and the final confirm, with dark text on red in dark mode; Unpublish is an outline; one "Remove…" per person (2026-11-08-setup-alignment, 2026-11-10-my-team #6, 2026-10-30-band-contest-mockups light check #4).
 - Exception: the "something to review" dot on ☰ is red with a white ring (2026-12-06-my-events #8).
