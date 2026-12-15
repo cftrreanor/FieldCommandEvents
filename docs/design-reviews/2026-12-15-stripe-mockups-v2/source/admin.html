@@ -8,7 +8,7 @@
   <div class="g">People and accounts</div>
   <div data-k="acct">Accounts</div><div>Follow-ups</div><div>Pricing requests</div>
   <div class="g">Payments</div>
-  <div data-k="pay">Payments</div><div data-k="teach">Teacher rates to check <span class="cnt">3</span></div><div data-k="tax">Tax certificates to check <span class="cnt">3</span></div>
+  <div data-k="pay">Payments</div><div data-k="inv">Unpaid invoices <span class="cnt">1</span></div><div data-k="teach">Teacher rates to check <span class="cnt">3</span></div><div data-k="tax">Tax certificates to check <span class="cnt">3</span></div>
   <div class="g">Setup</div>
   <div>Packages</div><div data-k="offers">Sign-up offers</div><div>System emails</div><div>Activity</div>
 </nav></template>
@@ -230,12 +230,42 @@
 </main></div>
 </section>
 
+<!-- ============ 11g ============ -->
+<template id="invoices"><div class="search">Search accounts, people, events</div>
+<div class="ph"><div><h1>Unpaid invoices</h1><div class="s">One open invoice per account. Card and bank transfer clear on their own; mark checks here.</div></div>
+  <div class="btns" style="margin:0;flex-wrap:nowrap"><span class="abtn p" style="white-space:nowrap">All (4)</span><span class="abtn" style="white-space:nowrap">Due (3)</span><span class="abtn" style="white-space:nowrap">Overdue (1)</span></div></div>
+<table class="pnl" style="border:1px solid var(--border);table-layout:fixed">
+  <tr><th style="width:140px">Account</th><th>What</th><th style="width:84px">Amount</th><th style="width:92px">Sent</th><th style="width:98px">Due</th><th style="width:110px">Status</th><th style="width:176px"></th></tr>
+  <tr class="fail"><td>Westfield PTO<div class="xs mute">To Priya Natarajan</div><div class="xs mt4"><u class="nowrap">Open in Stripe</u></div></td><td>Event Command, yearly, Jul 1, 2028 through Jun 30, 2029<div class="xs mute">PO WPTO-2028-114</div></td><td>$1,082.50</td><td class="nowrap">Jun 2, 2028</td><td class="nowrap">Jul 2, 2028</td><td><span class="tg warn">Overdue</span><div class="xs mute mt4">Warned Jul 17. Moves to Free Aug 1, 2028.</div></td><td><div style="display:flex;flex-direction:column;align-items:flex-start;gap:4px"><span class="abtn nowrap">Mark paid by check</span><span class="abtn">Resend</span></div></td></tr>
+  <tr><td>Lincoln Band Boosters<div class="xs mute">To Sam Ortiz</div><div class="xs mt4"><u class="nowrap">Open in Stripe</u></div></td><td>Competition Command, yearly, Aug 1, 2028 through Jul 31, 2029 (tax-exempt)</td><td>$2,500.00</td><td class="nowrap">Jul 6, 2028</td><td class="nowrap">Aug 5, 2028</td><td><span class="tg">Due</span></td><td><div style="display:flex;flex-direction:column;align-items:flex-start;gap:4px"><span class="abtn nowrap">Mark paid by check</span><span class="abtn">Resend</span></div></td></tr>
+  <tr><td>Riverside Choir Boosters<div class="xs mute">To Ana Ruiz</div><div class="xs mt4"><u class="nowrap">Open in Stripe</u></div></td><td>Choir festival pass, Riverside Fall Sing, Oct 7, 2028 (tax-exempt)<div class="xs mute">PO RCB-0412</div></td><td>$125.00</td><td class="nowrap">Jul 1, 2028</td><td class="nowrap">Jul 31, 2028</td><td><span class="tg">Due</span></td><td><div style="display:flex;flex-direction:column;align-items:flex-start;gap:4px"><span class="abtn nowrap">Mark paid by check</span><span class="abtn">Resend</span></div></td></tr>
+  <tr><td>Oak Grove PTA<div class="xs mute">To Kim Tran</div><div class="xs mt4"><u class="nowrap">Open in Stripe</u></div></td><td>School fair pass, Oak Grove Fall Festival, Oct 14, 2028</td><td>$108.25</td><td class="nowrap">Jul 12, 2028</td><td class="nowrap">Aug 11, 2028</td><td><span class="tg">Due</span></td><td><div style="display:flex;flex-direction:column;align-items:flex-start;gap:4px"><span class="abtn nowrap">Mark paid by check</span><span class="abtn">Resend</span></div></td></tr>
+</table>
+<p class="xs mute mt8">Paid invoices move to Payments.</p></template>
+
+<section class="screen wide" data-id="11g" data-name="admin-unpaid-invoices" data-title="Admin: unpaid invoices" data-who="Owner, Jul 17, 2028">
+<div class="adm"><nav data-on="inv"></nav><main data-tpl="invoices"></main></div>
+</section>
+
+<section class="screen wide" data-id="11g" data-name="admin-mark-paid-by-check" data-title="Admin: mark paid by check" data-who="Owner, Jul 20, 2028 (Westfield's check arrived)">
+<div class="adm"><nav data-on="inv"></nav><main data-tpl="invoices" data-dlg="check" style="min-height:640px"></main></div>
+</section>
+<template id="check"><div class="scr"><div class="dlg"><div class="t">Mark paid by check: Westfield PTO<span class="xx">✕</span></div><div class="c">
+  <p>Invoice FCE-2028-0142 · Event Command, yearly · $1,082.50 due Jul 2, 2028</p>
+  <label class="al">Check number</label><div class="ai">1047</div>
+  <label class="al">Date received</label><div class="ai">Jul 20, 2028</div>
+  <label class="al">Amount</label><div class="ai">$1,082.50</div>
+  <div class="eff"><b>What changes</b>The invoice is marked paid in Stripe, the overdue warning goes away, and Event Command carries on through Jun 30, 2029. Our receipt is emailed to Dana Whitfield and Priya Natarajan.</div>
+</div><div class="ft"><span class="abtn">Cancel</span><span class="abtn p">Mark paid</span></div></div></div></template>
+
 <script>
 (function(){
   const nav=document.getElementById('nav').innerHTML;
   document.querySelectorAll('nav[data-on]').forEach(n=>{const k=n.dataset.on;n.outerHTML=nav.replace('data-k="'+k+'"','class="on"');});
   const w=document.getElementById('westfield').innerHTML;
   document.querySelectorAll('main[data-tpl="westfield"]').forEach(m=>m.innerHTML=w);
+  const inv=document.getElementById('invoices').innerHTML, chk=document.getElementById('check').innerHTML;
+  document.querySelectorAll('main[data-tpl="invoices"]').forEach(m=>m.innerHTML=inv+(m.dataset.dlg?chk:''));
 })();
 </script>
 <script src="kit.js"></script>

@@ -2,8 +2,9 @@
 
 Throwaway drawings of every state listed in `docs/design-specs/2026-12-15-stripe-payments-screens.md`, drawn to the
 rules in `docs/design-decisions/2026-12-04-stripe-payments.md` (1–20, B1–B12) with the review's Should fix and Polish
-lists applied. Phone screens are 390 px wide, light mode; admin screens are 1100 px. 88 PNGs for 70 IDs (the spec's 71, less 01i, dropped by owner decision 22)
-(02, 05c, 08b, 09e, 09i, 09o, 09p, 10a, 10c, 10f, 10g, 10j, 10k, and 10l are two states each; 11b and 11d hold four and two).
+lists applied. Phone screens are 390 px wide, light mode; admin screens are 1100 px. 105 PNGs for 80 IDs
+(02, 05c, 08b, 09e, 09i, 09o, 09p, 10a, 10c, 10f, 10g, 10j, 10k, 10l, 01l, 10o, and 11g are two states each; 11b, 11d, and 09r
+hold four, two, and three). The invoice screens (owner decision 29) are 01l, 08d, 09r, 10n, 10o, and 11g.
 
 - **Sources (committed):** `source/*.html`, with `source/mock.css` (tokens from `src/app/globals.css`) and
   `source/kit.js` (the caption strip, headers, and email frame). Logo from `public/logo.png`; Inter from the system.
@@ -30,6 +31,8 @@ lists applied. Phone screens are 390 px wide, light mode; admin screens are 1100
 | 01f | `01f-teacher-rate-school-email.png` | Teacher rate: school name and school email; a personal email turned away (Elena Alvarez, Account Host, Ms. Alvarez's classes, Jan 8, 2027) | `order.html` |
 | 01g | `01g-teacher-rate-code.png` | Teacher rate: enter the 6-digit code (Elena Alvarez, Jan 8, 2027, 10:12 AM) | `order.html` |
 | 01h | `01h-teacher-rate-unlocked.png` | Teacher rate unlocked: $48 a year or $6 a month (Elena Alvarez, Jan 8, 2027) | `order.html` |
+| 01l | `01l-pay-by-invoice-yearly.png` | Pay by invoice: yearly renewal (net 30) (Dana Whitfield, Account Host, Westfield PTO, Jun 2, 2028 (from Renew Event Command, after 09e)) | `order.html` |
+| 01l | `01l-pay-by-invoice-pass.png` | Pay by invoice: band contest pass (event 30 or more days away) (Dana Whitfield, Westfield PTO on Free, Mar 3, 2028 (from 01c)) | `order.html` |
 | 02 | `02-not-account-host.png` | Not the Account Host: ask Dana (Marcus Lee, Co-host, Westfield PTO, Dec 15, 2026) | `order.html` |
 | 02 | `02-not-account-host-sent.png` | Not the Account Host: asked (Marcus Lee, Co-host, Dec 15, 2026) | `order.html` |
 | 03a | `03a-payment-setup-first-sign-in.png` | Payment setup at first sign-in (TMEA 2027 offer) (Sam Ortiz, Account Host, Lincoln Band Boosters, Apr 1, 2027) | `order.html` |
@@ -60,6 +63,7 @@ lists applied. Phone screens are 390 px wide, light mode; admin screens are 1100
 | 08b | `08b-publish-blocked-cohost.png` | Publish blocked: Co-host (Marcus Lee, Co-host, Westfield PTO on Free, Mar 3, 2028) | `after.html` |
 | 08b | `08b-publish-blocked-cohost-sent.png` | Publish blocked: Co-host, after asking (Marcus Lee, Co-host, Mar 3, 2028) | `after.html` |
 | 08c | `08c-publish-pass-added.png` | Publish: pass added, ready to publish (Dana Whitfield, Mar 3, 2028 (back from Stripe)) | `after.html` |
+| 08d | `08d-publish-pass-invoice-sent.png` | Publish: pass added by invoice, ready to publish (Dana Whitfield, Mar 3, 2028 (after 01l, pass)) | `after.html` |
 | 09a | `09a-card-free.png` | Account card: Free (Elena Alvarez, Account Host, Ms. Alvarez's classes, Jan 8, 2027) | `account.html` |
 | 09b | `09b-card-free-until-set-up.png` | Account card: free until, payment set up (Sam Ortiz, Account Host, Lincoln Band Boosters, Apr 1, 2027 (after 03a)) | `account.html` |
 | 09c | `09c-card-free-until-not-set-up.png` | Account card: free until, payment not set up (reminder) (Sam Ortiz, Lincoln Band Boosters, Jun 1, 2027 (chose Remind me later)) | `account.html` |
@@ -81,6 +85,9 @@ lists applied. Phone screens are 390 px wide, light mode; admin screens are 1100
 | 09p | `09p-card-teacher-rate.png` | Account card: teacher rate (nothing shown about the check) (Elena Alvarez, Ms. Alvarez's classes, Feb 2, 2027) | `account.html` |
 | 09p | `09p-card-teacher-rate-not-confirmed.png` | Account card: teacher rate not confirmed (Elena Alvarez, Feb 20, 2027) | `account.html` |
 | 09q | `09q-card-cohost-view.png` | Account card: Co-host view (after moving to Free) (Marcus Lee, Co-host, Westfield PTO, Jul 1, 2028) | `account.html` |
+| 09r | `09r-card-invoice-sent.png` | Account card: invoice sent (yearly renewal) (Dana Whitfield, Westfield PTO, Jun 2, 2028 (after 01l, yearly)) | `account.html` |
+| 09r | `09r-card-invoice-overdue.png` | Account card: invoice overdue, day-45 warning (amber) (Dana Whitfield, Westfield PTO, Jul 17, 2028 (45 days after sending)) | `account.html` |
+| 09r | `09r-card-pass-invoice-overdue.png` | Account card: pass invoice unpaid, new registrations stopped (event stays published) (Dana Whitfield, Westfield PTO on Free, Sep 8, 2028 (pass invoice sent Jul 10, due Aug 9, warned Aug 24)) | `account.html` |
 | 10a | `10a-email-package-on.png` | Email: package is on (to Dana Whitfield, Dec 15, 2026) | `emails.html` |
 | 10a | `10a-email-package-on-paid-by-someone-else.png` | Email: package is on, paid by someone else (to Dana Whitfield and Priya Natarajan, Dec 11, 2026) | `emails.html` |
 | 10b | `10b-email-pay-link.png` | Email: pay link (to Priya Natarajan, Dec 10, 2026) | `emails.html` |
@@ -100,6 +107,9 @@ lists applied. Phone screens are 390 px wide, light mode; admin screens are 1100
 | 10k | `10k-email-not-a-teacher.png` | Email: teacher rate not confirmed (to Elena Alvarez, Feb 20, 2027) | `emails.html` |
 | 10l | `10l-email-tmea-set-up.png` | Email: TMEA June 1, payment set up (to Sam Ortiz, Jun 1, 2027) | `emails.html` |
 | 10l | `10l-email-tmea-not-set-up.png` | Email: TMEA June 1, payment not set up (to Sam Ortiz, Jun 1, 2027) | `emails.html` |
+| 10n | `10n-email-invoice.png` | Email: the invoice (Stripe sends it, with our name, logo, and words) (to Priya Natarajan, copy to Dana Whitfield, Jun 2, 2028 (after 01l, yearly)) | `emails.html` |
+| 10o | `10o-email-invoice-overdue.png` | Email: invoice overdue, day-45 warning (to Dana Whitfield and Priya Natarajan, Jul 17, 2028) | `emails.html` |
+| 10o | `10o-email-pass-invoice-registrations-stopped.png` | Email: pass invoice unpaid, new registrations stopped (to Dana Whitfield and Priya Natarajan, Sep 8, 2028) | `emails.html` |
 | 11a | `11a-admin-account-monthly.png` | Admin account page: Package and payment, monthly (Owner, Mar 20, 2028, 1100 px) | `admin.html` |
 | 11b | `11b-admin-change-free-period.png` | Admin: change free period on a monthly account before its first charge (Owner, Mar 4, 2027) | `admin.html` |
 | 11b | `11b-admin-cancel-monthly.png` | Admin: cancel monthly payment (Owner, Mar 20, 2028) | `admin.html` |
@@ -110,6 +120,8 @@ lists applied. Phone screens are 390 px wide, light mode; admin screens are 1100
 | 11d | `11d-admin-tax-certificates-to-check.png` | Admin: tax certificates to check (Owner, Apr 2, 2027) | `admin.html` |
 | 11e | `11e-admin-home.png` | Admin home: counts and the watch flag (Owner, Apr 16, 2028) | `admin.html` |
 | 11f | `11f-admin-sign-up-offer.png` | Admin: sign-up offer settings (Owner) | `admin.html` |
+| 11g | `11g-admin-unpaid-invoices.png` | Admin: unpaid invoices (Owner, Jul 17, 2028) | `admin.html` |
+| 11g | `11g-admin-mark-paid-by-check.png` | Admin: mark paid by check (Owner, Jul 20, 2028 (Westfield's check arrived)) | `admin.html` |
 
 ## Couldn't draw as written, or two rules seemed to conflict
 
