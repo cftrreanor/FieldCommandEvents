@@ -76,3 +76,11 @@ charged, sales tax included ("this $135.31 counts toward it", "Cancel and get $1
 proportion. B10a's example was wrong: band contests are in Competition Command, and the months after Spring Band Classic
 (Apr 12) are May, June, and July. Drawn as Competition Command ($2,500) to Event Command ($1,000): the full difference
 for 8 months is $1,000.00, or $375.00 for May, June, and July ($1,500 × 3/12).
+
+## From the v2 mock-ups (2026-12-15)
+
+| # | Question | Decision | Notes |
+|---|---|---|---|
+| 21 | Which receipt | Owner: **only ours** (amends B11c) | Stripe's receipts are off too; our email is the receipt: amount, tax, card, dates, and the switch-to-yearly line on monthly |
+| 22 | District Command and "Ask us" prices | Owner: **drop for now** | Not shown or sold online; no "Ask us" order screen in release 1. Interest comes first |
+| 23 | A pay link during a free period | Owner: **the payer gets the same start choices as the Account Host** (B11d, B11d+) | Yearly: charged at the start (the payer's card is saved for it), paid today, or a month they pick; monthly: the two monthly choices. Coverage and next renewal shown for each |
