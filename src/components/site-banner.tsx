@@ -48,7 +48,7 @@ export function SiteBannerView({
               await onDismiss();
             });
           }}
-          className="-mt-1 -mr-2 grid size-9 shrink-0 place-items-center rounded-md text-lg leading-none text-muted hover:bg-black/5 hover:text-foreground"
+          className="-mt-2 -mb-1 -mr-3 -ml-1 grid size-11 shrink-0 place-items-center rounded-md text-lg leading-none text-muted hover:bg-black/5 hover:text-foreground"
         >
           ×
         </button>

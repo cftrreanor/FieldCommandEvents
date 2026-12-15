@@ -192,7 +192,7 @@ function FeedbackForm({
                 setShotError("That picture didn't work. Try a PNG or JPEG.");
               }
             }}
-            className="block w-full text-sm file:mr-3 file:min-h-10 file:rounded-md file:border file:border-border file:bg-surface file:px-3 file:text-sm file:font-medium"
+            className="block w-full text-sm file:mr-3 file:min-h-11 file:rounded-md file:border file:border-field-border file:bg-surface file:px-3 file:text-sm file:font-medium"
           />
         </Field>
         {signedInAs ? (
