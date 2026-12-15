@@ -12,8 +12,8 @@
   <div class="section">
     <p class="q">What should they pay for?</p>
     <div class="opts">
-      <div class="opt sel"><span class="rd"></span><div><div class="h">Event Command, yearly</div><div class="d">$1,000 plus any sales tax, paid when they open the link. Covers Jul 1, 2027 through Jun 30, 2028.</div></div></div>
-      <div class="opt"><span class="rd"></span><div><div class="h">Event Command, monthly</div><div class="d">$125 a month plus any sales tax, charged to their card from Jul 1, 2027 until you or they cancel.</div></div></div>
+      <div class="opt sel"><span class="rd"></span><div><div class="h">Event Command, yearly</div><div class="d">$1,000 a year plus any sales tax. They pick when it starts and is charged, as you would: Jul 1, 2027, paid today, or a month they pick.</div></div></div>
+      <div class="opt"><span class="rd"></span><div><div class="h">Event Command, monthly</div><div class="d">$125 a month plus any sales tax, on their card until you or they cancel. They pick the first charge: Jul 1, 2027 or a month they pick.</div></div></div>
       <div class="opt"><span class="rd"></span><div><div class="h">A pass for one event</div><div class="d">You pick the event next.</div></div></div>
     </div>
   </div>
@@ -23,7 +23,7 @@
     <div class="f"><span class="l">Note to them (optional)</span><div class="inp ta">Hi Priya, this is the Event Command package the board approved in November. Thanks for handling it.</div></div>
   </div>
   <div class="section stack12">
-    <p class="sm mute">We email Priya the link from you, with your note. It works for 30 days, until Jan 9, 2027. Stripe sends the receipt to Priya and to you.</p>
+    <p class="sm mute">We email Priya the link from you, with your note. It works for 30 days, until Jan 9, 2027. We email the receipt to Priya and to you.</p>
     <div class="btn p">Send pay link</div>
   </div>
 </div>
@@ -64,8 +64,19 @@
   <span class="addr sm mt4">dana.whitfield@example.com</span>
   <div class="notice mt16"><span class="t">Dana's note</span><p>Hi Priya, this is the Event Command package the board approved in November. Thanks for handling it.</p></div>
   <div class="section">
-    <p><b>Event Command, yearly</b></p>
-    <p class="mt4">Covers Jul 1, 2027 through Jun 30, 2028. Yearly is paid once and never renews on its own.</p>
+    <p><b>Event Command, yearly, $1,000 a year</b></p>
+    <p class="sm mute mt4">Westfield PTO's school pilot is free through Jun 30, 2027. Yearly is paid once and never renews on its own.</p>
+  </div>
+  <div class="section">
+    <p class="q">When should the paid package start?</p>
+    <div class="opts">
+      <div class="opt sel"><span class="rd"></span><div><div class="h">Jul 1, 2027, charged then</div>
+        <div class="d">Your card is saved and charged on Jul 1, 2027. Nothing today. Covers Jul 1, 2027 through Jun 30, 2028. Next renewal: Jul 1, 2028.</div></div></div>
+      <div class="opt"><span class="rd"></span><div><div class="h">Jul 1, 2027, paid today</div>
+        <div class="d">Charged $1,082.50 today. Westfield stays free through Jun 30, 2027, then the paid year runs to Jun 30, 2028. Next renewal: Jul 1, 2028.</div></div></div>
+      <div class="opt"><span class="rd"></span><div><div class="h">A month I pick</div>
+        <div class="d">Charged on the 1st of that month, and the year runs 12 months from then. Westfield's free period ends the day before.</div></div></div>
+    </div>
   </div>
   <div class="section stack12">
     <div class="zip"><div class="f"><span class="l">Billing ZIP</span><div class="inp num">75454</div></div><p class="sm mute" style="padding-bottom:10px">Melissa, TX</p></div>
@@ -73,12 +84,58 @@
     <div class="sum">
       <span>Event Command, yearly</span><span class="r">$1,000.00</span>
       <span>Sales tax (Melissa, TX 8.25%)</span><span class="r">$82.50</span>
-      <span class="tot">Due today</span><span class="tot r">$1,082.50</span>
+      <span>Total, charged Jul 1, 2027</span><span class="r">$1,082.50</span>
+      <span class="tot">Due today</span><span class="tot r">$0.00</span>
     </div>
-    <p class="sm mute">You finish on Stripe's secure page. Stripe sends the receipt to you and to Dana.</p>
-    <div class="btn p">Pay $1,082.50 by card</div>
+    <p class="sm mute">Stripe saves your card. We email you and Dana 7 days before the charge, and the receipt after it.</p>
+    <div class="btn p">Save card</div>
     <a class="lnk">Can't pay by card? Ask for an invoice</a>
     <p class="sm mute">Invoices are for a year at a time.</p>
+  </div>
+  <div class="section stack8">
+    <p class="sm">Questions? Reply to Dana's email to reach her.</p>
+    <p class="sm mute">This link works until Jan 9, 2027.</p>
+  </div>
+  <div class="section">
+    <div class="fold"><div class="sumrow">What's included</div></div>
+    <div class="fold open"><div class="sumrow">Refunds</div><div class="body"><p>Refunds go back to the card that paid. You or Dana can ask.</p></div></div>
+  </div>
+</div>
+</section>
+
+<section class="screen" data-id="05c" data-name="payer-page-monthly" data-title="Payer's page, monthly pay link (no sign-in, no app menus)" data-who="Priya Natarajan, treasurer, Dec 11, 2026">
+<div data-plainbar></div>
+<div class="page">
+  <h1>Pay for Westfield PTO's Event Command</h1>
+  <p class="sub">Dana Whitfield, Account Host for Westfield PTO, asked you to pay.</p>
+  <span class="addr sm mt4">dana.whitfield@example.com</span>
+  <div class="notice mt16"><span class="t">Dana's note</span><p>Hi Priya, the board chose monthly for Event Command. Thanks for handling it.</p></div>
+  <div class="section">
+    <p><b>Event Command, monthly, $125 a month</b></p>
+    <p class="sm mute mt4">Westfield PTO's school pilot is free through Jun 30, 2027. Monthly is charged to your card each month until you or Dana cancel.</p>
+  </div>
+  <div class="section">
+    <p class="q">When should the first charge be?</p>
+    <div class="opts">
+      <div class="opt sel"><span class="rd"></span><div><div class="h">Jul 1, 2027, after the free period</div>
+        <div class="d">Your card is saved. Nothing today. Then the 1st of each month.</div></div></div>
+      <div class="opt"><span class="rd"></span><div><div class="h">A month I pick</div>
+        <div class="d">First charge on the 1st of that month. Westfield's free period ends the day before.</div></div></div>
+    </div>
+  </div>
+  <div class="section stack12">
+    <div class="zip"><div class="f"><span class="l">Billing ZIP</span><div class="inp num">75454</div></div><p class="sm mute" style="padding-bottom:10px">Melissa, TX</p></div>
+    <div class="chk"><span class="bx"></span><span>Our group is tax-exempt <span class="i">i</span></span></div>
+    <div class="sum">
+      <span>Event Command, monthly</span><span class="r">$125.00</span>
+      <span>Sales tax (Melissa, TX 8.25%)</span><span class="r">$10.31</span>
+      <span>Each month, from Jul 1, 2027</span><span class="r">$135.31</span>
+      <span class="tot">Due today</span><span class="tot r">$0.00</span>
+    </div>
+    <p class="sm mute">Stripe saves your card. We email you and Dana 7 days before the first charge, and a receipt after each one.</p>
+    <div class="btn p">Save card</div>
+    <a class="lnk">Can't pay by card? Ask for an invoice</a>
+    <p class="sm mute">Invoices are for a year at a time, at the yearly price.</p>
   </div>
   <div class="section stack8">
     <p class="sm">Questions? Reply to Dana's email to reach her.</p>
@@ -102,7 +159,7 @@
       <dt>For</dt><dd>Westfield PTO's Event Command, yearly</dd>
       <dt>Covers</dt><dd>Jul 1, 2027 through Jun 30, 2028</dd>
       <dt>Paid</dt><dd class="num">$1,082.50 on Dec 11, 2026</dd>
-      <dt>Receipt</dt><dd>Stripe sent it to <span class="addr">priya.natarajan@example.com</span></dd>
+      <dt>Receipt</dt><dd>We emailed it to <span class="addr">priya.natarajan@example.com</span></dd>
     </dl>
   </div>
   <div class="section stack8">
@@ -119,7 +176,7 @@
 <div class="page">
   <h1>Payment received</h1>
   <div class="spinrow mt16" role="status"><span class="spin"></span><p>Setting up Westfield PTO's Event Command…</p></div>
-  <p class="mt16">You can close this page. Stripe emails your receipt to</p>
+  <p class="mt16">You can close this page. We email your receipt to</p>
   <span class="addr">priya.natarajan@example.com</span>
   <p class="mt8">and we'll let Dana Whitfield know when it's on. Opening the link again shows this payment.</p>
   <div class="section stack8">

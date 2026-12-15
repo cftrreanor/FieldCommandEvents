@@ -2,8 +2,8 @@
 
 Throwaway drawings of every state listed in `docs/design-specs/2026-12-15-stripe-payments-screens.md`, drawn to the
 rules in `docs/design-decisions/2026-12-04-stripe-payments.md` (1–20, B1–B12) with the review's Should fix and Polish
-lists applied. Phone screens are 390 px wide, light mode; admin screens are 1100 px. 88 PNGs for the spec's 71 IDs
-(02, 08b, 09e, 09i, 09o, 09p, 10a, 10c, 10f, 10g, 10j, 10k, and 10l are two states each; 11b and 11d hold four and two).
+lists applied. Phone screens are 390 px wide, light mode; admin screens are 1100 px. 88 PNGs for 70 IDs (the spec's 71, less 01i, dropped by owner decision 22)
+(02, 05c, 08b, 09e, 09i, 09o, 09p, 10a, 10c, 10f, 10g, 10j, 10k, and 10l are two states each; 11b and 11d hold four and two).
 
 - **Sources (committed):** `source/*.html`, with `source/mock.css` (tokens from `src/app/globals.css`) and
   `source/kit.js` (the caption strip, headers, and email frame). Logo from `public/logo.png`; Inter from the system.
@@ -30,7 +30,6 @@ lists applied. Phone screens are 390 px wide, light mode; admin screens are 1100
 | 01f | `01f-teacher-rate-school-email.png` | Teacher rate: school name and school email; a personal email turned away (Elena Alvarez, Account Host, Ms. Alvarez's classes, Jan 8, 2027) | `order.html` |
 | 01g | `01g-teacher-rate-code.png` | Teacher rate: enter the 6-digit code (Elena Alvarez, Jan 8, 2027, 10:12 AM) | `order.html` |
 | 01h | `01h-teacher-rate-unlocked.png` | Teacher rate unlocked: $48 a year or $6 a month (Elena Alvarez, Jan 8, 2027) | `order.html` |
-| 01i | `01i-order-ask-us-price.png` | A package with an "Ask us" price: District Command (Dana Whitfield, Westfield PTO, Dec 15, 2026) | `order.html` |
 | 02 | `02-not-account-host.png` | Not the Account Host: ask Dana (Marcus Lee, Co-host, Westfield PTO, Dec 15, 2026) | `order.html` |
 | 02 | `02-not-account-host-sent.png` | Not the Account Host: asked (Marcus Lee, Co-host, Dec 15, 2026) | `order.html` |
 | 03a | `03a-payment-setup-first-sign-in.png` | Payment setup at first sign-in (TMEA 2027 offer) (Sam Ortiz, Account Host, Lincoln Band Boosters, Apr 1, 2027) | `order.html` |
@@ -43,7 +42,8 @@ lists applied. Phone screens are 390 px wide, light mode; admin screens are 1100
 | 04f | `04f-yearly-downgrade.png` | Yearly downgrade with an upcoming event the smaller package doesn't include (Sam Ortiz, Lincoln Band Boosters on Competition Command yearly (Aug 1, 2027 through Jul 31, 2028), Nov 20, 2027) | `order.html` |
 | 05a | `05a-pay-link-form.png` | Pay-link form (Dana Whitfield, Account Host, Westfield PTO, Dec 10, 2026) | `paylinks.html` |
 | 05b | `05b-account-pay-link-sent.png` | Account card: pay link sent (Dana Whitfield, Westfield PTO, Dec 10, 2026) | `paylinks.html` |
-| 05c | `05c-payer-page.png` | Payer's page (no sign-in, no app menus) (Priya Natarajan, treasurer, Dec 11, 2026) | `paylinks.html` |
+| 05c | `05c-payer-page.png` | Payer's page, yearly pay link, with the three start choices (no sign-in, no app menus) (Priya Natarajan, treasurer, Dec 11, 2026) | `paylinks.html` |
+| 05c | `05c-payer-page-monthly.png` | Payer's page, monthly pay link, with the two monthly start choices (Priya Natarajan, treasurer, Dec 11, 2026) | `paylinks.html` |
 | 05d | `05d-payer-paid-thank-you.png` | Payer: Paid, thank you (Priya Natarajan, Dec 11, 2026 (also what the link shows if opened again)) | `paylinks.html` |
 | 05e | `05e-payer-setting-up.png` | Payer: payment received, still setting up (Priya Natarajan, Dec 11, 2026) | `paylinks.html` |
 | 05f | `05f-payer-already-paid.png` | Payer: already paid by Dana (Priya Natarajan, Dec 14, 2026) | `paylinks.html` |
@@ -130,13 +130,17 @@ left as drawn.
 6. **Resolved: the window wording carries the year.** The fix asked for "Apr 3, 2027"; the drawn charge is Apr 1,
    2028, so it reads "Switch to yearly by Apr 3, 2028 at 11:59 PM Central Time…" (04b, 09h, 10e).
 7. **Resolved: keep as drawn.** The renewal reminder is a month before the renewal date (Westfield: Jun 1, 2028).
-8. **Open (owner): District Command (01i).** No doc says what it adds. Drawn without a feature list.
+8. **Resolved (owner decision 22): District Command dropped for now.** 01i is removed, and no screen shows District
+   Command or an "Ask us" price.
 9. **Resolved: keep as drawn.** Yearly "charged later" (01a's default, 01e, 03a) uses "Save card" and Stripe's
    save-the-card page, as monthly does.
-10. **Open (owner): our receipt or Stripe's.** 10e is drawn as our own email with the receipt lines. If Stripe's
-    receipt goes too, Dana gets two.
-11. **Open (owner): a yearly pay link during a free period** (05a) is drawn as "paid today" for Jul 1, 2027
-    through Jun 30, 2028, since a payer's card isn't kept for a later yearly charge.
+10. **Resolved (owner decision 21): only our receipts.** Stripe sends none. Our package-on emails (10a) and monthly
+    emails (10e) are the receipt, with the amount, tax, card, and dates. Screens say "We emailed your receipt"
+    (05a, 05c, 05d, 05e, 07b).
+11. **Resolved (owner decision 23): the payer gets the same start choices as the Account Host.** 05c (yearly) has
+    the three choices, each with what it covers and its next renewal: charged Jul 1, 2027 with the payer's card
+    saved, paid today, or a month they pick. 05c monthly has the two monthly choices. The pay-link form (05a) and
+    email (10b) no longer promise one charge date.
 12. **Resolved: keep as drawn.** "Hand it over" on the payer's monthly page (05h) asks Dana to send a pay link to
     someone else; Priya's card is charged until the new person pays.
 13. **Resolved: tax is refunded in proportion with the amount.** Admin 11b shows $506.67 plus $41.80. The customer
