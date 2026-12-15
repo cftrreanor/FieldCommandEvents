@@ -27,3 +27,13 @@ teacher rate checked by a person, only the Account Host chooses).
 |---|---|---|---|
 | 10 | Business entity, tax ID, and bank account | Owner: **done** | Nothing outside the app blocks live payments now, apart from the accountant's sales-tax answer |
 | 11 | Sales tax | Owner: **plan for Stripe Tax** (replaces #8) | Checkout uses Stripe Tax and offers a tax-exempt option (schools, PTOs, and boosters with an exemption certificate). The owner asks the accountant whether Texas sales tax applies and what proof exempt groups must give; if the answer is no, Stripe Tax and the option are dropped. The mock-ups don't show this step yet |
+
+## Mock-up review decisions (2026-12-15)
+
+Review: docs/design-reviews/2026-12-04-stripe-mockups.md. Real prices from admin: Schedule Command $7/$60, Volunteer
+Command $30/$240, Event Command $125/$1,000, Competition Command $315/$2,500; passes $50–$150. Band contests and choir
+festivals are in Competition Command, not Event Command (the mock-ups need updating).
+
+| # | Question | Decision | Notes |
+|---|---|---|---|
+| 12 | One month of monthly can stand in for a pass or a year | Owner: **keep cancel-anytime and watch for it** | Admin flags an account that cancels monthly within 2 months while it has events still to come, so the owner can follow up. A monthly price at or above the passes was ruled out (it would push Schedule Command and Volunteer Command monthly up past $75 and $100); closing sign-ups breaks the stay-live promise. If it happens often, a 12-month commitment billed monthly is the fallback for new monthly accounts |
