@@ -16,7 +16,7 @@ lists applied. Phone screens are 390 px wide, light mode; admin screens are 1100
   screens are alternate branches of one story (pilot, yearly, monthly, Volunteer Command monthly, Free); each
   caption names the date and the state it's drawn in.
 - **Tax math:** $1,000 → $82.50 tax ($1,082.50); $125 → $10.31 ($135.31); $150 → $12.38 ($162.38); $48 → $3.96
-  ($51.96); $30 → $2.48 ($32.48); $875 → $72.19 ($947.19). Prorated: whole months left × price/12.
+  ($51.96); $30 → $2.48 ($32.48); the 04b switch: $1,082.50 − $135.31 already paid = $947.19. Prorated: whole months left × price/12.
 
 ## Every state
 
@@ -109,54 +109,42 @@ lists applied. Phone screens are 390 px wide, light mode; admin screens are 1100
 | 11d | `11d-admin-teacher-rates-to-check.png` | Admin: teacher rates to check (Owner, Feb 15, 2027) | `admin.html` |
 | 11d | `11d-admin-tax-certificates-to-check.png` | Admin: tax certificates to check (Owner, Apr 2, 2027) | `admin.html` |
 | 11e | `11e-admin-home.png` | Admin home: counts and the watch flag (Owner, Apr 16, 2028) | `admin.html` |
-| 11f | `11f-admin-sign-up-offer.png` | Admin: sign-up offer settings (Owner, Mar 1, 2027) | `admin.html` |
+| 11f | `11f-admin-sign-up-offer.png` | Admin: sign-up offer settings (Own## Couldn't draw as written, or two rules seemed to conflict
 
-## Couldn't draw as written, or two rules seemed to conflict
+First listed 2026-12-15. Resolutions from the coordinator's fix round are marked; the owner's open questions are
+left as drawn.
 
-Listed for the owner; none resolved here.
+1. **Resolved: keep the order.** The Pay button comes after the yearly/monthly choice, the start choices, and the
+   ZIP and tax lines (B11d, B11d+, B12), so it can't sit right under the choice. This is accepted. Measured from the
+   top of the page at 390 px: 01a 1,213 px (round 1: about 1,750), 01b 1,335 px, 03a 1,311 px.
+2. **Resolved: name the amount actually charged, tax included.** "this $135.31 counts toward it" (04b, 09h, 10e),
+   "this month's $135.31 isn't refunded" (09k), "Cancel and get $135.31 back" (09j). Every total includes tax. 04b
+   now subtracts the $135.31 already paid from the $1,082.50 year.
+3. **Resolved: keep the 04f redraw.** B10a's example didn't add up ($253.33 is 4 months, not "May and June") and put
+   a band contest under Event Command. 04f is Lincoln moving from Competition Command to Event Command: $1,000.00 in
+   full, or $375.00 for May, June, and July after Spring Band Classic.
+4. **Resolved: 03a's subtitle no longer says "Nothing is charged today"**, because of the "paid today" choice. Each
+   choice says when it's charged. 03b (monthly, no pay-today choice) keeps the line.
+5. **01c says Westfield is on Free**, but the school pilot includes everything through Jun 30, 2027, so the pass and
+   Publish story (01c, 08a to 08c, 09o, 10j) is dated Mar 3, 2028, where Westfield is on Free. Drawn that way.
+6. **Resolved: the window wording carries the year.** The fix asked for "Apr 3, 2027"; the drawn charge is Apr 1,
+   2028, so it reads "Switch to yearly by Apr 3, 2028 at 11:59 PM Central Time…" (04b, 09h, 10e).
+7. **Resolved: keep as drawn.** The renewal reminder is a month before the renewal date (Westfield: Jun 1, 2028).
+8. **Open (owner): District Command (01i).** No doc says what it adds. Drawn without a feature list.
+9. **Resolved: keep as drawn.** Yearly "charged later" (01a's default, 01e, 03a) uses "Save card" and Stripe's
+   save-the-card page, as monthly does.
+10. **Open (owner): our receipt or Stripe's.** 10e is drawn as our own email with the receipt lines. If Stripe's
+    receipt goes too, Dana gets two.
+11. **Open (owner): a yearly pay link during a free period** (05a) is drawn as "paid today" for Jul 1, 2027
+    through Jun 30, 2028, since a payer's card isn't kept for a later yearly charge.
+12. **Resolved: keep as drawn.** "Hand it over" on the payer's monthly page (05h) asks Dana to send a pay link to
+    someone else; Priya's card is charged until the new person pays.
+13. **Resolved: tax is refunded in proportion with the amount.** Admin 11b shows $506.67 plus $41.80. The customer
+    refund screens now show the tax line the same way: 04f (tax-exempt, $0.00), 09j ($125.00 plus $10.31), 09o pass
+    ($150.00 plus $12.38), 09o yearly ($1,000.00 plus $82.50), and the 10i email.
+14. **Resolved: keep as drawn.** The Co-host's "Ask Dana to renew" (09q) follows B6's pattern.
 
-1. **The Pay button can't sit right under the yearly/monthly choice** (review, Should fix) once the three start
-   choices with their coverage and renewal dates (B11d, B11d+) and the ZIP, tax line, and tax-exempt option (B12)
-   come before it. Measured from the top of the page at 390 px: 01a 1,213 px (round 1: about 1,750), 01b 1,335 px
-   with a certificate, 03a 1,311 px, 01d 989 px, 05c 825 px. The choice ends at 357 px. Options: fold the unselected
-   start choices to one line each, or accept the position.
-2. **The decision's example amounts leave out sales tax.** Westfield pays tax, so the drawn totals include it:
-   "Cancel and get $125 back" is drawn "Cancel and get $135.31 back" (09j); "Pay $875 today" is $947.19 (04b); "Your
-   first $125 charge" is $135.31 (10c); B10a's "Due today: $1,000.00" is $1,082.50 (04e); B10's "$95 today for the
-   rest of this month, then $125 on the 1st" is drawn mid-month: "$53.07 today for the rest of this month, then
-   $135.31 on the 1st" (04c). Two lines are kept as quoted although the charge was $135.31: "this $125 counts toward
-   it" (04b, 09h, 10e) and "this month's $125 isn't refunded" (09k). Should those say the amount charged?
-3. **B10a's downgrade example doesn't add up, and uses a band contest under Event Command.** "Get back $253.33 for
-   May and June" is 4 months of the $760 difference; May and June would be $126.67. Band contests are in Competition
-   Command, so Spring Band Classic isn't in Event Command either. 04f is drawn with Lincoln moving from Competition
-   Command to Event Command on Nov 20, 2027: the full $1,000.00 for 8 months, or $375.00 for May, June, and July
-   after Spring Band Classic on Apr 12, 2028. The admin downgrade (11b) keeps B8's $506.67 on Westfield, Event
-   Command to Volunteer Command.
-4. **"Nothing is charged today"** (B11d's first-sign-in line, 03a and 03b) sits above the "paid today" choice, which
-   charges today. Drawn as quoted.
-5. **01c says Westfield is on Free**, but the school pilot includes everything through Jun 30, 2027, so a pass isn't
-   needed then. The pass and Publish story (01c, 08a to 08c, 09o, 10j) is dated Mar 3, 2028, in a branch where
-   Westfield is on Free.
-6. **Dates in full versus the owner's own window wording.** "Switch to yearly by Apr 3 at 11:59 PM Central Time…"
-   (B11e+) has no year, and is drawn as quoted (04b, 09h, 10e). Every other date carries its year.
-7. **The renewal reminder date:** B11d+ says "a month before the year ends", and its example puts the reminder a month
-   before the renewal date (renewal Aug 1, reminder Jul 1). Drawn as a month before the renewal date (Westfield: year
-   ends Jun 30, 2028, reminder Jun 1, 2028).
-8. **District Command (01i):** the review asks to say what it adds, but no doc says. Drawn without a feature list.
-9. **Yearly "charged later"** (01a's default, 01e "Pay on Aug 1, 2028", 03a) needs a saved card and a charge on that
-   date. B1 names Stripe's save-the-card page only for monthly. Drawn with "Save card" for these too.
-10. **Our receipt or Stripe's:** B11c keeps Stripe's receipts on, and B11e+ puts the switch-to-yearly line in "the
-    monthly receipt email". 10e is drawn as our own email with the receipt lines. If Stripe's receipt goes too, Dana
-    gets two.
-11. **A pay link for yearly during a free period** (05a) can only be paid on the day (a payer's card isn't kept for a
-    later yearly charge), so it's drawn as "paid today" for Jul 1, 2027 through Jun 30, 2028. Monthly by pay link
-    saves the payer's card for Jul 1, 2027.
-12. **What "hand over" does** on the payer's monthly page (#15) isn't written down. Drawn: we ask Dana to send a pay
-    link to someone else, and Priya's card keeps being charged until the new person pays (05h).
-13. **Refunded tax on an admin downgrade** (11b): drawn as refunded in proportion ($506.67 plus $41.80). Not
-    decided anywhere.
-14. **The Co-host's "Ask Dana to renew"** on the moved-to-Free card (09q) follows B6's pattern; B7 only adds the
-    sentence "Dana Whitfield, the Account Host, can renew it."
+ the Account Host, can renew it."
 
 Not drawn, outside the spec's list: Restart monthly's confirm step, Stripe's update-card page, the All receipts page,
 the pricing page, and the band contest step bar's real step names (08a to 08c use Details, Bands, Schedule, and
