@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Stripe v2: emails</title>
+<link rel="stylesheet" href="mock.css"></head><body>
+
+<!-- ============ 10a ============ -->
+<section class="screen" data-id="10a" data-name="email-package-on" data-title="Email: package is on" data-who="to Dana Whitfield, Dec 15, 2026">
+<div data-mail="Field Command Events &lt;product@fieldcommandevents.com&gt;|dana.whitfield@example.com|Event Command is on for Westfield PTO|Dec 15, 2026"></div>
+<div class="mailwrap"><div class="mail"><div class="mh"><span data-logo></span></div><div class="mb">
+  <h2>Event Command is on</h2>
+  <p>Thanks for paying. Westfield PTO keeps everything the school pilot includes through Jun 30, 2027, then your paid year of Event Command starts.</p>
+  <div class="facts">
+    <div><div class="k">Package</div><div class="v">Event Command, yearly</div></div>
+    <div><div class="k">Your dates</div><div class="v">Free through Jun 30, 2027, then Jul 1, 2027 through Jun 30, 2028</div></div>
+    <div><div class="k">Paid</div><div class="v">$1,082.50 by card on Dec 15, 2026 ($1,000.00 plus $82.50 sales tax). Stripe sent the receipt separately.</div></div>
+    <div><div class="k">Next</div><div class="v">Paid through Jun 30, 2028 · Renewal reminder Jun 1, 2028</div></div>
+  </div>
+  <p>Yearly is paid once and never renews on its own.</p>
+  <p>Until Jul 1, 2027, a refund is always full. Get one from your Account page.</p>
+  <span class="mbtn">Go to Account</span>
+</div></div>
+<div data-mailfoot="You're getting this because you're the Account Host for Westfield PTO."></div></div>
+</section>
+
+<section class="screen" data-id="10a" data-name="email-package-on-paid-by-someone-else" data-title="Email: package is on, paid by someone else" data-who="to Dana Whitfield and Priya Natarajan, Dec 11, 2026">
+<div data-mail="Field Command Events &lt;product@fieldcommandevents.com&gt;|dana.whitfield@example.com, priya.natarajan@example.com|Priya Natarajan paid for Westfield PTO's Event Command|Dec 11, 2026"></div>
+<div class="mailwrap"><div class="mail"><div class="mh"><span data-logo></span></div><div class="mb">
+  <h2>Event Command is on</h2>
+  <p>Priya Natarajan paid for Event Command on Dec 11, 2026, from the pay link Dana Whitfield sent. Westfield PTO keeps everything the school pilot includes through Jun 30, 2027, then the paid year starts.</p>
+  <div class="facts">
+    <div><div class="k">Package</div><div class="v">Event Command, yearly</div></div>
+    <div><div class="k">Dates</div><div class="v">Free through Jun 30, 2027, then Jul 1, 2027 through Jun 30, 2028</div></div>
+    <div><div class="k">Paid</div><div class="v">$1,082.50 by card on Dec 11, 2026 ($1,000.00 plus $82.50 sales tax). Stripe sent the receipt to Priya.</div></div>
+    <div><div class="k">Next</div><div class="v">Paid through Jun 30, 2028 · Renewal reminder Jun 1, 2028</div></div>
+  </div>
+  <p>Yearly is paid once and never renews on its own.</p>
+  <span class="mbtn">Go to Account</span>
+</div></div>
+<div data-mailfoot="Dana gets this as the Account Host for Westfield PTO. Priya gets it because she paid."></div></div>
+</section>
+
+<!-- ============ 10b ============ -->
+<section class="screen" data-id="10b" data-name="email-pay-link" data-title="Email: pay link" data-who="to Priya Natarajan, Dec 10, 2026">
+<div data-mail="Dana Whitfield via Field Command Events &lt;product@fieldcommandevents.com&gt;|priya.natarajan@example.com|Dana Whitfield asked you to pay for Westfield PTO's Event Command|Dec 10, 2026|dana.whitfield@example.com"></div>
+<div class="mailwrap"><div class="mail"><div class="mh"><span data-logo></span></div><div class="mb">
+  <h2>Dana Whitfield asked you to pay for Event Command</h2>
+  <p>Dana Whitfield (<span class="nowrap">dana.whitfield@example.com</span>), Account Host for Westfield PTO, asked you to pay for the group's Event Command package.</p>
+  <div class="note">Hi Priya, this is the Event Command package the board approved in November. Thanks for handling it.</div>
+  <div class="facts">
+    <div><div class="k">What</div><div class="v">Event Command, yearly, for Westfield PTO</div></div>
+    <div><div class="k">Covers</div><div class="v">Jul 1, 2027 through Jun 30, 2028</div></div>
+    <div><div class="k">Price</div><div class="v">$1,000 plus any sales tax. You see the total before you pay.</div></div>
+    <div><div class="k">Link works until</div><div class="v">Jan 9, 2027</div></div>
+  </div>
+  <span class="mbtn">Review and pay</span>
+  <p>Can't pay by card? <a class="in">Ask for an invoice</a></p>
+  <p>Not expecting this? Reply to this email to reach Dana before you pay.</p>
+</div></div>
+<div data-mailfoot="You're getting this because Dana Whitfield entered your email to pay for Westfield PTO's package. We don't add you to any list."></div></div>
+</section>
+
+<!-- ============ 10c ============ -->
+<section class="screen" data-id="10c" data-name="email-first-charge-monthly" data-title="Email: first charge in 7 days (monthly)" data-who="to Dana Whitfield, Jun 24, 2027">
+<div data-mail="Field Command Events &lt;product@fieldcommandevents.com&gt;|dana.whitfield@example.com|Your first Event Command charge is on Jul 1, 2027|Jun 24, 2027"></div>
+<div class="mailwrap"><div class="mail"><div class="mh"><span data-logo></span></div><div class="mb">
+  <h2>Your first charge is on Jul 1, 2027</h2>
+  <p>Your first $135.31 charge for Event Command is on Jul 1, 2027. Nothing to do if that's right. Change or cancel on your Account page.</p>
+  <div class="facts">
+    <div><div class="k">Charge</div><div class="v">$135.31 ($125.00 plus $10.31 sales tax) to Visa ending 4242</div></div>
+    <div><div class="k">Then</div><div class="v">The 1st of each month, until you cancel</div></div>
+  </div>
+  <span class="mbtn">Go to Account</span>
+</div></div>
+<div data-mailfoot="You're getting this because you're the Account Host for Westfield PTO."></div></div>
+</section>
+
+<section class="screen" data-id="10c" data-name="email-first-charge-yearly" data-title="Email: first charge in 7 days (yearly)" data-who="to Sam Ortiz, Jul 25, 2027">
+<div data-mail="Field Command Events &lt;product@fieldcommandevents.com&gt;|sam.ortiz@example.com|Your Competition Command charge is on Aug 1, 2027|Jul 25, 2027"></div>
+<div class="mailwrap"><div class="mail"><div class="mh"><span data-logo></span></div><div class="mb">
+  <h2>Your charge is on Aug 1, 2027</h2>
+  <p>Your $2,500 charge for Competition Command is on Aug 1, 2027. Nothing to do if that's right. Change or cancel on your Account page.</p>
+  <div class="facts">
+    <div><div class="k">Covers</div><div class="v">Aug 1, 2027 through Jul 31, 2028</div></div>
+    <div><div class="k">Charge</div><div class="v">$2,500.00 to Visa ending 1881 (tax-exempt, certificate on file)</div></div>
+  </div>
+  <p>Yearly is paid once and never renews on its own.</p>
+  <span class="mbtn">Go to Account</span>
+</div></div>
+<div data-mailfoot="You're getting this because you're the Account Host for Lincoln Band Boosters."></div></div>
+</section>
+
+<!-- ============ 10d ============ -->
+<section class="screen" data-id="10d" data-name="email-renewal-reminder" data-title="Email: renewal reminder (a month before the year ends)" data-who="to Dana Whitfield, Jun 1, 2028">
+<div data-mail="Field Command Events &lt;product@fieldcommandevents.com&gt;|dana.whitfield@example.com|Event Command ends Jun 30, 2028|Jun 1, 2028"></div>
+<div class="mailwrap"><div class="mail"><div class="mh"><span data-logo></span></div><div class="mb">
+  <h2>Event Command ends Jun 30, 2028</h2>
+  <p>Westfield PTO's Event Command is paid through Jun 30, 2028. Yearly doesn't renew on its own, so renew by then to keep it.</p>
+  <p><b>When Event Command ends on Jun 30, 2028</b></p>
+  <ul class="plain mt8">
+    <li>You can't publish new volunteer events, school fairs, visitor check-in, or meetings.</li>
+    <li>Your team uses 6 licenses and Free includes 2, so you won't be able to add anyone new.</li>
+    <li>You can't add Volunteer Leads or Coordinators.</li>
+  </ul>
+  <span class="mbtn">Renew Event Command</span>
+  <p class="sm mute">Yearly or monthly, on the next page.</p>
+</div></div>
+<div data-mailfoot="You're getting this because you're the Account Host for Westfield PTO."></div></div>
+</section>
+
+<!-- ============ 10e ============ -->
+<section class="screen" data-id="10e" data-name="email-monthly-receipt" data-title="Email: monthly receipt with the switch-to-yearly line" data-who="to Dana Whitfield, Apr 1, 2028">
+<div data-mail="Field Command Events &lt;product@fieldcommandevents.com&gt;|dana.whitfield@example.com|Receipt: $135.31 for Event Command, April 2028|Apr 1, 2028"></div>
+<div class="mailwrap"><div class="mail"><div class="mh"><span data-logo></span></div><div class="mb">
+  <h2>$135.31 charged for April</h2>
+  <p>We charged $135.31 to Visa ending 4242 for Westfield PTO's Event Command, Apr 1 through Apr 30, 2028.</p>
+  <div class="facts">
+    <div><div class="k">Event Command, monthly</div><div class="v num">$125.00</div></div>
+    <div><div class="k">Sales tax (Melissa, TX 8.25%)</div><div class="v num">$10.31</div></div>
+    <div><div class="k">Total</div><div class="v num">$135.31</div></div>
+    <div><div class="k">Next charge</div><div class="v">$135.31 on May 1, 2028</div></div>
+  </div>
+  <div class="notice mt16"><p>Switch to yearly by Apr 3 at 11:59 PM Central Time and this $125 counts toward it.</p></div>
+  <span class="mbtn s">Switch to yearly</span>
+  <p class="sm">Charged each month until you cancel. Change or cancel on your Account page.</p>
+</div></div>
+<div data-mailfoot="You're getting this because you're the Account Host for Westfield PTO."></div></div>
+</section>
+
+<!-- ============ 10f ============ -->
+<section class="screen" data-id="10f" data-name="email-card-failed" data-title="Email: card didn't go through" data-who="to Dana Whitfield, Apr 1, 2028">
+<div data-mail="Field Command Events &lt;product@fieldcommandevents.com&gt;|dana.whitfield@example.com|Your $135.31 charge on Apr 1, 2028 didn't go through|Apr 1, 2028"></div>
+<div class="mailwrap"><div class="mail"><div class="mh"><span data-logo></span></div><div class="mb">
+  <h2>Your charge didn't go through</h2>
+  <p>Nothing switches off. Update your card by Apr 14, 2028 to keep Event Command monthly. We'll try the card again in the meantime.</p>
+  <div class="facts">
+    <div><div class="k">Charge</div><div class="v">$135.31 on Apr 1, 2028</div></div>
+    <div><div class="k">Card</div><div class="v">Visa ending 4242, declined by the bank</div></div>
+    <div><div class="k">Update by</div><div class="v">Apr 14, 2028</div></div>
+  </div>
+  <span class="mbtn">Update card</span>
+  <p>If it isn't paid by Apr 14, 2028, monthly stops and Westfield PTO moves to Free. Nothing is owed for those days.</p>
+</div></div>
+<div data-mailfoot="You're getting this because you're the Account Host for Westfield PTO."></div></div>
+</section>
+
+<section class="screen" data-id="10f" data-name="email-card-failed-7-day-reminder" data-title="Email: card didn't go through, 7-day reminder" data-who="to Dana Whitfield, Apr 7, 2028">
+<div data-mail="Field Command Events &lt;product@fieldcommandevents.com&gt;|dana.whitfield@example.com|Reminder: update your card by Apr 14, 2028|Apr 7, 2028"></div>
+<div class="mailwrap"><div class="mail"><div class="mh"><span data-logo></span></div><div class="mb">
+  <h2>Update your card by Apr 14, 2028</h2>
+  <p>Your $135.31 charge on Apr 1, 2028 still hasn't gone through. Nothing has switched off.</p>
+  <span class="mbtn">Update card</span>
+  <p>If it isn't paid by Apr 14, 2028, monthly stops and Westfield PTO moves to Free. Nothing is owed for those days.</p>
+</div></div>
+<div data-mailfoot="You're getting this because you're the Account Host for Westfield PTO."></div></div>
+</section>
+
+<!-- ============ 10g ============ -->
+<section class="screen" data-id="10g" data-name="email-on-free-after-failed-card" data-title="Email: on Free now (day 14, card never went through)" data-who="to Dana Whitfield, Apr 15, 2028">
+<div data-mail="Field Command Events &lt;product@fieldcommandevents.com&gt;|dana.whitfield@example.com|Westfield PTO is on Free now|Apr 15, 2028"></div>
+<div class="mailwrap"><div class="mail"><div class="mh"><span data-logo></span></div><div class="mb">
+  <h2>Westfield PTO is on Free now</h2>
+  <p>Your Apr 1, 2028 charge wasn't paid by Apr 14, 2028, so monthly stopped. Nothing is owed.</p>
+  <p>To publish your next event or add to your team, get Event Command again.</p>
+  <ul class="plain mt8">
+    <li>Your team uses 6 licenses and Free includes 2, so you can't add anyone new.</li>
+    <li>You can't add Volunteer Leads or Coordinators.</li>
+  </ul>
+  <span class="mbtn">Get Event Command again</span>
+  <p class="sm mute">Yearly or monthly, on the next page. Monthly restarts with a charge that day.</p>
+</div></div>
+<div data-mailfoot="You're getting this because you're the Account Host for Westfield PTO."></div></div>
+</section>
+
+<section class="screen" data-id="10g" data-name="email-on-free-year-ended" data-title="Email: on Free now (yearly ended)" data-who="to Dana Whitfield, Jul 1, 2028">
+<div data-mail="Field Command Events &lt;product@fieldcommandevents.com&gt;|dana.whitfield@example.com|Westfield PTO is on Free now|Jul 1, 2028"></div>
+<div class="mailwrap"><div class="mail"><div class="mh"><span data-logo></span></div><div class="mb">
+  <h2>Westfield PTO is on Free now</h2>
+  <p>Event Command ended on Jun 30, 2028. To publish your next event or add to your team, renew Event Command.</p>
+  <ul class="plain mt8">
+    <li>Your team uses 6 licenses and Free includes 2, so you can't add anyone new.</li>
+    <li>You can't add Volunteer Leads or Coordinators.</li>
+  </ul>
+  <span class="mbtn">Renew Event Command</span>
+  <p class="sm mute">Yearly or monthly, on the next page. A new year starts the day you pay.</p>
+</div></div>
+<div data-mailfoot="You're getting this because you're the Account Host for Westfield PTO."></div></div>
+</section>
+
+<!-- ============ 10h ============ -->
+<section class="screen" data-id="10h" data-name="email-monthly-canceled" data-title="Email: monthly canceled" data-who="to Dana Whitfield, Mar 20, 2028">
+<div data-mail="Field Command Events &lt;product@fieldcommandevents.com&gt;|dana.whitfield@example.com|Monthly canceled: Event Command ends Mar 31, 2028|Mar 20, 2028"></div>
+<div class="mailwrap"><div class="mail"><div class="mh"><span data-logo></span></div><div class="mb">
+  <h2>Monthly canceled</h2>
+  <p>You canceled monthly on Mar 20, 2028. There are no more charges, and Event Command stays on through Mar 31, 2028.</p>
+  <p><b>When Event Command ends on Mar 31, 2028</b></p>
+  <ul class="plain mt8">
+    <li>You can't publish new volunteer events, school fairs, visitor check-in, or meetings.</li>
+    <li>Your team uses 6 licenses and Free includes 2, so you won't be able to add anyone new.</li>
+    <li>You can't add Volunteer Leads or Coordinators.</li>
+  </ul>
+  <p><b>Want to keep it?</b> Restart monthly or pay yearly from your Account page.</p>
+  <span class="mbtn">Go to Account</span>
+</div></div>
+<div data-mailfoot="You're getting this because you're the Account Host for Westfield PTO."></div></div>
+</section>
+
+<!-- ============ 10i ============ -->
+<section class="screen" data-id="10i" data-name="email-refunded" data-title="Email: refunded" data-who="to Dana Whitfield, Jan 9, 2028">
+<div data-mail="Field Command Events &lt;product@fieldcommandevents.com&gt;|dana.whitfield@example.com|Refunded: $135.31 for Event Command|Jan 9, 2028"></div>
+<div class="mailwrap"><div class="mail"><div class="mh"><span data-logo></span></div><div class="mb">
+  <h2>Refunded on Jan 9, 2028</h2>
+  <p>$135.31 went back to Visa ending 4242. Banks usually show it within 5 to 10 business days.</p>
+  <p>Monthly stopped, and Westfield PTO is on Free now. To publish your next event or add to your team, get Event Command again.</p>
+  <ul class="plain mt8">
+    <li>Your team uses 6 licenses and Free includes 2, so you can't add anyone new.</li>
+  </ul>
+  <span class="mbtn">Go to Account</span>
+</div></div>
+<div data-mailfoot="You're getting this because you're the Account Host for Westfield PTO."></div></div>
+</section>
+
+<!-- ============ 10j ============ -->
+<section class="screen" data-id="10j" data-name="email-cohost-asked-for-pass" data-title="Email: Marcus asked for a band contest pass" data-who="to Dana Whitfield, Mar 3, 2028">
+<div data-mail="Field Command Events &lt;product@fieldcommandevents.com&gt;|dana.whitfield@example.com|Marcus Lee asked for a band contest pass|Mar 3, 2028|marcus.lee@example.com"></div>
+<div class="mailwrap"><div class="mail"><div class="mh"><span data-logo></span></div><div class="mb">
+  <h2>Marcus Lee asked for a band contest pass</h2>
+  <p>Marcus Lee, a Co-host for Westfield PTO, wants to publish Westfield Band Invitational (Apr 15, 2028). Band contests aren't in Free, so it needs a band contest pass, $150 plus any sales tax.</p>
+  <p>You're the Account Host, so you choose and pay.</p>
+  <span class="mbtn">Get the pass</span><br>
+  <span class="mbtn s" style="margin-top:8px">See packages</span>
+  <p class="sm">Reply to this email to reach Marcus. We email him when the pass is ready.</p>
+</div></div>
+<div data-mailfoot="You're getting this because you're the Account Host for Westfield PTO."></div></div>
+</section>
+
+<section class="screen" data-id="10j" data-name="email-pass-ready" data-title="Email: the pass is ready" data-who="to Marcus Lee, Mar 3, 2028">
+<div data-mail="Field Command Events &lt;product@fieldcommandevents.com&gt;|marcus.lee@example.com|The band contest pass for Westfield Band Invitational is ready|Mar 3, 2028"></div>
+<div class="mailwrap"><div class="mail"><div class="mh"><span data-logo></span></div><div class="mb">
+  <h2>The band contest pass is ready</h2>
+  <p>Dana Whitfield got a band contest pass for Westfield Band Invitational (Apr 15, 2028). You can publish it now.</p>
+  <span class="mbtn">Go to Publish</span>
+</div></div>
+<div data-mailfoot="You're getting this because you asked Dana Whitfield for this pass."></div></div>
+</section>
+
+<!-- ============ 10k ============ -->
+<section class="screen" data-id="10k" data-name="email-teacher-code" data-title="Email: teacher rate code" data-who="to Elena Alvarez's school email, Jan 8, 2027, 10:12 AM">
+<div data-mail="Field Command Events &lt;product@fieldcommandevents.com&gt;|ealvarez@cedarisd.example|Your teacher rate code|Jan 8, 2027"></div>
+<div class="mailwrap"><div class="mail"><div class="mh"><span data-logo></span></div><div class="mb">
+  <h2>Your code</h2>
+  <p style="font:600 32px/1.2 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.2em;margin-top:16px">481926</p>
+  <p>Enter it on the order page to unlock the teacher rate for Schedule Command. It works for 15 minutes, until 10:27 AM Central Time.</p>
+  <p>Didn't ask for this? You can ignore this email.</p>
+</div></div>
+<div data-mailfoot="We use this school email only to confirm your teacher rate. Only our team sees it."></div></div>
+</section>
+
+<section class="screen" data-id="10k" data-name="email-not-a-teacher" data-title="Email: teacher rate not confirmed" data-who="to Elena Alvarez, Feb 20, 2027">
+<div data-mail="Field Command Events &lt;product@fieldcommandevents.com&gt;|ealvarez@cedarisd.example|About your teacher rate for Schedule Command|Feb 20, 2027"></div>
+<div class="mailwrap"><div class="mail"><div class="mh"><span data-logo></span></div><div class="mb">
+  <h2>We couldn't confirm your teacher rate</h2>
+  <p>Nothing switches off. Schedule Command stays on through Jan 7, 2028. Your renewal on Jan 8, 2028 is at the regular price, $60 a year.</p>
+  <div class="note">The school email didn't match Cedar Elementary's staff list.</div>
+  <p>Think we got it wrong? Reply to this email, and a real person replies within a day.</p>
+</div></div>
+<div data-mailfoot="You're getting this because you're the Account Host for Ms. Alvarez's classes."></div></div>
+</section>
+
+<!-- ============ 10l ============ -->
+<section class="screen" data-id="10l" data-name="email-tmea-set-up" data-title="Email: TMEA June 1, payment set up" data-who="to Sam Ortiz, Jun 1, 2027">
+<div data-mail="Field Command Events &lt;product@fieldcommandevents.com&gt;|sam.ortiz@example.com|Your $2,500 charge for Competition Command is on Aug 1, 2027|Jun 1, 2027"></div>
+<div class="mailwrap"><div class="mail"><div class="mh"><span data-logo></span></div><div class="mb">
+  <h2>Competition Command keeps going on Aug 1, 2027</h2>
+  <p>Your $2,500 charge for Competition Command is on Aug 1, 2027. You're free through Jul 31, 2027.</p>
+  <div class="facts">
+    <div><div class="k">Covers</div><div class="v">Aug 1, 2027 through Jul 31, 2028</div></div>
+    <div><div class="k">Card</div><div class="v">Visa ending 1881 (tax-exempt, certificate on file)</div></div>
+  </div>
+  <p>Change or cancel on your Account page before then, with nothing charged.</p>
+  <span class="mbtn">Go to Account</span>
+</div></div>
+<div data-mailfoot="You're getting this because you're the Account Host for Lincoln Band Boosters."></div></div>
+</section>
+
+<section class="screen" data-id="10l" data-name="email-tmea-not-set-up" data-title="Email: TMEA June 1, payment not set up" data-who="to Sam Ortiz, Jun 1, 2027">
+<div data-mail="Field Command Events &lt;product@fieldcommandevents.com&gt;|sam.ortiz@example.com|Set up payment to keep Competition Command after Jul 31, 2027|Jun 1, 2027"></div>
+<div class="mailwrap"><div class="mail"><div class="mh"><span data-logo></span></div><div class="mb">
+  <h2>Set up payment to keep Competition Command after Jul 31, 2027</h2>
+  <p>You're piloting Competition Command free through Jul 31, 2027. It's $2,500 a year or $315 a month, and nothing is charged before Aug 1, 2027.</p>
+  <p><b>Without it, Lincoln Band Boosters moves to Free on Aug 1, 2027</b></p>
+  <ul class="plain mt8">
+    <li>You can't publish new band contests, choir festivals, volunteer events, or meetings.</li>
+    <li>Your team uses 9 licenses and Free includes 2, so you won't be able to add anyone new.</li>
+    <li>You can't add Volunteer Leads or Coordinators.</li>
+  </ul>
+  <span class="mbtn">Set up payment</span>
+</div></div>
+<div data-mailfoot="You're getting this because you're the Account Host for Lincoln Band Boosters."></div></div>
+</section>
+
+<script src="kit.js"></script>
+</body></html>
