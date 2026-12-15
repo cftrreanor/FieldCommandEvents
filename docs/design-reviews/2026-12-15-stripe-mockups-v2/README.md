@@ -109,7 +109,9 @@ lists applied. Phone screens are 390 px wide, light mode; admin screens are 1100
 | 11d | `11d-admin-teacher-rates-to-check.png` | Admin: teacher rates to check (Owner, Feb 15, 2027) | `admin.html` |
 | 11d | `11d-admin-tax-certificates-to-check.png` | Admin: tax certificates to check (Owner, Apr 2, 2027) | `admin.html` |
 | 11e | `11e-admin-home.png` | Admin home: counts and the watch flag (Owner, Apr 16, 2028) | `admin.html` |
-| 11f | `11f-admin-sign-up-offer.png` | Admin: sign-up offer settings (Own## Couldn't draw as written, or two rules seemed to conflict
+| 11f | `11f-admin-sign-up-offer.png` | Admin: sign-up offer settings (Owner) | `admin.html` |
+
+## Couldn't draw as written, or two rules seemed to conflict
 
 First listed 2026-12-15. All resolved: by the coordinator's fix round, and by owner decisions 21 to 23 for #8, #10,
 and #11. #5 had no ruling and is drawn as described.
