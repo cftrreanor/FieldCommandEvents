@@ -3,9 +3,11 @@ import { requirePlatformAdmin } from "@/lib/admin";
 import { botCheckConfigured } from "@/lib/bot-check";
 import { pilotPhase } from "@/lib/site-pricing";
 import { loadTiers } from "@/lib/package-names";
+import { stripe, stripeConfigured, stripeTestMode } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/server";
 import { PageHeader } from "../kit";
 import { PackagesGrid } from "./grid";
+import { PaymentSwitches } from "./payment-switches";
 
 export const metadata: Metadata = { title: "Packages" };
 
@@ -13,10 +15,12 @@ export const metadata: Metadata = { title: "Packages" };
 export default async function PackagesPage() {
   await requirePlatformAdmin();
   const admin = createAdminClient();
-  const [tiers, { data: orgs }, { data: settings }] = await Promise.all([
+  const [tiers, { data: orgs }, { data: settings }, { data: pay, error: payError }] = await Promise.all([
     loadTiers(),
     admin.from("organizations").select("package"),
     admin.from("site_settings").select("pricing_page_live").maybeSingle(),
+    // Added by 20270308000000_stripe_payments.sql: until it runs, the switches don't show.
+    admin.from("site_settings").select("card_payments_on, monthly_payments_on").maybeSingle(),
   ]);
   // Before the 20270114000000 update, packages have no prices yet; before 20270211000000, no website fields.
   const needs =
@@ -43,6 +47,15 @@ export default async function PackagesPage() {
         title="Packages"
         sub="What each package includes and costs. Select a box to change it. Changes apply to every account on that package right away."
       />
+      {!payError && (
+        <div className="mb-4">
+          <PaymentSwitches
+            card={!!pay?.card_payments_on}
+            monthly={!!pay?.monthly_payments_on}
+            stripe={!stripeConfigured() || !stripe() ? "off" : stripeTestMode() ? "test" : "live"}
+          />
+        </div>
+      )}
       <PackagesGrid
         packages={tiers.filter((t) => t.kind === "package")}
         passes={tiers.filter((t) => t.kind === "pass")}

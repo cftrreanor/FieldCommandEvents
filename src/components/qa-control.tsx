@@ -8,6 +8,7 @@ import { RoleButtons } from "@/components/demo-switcher";
 import { Button, FormMessage } from "@/components/ui";
 import { PUBLIC_PAGES, SCENARIOS, SITE_PAGES, type Scenario } from "@/lib/qa-scenarios";
 import { confirmDialog } from "@/components/confirm-dialog";
+import { QaPayments, QaPaymentsSetEach, type QaPaymentsData } from "@/components/qa-payments";
 
 export type QaEvent = {
   id: string;
@@ -28,12 +29,17 @@ const linkClass = "font-medium text-brand underline-offset-4 hover:underline";
  * every page that opens pages to jump to, the reviewer's events (with View as),
  * ready-made events, a phone-size view of this page, and Start over.
  */
-export function QaControl({ events }: { events: QaEvent[] }) {
+export function QaControl({ events, payments }: { events: QaEvent[]; payments: QaPaymentsData | null }) {
   const pathname = usePathname();
   // Open on the page it was opened on: going to another page closes it.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === pathname;
-  const setOpen = (on: boolean) => setOpenOn(on ? pathname : null);
+  // "Set each one" (Payments) takes the drawer's place, with Back to return: never a drawer on a drawer.
+  const [setEach, setSetEach] = useState(false);
+  const setOpen = (on: boolean) => {
+    setOpenOn(on ? pathname : null);
+    setSetEach(false);
+  };
   const [phone, setPhone] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   // Not inside the phone-size view's own frame.
@@ -49,6 +55,7 @@ export function QaControl({ events }: { events: QaEvent[] }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setOpenOn(null);
+        setSetEach(false);
         setPhone(false);
       }
     };
@@ -79,15 +86,24 @@ export function QaControl({ events }: { events: QaEvent[] }) {
             onClick={(e) => e.stopPropagation()}
             className="flex h-full w-full max-w-md flex-col overflow-y-auto bg-background shadow-xl outline-none"
           >
-            <div className="sticky top-0 flex items-center justify-between border-b border-border bg-background px-5 py-3">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-background px-5 py-3">
               <h2 id="qa-control-title" className="text-lg font-semibold">
-                QA tools
+                {setEach ? "Set each one" : "QA tools"}
               </h2>
-              <Button variant="ghost" onClick={() => setOpen(false)}>
-                Close
-              </Button>
+              {setEach ? (
+                <Button variant="ghost" onClick={() => setSetEach(false)}>
+                  Back
+                </Button>
+              ) : (
+                <Button variant="ghost" onClick={() => setOpen(false)}>
+                  Close
+                </Button>
+              )}
             </div>
 
+            {setEach && payments ? (
+              <QaPaymentsSetEach data={payments} onDone={() => setSetEach(false)} />
+            ) : (
             <div className="space-y-8 px-5 py-5">
               <section className="space-y-2">
                 <Button
@@ -104,6 +120,15 @@ export function QaControl({ events }: { events: QaEvent[] }) {
 
               <EventsSection events={events} />
               <Scenarios />
+              {payments && (
+                <QaPayments
+                  data={payments}
+                  onSetEach={() => {
+                    setSetEach(true);
+                    panel.current?.scrollTo({ top: 0 });
+                  }}
+                />
+              )}
 
               {SITE_PAGES.map((g) => (
                 <section key={g.group}>
@@ -122,6 +147,7 @@ export function QaControl({ events }: { events: QaEvent[] }) {
 
               <StartOver hasEvents={events.length > 0} />
             </div>
+            )}
           </div>
         </div>
       )}

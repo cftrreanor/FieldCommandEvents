@@ -1,37 +1,16 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ActionState } from "@/lib/action-state";
 import { demoAccount } from "@/lib/demo-accounts";
-import { QA_COOKIE, isQa, reviewerEmail, reviewerFromCookie } from "@/lib/qa";
+import { qaReviewer } from "@/lib/qa-reviewer";
 import { SCENARIOS } from "@/lib/qa-scenarios";
 import { slugify } from "@/lib/slug";
 import { createAdminClient } from "@/lib/supabase/server";
 import { zonedToUtc } from "@/lib/time";
 
-type Admin = ReturnType<typeof createAdminClient>;
-
-/**
- * The reviewer using the control center (by their QA cookie, whoever this
- * browser is signed in as) and their QA account's organization.
- */
-async function reviewer(admin: Admin): Promise<{ id: string; orgId: string | null; tz: string } | { error: string }> {
-  if (!isQa()) return { error: "This isn't the QA site." };
-  const name = reviewerFromCookie((await cookies()).get(QA_COOKIE)?.value);
-  if (!name) return { error: "Open the QA site with your passcode first." };
-  const { data: profile } = await admin.from("profiles").select("id").eq("email", reviewerEmail(name)).maybeSingle();
-  if (!profile) return { error: "Your QA account isn't set up yet. Switch reviewer and enter your passcode again." };
-  const { data: member } = await admin
-    .from("organization_members")
-    .select("organization_id, organizations(default_timezone)")
-    .eq("user_id", profile.id)
-    .order("created_at")
-    .limit(1)
-    .maybeSingle();
-  const org = member?.organizations as unknown as { default_timezone: string } | null;
-  return { id: profile.id, orgId: member?.organization_id ?? null, tz: org?.default_timezone ?? "America/Chicago" };
-}
+/** The reviewer using the control center and their QA account's organization (src/lib/qa-reviewer.ts). */
+const reviewer = qaReviewer;
 
 /** A date some days from today, in a time zone ("2026-11-03"). */
 function dayFromToday(days: number, tz: string) {

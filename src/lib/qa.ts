@@ -14,8 +14,12 @@ export const isQa = () => process.env.QA_MODE === "1";
 export const QA_COOKIE = "fc_qa_reviewer";
 export const QA_DAYS = 90;
 
-/** Pages anyone can open on the QA site: the passcode page, robots.txt (which says "stay out"), and the daily job (which checks its own secret). */
-export const qaOpenPath = (path: string) => path === "/qa/login" || path === "/robots.txt" || path.startsWith("/api/cron/");
+/**
+ * Pages anyone can open on the QA site: the passcode page, robots.txt (which says "stay out"), the daily job (which
+ * checks its own secret), and the Stripe webhook (which checks Stripe's signature).
+ */
+export const qaOpenPath = (path: string) =>
+  path === "/qa/login" || path === "/robots.txt" || path.startsWith("/api/cron/") || path === "/api/stripe/webhook";
 
 type Reviewer = { name: string; passcode: string };
 
