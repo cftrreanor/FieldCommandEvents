@@ -1,0 +1,111 @@
+# Stripe setup (no coding needed)
+
+Stripe is the company that takes card and bank payments for packages and event passes. This guide connects
+Stripe to the **QA site** in **test mode**: Stripe's practice mode, where nothing is real. Test cards work, real
+cards don't, and no money ever moves. You'll use it to try every payment screen before anything goes live.
+
+> 🔒 **Golden rule:** never paste a Stripe key into a chat, email, or GitHub comment. You'll copy each one
+> straight from Stripe into Vercel's settings screen. If a key ever ends up somewhere it shouldn't, tell me and
+> we'll replace it ("roll" it) in Stripe.
+
+**Live keys come later.** Real payments wait until every payment screen is built, you've checked them on the QA
+site, and your accountant has answered about sales tax. The live site gets its own keys then, with a short guide
+of its own. Until then, nothing on the live site can take a payment: the admin switches for card payment and
+monthly payment stay off.
+
+Plan on about 20 minutes. Do the steps in order.
+
+---
+
+## 1. Open Stripe in test mode
+1. Sign in at **dashboard.stripe.com** with your business's Stripe account.
+2. At the top of the page, turn on **Test mode** (in newer Stripe screens it's a **Sandbox** called "Test mode",
+   picked from the account menu at the top left). The page shows an orange "Test mode" or "Sandbox" bar while
+   you're in it.
+3. Stay in test mode for every step below. If the orange bar is gone, turn it back on before you copy anything.
+
+## 2. Copy the secret key into the QA website's settings
+1. In Stripe (still in test mode): **Developers → API keys**.
+2. Next to **Secret key**, click **Reveal test key**. It starts with `sk_test_`.
+   If it starts with `sk_live_`, you're not in test mode: go back to step 1.
+3. Click it to copy it.
+4. In a new tab, open **vercel.com → fieldcommand-qa → Settings → Environment Variables → Add**:
+
+   | Name | Value |
+   |---|---|
+   | `STRIPE_SECRET_KEY` | The `sk_test_…` key you just copied ⚠️ (turn on **Sensitive**) |
+
+5. Click **Save**.
+
+The QA site refuses a live key: if one were added by mistake, payments simply stay off there.
+
+## 3. Tell Stripe where to send payment news (the webhook)
+Stripe tells the site each time something happens (a payment went through, a card was declined, a monthly payment
+was canceled). It sends these to one web address, called a webhook.
+
+1. In Stripe (test mode): **Developers → Webhooks → Add endpoint** (in newer screens: **Workbench → Webhooks →
+   Create an event destination**, then pick **Webhook endpoint**).
+2. **Endpoint URL:** `https://qa.fieldcommandevents.com/api/stripe/webhook`
+3. **Events to send:** pick these seven (type each name in the search box and tick it):
+   - `checkout.session.completed`
+   - `checkout.session.async_payment_succeeded`
+   - `customer.subscription.created`
+   - `customer.subscription.updated`
+   - `customer.subscription.deleted`
+   - `invoice.paid`
+   - `invoice.payment_failed`
+
+   Later updates may ask you to tick a few more; their notes will say which.
+4. Click **Add endpoint** (or **Create destination**).
+5. On the endpoint's page, find **Signing secret** and click **Reveal**. It starts with `whsec_`. Copy it.
+6. Back in Vercel (**fieldcommand-qa → Settings → Environment Variables → Add**):
+
+   | Name | Value |
+   |---|---|
+   | `STRIPE_WEBHOOK_SECRET` | The `whsec_…` signing secret ⚠️ (turn on **Sensitive**) |
+
+7. Click **Save**.
+
+## 4. Turn off Stripe's own customer emails
+Our site sends its own receipts and payment emails, with the right dates and wording, so Stripe's would be doubles.
+
+1. In Stripe (test mode): **Settings → Customer emails** (under "Business").
+2. Turn **off** "Successful payments" and "Refunds".
+3. In **Settings → Billing → Subscriptions and emails**, turn **off** the emails about failed payments,
+   expiring cards, and upcoming renewals.
+
+## 5. Redeploy the QA site
+1. In Vercel: **fieldcommand-qa → Deployments → ⋯** (on the newest one) **→ Redeploy**.
+2. Wait for it to finish (about two minutes).
+
+## 6. Check it worked
+1. Open `https://qa.fieldcommandevents.com` and tap **QA tools** (bottom right).
+2. Scroll to **Payments**. The line "Stripe's test keys aren't added yet" should be gone.
+3. Tap **Monthly, paid and running**. When it says **Ready**, tap **Stripe test view**: Stripe opens on a
+   made-up customer for your test account, with Visa ending 4242 and a monthly subscription.
+4. In Stripe: **Developers → Webhooks →** your endpoint. The newest events should show a green **200**.
+
+Tell me "Stripe test mode is set up" when it's done. If a step looks different from what's written here, send me a
+screenshot of the screen (with no keys showing) and I'll point to the right button.
+
+---
+
+## What the QA tools do with Stripe
+- **Situations** put your test account in a payment state (paid monthly, card declined, invoice overdue, and
+  more). With the keys added, each one also makes a matching customer, test card, and monthly subscription in
+  Stripe's test mode, on a **test clock**: a Stripe feature that lets time jump ahead for that one customer.
+- **QA date** buttons move time ahead for your test account only, and Stripe's test clock moves with it, so the
+  charges and declines Stripe would make on those days happen, and their news comes back through the webhook.
+  Time never moves back: to start over, set up the situation again.
+- **Clear payments** takes the situation off your test account and deletes its test clock in Stripe. Your test
+  events stay.
+- Stripe's test clocks can move at most two monthly charges at a time. If "30 days ahead" says Stripe's clock
+  didn't move, try "7 days ahead" a few times instead.
+
+## Test cards (QA site only)
+| What happens | Card number |
+|---|---|
+| Pays | 4242 4242 4242 4242 |
+| Declines | 4000 0000 0000 0002 |
+
+Any date in the future, any 3 digits, any ZIP. For a bank payment, pick the test bank Stripe offers.

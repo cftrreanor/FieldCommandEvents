@@ -19894,5 +19894,299 @@ begin
 end $$;
 reset role;
 
+-- ---------------------------------------------------------------------------
+-- Stripe payments, part 1 (20270308000000_stripe_payments.sql): who reads the payment tables, the admin
+-- switches, each Stripe event once, the webhook's records, the QA date, and the QA tools' situations
+-- ---------------------------------------------------------------------------
+-- Made-up people: Dana (Account Host of Westfield PTO), Marcus (its Co-host), Sam (another account's host),
+-- Ada (an admin), and Whit (the QA tools' made-up Account Host).
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('5a100000-0000-0000-0000-000000000001', 'pay.dana@example.com',   '{"full_name":"Dana Whitfield"}'),
+  ('5a100000-0000-0000-0000-000000000002', 'pay.marcus@example.com', '{"full_name":"Marcus Lee"}'),
+  ('5a100000-0000-0000-0000-000000000003', 'pay.sam@example.com',    '{"full_name":"Sam Ortiz"}'),
+  ('5a100000-0000-0000-0000-000000000004', 'pay.ada@example.com',    '{"full_name":"Ada Admin"}'),
+  ('5a100000-0000-0000-0000-000000000005', 'pay.whit@example.com',   '{"full_name":"Whit Host"}');
+insert into public.platform_admins (user_id) values ('5a100000-0000-0000-0000-000000000004');
+insert into public.organizations (id, name, slug, subscription_status, free_until) values
+  ('5a100000-0000-0000-0000-0000000000a1', 'Westfield PTO (test)', 'pay-westfield', 'comped', date '2027-06-30'),
+  ('5a100000-0000-0000-0000-0000000000a2', 'Other Boosters', 'pay-other', 'comped', date '2027-06-30');
+insert into public.organization_members (organization_id, user_id, role) values
+  ('5a100000-0000-0000-0000-0000000000a1', '5a100000-0000-0000-0000-000000000001', 'owner'),
+  ('5a100000-0000-0000-0000-0000000000a1', '5a100000-0000-0000-0000-000000000002', 'admin'),
+  ('5a100000-0000-0000-0000-0000000000a2', '5a100000-0000-0000-0000-000000000003', 'owner');
+
+do $$
+declare
+  org constant uuid := '5a100000-0000-0000-0000-0000000000a1';
+  other_org constant uuid := '5a100000-0000-0000-0000-0000000000a2';
+  dana constant uuid := '5a100000-0000-0000-0000-000000000001';
+  whit constant uuid := '5a100000-0000-0000-0000-000000000005';
+  base jsonb := '{"who":"host","group":"pto","free":"none","package":"event","paying":"monthly","where":"failed","invoice":"none","teacher":"na","tax":"charged"}';
+  st jsonb;
+  ok boolean;
+  n integer;
+  pay1 uuid;
+  pay2 uuid;
+  picks jsonb;
+  was jsonb;
+begin
+  -- 1. The QA tools set up "Monthly, card didn't go through" on Apr 8, 2028 (sketch 12c).
+  set local role service_role;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform public.qa_set_payment_situation(org, dana, null, base, 'Monthly, card didn''t go through', timestamptz '2028-04-08 14:00+00');
+  st := public.qa_payment_state(org);
+  assert st ->> 'today' = '2028-04-08', 'the QA date is Apr 8, 2028: ' || (st ->> 'today');
+  assert st -> 'subscription' ->> 'status' = 'past_due', 'the card didn''t go through';
+  assert st -> 'subscription' ->> 'grace_until' = '2028-04-14', 'update the card by Apr 14 (day 14): ' || (st -> 'subscription' ->> 'grace_until');
+  assert st -> 'failed_charge' ->> 'on' = '2028-04-01' and (st -> 'failed_charge' ->> 'total_cents')::int = 13531, 'the $135.31 charge on Apr 1 failed';
+  assert (select subscription_status from public.organizations where id = org) = 'past_due', 'nothing switches off in the 14 days';
+  assert public.billing_today(org) = date '2028-04-08', 'billing_today reads the QA date';
+  assert public.billing_now(other_org) between now() - interval '1 minute' and now() + interval '1 minute', 'other accounts use the real time';
+
+  -- 2. Time only moves ahead; the 14 days end the day after the deadline.
+  ok := false;
+  begin
+    perform public.qa_move_billing_clock(org, timestamptz '2028-04-07 14:00+00');
+  exception when sqlstate 'P0001' then ok := true;
+  end;
+  assert ok, 'the QA date never moves back';
+  perform public.qa_move_billing_clock(org, timestamptz '2028-04-14 14:00+00');
+  perform public.billing_run_due(org, true);
+  assert (select status from public.billing_subscriptions where organization_id = org) = 'past_due', 'still on through the deadline';
+  perform public.qa_move_billing_clock(org, timestamptz '2028-04-15 14:00+00');
+  st := public.billing_run_due(org, true);
+  assert (st ->> 'ended')::int = 1, 'monthly stops after day 14';
+  assert (select end_reason from public.billing_subscriptions where organization_id = org) = 'card_failed', 'ended for the failed card';
+  assert (select subscription_status from public.organizations where id = org) = 'canceled', 'the account moves to Free';
+
+  -- 3. Monthly paid and running: moving 30 days ahead with no Stripe makes the charge, once.
+  perform public.qa_set_payment_situation(org, dana, null, base || '{"where":"paid"}', 'Monthly, paid and running', timestamptz '2028-04-08 14:00+00');
+  assert (select next_charge_on from public.billing_subscriptions where organization_id = org and status <> 'ended') = date '2028-04-30', 'next charge 30 days after the last';
+  assert (select count(*) from public.billing_payments where organization_id = org) = 1, 'one charge so far (the setup cleared the last situation)';
+  perform public.qa_move_billing_clock(org, timestamptz '2028-05-08 14:00+00');
+  perform public.billing_run_due(org, true);
+  perform public.billing_run_due(org, true);
+  assert (select count(*) from public.billing_payments where organization_id = org and status = 'paid') = 2, 'the Apr 30 charge ran once';
+  assert (select next_charge_on from public.billing_subscriptions where organization_id = org and status <> 'ended') = date '2028-05-30', 'and the next is May 30';
+  perform public.billing_run_due(org, false);
+  reset role;
+
+  -- 4. Who reads what.
+  set local role authenticated;
+  perform set_config('request.jwt.claims', '{"sub":"5a100000-0000-0000-0000-000000000001","email":"pay.dana@example.com"}', true);
+  assert (select count(*) from public.billing_subscriptions) = 1, 'the Account Host reads the account''s monthly payment';
+  assert (select count(*) from public.billing_payments) = 2, 'and its charges';
+  ok := false;
+  begin
+    update public.billing_subscriptions set status = 'active';
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'the Account Host can''t change a payment';
+  ok := false;
+  begin
+    insert into public.billing_payments (organization_id, item, amount_cents, status, charged_at) values (org, 'pass', 0, 'paid', now());
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'or record one';
+  ok := false;
+  begin
+    perform public.billing_now(org);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'the clock is the server''s';
+  ok := false;
+  begin
+    perform public.qa_set_payment_situation(org, dana, null, base, 'x', now());
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'only the QA site''s server sets situations';
+  ok := false;
+  begin
+    perform public.stripe_event_claim('evt_x', 'invoice.paid', false);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'only the webhook records Stripe events';
+  ok := false;
+  begin
+    perform count(*) from public.stripe_events;
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'Stripe events are the server''s';
+  perform set_config('request.jwt.claims', '{"sub":"5a100000-0000-0000-0000-000000000002","email":"pay.marcus@example.com"}', true);
+  assert (select count(*) from public.billing_subscriptions) = 1, 'a Co-host reads where the account''s payment stands';
+  assert (select count(*) from public.billing_payments) = 0, 'but not its charges, cards, or payers';
+  ok := false;
+  begin
+    perform payer_email from public.billing_subscriptions;
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'nor a payer''s email';
+  ok := false;
+  begin
+    perform stripe_subscription_id from public.billing_subscriptions;
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'nor Stripe''s ids';
+  perform set_config('request.jwt.claims', '{"sub":"5a100000-0000-0000-0000-000000000003","email":"pay.sam@example.com"}', true);
+  assert (select count(*) from public.billing_subscriptions) = 0 and (select count(*) from public.billing_payments) = 0, 'another account''s host reads nothing';
+  perform set_config('request.jwt.claims', '{"sub":"5a100000-0000-0000-0000-000000000004","email":"pay.ada@example.com"}', true);
+  assert (select count(*) from public.billing_payments where organization_id = org) = 2, 'admins read every account''s payments';
+  reset role;
+  set local role anon;
+  ok := false;
+  begin
+    perform count(*) from public.billing_subscriptions;
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'visitors read nothing';
+  reset role;
+
+  -- 5. A teacher's school email is for the Account Host and admins; the code's hash for no one.
+  set local role service_role;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform public.qa_set_payment_situation(org, dana, null,
+    '{"who":"host","group":"teacher","free":"none","package":"schedule","paying":"monthly","where":"paid","invoice":"none","teacher":"email","tax":"charged"}',
+    'Monthly, paid', timestamptz '2028-04-08 14:00+00');
+  update public.teacher_rate_requests set code_hash = 'x' where organization_id = org;
+  assert (select rate from public.organizations where id = org) = 'teacher', 'checked by school email: the teacher rate';
+  reset role;
+  set local role authenticated;
+  perform set_config('request.jwt.claims', '{"sub":"5a100000-0000-0000-0000-000000000001","email":"pay.dana@example.com"}', true);
+  assert (select school_email from public.teacher_rate_requests where organization_id = org) is not null, 'the teacher reads the school email they gave';
+  ok := false;
+  begin
+    perform code_hash from public.teacher_rate_requests;
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'nobody reads the code''s hash';
+  perform set_config('request.jwt.claims', '{"sub":"5a100000-0000-0000-0000-000000000002","email":"pay.marcus@example.com"}', true);
+  assert (select count(*) from public.teacher_rate_requests) = 0, 'a Co-host doesn''t see the school email';
+  reset role;
+
+  -- 6. The admin switches: admins only, both start off, monthly needs card, card off takes monthly with it.
+  assert (select not card_payments_on and not monthly_payments_on from public.site_settings), 'both switches start off';
+  set local role authenticated;
+  perform set_config('request.jwt.claims', '{"sub":"5a100000-0000-0000-0000-000000000001","email":"pay.dana@example.com"}', true);
+  ok := false;
+  begin
+    perform public.admin_set_payment_switch('card', true, null);
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'only admins switch payments on';
+  perform set_config('request.jwt.claims', '{"sub":"5a100000-0000-0000-0000-000000000004","email":"pay.ada@example.com"}', true);
+  ok := false;
+  begin
+    perform public.admin_set_payment_switch('monthly', true, null);
+  exception when sqlstate 'P0001' then ok := true;
+  end;
+  assert ok, 'monthly needs card payment on first';
+  perform public.admin_set_payment_switch('card', true, 'Test mode');
+  perform public.admin_set_payment_switch('monthly', true, null);
+  perform public.admin_set_payment_switch('card', false, null);
+  reset role;
+  assert (select not card_payments_on and not monthly_payments_on from public.site_settings), 'card off takes monthly with it';
+  assert (select count(*) from public.admin_log where action in ('card_payments_on', 'monthly_payments_on', 'card_payments_off')) = 3, 'each change is logged';
+  assert (select (details ->> 'monthly_too')::boolean from public.admin_log where action = 'card_payments_off'), 'the log says monthly went off too';
+
+  -- 7. Each Stripe event is handled once; a failed try lets Stripe's retry handle it.
+  set local role service_role;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  assert public.stripe_event_claim('evt_pay_1', 'checkout.session.completed', false) = 'handle', 'the first delivery handles it';
+  assert public.stripe_event_claim('evt_pay_1', 'checkout.session.completed', false) = 'busy', 'a second delivery meanwhile waits';
+  perform public.stripe_event_done('evt_pay_1', null, 'database was busy');
+  assert public.stripe_event_claim('evt_pay_1', 'checkout.session.completed', false) = 'handle', 'after a failure, the retry handles it';
+  perform public.stripe_event_done('evt_pay_1', org, null);
+  assert public.stripe_event_claim('evt_pay_1', 'checkout.session.completed', false) = 'done', 'once handled, never again';
+
+  -- 8. The webhook's records: a pass once per Checkout session, through add_event_pass(); a year through set_account_package().
+  perform public.qa_clear_payments(org, dana);
+  n := (select pass_total_cents from public.organizations where id = org);
+  pay1 := public.billing_checkout_paid(org, 'pass', null, 'standard', 'band_contest', 15000, 1238, 'cs_test_pass', 'pi_1', 'Visa', '4242', 'Dana Whitfield', 'pay.dana@example.com');
+  pay2 := public.billing_checkout_paid(org, 'pass', null, 'standard', 'band_contest', 15000, 1238, 'cs_test_pass', 'pi_1', 'Visa', '4242', 'Dana Whitfield', 'pay.dana@example.com');
+  assert pay1 = pay2, 'a second delivery returns the same payment';
+  assert (select count(*) from public.event_passes where organization_id = org and source = 'payment' and note = 'Paid by card') = 1, 'one pass';
+  assert (select pass_total_cents from public.organizations where id = org) = n + 15000, 'counted once';
+  perform public.billing_checkout_paid(org, 'yearly', 'volunteer', 'standard', null, 24000, 1980, 'cs_test_year', 'pi_2', 'Visa', '4242', 'Dana Whitfield', 'pay.dana@example.com');
+  assert (select package from public.organizations where id = org) = 'volunteer', 'the package changes with the payment';
+  assert exists (select 1 from public.admin_log where organization_id = org and action = 'package_changed' and details ->> 'source' = 'payment' and details ->> 'note' = 'Paid by card'),
+    'through set_account_package(), in the activity log';
+  assert (select paid_through - starts_on from public.billing_subscriptions where organization_id = org and status = 'active') between 364 and 365, 'a year';
+
+  -- 9. Monthly through Stripe: the subscription, a failed charge, Stripe's retry that goes through.
+  perform public.qa_clear_payments(org, dana);
+  perform public.billing_subscription_seen(org, 'sub_test_1', 'active', 'event', 'standard', 12500, date '2028-05-01', null, 'Visa', '4242', 'pm_1');
+  perform public.billing_monthly_charge(org, 'sub_test_1', 'in_test_1', false, 12500, 1031, date '2028-04-01', date '2028-04-30', null, null, null);
+  assert (select status from public.billing_subscriptions where stripe_subscription_id = 'sub_test_1') = 'past_due', 'a failed charge';
+  perform public.billing_monthly_charge(org, 'sub_test_1', 'in_test_1', false, 12500, 1031, date '2028-04-01', date '2028-04-30', null, null, null);
+  assert (select count(*) from public.billing_payments where stripe_invoice_id = 'in_test_1') = 1, 'one row per Stripe invoice';
+  perform public.billing_monthly_charge(org, 'sub_test_1', 'in_test_1', true, 12500, 1031, date '2028-04-01', date '2028-04-30', 'Visa', '4242', 'pi_3');
+  assert (select status = 'active' and grace_until is null and next_charge_on = date '2028-05-01' from public.billing_subscriptions where stripe_subscription_id = 'sub_test_1'),
+    'the retry went through: the 14 days are over';
+  assert (select status from public.billing_payments where stripe_invoice_id = 'in_test_1') = 'paid', 'and the charge is paid';
+  perform public.billing_subscription_seen(org, 'sub_test_1', 'active', 'event', 'standard', 12500, date '2028-05-01', date '2028-05-01', null, null, null);
+  assert (select status = 'canceled' and ends_on = date '2028-04-30' from public.billing_subscriptions where stripe_subscription_id = 'sub_test_1'),
+    'canceling takes effect at the end of the paid month';
+  perform public.billing_subscription_seen(org, 'sub_test_1', 'canceled', null, null, null, null, null, null, null, null);
+  assert (select status from public.billing_subscriptions where stripe_subscription_id = 'sub_test_1') = 'ended', 'deleted in Stripe: over';
+
+  -- 10. The Co-host situation: a made-up Account Host, and Clear puts it all back.
+  was := (select jsonb_build_object('package', package, 'rate', rate, 'status', subscription_status, 'free_until', free_until, 'kind', account_kind)
+            from public.organizations where id = org);
+  perform public.qa_set_payment_situation(org, dana, whit,
+    '{"who":"cohost","group":"pto","free":"none","package":"free","paying":"pass","where":"not_set_up","invoice":"none","teacher":"na","tax":"charged"}',
+    'Co-host, can''t pay', now());
+  assert (select role from public.organization_members where organization_id = org and user_id = whit) = 'owner', 'someone else is the Account Host';
+  assert (select role from public.organization_members where organization_id = org and user_id = dana) = 'admin', 'and the reviewer is a Co-host';
+  assert exists (select 1 from public.events where organization_id = org and status = 'draft' and event_type = 'fair'), 'one event ready to publish';
+  perform public.qa_clear_payments(org, dana);
+  assert (select role from public.organization_members where organization_id = org and user_id = dana) = 'owner', 'Clear: the reviewer is the Account Host again';
+  assert not exists (select 1 from public.organization_members where organization_id = org and user_id = whit), 'the made-up one leaves';
+  assert (select jsonb_build_object('package', package, 'rate', rate, 'status', subscription_status, 'free_until', free_until, 'kind', account_kind)
+            from public.organizations where id = org) = was, 'the account is back as it was before the situation';
+  assert not exists (select 1 from public.billing_clocks where organization_id = org), 'and on the real date';
+  assert exists (select 1 from public.events where organization_id = org and status = 'draft'), 'test events stay';
+
+  -- 11. Every ready-made situation (src/lib/qa-payments.ts READY_MADE) sets up.
+  foreach picks in array array[
+    '{"who":"host","group":"pto","free":"pilot","package":"event","paying":"yearly","where":"not_set_up","invoice":"none","teacher":"na","tax":"charged"}',
+    '{"who":"host","group":"boosters","free":"tmea","package":"competition","paying":"yearly","where":"not_set_up","invoice":"none","teacher":"na","tax":"charged"}',
+    '{"who":"host","group":"teacher","free":"none","package":"free_teacher","paying":"yearly","where":"saved","invoice":"none","teacher":"waiting","tax":"charged"}',
+    '{"who":"host","group":"pto","free":"none","package":"event","paying":"monthly","where":"paid","invoice":"none","teacher":"na","tax":"charged"}',
+    '{"who":"host","group":"pto","free":"none","package":"event","paying":"yearly","where":"not_set_up","invoice":"overdue","teacher":"na","tax":"charged"}',
+    '{"who":"host","group":"pto","free":"none","package":"free","paying":"pass","where":"not_set_up","invoice":"none","teacher":"na","tax":"charged"}',
+    '{"who":"payer","group":"pto","free":"pilot","package":"event","paying":"yearly","where":"paid","invoice":"none","teacher":"na","tax":"on_file"}'
+  ]::jsonb[] loop
+    perform public.qa_set_payment_situation(org, dana, null, picks, 'test', now());
+    perform public.billing_run_due(org, true);
+  end loop;
+  assert (select status from public.pay_links where organization_id = org) = 'paid', 'a pay link paid by someone else';
+  reset role;
+  set local role authenticated;
+  perform set_config('request.jwt.claims', '{"sub":"5a100000-0000-0000-0000-000000000001","email":"pay.dana@example.com"}', true);
+  assert (select payer_email from public.pay_links) = 'priya.natarajan@example.com', 'the Account Host reads who has the pay link';
+  ok := false;
+  begin
+    perform token_hash from public.pay_links;
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'but not the link''s secret';
+  reset role;
+  set local role service_role;
+  assert (select tax_cents from public.billing_payments where organization_id = org) = 0, 'no tax with a certificate on file';
+  assert (select subscription_status from public.organizations where id = org) = 'comped', 'paid today, still free until the free period ends';
+  reset role;
+
+  raise exception 'undo' using errcode = 'P0099';
+exception when sqlstate 'P0099' then null;
+end $$;
+reset role;
+delete from public.admin_log where organization_id::text like '5a100000-%' or action like '%_payments_o%';
+delete from public.events where organization_id::text like '5a100000-%';
+delete from public.organization_members where organization_id::text like '5a100000-%';
+delete from public.organizations where id::text like '5a100000-%';
+delete from public.platform_admins where user_id::text like '5a100000-%';
+delete from auth.users where id::text like '5a100000-%';
+
 
 \echo 'All database security tests passed.'

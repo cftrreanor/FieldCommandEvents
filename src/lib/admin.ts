@@ -89,6 +89,8 @@ export type AdminLogRow = {
     file?: string;
     /** campaign_offer_given for an existing account. */
     existing_account?: boolean;
+    /** card_payments_off: monthly payment was switched off with it. */
+    monthly_too?: boolean;
   };
   created_at: string;
   admin: { full_name: string; email: string } | null;
@@ -164,6 +166,10 @@ export function describeAdminLog(r: AdminLogRow, names?: Record<string, string>)
     return `${r.details.event_type ? passLabel(r.details.event_type) : packageLabel(r.details.code ?? "?", names)}: ${r.action === "pass_shown" ? "shown on" : "hidden from"} the website`;
   if (r.action === "pricing_page_live") return "Put the pricing page live";
   if (r.action === "pricing_page_hidden") return "Hid the pricing page";
+  if (r.action === "card_payments_on") return "Switched card payment on";
+  if (r.action === "card_payments_off") return r.details.monthly_too ? "Switched card payment and monthly payment off" : "Switched card payment off";
+  if (r.action === "monthly_payments_on") return "Switched monthly payment on";
+  if (r.action === "monthly_payments_off") return "Switched monthly payment off";
   if (r.action === "pricing_request_handled") return `Marked ${r.details.email ?? "a"} pricing request handled`;
   if (r.action === "pricing_request_reopened") return `Moved ${r.details.email ?? "a"} pricing request back to To handle`;
   if (r.action === "system_email_changed") return `Changed the wording of the “${systemEmail(r.details.key ?? "")?.name ?? r.details.key}” email`;

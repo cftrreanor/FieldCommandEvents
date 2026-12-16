@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Stripe v2: pay links and Stripe's pages</title>
+<link rel="stylesheet" href="mock.css"></head><body>
+
+<!-- ============ 05a ============ -->
+<section class="screen" data-id="05a" data-name="pay-link-form" data-title="Pay-link form" data-who="Dana Whitfield, Account Host, Westfield PTO, Dec 10, 2026">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back to Get Event Command</a>
+  <h1>Send a pay link</h1>
+  <p class="sub">Someone else, like your treasurer, pays from a link. They don't need an account.</p>
+  <div class="section">
+    <p class="q">What should they pay for?</p>
+    <div class="opts">
+      <div class="opt sel"><span class="rd"></span><div><div class="h">Event Command, yearly</div><div class="d">$1,000 a year plus any sales tax. They pick when it starts and is charged, as you would: Jul 1, 2027, paid today, or a month they pick.</div></div></div>
+      <div class="opt"><span class="rd"></span><div><div class="h">Event Command, monthly</div><div class="d">$125 a month plus any sales tax, on their card until you or they cancel. They pick the first charge: Jul 1, 2027 or a month they pick.</div></div></div>
+      <div class="opt"><span class="rd"></span><div><div class="h">A pass for one event</div><div class="d">You pick the event next.</div></div></div>
+    </div>
+  </div>
+  <div class="section stack16">
+    <div class="f"><span class="l">Their name</span><div class="inp">Priya Natarajan</div></div>
+    <div class="f"><span class="l">Their email</span><div class="inp">priya.natarajan@example.com</div></div>
+    <div class="f"><span class="l">Note to them (optional)</span><div class="inp ta">Hi Priya, this is the Event Command package the board approved in November. Thanks for handling it.</div></div>
+  </div>
+  <div class="section stack12">
+    <p class="sm mute">We email Priya the link from you, with your note. It works for 30 days, until Jan 9, 2027. We email the receipt to Priya and to you.</p>
+    <div class="btn p">Send pay link</div>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 05b ============ -->
+<section class="screen" data-id="05b" data-name="account-pay-link-sent" data-title="Account card: pay link sent" data-who="Dana Whitfield, Westfield PTO, Dec 10, 2026">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1>
+  <p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="card mt16">
+    <h2>Package: Free through Jun 30, 2027</h2>
+    <p class="mt8"><span class="badge info">Pay link sent</span></p>
+    <p class="mt8">We sent a pay link for Event Command, yearly, to Priya Natarajan:</p>
+    <span class="addr">priya.natarajan@example.com</span>
+    <p class="sm mute mt8">It works until Jan 9, 2027. We'll remind you on Jan 6, 2027 if it isn't paid.</p>
+    <div class="mt16">
+      <div class="btn s">Copy link</div>
+      <div class="btn s">Send to someone else</div>
+    </div>
+    <a class="lnk mt4">Pay it yourself</a>
+    <div class="divider"></div>
+    <a class="lnk">What's included</a>
+  </div>
+  <div class="card"><h2>Your details</h2><p class="sm mute mt4">Name and phone (unchanged)</p></div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 05c ============ -->
+<section class="screen" data-id="05c" data-name="payer-page" data-title="Payer's page (no sign-in, no app menus)" data-who="Priya Natarajan, treasurer, Dec 11, 2026">
+<div data-plainbar></div>
+<div class="page">
+  <h1>Pay for Westfield PTO's Event Command</h1>
+  <p class="sub">Dana Whitfield, Account Host for Westfield PTO, asked you to pay.</p>
+  <span class="addr sm mt4">dana.whitfield@example.com</span>
+  <div class="notice mt16"><span class="t">Dana's note</span><p>Hi Priya, this is the Event Command package the board approved in November. Thanks for handling it.</p></div>
+  <div class="section">
+    <p><b>Event Command, yearly, $1,000 a year</b></p>
+    <p class="sm mute mt4">Westfield PTO's school pilot is free through Jun 30, 2027. Yearly is paid once and never renews on its own.</p>
+  </div>
+  <div class="section">
+    <p class="q">When do they want to pay?</p>
+    <div class="opts">
+      <div class="opt sel"><span class="rd"></span><div><div class="h">Pay on Jul 1, 2027</div>
+        <div class="d">When the free period ends. Your card is saved and charged on Jul 1, 2027. Nothing today. Covers Jul 1, 2027 through Jun 30, 2028. Next renewal: Jul 1, 2028.</div></div></div>
+      <div class="opt"><span class="rd"></span><div><div class="h">Pay today</div>
+        <div class="d">Charged $1,082.50 today. Westfield stays free through Jun 30, 2027, then the paid year runs to Jun 30, 2028. Next renewal: Jul 1, 2028.</div></div></div>
+    </div>
+  </div>
+  <div class="section stack12">
+    <div class="zip"><div class="f"><span class="l">Billing ZIP</span><div class="inp num">75454</div></div><p class="sm mute" style="padding-bottom:10px">Melissa, TX</p></div>
+    <div class="chk"><span class="bx"></span><span>Our group is tax-exempt <span class="i">i</span></span></div>
+    <div class="sum">
+      <span>Event Command, yearly</span><span class="r">$1,000.00</span>
+      <span>Sales tax (Melissa, TX 8.25%)</span><span class="r">$82.50</span>
+      <span>Total, charged Jul 1, 2027</span><span class="r">$1,082.50</span>
+      <span class="tot">Due today</span><span class="tot r">$0.00</span>
+    </div>
+    <div class="btn p">Save card</div>
+    <p class="sm mute">Save your card today, and we'll remind you and Dana 7 days before the payment goes through.</p>
+    <div class="btn s">Get an invoice</div>
+    <p class="sm mute">For purchase orders or checks. Due in 30 days.</p>
+  </div>
+  <div class="section stack8">
+    <p class="sm">Questions? Reply to Dana's email to reach her.</p>
+    <p class="sm mute">This link works until Jan 9, 2027.</p>
+  </div>
+  <div class="section">
+    <div class="fold"><div class="sumrow">What's included</div></div>
+    <div class="fold open"><div class="sumrow">Refunds</div><div class="body"><p>Refunds go back to the card that paid. You or Dana can ask.</p></div></div>
+  </div>
+</div>
+</section>
+
+<section class="screen" data-id="05c" data-name="payer-page-monthly" data-title="Payer's page, monthly pay link (no sign-in, no app menus)" data-who="Priya Natarajan, treasurer, Dec 11, 2026">
+<div data-plainbar></div>
+<div class="page">
+  <h1>Pay for Westfield PTO's Event Command</h1>
+  <p class="sub">Dana Whitfield, Account Host for Westfield PTO, asked you to pay.</p>
+  <span class="addr sm mt4">dana.whitfield@example.com</span>
+  <div class="notice mt16"><span class="t">Dana's note</span><p>Hi Priya, the board chose monthly for Event Command. Thanks for handling it.</p></div>
+  <div class="section">
+    <p><b>Event Command, monthly, $125 a month</b></p>
+    <p class="sm mute mt4">Westfield PTO's school pilot is free through Jun 30, 2027. Monthly is charged to your card each month until you or Dana cancel.</p>
+  </div>
+  <div class="section">
+    <p class="q">Pay on Jul 1, 2027</p>
+    <p class="sm mute mt4">When the free period ends. Your card is saved. Nothing today. Then the 1st of each month.</p>
+  </div>
+  <div class="section stack12">
+    <div class="zip"><div class="f"><span class="l">Billing ZIP</span><div class="inp num">75454</div></div><p class="sm mute" style="padding-bottom:10px">Melissa, TX</p></div>
+    <div class="chk"><span class="bx"></span><span>Our group is tax-exempt <span class="i">i</span></span></div>
+    <div class="sum">
+      <span>Event Command, monthly</span><span class="r">$125.00</span>
+      <span>Sales tax (Melissa, TX 8.25%)</span><span class="r">$10.31</span>
+      <span>Each month, from Jul 1, 2027</span><span class="r">$135.31</span>
+      <span class="tot">Due today</span><span class="tot r">$0.00</span>
+    </div>
+    <div class="btn p">Save card</div>
+    <p class="sm mute">Save your card today, and we'll remind you and Dana 7 days before the first payment goes through.</p>
+  </div>
+  <div class="section stack8">
+    <p class="sm">Questions? Reply to Dana's email to reach her.</p>
+    <p class="sm mute">This link works until Jan 9, 2027.</p>
+  </div>
+  <div class="section">
+    <div class="fold"><div class="sumrow">What's included</div></div>
+    <div class="fold open"><div class="sumrow">Refunds</div><div class="body"><p>Refunds go back to the card that paid. You or Dana can ask.</p></div></div>
+  </div>
+</div>
+</section>
+
+<!-- ============ 05d ============ -->
+<section class="screen" data-id="05d" data-name="payer-paid-thank-you" data-title="Payer: Paid, thank you" data-who="Priya Natarajan, Dec 11, 2026 (also what the link shows if opened again)">
+<div data-plainbar></div>
+<div class="page">
+  <h1>Paid, thank you</h1>
+  <p class="sub">We've let Dana Whitfield know.</p>
+  <div class="card mt16">
+    <dl class="kv">
+      <dt>For</dt><dd>Westfield PTO's Event Command, yearly</dd>
+      <dt>Covers</dt><dd>Jul 1, 2027 through Jun 30, 2028</dd>
+      <dt>Paid</dt><dd class="num">$1,082.50 on Dec 11, 2026</dd>
+      <dt>Receipt</dt><dd>We emailed it to <span class="addr">priya.natarajan@example.com</span></dd>
+    </dl>
+  </div>
+  <div class="section stack8">
+    <p class="sm">Questions? Write to us at</p>
+    <span class="addr sm">product@fieldcommandevents.com</span>
+    <p class="sm mute">A real person replies within a day.</p>
+  </div>
+</div>
+</section>
+
+<!-- ============ 05e ============ -->
+<section class="screen" data-id="05e" data-name="payer-setting-up" data-title="Payer: payment received, still setting up" data-who="Priya Natarajan, Dec 11, 2026">
+<div data-plainbar></div>
+<div class="page">
+  <h1>Payment received</h1>
+  <div class="spinrow mt16" role="status"><span class="spin"></span><p>Setting up Westfield PTO's Event Command…</p></div>
+  <p class="mt16">You can close this page. We email your receipt to</p>
+  <span class="addr">priya.natarajan@example.com</span>
+  <p class="mt8">and we'll let Dana Whitfield know when it's on. Opening the link again shows this payment.</p>
+  <div class="section stack8">
+    <p class="sm">Questions? Write to us at</p>
+    <span class="addr sm">product@fieldcommandevents.com</span>
+  </div>
+</div>
+</section>
+
+<!-- ============ 05f ============ -->
+<section class="screen" data-id="05f" data-name="payer-already-paid" data-title="Payer: already paid by Dana" data-who="Priya Natarajan, Dec 14, 2026">
+<div data-plainbar></div>
+<div class="page">
+  <h1>Nothing to pay</h1>
+  <p class="mt16">Dana Whitfield already paid for this on Dec 12, 2026. There's nothing more to pay, and nothing was charged to you.</p>
+  <div class="section stack8">
+    <p class="sm">Questions? Reply to Dana's email to reach her, or write to us at</p>
+    <span class="addr sm">product@fieldcommandevents.com</span>
+  </div>
+</div>
+</section>
+
+<!-- ============ 05g ============ -->
+<section class="screen" data-id="05g" data-name="payer-link-ended" data-title="Payer: link ended" data-who="Priya Natarajan, Jan 12, 2027">
+<div data-plainbar></div>
+<div class="page">
+  <h1>This pay link has ended</h1>
+  <p class="mt16">It worked until Jan 9, 2027. Nothing was charged.</p>
+  <p class="mt12">To pay, ask Dana Whitfield for a new link:</p>
+  <span class="addr">dana.whitfield@example.com</span>
+  <div class="section stack8">
+    <p class="sm">Questions? Write to us at</p>
+    <span class="addr sm">product@fieldcommandevents.com</span>
+  </div>
+</div>
+</section>
+
+<!-- ============ 05h ============ -->
+<section class="screen" data-id="05h" data-name="payer-monthly-page" data-title="Payer's own monthly page (from the link in each monthly receipt)" data-who="Priya Natarajan, Aug 5, 2027">
+<div data-plainbar></div>
+<div class="page">
+  <h1>Your monthly payment for Westfield PTO</h1>
+  <p class="sub">You pay Event Command monthly for Westfield PTO, at Dana Whitfield's request.</p>
+  <div class="card mt16">
+    <dl class="kv">
+      <dt>Charged</dt><dd class="num">$135.31 on the 1st of each month ($125 plus sales tax)</dd>
+      <dt>Card</dt><dd>Visa ending 5100</dd>
+      <dt>Last charge</dt><dd class="num">$135.31 on Aug 1, 2027</dd>
+      <dt>Next charge</dt><dd class="num">$135.31 on Sep 1, 2027</dd>
+    </dl>
+    <a class="lnk mt4">All receipts</a>
+    <a class="lnk">Update card</a>
+  </div>
+  <div class="section">
+    <h3>Hand it over</h3>
+    <p class="sm mt4">We ask Dana to send a pay link to someone else. Your card is charged until the new person pays.</p>
+    <div class="btn s mt12">Hand it over</div>
+  </div>
+  <div class="section">
+    <h3>Stop paying</h3>
+    <p class="sm mt4">Your card isn't charged again. Event Command stays on through Aug 31, 2027, and we tell Dana so she can set up payment.</p>
+    <div class="btn d mt12">Stop paying</div>
+  </div>
+  <div class="section stack8">
+    <p class="sm">Questions? Reply to Dana's email to reach her.</p>
+  </div>
+</div>
+</section>
+
+<!-- ============ 06a ============ -->
+<section class="screen" data-id="06a" data-name="stripe-checkout-yearly" data-title="Stripe's page: Checkout, yearly, with tax" data-who="Dana Whitfield, Dec 15, 2026 (from 01a, paid today)">
+<div class="stripe-label">Stripe's page, not ours. Stripe shows our name, logo, and color.</div>
+<div class="stripe">
+  <div class="sp-top"><span class="bk">‹</span><span data-logo></span><span>Field Command Events</span></div>
+  <div class="sp-body">
+    <div style="font-size:15px;color:#4f566b">Event Command, yearly</div>
+    <div class="amt">$1,082.50</div>
+    <div style="font-size:13px;color:#4f566b;margin-top:4px">Westfield PTO · Jul 1, 2027 through Jun 30, 2028</div>
+    <div class="mt16">
+      <div class="ln"><span>Event Command, yearly</span><span>$1,000.00</span></div>
+      <div class="ln"><span>Sales tax (8.25%)</span><span>$82.50</span></div>
+      <div class="ln t"><span>Total due</span><span>$1,082.50</span></div>
+    </div>
+    <div class="lbl">Email</div><div class="box" style="color:#1a1f36">dana.whitfield@example.com</div>
+    <div class="lbl">Card information</div>
+    <div class="box stack"><div>1234 1234 1234 1234</div><div class="box split" style="border:0;box-shadow:none"><div>MM / YY</div><div>CVC</div></div></div>
+    <div class="lbl">Cardholder name</div><div class="box">Full name on card</div>
+    <div class="lbl">Country or region</div><div class="box stack"><div style="color:#1a1f36">United States</div><div style="color:#1a1f36">75454</div></div>
+    <div class="pay">Pay $1,082.50</div>
+    <div class="pw">Powered by <b>stripe</b> · Terms · Privacy</div>
+  </div>
+</div>
+</section>
+
+<!-- ============ 06b ============ -->
+<section class="screen" data-id="06b" data-name="stripe-save-card" data-title="Stripe's page: save the card (monthly in a free period)" data-who="Dana Whitfield, Dec 15, 2026 (from 01d)">
+<div class="stripe-label">Stripe's page, not ours. Stripe shows our name, logo, and color.</div>
+<div class="stripe">
+  <div class="sp-top"><span class="bk">‹</span><span data-logo></span><span>Field Command Events</span></div>
+  <div class="sp-body">
+    <div style="font-size:15px;color:#4f566b">Save your card for</div>
+    <div style="font-size:22px;font-weight:600;margin-top:4px">Event Command, monthly</div>
+    <div style="font-size:13px;color:#4f566b;margin-top:4px">Westfield PTO</div>
+    <div class="mt16">
+      <div class="ln"><span>Due today</span><span>$0.00</span></div>
+      <div class="ln"><span>First charge, Jul 1, 2027</span><span>$135.31</span></div>
+      <div class="ln"><span>Then the 1st of each month</span><span>$135.31</span></div>
+    </div>
+    <div class="lbl">Email</div><div class="box" style="color:#1a1f36">dana.whitfield@example.com</div>
+    <div class="lbl">Card information</div>
+    <div class="box stack"><div>1234 1234 1234 1234</div><div class="box split" style="border:0;box-shadow:none"><div>MM / YY</div><div>CVC</div></div></div>
+    <div class="lbl">Cardholder name</div><div class="box">Full name on card</div>
+    <div class="lbl">Country or region</div><div class="box stack"><div style="color:#1a1f36">United States</div><div style="color:#1a1f36">75454</div></div>
+    <div class="fine">By saving your card, you allow Field Command Events to charge it for future payments under their terms.</div>
+    <div class="pay">Save card</div>
+    <div class="pw">Powered by <b>stripe</b> · Terms · Privacy</div>
+  </div>
+</div>
+</section>
+
+<script src="kit.js"></script>
+</body></html>

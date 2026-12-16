@@ -1,0 +1,165 @@
+// What the Stripe webhook does with each event (src/app/api/stripe/webhook/route.ts). The route checks Stripe's
+// signature and claims the event once (stripe_event_claim); this file turns it into one database call. To handle a
+// new event type, add it to HANDLERS. Only relative imports and injected database calls, so `npm test` runs it
+// with made-up events and no network.
+//
+// Stripe objects say which account they're for in metadata.organization_id (set when our pages make the Checkout
+// session, customer, or subscription), or through the customer (organizations.stripe_customer_id).
+
+import type Stripe from "stripe";
+
+export type Db = {
+  /** A database function (service role). */
+  rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string; code?: string } | null }>;
+  /** The account by id or by Stripe customer, with its time zone (dates are its calendar days). */
+  account: (by: { id?: string | null; customer?: string | null }) => Promise<{ id: string; timezone: string } | null>;
+};
+
+export type Outcome = { result: "handled" | "ignored"; organizationId: string | null; note?: string };
+
+/** A failure Stripe should retry (the route answers 500 and lets the next delivery claim it again). */
+export class RetryLater extends Error {}
+
+const idOf = (x: string | { id: string } | null | undefined) => (typeof x === "string" ? x : (x?.id ?? null));
+
+/** A Unix time as a calendar day in the account's time zone ("2027-08-01"). */
+export const dayOf = (unix: number | null | undefined, tz: string) =>
+  unix ? new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(unix * 1000)) : null;
+
+const dayBefore = (day: string | null) => {
+  if (!day) return null;
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+};
+
+const meta = (m: Stripe.Metadata | null | undefined, key: string) => {
+  const v = m?.[key]?.trim();
+  return v ? v : null;
+};
+
+async function call(db: Db, fn: string, args: Record<string, unknown>) {
+  const { error } = await db.rpc(fn, args);
+  if (error) throw new RetryLater(`${fn}: ${error.message}`);
+}
+
+/** Checkout paid: a pass or a year (one-time), or the start of monthly (subscription). */
+async function checkoutPaid(session: Stripe.Checkout.Session, db: Db): Promise<Outcome> {
+  const acct = await db.account({ id: meta(session.metadata, "organization_id"), customer: idOf(session.customer) });
+  if (!acct) return { result: "ignored", organizationId: null, note: "No account for this Checkout session" };
+  if (session.payment_status !== "paid" && session.payment_status !== "no_payment_required") {
+    // A bank payment still on its way: checkout.session.async_payment_succeeded follows.
+    return { result: "ignored", organizationId: acct.id, note: `Payment ${session.payment_status}` };
+  }
+  if (session.mode === "subscription") {
+    await call(db, "billing_subscription_seen", {
+      p_org: acct.id,
+      p_stripe_subscription: idOf(session.subscription),
+      p_stripe_status: "active",
+      p_package: meta(session.metadata, "package"),
+      p_rate: meta(session.metadata, "rate"),
+      p_price_cents: session.amount_subtotal,
+      p_period_end: null,
+      p_cancel_on: null,
+      p_card_brand: null,
+      p_card_last4: null,
+      p_payment_method: null,
+    });
+    return { result: "handled", organizationId: acct.id };
+  }
+  if (session.mode !== "payment") {
+    // Saving a card for a later start (setup mode, B1 and B11d) comes with the order pages.
+    return { result: "ignored", organizationId: acct.id, note: `Checkout mode ${session.mode}` };
+  }
+  const item = meta(session.metadata, "item");
+  if (item !== "pass" && item !== "yearly") return { result: "ignored", organizationId: acct.id, note: "Not one of our orders" };
+  await call(db, "billing_checkout_paid", {
+    p_org: acct.id,
+    p_item: item,
+    p_package: meta(session.metadata, "package"),
+    p_rate: meta(session.metadata, "rate") ?? "standard",
+    p_event_type: meta(session.metadata, "event_type"),
+    p_amount_cents: session.amount_subtotal ?? 0,
+    p_tax_cents: session.total_details?.amount_tax ?? 0,
+    p_session: session.id,
+    p_payment_intent: idOf(session.payment_intent),
+    p_card_brand: null,
+    p_card_last4: null,
+    p_paid_by_name: session.customer_details?.name ?? null,
+    p_paid_by_email: session.customer_details?.email ?? null,
+    p_starts_on: meta(session.metadata, "starts_on"),
+    p_paid_through: meta(session.metadata, "paid_through"),
+    p_pay_link: meta(session.metadata, "pay_link_id"),
+  });
+  return { result: "handled", organizationId: acct.id };
+}
+
+/** Monthly's subscription changed in Stripe: its price, period, card, or a cancel (deleted ends it). */
+async function subscriptionSeen(sub: Stripe.Subscription, db: Db, deleted: boolean): Promise<Outcome> {
+  const acct = await db.account({ id: meta(sub.metadata, "organization_id"), customer: idOf(sub.customer) });
+  if (!acct) return { result: "ignored", organizationId: null, note: "No account for this subscription" };
+  const item = sub.items?.data?.[0];
+  const periodEnd = dayOf(item?.current_period_end, acct.timezone);
+  // Canceling takes effect at the end of the paid month (#17): the day it stops.
+  const cancelOn = sub.cancel_at ? dayOf(sub.cancel_at, acct.timezone) : sub.cancel_at_period_end ? periodEnd : null;
+  const pm = typeof sub.default_payment_method === "object" ? sub.default_payment_method : null;
+  await call(db, "billing_subscription_seen", {
+    p_org: acct.id,
+    p_stripe_subscription: sub.id,
+    p_stripe_status: deleted ? "canceled" : sub.status,
+    p_package: meta(sub.metadata, "package"),
+    p_rate: meta(sub.metadata, "rate"),
+    p_price_cents: item?.price?.unit_amount ?? null,
+    p_period_end: periodEnd,
+    p_cancel_on: cancelOn,
+    p_card_brand: pm?.card?.brand ? pm.card.brand[0].toUpperCase() + pm.card.brand.slice(1) : null,
+    p_card_last4: pm?.card?.last4 ?? null,
+    p_payment_method: idOf(sub.default_payment_method),
+  });
+  return { result: "handled", organizationId: acct.id };
+}
+
+/** A monthly charge went through or didn't. Invoices without a subscription (Stripe Invoicing) come later. */
+async function monthlyCharge(invoice: Stripe.Invoice, db: Db, paid: boolean): Promise<Outcome> {
+  const subscription = idOf(invoice.parent?.subscription_details?.subscription);
+  if (!subscription) return { result: "ignored", organizationId: null, note: "Not a monthly charge" };
+  const acct = await db.account({ id: meta(invoice.parent?.subscription_details?.metadata, "organization_id"), customer: idOf(invoice.customer) });
+  if (!acct) return { result: "ignored", organizationId: null, note: "No account for this invoice" };
+  const period = invoice.lines?.data?.[0]?.period;
+  const { error } = await db.rpc("billing_monthly_charge", {
+    p_org: acct.id,
+    p_stripe_subscription: subscription,
+    p_stripe_invoice: invoice.id,
+    p_paid: paid,
+    p_amount_cents: invoice.subtotal,
+    p_tax_cents: Math.max(0, invoice.total - invoice.subtotal),
+    p_covers_from: dayOf(period?.start, acct.timezone),
+    p_covers_through: dayBefore(dayOf(period?.end, acct.timezone)),
+    p_card_brand: null,
+    p_card_last4: null,
+    p_payment_intent: null,
+  });
+  // P0002: the subscription isn't recorded yet (its event is still on the way). Stripe tries again later.
+  if (error) throw new RetryLater(`billing_monthly_charge: ${error.message}`);
+  return { result: "handled", organizationId: acct.id };
+}
+
+type Handler = (event: Stripe.Event, db: Db) => Promise<Outcome>;
+
+/** Each event type we act on. Later updates add more here (invoices, refunds, disputes, saved cards). */
+export const HANDLERS: Partial<Record<Stripe.Event["type"], Handler>> = {
+  "checkout.session.completed": (e, db) => checkoutPaid(e.data.object as Stripe.Checkout.Session, db),
+  "checkout.session.async_payment_succeeded": (e, db) => checkoutPaid(e.data.object as Stripe.Checkout.Session, db),
+  "customer.subscription.created": (e, db) => subscriptionSeen(e.data.object as Stripe.Subscription, db, false),
+  "customer.subscription.updated": (e, db) => subscriptionSeen(e.data.object as Stripe.Subscription, db, false),
+  "customer.subscription.deleted": (e, db) => subscriptionSeen(e.data.object as Stripe.Subscription, db, true),
+  "invoice.paid": (e, db) => monthlyCharge(e.data.object as Stripe.Invoice, db, true),
+  "invoice.payment_failed": (e, db) => monthlyCharge(e.data.object as Stripe.Invoice, db, false),
+};
+
+/** Do what this event means for us. Throws RetryLater when the database couldn't record it. */
+export async function handleStripeEvent(event: Stripe.Event, db: Db): Promise<Outcome> {
+  const handler = HANDLERS[event.type];
+  if (!handler) return { result: "ignored", organizationId: null, note: `Not handled: ${event.type}` };
+  return handler(event, db);
+}
