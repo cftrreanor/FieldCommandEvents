@@ -108,7 +108,7 @@ a.in{color:var(--brand);text-decoration:underline;text-underline-offset:3px;font
 .inp.ta{min-height:96px}
 .inp.sel{display:flex;justify-content:space-between;align-items:center}
 .inp.sel:after{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin:-4px 4px 0 0}
-.inp.code{letter-spacing:.4em;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:22px;text-align:left}
+.inp.code{letter-spacing:.4em;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:22px;text-align:center;text-indent:.4em}
 .zip{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:end}
 .chk{display:grid;grid-template-columns:24px 1fr;gap:12px;align-items:start;min-height:44px;padding:10px 0}
 .chk .bx{width:22px;height:22px;border:2px solid var(--field-border);border-radius:4px;background:#fff;margin-top:1px}
