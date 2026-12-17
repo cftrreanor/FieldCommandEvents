@@ -1,5 +1,8 @@
 "use client";
 
+import { InfoLink } from "@/components/info-link";
+import { useTrust } from "@/components/trust-context";
+import { volunteerEmailHint, volunteerKeptLine, volunteerPhoneHint } from "@/lib/trust";
 import { adultsKeptLine } from "@/lib/report-to";
 import { EmailedNote, NoteText, useKiosk } from "@/components/kiosk-mode";
 import { KIOSK_DIDNT_SAVE } from "@/lib/kiosk-rules";
@@ -18,8 +21,6 @@ import {
   ADULT_SIGNS_UP_UNDER,
   MAX_OTHERS,
   PHONE_ON_FILE,
-  PHONE_SEEN_BY,
-  PHONE_SEEN_MORE,
   consentWording,
   firstNames,
   groupProgress,
@@ -59,14 +60,6 @@ const NOT_READY =
 const RADIO =
   "size-5 shrink-0 appearance-none rounded-full border-2 border-field-border bg-surface checked:border-brand checked:bg-brand checked:shadow-[inset_0_0_0_3px_var(--surface)]";
 
-// How long details are kept: the same facts on the form and the confirm step (docs/DATA-PRIVACY.md).
-const PHONE_DAYS = 10;
-const HISTORY_YEARS = 2;
-
-/**
- * How long details are kept, on the full form (everyone in the group). `anyMinor`: someone under 18 is in the group,
- * so the permission record, which is kept, is named as the exception.
- */
 // On phones, the keyboard's Next moves through the boxes, and the last box's Go presses the step's main button
 // ("Review and confirm", or "Next: pick Sam's shifts"), marked data-enter-main: never "Save and add another person",
 // and never sending the form early from Full name (keyboard spec K9, lesson L22, quick check E6).
@@ -92,28 +85,16 @@ function rovingStop(chosen: boolean, index: number, anyChosen: boolean) {
   return chosen || (!anyChosen && index === 0) ? 0 : -1;
 }
 
-export function retentionLine(keepsHistory: boolean, anyMinor = false) {
-  if (keepsHistory)
-    return `Phone numbers are deleted ${PHONE_DAYS} days after the event. The organizer keeps adults' names, emails, and shift counts for ${HISTORY_YEARS} years, to thank and invite back volunteers.${
-      anyMinor ? ` Details of anyone under 18 are deleted after ${PHONE_DAYS} days, except the permission record.` : ""
-    }`;
-  return anyMinor
-    ? `Everyone's details are deleted ${PHONE_DAYS} days after the event, except the permission record for anyone under 18.`
-    : `Everyone's details are deleted ${PHONE_DAYS} days after the event.`;
-}
-
-/**
- * The confirm step's shorter fine print, for one adult. The phone sentence is left out when the phone box shows
- * (its own hint already says it).
- */
-export function confirmFinePrint(eventName: string, keepsHistory: boolean, phoneBoxShown: boolean) {
-  const who = phoneBoxShown
-    ? `Only the people running ${eventName} see your details.`
-    : `Only the people running ${eventName} see your details. Helpers on the day see your phone only on event day.`;
-  const keep = keepsHistory
-    ? `We delete phone numbers ${PHONE_DAYS} days after the event. The organizer keeps your name, email, and shift count for ${HISTORY_YEARS} years to thank you and invite you back.`
-    : `We delete your details ${PHONE_DAYS} days after the event.`;
-  return `${who} ${keep}`;
+/** The deletion line just above the pinned bar, with the way to "How we handle your info" (trust signals, 2026-12-17). */
+export function KeptLine({ minors = [], className = "text-sm text-muted" }: { minors?: string[]; className?: string }) {
+  const trust = useTrust();
+  if (!trust.lastDay) return null;
+  return (
+    <p className={className}>
+      {volunteerKeptLine({ lastDay: trust.lastDay, organizer: trust.organizer, keepsHistory: !!trust.keepsHistory, minors })}{" "}
+      <InfoLink slug={trust.slug} />
+    </p>
+  );
 }
 
 export type PublicShift = {
@@ -248,7 +229,6 @@ export function SignupForm({
   stations,
   disabled,
   opensOn,
-  keepsHistory = false,
   via,
   more,
   moreBelow = false,
@@ -277,8 +257,6 @@ export function SignupForm({
    * details form or buttons, and a closing line saying when to come back.
    */
   opensOn?: string;
-  /** The account keeps a 2-year volunteer history (packages with volunteer tracking). */
-  keepsHistory?: boolean;
   /** Where the visitor came from (the link's ?via=), sent on for the names-free count of sign-ups by source. */
   via?: string;
   /** "More ways to help" (streamed in by the page), shown below the form and below "You're signed up". */
@@ -718,6 +696,9 @@ export function SignupForm({
   const blockedFor = (shiftId: string, who: number) => whyNot(shiftId, who) ?? clash(shiftId, who);
   const firstName = (who: number) => (who === BOOKER ? "you" : people[who]?.name.trim().split(/\s+/)[0] || "them");
   const anyMinor = me.minor || people.some((p) => p.minor);
+  // "The permission you gave for Riley is kept as a record" (trust signals, panel finding 7).
+  const minorNames = [...(me.minor ? [me] : []), ...people.filter((p) => p.minor)].map((p) => p.name.trim().split(/\s+/)[0]).filter(Boolean);
+  const trust = useTrust();
 
   const goReview = async ({ replace = false } = {}) => {
     setProblem(null);
@@ -2217,7 +2198,7 @@ export function SignupForm({
                     <Input type="email" inputMode="email" value={p.email} onChange={(e) => setPerson(i, { email: e.target.value })} autoComplete="off" required={emailNeeded} />
                   </Field>
                 )}
-                <InfoField label="Their cell phone (optional)" hint="If blank, organizers get your number instead" moreName="Who sees their phone number" more={PHONE_SEEN_MORE}>
+                <InfoField label="Their cell phone (optional)" hint="If blank, organizers get your number instead" moreName="Who sees their phone number" more={volunteerPhoneHint(trust.organizer)}>
                   {(describedBy) => (
                     <Input type="tel" inputMode="tel" value={p.phone} onChange={(e) => setPerson(i, { phone: e.target.value })} autoComplete="off" aria-describedby={describedBy} />
                   )}
@@ -2395,14 +2376,7 @@ export function SignupForm({
               {!kiosk && <BotCheck eager />}
               <FormMessage error={state.error} />
               {/* T13: one short footer; the rest behind ⓘ. */}
-              <div className="text-sm text-muted">
-                <Hint
-                  name="How long details are kept"
-                  more={retentionLine(keepsHistory, anyMinor)}
-                >
-                  Organizers see contact details, and helpers on event day. {keepsHistory ? "Phone numbers deleted" : "Deleted"} {PHONE_DAYS} days after the event
-                </Hint>
-              </div>
+              <KeptLine minors={minorNames} />
             </div>
             {/* R7, R15: not ready is the house muted button, still pressable (it says what's missing); at desktop the
                 status sits on the left and the button on the right, as on every other step. */}
@@ -2527,7 +2501,7 @@ export function SignupForm({
           >
             <Input type="email" inputMode="email" value={p.email} onChange={(e) => setPerson(i, { email: e.target.value })} autoComplete="off" required={emailNeeded} />
           </Field>
-          <Field label="Their cell phone (optional)" hint={`Without one, organizers get your number. ${PHONE_SEEN_MORE}`}>
+          <Field label="Their cell phone (optional)" hint={`Without one, organizers get your number. ${volunteerPhoneHint(trust.organizer)}`}>
             <Input type="tel" inputMode="tel" value={p.phone} onChange={(e) => setPerson(i, { phone: e.target.value })} autoComplete="off" />
           </Field>
         </Card>
@@ -2775,10 +2749,7 @@ export function SignupForm({
           ) : anyMinor && !consent ? (
             <p className="text-center text-sm text-muted">{volWords(vol).Tick} the box above to confirm.</p>
           ) : null}
-          <p className="text-sm text-muted">
-            Contact details are shared only with the event team.{" "}
-            {retentionLine(keepsHistory, anyMinor)}
-          </p>
+          <KeptLine minors={minorNames} />
         </ActionPendingContext>
       </form>
       {below}
@@ -3279,6 +3250,9 @@ function DetailsFields({
   onTypePhone: () => void;
   grouped: boolean;
 }) {
+  const trust = useTrust();
+  const emailHint = volunteerEmailHint(trust.organizer, !!trust.keepsHistory);
+  const phoneHint = volunteerPhoneHint(trust.organizer);
   return (
     <>
       {prefill && (
@@ -3325,13 +3299,13 @@ function DetailsFields({
       <>
       {/* One form of the words everywhere, no period; the ⓘ only where there's more to say. */}
       {childOnly ? (
-        <InfoField label={me.minor ? "Parent or guardian's email" : "Email"} hint="We'll send the confirmation here" moreName="About your email" more="And the reminder for any child without their own email.">
+        <InfoField label={me.minor ? "Parent or guardian's email" : "Email"} hint={emailHint} moreName="About your email" more="And the reminder for any child without their own email.">
           {(describedBy) => (
             <Input type="email" inputMode="email" autoComplete="email" required value={me.email} onChange={(e) => set({ email: e.target.value })} aria-describedby={describedBy} />
           )}
         </InfoField>
       ) : (
-        <Field label={me.minor ? "Parent or guardian's email" : "Email"} hint="We'll send the confirmation here">
+        <Field label={me.minor ? "Parent or guardian's email" : "Email"} hint={emailHint}>
           <Input type="email" inputMode="email" autoComplete="email" required value={me.email} onChange={(e) => set({ email: e.target.value })} />
         </Field>
       )}
@@ -3346,17 +3320,17 @@ function DetailsFields({
             </button>
           </p>
           <span className="text-sm text-muted">
-            <Hint name="Who sees your phone number" more={`From your sign-up on this device. ${PHONE_SEEN_MORE}`}>
-              {PHONE_SEEN_BY}
+            <Hint name="Who sees your phone number" more="From your sign-up on this device.">
+              {phoneHint}
             </Hint>
           </span>
         </div>
       ) : (
       <InfoField
         label={me.minor ? "Parent or guardian's cell phone" : hasShifts || !vol ? "Cell phone" : "Cell phone (optional)"}
-        hint={PHONE_SEEN_BY}
+        hint={phoneHint}
         moreName="Who sees your phone number"
-        more={`${childOnly ? "Also used for each child you add without their own number. " : grouped ? "Also used for anyone you add without their own number. " : ""}${PHONE_SEEN_MORE}`}
+        more={childOnly ? "Also used for each child you add without their own number." : grouped ? "Also used for anyone you add without their own number." : phoneHint}
       >
         {(describedBy) => (
           <Input type="tel" inputMode="tel" autoComplete="tel" required={hasShifts || !vol} value={me.phone} onChange={(e) => set({ phone: e.target.value })} aria-describedby={describedBy} />
