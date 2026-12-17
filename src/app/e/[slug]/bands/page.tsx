@@ -1,3 +1,4 @@
+import { signupPreview } from "@/lib/signup-preview";
 import type { Metadata } from "next";
 import { EventHeaderBar, EventHeading } from "@/components/event-brand";
 import { loadEventBrand, loadOrganizerName } from "@/lib/event-brand";
@@ -51,9 +52,10 @@ async function loadEvent(slug: string) {
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const event = await loadEvent((await params).slug);
+  const { slug } = await params;
+  const event = await loadEvent(slug);
   const w = groupWords(event?.event_type);
-  return { title: event ? `${w.One} registration: ${event.name}` : "Registration" };
+  return { title: event ? `${w.One} registration: ${event.name}` : "Registration", ...(await signupPreview(slug)) };
 }
 
 export default async function BandRegistrationPage({ params }: Params) {

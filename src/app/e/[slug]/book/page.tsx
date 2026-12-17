@@ -1,3 +1,4 @@
+import { signupPreview } from "@/lib/signup-preview";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
@@ -19,8 +20,9 @@ import { bookingKeptLine, bookingWhoSees } from "@/lib/trust";
 type Params = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const conf = await loadConference({ slug: (await params).slug });
-  return { title: conf ? `Book a time: ${conf.event.name}` : "Book a time" };
+  const { slug } = await params;
+  const conf = await loadConference({ slug });
+  return { title: conf ? `Book a time: ${conf.event.name}` : "Book a time", ...(await signupPreview(slug)) };
 }
 
 /** Families book a parent-teacher conference, or anyone books a meeting: only open times are shown. */

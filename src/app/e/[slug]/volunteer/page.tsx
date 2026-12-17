@@ -1,3 +1,4 @@
+import { signupPreview } from "@/lib/signup-preview";
 import type { Metadata } from "next";
 import { EventHeaderBar, EventHeading } from "@/components/event-brand";
 import { loadEventBrand, loadOrganizerName } from "@/lib/event-brand";
@@ -74,7 +75,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   // "More ways to help" puts the account's other events on this page, so while it can show, search engines are asked
   // not to list the page (owner, 2026-11-21).
   const block = event.status === "published" && (await orgPageOn(event.id));
-  return { title: `Volunteer: ${event.name}`, ...(block ? { robots: { index: false, follow: false } } : {}) };
+  return {
+    title: `Volunteer: ${event.name}`,
+    ...(await signupPreview((await params).slug)),
+    ...(block ? { robots: { index: false, follow: false } } : {}),
+  };
 }
 
 export default async function VolunteerSignupPage({

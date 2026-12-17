@@ -1,3 +1,4 @@
+import { signupPreview } from "@/lib/signup-preview";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { EventHeaderBar } from "@/components/event-brand";
@@ -27,8 +28,9 @@ async function loadEvent(slug: string) {
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const event = await loadEvent((await params).slug);
-  return { title: event ? `Register: ${event.name}` : "Parent registration" };
+  const { slug } = await params;
+  const event = await loadEvent(slug);
+  return { title: event ? `Register: ${event.name}` : "Parent registration", ...(await signupPreview(slug)) };
 }
 
 /** Parents register before a school visitor event. */

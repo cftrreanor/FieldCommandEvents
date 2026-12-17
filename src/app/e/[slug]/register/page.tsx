@@ -1,3 +1,4 @@
+import { signupPreview } from "@/lib/signup-preview";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -29,8 +30,9 @@ async function loadEvent(slug: string) {
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const event = await loadEvent((await params).slug);
-  return { title: event ? `Register your group: ${event.name}` : "Registration" };
+  const { slug } = await params;
+  const event = await loadEvent(slug);
+  return { title: event ? `Register your group: ${event.name}` : "Registration", ...(await signupPreview(slug)) };
 }
 
 const OUT = "inline-flex min-h-11 items-center justify-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold hover:border-brand";
