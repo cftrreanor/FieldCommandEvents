@@ -121,3 +121,19 @@ export function bookingKeptLine(o: { endsOn: string; weekly: boolean; conference
   const after = o.conference ? "the conference ends" : "the last meeting day";
   return `Your booking is kept for ${KEEP_DAYS.conference} days after ${after}, then deleted on ${deletedOn(o.endsOn, KEEP_DAYS.conference)}, or right away if you cancel.`;
 }
+
+/** Directors (band contests and festivals). `word`: "contest" or "festival". */
+export const directorPhoneHint = (organizer: string) => `Only ${possessive(organizer)} organizers see it.`;
+export function directorEmailHint(organizer: string, word: string, guest: boolean) {
+  return `${guest ? "For your code, then this" : "For this"} ${word}'s news: your times, rooms, files, and urgent messages. ${organizer} may also invite you to future ${word}s.`;
+}
+export const forgetLabel = (word: string) => `Don't keep my details after this ${word}`;
+export const forgetHint = (organizer: string) =>
+  `Your account access to this registration ends when your details are deleted, so you can't get back into it, and ${organizer} can't invite you back.`;
+/** Under Register (without the info link, which follows it). */
+export function directorKeptLine(o: { lastDay: string; organizer: string; word: string; forget: boolean }) {
+  const on = directorDeletedOn(o.lastDay, o.forget);
+  return o.forget
+    ? `Your details are kept for ${KEEP_DAYS.directorForget} days after the ${o.word}, then deleted on ${on}.`
+    : `Your contact details are kept for ${DIRECTOR_KEEP_YEARS} years after the ${o.word}, then deleted on ${on}, so ${o.organizer} can invite you back.`;
+}

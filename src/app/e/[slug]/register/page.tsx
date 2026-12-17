@@ -5,7 +5,8 @@ import { EventHeaderBar, EventHeading } from "@/components/event-brand";
 import { Card } from "@/components/ui";
 import { getUser } from "@/lib/auth";
 import { deadlinePassed, opensLater, registrationIsOpen } from "@/lib/bands";
-import { loadEventBrand } from "@/lib/event-brand";
+import { loadEventBrand, loadOrganizerName } from "@/lib/event-brand";
+import { TrustLine } from "@/components/trust-line";
 import { hasRooms } from "@/lib/event-types";
 import { weekday } from "@/lib/rooms";
 import { missing } from "@/lib/schema-check";
@@ -65,9 +66,12 @@ export default async function FestivalRegisterPage({ params }: Params) {
       })}`
     : null;
 
+  // Trust signals (2026-12-17): the group's name, and the facts for the form's words and deletion line.
+  const organizer = (await loadOrganizerName(slug)) ?? event.name;
   const heading = (
     <EventHeading band={band} eyebrow="Register your group" title={event.name}>
-      <p className="mt-2 text-muted">
+      <TrustLine organizer={organizer} director />
+      <p className="mt-3 text-muted">
         {formatDateRange(event.starts_on, event.ends_on)}
         {open && deadline ? ` · Registration closes ${formatDate(deadline)}` : ""}
       </p>
@@ -152,10 +156,11 @@ export default async function FestivalRegisterPage({ params }: Params) {
               <h2 className="mb-1 text-2xl font-semibold">{mine.length > 0 ? "Register another group" : "Your group"}</h2>
               <p className="mb-4 text-sm">
                 It takes about 2 minutes{deadline ? `, and you can change your answers until registration closes ${formatDate(deadline)}` : ""}.
-                {user ? "" : " No account needed: we email you a code to confirm."}
+                {user ? "" : " After you tap Register, we'll email you a code to confirm."}
               </p>
               {prefill && <p className="mb-4 text-sm">The organizer filled in {prefill.band_name}&apos;s details. Check each answer before you register.</p>}
               <FestivalForm
+                trust={{ organizer, lastDay: event.ends_on, slug }}
                 eventId={event.id}
                 classifications={event.classifications ?? []}
                 askChaperones={event.ask_chaperones}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { EventHeaderBar, EventHeading } from "@/components/event-brand";
-import { loadEventBrand } from "@/lib/event-brand";
+import { loadEventBrand, loadOrganizerName } from "@/lib/event-brand";
+import { TrustLine } from "@/components/trust-line";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { groupWords, hasEnsembles, hasRooms } from "@/lib/event-types";
@@ -129,6 +130,9 @@ export default async function BandRegistrationPage({ params }: Params) {
   // Published with registration set to open on a later day: say when.
   const later = event.status === "published" && event.band_registration_open && opensLater(event);
   const here = `/e/${slug}/bands`;
+  // Trust signals (2026-12-17): the group's name, and the facts for the form's words and deletion line.
+  const organizer = (await loadOrganizerName(slug)) ?? event.name;
+  const trust = { organizer, lastDay: event.ends_on, slug };
   const form = user && (
     <RegisterForm
       action={registerBand.bind(null, event.id)}
@@ -138,6 +142,7 @@ export default async function BandRegistrationPage({ params }: Params) {
       meals={meals}
       previous={previous}
       kind={kind}
+      trust={trust}
       blank={{
         head_director_name: profile?.full_name ?? "",
         head_director_email: user.email,
@@ -158,7 +163,8 @@ export default async function BandRegistrationPage({ params }: Params) {
     : null;
   const heading = (
     <EventHeading band={band} eyebrow={`${w.One} registration`} title={event.name}>
-      <p className="mt-2 text-muted">
+      <TrustLine organizer={organizer} director />
+      <p className="mt-3 text-muted">
         {event.starts_on === event.ends_on && event.window_start && event.window_end
           ? `${formatDate(event.starts_on)} · ${formatTimeRange(event.window_start, event.window_end, event.timezone)}`
           : formatDateRange(event.starts_on, event.ends_on)}
@@ -278,7 +284,7 @@ export default async function BandRegistrationPage({ params }: Params) {
         ) : !user ? (
           <>
             <p className="mb-2 text-sm text-muted">
-              {promise} After you submit, we&apos;ll email the head director a code to confirm, with no password needed.
+              {promise} After you tap Register, we&apos;ll email the head director a code to confirm.
             </p>
             <p className="mb-6 text-sm">
               Registered with us before?{" "}
@@ -286,7 +292,7 @@ export default async function BandRegistrationPage({ params }: Params) {
                 Sign in to use your saved details
               </Link>
             </p>
-            <GuestRegister eventId={event.id} classifications={event.classifications} chaperoneLimit={event.chaperone_limit} kind={kind} meals={meals} />
+            <GuestRegister eventId={event.id} classifications={event.classifications} chaperoneLimit={event.chaperone_limit} kind={kind} meals={meals} trust={trust} />
           </>
         ) : mine.length > 0 ? (
           <details className="group">
