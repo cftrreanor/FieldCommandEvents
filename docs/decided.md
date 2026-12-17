@@ -187,6 +187,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Public sign-up pages and their confirmation emails carry trust signals: the group's name, "sign-ups by [product]", "No account needed, no ads, and no spam" ("No password needed" for directors), who sees each field, and the deletion rule plus date ("kept for 10 days after the event ends, then deleted on May 5, 2027"), with a link to /your-info. No product promotion on them (2026-12-17-trust-signals).
 - Band directors can choose "Don't keep my details" (unchecked by default): deleted 30 days after the event, account access ending then too. /your-info and the 2-year lines don't mention it (owner, 2026-12-17).
 - On pages with a pinned bar, the deletion line sits just above the bar, never inside it (2026-12-17-trust-signals #3).
+- The volunteer phone hint says helpers see it "only on the day of your shift", without naming the 3-hours-before case for shifts before 3 AM (owner, 2026-12-17-trust-signals built #11).
 
 ## Packages, pricing, and limits
 

@@ -37,3 +37,6 @@ Review: docs/design-reviews/2026-12-17-trust-signals.md
 8. The new email footer lines are fixed text, not editable on /admin/emails.
 9. The volunteer deletion line shows on the review step (just above Confirm sign-up), where the flow ends.
 10. The director intro keeps its first sentence ("you can change your answers while registration is open").
+11. Keep as is (owner, 2026-12-17): the volunteer phone hint stays "Helpers running your job see it only on the day of
+    your shift." Helpers see it from the start of the shift's day, or from 3 hours before a shift that starts before
+    3 AM (`shift_phones_open`); the owner chose the simpler wording over naming that case.
