@@ -32,6 +32,8 @@ grant execute on function public.forget_email_log(text[]) to service_role;
 -- 1. Directors' choice, and the private link that changes it.
 -- ---------------------------------------------------------------------------
 alter table public.bands add column if not exists forget_after_event boolean not null default false;
+-- Directors register as themselves (src/lib/band-registration.ts), and bands has column-level insert grants.
+grant insert (forget_after_event) on public.bands to authenticated;
 
 -- The link only: organizers can read bands, so the token lives where only the server can read it.
 create table if not exists public.band_detail_tokens (
@@ -221,7 +223,8 @@ begin
     from unnest(emails, firsts) h(email, first_at)
     join auth.users a on lower(a.email) = h.email
    where a.last_sign_in_at is null
-     and a.created_at >= h.first_at - interval '1 minute'
+     -- A retry replaces the hold (guest-actions.ts hold()), so the account can be older than the oldest hold left.
+     and a.created_at >= h.first_at - interval '7 days'
      and not exists (select 1 from pending_band_registrations p where p.email = h.email)
      and not public.has_any_role(a.id)
   on conflict do nothing;

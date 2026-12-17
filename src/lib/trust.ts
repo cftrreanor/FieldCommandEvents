@@ -42,8 +42,10 @@ export function deletedOn(lastDay: string, days: number) {
 export function directorDeletedOn(lastDay: string, forget: boolean) {
   if (forget) return deletedOn(lastDay, KEEP_DAYS.directorForget);
   const [y, m, d] = lastDay.split("-").map(Number);
-  const later = new Date(Date.UTC(y + DIRECTOR_KEEP_YEARS, m - 1, d + 1)).toISOString().slice(0, 10);
-  return formatDate(later, { weekday: undefined, month: "long" });
+  // Same as Postgres's ends_on + interval '2 years': Feb 29 becomes Feb 28, then the day after.
+  const lastOfMonth = new Date(Date.UTC(y + DIRECTOR_KEEP_YEARS, m, 0)).getUTCDate();
+  const kept = `${y + DIRECTOR_KEEP_YEARS}-${String(m).padStart(2, "0")}-${String(Math.min(d, lastOfMonth)).padStart(2, "0")}`;
+  return formatDate(plusDays(kept, 1), { weekday: undefined, month: "long" });
 }
 
 /** A day as the emails say it ("April 23"). */

@@ -33,3 +33,8 @@ test("an under-18's permission is named as kept", () => {
   const line = volunteerKeptLine({ lastDay: "2027-04-24", organizer: "Oak Hill PTO", keepsHistory: false, minors: ["Riley"] });
   assert.equal(line, "Your details are kept for 10 days after the event ends, then deleted on May 5, 2027. The permission you gave for Riley is kept as a record.");
 });
+
+test("a director's 2-year date follows Postgres for Feb 29", () => {
+  assert.equal(directorDeletedOn("2028-02-29", false), "March 1, 2030");
+  assert.equal(directorDeletedOn("2027-10-23", false), "October 24, 2029");
+});

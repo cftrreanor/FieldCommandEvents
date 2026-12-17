@@ -19905,6 +19905,9 @@ declare
   dir_kept uuid := gen_random_uuid();
   code_only uuid := gen_random_uuid();
   code_used uuid := gen_random_uuid();
+  code_retry uuid := gen_random_uuid();
+  ev_30 uuid := gen_random_uuid();
+  b_day30 uuid := gen_random_uuid();
   b_forget uuid := gen_random_uuid();
   b_keep uuid := gen_random_uuid();
   tok uuid;
@@ -19922,6 +19925,7 @@ begin
     insert into auth.users (id, email) values (dir_gone, 'trust.gone@example.com'), (dir_kept, 'trust.kept@example.com'),
                                               (code_only, 'trust.code@example.com');
     insert into auth.users (id, email, last_sign_in_at) values (code_used, 'trust.used@example.com', now());
+    insert into auth.users (id, email) values (code_retry, 'trust.retry@example.com');
     insert into public.bands (id, event_id, director_user_id, school_name, band_name, classification, school_address,
                               contact_email, head_director_name, head_director_email, head_director_phone,
                               student_count, chaperone_count, forget_after_event)
@@ -19929,6 +19933,31 @@ begin
             'trust.gone@example.com', '+15125550170', 50, 5, true),
            (b_keep, ev_old, dir_kept, 'Trust HS', 'Keep Band', '5A', '1 School Rd', 'trust.kept@example.com', 'Kip Kept',
             'trust.kept@example.com', '+15125550171', 50, 5, false);
+
+    -- Directors register as themselves, so they can save the choice (bands has column-level insert grants).
+    assert has_column_privilege('authenticated', 'public.bands', 'forget_after_event', 'INSERT'),
+           'a director registering can save "Don''t keep my details"';
+    -- Browsers can't run the clean-ups.
+    set local role anon;
+    ok := false;
+    begin
+      perform public.purge_band_directors();
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'browsers can''t run the director clean-up';
+    ok := false;
+    begin
+      perform public.forget_email_log(array['trust.gone@example.com']);
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'browsers can''t clear the email log';
+    ok := false;
+    begin
+      perform public.purge_pending_band_registrations();
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'browsers can''t run the held-registration clean-up';
+    reset role;
 
     -- The private link: every registration gets one; only the server can read it.
     tok := (select token from public.band_detail_tokens where band_id = b_keep);
@@ -19958,7 +19987,18 @@ begin
            'one who didn''t is';
     reset role;
 
-    -- 30 days after the contest: the opted-out director's details and account link go; the account is queued.
+    -- Exactly 30 days after: still kept (the pages print the day after as the deletion day).
+    insert into public.events (id, organization_id, name, slug, status, starts_on, ends_on, window_start, window_end, venue_address)
+    values (ev_30, org, 'Trust Day 30', 'trust-day30-' || left(ev_30::text, 8), 'published',
+            current_date - 30, current_date - 30, now() - interval '30 days', now() - interval '30 days' + interval '6 hours', '3 Trust Ln');
+    update public.events set timezone = 'UTC' where id in (ev_old, ev_30);
+    insert into public.bands (id, event_id, school_name, band_name, classification, school_address, contact_email,
+                              head_director_name, head_director_email, head_director_phone, student_count, chaperone_count,
+                              forget_after_event)
+    values (b_day30, ev_30, 'Trust HS', 'Day Thirty Band', '5A', '1 School Rd', 'trust.d30@example.com', 'Dee Thirty',
+            'trust.d30@example.com', '+15125550174', 50, 5, true);
+
+    -- 31 days after the contest: the opted-out director's details and account link go; the account is queued.
     insert into public.email_log (to_email, subject, status) values ('trust.gone@example.com', 'Registered', 'sent');
     set local role service_role;
     perform public.purge_band_directors();
@@ -19969,21 +20009,28 @@ begin
            'a registration kept for invitations keeps both';
     assert exists (select 1 from public.user_deletion_queue where user_id = dir_gone), 'the account left with no role is queued';
     assert not exists (select 1 from public.user_deletion_queue where user_id = dir_kept), 'the kept director''s isn''t';
+    assert (select head_director_email <> '' and details_removed_at is null from public.bands where id = b_day30),
+           'on day 30 an opted-out registration is still kept';
     assert not public.set_band_details_choice((select token from public.band_detail_tokens where band_id = b_forget), false),
            'once the details are gone, the choice can''t be changed back';
 
     -- A code that was never used: the held answers and the account made for it go after 7 days.
     insert into public.pending_band_registrations (event_id, email, details, created_at)
     values (ev_new, 'trust.code@example.com', '{}', now() - interval '8 days'),
-           (ev_new, 'trust.used@example.com', '{}', now() - interval '8 days');
+           (ev_new, 'trust.used@example.com', '{}', now() - interval '8 days'),
+           (ev_new, 'trust.retry@example.com', '{}', now() - interval '8 days');
     update auth.users set created_at = now() - interval '8 days' where id in (code_only, code_used);
+    -- Asked for a second code a day later: the retry replaced the first hold, so the account is older than it.
+    update auth.users set created_at = now() - interval '9 days' where id = code_retry;
+    delete from public.profiles where id = code_retry;
     insert into public.email_log (to_email, subject, status) values ('trust.code@example.com', 'Your code', 'sent');
     delete from public.profiles where id = code_only;
     set local role service_role;
-    assert public.purge_pending_band_registrations() = 2, 'expired held registrations are deleted';
+    assert public.purge_pending_band_registrations() = 3, 'expired held registrations are deleted';
     reset role;
     assert exists (select 1 from public.user_deletion_queue where user_id = code_only), 'an account never signed in is queued';
     assert not exists (select 1 from public.user_deletion_queue where user_id = code_used), 'one that signed in stays';
+    assert exists (select 1 from public.user_deletion_queue where user_id = code_retry), 'one whose code was asked for twice is queued too';
     assert not exists (select 1 from public.email_log where to_email = 'trust.code@example.com'), 'its email log goes with it';
 
     -- Volunteer history: only people who signed up while the account kept history.
