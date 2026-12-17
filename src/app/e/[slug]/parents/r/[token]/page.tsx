@@ -1,3 +1,4 @@
+import { loadOrganizerName } from "@/lib/event-brand";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
@@ -35,6 +36,7 @@ export default async function ParentRegistrationLinkPage({ params }: PageProps<"
         .eq("id", reg.event_id)
         .maybeSingle()
     : { data: null };
+  const organizer = event ? await loadOrganizerName(slug) : null;
   const children = (reg?.children ?? []) as Child[];
   const others = otherAdultNames(reg?.adults);
   const adults = sortedAdults(reg?.adults);
@@ -125,6 +127,7 @@ export default async function ParentRegistrationLinkPage({ params }: PageProps<"
                   <div className="mt-4">
                     <ParentsForm
                       action={updateParents.bind(null, token)}
+                      trust={{ organizer: organizer ?? event.name, startsOn: event.starts_on, endsOn: event.ends_on, slug }}
                       grades={GRADES}
                       idReminder={ID_REMINDER}
                       initial={{

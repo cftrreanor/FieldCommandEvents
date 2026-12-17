@@ -80,3 +80,44 @@ export function volunteerPhoneHint(organizer: string) {
 export function possessive(name: string) {
   return /s$/i.test(name) ? `${name}'` : `${name}'s`;
 }
+
+/** "March 11 and 12", "March 31 and April 1", "March 11 to 13": the door staff's days (starts_on − 1 to ends_on). */
+export function doorDays(startsOn: string, endsOn: string) {
+  const from = plusDays(startsOn, -1);
+  const fmt = (d: string) => formatDate(d, { weekday: undefined, month: "long", year: undefined });
+  const sameMonth = from.slice(0, 7) === endsOn.slice(0, 7);
+  const to = sameMonth ? String(Number(endsOn.slice(8))) : fmt(endsOn);
+  const twoDays = plusDays(from, 1) === endsOn;
+  return `${fmt(from)} ${twoDays ? "and" : "to"} ${to}`;
+}
+
+/** School visits: the phone box (organizers any time; door staff from the day before, parent_door_window). */
+export function parentPhoneHint(organizer: string, startsOn: string, endsOn: string) {
+  return `${possessive(organizer)} organizers see it. Door staff see it only on ${doorDays(startsOn, endsOn)}.`;
+}
+export const PARENT_EMAIL_HINT = "For your confirmation and a day-before reminder. Nothing else.";
+
+/** School visits: under Register (without the info link, which follows it). */
+export function parentKeptLine(endsOn: string) {
+  return `The school may copy names, phone numbers, and emails into its own visitor system, under its own rules. Your family's details are kept for ${KEEP_DAYS.schoolVisit} days after the visit, then deleted on ${deletedOn(endsOn, KEEP_DAYS.schoolVisit)}.`;
+}
+
+/**
+ * Conferences and meetings: who sees a booking. Every Host and Co-host of the account does (is_conference_teacher),
+ * so a school's account names its organizers; a teacher's own account (no group, or the group is the teacher) names the
+ * people helping run it. `shared`: the hosts also send booking emails to other addresses.
+ */
+export function bookingWhoSees(teacher: string, group: string | null, shared = false) {
+  const own = !group || group === teacher;
+  const notify = "the people chosen to get booking emails";
+  if (own) return shared ? `${teacher}, the people helping run this, and ${notify}` : `${teacher} and the people helping run this`;
+  return shared ? `${teacher}, ${possessive(group)} organizers, and ${notify}` : `${teacher} and ${possessive(group)} organizers`;
+}
+export const BOOKING_EMAIL_HINT = "For your confirmation, a calendar invite, a day-before reminder, and any change to your time. Nothing else.";
+
+/** Above the Book bar (without the info link, which follows it). Weekly hours: kept from each meeting's day. */
+export function bookingKeptLine(o: { endsOn: string; weekly: boolean; conference: boolean }) {
+  if (o.weekly) return `Your booking is kept for ${KEEP_DAYS.conference} days after your meeting, then deleted, or right away if you cancel.`;
+  const after = o.conference ? "the conference ends" : "the last meeting day";
+  return `Your booking is kept for ${KEEP_DAYS.conference} days after ${after}, then deleted on ${deletedOn(o.endsOn, KEEP_DAYS.conference)}, or right away if you cancel.`;
+}

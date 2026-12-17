@@ -12,7 +12,9 @@ import { bookingWords } from "@/lib/event-types";
 import { bookConference } from "./actions";
 import { BookingForm } from "./booking-form";
 import { loadConference } from "./data";
-import { PrivacyNote } from "./privacy-note";
+import { InfoLink } from "@/components/info-link";
+import { TrustLine } from "@/components/trust-line";
+import { bookingKeptLine, bookingWhoSees } from "@/lib/trust";
 
 type Params = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -37,6 +39,7 @@ export default async function BookConferencePage({ params, searchParams }: Param
   const { data: org } = await createAdminClient().from("organizations").select("name").eq("id", event.organization_id).maybeSingle();
   const group = org?.name?.trim() || null;
   const words = bookingWords(event.event_type);
+  const whoSees = bookingWhoSees(teacher.name, group, teacher.shared);
   const supabase = await createClient();
   // A draft is only previewed by the teacher (who can read it), like any event page.
   if (!published && !(await supabase.from("events").select("id").eq("id", event.id).maybeSingle()).data) missing();
@@ -90,11 +93,9 @@ export default async function BookConferencePage({ params, searchParams }: Param
         <header>
           <p data-booking-kicker className="text-sm font-medium text-muted">{words.child ? "Parent-teacher conference" : "Book a meeting"}</p>
           <h1 className="mt-1 text-3xl font-medium leading-tight tracking-tight sm:text-5xl">{event.name}</h1>
-          {/* Who's behind it: the person and their group, as the email says (decisions 2026-11-08). */}
-          <p className="mt-1 text-lg font-medium">
-            with {teacher.name}
-            {group && group !== teacher.name ? <span className="text-muted"> · {group}</span> : null}
-          </p>
+          {/* Who's behind it: the person, then their group (trust signals, 2026-12-17). */}
+          <p className="mt-1 text-lg font-medium">with {teacher.name}</p>
+          <TrustLine organizer={group ?? teacher.name} />
           <dl data-event-summary className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t border-border pt-3 sm:mt-4 sm:pt-4">
             {summary.map(([term, value]) => (
               <div key={term} className="contents">
@@ -119,7 +120,6 @@ export default async function BookConferencePage({ params, searchParams }: Param
               times={times}
               modes={modes}
               teacher={teacher.name}
-              shared={teacher.shared}
               place={place}
               zone={zoneName(event.timezone)}
               askChild={askChild}
@@ -129,7 +129,12 @@ export default async function BookConferencePage({ params, searchParams }: Param
               contact={times.length || utcToZonedDate(new Date().toISOString(), event.timezone) > event.ends_on ? null : (settings.contact_email ?? null)}
               // At the form's end, above the pinned Book bar, and under "You're booked". Nothing to say about a
               // booking when there's none to make (the form leaves it out when every time is booked).
-              privacy={<PrivacyNote teacher={teacher.name} weekly={weekly || !words.child} askChild={askChild} shared={teacher.shared} />}
+              privacy={
+                <p className="text-sm text-muted">
+                  {bookingKeptLine({ endsOn: event.ends_on, weekly, conference: words.child })} <InfoLink slug={slug} />
+                </p>
+              }
+              whoSees={whoSees}
             />
           ) : times.length ? (
             <BookingForm
@@ -137,12 +142,12 @@ export default async function BookConferencePage({ params, searchParams }: Param
               times={times}
               modes={modes}
               teacher={teacher.name}
-              shared={teacher.shared}
               place={place}
               zone={zoneName(event.timezone)}
               askChild={askChild}
               calendar={weekly}
               meeting={!words.child}
+              whoSees={whoSees}
               preview
             />
           ) : (

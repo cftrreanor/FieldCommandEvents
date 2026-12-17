@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { EventHeaderBar } from "@/components/event-brand";
+import { TrustLine } from "@/components/trust-line";
+import { loadOrganizerName } from "@/lib/event-brand";
 import { Card } from "@/components/ui";
 import { hasParents } from "@/lib/event-types";
 import { GRADES } from "@/lib/grades";
@@ -38,6 +40,8 @@ export default async function ParentRegistrationPage({ params, searchParams }: P
   if (!hasParents(event.event_type)) redirect(`/e/${slug}`);
 
   const closed = parentRegistrationClosed(event);
+  const organizer = (await loadOrganizerName(slug)) ?? event.name;
+  const trust = { organizer, startsOn: event.starts_on, endsOn: event.ends_on, slug };
 
   return (
     <>
@@ -46,7 +50,8 @@ export default async function ParentRegistrationPage({ params, searchParams }: P
         <header>
           <p className="text-sm font-medium text-muted">Parent registration</p>
           <h1 className="mt-1 text-4xl font-medium tracking-tight sm:text-5xl">{event.name}</h1>
-          <p className="mt-2 text-muted">
+          <TrustLine organizer={organizer} />
+          <p className="mt-3 text-muted">
             {formatDateRange(event.starts_on, event.ends_on)} · {formatTimeRange(event.window_start, event.window_end, event.timezone)}
           </p>
           <p className="mt-1 text-muted">{[event.venue_name, event.venue_address].filter(Boolean).join(" · ")}</p>
@@ -71,7 +76,7 @@ export default async function ParentRegistrationPage({ params, searchParams }: P
                   Registration closes {closesAtLabel(event.parent_registration_closes_at, event.timezone)}.
                 </p>
               )}
-              <ParentsForm action={registerParents.bind(null, event.id)} grades={GRADES} idReminder={ID_REMINDER} />
+              <ParentsForm action={registerParents.bind(null, event.id)} grades={GRADES} idReminder={ID_REMINDER} trust={trust} />
             </>
           ) : (closed === "closed" || closed === "deadline") && event.parent_walk_ins_allowed ? (
             <Card className="space-y-3">
