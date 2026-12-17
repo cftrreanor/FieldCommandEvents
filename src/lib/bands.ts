@@ -112,10 +112,16 @@ export function bandColumns(v: BandInput) {
   };
 }
 
+/** The registration form's "Don't keep my details after this contest" box (trust signals, 2026-12-17). */
+export function forgetChoice(formData: FormData) {
+  return { forget_after_event: formData.get("forgetDetails") === "on" };
+}
+
 export type BandRow = {
   id: string;
   event_id: string;
-  director_user_id: string;
+  /** Empty once the registration's details are deleted (20270308000000_trust_signals.sql). */
+  director_user_id: string | null;
   school_name: string;
   band_name: string;
   classification: string;

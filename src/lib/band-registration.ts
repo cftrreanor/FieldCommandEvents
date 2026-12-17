@@ -19,7 +19,7 @@ export async function createRegistration(
   eventId: string,
   user: { id: string; email: string },
   /** A band contest's full form, or a festival's short one (src/lib/festival-registration.ts). */
-  v: ReturnType<typeof bandColumns> | (FestivalColumns & { head_director_name?: string | null }),
+  v: (ReturnType<typeof bandColumns> | (FestivalColumns & { head_director_name?: string | null })) & { forget_after_event?: boolean },
   /** A client already signed in as the director (just confirmed by email code); otherwise this request's. */
   client?: SupabaseClient,
 ): Promise<ActionState> {
