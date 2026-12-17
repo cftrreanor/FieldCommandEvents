@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 };
 
 /** Shown at the top, for reviewers. Change it whenever this page changes. */
-const UPDATED = "December 1, 2026";
+const UPDATED = "December 17, 2026";
 
 const linkClass = "font-medium text-brand underline underline-offset-4";
 
@@ -129,14 +129,14 @@ const deleted: { what: string; when: string; note?: string }[] = [
     note: "As proof of permission",
   },
   {
-    what: "Only for organizers with volunteer tracking: adult volunteers' names, email addresses, and how many shifts they signed up for and checked in to (the organizer's volunteer history)",
+    what: "Only for organizers with volunteer tracking, and only for volunteers who signed up while it was on: adult volunteers' names, email addresses, and how many shifts they signed up for and checked in to (the organizer's volunteer history)",
     when: "2 years after their last event, or right away when the organizer removes them",
   },
   { what: "Files shared with an event", when: "30 days after the event" },
   { what: "Booth partners' contact details", when: "15 months after the event" },
   {
     what: "Band and group directors' contact details, their accessibility and staging needs, and their meal note",
-    when: "2 years after the event",
+    when: "2 years after the event, or 30 days after it if the director asks",
     note: "So a contest can invite them back",
   },
   {
@@ -145,9 +145,9 @@ const deleted: { what: string; when: string; note?: string }[] = [
     note: "The copies in our issue tracker and team email are deleted by hand once we've dealt with them",
   },
   { what: "Requests from our website's pilot sign-up and pricing forms, and from a sign-up offer page like /tmea", when: "1 year after they're sent", note: "A request that became an account stays with the account" },
-  { what: "Records of the emails we sent", when: "14 to 180 days after sending" },
+  { what: "Records of the emails we sent", when: "14 to 180 days after sending, or sooner when the details they were about are deleted" },
   { what: "Organizer and team sign-in accounts and their sign-in history", when: "90 days after the organizer's account is closed" },
-  { what: "Directors' sign-in accounts", when: "When they ask us to delete them" },
+  { what: "Directors' sign-in accounts", when: "With their contact details, unless they also help run an event, or when they ask" },
   {
     what: "Totals without names for visitor days: how many families, adults, and children registered, how many adults checked in, and how many were sent to the front office",
     when: "Kept with the event",
