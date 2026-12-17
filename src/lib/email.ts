@@ -27,10 +27,10 @@ function fromWithName(name: string | null | undefined) {
   return clean && clean.toLowerCase() !== brand.name.toLowerCase() ? `"${clean} via ${brand.name}" <${FROM_ADDRESS}>` : FROM;
 }
 
-/** The From and Reply-To for an email: the event's organizer when there's an event. */
-async function senderFor(eventId: string | undefined, replyTo: string | undefined) {
+/** The From and Reply-To for an email: the event's organizer when there's an event (`group`: the group's name alone). */
+async function senderFor(eventId: string | undefined, replyTo: string | undefined, group = false) {
   const sender = eventId ? await eventSender(eventId) : null;
-  return { from: fromWithName(sender?.name), replyTo: replyTo ?? sender?.replyTo ?? undefined };
+  return { from: fromWithName(group ? sender?.group || sender?.name : sender?.name), replyTo: replyTo ?? sender?.replyTo ?? undefined };
 }
 
 /** Whether an event is a "try it" event, kept for a minute so a loop of emails checks once. */
@@ -207,6 +207,7 @@ export async function sendEmail({
   author,
   eventId,
   fromApp = false,
+  fromGroup = false,
 }: {
   to: string;
   subject: string;
@@ -220,6 +221,8 @@ export async function sendEmail({
   eventId?: string;
   /** The app's own notice to the organizer about their event (the report emails): from the app's name, not theirs. */
   fromApp?: boolean;
+  /** A sign-up's or registration's confirmation: from the group's name alone ("Oak Hill PTO via …"). */
+  fromGroup?: boolean;
 }): Promise<boolean> {
   // Demo people (src/lib/demo.ts) have made-up addresses: never email them
   // (on the QA site everything goes to the outbox, theirs included).
@@ -229,7 +232,7 @@ export async function sendEmail({
     await logEmail(to, subject, "skipped", check.reason, author);
     return false;
   }
-  const sender = await senderFor(eventId, replyTo);
+  const sender = await senderFor(eventId, replyTo, fromGroup);
   if (fromApp) sender.from = FROM;
   if (isQa()) {
     const saved = await toOutbox({ ...sender, to: [to], subject, html, text, invite: invite?.method });
@@ -383,6 +386,22 @@ export const withLinks = (text: string): LinkedParagraph => ({ links: text });
 const paragraphText = (t: string | LinkedParagraph) => (typeof t === "string" ? t : t.links);
 
 /** A simple, readable layout that works in every email client. */
+/** A confirmation's trust lines (src/lib/trust-emails.ts builds them for each kind). */
+export type TrustFooter = { send: string; kept: string[]; links: { label: string; url: string }[] };
+
+function trustFooterHtml(t: TrustFooter) {
+  const p = (inner: string) => `<p style="margin:0 0 8px;font-size:14px;line-height:21px;color:#1a1a1a;text-align:left">${inner}</p>`;
+  return [
+    p(`<strong>What else we'll send:</strong> ${escape(t.send)}`),
+    ...t.kept.map((k) => p(escape(k))),
+    ...t.links.map((l) => p(`<a href="${escape(l.url)}" style="color:#0b3558;font-weight:bold">${escape(l.label)}</a>`)),
+  ].join("");
+}
+
+function trustFooterText(t: TrustFooter) {
+  return [`What else we'll send: ${t.send}`, ...t.kept, ...t.links.map((l) => `${l.label}: ${l.url}`)];
+}
+
 export function emailLayout({
   heading,
   paragraphs,
@@ -392,7 +411,13 @@ export function emailLayout({
   link,
   footer,
   preheader,
+  trust,
 }: {
+  /**
+   * A sign-up's or registration's confirmation (trust signals, 2026-12-17): "What else we'll send", the deletion line,
+   * and links (How we handle your info, a director's choice), above `footer`; no product tagline.
+   */
+  trust?: TrustFooter;
   heading: string;
   paragraphs: (string | LinkedParagraph)[];
   rows?: EmailRow[];
@@ -435,6 +460,7 @@ export function emailLayout({
     content: `<h1 style="font-size:22px;line-height:28px;margin:0 0 16px">${escape(heading)}</h1>
 ${paragraphs.map(p).join("")}${list}${btn}${second}`,
     footer: footer ? [footer] : [],
+    ...(trust ? { fine: trustFooterHtml(trust), tagline: false } : {}),
     logoUrl: emailLogoUrl(),
     preheader: preheader ?? (paragraphs[0] === undefined ? undefined : paragraphText(paragraphs[0])),
   });
@@ -448,6 +474,8 @@ ${paragraphs.map(p).join("")}${list}${btn}${second}`,
     "",
     ...(button ? [`${button.label}: ${button.url}`, ...(buttonNote ? [buttonNote] : [])] : []),
     ...(link ? [`${link.label}: ${link.url}`] : []),
+    // Confirmations' text version ends with the same lines as the page under the card.
+    ...(trust ? ["", ...trustFooterText(trust), ...(footer ? ["", footer] : [])] : []),
   ].join("\n");
   return { html, text };
 }

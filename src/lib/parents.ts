@@ -1,3 +1,4 @@
+import { parentTrust } from "@/lib/trust-emails";
 import "server-only";
 import { brand } from "@/lib/brand";
 import { emailLayout, type CalendarInvite } from "@/lib/email";
@@ -63,6 +64,9 @@ export const closesAtLabel = (iso: string, tz: string) =>
 
 /** A link to view or cancel a registration. */
 export const parentLink = (origin: string, slug: string, token: string) => `${origin}/e/${slug}/parents/r/${token}`;
+/** The site and the event's slug, from a family's link. */
+const linkOrigin = (link: string) => new URL(link).origin;
+const linkSlug = (link: string) => new URL(link).pathname.split("/")[2] ?? null;
 
 const childLine = (c: Child) => `${c.name} · ${c.grade} · ${c.teacher}`;
 
@@ -174,9 +178,12 @@ export async function parentEmail(kind: "confirmation" | "reminder" | "canceled"
           : []),
       ],
       button: { label: custom?.button || "View, change, or cancel my registration", url: link },
-      footer,
+      // The confirmation ends with the trust lines (trust signals, 2026-12-17) in place of "Sent by".
+      ...(kind === "confirmation"
+        ? { trust: parentTrust({ origin: linkOrigin(link), slug: linkSlug(link), startsOn: event.starts_on, endsOn: event.ends_on }) }
+        : { footer }),
       preheader: `${when}${where ? ` · ${where}` : ""}`,
     }),
-    ...(kind === "confirmation" ? { invite: invite("REQUEST", r, event, link) } : {}),
+    ...(kind === "confirmation" ? { invite: invite("REQUEST", r, event, link), fromGroup: true } : {}),
   };
 }

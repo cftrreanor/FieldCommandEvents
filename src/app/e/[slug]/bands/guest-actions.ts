@@ -35,7 +35,7 @@ async function loadEvent(eventId: string) {
 }
 
 /** Email the code (and a button that does the same) to finish the registration. */
-async function sendCode(pending: Pending, event: { slug: string; name: string; event_type: string | null }) {
+async function sendCode(pending: Pending, event: { id: string; slug: string; name: string; event_type: string | null }) {
   const admin = createAdminClient();
   // Makes the account if this is someone new; we send the email ourselves.
   const link = await admin.auth.admin.generateLink({ type: "magiclink", email: pending.email });
@@ -58,7 +58,8 @@ async function sendCode(pending: Pending, event: { slug: string; name: string; e
     },
     footer: `If you didn't register a ${one} for ${event.name}, you can ignore this email. Nothing is registered until it's confirmed.`,
   });
-  return sendEmail({ to: pending.email, subject: `${code} is your code to finish registering ${pending.details.band_name}`, html, text });
+  // From the group's name, like the confirmation that follows it (trust signals, 2026-12-17).
+  return sendEmail({ to: pending.email, subject: `${code} is your code to finish registering ${pending.details.band_name}`, html, text, eventId: event.id, fromGroup: true });
 }
 
 /** The form, filled in by someone who isn't signed in: hold it, and email them a code. */

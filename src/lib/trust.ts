@@ -1,5 +1,5 @@
-import { brand } from "@/lib/brand";
-import { formatDate } from "@/lib/time";
+import { brand } from "./brand.ts";
+import { formatDate } from "./time.ts";
 
 // Trust signals on the public sign-up pages and their emails (docs/design-decisions/2026-12-17-trust-signals.md).
 // The deletion rules match the daily clean-up (supabase/migrations/20270308000000_trust_signals.sql and the purges it
