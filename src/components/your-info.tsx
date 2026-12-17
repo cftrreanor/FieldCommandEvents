@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { STUDENT_PRIVACY_PAGE } from "@/lib/audiences";
 import { brand } from "@/lib/brand";
 import { DIRECTOR_KEEP_YEARS, HISTORY_YEARS, KEEP_DAYS } from "@/lib/trust";
 
@@ -83,7 +82,8 @@ export function YourInfo({ headingLevel = 2 }: { headingLevel?: 2 | 3 }) {
           . A real person replies within a day.
         </p>
         <p className="mt-3">
-          <a href={STUDENT_PRIVACY_PAGE.path} className={link}>
+          {/* STUDENT_PRIVACY_PAGE in src/lib/audiences.ts, written out: that file reaches sponsor code (sponsor-scope check). */}
+          <a href="/student-data-privacy" className={link}>
             Read the full details on our Data privacy page
           </a>
         </p>
