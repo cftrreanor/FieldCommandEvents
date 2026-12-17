@@ -29,18 +29,17 @@ export default async function Image({ params }: { params: Promise<{ slug: string
           display: "flex",
           flexDirection: "column",
           justifyContent: "center",
-          gap: 24,
           padding: "64px 72px",
           background: "#0B3558",
           color: "white",
         }}
       >
         {p ? (
-          <>
-            {p.organizer && <div style={{ fontSize: 52, fontWeight: 600, color: "#C8D4E0" }}>{clamp(p.organizer, 38)}</div>}
-            <div style={{ fontSize: 104, fontWeight: 500, lineHeight: 1.05, letterSpacing: -3 }}>{clamp(p.title, 38)}</div>
-            <div style={{ fontSize: 52, fontWeight: 600 }}>{p.line}</div>
-          </>
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            {p.organizer && <div style={{ display: "flex", fontSize: 52, fontWeight: 600, color: "#C8D4E0" }}>{clamp(p.organizer, 38)}</div>}
+            <div style={{ display: "flex", marginTop: 24, fontSize: 104, fontWeight: 500, lineHeight: 1.05, letterSpacing: -3 }}>{clamp(p.title, 38)}</div>
+            <div style={{ display: "flex", marginTop: 24, fontSize: 52, fontWeight: 600 }}>{p.line}</div>
+          </div>
         ) : (
           <div style={{ fontSize: 72, fontWeight: 600 }}>{brand.name}</div>
         )}

@@ -9,7 +9,7 @@ export function PublicFooter() {
   return (
     <footer className="mt-auto border-t border-border">
       <p className="mx-auto max-w-3xl px-4 py-6 text-center text-sm text-muted sm:px-6">
-        <Link href={INFO_PATH} className="inline-block py-3 font-medium text-foreground underline-offset-4 hover:underline">
+        <Link href={INFO_PATH} className="inline-block py-3 font-medium text-foreground underline underline-offset-4">
           How we handle your info
         </Link>
       </p>
