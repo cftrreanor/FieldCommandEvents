@@ -192,6 +192,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Cancelling deletes right away for every kind: a volunteer who cancels their last shift or item is deleted with it, unless someone they signed up is still on (owner, 2026-12-18-your-info-by-event #2).
 - Email hints list every email the person gets and end "No spam or targeted ads." Link previews say "No account needed · Deleted after the event" (history groups "Phone deleted after the event"; directors "No password needed") (owner, 2026-12-18).
 - No "stored in the United States" line on /your-info: with cloud servers, where data sits is hard to watch, so we don't promise it there (owner, 2026-12-18).
+- The logo upload hint says flyers and handouts go in Maps and documents; the header logo stays a plain logo, not a link to a full-size image (owner, 2026-12-18).
 
 ## Packages, pricing, and limits
 
