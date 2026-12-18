@@ -412,7 +412,10 @@ export function emailLayout({
   footer,
   preheader,
   trust,
+  info,
 }: {
+  /** A reminder's "How we handle your info" link, with the event attached (design review 2026-12-18). */
+  info?: { label: string; url: string };
   /**
    * A sign-up's or registration's confirmation (trust signals, 2026-12-17): "What else we'll send", the deletion line,
    * and links (How we handle your info, a director's choice), above `footer`; no product tagline.
@@ -460,7 +463,11 @@ export function emailLayout({
     content: `<h1 style="font-size:22px;line-height:28px;margin:0 0 16px">${escape(heading)}</h1>
 ${paragraphs.map(p).join("")}${list}${btn}${second}`,
     footer: footer ? [footer] : [],
-    ...(trust ? { fine: trustFooterHtml(trust), tagline: false } : {}),
+    ...(trust
+      ? { fine: trustFooterHtml(trust), tagline: false }
+      : info
+        ? { fine: `<p style="margin:0 0 8px;font-size:14px;line-height:21px;text-align:left"><a href="${escape(info.url)}" style="color:#0b3558;font-weight:bold">${escape(info.label)}</a></p>`, tagline: false }
+        : {}),
     logoUrl: emailLogoUrl(),
     preheader: preheader ?? (paragraphs[0] === undefined ? undefined : paragraphText(paragraphs[0])),
   });
@@ -476,6 +483,7 @@ ${paragraphs.map(p).join("")}${list}${btn}${second}`,
     ...(link ? [`${link.label}: ${link.url}`] : []),
     // Confirmations' text version ends with the same lines as the page under the card.
     ...(trust ? ["", ...trustFooterText(trust), ...(footer ? ["", footer] : [])] : []),
+    ...(!trust && info ? ["", `${info.label}: ${info.url}`] : []),
   ].join("\n");
   return { html, text };
 }

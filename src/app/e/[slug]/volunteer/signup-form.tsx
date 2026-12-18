@@ -92,7 +92,7 @@ export function KeptLine({ minors = [], className = "text-sm text-muted" }: { mi
   return (
     <p className={className}>
       {volunteerKeptLine({ lastDay: trust.lastDay, organizer: trust.organizer, keepsHistory: !!trust.keepsHistory, minors })}{" "}
-      <InfoLink slug={trust.slug} />
+      <InfoLink slug={trust.slug} role="signup" />
     </p>
   );
 }

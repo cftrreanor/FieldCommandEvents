@@ -12,7 +12,7 @@ import { emailLayout, sendEmail } from "@/lib/email";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { customWords, loadSystemEmail, partWords } from "@/lib/system-email-overrides";
 import { formatDate, formatDateRange, formatTimeRange, utcToZonedDate } from "@/lib/time";
-import { loadCalendarEntries, sendBookerHeadsUp, sendCancellation, sendItemCanceled, sendShiftSwitched } from "@/lib/volunteer-emails";
+import { loadCalendarEntries, loadItemInvite, sendBookerHeadsUp, sendCancellation, sendItemCanceled, sendShiftSwitched } from "@/lib/volunteer-emails";
 import { forgetPass, hasPass, readPass } from "@/lib/volunteer-pass";
 
 /**
@@ -52,11 +52,11 @@ export async function cancelMyShift(assignmentId: string): Promise<ActionState> 
 
   if (entry) {
     const origin = await getOrigin();
-    after(() => sendCancellation(entry, entry.timezone, origin, signupPath ? `${origin}${signupPath}` : null));
+    after(() => sendCancellation(entry, entry.timezone, origin, signupPath ? `${origin}${signupPath}` : null).finally(() => forgetEmailLog([entry.volunteer_email])));
   }
   if (booker) {
     const what = await shiftLabel(booker.shiftId);
-    after(() => sendBookerHeadsUp(booker.booker, booker.who, { kind: "canceled", shift: what }, booker.event));
+    after(() => sendBookerHeadsUp(booker.booker, booker.who, { kind: "canceled", shift: what }, booker.event).finally(() => forgetEmailLog([booker.booker.email])));
   }
   revalidatePath("/my");
   return { ok: true };
@@ -142,9 +142,11 @@ export async function cancelMyItem(signupId: string): Promise<ActionState> {
   // Who it was and what, read first: once canceled the row is gone, and their calendar invite changes with it (II1).
   const { data: before } = await createAdminClient()
     .from("item_signups")
-    .select("volunteer_id, station_items(name), events(slug, status, timezone, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at)")
+    .select("volunteer_id, volunteers(email, contact_email), station_items(name), events(slug, status, timezone, volunteer_signup_open, volunteer_signup_opens_on, volunteer_signup_opens_at)")
     .eq("id", signupId)
     .maybeSingle();
+  // Their list for the email, read now too: cancelling their last sign-up deletes them.
+  const invite = before?.volunteer_id ? await loadItemInvite(before.volunteer_id as string, await getOrigin()) : null;
   const pass = await readPass();
   let canceled = false;
   if (hasPass(pass)) {
@@ -168,10 +170,26 @@ export async function cancelMyItem(signupId: string): Promise<ActionState> {
     const ev = before.events as unknown as (SignupWindow & { slug: string }) | null;
     // Only while sign-up is open now (not waiting for its opening day).
     const signupUrl = ev && signupIsOpen(ev) ? `${origin}/e/${ev.slug}/volunteer` : null;
-    after(() => sendItemCanceled(before.volunteer_id as string, name, origin, signupUrl).catch((e) => console.error("Sending the item cancel email failed", e)));
+    const who = before.volunteers as unknown as { email: string | null; contact_email: string | null } | null;
+    after(() =>
+      sendItemCanceled(before.volunteer_id as string, name, origin, signupUrl, "self", invite)
+        .catch((e) => console.error("Sending the item cancel email failed", e))
+        .finally(() => forgetEmailLog([who?.email, who?.contact_email])),
+    );
   }
   revalidatePath("/my");
   return { ok: true };
+}
+
+/**
+ * After a cancel email: someone who cancelled their last sign-up is deleted with the cancel, but the email just sent
+ * was logged after that. Their email log goes too, unless another sign-up still holds the address.
+ */
+async function forgetEmailLog(emails: (string | null | undefined)[]) {
+  const list = emails.filter((e): e is string => Boolean(e));
+  if (list.length === 0) return;
+  const { error } = await createAdminClient().rpc("forget_email_log_unless_held", { p_emails: list });
+  if (error) console.error("Clearing the email log after a cancel failed", error);
 }
 
 export async function forgetThisDevice(): Promise<ActionState> {

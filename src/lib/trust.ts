@@ -15,7 +15,7 @@ export const KEEP_DAYS = {
 } as const;
 /** Directors' details otherwise: 2 years, so the group can invite them back. */
 export const DIRECTOR_KEEP_YEARS = 2;
-/** Groups with volunteer tracking keep adults' names, emails, and shift counts this long. */
+/** Groups with volunteer tracking keep adults' names, emails, and how many times they've helped this long. */
 export const HISTORY_YEARS = 2;
 
 /** The address of "How we handle your info". */
@@ -56,11 +56,19 @@ export function joinNames(names: string[]) {
   return names.length <= 2 ? names.join(" and ") : `${names.slice(0, -1).join(", ")}, and ${names.at(-1)}`;
 }
 
+/** With volunteer history: what goes on the date, and what the group keeps (design review 2026-12-18). */
+export function historyKept(on: string, organizer: string) {
+  return `Your phone and sign-ups are kept for ${KEEP_DAYS.volunteers} days after the event ends, then deleted on ${on}. ${organizer} keeps your name, email, and how many times you've helped for ${HISTORY_YEARS} years after your last event.`;
+}
+
+/** Every email box's last words (owner, 2026-12-18). */
+export const NO_SPAM = "No spam or targeted ads.";
+
 /** The volunteer page's deletion line (without the info link, which follows it). */
 export function volunteerKeptLine(o: { lastDay: string; organizer: string; keepsHistory: boolean; minors?: string[] }) {
   const on = deletedOn(o.lastDay, KEEP_DAYS.volunteers);
   const base = o.keepsHistory
-    ? `Your phone number is kept for ${KEEP_DAYS.volunteers} days after the event ends, then deleted on ${on}. ${o.organizer} keeps your name, email, and shift count for ${HISTORY_YEARS} years.`
+    ? historyKept(on, o.organizer)
     : `Your details are kept for ${KEEP_DAYS.volunteers} days after the event ends, then deleted on ${on}.`;
   const minors = (o.minors ?? []).filter(Boolean);
   return minors.length ? `${base} The permission you gave for ${joinNames(minors)} is kept as a record.` : base;
@@ -69,8 +77,8 @@ export function volunteerKeptLine(o: { lastDay: string; organizer: string; keeps
 /** Volunteers' email box. With a 2-year history, the group may also thank them or invite them back. */
 export function volunteerEmailHint(organizer: string, keepsHistory: boolean) {
   return `For your confirmation, a day-before reminder, and any change, file, or urgent news about this event.${
-    keepsHistory ? ` ${organizer} may also thank you or invite you back.` : " Nothing else."
-  }`;
+    keepsHistory ? ` ${organizer} may also thank you or invite you back.` : ""
+  } ${NO_SPAM}`;
 }
 
 /** Volunteers' phone box: Hosts, Co-hosts, and Volunteer Leads any time; Coordinators on the day only (station_roster). */
@@ -97,7 +105,7 @@ export function doorDays(startsOn: string, endsOn: string) {
 export function parentPhoneHint(organizer: string, startsOn: string, endsOn: string) {
   return `${possessive(organizer)} organizers see it. Door staff see it only on ${doorDays(startsOn, endsOn)}.`;
 }
-export const PARENT_EMAIL_HINT = "For your confirmation and a day-before reminder. Nothing else.";
+export const PARENT_EMAIL_HINT = `For your confirmation and a day-before reminder. ${NO_SPAM}`;
 
 /** School visits: under Register (without the info link, which follows it). */
 export function parentKeptLine(endsOn: string) {
@@ -115,7 +123,7 @@ export function bookingWhoSees(teacher: string, group: string | null, shared = f
   if (own) return shared ? `${teacher}, the people helping run this, and ${notify}` : `${teacher} and the people helping run this`;
   return shared ? `${teacher}, ${possessive(group)} organizers, and ${notify}` : `${teacher} and ${possessive(group)} organizers`;
 }
-export const BOOKING_EMAIL_HINT = "For your confirmation, a calendar invite, a day-before reminder, and any change to your time. Nothing else.";
+export const BOOKING_EMAIL_HINT = `For your confirmation, a calendar invite, a day-before reminder, and any change to your time. ${NO_SPAM}`;
 
 /** Above the Book bar (without the info link, which follows it). Weekly hours: kept from each meeting's day. */
 export function bookingKeptLine(o: { endsOn: string; weekly: boolean; conference: boolean }) {
@@ -137,5 +145,5 @@ export function directorKeptLine(o: { lastDay: string; organizer: string; word: 
   const on = directorDeletedOn(o.lastDay, o.forget);
   return o.forget
     ? `Your details are kept for ${KEEP_DAYS.directorForget} days after the ${o.word}, then deleted on ${on}.`
-    : `Your contact details are kept for ${DIRECTOR_KEEP_YEARS} years after the ${o.word}, then deleted on ${on}, so ${o.organizer} can invite you back.`;
+    : `Your details are kept for ${DIRECTOR_KEEP_YEARS} years after the ${o.word}, then deleted on ${on}, so ${o.organizer} can invite you back.`;
 }

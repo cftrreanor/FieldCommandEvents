@@ -65,7 +65,7 @@ export default async function DetailsChoicePage({ params }: PageProps<"/e/[slug]
             </p>
             <ChoiceButton slug={slug} token={token} forget={false} label="Keep my details" />
             <p className="mt-6 text-sm text-muted">
-              <InfoLink slug={slug} />
+              <InfoLink slug={slug} role="band" />
             </p>
           </Card>
         ) : (
@@ -83,7 +83,7 @@ export default async function DetailsChoicePage({ params }: PageProps<"/e/[slug]
             </p>
             <ChoiceButton slug={slug} token={token} forget label={`Delete my details after this ${word}`} />
             <p className="mt-6 text-sm text-muted">
-              <InfoLink slug={slug} />
+              <InfoLink slug={slug} role="band" />
             </p>
           </Card>
         )}

@@ -1,15 +1,16 @@
 import { brand } from "@/lib/brand";
 import type { TrustFooter } from "@/lib/email";
-import { DIRECTOR_KEEP_YEARS, INFO_PATH, KEEP_DAYS, deletedOn, directorDeletedOn, longDay, plusDays } from "@/lib/trust";
+import { infoHref, type InfoRole } from "@/lib/your-info-words";
+import { DIRECTOR_KEEP_YEARS, KEEP_DAYS, deletedOn, directorDeletedOn, historyKept, longDay, plusDays } from "@/lib/trust";
 
 // The trust lines at the end of each confirmation email (trust signals, 2026-12-17): what else we'll send, when the
 // details are deleted, and the way to "How we handle your info". Facts, not wording an admin edits: the dates and
 // rules must match what the app does.
 
 /** "How we handle your info", with "Back to" the event. */
-export const infoLink = (origin: string, slug?: string | null) => ({
+export const infoLink = (origin: string, slug: string | null | undefined, role: InfoRole) => ({
   label: "How we handle your info",
-  url: `${origin}${INFO_PATH}${slug ? `?${new URLSearchParams({ from: slug })}` : ""}`,
+  url: infoHref(slug, role, origin),
 });
 
 /** Volunteers: `firstDay` is the day of their first shift (YYYY-MM-DD) for the day-before reminder. */
@@ -29,10 +30,10 @@ export function volunteerTrust(o: {
     } changes, or ${o.organizer} shares a file or sends urgent news.`,
     kept: [
       o.keepsHistory
-        ? `Your phone number is kept for ${KEEP_DAYS.volunteers} days after the event ends, then deleted on ${on}. ${o.organizer} keeps your name, email, and shift count for 2 years.`
+        ? historyKept(on, o.organizer)
         : `Your details are kept for ${KEEP_DAYS.volunteers} days after the event ends, then deleted on ${on}.`,
     ],
-    links: [infoLink(o.origin, o.slug)],
+    links: [infoLink(o.origin, o.slug, "signup")],
   };
 }
 
@@ -40,7 +41,7 @@ export function parentTrust(o: { origin: string; slug?: string | null; startsOn:
   return {
     send: `a reminder on ${longDay(plusDays(o.startsOn, -1))}, the day before. Nothing else unless you change or cancel your registration.`,
     kept: [`Your family's details are kept for ${KEEP_DAYS.schoolVisit} days after the visit, then deleted on ${deletedOn(o.endsOn, KEEP_DAYS.schoolVisit)}.`],
-    links: [infoLink(o.origin, o.slug)],
+    links: [infoLink(o.origin, o.slug, "visit")],
   };
 }
 
@@ -52,7 +53,7 @@ export function bookingTrust(o: { origin: string; slug?: string | null; meetingD
   return {
     send: `a reminder on ${longDay(plusDays(o.meetingDay, -1))}, the day before. Another email only if your time changes or the meeting is canceled.`,
     kept: [kept],
-    links: [infoLink(o.origin, o.slug)],
+    links: [infoLink(o.origin, o.slug, "booking")],
   };
 }
 
@@ -78,7 +79,7 @@ export function directorTrust(o: {
     ],
     links: [
       ...(o.choiceUrl ? [{ label: o.forget ? "Keep my details" : `Delete my details after this ${o.word}`, url: o.choiceUrl }] : []),
-      infoLink(o.origin, o.slug),
+      infoLink(o.origin, o.slug, "band"),
     ],
   };
 }

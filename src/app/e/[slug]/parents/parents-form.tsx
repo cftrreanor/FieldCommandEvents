@@ -260,7 +260,7 @@ export function ParentsForm({
         {editing ? "Save changes" : "Register"}
       </SubmitButton>
       <p className="text-sm text-muted">
-        {parentKeptLine(trust.endsOn)} <InfoLink slug={trust.slug} />
+        {parentKeptLine(trust.endsOn)} <InfoLink slug={trust.slug} role="visit" />
       </p>
     </form>
   );
