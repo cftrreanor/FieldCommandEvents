@@ -261,7 +261,7 @@ Deletion runs automatically every day. Row for row the same as the website's pag
 |---|---|
 | Families' and children's details from visitor registration and check-in, including check-in times and front-office marks, and the visitor check-in report | 30 days after the event |
 | Parent-teacher conference and meeting bookings | 30 days after the conference or meeting, or for weekly hours, 30 days after each meeting, and right away when it's canceled |
-| Volunteers' details, including volunteers under 18: names, ages, email addresses, phone numbers, check-in times, and what they signed up to bring | 10 days after the event |
+| Volunteers' details, including volunteers under 18: names, ages, email addresses, phone numbers, check-in times, and what they signed up to bring | 10 days after the event, or right away when they cancel everything they signed up for (once anyone they signed up has canceled too) |
 | A record of the permission given for each volunteer under 18: the volunteer's name with the last name cut to its initial, the event, the name and email address of whoever signed them up, the date and time, and the exact words they confirmed | Kept permanently, as proof of permission |
 | Only for organizers with volunteer tracking, and only for volunteers who signed up while it was on: adult volunteers' names, email addresses, and how many shifts they signed up for and checked in to (the organizer's volunteer history) | 2 years after their last event, or right away when the organizer removes them |
 | Files shared with an event | 30 days after the event |
@@ -276,7 +276,7 @@ Deletion runs automatically every day. Row for row the same as the website's pag
 | A closed account and everything in it, except the permission records for volunteers under 18 | 90 days after it's closed |
 
 Details behind the rows: conference bookings
-follow `20261211000000_conference_weekly_hours.sql`. Volunteers' shift totals are kept without names.
+follow `20261211000000_conference_weekly_hours.sql`. A volunteer who cancels their last shift or item is deleted with the cancel (20270309000000_cancel_deletes_volunteer.sql), unless someone they signed up is still signed up; an organizer releasing a no-show keeps the record until the 10-day clean-up. The cancel email is sent from details read before the delete, and the record of emails sent to that address is then removed unless another sign-up, registration, or booking still uses it. Emails waiting to be sent about sign-up changes (signup_change_emails) and room schedules (room_schedule_emails) are deleted with the details they're about, and sent ones after 7 days. Volunteers' shift totals are kept without names.
 Band meal notes were added to the 2-year clean-up on 2026-11-29 (purge_band_directors in
 20270212000000_privacy_live_fixes.sql, which also clears notes left on registrations cleared before).
 

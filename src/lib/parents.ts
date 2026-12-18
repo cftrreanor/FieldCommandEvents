@@ -1,4 +1,4 @@
-import { parentTrust } from "@/lib/trust-emails";
+import { infoLink, parentTrust } from "@/lib/trust-emails";
 import "server-only";
 import { brand } from "@/lib/brand";
 import { emailLayout, type CalendarInvite } from "@/lib/email";
@@ -181,7 +181,7 @@ export async function parentEmail(kind: "confirmation" | "reminder" | "canceled"
       // The confirmation ends with the trust lines (trust signals, 2026-12-17) in place of "Sent by".
       ...(kind === "confirmation"
         ? { trust: parentTrust({ origin: linkOrigin(link), slug: linkSlug(link), startsOn: event.starts_on, endsOn: event.ends_on }) }
-        : { footer }),
+        : { footer, info: infoLink(linkOrigin(link), linkSlug(link), "visit") }),
       preheader: `${when}${where ? ` · ${where}` : ""}`,
     }),
     ...(kind === "confirmation" ? { invite: invite("REQUEST", r, event, link), fromGroup: true } : {}),

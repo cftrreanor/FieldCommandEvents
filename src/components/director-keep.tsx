@@ -40,7 +40,7 @@ export function DirectorKeep({
       </div>
       {children}
       <p className="text-sm text-muted">
-        {directorKeptLine({ lastDay: trust.lastDay, organizer: trust.organizer, word, forget })} <InfoLink slug={trust.slug} />
+        {directorKeptLine({ lastDay: trust.lastDay, organizer: trust.organizer, word, forget })} <InfoLink slug={trust.slug} role="band" />
       </p>
     </>
   );

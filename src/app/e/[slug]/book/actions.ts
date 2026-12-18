@@ -186,5 +186,10 @@ export async function cancelBooking(token: string): Promise<ActionState> {
     await emailTeacher("canceled", booking, conf, origin);
     revalidatePath(`/e/${conf.event.slug}/book`);
   }
+  // The booking is gone; the family's email log goes too, unless another booking still holds the address.
+  const { error: logError } = await createAdminClient().rpc("forget_email_log_unless_held", {
+    p_emails: booking.parents.map((p) => p.email),
+  });
+  if (logError) console.error("Clearing the email log after a cancel failed", logError);
   redirect(conf ? `/e/${conf.event.slug}/book?canceled=1` : "/");
 }

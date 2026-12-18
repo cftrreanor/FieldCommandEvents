@@ -1,93 +1,164 @@
-import type { ReactNode } from "react";
 import { brand } from "@/lib/brand";
-import { DIRECTOR_KEEP_YEARS, HISTORY_YEARS, KEEP_DAYS } from "@/lib/trust";
+import type { EventInfo } from "@/lib/your-info";
+import { INFO_INTRO, PRIVACY_POLICY_PATH, ROLE_SECTION, SECTIONS, STORAGE_LINE, type Answer, type InfoSection } from "@/lib/your-info-words";
 
-// "How we handle your info": the short, plain-language page every sign-up form and confirmation email links to
-// (trust signals, 2026-12-17). Its own page (src/app/your-info), and the same words in the shared window over a form
-// (src/components/info-link.tsx). Keep it in step with docs/DATA-PRIVACY.md and the Data privacy page.
+// "How we handle your info" (design review 2026-12-18-your-info-by-event). With an event: that person's four answers,
+// the promise, and who to ask, on one phone screen, then "How it works for other people at events" closed. With no
+// event: every task's four answers. Its own page (src/app/your-info) and the shared window over a form
+// (src/components/info-link.tsx). Words: src/lib/your-info-words.ts.
 
 const link = "font-medium text-brand underline underline-offset-4";
+const tap = `${link} inline-flex min-h-11 items-center`;
 
-function Section({ title, children, headingLevel }: { title: string; children: ReactNode; headingLevel: 2 | 3 }) {
-  const H = headingLevel === 2 ? "h2" : "h3";
+/** The answers, each label run in bold so the four fit one phone screen. */
+function Answers({ answers }: { answers: Answer[] }) {
   return (
-    <section className="mt-8">
-      <H className="text-xl font-medium tracking-tight">{title}</H>
-      <div className="mt-2 leading-7">{children}</div>
+    <div className="flex flex-col gap-2 leading-[1.45]">
+      {answers.map((a) => {
+        const [before, after] = a.strong ? a.text.split("{date}") : [a.text, undefined];
+        return (
+          <p key={a.label}>
+            <span className="font-semibold">{a.label}.</span> {before}
+            {a.strong && (
+              <>
+                <strong className="font-semibold">{a.strong}</strong>
+                {after}
+              </>
+            )}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+function Section({ section: s, back, inWindow }: { section: InfoSection; back: boolean; inWindow: boolean }) {
+  const H = inWindow ? "h4" : "h2";
+  return (
+    <section id={s.id} className="mt-6 scroll-mt-4 border-t border-border pt-6">
+      <H className="text-[22px] font-medium leading-tight tracking-tight">{s.title}</H>
+      <p className="mt-1 text-sm text-muted">{s.who}</p>
+      <div className="mt-3">
+        <Answers answers={s.answers} />
+      </div>
+      {back && (
+        <p>
+          <a href="#top" className={`${tap} text-[15px]`}>
+            Back to top
+          </a>
+        </p>
+      )}
     </section>
   );
 }
 
-const ROWS: [string, string][] = [
-  ["Volunteers", `${KEEP_DAYS.volunteers} days after the event`],
-  ["School visits", `${KEEP_DAYS.schoolVisit} days after the event`],
-  ["Conferences and meetings", `${KEEP_DAYS.conference} days after the conference ends, or after your meeting for weekly times, or right away if you cancel`],
-  ["Band directors", `${DIRECTOR_KEEP_YEARS} years after the contest, so you can be invited back`],
-];
-
-/** The page's words. `headingLevel` 3 inside the shared window, whose title is the page's h2. */
-export function YourInfo({ headingLevel = 2 }: { headingLevel?: 2 | 3 }) {
+function Sections({ skip, back, inWindow = false }: { skip?: string; back: boolean; inWindow?: boolean }) {
+  const keep = SECTIONS.filter((s) => s.id !== skip);
   return (
     <>
-      <p className="leading-7">
-        {brand.name} runs sign-ups and registration for the group that sent you the link. Most people don&apos;t need an
-        account. Band directors confirm with a code we email, and we keep a sign-in for them so they can come back to their
-        registration. We never show ads, and we never sell your details.
+      <ul className="mt-2">
+        {keep.map((s) => (
+          <li key={s.id}>
+            <a href={`#${s.id}`} className={tap}>
+              {s.title}
+            </a>
+          </li>
+        ))}
+      </ul>
+      {keep.map((s) => (
+        <Section key={s.id} section={s} back={back} inWindow={inWindow} />
+      ))}
+    </>
+  );
+}
+
+function Bottom() {
+  return (
+    <>
+      <p className="mt-6 text-sm text-muted">{STORAGE_LINE}</p>
+      <p>
+        <a href={PRIVACY_POLICY_PATH} className={tap}>
+          Privacy policy
+        </a>
       </p>
-      <Section title="What we ask for" headingLevel={headingLevel}>
-        <p>
-          Only what the organizer needs for their event, like your name, email, and phone. Some events ask for a little
-          more: a child&apos;s name, teacher, and grade for school visits, a child&apos;s name and an optional note for
-          conferences, your band and school for contests, and the age of volunteers under 18.
+    </>
+  );
+}
+
+/** One event's view. `inWindow`: inside the shared window over a form, whose title names the page. */
+export function EventInfoView({ info, inWindow = false }: { info: EventInfo; inWindow?: boolean }) {
+  // In the window its title is the h2, so the event is an h3 and the sections below h4s.
+  const Title = inWindow ? "h3" : "h1";
+  return (
+    <>
+      {!inWindow && <p className="text-[15px] font-semibold">How we handle your info</p>}
+      <Title className={`text-balance font-medium leading-tight tracking-tight ${inWindow ? "text-2xl" : "mt-0.5 text-[28px]"}`}>
+        {info.event}
+      </Title>
+      <p className="mt-0.5 text-sm text-muted">{info.byline}</p>
+      <div className="mt-3">
+        <Answers answers={info.answers} />
+      </div>
+      <div className="mt-3 rounded-xl bg-brand-soft p-3">
+        <p className="text-sm font-semibold">{info.promise}</p>
+        <p className="mt-0.5 text-sm">
+          Questions? Ask {info.askWho}, or email{" "}
+          <a href={`mailto:${brand.supportEmail}`} className={link}>
+            {brand.supportEmail}
+          </a>
         </p>
-      </Section>
-      <Section title="Who sees it" headingLevel={headingLevel}>
-        <p>
-          The organizer running the event and the people helping them. Helpers on the day see phone numbers only on event
-          day, and door staff at a school visit only from the day before. Other volunteers and families never see your
-          details.
-        </p>
-      </Section>
-      <Section title="What we email you" headingLevel={headingLevel}>
-        <p>
-          About the event you signed up for: your confirmation, a reminder the day before (not for band directors), any
-          change, a file, or an urgent message from the organizer. Groups that keep your details longer (below) may invite
-          you back. No newsletters and no marketing.
-        </p>
-      </Section>
-      <Section title="When it's deleted" headingLevel={headingLevel}>
-        <dl>
-          {ROWS.map(([who, when]) => (
-            <div key={who} className="border-t border-border py-3">
-              <dt className="font-medium">{who}</dt>
-              <dd className="mt-1">{when}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="mt-3">
-          Your confirmation email gives your exact date. Two things are kept longer: groups that track volunteers keep
-          adults&apos; names, emails, and shift counts for {HISTORY_YEARS} years, and the permission given for each volunteer
-          under 18 is kept permanently, as proof.
-        </p>
-      </Section>
-      <Section title="Who owns it" headingLevel={headingLevel}>
-        <p>The group running the event. We store it for them, in the United States.</p>
-      </Section>
-      <Section title="Questions?" headingLevel={headingLevel}>
-        <p>
-          Ask the organizer, or email{" "}
+      </div>
+      <details className="group mt-4 border-y border-border">
+        <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 font-semibold text-brand [&::-webkit-details-marker]:hidden">
+          How it works for other people at events
+          <svg
+            aria-hidden="true"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="flex-none transition-transform group-open:rotate-180"
+          >
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </summary>
+        <div className="pb-2">
+          <Sections skip={ROLE_SECTION[info.role]} back={false} inWindow={inWindow} />
+        </div>
+      </details>
+      <Bottom />
+    </>
+  );
+}
+
+/** SPONSOR_PROMISE in src/lib/sponsors.ts, written out: the sponsor-scope check keeps sponsor code off this page. */
+const SPONSOR_LINE =
+  "Organizers can thank their own sponsors on their public event pages. Sponsors never show on sign-up or registration pages or in emails, and we never sell sponsorships or track who sees them.";
+
+/** The full page, by task: no event attached. In the window, its title stands for the h1. */
+export function FullInfo({ inWindow = false }: { inWindow?: boolean }) {
+  const H = inWindow ? "h4" : "h2";
+  return (
+    <>
+      {!inWindow && <h1 className="text-4xl font-medium leading-tight tracking-tight text-balance">How we handle your info</h1>}
+      <p className={`${inWindow ? "" : "mt-3 "}leading-7`}>{INFO_INTRO}</p>
+      <Sections back={!inWindow} inWindow={inWindow} />
+      <section className="mt-6 border-t border-border pt-6">
+        <H className="text-[22px] font-medium leading-tight tracking-tight">Questions?</H>
+        <p className="mt-2">
+          Ask the group running your event, or email{" "}
           <a href={`mailto:${brand.supportEmail}`} className={link}>
             {brand.supportEmail}
           </a>
           . A real person replies within a day.
         </p>
-        <p className="mt-3">
-          {/* STUDENT_PRIVACY_PAGE in src/lib/audiences.ts, written out: that file reaches sponsor code (sponsor-scope check). */}
-          <a href="/student-data-privacy" className={link}>
-            Read the full details on our Data privacy page
-          </a>
-        </p>
-      </Section>
+      </section>
+      <p className="mt-6 text-sm text-muted">{SPONSOR_LINE}</p>
+      <Bottom />
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { bookingTrust } from "@/lib/trust-emails";
+import { bookingTrust, infoLink } from "@/lib/trust-emails";
 import "server-only";
 import { brand } from "@/lib/brand";
 import { emailLayout, sendEmail, type CalendarInvite } from "@/lib/email";
@@ -296,7 +296,10 @@ export async function bookingEmail(
               weekly: s.schedule === "weekly",
             }),
           }
-        : { footer }),
+        : {
+            footer,
+            ...(kind === "reminder" ? { info: infoLink(new URL(link).origin, new URL(link).pathname.split("/")[2] ?? null, "booking") } : {}),
+          }),
       preheader: `${when} · ${place.title} with ${teacher.name}`,
     }),
     ...(kind !== "reminder" ? { invite: invite("REQUEST", b, event, s, teacher, link, to) } : {}),

@@ -209,5 +209,10 @@ export async function cancelParents(token: string): Promise<ActionState> {
     const message = await parentEmail("canceled", { ...reg, children: reg.children as Child[], other_adults: otherAdultNames(reg.adults) }, event, `${await getOrigin()}/e/${event.slug}/parents`);
     await sendEmail({ to: reg.email, ...message, eventId: reg.event_id });
   }
+  // The registration is gone; its email log goes too, unless another sign-up still holds the address.
+  if (reg?.email) {
+    const { error: logError } = await admin.rpc("forget_email_log_unless_held", { p_emails: [reg.email] });
+    if (logError) console.error("Clearing the email log after a cancel failed", logError);
+  }
   redirect(event ? `/e/${event.slug}/parents?canceled=1` : "/");
 }

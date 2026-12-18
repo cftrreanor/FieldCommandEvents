@@ -121,7 +121,7 @@ const deleted: { what: string; when: string; note?: string }[] = [
   },
   {
     what: "Volunteers' details, including volunteers under 18: names, ages, email addresses, phone numbers, check-in times, and what they signed up to bring",
-    when: "10 days after the event",
+    when: "10 days after the event, or right away when they cancel everything they signed up for (once anyone they signed up has canceled too)",
   },
   {
     what: "A record of the permission given for each volunteer under 18: the volunteer's name with the last name cut to its initial, the event, the name and email address of whoever signed them up, the date and time, and the exact words they confirmed",

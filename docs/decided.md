@@ -188,6 +188,9 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Band directors can choose "Don't keep my details" (unchecked by default): deleted 30 days after the event, account access ending then too. /your-info and the 2-year lines don't mention it (owner, 2026-12-17).
 - On pages with a pinned bar, the deletion line sits just above the bar, never inside it (2026-12-17-trust-signals #3).
 - The volunteer phone hint says helpers see it "only on the day of your shift", without naming the 3-hours-before case for shifts before 3 AM (owner, 2026-12-17-trust-signals built #11).
+- /your-info with an event shows only that person's four answers (what we have, who sees it, when it's deleted, what we email you) on one phone screen, then "How it works for other people at events" closed; with no event, the full page by task. Every link from a public page or email carries the event and role (2026-12-18-your-info-by-event).
+- Cancelling deletes right away for every kind: a volunteer who cancels their last shift or item is deleted with it, unless someone they signed up is still on (owner, 2026-12-18-your-info-by-event #2).
+- Email hints list every email the person gets and end "No spam or targeted ads." Link previews say "No account needed · Deleted after the event" (history groups "Phone deleted after the event"; directors "No password needed") (owner, 2026-12-18).
 
 ## Packages, pricing, and limits
 

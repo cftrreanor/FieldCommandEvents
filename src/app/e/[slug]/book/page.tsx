@@ -133,7 +133,7 @@ export default async function BookConferencePage({ params, searchParams }: Param
               // booking when there's none to make (the form leaves it out when every time is booked).
               privacy={
                 <p className="text-sm text-muted">
-                  {bookingKeptLine({ endsOn: event.ends_on, weekly, conference: words.child })} <InfoLink slug={slug} />
+                  {bookingKeptLine({ endsOn: event.ends_on, weekly, conference: words.child })} <InfoLink slug={slug} role="booking" />
                 </p>
               }
               whoSees={whoSees}

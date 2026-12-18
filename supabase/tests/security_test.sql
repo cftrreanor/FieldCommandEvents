@@ -20050,4 +20050,200 @@ end $$;
 reset role;
 
 
+-- Cancelling deletes the person (20270309000000_cancel_deletes_volunteer.sql, owner decision 2026-12-18), and the
+-- email send lists go with the people on them.
+do $$
+declare
+  org    uuid := (select organization_id from public.events where id = '10000000-0000-0000-0000-00000000000a');
+  ev     uuid := 'a1920000-0000-0000-0000-000000000001';
+  ev_old uuid := 'a1920000-0000-0000-0000-000000000002';
+  ev_band uuid := 'a1920000-0000-0000-0000-000000000003';
+  st     uuid := 'a1920000-0000-0000-0000-0000000000a1';
+  st_it  uuid := 'a1920000-0000-0000-0000-0000000000a2';
+  sh     uuid := 'a1920000-0000-0000-0000-0000000000b1';
+  sh2    uuid := 'a1920000-0000-0000-0000-0000000000b2';
+  it     uuid := 'a1920000-0000-0000-0000-0000000000c1';
+  it2    uuid := 'a1920000-0000-0000-0000-0000000000c2';
+  b_old  uuid := 'a1920000-0000-0000-0000-0000000000d1';
+  b_now  uuid := 'a1920000-0000-0000-0000-0000000000d2';
+  consent text := 'I confirm I am this volunteer''s parent or legal guardian, or have their permission to sign them up.';
+  v      uuid;
+  parent uuid;
+  kid    uuid;
+  r      jsonb;
+  tok    uuid;
+  ok     boolean;
+begin
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}', true);
+  begin
+    insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on,
+                               window_start, window_end, venue_address, volunteer_signup_open, uses_shifts, uses_items)
+    values (ev, org, 'Cancel Carnival', 'cancel-carnival', 'published', 'volunteer', 'UTC', current_date + 12, current_date + 12,
+            now() + interval '12 days', now() + interval '12 days 6 hours', '1 Main St', true, true, true),
+           -- Band contests (the default kind), for the directors' send list.
+           (ev_old, org, 'Cancel Old', 'cancel-old', 'published', default, 'UTC', current_date - 31, current_date - 31,
+            now() - interval '31 days', now() - interval '31 days' + interval '6 hours', '1 Main St', true, true, true),
+           (ev_band, org, 'Cancel Contest', 'cancel-contest', 'published', default, 'UTC', current_date + 12, current_date + 12,
+            now() + interval '12 days', now() + interval '12 days 6 hours', '1 Main St', true, true, true);
+    insert into public.stations (id, event_id, name, station_type) values (st, ev, 'Bake sale', 'passive');
+    insert into public.stations (id, event_id, name, signup_kind) values (st_it, ev, 'Potluck', 'items');
+    insert into public.shifts (id, station_id, event_id, title, starts_at, ends_at, max_capacity) values
+      (sh, st, ev, 'Morning', now() + interval '12 days', now() + interval '12 days 2 hours', 10),
+      (sh2, st, ev, 'Afternoon', now() + interval '12 days 3 hours', now() + interval '12 days 5 hours', 10);
+    insert into public.station_items (id, station_id, event_id, name, needed) values
+      (it, st_it, ev, 'Cookies', 3), (it2, st_it, ev, 'Lemonade', 3);
+
+    assert not has_function_privilege('service_role', 'public.forget_volunteer_if_done(uuid)', 'execute')
+       and not has_function_privilege('authenticated', 'public.forget_volunteer_if_done(uuid)', 'execute')
+       and not has_function_privilege('anon', 'public.forget_volunteer_if_done(uuid)', 'execute'),
+           'only the cancel functions delete a volunteer';
+    assert has_function_privilege('service_role', 'public.forget_email_log_unless_held(text[])', 'execute')
+       and not has_function_privilege('authenticated', 'public.forget_email_log_unless_held(text[])', 'execute')
+       and not has_function_privilege('anon', 'public.forget_email_log_unless_held(text[])', 'execute'),
+           'only the server clears the email log after a cancel';
+
+    set local role service_role;
+    -- Two shifts: cancelling one keeps the person; cancelling the last deletes them, and the summary keeps the name.
+    v := public.sign_up_volunteer(ev, 'Cass Cancel', 'cass.c@example.com', '+15125550181', array[sh, sh2], false, '[]', '[]');
+    tok := (select access_token from public.volunteers where id = v);
+    assert public.cancel_with_pass((select id from public.volunteer_assignments where volunteer_id = v and shift_id = sh),
+                                   array[tok], '{}'), 'a volunteer cancels one of two shifts';
+    assert exists (select 1 from public.volunteers where id = v), 'cancelling one of two keeps them';
+    assert public.cancel_with_pass((select id from public.volunteer_assignments where volunteer_id = v), array[tok], '{}'),
+           'and cancels the other';
+    assert not exists (select 1 from public.volunteers where id = v), 'cancelling their last shift deletes them';
+    assert (select count(*) from public.volunteer_dropped_shifts where event_id = ev and full_name = 'Cass Cancel') = 2,
+           'both dropped shifts still name them for the daily summary';
+    assert (select registered_count from public.shifts where id = sh2) = 0, 'and the spot is free';
+
+    -- Items: the last item cancelled with the link deletes them too, and is noted for the summary.
+    v := public.sign_up_volunteer(ev, 'Ida Item', 'ida.i@example.com', '+15125550182', array[]::uuid[], false, '[]',
+           jsonb_build_array(jsonb_build_object('item', it), jsonb_build_object('item', it2)));
+    tok := (select access_token from public.volunteers where id = v);
+    assert public.cancel_item_with_pass((select id from public.item_signups where volunteer_id = v and item_id = it), array[tok], '{}'),
+           'a volunteer cancels one of two items';
+    assert exists (select 1 from public.volunteers where id = v), 'one item left keeps them';
+    assert public.cancel_item_with_pass((select id from public.item_signups where volunteer_id = v), array[tok], '{}'),
+           'and cancels the last';
+    assert not exists (select 1 from public.volunteers where id = v), 'cancelling their last item deletes them';
+    assert exists (select 1 from public.volunteer_dropped_shifts where item_id = it2 and full_name = 'Ida Item'),
+           'the dropped item still names them for the daily summary';
+
+    -- A booker who signed up a child (and has a shift): kept while the child is signed up; both go with the last cancel.
+    r := public.sign_up_group(ev, 'Nina Booker', 'nina.b@example.com', '+15125550183', array[sh], false, null, '[]',
+      jsonb_build_array(jsonb_build_object('name', 'Kit Booker', 'minor', true, 'age', 9, 'shift_ids', jsonb_build_array(sh2))), consent);
+    parent := (r ->> 'booker')::uuid;
+    kid := (r -> 'people' ->> 0)::uuid;
+    tok := (select access_token from public.volunteers where id = parent);
+    assert exists (select 1 from public.minor_consents where volunteer_id = kid), 'the guardian''s permission is recorded';
+    assert public.cancel_with_pass((select id from public.volunteer_assignments where volunteer_id = parent), array[tok], '{}'),
+           'the booker cancels their own shift';
+    assert exists (select 1 from public.volunteers where id = parent), 'the booker is kept while their child is signed up';
+    assert exists (select 1 from public.volunteer_assignments where volunteer_id = kid), 'and the child''s shift is untouched';
+    assert public.cancel_with_pass((select id from public.volunteer_assignments where volunteer_id = kid), array[tok], '{}'),
+           'the booker cancels the child''s shift';
+    assert not exists (select 1 from public.volunteers where id in (parent, kid)), 'both records go with the last cancel';
+    assert exists (select 1 from public.minor_consents where volunteer_id = kid and booker_volunteer_id = parent),
+           'the guardian''s permission record stays';
+    assert exists (select 1 from public.volunteer_dropped_shifts where shift_id = sh2 and full_name = 'Kit B.'),
+           'the child''s dropped shift still names them for the summary';
+
+    -- A booker with no shift of their own: cancelling the one person they signed up deletes both; one of two keeps both.
+    r := public.sign_up_group(ev, 'Omar Only', 'omar.o@example.com', '+15125550184', array[]::uuid[], false, null, '[]',
+      jsonb_build_array(jsonb_build_object('name', 'Ada Only', 'minor', true, 'age', 10, 'shift_ids', jsonb_build_array(sh)),
+                        jsonb_build_object('name', 'Ben Only', 'minor', true, 'age', 12, 'shift_ids', jsonb_build_array(sh2))), consent);
+    parent := (r ->> 'booker')::uuid;
+    kid := (r -> 'people' ->> 0)::uuid;
+    v := (r -> 'people' ->> 1)::uuid;
+    tok := (select access_token from public.volunteers where id = parent);
+    assert public.cancel_with_pass((select id from public.volunteer_assignments where volunteer_id = kid), array[tok], '{}'),
+           'the booker cancels one child';
+    assert not exists (select 1 from public.volunteers where id = kid), 'that child''s record goes';
+    assert exists (select 1 from public.volunteers where id = parent) and exists (select 1 from public.volunteers where id = v),
+           'the booker and the other child stay';
+    assert public.cancel_with_pass((select id from public.volunteer_assignments where volunteer_id = v), array[tok], '{}'),
+           'the booker cancels the other';
+    assert not exists (select 1 from public.volunteers where id in (parent, v)), 'and the booker goes with them';
+    reset role;
+
+    -- Signed in: cancelling your own last shift or item deletes you; an organizer taking someone off doesn't.
+    v := public.sign_up_volunteer(ev, 'Sid Signed', 'sid.s@example.com', '+15125550185', array[sh], false, '[]',
+           jsonb_build_array(jsonb_build_object('item', it)));
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e1","email":"sid.s@example.com"}', true);
+    assert public.cancel_my_item((select signup_id from public.my_items() where event_id = ev limit 1)), 'a signed-in volunteer cancels an item';
+    reset role;
+    assert exists (select 1 from public.volunteers where id = v), 'a shift left keeps them';
+    perform set_config('app.cancel_test', (select id::text from public.volunteer_assignments where volunteer_id = v), true);
+    set local role authenticated;
+    perform public.cancel_assignment(current_setting('app.cancel_test')::uuid);
+    reset role;
+    assert not exists (select 1 from public.volunteers where id = v), 'cancelling their own last shift signed in deletes them';
+
+    v := public.sign_up_volunteer(ev, 'Ned Noshow', 'ned.n@example.com', '+15125550186', array[sh], false, '[]', '[]');
+    perform set_config('app.cancel_test', (select id::text from public.volunteer_assignments where volunteer_id = v), true);
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}', true);
+    perform public.cancel_assignment(current_setting('app.cancel_test')::uuid);
+    reset role;
+    assert exists (select 1 from public.volunteers where id = v), 'an organizer releasing a no-show keeps the record until the clean-up';
+
+    -- The email log after a cancel: kept while another sign-up holds the address, gone once nothing does.
+    insert into public.email_log (to_email, subject, status) values
+      ('ned.n@example.com', 'Signed up', 'sent'), ('cass.c@example.com', 'Canceled', 'sent');
+    set local role service_role;
+    perform public.forget_email_log_unless_held(array['ned.n@example.com', 'Cass.C@example.com']);
+    reset role;
+    assert exists (select 1 from public.email_log where to_email = 'ned.n@example.com'), 'an address still signed up keeps its log';
+    assert not exists (select 1 from public.email_log where to_email = 'cass.c@example.com'), 'a cancelled address''s log goes';
+    set local role anon;
+    ok := false;
+    begin
+      perform public.forget_email_log_unless_held(array['ned.n@example.com']);
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'browsers can''t clear the email log';
+    reset role;
+
+    -- The send lists: an event's volunteer list goes with its volunteers; sent emails older than 7 days go anywhere.
+    insert into public.signup_change_emails (event_id, batch, kind, to_email, greet_name, status, sent_at, created_at) values
+      (ev_old, gen_random_uuid(), 'shifts_hidden', 'old.waiting@example.com', 'Ola', 'failed', null, now() - interval '40 days'),
+      (ev, gen_random_uuid(), 'shifts_hidden', 'sent.old@example.com', 'Sal', 'sent', now() - interval '8 days', now() - interval '8 days'),
+      (ev, gen_random_uuid(), 'shifts_hidden', 'sent.new@example.com', 'Sue', 'sent', now() - interval '2 days', now() - interval '2 days'),
+      (ev, gen_random_uuid(), 'shifts_hidden', 'waiting@example.com', 'Wes', 'failed', null, now() - interval '9 days');
+    set local role service_role;
+    perform public.purge_volunteers();
+    reset role;
+    assert not exists (select 1 from public.signup_change_emails where event_id = ev_old), 'a past event''s send list goes with its volunteers';
+    assert not exists (select 1 from public.signup_change_emails where to_email = 'sent.old@example.com'), 'sent emails older than 7 days go';
+    assert exists (select 1 from public.signup_change_emails where to_email = 'sent.new@example.com'), 'recent sent emails stay';
+    assert exists (select 1 from public.signup_change_emails where to_email = 'waiting@example.com'), 'unsent emails for a coming event stay';
+
+    insert into public.bands (id, event_id, school_name, band_name, classification, school_address, contact_email,
+                              head_director_name, head_director_email, head_director_phone, student_count, chaperone_count,
+                              forget_after_event) values
+      (b_old, ev_old, 'Cancel HS', 'Gone Band', '5A', '1 School Rd', 'gone.dir@example.com', 'Gil Gone',
+       'gone.dir@example.com', '+15125550187', 50, 5, true),
+      (b_now, ev_band, 'Cancel HS', 'Kept Band', '5A', '1 School Rd', 'kept.dir@example.com', 'Kay Kept',
+       'kept.dir@example.com', '+15125550188', 50, 5, false);
+    insert into public.room_schedule_emails (event_id, batch, kind, band_id, to_email, greet_name, status, sent_at) values
+      (ev_old, gen_random_uuid(), 'posted', b_old, 'gone.dir@example.com', 'Gil', 'failed', null),
+      (ev_band, gen_random_uuid(), 'posted', b_now, 'kept.dir@example.com', 'Kay', 'sent', now() - interval '8 days'),
+      (ev_band, gen_random_uuid(), 'changed', b_now, 'kept.dir@example.com', 'Kay', 'sent', now() - interval '1 day');
+    set local role service_role;
+    perform public.purge_band_directors();
+    reset role;
+    assert (select details_removed_at is not null from public.bands where id = b_old), 'the opted-out group''s details go';
+    assert not exists (select 1 from public.room_schedule_emails where band_id = b_old), 'and its schedule send list with them';
+    assert (select count(*) from public.room_schedule_emails where band_id = b_now) = 1
+       and exists (select 1 from public.room_schedule_emails where band_id = b_now and kind = 'changed'),
+           'a kept group loses only sent emails older than 7 days';
+
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  assert not exists (select 1 from public.events where id = ev), 'the cancel checks leave nothing behind';
+end $$;
+reset role;
+
 \echo 'All database security tests passed.'
