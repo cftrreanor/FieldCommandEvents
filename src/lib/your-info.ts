@@ -2,7 +2,7 @@ import "server-only";
 import { loadNotifyRecipients } from "@/lib/notify-recipients";
 import { createAdminClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/time";
-import { eventView, roleForKind, type EventFacts, type EventView, type InfoRole } from "@/lib/your-info-words";
+import { eventView, roleForEvent, type EventFacts, type EventView, type InfoRole } from "@/lib/your-info-words";
 
 // "How we handle your info" for one event (design review 2026-12-18-your-info-by-event): the facts its answers come
 // from. Published events only: a draft's name and day are never shown.
@@ -29,7 +29,8 @@ export async function loadEventInfo(slug: string, asRole?: InfoRole | null): Pro
   const org = e.organizations as { name?: string | null; plan_tiers?: { volunteer_history?: boolean } | null } | null;
   const group = org?.name?.trim() || null;
   const kind = String(e.event_type);
-  const role = asRole ?? roleForKind(kind);
+  const role = roleForEvent(kind, asRole);
+  if (!role) return null;
   const organizer = group ?? e.name;
   let facts: EventFacts;
   if (role === "visit") {

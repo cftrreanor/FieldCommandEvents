@@ -553,8 +553,8 @@ export async function sendItemCanceled(
   before: LoadedItemInvite | null = null,
 ) {
   const now = await loadItemInvite(volunteerId, origin);
-  // Deleted: what they were bringing, less this item, and no link to a page that's gone.
-  const inv = now ?? (before ? { ...before, items: before.items.filter((i) => i.name !== gone) } : null);
+  // Deleted (a last cancel deletes the person): nothing left to bring, and no link to a page that's gone.
+  const inv = now ?? (before ? { ...before, items: [] } : null);
   if (!inv) return false;
   const left = inv.items.length > 0;
   const firstName = inv.volunteerName.split(" ")[0];
@@ -892,12 +892,13 @@ export async function sendShiftUpdates(entries: CalendarEntry[], tz: string, ori
   }
 }
 
-/** Confirm a cancellation and remove the event from their calendar. */
 /** The person's record is still there (they have another sign-up, or signed someone else up). */
 async function stillSignedUp(accessToken: string) {
   const { data } = await createAdminClient().from("volunteers").select("id").eq("access_token", accessToken).maybeSingle();
   return Boolean(data);
 }
+
+/** Confirm a cancellation and remove the event from their calendar. */
 
 export async function sendCancellation(e: CalendarEntry, tz: string, origin: string, signupUrl: string | null = null) {
   const saved = await loadSystemEmail("volunteer_shift_canceled");

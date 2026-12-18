@@ -20204,6 +20204,40 @@ begin
     end;
     assert ok, 'browsers can''t clear the email log';
     reset role;
+    -- An address a school visit registration still holds keeps its log too.
+    insert into public.parent_registrations (event_id, parent_name, email, children)
+      values (ev, 'Pat Parent', 'pat.p@example.com', '[{"name": "Sam Parent", "teacher": "Ms. Ray", "grade": "2"}]');
+    insert into public.email_log (to_email, subject, status) values ('pat.p@example.com', 'Registered', 'sent');
+    set local role service_role;
+    perform public.forget_email_log_unless_held(array['pat.p@example.com']);
+    reset role;
+    assert exists (select 1 from public.email_log where to_email = 'pat.p@example.com'), 'a registration''s address keeps its log';
+
+    -- Someone else's item can't be cancelled signed in, and their record stays.
+    v := public.sign_up_volunteer(ev, 'Ola Other', 'ola.o@example.com', '+15125550189', array[]::uuid[], false, '[]',
+           jsonb_build_array(jsonb_build_object('item', it2)));
+    perform set_config('app.cancel_test', (select id::text from public.item_signups where volunteer_id = v), true);
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e2","email":"sid.s@example.com"}', true);
+    assert not public.cancel_my_item(current_setting('app.cancel_test')::uuid), 'another volunteer''s item can''t be cancelled';
+    reset role;
+    assert exists (select 1 from public.item_signups where volunteer_id = v), 'and it stays';
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}', true);
+
+    -- After the event, a cancel leaves the record for the clean-up, which copies volunteer history first.
+    insert into public.stations (id, event_id, name, station_type) values ('a1920000-0000-0000-0000-0000000000a3', ev_old, 'Past booth', 'passive');
+    insert into public.shifts (id, station_id, event_id, title, starts_at, ends_at, max_capacity, registered_count) values
+      ('a1920000-0000-0000-0000-0000000000b3', 'a1920000-0000-0000-0000-0000000000a3', ev_old, 'Past',
+       now() - interval '31 days', now() - interval '31 days' + interval '2 hours', 10, 1);
+    insert into public.volunteers (event_id, full_name, email, phone) values (ev_old, 'Pia Past', 'pia.p@example.com', '+15125550190')
+      returning id into v;
+    insert into public.volunteer_assignments (volunteer_id, shift_id) values (v, 'a1920000-0000-0000-0000-0000000000b3');
+    tok := (select access_token from public.volunteers where id = v);
+    set local role service_role;
+    assert public.cancel_with_pass((select id from public.volunteer_assignments where volunteer_id = v), array[tok], '{}'),
+           'a volunteer cancels a past shift';
+    reset role;
+    assert exists (select 1 from public.volunteers where id = v), 'a cancel after the event keeps the record for the clean-up';
 
     -- The send lists: an event's volunteer list goes with its volunteers; sent emails older than 7 days go anywhere.
     insert into public.signup_change_emails (event_id, batch, kind, to_email, greet_name, status, sent_at, created_at) values

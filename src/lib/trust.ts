@@ -145,5 +145,5 @@ export function directorKeptLine(o: { lastDay: string; organizer: string; word: 
   const on = directorDeletedOn(o.lastDay, o.forget);
   return o.forget
     ? `Your details are kept for ${KEEP_DAYS.directorForget} days after the ${o.word}, then deleted on ${on}.`
-    : `You chose to keep your details, so ${o.organizer} can invite you back. They're kept for ${DIRECTOR_KEEP_YEARS} years after the ${o.word}, then deleted on ${on}.`;
+    : `Your details are kept for ${DIRECTOR_KEEP_YEARS} years after the ${o.word}, then deleted on ${on}, so ${o.organizer} can invite you back.`;
 }

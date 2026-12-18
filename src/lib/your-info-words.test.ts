@@ -2,7 +2,7 @@
 // answers come from the event's rules, with the same dates as the sign-up pages and emails.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { eventView, infoHref, roleForKind } from "./your-info-words.ts";
+import { eventView, infoHref, roleForEvent, roleForKind } from "./your-info-words.ts";
 
 const party = {
   role: "signup" as const,
@@ -19,8 +19,8 @@ test("a class party with volunteer history: phone and sign-ups go on the date, t
   const v = eventView(party);
   const deleted = v.answers.find((a) => a.label === "When it's deleted")!;
   assert.equal(deleted.strong, "February 23, 2027");
-  assert.match(deleted.text, /^Your phone and sign-ups are kept 10 days after the event ends, then deleted on \{date\}\. Oak Hill PTO keeps/);
-  assert.match(deleted.text, /Cancel everything and it's all deleted that day\.$/);
+  assert.match(deleted.text, /^Your phone and sign-ups are kept 10 days after the event ends, then deleted on \{date\}, or the day you cancel everything\. Oak Hill PTO keeps/);
+  assert.match(deleted.text, /then deleted on \{date\}, or the day you cancel everything\./);
   assert.equal(v.promise, "No account, no ads, and we never sell your info");
   assert.equal(v.askWho, "Oak Hill PTO");
 });
@@ -58,4 +58,16 @@ test("each kind's link goes to its own answers", () => {
   assert.equal(roleForKind("fair"), "signup");
   assert.equal(infoHref("room-12-party", "signup", "https://x.test"), "https://x.test/your-info?from=room-12-party&as=signup");
   assert.equal(infoHref(null, "signup"), "/your-info");
+});
+
+test("a link's role is used only when the event's kind can have it", () => {
+  assert.equal(roleForEvent("volunteer", "booking"), "signup");
+  assert.equal(roleForEvent("volunteer", "visit"), "signup");
+  assert.equal(roleForEvent("conference", "signup"), "booking");
+  assert.equal(roleForEvent("school_visit", "visit"), "visit");
+  assert.equal(roleForEvent("band_contest", "signup"), "signup");
+  assert.equal(roleForEvent("band_contest", "band"), "band");
+  // A band contest's main page has bands and volunteers: the full page.
+  assert.equal(roleForEvent("band_contest", null), null);
+  assert.equal(roleForEvent("meeting", undefined), "booking");
 });

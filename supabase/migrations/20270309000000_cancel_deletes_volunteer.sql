@@ -8,7 +8,8 @@
 --      waits (or is refused) rather than being cascaded away.
 --      Called by a volunteer's own cancels: cancel_with_pass, cancel_item_with_pass, cancel_my_item, and
 --      cancel_assignment when the signed-in volunteer cancels their own shift (an organizer taking someone off, or
---      releasing a no-show, keeps the record until the usual clean-up).
+--      releasing a no-show, keeps the record until the usual clean-up). Not after the event has ended: then the
+--      usual clean-up decides, and copies volunteer history first.
 --      What stays: the daily summary's line (volunteer_dropped_shifts / volunteer_changes copy the name, and their
 --      triggers run in the cancel's own delete, before the person goes), and guardians' permission records
 --      (minor_consents has no foreign key to volunteers and can't be deleted).
@@ -17,6 +18,8 @@
 --      when its details go, and both clear sent emails older than 7 days.
 --   3. forget_email_log_unless_held(): the admin email log for addresses no sign-up, registration, or booking holds
 --      any more. The cancel flows call it after their cancel email is sent (that email is logged after the cancel).
+--   4. volunteer_signup_record() (from 20270212000000, its only earlier version): a teen's record is locked when it's
+--      found, so a cancel deleting it at the same moment waits, or the sign-up makes a new one, rather than failing.
 -- Safe to run twice.
 -- =============================================================================
 
@@ -37,6 +40,9 @@ begin
     -- Lock first: a sign-up adding a shift or a person to this row waits for us (and the checks below see it).
     select v.contact_id into booker from volunteers v where v.id = person for update;
     exit when not found;
+    -- After the event, the usual clean-up decides (it copies volunteer history first).
+    exit when exists (select 1 from volunteers v join events e on e.id = v.event_id
+                       where v.id = person and e.ends_on < (now() at time zone e.timezone)::date);
     delete from volunteers v
      where v.id = person
        and not exists (select 1 from volunteer_assignments a where a.volunteer_id = v.id)
@@ -309,3 +315,70 @@ as $$
 $$;
 revoke execute on function public.forget_email_log_unless_held(text[]) from public, anon, authenticated;
 grant execute on function public.forget_email_log_unless_held(text[]) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- 4. A teen's own record is locked when found (a last-shift cancel can now delete it).
+-- ---------------------------------------------------------------------------
+create or replace function public.volunteer_signup_record(
+  p_event_id  uuid,
+  p_full_name text,
+  p_email     text,
+  p_phone     text,
+  p_minor     boolean,
+  p_age       int
+)
+returns public.volunteers
+language plpgsql security definer set search_path = public
+as $$
+declare
+  em    text := lower(trim(p_email));
+  nm    text := case when coalesce(p_minor, false) then public.minor_name(p_full_name) else trim(p_full_name) end;
+  owner public.volunteers;
+  v     public.volunteers;
+begin
+  -- Two sign-ups with the same email at once would both see no record and both make one: one waits for the other.
+  perform pg_advisory_xact_lock(hashtext(p_event_id::text || em));
+  select * into owner from volunteers where event_id = p_event_id and email = em;
+
+  if coalesce(p_minor, false) and owner.id is not null and not (owner.minor and lower(owner.full_name) = lower(nm)) then
+    -- Under 18, with an address someone else here already uses: the teen's own record, reached at that address.
+    select * into v from volunteers
+     where event_id = p_event_id and email is null and contact_email = em and minor and lower(full_name) = lower(nm)
+     order by created_at limit 1
+     for update;
+    if v.id is null then
+      insert into volunteers (event_id, full_name, email, contact_email, phone, minor, age)
+      values (p_event_id, nm, null, em, trim(p_phone), true, p_age)
+      returning * into v;
+    elsif v.age is null then
+      update volunteers set age = p_age where id = v.id returning * into v;
+    end if;
+    return v;
+  end if;
+
+  -- A teen signing up again who forgot to tick "I'm under 18" isn't made into an adult record: the name they give
+  -- matches the under-18 record already reached at this address.
+  if not coalesce(p_minor, false) and owner.id is not null and (
+       (owner.minor and lower(public.minor_name(p_full_name)) = lower(owner.full_name))
+       or (not owner.minor and lower(trim(p_full_name)) <> lower(owner.full_name)
+           and exists (select 1 from volunteers t
+                        where t.event_id = p_event_id and t.email is null and t.contact_email = em and t.minor
+                          and lower(t.full_name) = lower(public.minor_name(p_full_name))))) then
+    raise exception 'Someone under 18 already signed up with this email and a name like yours. If that''s you, tap Change shifts or details, tick “I''m under 18”, and confirm again. If not, use a different email.' using errcode = 'P0001';
+  end if;
+
+  if not coalesce(p_minor, false) and owner.id is not null and owner.minor then
+    -- An adult, with an address a teen used first: the teen keeps their record, reached at the same address.
+    update volunteers set email = null, contact_email = em where id = owner.id;
+  end if;
+
+  insert into volunteers (event_id, full_name, email, phone, minor, age)
+  values (p_event_id, nm, em, trim(p_phone), coalesce(p_minor, false), case when p_minor then p_age end)
+  on conflict (event_id, email)
+    do update set age = case when volunteers.minor then coalesce(volunteers.age, excluded.age) end
+  returning * into v;
+  return v;
+end;
+$$;
+revoke execute on function public.volunteer_signup_record(uuid, text, text, text, boolean, int) from public, anon, authenticated;
+grant execute on function public.volunteer_signup_record(uuid, text, text, text, boolean, int) to service_role;

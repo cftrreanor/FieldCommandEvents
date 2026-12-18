@@ -19,7 +19,7 @@ Review: docs/design-reviews/2026-12-18-your-info-by-event.md
 - Trust wording update (same day, owner's second ask): the top line stays "No account needed, no ads, and no spam";
   email hints list every email and end "No spam or targeted ads."; link previews say "No account needed · Deleted
   after the event" (history groups "Phone deleted after the event", directors only "No password needed"); directors
-  who keep their details see "You chose to keep your details, so [group] can invite you back."; the volunteer phone
+  who keep their details see that they're kept so [group] can invite them back; the volunteer phone
   hint stays as approved, because organizers and lead volunteers see phones any day.
 
 ## Built differently from the mock-ups (owner to confirm at the PR)
@@ -36,3 +36,15 @@ Review: docs/design-reviews/2026-12-18-your-info-by-event.md
 7. An organizer releasing a no-show keeps the volunteer's record until the 10-day clean-up; only the volunteer's own
    cancel deletes it.
 8. With no group (a teacher's own account), the questions line asks the teacher.
+9. After the code check, the class party's deletion answer reads "…then deleted on [date], or the day you cancel
+   everything" in place of "Cancel everything and it's all deleted that day": the organizer's note that someone
+   canceled keeps their name for a week, so "all" wasn't true. Without volunteer history it reads "Cancel everything
+   and it's deleted that day, except the organizer's note that you canceled." To stay on one phone screen, "how many
+   times you've helped" is "how often you've helped".
+10. "Helpers running your job see your email and phone only on the day of your shift" (it said they see the email any
+    day; the database shows both on the day only).
+11. The director line under Register says "Your details are kept for 2 years after the contest, then deleted on
+    [date], so [group] can invite you back." Before they register, they haven't chosen yet, so "You chose to keep" is
+    left for after.
+12. A band contest's or festival's main page links to the full page (it has both bands and volunteers), and a link
+    asking for a role the event can't have shows that event's own answers.

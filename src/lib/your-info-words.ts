@@ -36,6 +36,17 @@ export function roleForKind(kind: string): InfoRole {
   return "signup";
 }
 
+/**
+ * The role a link asked for, if this kind of event can have it; otherwise the kind's own. With no role asked on a band
+ * contest or festival (its main page has both bands and volunteers), null: the full page, not directors' answers.
+ */
+export function roleForEvent(kind: string, asked: InfoRole | null | undefined): InfoRole | null {
+  const own = roleForKind(kind);
+  if (!asked) return own === "band" ? null : own;
+  if (asked === "booking" || asked === "visit" || asked === "band") return asked === own ? asked : own;
+  return own === "booking" ? own : "signup";
+}
+
 /** One answer. `strong` is the deletion date, shown bold inside `text` where `{date}` stands. */
 export type Answer = { label: string; text: string; strong?: string };
 
@@ -82,13 +93,13 @@ export function eventView(f: EventFacts): EventView {
     const phone = f.hasShifts ? "and phone" : "and any phone you gave";
     const who = [
       `${possessive(f.organizer)} organizers and lead volunteers.`,
-      f.hasShifts ? "Helpers running your job see your email, and your phone only on the day of your shift. People on your shift see your name." : "",
+      f.hasShifts ? "Helpers running your job see your email and phone only on the day of your shift. People on your shift see your name." : "",
       f.dailyList ? `${f.organizer} also sends a daily list of sign-ups to a few people it chooses.` : "",
     ];
     const on = deletedOn(f.lastDay, KEEP_DAYS.volunteers);
     const deleted = f.keepsHistory
-      ? `Your phone and sign-ups are kept ${KEEP_DAYS.volunteers} days after the event ends, then deleted on {date}. ${f.organizer} keeps your name, email, and how many times you've helped for ${HISTORY_YEARS} years after your last event. Cancel everything and it's all deleted that day.`
-      : `Your details are kept ${KEEP_DAYS.volunteers} days after the event ends, then deleted on {date}. Cancel everything and it's all deleted that day.`;
+      ? `Your phone and sign-ups are kept ${KEEP_DAYS.volunteers} days after the event ends, then deleted on {date}, or the day you cancel everything. ${f.organizer} keeps your name, email, and how often you've helped for ${HISTORY_YEARS} years after your last event.`
+      : `Your details are kept ${KEEP_DAYS.volunteers} days after the event ends, then deleted on {date}. Cancel everything and it's deleted that day, except the organizer's note that you canceled.`;
     return {
       answers: [
         {
@@ -104,7 +115,7 @@ export function eventView(f: EventFacts): EventView {
         {
           label: "What we email you",
           text: `Your confirmation, a reminder the day before, and any change, file, or urgent news.${
-            f.keepsHistory ? ` ${f.organizer} may also thank you or invite you back.` : ""
+            f.keepsHistory ? ` ${f.organizer} may thank you or invite you back.` : ""
           }`,
         },
       ],
@@ -198,11 +209,11 @@ export const SECTIONS: InfoSection[] = [
       { label: "What we have", text: "Your name, email, and phone, and the jobs and items you pick. For a volunteer under 18: their name, age, and the adult who signed them up." },
       {
         label: "Who sees it",
-        text: "The group's organizers and lead volunteers. Helpers running your job see your email, and your phone only on the day of your shift. People on your shift see your name. Some groups send a daily list of sign-ups to a few people they choose.",
+        text: "The group's organizers and lead volunteers. Helpers running your job see your email and phone only on the day of your shift. People on your shift see your name. Some groups send a daily list of sign-ups to a few people they choose.",
       },
       {
         label: "When it's deleted",
-        text: `Kept ${KEEP_DAYS.volunteers} days after the event ends, then deleted. If you cancel everything, it's deleted that day, once anyone you signed up has canceled too. Groups that keep volunteer history keep adults' names, emails, and how many times they've helped for ${HISTORY_YEARS} years after their last event with the group. The permission you give for a volunteer under 18 is kept as a permanent record.`,
+        text: `Kept ${KEEP_DAYS.volunteers} days after the event ends, then deleted. If you cancel everything, it's deleted that day, once anyone you signed up has canceled too, apart from your name on the organizer's list of changes for a week. Groups that keep volunteer history keep adults' names, emails, and how many times they've helped for ${HISTORY_YEARS} years after their last event with the group. The permission you give for a volunteer under 18 is kept as a permanent record.`,
       },
       {
         label: "What we email you",
