@@ -6,7 +6,8 @@ import { SubmitButton } from "@/components/submit-button";
 import { Button, Card, Field, FormMessage, Input, Select } from "@/components/ui";
 import type { FormAdult, ParentState } from "./actions";
 import { LineIcon } from "@/components/line-icon";
-import { brand } from "@/lib/brand";
+import { InfoLink } from "@/components/info-link";
+import { PARENT_EMAIL_HINT, parentKeptLine, parentPhoneHint } from "@/lib/trust";
 
 type Child = { name: string; teacher: string; grade: string };
 const blankChild = (): Child => ({ name: "", teacher: "", grade: "" });
@@ -19,8 +20,8 @@ let nextKey = 1;
 const NAME_HINT =
   "Put your whole last name in Last name, like Van Dyke or García López. The school may check each adult's name in its visitor system before the event.";
 
-/** Who sees the form's details, and where they go (docs/design-decisions/2026-11-14-visitor-attendance.md). */
-const PRIVACY_LINE = `The event's organizers see these details. The school may add each adult's name to its visitor system, under its own rules. ${brand.name} deletes your family's details 30 days after the event.`;
+/** Trust signals (2026-12-17): who the form's details are for, and when they're deleted. */
+export type ParentTrust = { organizer: string; startsOn: string; endsOn: string; slug: string };
 
 /** First name and Last name, side by side from tablet width up. */
 function NameBoxes({
@@ -82,7 +83,9 @@ export function ParentsForm({
   grades,
   idReminder,
   initial,
+  trust,
 }: {
+  trust: ParentTrust;
   action: (prev: ParentState, formData: FormData) => Promise<ParentState>;
   grades: readonly string[];
   idReminder: string;
@@ -158,10 +161,10 @@ export function ParentsForm({
           names={{ first: "parentFirst", last: "parentLast" }}
         />
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Email" hint={editing ? "To use a different email, cancel and register again." : "Your confirmation and reminder go here."}>
+          <Field label="Email" hint={editing ? "To use a different email, cancel and register again." : PARENT_EMAIL_HINT}>
             <Input name="email" type="email" required autoComplete="email" defaultValue={state.values?.email} readOnly={editing} />
           </Field>
-          <Field label="Mobile phone (optional)">
+          <Field label="Mobile phone (optional)" hint={parentPhoneHint(trust.organizer, trust.startsOn, trust.endsOn)}>
             <Input name="phone" type="tel" inputMode="tel" autoComplete="tel" defaultValue={state.values?.phone} />
           </Field>
         </div>
@@ -256,7 +259,9 @@ export function ParentsForm({
       <SubmitButton pendingText={editing ? "Saving…" : "Registering…"} className="w-full sm:w-auto">
         {editing ? "Save changes" : "Register"}
       </SubmitButton>
-      <p className="text-sm text-muted">{PRIVACY_LINE}</p>
+      <p className="text-sm text-muted">
+        {parentKeptLine(trust.endsOn)} <InfoLink slug={trust.slug} />
+      </p>
     </form>
   );
 }

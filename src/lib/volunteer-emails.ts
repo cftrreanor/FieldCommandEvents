@@ -1,3 +1,5 @@
+import type { TrustFooter } from "@/lib/email";
+import { organizerOr, volunteerTrust } from "@/lib/trust-emails";
 import "server-only";
 import { brand } from "@/lib/brand";
 import { emailLayout, pause, sendEmail, withLinks, type CalendarInvite } from "@/lib/email";
@@ -275,6 +277,30 @@ export type SignupPerson = {
 };
 
 /**
+ * A confirmation's trust lines (trust signals, 2026-12-17): the group, the event's last day, and whether this person
+ * signed up while the account kept history (volunteers.history_ok, what the page told them). `firstDay`: their first
+ * shift's day, or the event's first day. Nothing when the event can't be read.
+ */
+async function volunteerFine(eventId: string, email: string, origin: string, firstDay: string | null, items = false): Promise<TrustFooter | undefined> {
+  const admin = createAdminClient();
+  const [{ data: event }, { data: kept }] = await Promise.all([
+    admin.from("events").select("slug, starts_on, ends_on, organizations(name)").eq("id", eventId).maybeSingle(),
+    admin.from("volunteers").select("history_ok").eq("event_id", eventId).ilike("email", email.replace(/[%_\\]/g, "\\$&")).limit(1),
+  ]);
+  if (!event) return undefined;
+  const group = (event.organizations as { name?: string | null } | null)?.name;
+  return volunteerTrust({
+    origin,
+    slug: event.slug,
+    organizer: organizerOr(group, "The organizer"),
+    firstDay: firstDay ?? event.starts_on,
+    lastDay: event.ends_on,
+    keepsHistory: !items && Boolean((kept?.[0] as { history_ok?: boolean } | undefined)?.history_ok),
+    items,
+  });
+}
+
+/**
  * The confirmation when someone signed up only to bring things, or only signed up other people this time (a parent
  * signing up just their child: "You signed up Maya for Fall Fair"), with each child's day, time, where to report, and
  * calendar links.
@@ -286,13 +312,15 @@ async function sendItemsConfirmation(items: ItemLine[], person: SignupPerson, or
   const vars = { first_name: first, event_name: person.eventName, to_venue: person.venueName ? `to ${person.venueName}` : "", other_people: otherPeople(group) };
   const custom = items.length ? customWords("volunteer_items_signup", saved, vars) : null;
   const part = (k: string) => partWords("volunteer_items_signup", saved, k, vars);
+  const firstDay = inv?.day ?? group.flatMap((g) => g.entries ?? []).map((e) => utcToZonedDate(e.starts_at, tz)).sort()[0] ?? null;
+  const trust = await volunteerFine(person.eventId, person.email, origin, firstDay, items.length > 0 && !group.length);
   const email = composeItemsConfirmation(items, person, origin, group, tz, multiDay, inv, custom, {
     group: part("group"),
     calendar: part("calendar"),
     footer: part("footer"),
     shared: person.sharedDevice ? part("shared_device") : "",
-  });
-  return sendEmail({ to: person.email, eventId: person.eventId, ...email });
+  }, trust);
+  return sendEmail({ to: person.email, eventId: person.eventId, fromGroup: true, ...email });
 }
 
 /**
@@ -315,6 +343,8 @@ export function composeItemsConfirmation(
     calendar: ITEMS_CALENDAR_TIP,
     footer: `You're receiving this because you signed up to bring an item through ${brand.name}.`,
   },
+  /** The trust lines (src/lib/trust-emails.ts), above the footer. */
+  trust?: TrustFooter,
 ) {
   const withInvite = Boolean(inv?.items.length) && items.length > 0;
   const first = person.name.split(" ")[0];
@@ -347,6 +377,7 @@ export function composeItemsConfirmation(
             ...(parts.shared ? [parts.shared] : []),
           ],
     rows: [...itemRows(items, withInvite ? inv : null, origin), ...groupRows(group, tz, origin, multiDay)],
+    trust,
     // With only people who have their own email, this link holds nothing of theirs: no button.
     ...(onlyOthers && group.every((g) => g.emailed)
       ? {}
@@ -438,10 +469,14 @@ export async function sendSignupConfirmation(
     rows: [...entries.map((e) => shiftRow(e, tz, origin, multiDay)), ...itemRows(items, itemsInvite ? inv : null, origin), ...groupRows(group, tz, origin, multiDay)],
     button: { label: custom?.button || (items.length ? "View or cancel my sign-up" : "View or cancel my shifts"), url: manageUrl(origin, first) },
     footer: `${part("footer")} This link is just for you; anyone you forward it to can view and cancel your ${items.length ? "sign-up" : "shifts"}.`.trim(),
+    trust: first.event_id
+      ? await volunteerFine(first.event_id, first.volunteer_email, origin, entries.map((e) => utcToZonedDate(e.starts_at, tz)).sort()[0])
+      : undefined,
   });
   const sent = await sendEmail({
     to: first.volunteer_email,
     eventId: first.event_id,
+    fromGroup: true,
     subject: custom?.subject || `You're signed up: ${first.event_name}`,
     html,
     text,

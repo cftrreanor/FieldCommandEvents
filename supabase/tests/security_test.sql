@@ -19895,4 +19895,159 @@ end $$;
 reset role;
 
 
+-- Trust signals (20270308000000_trust_signals.sql): the deletion dates the sign-up pages print are kept.
+do $$
+declare
+  org uuid := (select id from public.organizations where slug = 'pf-boosters');
+  ev_old uuid := gen_random_uuid();
+  ev_new uuid := gen_random_uuid();
+  dir_gone uuid := gen_random_uuid();
+  dir_kept uuid := gen_random_uuid();
+  code_only uuid := gen_random_uuid();
+  code_used uuid := gen_random_uuid();
+  code_retry uuid := gen_random_uuid();
+  ev_30 uuid := gen_random_uuid();
+  b_day30 uuid := gen_random_uuid();
+  b_forget uuid := gen_random_uuid();
+  b_keep uuid := gen_random_uuid();
+  tok uuid;
+  tier text := (select code from public.plan_tiers where volunteer_history limit 1);
+  plain text := (select code from public.plan_tiers where not volunteer_history limit 1);
+  c record;
+  ok boolean;
+begin
+  begin
+    insert into public.events (id, organization_id, name, slug, status, starts_on, ends_on, window_start, window_end, venue_address)
+    values (ev_old, org, 'Trust Contest', 'trust-contest-' || left(ev_old::text, 8), 'published',
+            current_date - 31, current_date - 31, now() - interval '31 days', now() - interval '31 days' + interval '6 hours', '1 Trust Ln'),
+           (ev_new, org, 'Trust Next', 'trust-next-' || left(ev_new::text, 8), 'draft',
+            current_date + 60, current_date + 60, now() + interval '60 days', now() + interval '60 days 6 hours', '2 Trust Ln');
+    insert into auth.users (id, email) values (dir_gone, 'trust.gone@example.com'), (dir_kept, 'trust.kept@example.com'),
+                                              (code_only, 'trust.code@example.com');
+    insert into auth.users (id, email, last_sign_in_at) values (code_used, 'trust.used@example.com', now());
+    insert into auth.users (id, email) values (code_retry, 'trust.retry@example.com');
+    insert into public.bands (id, event_id, director_user_id, school_name, band_name, classification, school_address,
+                              contact_email, head_director_name, head_director_email, head_director_phone,
+                              student_count, chaperone_count, forget_after_event)
+    values (b_forget, ev_old, dir_gone, 'Trust HS', 'Forget Band', '5A', '1 School Rd', 'trust.gone@example.com', 'Gail Gone',
+            'trust.gone@example.com', '+15125550170', 50, 5, true),
+           (b_keep, ev_old, dir_kept, 'Trust HS', 'Keep Band', '5A', '1 School Rd', 'trust.kept@example.com', 'Kip Kept',
+            'trust.kept@example.com', '+15125550171', 50, 5, false);
+
+    -- Directors register as themselves, so they can save the choice (bands has column-level insert grants).
+    assert has_column_privilege('authenticated', 'public.bands', 'forget_after_event', 'INSERT'),
+           'a director registering can save "Don''t keep my details"';
+    -- Browsers can't run the clean-ups.
+    set local role anon;
+    ok := false;
+    begin
+      perform public.purge_band_directors();
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'browsers can''t run the director clean-up';
+    ok := false;
+    begin
+      perform public.forget_email_log(array['trust.gone@example.com']);
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'browsers can''t clear the email log';
+    ok := false;
+    begin
+      perform public.purge_pending_band_registrations();
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'browsers can''t run the held-registration clean-up';
+    reset role;
+
+    -- The private link: every registration gets one; only the server can read it.
+    tok := (select token from public.band_detail_tokens where band_id = b_keep);
+    assert tok is not null, 'a new registration gets a private link for its details choice';
+    set local role anon;
+    ok := false;
+    begin
+      perform 1 from public.band_detail_tokens;
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'browsers can''t read the private links';
+    select * into c from public.band_details_choice(tok);
+    assert c.band_name = 'Keep Band' and not c.forget_after_event, 'the link''s page shows the band and its choice';
+    assert not exists (select 1 from public.band_details_choice(gen_random_uuid())), 'an unknown link shows nothing';
+    assert public.set_band_details_choice(tok, true), 'the link changes the choice';
+    assert not public.set_band_details_choice(gen_random_uuid(), true), 'an unknown link changes nothing';
+    reset role;
+    assert (select forget_after_event from public.bands where id = b_keep), 'the choice is saved';
+    perform public.set_band_details_choice(tok, false);
+
+    -- Organizers see the choice as a column, not the link.
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}', true);
+    assert not exists (select 1 from public.past_band_directors(ev_new) d where 'Forget Band (Trust HS)' = any (d.bands)),
+           'a director who asked not to be kept isn''t offered for next year''s invitations';
+    assert exists (select 1 from public.past_band_directors(ev_new) d where 'Keep Band (Trust HS)' = any (d.bands)),
+           'one who didn''t is';
+    reset role;
+
+    -- Exactly 30 days after: still kept (the pages print the day after as the deletion day).
+    insert into public.events (id, organization_id, name, slug, status, starts_on, ends_on, window_start, window_end, venue_address)
+    values (ev_30, org, 'Trust Day 30', 'trust-day30-' || left(ev_30::text, 8), 'published',
+            current_date - 30, current_date - 30, now() - interval '30 days', now() - interval '30 days' + interval '6 hours', '3 Trust Ln');
+    update public.events set timezone = 'UTC' where id in (ev_old, ev_30);
+    insert into public.bands (id, event_id, school_name, band_name, classification, school_address, contact_email,
+                              head_director_name, head_director_email, head_director_phone, student_count, chaperone_count,
+                              forget_after_event)
+    values (b_day30, ev_30, 'Trust HS', 'Day Thirty Band', '5A', '1 School Rd', 'trust.d30@example.com', 'Dee Thirty',
+            'trust.d30@example.com', '+15125550174', 50, 5, true);
+
+    -- 31 days after the contest: the opted-out director's details and account link go; the account is queued.
+    insert into public.email_log (to_email, subject, status) values ('trust.gone@example.com', 'Registered', 'sent');
+    set local role service_role;
+    perform public.purge_band_directors();
+    reset role;
+    assert (select director_user_id is null and head_director_email = '' and details_removed_at is not null
+              from public.bands where id = b_forget), 'an opted-out registration loses its details and its account link at 30 days';
+    assert (select director_user_id = dir_kept and head_director_email <> '' from public.bands where id = b_keep),
+           'a registration kept for invitations keeps both';
+    assert exists (select 1 from public.user_deletion_queue where user_id = dir_gone), 'the account left with no role is queued';
+    assert not exists (select 1 from public.user_deletion_queue where user_id = dir_kept), 'the kept director''s isn''t';
+    assert (select head_director_email <> '' and details_removed_at is null from public.bands where id = b_day30),
+           'on day 30 an opted-out registration is still kept';
+    assert not public.set_band_details_choice((select token from public.band_detail_tokens where band_id = b_forget), false),
+           'once the details are gone, the choice can''t be changed back';
+
+    -- A code that was never used: the held answers and the account made for it go after 7 days.
+    insert into public.pending_band_registrations (event_id, email, details, created_at)
+    values (ev_new, 'trust.code@example.com', '{}', now() - interval '8 days'),
+           (ev_new, 'trust.used@example.com', '{}', now() - interval '8 days'),
+           (ev_new, 'trust.retry@example.com', '{}', now() - interval '8 days');
+    update auth.users set created_at = now() - interval '8 days' where id in (code_only, code_used);
+    -- Asked for a second code a day later: the retry replaced the first hold, so the account is older than it.
+    update auth.users set created_at = now() - interval '9 days' where id = code_retry;
+    delete from public.profiles where id = code_retry;
+    insert into public.email_log (to_email, subject, status) values ('trust.code@example.com', 'Your code', 'sent');
+    delete from public.profiles where id = code_only;
+    set local role service_role;
+    assert public.purge_pending_band_registrations() = 3, 'expired held registrations are deleted';
+    reset role;
+    assert exists (select 1 from public.user_deletion_queue where user_id = code_only), 'an account never signed in is queued';
+    assert not exists (select 1 from public.user_deletion_queue where user_id = code_used), 'one that signed in stays';
+    assert exists (select 1 from public.user_deletion_queue where user_id = code_retry), 'one whose code was asked for twice is queued too';
+    assert not exists (select 1 from public.email_log where to_email = 'trust.code@example.com'), 'its email log goes with it';
+
+    -- Volunteer history: only people who signed up while the account kept history.
+    perform set_config('app.package_change', 'on', true);
+    update public.organizations set package = plain where id = org;
+    insert into public.volunteers (event_id, full_name, email, phone) values (ev_old, 'Nell No History', 'trust.nell@example.com', '+15125550172');
+    update public.organizations set package = tier where id = org;
+    insert into public.volunteers (event_id, full_name, email, phone) values (ev_old, 'Hal History', 'trust.hal@example.com', '+15125550173');
+    assert not (select history_ok from public.volunteers where email = 'trust.nell@example.com'), 'signed up without history: not kept';
+    assert (select history_ok from public.volunteers where email = 'trust.hal@example.com'), 'signed up with history: kept';
+
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  assert not exists (select 1 from public.events where id = ev_old), 'the trust checks leave nothing behind';
+end $$;
+reset role;
+
+
 \echo 'All database security tests passed.'

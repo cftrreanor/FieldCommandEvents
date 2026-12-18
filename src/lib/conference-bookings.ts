@@ -1,3 +1,4 @@
+import { bookingTrust } from "@/lib/trust-emails";
 import "server-only";
 import { brand } from "@/lib/brand";
 import { emailLayout, sendEmail, type CalendarInvite } from "@/lib/email";
@@ -36,6 +37,8 @@ export type BookingEvent = {
   timezone: string;
   venue_name: string | null;
   venue_address: string;
+  /** The last day, for the confirmation's deletion date (trust signals). */
+  ends_on?: string;
 };
 
 /** What the booking is called in a sentence: "conference", or "meeting" for a meeting. */
@@ -282,10 +285,22 @@ export async function bookingEmail(
       ...(place.link
         ? { button: { label: "Join the meeting", url: place.link }, link: { label: change, url: link } }
         : { button: { label: change, url: link } }),
-      footer,
+      // The confirmation ends with the trust lines (trust signals, 2026-12-17) in place of "Sent by".
+      ...(kind === "confirmation" && event.ends_on
+        ? {
+            trust: bookingTrust({
+              origin: new URL(link).origin,
+              slug: new URL(link).pathname.split("/")[2] ?? null,
+              meetingDay: utcToZonedDate(b.starts_at, event.timezone),
+              endsOn: event.ends_on,
+              weekly: s.schedule === "weekly",
+            }),
+          }
+        : { footer }),
       preheader: `${when} · ${place.title} with ${teacher.name}`,
     }),
     ...(kind !== "reminder" ? { invite: invite("REQUEST", b, event, s, teacher, link, to) } : {}),
+    ...(kind === "confirmation" ? { fromGroup: true } : {}),
   };
 }
 

@@ -82,6 +82,9 @@ helper the database matches, with a test that the two agree, including time zone
   rule. Every privacy rule about under-18s is listed with every way data comes in (sign-up, group, import, organizer
   adds) and has a test for each.
 - What the page shows as read-only (an ended shift, an earlier day) the database refuses too, not only what it hides.
+- A promise made at sign-up ("kept 2 years", "deleted on May 5") is saved on the row at sign-up, or worked out by the
+  same day count the clean-up uses, with a test; the clean-up never re-decides it from today's package (trust signals,
+  2026-12-17: volunteer history and the printed deletion dates).
 - **Why:** when the page thinks sign-up is open and the database doesn't, a parent fills in the whole form and is
   turned away.
 - **Build with:** `src/lib/volunteer-signup.ts` and its test.
