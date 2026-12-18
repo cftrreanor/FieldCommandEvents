@@ -1,6 +1,6 @@
 import { brand } from "@/lib/brand";
 import type { EventInfo } from "@/lib/your-info";
-import { INFO_INTRO, PRIVACY_POLICY_PATH, ROLE_SECTION, SECTIONS, STORAGE_LINE, type Answer, type InfoSection } from "@/lib/your-info-words";
+import { INFO_INTRO, PRIVACY_POLICY_PATH, ROLE_SECTION, SECTIONS, type Answer, type InfoSection } from "@/lib/your-info-words";
 
 // "How we handle your info" (design review 2026-12-18-your-info-by-event). With an event: that person's four answers,
 // the promise, and who to ask, on one phone screen, then "How it works for other people at events" closed. With no
@@ -75,8 +75,7 @@ function Sections({ skip, back, inWindow = false }: { skip?: string; back: boole
 function Bottom() {
   return (
     <>
-      <p className="mt-6 text-sm text-muted">{STORAGE_LINE}</p>
-      <p>
+      <p className="mt-6">
         <a href={PRIVACY_POLICY_PATH} className={tap}>
           Privacy policy
         </a>

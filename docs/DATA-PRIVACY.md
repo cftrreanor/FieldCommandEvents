@@ -27,7 +27,6 @@ parent-teacher conferences.
   30 days after the event; a few records are kept longer (see "When it's deleted").
 - The information belongs to the school or organization running the event. We store it for
   them, use it only to run their event, never sell it, and never show ads.
-- Data is stored in the United States.
 - Families, volunteers, and visitors don't make accounts and never pay.
 
 ## What we collect, by kind of event
@@ -200,14 +199,13 @@ automated test.
 - **Our staff:** a small number of our team (platform administrators) can see accounts to give
   support, and changes they make are logged (admin_log). They also read feedback and requests sent to us.
 
-## Where it's stored, and who else handles it
+## Who else handles it
 
-All data is stored in the United States. **[confirm]** the data region chosen for Sentry
-(US is the default) and Resend's sending region.
+We don't promise where data is stored: cloud providers can move it, and we can't watch that (owner, 2026-12-18).
 
 | Service provider | What it does | What it receives |
 |---|---|---|
-| Supabase | Database, sign-in, and file storage, in the United States | Everything listed above |
+| Supabase | Database, sign-in, and file storage | Everything listed above |
 | Vercel | Hosts the website and app, with short-term logs | Requests as they pass through; short-term server logs |
 | Resend | Sends confirmation and reminder emails | Recipients' addresses and each email's content, which can include a child's name in that family's own confirmation, and in the teacher's booking notice (subjects never name the child) |
 | Sentry | Tells us when something breaks. Email addresses, phone numbers, private links, form contents, and any records quoted in an error message are removed first | Technical error details. No user info, cookies, headers, or form contents are collected; email addresses and phone numbers are blanked everywhere; the row values a database error quotes ("Failing row contains (…)", and everything after "Key (", including the key's column list, which can hold brackets of its own) and a database error's details and hint are removed (scrubEvent, src/lib/sentry-options.ts, with a unit test). A name could still appear in other error text, so the page doesn't promise names are removed. |

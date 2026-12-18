@@ -42,7 +42,7 @@ const glance: { key: string; text: ReactNode }[] = [
     ),
   },
   { key: "owned", text: "Owned by your school or organization, never sold, and never used for ads" },
-  { key: "stored", text: "Stored in the United States, with access rules enforced inside the database" },
+  { key: "stored", text: "Protected by access rules enforced inside the database" },
 ];
 
 const sectionLinks = [
@@ -51,7 +51,7 @@ const sectionLinks = [
   ["deleted", "When it's deleted"],
   ["owns", "Who owns it"],
   ["sponsors", "Sponsors on event pages"],
-  ["stored", "Where it's stored"],
+  ["stored", "Who helps us run it"],
   ["cookies", "Cookies and IP addresses"],
   ["protected", "How it's protected"],
   ["agreements", "Data privacy agreements"],
@@ -156,7 +156,7 @@ const deleted: { what: string; when: string; note?: string }[] = [
 ];
 
 const providers = [
-  { name: "Supabase", does: "Database, sign-in, and file storage, in the United States" },
+  { name: "Supabase", does: "Database, sign-in, and file storage" },
   { name: "Vercel", does: "Hosts the website and app, with short-term logs" },
   { name: "Resend", does: "Sends confirmation and reminder emails" },
   {
@@ -390,9 +390,9 @@ export default function StudentDataPrivacyPage() {
         </section>
 
         <section id="stored" className="mt-12 scroll-mt-20">
-          <h2 className={h2}>Where it&apos;s stored, and who helps us run the service</h2>
+          <h2 className={h2}>Who helps us run the service</h2>
           <p className="mt-3 leading-7">
-            Data is stored in the United States. These providers handle it only to run the service. We don&apos;t use advertising, analytics,
+            These providers handle your data only to run the service. We don&apos;t use advertising, analytics,
             or tracking services. Our website counts its own visits, with no names, cookies, or IP addresses.
           </p>
           <ul className="mt-4 divide-y divide-border rounded-lg border border-border">
