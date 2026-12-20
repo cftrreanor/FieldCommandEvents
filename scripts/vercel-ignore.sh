@@ -12,6 +12,10 @@
 paths=(. ':(exclude)docs' ':(exclude)*.md' ':(exclude).claude')
 has() { [ -n "$1" ] && git cat-file -e "$1^{commit}" 2>/dev/null; }
 
+# A Redeploy (same commit as the last deploy) always builds: it's how a changed setting, like a password, reaches the
+# site. Without this it looked like "nothing changed", and Vercel cancelled it (owner, 2026-12-20).
+[ -n "$VERCEL_GIT_COMMIT_SHA" ] && [ "$VERCEL_GIT_PREVIOUS_SHA" = "$VERCEL_GIT_COMMIT_SHA" ] && exit 1
+
 if [ "$VERCEL_GIT_COMMIT_REF" = "main" ]; then
   base=""
   if has "$VERCEL_GIT_PREVIOUS_SHA" && git merge-base --is-ancestor "$VERCEL_GIT_PREVIOUS_SHA" HEAD 2>/dev/null; then
