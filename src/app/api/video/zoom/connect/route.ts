@@ -9,7 +9,12 @@ export async function GET(request: NextRequest) {
   const origin = await getOrigin();
   const returnTo = safeReturnPath(request.nextUrl.searchParams.get("return"));
   const user = await getUser();
-  if (!user) return NextResponse.redirect(new URL("/login", origin));
+  // Not signed in (say, from "Add" in Zoom's App Marketplace): sign in, then start again from here.
+  if (!user) {
+    const login = new URL("/login", origin);
+    login.searchParams.set("next", `/api/video/zoom/connect?return=${encodeURIComponent(returnTo)}`);
+    return NextResponse.redirect(login);
+  }
   if (!providerOpenFor("zoom", user.email)) return NextResponse.redirect(new URL(returnTo, origin));
   const { state, cookie } = newOAuthState("zoom", returnTo);
   const res = NextResponse.redirect(zoomAuthorizeUrl(callbackUrl(origin, "zoom"), state));
