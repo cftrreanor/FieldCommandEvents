@@ -1,5 +1,6 @@
 import "server-only";
 import { CONTACT_SETTINGS_COLUMNS, DEFAULT_SETTINGS, LEGACY_SETTINGS_COLUMNS, MODES_SETTINGS_COLUMNS, PASSCODE_SETTINGS_COLUMNS, SETTINGS_COLUMNS, WEEKLY_SETTINGS_COLUMNS, type ConferenceSettings } from "@/lib/conferences";
+import * as Sentry from "@sentry/nextjs";
 import { isSchemaError } from "@/lib/schema-check";
 import type { createAdminClient, createClient } from "@/lib/supabase/server";
 
@@ -14,6 +15,12 @@ type Client = Awaited<ReturnType<typeof createClient>> | ReturnType<typeof creat
 export async function loadConferenceSettings(client: Client, eventId: string) {
   const read = (columns: string) => client.from("conference_settings").select(columns).eq("event_id", eventId).maybeSingle();
   let { data, error } = await read(SETTINGS_COLUMNS);
+  // Falling back hides the video choice (owner's Zoom test, 2026-12-20: saved "zoom", read as one link). Say why, so a
+  // stale or partly run update shows up in Sentry instead of as a wrong step on the page.
+  if (error) {
+    console.warn("conference settings: full read failed", error.code, error.message);
+    Sentry.captureMessage("Conference settings: full read failed", { level: "warning", extra: { code: error.code, message: error.message } });
+  }
   // Before the video-per-booking update (20270311000000).
   if (isSchemaError(error)) ({ data, error } = await read(CONTACT_SETTINGS_COLUMNS));
   // Before the contact email update (20270124000000).
