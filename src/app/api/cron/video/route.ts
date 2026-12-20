@@ -1,6 +1,6 @@
-import { timingSafeEqual } from "node:crypto";
 import * as Sentry from "@sentry/nextjs";
 import { NextResponse, type NextRequest } from "next/server";
+import { cronAuth } from "@/lib/cron-auth";
 import { runVideoMeetings } from "@/lib/video-meetings";
 
 // Every few minutes (Supabase pg_cron calls it: docs/SETUP-GUIDE.md, "Zoom: a meeting for each family"): makes,
@@ -12,9 +12,11 @@ export const maxDuration = 120;
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
   if (!secret) return NextResponse.json({ error: "CRON_SECRET is not set" }, { status: 503 });
-  const given = Buffer.from(request.headers.get("authorization") ?? "");
-  const expected = Buffer.from(`Bearer ${secret}`);
-  if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+  const auth = cronAuth(request.headers.get("authorization"), secret);
+  if (!auth.ok) {
+    // Lengths and yes/no flags only, never the password: lets the owner see in Sentry which copy is off.
+    console.warn("video cron: password didn't match", auth.shape);
+    Sentry.captureMessage("Video job: password didn't match", { level: "warning", extra: auth.shape });
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   try {
