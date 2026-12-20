@@ -426,6 +426,7 @@ export function teacherBookingEmail(
   const them = b.child_name ? "the family" : "them";
   const footer = `Sent by ${brand.name}. Every booking is also on your Meetings page.`;
   const ownProvider = ownLinkProvider(s);
+  const ownJoin = ownProvider && b.meeting_mode === "video" ? (b.own_link?.link ?? null) : null;
   const word = kindWord(event);
   const Word = cap(word);
   // Subjects never name the child (see bookingEmail).
@@ -500,8 +501,8 @@ export function teacherBookingEmail(
                 ? callLine(b)
                 : ownProvider
                   ? // This booking's own meeting (spec 2026-12-20 video links), or the one we're still making.
-                    b.own_link?.link
-                    ? [b.own_link.link, b.own_link.passcode && `Passcode: ${b.own_link.passcode}`].filter(Boolean).join(" · ")
+                    ownJoin
+                    ? [`${b.child_name ? "The family's" : "Their"} own ${ownProvider} meeting`, b.own_link?.passcode && `Passcode: ${b.own_link.passcode}`].filter(Boolean).join(" · ")
                     : `We're making ${them} a ${ownProvider} meeting and will email them the link`
                 : !s.video_link
                   ? `Add your meeting link in Meeting setup, so ${b.child_name ? "the family" : "they"} can join`
@@ -510,7 +511,10 @@ export function teacherBookingEmail(
         { title: b.meeting_mode === "phone" ? "On the call" : "Coming", detail: b.parents.map((p) => p.name).join(", ") },
         ...(b.note ? [{ title: "Their note", detail: "They left you a note. It's on your Meetings page." }] : []),
       ],
-      button: { label: button, url: meetingAnchor(meetings, b.id) },
+      // Its own meeting: joining is the button, as in the family's email, and the Meetings page the quieter link.
+      ...(ownJoin
+        ? { button: { label: `Join on ${ownProvider}`, url: ownJoin }, link: { label: button, url: meetingAnchor(meetings, b.id) } }
+        : { button: { label: button, url: meetingAnchor(meetings, b.id) } }),
       footer,
       preheader: `${when} · ${b.parents.map((p) => p.name).join(", ")}`,
     }),
