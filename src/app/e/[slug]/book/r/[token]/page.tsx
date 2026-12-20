@@ -40,7 +40,8 @@ export default async function ManageBookingPage({ params }: Params) {
   const { event, settings, teacher } = conf;
   const tz = event.timezone;
   const meeting = isMeeting(event.event_type);
-  const place = meetingPlace(booking, event, settings, teacher);
+  // From the day-before reminder on, a link that's still missing reads as the reminder said: the organizer sends it (V1).
+  const place = meetingPlace(booking, event, settings, teacher, { reminder: new Date(booking.starts_at).getTime() - new Date().getTime() < 36 * 3_600_000 });
   const started = new Date(booking.starts_at) <= new Date();
   const { data: open } = started ? { data: [] } : await (await createClient()).rpc("conference_open_times", { p_slug: event.slug });
   // Weekly hours span many days, so each time says its day.

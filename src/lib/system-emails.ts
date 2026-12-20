@@ -398,7 +398,7 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
     required: ["when"],
     starting: {
       subject: "New {{kind}} booked: {{when}}",
-      heading: "A family booked a {{kind}}",
+      heading: "{{who}} booked a {{kind}}",
       body: "{{who}} booked a {{kind}} with you ({{event_name}}). Open the attached calendar invite to add it to your calendar.\n\nAfter the meeting, mark it Met or No-show on your Meetings page, so your records are complete.",
       button_label: "Open your Meetings page",
     },
@@ -413,7 +413,7 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
     required: ["when"],
     starting: {
       subject: "{{Kind}} changed: {{when}}",
-      heading: "A family changed their {{kind}}",
+      heading: "{{who}} changed their {{kind}}",
       body: "{{who}} changed their {{kind}}. The details below are current, and your calendar invite is updated.\n\nAfter the meeting, mark it Met or No-show on your Meetings page, so your records are complete.",
       button_label: "Open your Meetings page",
     },
@@ -428,11 +428,50 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
     required: ["when"],
     starting: {
       subject: "Canceled {{kind}}: {{when}}",
-      heading: "A family canceled their {{kind}}",
+      heading: "{{who}} canceled their {{kind}}",
       body: "{{who}} canceled their {{kind}} ({{when}}). The time is open again.",
       button_label: "Open your Meetings page",
     },
     locked: ["This email takes it off your calendar (in Gmail, you may need to open it first)."],
+  },
+  {
+    key: "organizer_video_link_missing",
+    group: "Conferences and meetings",
+    name: "A video link is still missing",
+    description:
+      "Goes to the organizer at the day-before reminders when Zoom or Google still hasn't made someone's own meeting. Their reminder says the organizer will send the link.",
+    fields: [
+      { key: "provider", label: "Zoom or Google Meet", sample: "Zoom" },
+      { key: "who", label: "Who's waiting (names and times)", sample: "The Patel family (3:40 PM)" },
+      { key: "kind", label: "conference or meeting", sample: "conference" },
+      { key: "event_name", label: "Event name", sample: "Winter conferences" },
+    ],
+    required: ["who"],
+    starting: {
+      subject: "Send a {{provider}} link before tomorrow: {{event_name}}",
+      heading: "Someone doesn't have a {{provider}} link yet",
+      body: "We couldn't make a {{provider}} meeting for {{who}}, and their {{kind}} is tomorrow. Their reminder says you'll send the link.\n\nOn your Meetings page, try again or paste a link you made yourself, and we'll email it to them.",
+      button_label: "Open your Meetings page",
+    },
+    locked: [],
+  },
+  {
+    key: "organizer_video_broken",
+    group: "Conferences and meetings",
+    name: "Video account needs reconnecting",
+    description: "Goes once to an organizer when Zoom or Google stops letting us make their meetings (they removed the app, or it expired).",
+    fields: [
+      { key: "provider", label: "Zoom or Google", sample: "Zoom" },
+      { key: "waiting", label: "Who's waiting for a link (blank when no one is)", sample: "2 people who booked are waiting for theirs." },
+    ],
+    required: [],
+    starting: {
+      subject: "Reconnect {{provider}} so new bookings get their links",
+      heading: "{{provider}} stopped letting us make links",
+      body: "Reconnect {{provider}} on your Account page so each new booking gets its own meeting again. {{waiting}}",
+      button_label: "Reconnect {{provider}}",
+    },
+    locked: [],
   },
   {
     key: "band_withdrew",

@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { openToken, sealToken } from "@/lib/video-crypto";
 import type { VideoProvider } from "@/lib/video-accounts";
 import { sendOwedLink } from "@/lib/video-links";
+import { emailConnectionBroken } from "@/lib/video-broken";
 
 // The worker that makes, moves, and removes each booking's own meeting (docs/design-specs/2026-12-20-video-links.md,
 // slice 2). The database decides what's due (video_meetings, kept in step with bookings by a trigger); this is the
@@ -47,13 +48,22 @@ async function zoomRefresh(refreshToken: string) {
 }
 
 async function markBroken(userId: string, provider: VideoProvider) {
-  const { error } = await createAdminClient()
+  const { data, error } = await createAdminClient()
     .from("video_connections")
     .update({ status: "broken", broken_at: new Date().toISOString(), access_token_enc: null, access_expires_at: null, refreshing_until: null })
     .eq("user_id", userId)
     .eq("provider", provider)
-    .eq("status", "connected");
+    .eq("status", "connected")
+    .select("user_id");
   if (error) console.error("Marking the video connection broken failed", error);
+  // Only the moment it breaks: one email, never one per retry (decision V2).
+  if (data?.length) {
+    try {
+      await emailConnectionBroken(userId, provider);
+    } catch (e) {
+      Sentry.captureException(e);
+    }
+  }
 }
 
 /** A working access key for the organizer's account, or null when they aren't connected. Throws Broken. */
@@ -157,6 +167,29 @@ async function zoomRemove(token: string, meetingId: string) {
   const res = await zoomCall(token, "DELETE", `/meetings/${encodeURIComponent(meetingId)}`);
   if (res.status === 401) throw new Broken("Zoom refused the access key");
   if (!res.ok && res.status !== 404) throw new Error(`Zoom delete failed: ${res.status}`);
+}
+
+/**
+ * The link that opens a Zoom meeting as its host, asked for fresh each time and never stored or emailed (decision V4).
+ * Only for the account that made the meeting; null when Zoom no longer has it or the account isn't connected.
+ */
+export async function zoomStartUrl(userId: string, meetingId: string): Promise<string | null> {
+  try {
+    const token = await accessToken(userId, "zoom");
+    if (!token) return null;
+    const res = await zoomCall(token, "GET", `/meetings/${encodeURIComponent(meetingId)}`);
+    if (res.status === 401) {
+      // A refused key: forget it, so the next tap refreshes it.
+      await createAdminClient().from("video_connections").update({ access_token_enc: null, access_expires_at: null }).eq("user_id", userId).eq("provider", "zoom");
+      return null;
+    }
+    if (!res.ok) return null;
+    const m = (await res.json()) as { start_url?: string };
+    return m.start_url ?? null;
+  } catch (e) {
+    if (!(e instanceof Broken)) Sentry.captureException(e);
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------

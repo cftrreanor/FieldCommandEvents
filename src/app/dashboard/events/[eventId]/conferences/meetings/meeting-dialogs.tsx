@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { ActionForm, ActionFormMessage } from "@/components/action-form";
 import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { SubmitButton } from "@/components/submit-button";
-import { Button, Field, Select, Textarea } from "@/components/ui";
+import { Button, Field, Input, Select, Textarea } from "@/components/ui";
 import type { ActionState } from "@/lib/action-state";
 import { DateField } from "@/components/date-field";
 import { TimeField } from "@/components/time-field";
@@ -238,6 +238,38 @@ export function CancelMeetingButton({ who, them, action }: { who: string; them: 
         <li>Their details are deleted, and the time opens up again.</li>
       </ul>
       <NoteField who={who} />
+    </DialogButton>
+  );
+}
+
+/**
+ * Paste their link: a meeting the organizer made themselves, when Zoom or Google didn't make one (slice 3 of the video
+ * links, screen 12). Saved as this booking's link and emailed to them with an updated calendar invite.
+ */
+export function PasteLinkButton({ who, them, label = "Paste their link", className, action }: { who: string; them: string; label?: string; className?: string; action: Action }) {
+  return (
+    <DialogButton
+      label={label}
+      title={`Paste a link for ${who}`}
+      className={className ?? `${OUTLINE} border-field-border bg-surface hover:border-brand`}
+      action={action}
+      shape="center"
+      foot={(close) => (
+        <>
+          <Button type="button" variant="secondary" onClick={close}>
+            Not now
+          </Button>
+          <SubmitButton pendingText="Saving…">Save and email {them}</SubmitButton>
+        </>
+      )}
+      footNote={`We email ${them} the link, with an updated calendar invite.`}
+    >
+      <Field label="Meeting link" hint="Make a meeting in Zoom, Meet, or Teams with its waiting room on, then paste its link or the whole invitation">
+        <Input name="link" required data-autofocus inputMode="url" autoComplete="off" placeholder="https://" />
+      </Field>
+      <Field label="Passcode (optional)" hint="Only if it has one and the link doesn't include it">
+        <Input name="passcode" maxLength={50} autoComplete="off" />
+      </Field>
     </DialogButton>
   );
 }
