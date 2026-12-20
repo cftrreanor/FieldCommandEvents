@@ -297,7 +297,7 @@ Zoom's pages change often, so the names below may differ a little.
    select vault.create_secret('PASTE-CRON_SECRET-HERE', 'cron_secret');
    select cron.schedule('video-meetings', '*/5 * * * *', $$
      select net.http_get(
-       url := 'https://fieldcommandevents.com/api/cron/video',
+       url := 'https://www.fieldcommandevents.com/api/cron/video',
        headers := jsonb_build_object('Authorization', 'Bearer ' ||
          (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')));
    $$);
