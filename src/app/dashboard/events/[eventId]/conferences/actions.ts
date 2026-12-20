@@ -307,7 +307,9 @@ export async function saveMeetingPlace(eventId: string, _prev: ActionState, form
   const passcode = String(formData.get("videoPasscode") ?? "").trim() || passcodeFrom(pasted) || "";
   const waitingRoom = formData.get("waitingRoom") === "on";
   // How families join by video (spec 2026-12-20 video links): one pasted link, or a meeting made for each booking.
-  const pickedJoin = String(formData.get("videoJoin") ?? "one_link");
+  // Someone who can't connect Zoom or Google sees no choice, so their save keeps what's chosen.
+  const savedJoin = formData.has("videoJoin") ? null : (await loadConferenceSettings(await createClient(), eventId)).settings.video_join;
+  const pickedJoin = String(formData.get("videoJoin") ?? savedJoin ?? "one_link");
   const videoJoin: VideoJoin = pickedJoin === "zoom" || pickedJoin === "google" ? pickedJoin : "one_link";
   const ownMeetings = videoJoin !== "one_link";
   // One pasted link for everyone ("add it to each invite" is gone: decisions 2026-11-07).
@@ -378,7 +380,7 @@ export async function saveMeetingPlace(eventId: string, _prev: ActionState, form
     ...place,
     meeting_modes: modes,
     video_passcode: video && !ownLink && passcode ? passcode : null,
-    ...(video ? { video_join: videoJoin } : {}),
+    ...(video && formData.has("videoJoin") ? { video_join: videoJoin } : {}),
   });
   // Before the video-per-booking update (20270311000000): save the rest as one link.
   if (isSchemaError(error) && video) error = await saveSettings(eventId, { ...place, meeting_modes: modes, video_passcode: video && !ownLink && passcode ? passcode : null });
@@ -394,7 +396,7 @@ export async function saveMeetingPlace(eventId: string, _prev: ActionState, form
   if (error) return { error: friendlyDbError(error) };
   // Meetings are made in the account of whoever chose it. Someone else's that's still connected stays; otherwise it's
   // the saver's own, if they've connected (use_my_video_account checks). A draft saves without it, and says so.
-  if (video && ownMeetings) {
+  if (video && ownMeetings && formData.has("videoJoin")) {
     const { settings: now } = await loadConferenceSettings(supabase, eventId);
     if (!(await videoOwnerConnected(now))) {
       const { error: ownerError } = await supabase.rpc("use_my_video_account", { ev: eventId, p_provider: videoJoin });

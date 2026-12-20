@@ -252,3 +252,39 @@ as $$
   left join conference_settings s on s.event_id = e.id
   where e.id = ev;
 $$;
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- Switching how families join, with people already booked (code review): to a meeting for each booking, every upcoming
+-- video booking gets one and is owed a "Your meeting link" email; back to one link, the meetings we made are removed.
+-- ---------------------------------------------------------------------------------------------------------------
+create or replace function public.video_meetings_follow_settings()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.video_join in ('zoom', 'google') and new.video_owner is not null then
+    insert into public.video_meetings (booking_id, event_id, provider, owner_user, target_start, link_owed)
+    select b.id, b.event_id, new.video_join, new.video_owner, b.starts_at, true
+    from public.conference_bookings b
+    where b.event_id = new.event_id and b.meeting_mode = 'video' and b.starts_at > now()
+      and coalesce(b.parents -> 0 ->> 'email', '') not like '%@demo.fieldcommandevents.com'
+    on conflict (booking_id) where booking_id is not null do nothing;
+  elsif new.video_join = 'one_link' then
+    update public.video_meetings
+    set state = 'remove', booking_id = null, tries = 0, next_try_at = now(), updated_at = now()
+    where event_id = new.event_id and booking_id is not null and meeting_id is not null;
+    delete from public.video_meetings where event_id = new.event_id and booking_id is not null and meeting_id is null;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.video_meetings_follow_settings() from public, anon, authenticated;
+
+drop trigger if exists video_meetings_follow_settings on public.conference_settings;
+create trigger video_meetings_follow_settings
+  after update of video_join, video_owner on public.conference_settings
+  for each row
+  when (old.video_join is distinct from new.video_join or old.video_owner is distinct from new.video_owner)
+  execute function public.video_meetings_follow_settings();

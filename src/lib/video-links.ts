@@ -36,19 +36,22 @@ export async function owedOrReady(bookingId: string): Promise<OwnLink | null> {
   return (await ownLinksFor([bookingId])).get(bookingId) ?? null;
 }
 
-/** The family's "Your meeting link" email, once, after a confirmation that said the link was on its way. */
+/**
+ * The family's "Your meeting link" email, once, after a confirmation that said the link was on its way. Claimed in one
+ * statement so it goes once; let go again if it couldn't be sent, so the next pass retries. Its calendar invite is a
+ * new version, so calendars take the link.
+ */
 export async function sendOwedLink(videoMeetingId: string) {
   const admin = createAdminClient();
-  const { data: claimed, error } = await admin
+  const { data: row, error: readError } = await admin
     .from("video_meetings")
-    .update({ link_emailed_at: new Date().toISOString() })
+    .select("booking_id, join_url, passcode")
     .eq("id", videoMeetingId)
     .eq("link_owed", true)
     .is("link_emailed_at", null)
     .not("join_url", "is", null)
-    .select("booking_id, join_url, passcode");
-  if (error) throw new Error(`Claiming the link email failed: ${error.message}`);
-  const row = claimed?.[0];
+    .maybeSingle();
+  if (readError) throw new Error(`Reading the owed link failed: ${readError.message}`);
   if (!row?.booking_id) return;
   const { data } = await withCallPhone((columns) =>
     admin.from("conference_bookings").select(`${columns}, event_id, access_token`).eq("id", row.booking_id).maybeSingle(),
@@ -56,12 +59,29 @@ export async function sendOwedLink(videoMeetingId: string) {
   const booking = data as (Booking & { event_id: string; access_token: string }) | null;
   if (!booking) return;
   const conf = await loadConference({ id: booking.event_id });
-  if (!conf) return;
+  if (!conf) throw new Error("The conference for an owed link couldn't be read");
+  const { data: claimed, error } = await admin
+    .from("video_meetings")
+    .update({ link_emailed_at: new Date().toISOString() })
+    .eq("id", videoMeetingId)
+    .is("link_emailed_at", null)
+    .select("id");
+  if (error) throw new Error(`Claiming the link email failed: ${error.message}`);
+  if (!claimed?.length) return;
+  // A new version of the invite: calendars ignore one with the same number as the confirmation's.
+  const sequence = booking.calendar_sequence + 1;
+  const { error: seqError } = await admin.from("conference_bookings").update({ calendar_sequence: sequence }).eq("id", booking.id);
+  if (seqError) console.error("Bumping the calendar version failed", seqError);
   const link = bookingLink(await getOrigin(), conf.event.slug, booking.access_token);
-  const b = { ...booking, own_link: { link: row.join_url, passcode: row.passcode } };
+  const b = { ...booking, calendar_sequence: seqError ? booking.calendar_sequence : sequence, own_link: { link: row.join_url, passcode: row.passcode } };
+  let sent = 0;
   for (const [i, p] of b.parents.entries()) {
     if (i) await pause();
     const message = await bookingEmail("link", b, conf.event, conf.settings, conf.teacher, link, p);
-    await sendEmail({ to: p.email, ...message, eventId: conf.event.id });
+    if (await sendEmail({ to: p.email, ...message, eventId: conf.event.id })) sent++;
+  }
+  if (!sent) {
+    await admin.from("video_meetings").update({ link_emailed_at: null }).eq("id", videoMeetingId);
+    throw new Error("The link email couldn't be sent");
   }
 }

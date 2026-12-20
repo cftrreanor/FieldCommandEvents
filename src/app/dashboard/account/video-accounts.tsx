@@ -16,7 +16,7 @@ export function DisconnectVideo({ provider, name }: { provider: VideoProvider; n
       message: `We stop making and moving meetings in your ${name} account.`,
       bullets: [
         "Families already booked keep their links",
-        `If one of them reschedules, their meeting in ${name} won’t move. We’ll tell you so you can send them the new time.`,
+        `If one of them reschedules, their meeting in ${name} won’t move, so you’d send them the new time yourself`,
         "New bookings wait for a link until you connect again or pick one link for everyone",
         `Meetings we made stay in your ${name} account for you to delete`,
       ],

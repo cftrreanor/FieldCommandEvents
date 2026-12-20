@@ -20441,6 +20441,41 @@ begin
     delete from public.conference_bookings where id = b1;
     assert not exists (select 1 from public.video_meetings where booking_id = b1), 'a canceled booking leaves no row of its own';
 
+    -- Switching with people already booked: back to one link lets go of their meetings; to Zoom again, every upcoming
+    -- video booking gets one and is owed the link email (sample families still don't).
+    update public.conference_settings set video_join = 'one_link' where event_id = ev;
+    insert into public.conference_bookings (id, event_id, starts_at, child_name, parents, meeting_mode)
+    values (b1, ev, now() + interval '10 days 40 minutes', 'Mia Chen', '[{"name": "Lin Chen", "email": "lin@example.com"}]', 'video');
+    assert not exists (select 1 from public.video_meetings where booking_id = b1), 'one link for everyone makes no meetings';
+    update public.conference_settings set video_join = 'zoom' where event_id = ev;
+    assert (select link_owed from public.video_meetings where booking_id = b1), 'switching to Zoom gives earlier bookings a meeting, with the link owed';
+    assert not exists (select 1 from public.video_meetings where booking_id = b2), 'sample families still get none';
+    update public.conference_settings set video_join = 'one_link' where event_id = ev;
+    assert not exists (select 1 from public.video_meetings where booking_id = b1), 'switching back lets go of them';
+
+    -- The worker's other functions are the server's alone.
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}', true);
+    ok := false;
+    begin
+      perform public.begin_video_token_refresh('00000000-0000-0000-0000-000000000001', 'zoom');
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'only the server refreshes keys';
+    ok := false;
+    begin
+      perform public.finish_video_meeting(gen_random_uuid(), now(), '1', 'https://zoom.us/j/1', '1');
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'only the server saves a made meeting';
+    ok := false;
+    begin
+      perform public.retry_video_meeting(gen_random_uuid(), 'x');
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'only the server schedules retries';
+    reset role;
+
     raise exception 'undo' using errcode = 'P0099';
   exception when sqlstate 'P0099' then null;
   end;

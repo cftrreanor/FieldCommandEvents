@@ -178,10 +178,13 @@ export async function changeBooking(token: string, _prev: ActionState, formData:
     console.error("change_conference_booking failed", error);
     return { error: "Something went wrong. Please try again." };
   }
-  const booking = await loadBooking(token);
+  const loaded = await loadBooking(token);
   const conf = await loadConference({ id: eventId as string });
-  // A new time moves their own meeting (the link stays the same); a switch away from video removes it.
-  if (conf && ownLinkProvider(conf.settings)) after(() => runVideoMeetings({ limit: 5 }).catch((e) => console.error("Moving the video meeting failed", e)));
+  // A new time moves their own meeting (the link stays the same); a switch to video makes one, as booking does, with
+  // the link owed if it isn't ready; a switch away removes it.
+  const own = Boolean(conf && ownLinkProvider(conf.settings));
+  const booking = loaded && own && loaded.meeting_mode === "video" ? await ownLinkNow(loaded) : loaded;
+  if (own) after(() => runVideoMeetings({ limit: 5 }).catch((e) => console.error("Moving the video meeting failed", e)));
   if (booking && conf) {
     const origin = await getOrigin();
     await emailParents("changed", booking, conf.event.id, bookingLink(origin, conf.event.slug, token));

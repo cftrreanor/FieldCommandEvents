@@ -72,6 +72,7 @@ async function accessToken(userId: string, provider: VideoProvider): Promise<str
     if (c.access_token_enc && c.access_expires_at && new Date(c.access_expires_at).getTime() > Date.now() + 60_000) {
       return openToken(c.access_token_enc);
     }
+    if (provider !== "zoom") throw new Error("Google isn't connected yet");
     const { data: won, error: lockError } = await admin.rpc("begin_video_token_refresh", { p_user: userId, p_provider: provider });
     if (lockError) throw new Error(`Refresh lock failed: ${lockError.message}`);
     if (!won) {
@@ -79,7 +80,6 @@ async function accessToken(userId: string, provider: VideoProvider): Promise<str
       await new Promise((r) => setTimeout(r, 1000));
       continue;
     }
-    if (provider !== "zoom") throw new Error("Google isn't connected yet");
     try {
       const t = await zoomRefresh(openToken(c.refresh_token_enc));
       const { error: saveError } = await admin
@@ -220,6 +220,14 @@ async function workOne(row: Row): Promise<"made" | "needed" | "removed" | "retry
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     if (!(e instanceof Broken)) Sentry.captureException(e);
+    // Zoom refused the access key: forget it, so the next try refreshes it (and marks the connection broken if that
+    // fails too) instead of reusing it until it expires.
+    else
+      await admin
+        .from("video_connections")
+        .update({ access_token_enc: null, access_expires_at: null })
+        .eq("user_id", row.owner_user)
+        .eq("provider", row.provider);
     const { error } = await admin.rpc("retry_video_meeting", { p_id: row.id, p_error: message });
     if (error) console.error("retry_video_meeting failed", error);
     return "retry";
@@ -246,5 +254,16 @@ export async function runVideoMeetings(opts: { limit?: number; booking?: string 
   if (error) throw new Error(`claim_video_meetings failed: ${error.message}`);
   const counts = { made: 0, needed: 0, removed: 0, retry: 0 };
   for (const row of (data ?? []) as Row[]) counts[await workOne(row)]++;
+  // The sweep also retries "Your meeting link" emails that couldn't be sent when their meeting was made.
+  if (!opts.booking) {
+    const { data: owed } = await createAdminClient()
+      .from("video_meetings")
+      .select("id")
+      .eq("state", "made")
+      .eq("link_owed", true)
+      .is("link_emailed_at", null)
+      .limit(20);
+    for (const r of owed ?? []) await afterMade(r.id);
+  }
   return counts;
 }
