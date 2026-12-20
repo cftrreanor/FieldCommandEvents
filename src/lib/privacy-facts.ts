@@ -120,5 +120,9 @@ export const providers = [
     name: "Zoom",
     does: "Only for organizers who connect their Zoom account: makes a separate meeting for each video booking. It gets the organizer's name, the meeting's time and length, and its settings, never a family's, a child's, or a guest's name or contact details",
   },
+  {
+    name: "Google Calendar and Meet",
+    does: "Only for organizers who connect their Google account: a private event in their calendar with its own Meet link for each video booking. It gets the organizer's name, the meeting's time and length, never a family's, a child's, or a guest's name or contact details",
+  },
   { name: "Google Maps Platform", does: "Venue address search for organizers, with no personal information" },
 ];
