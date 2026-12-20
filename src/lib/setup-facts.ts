@@ -2,6 +2,7 @@ import "server-only";
 import { getEventAccess } from "@/lib/data";
 import { modesOf, notReady, placeMissing } from "@/lib/conferences";
 import { loadConferenceSettings } from "@/lib/conference-settings";
+import { videoOwnerConnected } from "@/lib/video-accounts";
 import { hasBooths, hasConferences, hasParents, hasRooms } from "@/lib/event-types";
 import type { SetupFacts } from "@/lib/setup-checklist";
 import { createClient } from "@/lib/supabase/server";
@@ -67,6 +68,8 @@ export async function loadSetupFacts(eventId: string): Promise<SetupFacts | null
         ]).then(([now, kept]) => Math.max(now, kept))
       : 0,
   ]);
+  // A meeting for each booking needs its account connected (spec 2026-12-20 video links).
+  const videoConnected = conferenceHere ? await videoOwnerConnected(conference) : false;
   // Why the account's plan won't let this publish (packages: what's included, one at a time), or null.
   // For "one at a time", the event that's already published, to link to.
   const planBlock = event.status === "published" ? null : await publishBlock(supabase, eventId, type, event.organization_id);
@@ -121,7 +124,7 @@ export async function loadSetupFacts(eventId: string): Promise<SetupFacts | null
     parentRegistrationOpen: event.parent_registration_open,
     parentFamilies,
     parentClosesAt: Boolean(event.parent_registration_closes_at),
-    conferenceMissing: conferenceHere ? notReady(conference, event.venue_address, event.event_type) : null,
+    conferenceMissing: conferenceHere ? notReady(conference, event.venue_address, event.event_type, videoConnected) : null,
     // The setup steps split it: what Meeting times and Where you'll meet each still need.
     conferenceTimesMissing: conferenceHere
       ? !conference?.times_saved_at
@@ -132,7 +135,7 @@ export async function loadSetupFacts(eventId: string): Promise<SetupFacts | null
           ? "Add your weekly hours"
           : null
       : null,
-    conferencePlaceMissing: conferenceHere ? placeMissing(conference, event.venue_address, event.event_type) : null,
+    conferencePlaceMissing: conferenceHere ? placeMissing(conference, event.venue_address, event.event_type, videoConnected) : null,
     conferencePlaceChosen: modesOf(conference).length > 0,
     planBlock,
     volunteer: volunteerExtra,

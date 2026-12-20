@@ -47,6 +47,7 @@ import { FileLinks } from "@/components/file-links";
 import { bookingWords, eventTypeLabel, groupWords, hasBands, hasBooths, hasConferences, hasEnsembles, hasParents, hasRooms, leadWords, usesJobs } from "@/lib/event-types";
 import { meetingStarts, meetingSummary, modesLabel, modesOf, notReady, placeMissing, weeklySummary } from "@/lib/conferences";
 import { loadConferenceSettings } from "@/lib/conference-settings";
+import { videoOwnerConnected } from "@/lib/video-accounts";
 import { groupDay, groupDaySummary, type GroupCheckin, type GroupSlot } from "@/lib/group-day";
 import { closesAtLabel, parentRegistrationClosed } from "@/lib/parents";
 import { parentStats, type ParentStats } from "@/lib/parent-stats";
@@ -407,6 +408,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   const conference = conferenceHere
     ? (await loadConferenceSettings(supabase, eventId)).saved
     : null;
+  // A meeting for each booking needs its account connected (spec 2026-12-20 video links).
+  const videoConnected = conferenceHere ? await videoOwnerConnected(conference) : false;
   // A count only: the bookings themselves are the teacher's alone.
   const conferenceBooked = conferenceHere ? await conferenceBookedCount(supabase, eventId) : 0;
 
@@ -818,7 +821,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
                 <p className="font-medium">Day and hours not set yet</p>
               )}
               {/* What's missing is the button itself (in the step bar's words), so it isn't said twice. */}
-              {!notReady(conference, event.venue_address, event.event_type) && (
+              {!notReady(conference, event.venue_address, event.event_type, videoConnected) && (
                 <p className="text-muted">{published ? `${booking.Bookers} book from your booking link.` : "Ready to publish."}</p>
               )}
             </div>
@@ -831,7 +834,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
               {/* One button, named after the step it opens: the same names as the step bar (light check, 2026-11-08). */}
               {(() => {
                 const timesTodo = !published && (!conference?.times_saved_at || (conference.schedule === "weekly" && !conference.weekly_hours.length));
-                const placeTodo = !published && !timesTodo && placeMissing(conference, event.venue_address, event.event_type);
+                const placeTodo = !published && !timesTodo && placeMissing(conference, event.venue_address, event.event_type, videoConnected);
                 // A published conference or meetings event changes its times and place on the step pages (specs 2026-12-08
                 // and 2026-12-10), not the tabbed page.
                 if (published) {

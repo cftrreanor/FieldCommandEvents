@@ -28,7 +28,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const { data: videoRows, error: videoError } = await supabase.rpc("my_video_connections");
   if (videoError && !isSchemaError(videoError)) console.error("my_video_connections failed", { code: videoError.code, message: videoError.message });
   const connections = (videoRows ?? []) as { provider: VideoProvider; account_email: string | null; status: "connected" | "broken"; broken_at: string | null }[];
-  const videoProviders = [...new Set<VideoProvider>([...readyProviders(), ...connections.map((c) => c.provider)])];
+  const videoProviders = [...new Set<VideoProvider>([...readyProviders(user.email), ...connections.map((c) => c.provider)])];
   const org = await getMyOrganization();
   // Hosts see their package; others (and before the packages update) don't.
   const plan = org ? await loadAccountPlan(supabase, org.id) : null;

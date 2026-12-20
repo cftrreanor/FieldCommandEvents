@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/server";
 import { openToken, sealToken } from "@/lib/video-crypto";
+import type { ConferenceSettings } from "@/lib/conferences";
 
 // Organizers' Zoom and Google accounts (docs/design-specs/2026-12-20-video-links.md). Slice 1: Zoom's connect,
 // callback, and disconnect. Each provider is off until its keys are set in Vercel, and then only Zoom's or Google's
@@ -20,9 +21,22 @@ export function providerReady(provider: VideoProvider): boolean {
   return Boolean(process.env.GOOGLE_OAUTH_CLIENT_ID && process.env.GOOGLE_OAUTH_CLIENT_SECRET);
 }
 
-/** The providers whose keys are set, in the order they're shown. */
-export function readyProviders(): VideoProvider[] {
-  return (["zoom", "google"] as const).filter(providerReady);
+/**
+ * Until Zoom or Google approves the app, only its testers can connect (anyone else would be turned away at their
+ * sign-in), so only they see it: ZOOM_TESTERS / GOOGLE_TESTERS list their emails, comma-separated. Set ZOOM_APPROVED
+ * or GOOGLE_APPROVED to "true" once approved, and everyone sees it.
+ */
+export function providerOpenFor(provider: VideoProvider, email: string | null | undefined): boolean {
+  if (!providerReady(provider)) return false;
+  const P = provider.toUpperCase();
+  if (process.env[`${P}_APPROVED`] === "true") return true;
+  const testers = (process.env[`${P}_TESTERS`] ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  return Boolean(email && testers.includes(email.toLowerCase()));
+}
+
+/** The providers this person can connect, in the order they're shown. */
+export function readyProviders(email: string | null | undefined): VideoProvider[] {
+  return (["zoom", "google"] as const).filter((p) => providerOpenFor(p, email));
 }
 
 export function callbackUrl(origin: string, provider: VideoProvider) {
@@ -146,4 +160,16 @@ export async function forgetZoomUser(providerUserId: string) {
   const admin = createAdminClient();
   const { error } = await admin.from("video_connections").delete().eq("provider", "zoom").eq("provider_user_id", providerUserId);
   if (error) throw new Error(`Removing the Zoom connection failed: ${error.message}`);
+}
+
+/** The account an event's meetings are made in is still connected (Where you'll meet, Publish, the setup steps). */
+export async function videoOwnerConnected(s: Pick<ConferenceSettings, "video_join" | "video_owner"> | null): Promise<boolean> {
+  if (!s || (s.video_join !== "zoom" && s.video_join !== "google") || !s.video_owner) return false;
+  const { data, error } = await createAdminClient()
+    .from("video_connections")
+    .select("status")
+    .eq("user_id", s.video_owner)
+    .eq("provider", s.video_join)
+    .maybeSingle();
+  return !error && data?.status === "connected";
 }

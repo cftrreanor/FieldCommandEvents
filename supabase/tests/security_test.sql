@@ -20330,4 +20330,123 @@ reset role;
 delete from public.video_connections;
 
 
+-- ---------------------------------------------------------------------------
+-- A video meeting for each booking (20270311000000): only a Host or Co-host who connected that account can point an
+-- event at it; the trigger keeps one row per video booking in step; only the server reads the rows or runs the worker.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  org uuid := (select organization_id from public.events where id = '10000000-0000-0000-0000-00000000000a');
+  ev  uuid := 'a2110000-0000-0000-0000-000000000001';
+  b1  uuid := 'a2110000-0000-0000-0000-0000000000b1';
+  b2  uuid := 'a2110000-0000-0000-0000-0000000000b2';
+  ok  boolean;
+  vm  record;
+begin
+  begin
+    insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on,
+                               window_start, window_end, venue_address)
+    values (ev, org, 'Video Conferences', 'video-conferences', 'draft', 'conference', 'UTC', current_date + 10, current_date + 10,
+            now() + interval '10 days', now() + interval '10 days 4 hours', '');
+    insert into public.conference_settings (event_id, meeting_minutes, times_saved_at, meeting_modes)
+    values (ev, 15, now(), '{video}');
+
+    -- Nobody signed in can set whose account makes the meetings, or read the rows.
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}', true);
+    ok := false;
+    begin
+      update public.conference_settings set video_owner = '00000000-0000-0000-0000-000000000003' where event_id = ev;
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'a host can''t point an event at someone else''s account';
+    ok := false;
+    begin
+      perform 1 from public.video_meetings;
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'a signed-in organizer can''t read video_meetings';
+    ok := false;
+    begin
+      perform public.claim_video_meetings(1);
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'only the server runs the worker';
+    -- Choosing Zoom needs your own connection.
+    update public.conference_settings set video_join = 'zoom' where event_id = ev;
+    ok := false;
+    begin
+      perform public.use_my_video_account(ev, 'zoom');
+    exception when sqlstate 'P0001' then ok := true;
+    end;
+    assert ok, 'a host without a Zoom connection can''t use Zoom';
+    assert public.conference_not_ready(ev) = 'Connect Zoom first.', 'a link for each family needs Zoom connected';
+    reset role;
+
+    insert into public.video_connections (user_id, provider, account_email, refresh_token_enc)
+    values ('00000000-0000-0000-0000-000000000001', 'zoom', 'host@school.org', 'v1:x');
+
+    -- A stranger can't, even with their own connection; the host can.
+    insert into public.video_connections (user_id, provider, account_email, refresh_token_enc)
+    values ('00000000-0000-0000-0000-000000000006', 'zoom', 'stranger@school.org', 'v1:y');
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000006","email":"stranger@example.com"}', true);
+    ok := false;
+    begin
+      perform public.use_my_video_account(ev, 'zoom');
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'someone outside the event can''t point it at their account';
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}', true);
+    perform public.use_my_video_account(ev, 'zoom');
+    assert public.conference_not_ready(ev) is null, 'with Zoom connected, no pasted link or waiting-room tick is needed';
+    reset role;
+    assert (select video_owner from public.conference_settings where event_id = ev) = '00000000-0000-0000-0000-000000000001',
+           'the event''s meetings are made in the host''s own account';
+
+    -- A video booking gets a row; a sample family doesn't.
+    insert into public.conference_bookings (id, event_id, starts_at, child_name, parents, meeting_mode)
+    values (b1, ev, now() + interval '10 days', 'Sam Lee', '[{"name": "Pat Lee", "email": "pat@example.com"}]', 'video'),
+           (b2, ev, now() + interval '10 days 20 minutes', 'Ada Okafor',
+            '[{"name": "Sample Family", "email": "sample-family1@demo.fieldcommandevents.com"}]', 'video');
+    assert (select state from public.video_meetings where booking_id = b1) = 'needed', 'a video booking needs a meeting';
+    assert not exists (select 1 from public.video_meetings where booking_id = b2), 'sample families never get one';
+
+    -- The worker makes it; a new time makes it due again, with the same meeting kept.
+    set local role service_role;
+    select * into vm from public.claim_video_meetings(5, b1);
+    assert vm.state = 'making' and vm.tries = 1, 'the worker claims it';
+    assert (select count(*) from public.claim_video_meetings(5, b1)) = 0, 'a claimed row isn''t taken twice';
+    assert public.finish_video_meeting(vm.id, vm.target_start, '123', 'https://zoom.us/j/123', '999') = 'made', 'made';
+    reset role;
+    update public.conference_bookings set starts_at = starts_at + interval '1 hour' where id = b1;
+    select * into vm from public.video_meetings where booking_id = b1;
+    assert vm.state = 'needed' and vm.meeting_id = '123', 'a new time moves the same meeting';
+    -- A call that finishes for the old time keeps the details but stays due.
+    set local role service_role;
+    perform public.claim_video_meetings(5, b1);
+    reset role;
+    update public.conference_bookings set starts_at = starts_at + interval '1 hour' where id = b1;
+    set local role service_role;
+    assert public.finish_video_meeting(vm.id, vm.target_start, '123', 'https://zoom.us/j/123', '999') = 'needed',
+           'a meeting moved while the call was out is moved again';
+    reset role;
+
+    -- Switching to in person removes the meeting; so does cancelling.
+    update public.conference_bookings set meeting_mode = 'in_person' where id = b1;
+    assert not exists (select 1 from public.video_meetings where booking_id = b1), 'the row lets go of the booking';
+    assert (select count(*) from public.video_meetings where event_id = ev and state = 'remove' and meeting_id = '123') = 1,
+           'its meeting is removed from Zoom';
+    update public.conference_bookings set meeting_mode = 'video' where id = b1;
+    delete from public.conference_bookings where id = b1;
+    assert not exists (select 1 from public.video_meetings where booking_id = b1), 'a canceled booking leaves no row of its own';
+
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  assert not exists (select 1 from public.events where id = ev), 'the video meeting checks leave nothing behind';
+end $$;
+reset role;
+
+
 \echo 'All database security tests passed.'
