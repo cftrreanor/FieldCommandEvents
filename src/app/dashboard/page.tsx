@@ -16,6 +16,9 @@ import { freeStatusLong } from "@/lib/admin";
 import { accountCampaign } from "@/lib/campaign-server";
 import { SuccessToast } from "@/components/toaster";
 import { listWords } from "@/lib/my-events";
+import { myBrokenVideo } from "@/lib/video-organizer";
+import { listAnd } from "@/lib/duplicate-words";
+import { formatDate } from "@/lib/time";
 import { EventsBoundary, LoadingRows } from "./my-events-client";
 import { EVENT_COLUMNS, MyEventsBody, accountName, type EventSummary, type MyBand, type StaffEvent } from "./my-events-body";
 
@@ -136,6 +139,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           ? "Events where you're on the host's team"
           : "Festivals and contests your groups are registered for";
 
+  // A video account that stopped working (video links, decision V2): said here until it's reconnected.
+  const brokenVideo = await myBrokenVideo(user.id).catch(() => []);
+
   return (
     <div className="space-y-8">
       <div className="space-y-4">
@@ -149,6 +155,30 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         {deleted && <SuccessToast message="Event deleted." />}
         {withdrawn && <SuccessToast message="Registration withdrawn. The organizer has been emailed." />}
         {typeof stopped === "string" && <SuccessToast message={`You've stopped co-hosting ${stopped.slice(0, 120)}. We've told your Account Host.`} />}
+        {brokenVideo.map((c) => {
+          const account = c.provider === "google" ? "Google" : "Zoom";
+          const on = c.brokenAt ? ` on ${formatDate(c.brokenAt.slice(0, 10), { year: undefined })}` : "";
+          return (
+            <div key={c.provider} role="status" className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm leading-6">
+              <p className="font-semibold">
+                <span aria-hidden>◆ </span>
+                {c.waiting ? `${c.waiting === 1 ? "1 person doesn't" : `${c.waiting} people don't`} have a video link yet` : `${account} needs reconnecting`}
+              </p>
+              <p>
+                {account} stopped letting us make links{on}
+                {c.waiting
+                  ? `, so ${c.waiting === 1 ? "1 person" : `${c.waiting} people`} who booked ${listAnd(c.events)} ${c.waiting === 1 ? "is" : "are"} waiting for theirs.`
+                  : ". Reconnect it so new bookings get theirs."}
+              </p>
+              <a
+                href={c.provider === "zoom" ? "/api/video/zoom/connect?return=/dashboard" : "/dashboard/account"}
+                className="mt-2 inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 font-semibold text-brand-foreground hover:opacity-90"
+              >
+                Reconnect {account}
+              </a>
+            </div>
+          );
+        })}
         {isAdmin && (
           <Link
             href="/admin"

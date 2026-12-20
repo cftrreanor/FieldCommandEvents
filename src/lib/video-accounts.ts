@@ -135,6 +135,16 @@ export async function saveConnection(
     { onConflict: "user_id,provider" },
   );
   if (error) throw new Error(`Saving the video connection failed: ${error.message}`);
+  // Reconnected: the links that were waiting on this account are tried again now, not on their slow retry clock.
+  const { error: retryError } = await admin
+    .from("video_meetings")
+    .update({ state: "needed", tries: 0, next_try_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+    .eq("owner_user", userId)
+    .eq("provider", provider)
+    .not("booking_id", "is", null)
+    .is("join_url", null)
+    .in("state", ["needed", "failed"]);
+  if (retryError) console.error("Retrying the waiting video links failed", retryError);
 }
 
 /** Tells the provider to forget our key, then removes it here. */

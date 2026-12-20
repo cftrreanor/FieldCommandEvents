@@ -13,7 +13,12 @@ import { isSchemaError } from "@/lib/schema-check";
 import { loadCalendarEntries, sendContactReminder, sendItemsReminder, sendShiftReminder } from "@/lib/volunteer-emails";
 import { sendVolunteerDigests } from "@/lib/volunteer-digest";
 import { sendSignupChangeEmails } from "@/lib/signup-change-emails";
-import { utcToZonedDate } from "@/lib/time";
+import { utcToZonedDate, utcToZonedTime } from "@/lib/time";
+import { displayTime } from "@/lib/schedule";
+import { listAnd } from "@/lib/duplicate-words";
+import { notificationEmails } from "@/lib/notify-recipients";
+import { ownLinksFor } from "@/lib/video-own-links";
+import { emailLinksMissing } from "@/lib/video-broken";
 import { registrationIsOpen } from "@/lib/bands";
 import { deliverBandInvites, type InviteEvent } from "@/lib/band-invite-send";
 import { sendVisitorReportEmails } from "@/lib/visitor-report-emails";
@@ -179,7 +184,30 @@ async function runDailyJob() {
       event.created_by ? admin.from("profiles").select("full_name, email").eq("id", event.created_by).maybeSingle() : Promise.resolve({ data: null }),
     ]);
     const teacher = { name: teacherRow?.full_name?.trim() || (event.event_type === "meeting" ? "Your organizer" : "Your teacher"), email: teacherRow?.email ?? null };
-    for (const b of bookings) {
+    // Each person's own video link, where the event makes one (their reminder carries it, or says the organizer will
+    // send it), and the organizer told once about any still missing (decision V1).
+    const ownProvider = s.video_join === "zoom" || s.video_join === "google" ? s.video_join : null;
+    const own = ownProvider ? await ownLinksFor(bookings.filter((b) => b.meeting_mode === "video").map((b) => b.id)) : new Map();
+    const noLink = ownProvider ? bookings.filter((b) => b.meeting_mode === "video" && !own.get(b.id)?.link) : [];
+    if (ownProvider && noLink.length) {
+      const who = listAnd(
+        noLink.map((b) => `${b.child_name ? `${b.child_name}'s family` : (b.parents[0]?.name ?? "Someone")} (${displayTime(utcToZonedTime(b.starts_at, event.timezone))})`),
+      );
+      const to = await notificationEmails(event.id, "bookings", () => (teacher.email ? [teacher.email] : []));
+      for (const email of to) {
+        await emailLinksMissing({
+          to: email,
+          provider: ownProvider,
+          who,
+          kind: event.event_type === "meeting" ? "meeting" : "conference",
+          eventName: event.name,
+          meetingsUrl: `${origin}/dashboard/events/${event.id}/conferences/meetings`,
+          eventId: event.id,
+        });
+      }
+    }
+    for (const b0 of bookings) {
+      const b = own.has(b0.id) ? { ...b0, own_link: own.get(b0.id) } : ownProvider && b0.meeting_mode === "video" ? { ...b0, own_link: null } : b0;
       if (Date.now() - started > 270_000) {
         conferencesUnsent++;
         continue;

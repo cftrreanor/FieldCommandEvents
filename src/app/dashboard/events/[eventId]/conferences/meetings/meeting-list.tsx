@@ -6,7 +6,8 @@ import { toast } from "@/components/toaster";
 import { Input } from "@/components/ui";
 import type { ActionState } from "@/lib/action-state";
 import { RECORDS_NOTE } from "@/lib/records";
-import { CancelMeetingButton, RescheduleButton, type DayRange, type OpenSlot } from "./meeting-dialogs";
+import { CancelMeetingButton, PasteLinkButton, RescheduleButton, type DayRange, type OpenSlot } from "./meeting-dialogs";
+import { ActionButton, CopyLinkButton, StartButton } from "./video-buttons";
 import { copyDialog } from "@/components/confirm-dialog";
 import { LineIcon } from "@/components/line-icon";
 
@@ -17,6 +18,23 @@ export type MeetingParent = {
   email: string;
   phone: string | null;
   phoneDisplay: string | null;
+};
+
+/** A booking's own video meeting, as Your meetings shows it. */
+export type MeetingVideo = {
+  /** Made; or not made and we've tried (or the account needs reconnecting); or not made yet. */
+  status: "ready" | "needed" | "waiting";
+  link: string | null;
+  passcode: string | null;
+  /** "Zoom" or "Google Meet". */
+  provider: string;
+  /** Its time is today and hasn't ended: Start (or Copy link) shows on the card. */
+  today: boolean;
+  /** The signed-in person's account made it (decision V4). */
+  canStart: boolean;
+  start: () => Promise<{ url?: string; error?: string }>;
+  resend: () => Promise<ActionState>;
+  paste: (prev: ActionState, formData: FormData) => Promise<ActionState>;
 };
 
 export type MeetingRow =
@@ -50,6 +68,8 @@ export type MeetingRow =
         /** undefined until the conference outcomes database update has been run. */
         outcome: Outcome | undefined;
         setOutcome: (outcome: Outcome) => Promise<ActionState>;
+        /** Its own Zoom or Google Meet meeting (video links, slice 3); null when it doesn't get one. */
+        video: MeetingVideo | null;
       } | null;
     }
   | { kind: "break"; key: string; time: string; label: string; over: boolean };
@@ -200,6 +220,14 @@ export function MeetingList({
               </span>
             )}
             {r.booking.mode && <span className="text-muted">· {r.booking.mode}</span>}
+            {r.booking.video?.status === "ready" && !r.over && (
+              <span className="rounded-full border border-success/50 bg-success-soft px-2 py-0.5 text-xs font-semibold text-foreground">Link ready</span>
+            )}
+            {r.booking.video?.status === "needed" && !r.over && (
+              <span className="rounded-full border border-warning/50 bg-warning-soft px-2 py-0.5 text-xs font-semibold text-foreground">
+                <span aria-hidden>◆ </span>Link needed
+              </span>
+            )}
             {/* The card says what the warning at the top says about it, in the same words (the page's own list). */}
             {outside.has(r.booking.id) && (
               <span className="rounded-full border border-warning/50 bg-warning-soft px-2 py-0.5 text-xs font-semibold text-foreground">
@@ -243,6 +271,28 @@ export function MeetingList({
             </p>
           )}
         </div>
+        {/* Event day (screen 13): Start for the organizer whose account made it, Copy link for everyone else. */}
+        {r.booking.video?.today && r.booking.video.link && !r.over && (
+          <div className="border-t border-border px-4 py-2 print:hidden">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
+              {r.booking.video.canStart ? (
+                <StartButton
+                  provider={r.booking.video.provider}
+                  action={r.booking.video.start}
+                  primary={r.status === "next" || r.status === "now"}
+                  label={`Start the ${r.booking.video.provider} meeting with ${whoOf(r.booking)}`}
+                />
+              ) : (
+                <CopyLinkButton link={r.booking.video.link} passcode={r.booking.video.passcode} />
+              )}
+            </div>
+            {r.booking.video.canStart && (r.status === "next" || r.status === "now") && (
+              <p className="mt-1 text-sm text-muted">
+                Opens {r.booking.child ? "this family's" : "their"} meeting as host. End it when you&apos;re done, then come back here for the next.
+              </p>
+            )}
+          </div>
+        )}
         {/* The card's actions sit in its foot: two equal 44 px buttons (Met and No-show once it has started), at the right on desktop. */}
         {r.booking.started && r.booking.outcome !== undefined ? (
           <div
@@ -280,6 +330,12 @@ export function MeetingList({
                 action={r.booking.reschedule}
               />
               <CancelMeetingButton who={whoOf(r.booking)} them={r.booking.child ? "the family" : "them"} action={r.booking.cancel} />
+              {/* Their own link (screen 12): copy or send it again, or paste one when it couldn't be made. */}
+              {r.booking.video?.link && !r.booking.video.today && <CopyLinkButton link={r.booking.video.link} passcode={r.booking.video.passcode} />}
+              {r.booking.video?.link && <ActionButton label="Resend link" pendingLabel="Sending…" action={r.booking.video.resend} />}
+              {r.booking.video?.status === "needed" && (
+                <PasteLinkButton who={whoOf(r.booking)} them={r.booking.child ? "the family" : "them"} action={r.booking.video.paste} />
+              )}
             </div>
           )
         )}

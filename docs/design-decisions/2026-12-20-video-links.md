@@ -25,3 +25,5 @@ Review: docs/design-reviews/2026-12-20-video-links-mockups.md
 | V4 | Who can press Start | Next (8, Harm 3) | Take the advice | Only the organizer whose account made the meetings; others see Copy link; the start link is fetched fresh, never stored or emailed |
 
 Design approved by the owner on 2026-12-20 (14 screens). Build spec: docs/design-specs/2026-12-20-video-links.md.
+
+- 2026-12-20, slice 3 build: the owner accepted four differences from the mock-ups: Your meetings keeps its cards (tags and buttons on each card, not compact rows); no separate "Up next" block (the next card has the filled Start on Zoom); My events shows the notice but no "Needs you" tag on the row; the organizer who can Start gets no Copy link on today's cards (PR 528).

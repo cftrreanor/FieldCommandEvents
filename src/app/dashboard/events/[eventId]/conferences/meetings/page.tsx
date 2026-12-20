@@ -16,6 +16,11 @@ import { conferenceBookedCount, isConferenceTeacher } from "@/lib/conference-acc
 import { NotTheTeacher } from "./not-teacher";
 import { formatDate, formatDateRange, formatTimeRange, utcToZonedDate, utcToZonedTime, zoneName } from "@/lib/time";
 import { cancelMeeting, rescheduleMeeting, setMeetingOutcome } from "../actions";
+import { requireUser } from "@/lib/auth";
+import { loadEventVideo } from "@/lib/video-organizer";
+import { PasteLinkButton } from "./meeting-dialogs";
+import { ActionButton } from "./video-buttons";
+import { pasteVideoLink, resendVideoLink, startVideoMeeting, tryVideoLinksAgain } from "./video-actions";
 import { MeetingList, type MeetingRow, type Outcome } from "./meeting-list";
 
 export const metadata: Metadata = { title: "Your meetings" };
@@ -64,6 +69,13 @@ export default async function MeetingsPage({ params }: PageProps<"/dashboard/eve
 
   const tz = event.timezone;
   const len = settings.meeting_minutes;
+  // A meeting for each booking (video links, slice 3): each one's link, and whether its account still works.
+  const user = await requireUser();
+  const ownProvider = settings.video_join === "zoom" || settings.video_join === "google" ? settings.video_join : null;
+  const providerName = ownProvider === "google" ? "Google Meet" : "Zoom";
+  const accountName = ownProvider === "google" ? "Google" : "Zoom";
+  const video = ownProvider ? await loadEventVideo(eventId, ownProvider, settings.video_owner ?? null) : null;
+  const connected = video?.connection.status === "connected";
   const starts = meetingStarts(utcToZonedTime(event.window_start, tz), utcToZonedTime(event.window_end, tz), settings);
   const byTime = new Map(bookings.map((b) => [utcToZonedTime(b.starts_at, tz), b]));
   // A meeting moved to a typed-in time (say 3:37) covers the usual times it overlaps: they aren't open.
@@ -84,6 +96,22 @@ export default async function MeetingsPage({ params }: PageProps<"/dashboard/eve
   // With more than one way to meet, each shows which the family picked; phone calls show the number to call (below).
   const modeText = (b: (typeof bookings)[number]) =>
     b.meeting_mode === "phone" ? (b.call_phone ? null : "Phone call") : showMode ? (b.meeting_mode === "video" ? "Video" : "In person") : null;
+  const videoOf = (b: (typeof bookings)[number]) => {
+    if (!video || b.meeting_mode !== "video") return null;
+    const v = video.byBooking.get(b.id);
+    const end = Date.parse(b.starts_at) + len * 60_000;
+    return {
+      status: v?.join_url ? ("ready" as const) : v?.state === "failed" || (v?.tries ?? 0) > 0 || !connected ? ("needed" as const) : ("waiting" as const),
+      link: v?.join_url ?? null,
+      passcode: v?.passcode ?? null,
+      provider: providerName,
+      today: utcToZonedDate(b.starts_at, tz) === today && end > Date.parse(nowIso),
+      canStart: Boolean(v && v.owner_user === user.id && (ownProvider !== "zoom" || connected)),
+      start: startVideoMeeting.bind(null, eventId, b.id),
+      resend: resendVideoLink.bind(null, eventId, b.id),
+      paste: pasteVideoLink.bind(null, eventId, b.id),
+    };
+  };
   const card = (b: (typeof bookings)[number]) => ({
     id: b.id,
     child: b.child_name,
@@ -102,6 +130,7 @@ export default async function MeetingsPage({ params }: PageProps<"/dashboard/eve
     started: Date.parse(b.starts_at) <= Date.parse(nowIso),
     outcome: outcomesReady ? (b.outcome ?? null) : undefined,
     setOutcome: setMeetingOutcome.bind(null, eventId, b.id),
+    video: videoOf(b),
   });
 
   // Weekly hours: each booked meeting with its day, in time order (open times aren't listed).
@@ -165,6 +194,13 @@ export default async function MeetingsPage({ params }: PageProps<"/dashboard/eve
       lengths: settings,
     },
   );
+  // Upcoming bookings still waiting for their own link (screen 12), and whether the account itself needs fixing (V2).
+  const linkless = bookings.filter((b) => b.starts_at > nowIso && videoOf(b)?.status === "needed");
+  const whoBooked = (b: (typeof bookings)[number]) => (b.child_name ? `${b.child_name}'s family` : (b.parents[0]?.name ?? "Someone"));
+  const countWho = (n: number) => (n === 1 ? (meeting ? "1 person" : "1 family") : `${n} ${meeting ? "people" : "families"}`);
+  const doesnt = (n: number) => `${countWho(n)} ${n === 1 ? "doesn't" : "don't"} have a ${ownProvider === "google" ? "Meet" : "Zoom"} link yet`;
+  const iOwn = settings.video_owner === user.id;
+  const reconnectHref = ownProvider === "zoom" ? `/api/video/zoom/connect?return=/dashboard/events/${eventId}/conferences/meetings` : "/dashboard/account";
   const rows = weekly ? weeklyRows : [...meetings, ...breaks].sort((a, b) => toMinutes(a.key.replace("break-", "")) - toMinutes(b.key.replace("break-", "")));
 
   return (
@@ -219,6 +255,56 @@ export default async function MeetingsPage({ params }: PageProps<"/dashboard/eve
                 })}
               </ul>
               <p className="mt-1">They&apos;re still booked. Reschedule or cancel each one below, so no one comes when you&apos;re not there.</p>
+            </div>
+          )}
+          {video && !connected && (
+            <div role="status" className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm leading-6">
+              <p className="font-semibold">
+                <span aria-hidden>◆ </span>
+                {linkless.length ? doesnt(linkless.length) : `${accountName} needs reconnecting`}
+              </p>
+              <p>
+                {video.connection.status === "missing" ? `${accountName} was disconnected` : `${accountName} stopped letting us make links`}
+                {video.connection.brokenAt ? ` on ${formatDate(utcToZonedDate(video.connection.brokenAt, tz), { year: undefined })}` : ""}
+                {linkless.length ? `, so ${linkless.length === 1 ? "1 person who booked is" : `${linkless.length} people who booked are`} waiting for theirs.` : "."}{" "}
+                {iOwn ? "Reconnect it, and we'll make them." : `Ask ${video.ownerName ?? "the organizer who connected it"} to reconnect ${accountName}.`}
+              </p>
+              {iOwn && (
+                <a href={reconnectHref} className="mt-2 inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 font-semibold text-brand-foreground hover:opacity-90">
+                  Reconnect {accountName}
+                </a>
+              )}
+            </div>
+          )}
+          {video && connected && linkless.length > 0 && (
+            <div role="status" className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm leading-6">
+              <p className="font-semibold">
+                <span aria-hidden>◆ </span>
+                {doesnt(linkless.length)}
+              </p>
+              <p>
+                {linkless.length === 1
+                  ? `${providerName} didn't answer when ${whoBooked(linkless[0])} booked the ${displayTime(utcToZonedTime(linkless[0].starts_at, tz))} time.`
+                  : `${providerName} didn't answer for ${countWho(linkless.length)} who booked.`}{" "}
+                We&apos;ll keep trying and email {linkless.length === 1 ? "them the link" : "each their link"}.
+              </p>
+              <div className="mt-2 grid grid-cols-2 gap-2 sm:flex">
+                <ActionButton
+                  label="Try again now"
+                  pendingLabel="Trying…"
+                  action={tryVideoLinksAgain.bind(null, eventId)}
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground hover:opacity-90 disabled:opacity-60 sm:w-auto"
+                />
+                {linkless.length === 1 && (
+                  <PasteLinkButton
+                    who={whoBooked(linkless[0])}
+                    them={linkless[0].child_name ? "the family" : "them"}
+                    action={pasteVideoLink.bind(null, eventId, linkless[0].id)}
+                    className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold hover:border-brand sm:w-auto"
+                  />
+                )}
+              </div>
+              {linkless.length > 1 && <p className="mt-1">Or paste a link on each one below.</p>}
             </div>
           )}
           <MeetingList

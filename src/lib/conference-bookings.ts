@@ -146,7 +146,8 @@ export function meetingPlace(
     return {
       title: "Video",
       lines: opts.reminder
-        ? [`${teacher.name} will send your ${provider} link before your meeting. Questions? Reply to this email.`]
+        ? // Still none at the day-before reminder: the organizer was emailed at the same moment (decision V1).
+          [`${teacher.name} will send your link.`, `We couldn't make it automatically, and we've let ${teacher.name} know. Questions? Reply to this email.`]
         : [`Your ${provider} link is on its way. We'll email it soon, with an updated calendar invite.`],
       link: null,
     };
