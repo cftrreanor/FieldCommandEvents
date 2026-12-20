@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ZOOM_HELP_PAGE } from "@/lib/audiences";
 import Link from "next/link";
 import { Badge, Card } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
@@ -188,7 +189,12 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       {videoProviders.length > 0 && (
         <Card id="video-accounts">
           <h2 className="text-lg font-semibold">Video accounts</h2>
-          <p className="mt-1 text-sm leading-6 text-muted">We use these to make each family its own meeting, on events where you choose that</p>
+          <p className="mt-1 text-sm leading-6 text-muted">
+            We use these to make each family its own meeting, on events where you choose that.{" "}
+            <Link href={ZOOM_HELP_PAGE.path} className="inline-flex min-h-11 items-center font-medium text-brand underline underline-offset-4 dark:text-foreground">
+              How Zoom works
+            </Link>
+          </p>
           {videoResult === "zoom-blocked" && (
             // Screen 3: say the likely cause and the way forward. Nothing was saved, so there's nothing lost.
             <div role="alert" className="mt-3 rounded-lg border border-warning bg-warning-soft p-4 text-sm leading-6">
