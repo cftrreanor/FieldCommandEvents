@@ -306,7 +306,6 @@ export const SECTIONS: InfoSection[] = [
 ];
 
 export const INFO_INTRO = `${brand.name} runs sign-ups and registration for the groups that use it. We never show ads, and we never sell your info. Here's what happens to it, by what you're doing.`;
-export const STORAGE_LINE = "We store your info in the United States on behalf of the group running the event.";
 /**
  * The formal privacy policy: a placeholder until the attorney's page is approved (owner, 2026-12-18). Points at the
  * Data privacy page for now (STUDENT_PRIVACY_PAGE in src/lib/audiences.ts, written out: that file reaches sponsor code).
