@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { MIN_PASSWORD, passwordStrength } from "@/lib/password-strength";
 import { normalizePhone } from "@/lib/phone";
 import { createClient } from "@/lib/supabase/server";
+import { PROVIDER_NAME, revokeStoredKey, type VideoProvider } from "@/lib/video-accounts";
 
 export async function updateProfile(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser();
@@ -56,4 +57,23 @@ export async function setPassword(_prev: ActionState, formData: FormData): Promi
   }
   revalidatePath("/dashboard/account");
   return { ok: true, message: "Password saved. Next time, choose “Sign in with a password instead” on the sign-in page." };
+}
+
+/**
+ * Disconnect Zoom or Google (screen 6, after its confirm): Zoom is told to forget our key, then the connection is
+ * removed through delete_my_video_connection, which only ever touches the signed-in organizer's own.
+ */
+export async function disconnectVideo(provider: VideoProvider): Promise<ActionState> {
+  const user = await requireUser();
+  if (provider !== "zoom" && provider !== "google") return { error: "That isn't a video account we connect." };
+  try {
+    await revokeStoredKey(user.id, provider);
+  } catch (e) {
+    console.error("disconnectVideo revoke failed", { provider, message: e instanceof Error ? e.message : String(e) });
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_my_video_connection", { p_provider: provider });
+  if (error) return { error: friendlyDbError(error) };
+  revalidatePath("/dashboard/account");
+  return { ok: true, message: `${PROVIDER_NAME[provider]} disconnected.` };
 }

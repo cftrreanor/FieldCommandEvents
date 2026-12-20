@@ -136,7 +136,10 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 ## Conferences and meetings
 
 - Meeting times leads with "One day / Every week" and holds time between meetings and breaks (2026-11-08-meetings-steps #1, 2026-11-09 move).
-- Ways to meet: In person, Video, Phone call; video needs one pasted link, no "add it to each invite" (2026-11-08-meetings-steps, 2026-11-07-meetings #1).
+- Ways to meet: In person, Video, Phone call; video is one pasted link, or a Zoom or Google meeting made for each booking once the organizer connects their account (changed 2026-12-20); never "add it to each invite" (2026-11-08-meetings-steps, 2026-11-07-meetings #1).
+- A link for each booking: Zoom and Google Meet, Free Teacher too, pre-picked once connected, each switched on when Zoom or Google approves the app; a late link follows by email, the booking never fails (2026-12-20-video-links K1–K5).
+- No family or child name goes to Zoom or Google; every Zoom meeting has a waiting room, a passcode, join-before-host off, and recording off; only the connected organizer sees Start (2026-12-20-video-links V3, V4).
+- No link by the day-before reminder: the organizer is emailed and the family is told the organizer will send it; a broken connection shows on My events and by email (2026-12-20-video-links V1, V2).
 - Every week locks once someone books; offer "Make a weekly copy"; never suggest canceling people or unpublishing a live conference (2026-11-07-meetings #3, 2026-10-30-setup-redesign-mockup-v2 #1).
 - Cut hours: ask once, keep them booked and either email each a link or contact them myself (2026-11-08-meetings-steps light check #1).
 - Meetings match conferences as built; shared fixes go to issue 448 (2026-12-10-meetings-setup M2).

@@ -13,13 +13,22 @@ import { freeStatus, freeStatusLong } from "@/lib/admin";
 import { dayWords } from "@/lib/campaign";
 import { accountCampaign, afterFreeWords, freeContents } from "@/lib/campaign-server";
 import { createClient } from "@/lib/supabase/server";
+import { isSchemaError } from "@/lib/schema-check";
+import { PROVIDER_NAME, readyProviders, type VideoProvider } from "@/lib/video-accounts";
 import { PasswordSection, ProfileForm } from "./forms";
+import { DisconnectVideo } from "./video-accounts";
 
 export const metadata: Metadata = { title: "Account" };
 
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ video?: string }> }) {
   const user = await requireUser();
   const supabase = await createClient();
+  const { video: videoResult } = await searchParams;
+  // Zoom and Google (spec 2026-12-20 video links): only providers whose keys are set, plus any already connected.
+  const { data: videoRows, error: videoError } = await supabase.rpc("my_video_connections");
+  if (videoError && !isSchemaError(videoError)) console.error("my_video_connections failed", { code: videoError.code, message: videoError.message });
+  const connections = (videoRows ?? []) as { provider: VideoProvider; account_email: string | null; status: "connected" | "broken"; broken_at: string | null }[];
+  const videoProviders = [...new Set<VideoProvider>([...readyProviders(), ...connections.map((c) => c.provider)])];
   const org = await getMyOrganization();
   // Hosts see their package; others (and before the packages update) don't.
   const plan = org ? await loadAccountPlan(supabase, org.id) : null;
@@ -175,6 +184,64 @@ export default async function AccountPage() {
           </Card>
         );
       })}
+
+      {videoProviders.length > 0 && (
+        <Card id="video-accounts">
+          <h2 className="text-lg font-semibold">Video accounts</h2>
+          <p className="mt-1 text-sm leading-6 text-muted">We use these to make each family its own meeting, on events where you choose that</p>
+          {videoResult === "zoom-blocked" && (
+            // Screen 3: say the likely cause and the way forward. Nothing was saved, so there's nothing lost.
+            <div role="alert" className="mt-3 rounded-lg border border-warning bg-warning-soft p-4 text-sm leading-6">
+              <p className="font-semibold text-warning">
+                <span aria-hidden>◆ </span>Zoom didn&apos;t let us connect
+              </p>
+              <p>Your school may need to approve new Zoom apps first. Ask your tech team to approve the {brand.name} app in the Zoom App Marketplace, then try again.</p>
+            </div>
+          )}
+          {videoResult === "zoom-connected" && <p className="mt-3 text-sm font-semibold text-success">✓ Zoom connected</p>}
+          <ul className="mt-4 space-y-3">
+            {videoProviders.map((p) => {
+              const c = connections.find((x) => x.provider === p);
+              const name = PROVIDER_NAME[p];
+              const connect = `/api/video/${p}/connect?return=/dashboard/account`;
+              return (
+                <li key={p} className="rounded-lg border border-border p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-col items-start gap-1">
+                      <span className="font-semibold">{name}</span>
+                      {c?.status === "connected" && <Badge tone="success">Connected</Badge>}
+                      {c?.status === "broken" && (
+                        <Badge tone="warning">
+                          <span aria-hidden>◆ </span>Needs reconnecting
+                        </Badge>
+                      )}
+                    </div>
+                    {c && <DisconnectVideo provider={p} name={name} />}
+                  </div>
+                  {c?.account_email && <p className="mt-2 text-sm leading-6 [overflow-wrap:anywhere]">{c.account_email}</p>}
+                  {c?.status === "broken" && (
+                    <p className="mt-1 text-sm leading-6">
+                      {name} stopped letting us make links{c.broken_at ? ` on ${dayWords(c.broken_at.slice(0, 10))}` : ""}. Reconnect so new bookings get theirs.
+                    </p>
+                  )}
+                  {!c && <p className="mt-1 text-sm leading-6 text-muted">Connect once for all your events. We only make and remove meetings for your bookings.</p>}
+                  {(!c || c.status === "broken") && (
+                    // A plain link: the sign-in happens on Zoom's or Google's own page, then comes back here.
+                    <a
+                      href={connect}
+                      className={`mt-3 inline-flex min-h-11 items-center rounded-md px-4 text-sm font-semibold ${
+                        c ? "bg-brand text-brand-foreground hover:bg-brand-hover" : "border border-field-border bg-surface hover:border-brand"
+                      }`}
+                    >
+                      {c ? `Reconnect ${name}` : `Connect ${name}`}
+                    </a>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
 
       <Card>
         <h2 className="mb-4 text-lg font-semibold">Your details</h2>

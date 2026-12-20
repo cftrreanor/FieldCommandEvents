@@ -260,6 +260,31 @@ form simply shows plain venue name and address boxes.
 8. In **Vercel → Settings → Environment Variables**, add `GOOGLE_MAPS_API_KEY` with
    the key (turn on **Sensitive**), then **Deployments → ⋯ → Redeploy**.
 
+## Zoom: a meeting for each family
+Lets organizers connect their own Zoom account, so the app makes a separate meeting for each conference or meeting
+booking (docs/design-specs/2026-12-20-video-links.md). It stays switched off until the keys below are in Vercel.
+Until Zoom approves the app, only people you add as testers can connect; everyone else keeps "One link for everyone".
+Zoom's pages change often, so the names below may differ a little.
+
+1. **A secret for the stored keys (once, shared with Google later):** make a long random password of 32+ letters and
+   numbers (passwordsgenerator.net or your password manager). In **Vercel → Settings → Environment Variables**, add
+   `VIDEO_TOKEN_KEY` with it (turn on **Sensitive**). Never change or delete it once people have connected: if it's
+   lost, everyone has to connect again.
+2. **Make the app:** sign in at **marketplace.zoom.us** with the business Zoom account → **Develop → Build App** →
+   **General App** → **User-managed** → name it Field Command Events.
+3. **Basic information → OAuth:** set the **Redirect URL** to `https://fieldcommandevents.com/api/video/zoom/callback`
+   and add the same address to the **OAuth Allow List**.
+4. **Scopes:** add only these: `meeting:write:meeting`, `meeting:update:meeting`, `meeting:delete:meeting`, and
+   `user:read:user`. Nothing that reads email, recordings, or other people.
+5. **Access → Event subscription:** turn it on, add the event **App deauthorized** (under *App*), and set the
+   address to `https://fieldcommandevents.com/api/video/zoom/deauthorize`. Copy the **Secret Token** shown there.
+6. In **Vercel → Settings → Environment Variables**, add `ZOOM_CLIENT_ID`, `ZOOM_CLIENT_SECRET` (from **Basic
+   information → App Credentials**), and `ZOOM_WEBHOOK_SECRET` (the Secret Token), each **Sensitive**, then
+   **Deployments → ⋯ → Redeploy**. Back in Zoom, press **Validate** next to the event address: it should turn green.
+7. **Testers:** under **Local Test** (or **Beta Test**), add the Zoom emails of anyone trying it before approval.
+8. **Approval (later, once meetings are made per booking):** **Submit** the app for review with a short demo video,
+   the privacy page, and the support email. Zoom reviews it, usually in a few weeks. Then any organizer can connect.
+
 ## Daily job (parent ID reminders and clean-up)
 Once a day Vercel runs a small job (set up in `vercel.json`, nothing to click). It emails
 parents the day before a school visitor event to remind them to bring their photo ID, and

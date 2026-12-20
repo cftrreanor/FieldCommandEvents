@@ -53,3 +53,4 @@ owner for dropping from that kind of check (owner, 2026-12-06: `docs/design-deci
 | 2026-12-14 | Spacing groundwork light check (built) | — | 1 (1) | — | — | — | — |
 | 2026-12-17 | Trust signals mock-up panel | 0 (5) | 1 (5) | 1 (5) | 4 (7) | 0 (4) | Marketing 0 (2) |
 | 2026-12-18 | Info page by event mock-up panel | 1 (8) | 1 (6) | 3 (9) | 4 (8) | 0 (10) | — |
+| 2026-12-20 | Video links for each booking mock-up panel | 2 (10) | 4 (6) | 6 (12) | 10 (12) | 3 (10) | — |

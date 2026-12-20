@@ -121,7 +121,7 @@ lists below; new out-of-scope work goes straight to an issue.
 - Instant (within a second) updates for event-team screens with Supabase live updates, if the
   10-second refresh isn't fast enough
 - Only if testers ask: a "your conference summary is ready" email with a link (no names in the
-  email); "Connect Zoom" / Google Meet so each family gets its own meeting link
+  email)
 - **When other event kinds get their phone-first redesign** (owner, 2026-12-07: the volunteer setup redesign stays
   volunteer-only; carry these over then, kind by kind):
   - "Copy event" instead of "Duplicate event" (and "Copied", not "Duplicated") everywhere
@@ -134,8 +134,9 @@ lists below; new out-of-scope work goes straight to an issue.
   - the design and engineering lessons learned on volunteer setup (docs/design-lessons.md, docs/engineering-lessons.md)
 
 ## Decisions made
-- **No built-in video.** Teachers paste their own Zoom or Meet link. "Connect Zoom" is the next
-  step only if testers ask.
+- **A video link for each booking** (owner, 2026-12-20; replaces "No built-in video"). Organizers connect Zoom or
+  Google once and each booking gets its own meeting; pasting one link stays. Spec:
+  docs/design-specs/2026-12-20-video-links.md.
 - **"Host" stays** the in-app name for the account permission level; the website says "organizer".
 - **Conference summaries are print or save-as-PDF**, never emailed with children's names, so the
   30-day deletion promise holds for what's in the app.
