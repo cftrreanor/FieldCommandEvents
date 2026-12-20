@@ -12,3 +12,14 @@ pasted link" (docs/decided.md): the owner asked for it on 2026-12-20. "One link 
 | K3 | A link can't be made when a family books | Book them anyway; a follow-up email brings the link | The organizer sees "Link needed" and can try again or paste one |
 | K4 | Pre-pick "a link for each family" once connected | Yes, marked Recommended | Nothing is picked before an account is connected |
 | K5 | Release order | Build both; switch each on when Zoom or Google approves the app | |
+
+## Mock-up panel (2026-12-20)
+
+Review: docs/design-reviews/2026-12-20-video-links-mockups.md
+
+| # | Finding | Priority | Decision | Notes |
+|---|---|---|---|---|
+| V1 | A link that never comes leaves the family stranded | Now (11) | Take the advice | No link by the day-before reminder: the organizer is emailed; the family's reminder and booking page say the teacher will send it, and replies follow the event's Replies setting |
+| V2 | A broken connection only shows on the Account page | Now (10) | Take the advice | Amber notice on My events and the event's Your meetings, plus one email when it breaks |
+| V3 | Zoom settings on every meeting | Now (10, Harm 3) | Take the advice | Waiting room on, join-before-host off, passcode on, recording off; a locked school setting is named on the connected panel |
+| V4 | Who can press Start | Next (8, Harm 3) | Take the advice | Only the organizer whose account made the meetings; others see Copy link; the start link is fetched fresh, never stored or emailed |
