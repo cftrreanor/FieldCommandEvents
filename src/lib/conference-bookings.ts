@@ -130,12 +130,12 @@ export function meetingPlace(
   // A meeting made for this booking alone (screens 8–10 of the approved design).
   const provider = ownLinkProvider(s);
   if (provider && b.own_link !== undefined) {
-    const others = b.child_name ? "other families" : "nobody else";
+    const others = b.child_name ? "other families can't" : "nobody else can";
     if (b.own_link?.link) {
       return {
         title: "Video",
         lines: [
-          `On ${provider}. This link is just for your meeting, so ${others} won't join it.`,
+          `On ${provider}. This link is just for your meeting, so ${others} join it.`,
           `Join a minute early and wait. ${teacher.name} lets you in when it's your turn.`,
         ],
         link: b.own_link.link,
@@ -425,6 +425,7 @@ export function teacherBookingEmail(
   // With no child's name, the booking is one person (and anyone they bring), not "the family".
   const them = b.child_name ? "the family" : "them";
   const footer = `Sent by ${brand.name}. Every booking is also on your Meetings page.`;
+  const ownProvider = ownLinkProvider(s);
   const word = kindWord(event);
   const Word = cap(word);
   // Subjects never name the child (see bookingEmail).
@@ -497,8 +498,13 @@ export function teacherBookingEmail(
               ? place.lines[0] || "Your room"
               : b.meeting_mode === "phone"
                 ? callLine(b)
+                : ownProvider
+                  ? // This booking's own meeting (spec 2026-12-20 video links), or the one we're still making.
+                    b.own_link?.link
+                    ? [b.own_link.link, b.own_link.passcode && `Passcode: ${b.own_link.passcode}`].filter(Boolean).join(" · ")
+                    : `We're making ${them} a ${ownProvider} meeting and will email them the link`
                 : !s.video_link
-                  ? `Add your meeting link in Meeting setup, so ${them} can join`
+                  ? `Add your meeting link in Meeting setup, so ${b.child_name ? "the family" : "they"} can join`
                   : [s.video_link, s.video_passcode && `Passcode: ${s.video_passcode}`].filter(Boolean).join(" · "),
         },
         { title: b.meeting_mode === "phone" ? "On the call" : "Coming", detail: b.parents.map((p) => p.name).join(", ") },
@@ -528,6 +534,11 @@ export async function emailTeacher(
 ) {
   const to = await notificationEmails(conf.event.id, "bookings", () => (conf.teacher.email ? [conf.teacher.email] : []));
   if (!to.length) return false;
+  // Its own video link, when the event makes one for each booking and the caller didn't read it.
+  if (ownLinkProvider(conf.settings) && b.meeting_mode === "video" && b.own_link === undefined) {
+    const own = (await ownLinksFor([b.id])).get(b.id);
+    if (own) b = { ...b, own_link: own };
+  }
   const meetings = `${origin}/dashboard/events/${conf.event.id}/conferences/meetings`;
   const saved = byTeacher || kind === "rescheduled" ? null : await loadSystemEmail(`organizer_booking_${kind}`);
   let all = true;
