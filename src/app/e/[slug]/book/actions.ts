@@ -45,7 +45,15 @@ export type BookingState = ActionState & {
   /** The time was taken while they were filling in the form: pick another. */
   taken?: boolean;
   /** child is null when the teacher doesn't ask for it. */
-  booked?: { when: string; child: string | null; emails: string[]; emailSent: boolean; link: string };
+  booked?: {
+    when: string;
+    child: string | null;
+    emails: string[];
+    emailSent: boolean;
+    link: string;
+    /** A meeting made for this booking (video links, screen 8): its link, or null while it's on its way by email. */
+    own?: { provider: string; link: string | null; passcode: string | null };
+  };
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -154,6 +162,9 @@ export async function bookConference(eventId: string, _prev: BookingState, formD
       emails: booking.parents.map((p) => p.email),
       emailSent,
       link,
+      ...(booking.meeting_mode === "video" && ownLinkProvider(conf.settings)
+        ? { own: { provider: ownLinkProvider(conf.settings)!, link: booking.own_link?.link ?? null, passcode: booking.own_link?.passcode ?? null } }
+        : {}),
     },
   };
 }

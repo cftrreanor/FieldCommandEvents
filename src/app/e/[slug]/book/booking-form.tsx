@@ -192,13 +192,40 @@ export function BookingForm({
                   ? `come to ${place}.`
                   : "the place is in your confirmation email."
                 : mode === "video"
-                  ? b.emailSent
+                  ? b.own
+                    ? b.own.link
+                      ? `on ${b.own.provider}, with a link just for your ${meeting ? "meeting" : "conference"}.`
+                      : `your ${b.own.provider} link is on its way. We'll email it soon, with an updated calendar invite.`
+                    : b.emailSent
                     ? "the link to join is in your confirmation email."
                     : "the link to join is on your booking page, below."
                   : `${teacher} calls you at the number you gave.`}
             </p>
           )}
+          {/* Their own meeting's link, right here (video links, screen 8). */}
+          {mode === "video" && b.own?.link && (
+            <div className="space-y-2">
+              <a
+                href={b.own.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-brand px-5 font-semibold text-brand-foreground hover:bg-brand-hover sm:w-auto"
+              >
+                Join on {b.own.provider}
+              </a>
+              <p className="text-sm">
+                {b.own.passcode && (
+                  <>
+                    Passcode <span className="font-semibold tabular-nums">{b.own.passcode}</span>
+                    {" · "}
+                  </>
+                )}
+                Join a minute early and wait. {teacher} lets you in when it&apos;s your turn.
+              </p>
+            </div>
+          )}
           <p className="text-sm text-muted">
+            {b.own?.link && b.emailSent ? "The link and a calendar invite are in your email too. " : ""}
             {b.emailSent
               ? `We emailed your confirmation to ${b.emails.join(" and ")}. It has the details, a calendar invite, and a link to change or cancel. We'll remind you the day before.`
               : "We couldn't send every confirmation email, but your time is booked. Save the link below to change or cancel."}
