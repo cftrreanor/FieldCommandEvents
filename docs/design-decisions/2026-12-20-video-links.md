@@ -23,3 +23,5 @@ Review: docs/design-reviews/2026-12-20-video-links-mockups.md
 | V2 | A broken connection only shows on the Account page | Now (10) | Take the advice | Amber notice on My events and the event's Your meetings, plus one email when it breaks |
 | V3 | Zoom settings on every meeting | Now (10, Harm 3) | Take the advice | Waiting room on, join-before-host off, passcode on, recording off; a locked school setting is named on the connected panel |
 | V4 | Who can press Start | Next (8, Harm 3) | Take the advice | Only the organizer whose account made the meetings; others see Copy link; the start link is fetched fresh, never stored or emailed |
+
+Design approved by the owner on 2026-12-20 (14 screens). Build spec: docs/design-specs/2026-12-20-video-links.md.
