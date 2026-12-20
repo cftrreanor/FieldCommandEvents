@@ -6,10 +6,10 @@ meeting for each family".
 
 ## Before you submit (checklist)
 
-- [ ] `/privacy` and `/help/zoom` are live (merged and deployed), and the attorney said yes to `/privacy`
+- [x] `/privacy` and `/help/zoom` are live (PR 529), and the owner cleared `/privacy` after a call with the attorney
 - [ ] A Terms of Use page is live (Zoom asks for its address; the attorney is drafting it)
-- [ ] Scopes in Zoom are exactly the five below, including `meeting:read:meeting`
-- [ ] The removal notice is on and **Validate** passed (SETUP-GUIDE step 5, `ZOOM_WEBHOOK_SECRET` in Vercel)
+- [x] Scopes in Zoom are exactly the five below, including `meeting:read:meeting` (added 2026-12-20)
+- [x] The removal notice address and `ZOOM_WEBHOOK_SECRET` are set (SETUP-GUIDE step 5)
 - [ ] Vercel has the **Production** `ZOOM_CLIENT_ID` and `ZOOM_CLIENT_SECRET` (reviewers use the Production pair). Your
       own connection made with the Development keys stops working then: reconnect once
 - [ ] The QA site has Zoom set up for reviewers (below), and you've connected Zoom there yourself once
@@ -38,7 +38,7 @@ meeting for each family".
 ## OAuth (Production tab)
 
 - **Redirect URL:** `https://fieldcommandevents.com/api/video/zoom/callback` (the same address as Development)
-- **OAuth Allow List:** that address, plus the QA site's callback (below)
+- **OAuth Allow List:** that address, its **www** version, plus the QA site's callback (below). ✅ set 2026-12-20
 - **Home URL / Direct landing URL:** leave empty. Zoom's **Add** button works: it comes back through our own Connect step,
   signing in first if needed.
 
@@ -54,13 +54,12 @@ meeting for each family".
 
 We don't read the organizer's other meetings, recordings, contacts, or chat.
 
-## Removal notice (Access → Event subscription)
+## Removal notice (Production → Basic information) ✅ set 2026-12-20
 
-- **Event:** App deauthorized
-- **Endpoint:** `https://www.fieldcommandevents.com/api/video/zoom/deauthorize` (with **www**)
-- **Secret token:** the same as `ZOOM_WEBHOOK_SECRET` in Vercel
+- **Deauthorization URL:** `https://www.fieldcommandevents.com/api/video/zoom/deauthorize` (with **www**)
+- **Signing:** the **Secret Token** from **Features → Access**, in Vercel as `ZOOM_WEBHOOK_SECRET`
 - **What we do:** check Zoom's signature, then delete that person's stored key, account email, and Zoom user ID. Meetings
-  already made stay in their Zoom account (the help page says so).
+  already made stay in their Zoom account (the help page says so). Zoom only sends these once the app is published.
 
 ## Technical design and security answers
 

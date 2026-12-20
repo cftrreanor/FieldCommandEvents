@@ -278,13 +278,12 @@ Zoom's pages change often, so the names below may differ a little.
    `meeting:read:meeting` (for **Start on Zoom**, which asks Zoom for the meeting's host link), and `user:read:user`.
    Nothing that reads email, recordings, or other people. Adding a scope later means everyone connected reconnects
    once (**Account → Video accounts → Disconnect**, then **Connect**).
-5. **Removal notice (Access → Event subscription):** Zoom tells us when someone removes the app from inside Zoom, so
-   we delete their key. Make a long random password (32+ letters and numbers) and add it in Vercel as
-   `ZOOM_WEBHOOK_SECRET` (**Sensitive**), then redeploy. In Zoom, turn on **Event subscription**, put the **same
-   password** in its **Secret Token** box (on the **Production** tab, if Development doesn't offer it), set the
-   address to `https://www.fieldcommandevents.com/api/video/zoom/deauthorize` (with **www**: Zoom doesn't follow the
-   plain address's forward), pick the **App deauthorized** event (sometimes listed under **App** or **User**), and
-   select **Validate**. It should pass at once.
+5. **Removal notice:** Zoom tells us when someone removes the app from inside Zoom, so we delete their key. On the
+   **Production** tab, **Basic information → OAuth information**, set **Deauthorization URL** to
+   `https://www.fieldcommandevents.com/api/video/zoom/deauthorize` (with **www**: Zoom doesn't follow the plain
+   address's forward). Then copy the **Secret Token** from **Features → Access** and add it in Vercel as
+   `ZOOM_WEBHOOK_SECRET` (**Sensitive**), and redeploy. No Event subscription is needed (the Development tab has no
+   "app deauthorized" event), and Zoom only sends these once the app is published. Done 2026-12-20.
 6. In **Vercel → Settings → Environment Variables**, add `ZOOM_CLIENT_ID` and `ZOOM_CLIENT_SECRET` (from **Basic
    information → App Credentials**), each **Sensitive**, and `ZOOM_TESTERS`: the emails people sign in to
    Field Command Events with, separated by commas. Until Zoom approves the app, only they see "Connect Zoom". Then
