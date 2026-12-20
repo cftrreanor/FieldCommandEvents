@@ -428,6 +428,10 @@ export function teacherBookingEmail(
   const footer = `Sent by ${brand.name}. Every booking is also on your Meetings page.`;
   const ownProvider = ownLinkProvider(s);
   const ownJoin = ownProvider && b.meeting_mode === "video" ? (b.own_link?.link ?? null) : null;
+  // Google Meet: the meeting is already an event in their Google Calendar (we make, move, and delete it), so our own
+  // invite would put it there twice (owner, 2026-12-20).
+  const inGoogle = ownProvider === "Google Meet" && b.meeting_mode === "video";
+  const calendarLine = (made: string, changed: string) => (inGoogle ? made : changed);
   const word = kindWord(event);
   const Word = cap(word);
   // Subjects never name the child (see bookingEmail).
@@ -460,12 +464,15 @@ export function teacherBookingEmail(
               ? `${who} canceled the ${word} with ${family} (${when}). We emailed ${them}, and the time is open again.`
               : `${family} canceled their ${word} (${when}). The time is open again.`,
           ]),
-          "This email takes it off your calendar (in Gmail, you may need to open it first).",
+          calendarLine(
+            "We take it off your Google Calendar too.",
+            "This email takes it off your calendar (in Gmail, you may need to open it first).",
+          ),
         ],
         button: { label: button, url: meetings },
         footer,
       }),
-      invite: ics("CANCEL", b.calendar_sequence + 1),
+      ...(inGoogle ? {} : { invite: ics("CANCEL", b.calendar_sequence + 1) }),
     };
   }
 
@@ -483,12 +490,12 @@ export function teacherBookingEmail(
             : b.child_name ? `A family changed their ${word}` : `A ${word} was changed`),
       paragraphs: custom?.paragraphs ?? [
         kind === "booked"
-          ? `${family} booked a ${word} with you (${event.name}). Open the attached calendar invite to add it to your calendar.`
+          ? `${family} booked a ${word} with you (${event.name}). ${calendarLine("It's in your Google Calendar, with its Meet link.", "Open the attached calendar invite to add it to your calendar.")}`
           : kind === "rescheduled"
-            ? `${who} moved the ${word} with ${family} to a new time. We emailed ${them}, and your calendar invite is updated.`
+            ? `${who} moved the ${word} with ${family} to a new time. We emailed ${them}, and ${calendarLine("your Google Calendar is updated", "your calendar invite is updated")}.`
             : byTeacher
-            ? `You moved ${event.name} to a new day, so ${family}'s meeting moved with it, at the same time of day. We emailed ${them}, and your calendar invite is updated.`
-            : `${family} changed their ${word}. The details below are current, and your calendar invite is updated.`,
+            ? `You moved ${event.name} to a new day, so ${family}'s meeting moved with it, at the same time of day. We emailed ${them}, and ${calendarLine("your Google Calendar is updated", "your calendar invite is updated")}.`
+            : `${family} changed their ${word}. The details below are current, and ${calendarLine("your Google Calendar is updated", "your calendar invite is updated")}.`,
         "After the meeting, mark it Met or No-show on your Meetings page, so your records are complete.",
       ],
       rows: [
@@ -519,7 +526,7 @@ export function teacherBookingEmail(
       footer,
       preheader: `${when} · ${b.parents.map((p) => p.name).join(", ")}`,
     }),
-    invite: ics("REQUEST", b.calendar_sequence),
+    ...(inGoogle ? {} : { invite: ics("REQUEST", b.calendar_sequence) }),
   };
 }
 

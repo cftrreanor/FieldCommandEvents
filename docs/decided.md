@@ -150,6 +150,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Unpublished: families keep their times and aren't told (2026-12-10-setup-shared-fixes S10).
 - Event-day button "Run today's meetings"; once every meeting is past, "Log who came" (2026-12-10-setup-shared-fixes S5, S9).
 - Bot check required before launch; bookings limited per device (2026-11-07-meetings).
+- Organizers using Google Meet get no calendar invite from us for video bookings: Google's own event (which we make, move, and delete) is already in their calendar, with the Meet link (owner, 2026-12-20).
 
 ## Visitor check-in
 

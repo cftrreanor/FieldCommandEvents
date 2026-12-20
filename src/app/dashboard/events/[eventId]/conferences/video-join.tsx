@@ -92,14 +92,19 @@ export function VideoJoinChoice({
             <span aria-hidden>◆ </span>
             {ACCOUNT[picked]} didn&apos;t let us connect
           </p>
-          <p>Your school may need to approve new {ACCOUNT[picked]} apps first. Nothing you filled in was lost.</p>
+          <p>
+            {picked === "google"
+              ? "Check that you allowed the calendar when Google asked. If your school manages your Google account, it may need to allow the app first."
+              : "Your school may need to approve new Zoom apps first."}{" "}
+            Nothing you filled in was lost.
+          </p>
           <button type="button" onClick={() => onJoin("one_link")} className="min-h-11 rounded-md bg-brand px-4 font-semibold text-brand-foreground hover:bg-brand-hover">
             Use one link for now
           </button>
           <p>
             <span className="font-semibold">Ask your tech team: </span>
-            &ldquo;Please approve the {brand.name} app in the {ACCOUNT[picked]} App Marketplace. It only makes and removes meetings for my
-            {title.toLowerCase()}s.&rdquo;
+            &ldquo;Please {picked === "google" ? `allow the ${brand.name} app for our Google accounts` : `approve the ${brand.name} app in the Zoom App Marketplace`}.
+            It only makes and removes meetings for my {title.toLowerCase()}s.&rdquo;
           </p>
         </div>
       )}
@@ -130,7 +135,15 @@ export function VideoJoinChoice({
             <span className="font-semibold">{ACCOUNT[picked]} gets</span> &ldquo;{title} with {v.name}&rdquo; and the time, never a {booker}&apos;s{child ? " or child\u2019s" : ""} name
           </p>
           <p>
-            <span className="font-semibold">Every meeting has</span> a waiting room, a passcode, and recording off
+            {picked === "google" ? (
+              <>
+                <span className="font-semibold">Every meeting</span> asks people to wait until you let them in, and doesn&apos;t record automatically
+              </>
+            ) : (
+              <>
+                <span className="font-semibold">Every meeting has</span> a waiting room, a passcode, and recording off
+              </>
+            )}
           </p>
         </div>
       )}

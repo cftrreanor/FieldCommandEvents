@@ -5,7 +5,7 @@ import { openToken, sealToken } from "@/lib/video-crypto";
 import type { ConferenceSettings } from "@/lib/conferences";
 
 // Organizers' Zoom and Google accounts (docs/design-specs/2026-12-20-video-links.md). Slice 1: Zoom's connect,
-// callback, and disconnect. Each provider is off until its keys are set in Vercel, and then only Zoom's or Google's
+// callback, and disconnect; slice 4: Google's. Each provider is off until its keys are set in Vercel, and then only Zoom's or Google's
 // test accounts can connect until the app is approved (decision K5).
 
 export type VideoProvider = "zoom" | "google";
@@ -110,6 +110,67 @@ async function zoomRevoke(refreshToken: string) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Google (slice 4): a Calendar event with no guests carries each booking's Meet link
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Who signed in (openid, email) and their calendar's events, nothing else: not their other calendars or mail. */
+export const GOOGLE_SCOPES = ["openid", "email", "https://www.googleapis.com/auth/calendar.events"];
+
+export function googleAuthorizeUrl(redirectUri: string, state: string) {
+  const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  u.searchParams.set("response_type", "code");
+  u.searchParams.set("client_id", process.env.GOOGLE_OAUTH_CLIENT_ID ?? "");
+  u.searchParams.set("redirect_uri", redirectUri);
+  u.searchParams.set("scope", GOOGLE_SCOPES.join(" "));
+  // A refresh key, asked for every time, so a reconnect always gets one.
+  u.searchParams.set("access_type", "offline");
+  u.searchParams.set("prompt", "consent");
+  u.searchParams.set("state", state);
+  return u.toString();
+}
+
+/** Google let the person sign in but untick the calendar: without it we can't make meetings. */
+export class GoogleCalendarNotAllowed extends Error {}
+
+/** Trades the sign-in's code for Google's keys, then reads who signed in. */
+export async function googleConnect(code: string, redirectUri: string) {
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: redirectUri,
+      client_id: process.env.GOOGLE_OAUTH_CLIENT_ID ?? "",
+      client_secret: process.env.GOOGLE_OAUTH_CLIENT_SECRET ?? "",
+    }),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Google token exchange failed: ${res.status}`);
+  const tokens = (await res.json()) as { access_token?: string; refresh_token?: string; scope?: string };
+  if (!tokens.access_token || !tokens.refresh_token) throw new Error("Google token exchange returned no keys");
+  if (!(tokens.scope ?? "").split(" ").includes("https://www.googleapis.com/auth/calendar.events")) {
+    await googleRevoke(tokens.refresh_token);
+    throw new GoogleCalendarNotAllowed("Calendar access wasn't allowed");
+  }
+  const me = await fetch("https://openidconnect.googleapis.com/v1/userinfo", { headers: { Authorization: `Bearer ${tokens.access_token}` }, cache: "no-store" });
+  if (!me.ok) throw new Error(`Google userinfo failed: ${me.status}`);
+  const user = (await me.json()) as { sub?: string; email?: string };
+  return { refreshToken: tokens.refresh_token, accountEmail: user.email ?? null, providerUserId: user.sub ?? null };
+}
+
+/** Tells Google to forget our key (and every key from that grant). Best effort. */
+async function googleRevoke(token: string) {
+  const res = await fetch("https://oauth2.googleapis.com/revoke", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ token }),
+    cache: "no-store",
+  });
+  if (!res.ok) console.warn("Google revoke failed", { status: res.status });
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Saving and removing
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -160,6 +221,7 @@ export async function revokeStoredKey(userId: string, provider: VideoProvider) {
   if (!data) return;
   try {
     if (provider === "zoom") await zoomRevoke(openToken(data.refresh_token_enc));
+    else await googleRevoke(openToken(data.refresh_token_enc));
   } catch (e) {
     console.warn("Revoking the stored key failed", { provider, message: e instanceof Error ? e.message : String(e) });
   }

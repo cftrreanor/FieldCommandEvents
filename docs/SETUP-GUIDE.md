@@ -315,6 +315,39 @@ Zoom's pages change often, so the names below may differ a little.
    make sure `ZOOM_CLIENT_ID` and `ZOOM_CLIENT_SECRET` are the **Production** pair, and redeploy: then every organizer
    can connect.
 
+## Google Meet: a meeting for each family
+The same as Zoom, with Google: an organizer connects their Google account, and each video booking gets a private
+event in their Google Calendar with its own Meet link (no guests, so everyone asks to join and the organizer lets them
+in). Switched off until the keys below are in Vercel; until Google verifies the app, only testers can connect.
+
+1. **A Google Cloud project:** sign in at **console.cloud.google.com** with the business Google account → project menu →
+   **New project** → name it Field Command Events.
+2. **Turn on the Calendar API:** **APIs & Services → Library**, search **Google Calendar API**, **Enable**.
+3. **Branding** (**Google Auth Platform → Branding**, or "OAuth consent screen"): app name Field Command Events, support
+   email product@fieldcommandevents.com, the square logo (`docs/zoom-listing/app-icon-512.png`), home page
+   `https://www.fieldcommandevents.com`, privacy policy `https://www.fieldcommandevents.com/privacy`, terms (once
+   live), and **Authorized domain** `fieldcommandevents.com`.
+4. **Audience:** **External**, left in **Testing**. Under **Test users**, add the Google accounts you'll test with (up
+   to 100).
+5. **Data access → Add scopes:** `openid`, `.../auth/userinfo.email`, and `.../auth/calendar.events`. Nothing else. If it
+   asks why: "To make, move, and delete one private calendar event with a Google Meet link for each video booking an
+   organizer receives, and nothing else in their calendar."
+6. **Clients → Create client → Web application**, named Field Command Events. **Authorized redirect URIs:**
+   `https://fieldcommandevents.com/api/video/google/callback`, `https://www.fieldcommandevents.com/api/video/google/callback`,
+   and for QA `https://qa.fieldcommandevents.com/api/video/google/callback`. Copy the **Client ID** and **Client secret**
+   (in your password manager only).
+7. **Vercel → Settings → Environment Variables:** `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` (each
+   **Sensitive**), and `GOOGLE_TESTERS`: the emails people sign in to Field Command Events with, comma-separated. Then
+   **Redeploy**. Testers now see Google under **Account → Video accounts**, and "A Google Meet meeting for each family" on
+   **Where you'll meet**.
+8. **While it's in Testing,** Google ends each connection after 7 days: testers reconnect weekly (the app emails them
+   and shows "Reconnect Google" when it stops working).
+9. **Verification (before everyone can use it):** Google checks apps that ask for calendar access. You'll need: the
+   domain verified in **Google Search Console**, the privacy policy saying our use of Google data follows the "Google API
+   Services User Data Policy, including the Limited Use requirements" (a sentence for the attorney), and a short video
+   showing the Google sign-in and a meeting being made. Then **Audience → Publish app** and submit for verification. It
+   usually takes a few weeks. Once verified, add `GOOGLE_APPROVED` = `true` in Vercel and redeploy.
+
 ## Daily job (parent ID reminders and clean-up)
 Once a day Vercel runs a small job (set up in `vercel.json`, nothing to click). It emails
 parents the day before a school visitor event to remind them to bring their photo ID, and

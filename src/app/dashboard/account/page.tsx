@@ -194,16 +194,23 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <Link href={ZOOM_HELP_PAGE.path} className="inline-flex min-h-11 items-center text-sm font-medium text-brand underline underline-offset-4 dark:text-foreground">
             How Zoom works
           </Link>
-          {videoResult === "zoom-blocked" && (
+          {(videoResult === "zoom-blocked" || videoResult === "google-blocked") && (
             // Screen 3: say the likely cause and the way forward. Nothing was saved, so there's nothing lost.
             <div role="alert" className="mt-3 rounded-lg border border-warning bg-warning-soft p-4 text-sm leading-6">
               <p className="font-semibold text-warning">
-                <span aria-hidden>◆ </span>Zoom didn&apos;t let us connect
+                <span aria-hidden>◆ </span>
+                {videoResult === "zoom-blocked" ? "Zoom" : "Google"} didn&apos;t let us connect
               </p>
-              <p>Your school may need to approve new Zoom apps first. Ask your tech team to approve the {brand.name} app in the Zoom App Marketplace, then try again.</p>
+              <p>
+                {videoResult === "zoom-blocked"
+                  ? `Your school may need to approve new Zoom apps first. Ask your tech team to approve the ${brand.name} app in the Zoom App Marketplace, then try again.`
+                  : `Check that you allowed ${brand.name} to see and edit your calendar's events when Google asked. If your school manages your Google account, your tech team may need to allow the app first.`}
+              </p>
             </div>
           )}
-          {videoResult === "zoom-connected" && <p className="mt-3 text-sm font-semibold text-success">✓ Zoom connected</p>}
+          {(videoResult === "zoom-connected" || videoResult === "google-connected") && (
+            <p className="mt-3 text-sm font-semibold text-success">✓ {videoResult === "zoom-connected" ? "Zoom" : "Google"} connected</p>
+          )}
           <ul className="mt-4 space-y-3">
             {videoProviders.map((p) => {
               const c = connections.find((x) => x.provider === p);
