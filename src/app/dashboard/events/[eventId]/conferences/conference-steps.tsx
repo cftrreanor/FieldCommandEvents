@@ -1280,6 +1280,14 @@ function PlaceInner({
   const [waiting, setWaiting] = useState(initial.waiting_room_confirmed);
   const [join, setJoin] = useState<VideoJoin>(firstJoin(initial.video_join, initial.video_link, videoAccounts));
   const oneLink = join === "one_link";
+  // The pick shown first (decision K4) is saved too, on opening the step: a connected Zoom pre-picked over the saved
+  // "one link" only looked chosen, and Publish still asked for a link (owner's test, 2026-12-20).
+  useEffect(() => {
+    const f = formRef.current?.closest("form");
+    if (autosave && f && modesOf(initial).includes("video") && join !== (initial.video_join ?? "one_link")) auto.edited(f);
+    // Once, when the step opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // A meeting for each booking still needs its account connected (screens 1 and 3).
   const joinReady = oneLink || Boolean(videoAccounts && (videoAccounts.connected[join] !== undefined || videoAccounts.ownerElsewhere));
   const [left, setLeft] = useState<Record<string, boolean>>({});
