@@ -486,6 +486,23 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
     locked: ["Open the attached calendar invite to add it to your calendar, with the details.", bookingRows],
   },
   {
+    key: "family_booking_link",
+    group: "Families: conferences and meetings",
+    name: "Your meeting link",
+    description:
+      "Goes to each parent or guest when their own Zoom or Google Meet link is made after the confirmation went out (the confirmation said it was on its way). The calendar invite is updated with the link.",
+    fields: familyFields,
+    required: [],
+    private: childFields,
+    starting: {
+      subject: "Your meeting link: your {{kind}} with {{teacher}}, {{when}}",
+      heading: "Your meeting link for {{when}}",
+      body: "Hi {{first_name}}, here's the link for your {{kind}} {{about_child}} with {{teacher}} ({{event_name}}).",
+      button_label: "Change or cancel",
+    },
+    locked: ["An updated calendar invite is attached, with the link.", bookingRows],
+  },
+  {
     key: "family_booking_reminder",
     group: "Families: conferences and meetings",
     name: "Reminder the day before",

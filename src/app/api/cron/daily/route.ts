@@ -7,6 +7,7 @@ import { bookingEmail, bookingLink, withCallPhone, type Booking } from "@/lib/co
 import { loadConferenceSettings } from "@/lib/conference-settings";
 import { ADULTS, otherAdultNames, parentEmail, parentLink, type Child } from "@/lib/parents";
 import { runRetention } from "@/lib/retention";
+import { runVideoMeetings } from "@/lib/video-meetings";
 import { createAdminClient } from "@/lib/supabase/server";
 import { isSchemaError } from "@/lib/schema-check";
 import { loadCalendarEntries, sendContactReminder, sendItemsReminder, sendShiftReminder } from "@/lib/volunteer-emails";
@@ -70,6 +71,12 @@ async function runDailyJob() {
   const { data: emailsPurged, error: adminPurgeError } = await admin.rpc("purge_admin_records");
   if (adminPurgeError) console.error("purge_admin_records failed", adminPurgeError);
   const retention = await runRetention(admin);
+  // Each booking's own video meeting: removes the ones the purge above let go of, and backs up the every-few-minutes
+  // sweep (/api/cron/video).
+  const video = await runVideoMeetings({ limit: 200 }).catch((e) => {
+    if (!isSchemaError(e)) console.error("Video meetings in the daily job failed", e);
+    return null;
+  });
   // Invitation send records (for the hourly limit) after a day.
   const { error: sendsPurgeError } = await admin.rpc("purge_invitation_sends");
   if (sendsPurgeError && !isSchemaError(sendsPurgeError)) console.error("purge_invitation_sends failed", sendsPurgeError);
@@ -370,6 +377,7 @@ async function runDailyJob() {
     volunteersPurged: volunteersPurged ?? 0,
     emailsPurged: emailsPurged ?? 0,
     ...retention,
+    videoMeetings: video,
     reminded,
     unsent,
     volunteersReminded,

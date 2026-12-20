@@ -2,6 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { runVideoMeetings } from "@/lib/video-meetings";
+import { videoOwnerConnected } from "@/lib/video-accounts";
 import { linkFrom, passcodeFrom } from "@/lib/meeting-link";
 import { friendlyDbError, type ActionState } from "@/lib/action-state";
 import { requireUser } from "@/lib/auth";
@@ -18,6 +21,7 @@ import {
   MODES,
   type ConferenceBreak,
   type Mode,
+  type VideoJoin,
   type WeeklyRange,
   bookingsOutside,
 } from "@/lib/conferences";
@@ -39,6 +43,9 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function refresh(eventId: string) {
   revalidatePath(`/dashboard/events/${eventId}`, "layout");
+  // A rescheduled, canceled, or moved booking makes its own video meeting due (spec 2026-12-20 video links): move or
+  // remove it after the reply. Nothing due is one quick database call.
+  after(() => runVideoMeetings({ limit: 25 }).catch((e) => console.error("Video meetings after a change failed", e)));
 }
 
 /**
@@ -299,6 +306,10 @@ export async function saveMeetingPlace(eventId: string, _prev: ActionState, form
   const link = linkFrom(pasted);
   const passcode = String(formData.get("videoPasscode") ?? "").trim() || passcodeFrom(pasted) || "";
   const waitingRoom = formData.get("waitingRoom") === "on";
+  // How families join by video (spec 2026-12-20 video links): one pasted link, or a meeting made for each booking.
+  const pickedJoin = String(formData.get("videoJoin") ?? "one_link");
+  const videoJoin: VideoJoin = pickedJoin === "zoom" || pickedJoin === "google" ? pickedJoin : "one_link";
+  const ownMeetings = videoJoin !== "one_link";
   // One pasted link for everyone ("add it to each invite" is gone: decisions 2026-11-07).
   const ownLink = false;
   const venueName = String(formData.get("venueName") ?? "").trim().slice(0, 120);
@@ -327,7 +338,7 @@ export async function saveMeetingPlace(eventId: string, _prev: ActionState, form
     partial = ev?.status !== "published" && booked === 0;
   }
   const linkOk = /^https:\/\/\S+$/.test(link) && link.length <= 500;
-  if (video) {
+  if (video && !ownMeetings) {
     if (!linkOk && !(partial && !link)) fieldErrors.videoLink = "Paste your meeting link. It starts with https://";
     if (passcode.length > 50 || /\s/.test(passcode)) fieldErrors.videoPasscode = "Enter just the passcode, with no spaces.";
     // The words under the box on Where you'll meet, for conferences and meetings (spec 2026-12-10, section 8).
@@ -363,7 +374,14 @@ export async function saveMeetingPlace(eventId: string, _prev: ActionState, form
     video_link: video && linkOk ? link : null,
     waiting_room_confirmed: video && !ownLink && waitingRoom,
   };
-  let error = await saveSettings(eventId, { ...place, meeting_modes: modes, video_passcode: video && !ownLink && passcode ? passcode : null });
+  let error = await saveSettings(eventId, {
+    ...place,
+    meeting_modes: modes,
+    video_passcode: video && !ownLink && passcode ? passcode : null,
+    ...(video ? { video_join: videoJoin } : {}),
+  });
+  // Before the video-per-booking update (20270311000000): save the rest as one link.
+  if (isSchemaError(error) && video) error = await saveSettings(eventId, { ...place, meeting_modes: modes, video_passcode: video && !ownLink && passcode ? passcode : null });
   // Before the passcode update (20261229000000): save the rest, and say the passcode needs it.
   const noPasscode = isSchemaError(error);
   if (noPasscode) error = await saveSettings(eventId, { ...place, meeting_modes: modes });
@@ -374,6 +392,18 @@ export async function saveMeetingPlace(eventId: string, _prev: ActionState, form
     error = await saveSettings(eventId, { ...place, meeting_mode: single });
   }
   if (error) return { error: friendlyDbError(error) };
+  // Meetings are made in the account of whoever chose it. Someone else's that's still connected stays; otherwise it's
+  // the saver's own, if they've connected (use_my_video_account checks). A draft saves without it, and says so.
+  if (video && ownMeetings) {
+    const { settings: now } = await loadConferenceSettings(supabase, eventId);
+    if (!(await videoOwnerConnected(now))) {
+      const { error: ownerError } = await supabase.rpc("use_my_video_account", { ev: eventId, p_provider: videoJoin });
+      if (ownerError && !partial) {
+        refresh(eventId);
+        return { error: `Saved, but ${videoJoin === "zoom" ? "Zoom" : "Google"} isn't connected yet. Connect it to make each meeting.` };
+      }
+    }
+  }
   refresh(eventId);
   if (noPasscode && passcode) return { ok: true, message: "Saved, except the passcode: that needs a database update first. Please write to us." };
   return { ok: true, message: "Saved." };
