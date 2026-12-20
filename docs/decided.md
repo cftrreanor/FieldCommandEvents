@@ -185,7 +185,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Children's names never go in email subjects (2026-12-11-email-editor).
 - People joining from a link never make an account or see ads; organizers sign in and pay after the pilot (2026-11-10-positioning #4).
 - One Privacy page at /privacy: plain promise, then the attorney's wording, always open; nothing publishes until the attorney approves (2026-11-29-privacy-page).
-- The Privacy Policy at /privacy is the attorney's sections word for word, with the plain facts (what's collected, who sees it, who handles it, when it's deleted) from src/lib/privacy-facts.ts between them, shared with the Data privacy page so the two never disagree; it publishes once the attorney says yes to the preview (owner, 2026-12-20).
+- The Privacy Policy at /privacy is the attorney's sections word for word, with the plain facts (what's collected, who sees it, who handles it, when it's deleted) from src/lib/privacy-facts.ts between them, shared with the Data privacy page so the two never disagree; cleared to publish by the owner after a call with the attorney (owner, 2026-12-20).
 - Zoom's app reviewers sign in on the QA site with a passcode, not the live site (owner, 2026-12-20).
 - Feedback is deleted after a year; tracker and team-email copies are deleted by hand (2026-11-29-privacy-page light check #3).
 - Coordinator lists show a name only once they accept or are already on the team (2026-11-20-duplicate-event built #3).
