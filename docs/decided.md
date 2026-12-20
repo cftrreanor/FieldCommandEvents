@@ -187,6 +187,13 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - One Privacy page at /privacy: plain promise, then the attorney's wording, always open; nothing publishes until the attorney approves (2026-11-29-privacy-page).
 - Feedback is deleted after a year; tracker and team-email copies are deleted by hand (2026-11-29-privacy-page light check #3).
 - Coordinator lists show a name only once they accept or are already on the team (2026-11-20-duplicate-event built #3).
+- Public sign-up pages and their confirmation emails carry trust signals: the group's name, "sign-ups by [product]", "No account needed, no ads, and no spam" ("No password needed" for directors), who sees each field, and the deletion rule plus date ("kept for 10 days after the event ends, then deleted on May 5, 2027"), with a link to /your-info. No product promotion on them (2026-12-17-trust-signals).
+- Band directors can choose "Don't keep my details" (unchecked by default): deleted 30 days after the event, account access ending then too. /your-info and the 2-year lines don't mention it (owner, 2026-12-17).
+- On pages with a pinned bar, the deletion line sits just above the bar, never inside it (2026-12-17-trust-signals #3).
+- The volunteer phone hint says helpers see it "only on the day of your shift", without naming the 3-hours-before case for shifts before 3 AM (owner, 2026-12-17-trust-signals built #11).
+- /your-info with an event shows only that person's four answers (what we have, who sees it, when it's deleted, what we email you) on one phone screen, then "How it works for other people at events" closed; with no event, the full page by task. Every link from a public page or email carries the event and role (2026-12-18-your-info-by-event).
+- Cancelling deletes right away for every kind: a volunteer who cancels their last shift or item is deleted with it, unless someone they signed up is still on (owner, 2026-12-18-your-info-by-event #2).
+- Email hints list every email the person gets and end "No spam or targeted ads." Link previews say "No account needed · Deleted after the event" (history groups "Phone deleted after the event"; directors "No password needed") (owner, 2026-12-18).
 
 ## Packages, pricing, and limits
 
@@ -224,6 +231,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Item-only sign-ups get an all-day calendar invite on the event's first day; taking someone off an item sends a short email (2026-12-10-item-invite II1, II3).
 - Names in emails are joined with "and", using the Oxford comma for three or more (2026-12-06-volunteer-event #52).
 - Email editor: calendar notes can't be blank; sentences about other people can be (2026-12-11-email-editor EE2).
+- Sign-up confirmations come from "[Group] via [product]" and end with which other emails they'll get and the deletion date (2026-12-17-trust-signals).
 
 ## Website pages
 

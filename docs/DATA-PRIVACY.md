@@ -1,6 +1,6 @@
 # Student data privacy: district packet and Texas agreement exhibits
 
-**Draft for attorney review, October 2026; facts brought up to date December 1, 2026 (second round of live fixes).** Facts are taken from the code and database as of
+**Draft for attorney review, October 2026; facts brought up to date December 17, 2026 (trust signals on the sign-up pages).** Facts are taken from the code and database as of
 this date. Items marked **[confirm]** need a check outside the code (a vendor setting or a
 business decision). Keep this file current: any change to what's collected, who can see it, or
 when it's deleted must be reflected here and on the website's Student data privacy page.
@@ -261,27 +261,34 @@ Deletion runs automatically every day. Row for row the same as the website's pag
 |---|---|
 | Families' and children's details from visitor registration and check-in, including check-in times and front-office marks, and the visitor check-in report | 30 days after the event |
 | Parent-teacher conference and meeting bookings | 30 days after the conference or meeting, or for weekly hours, 30 days after each meeting, and right away when it's canceled |
-| Volunteers' details, including volunteers under 18: names, ages, email addresses, phone numbers, check-in times, and what they signed up to bring | 10 days after the event |
+| Volunteers' details, including volunteers under 18: names, ages, email addresses, phone numbers, check-in times, and what they signed up to bring | 10 days after the event, or right away when they cancel everything they signed up for (once anyone they signed up has canceled too) |
 | A record of the permission given for each volunteer under 18: the volunteer's name with the last name cut to its initial, the event, the name and email address of whoever signed them up, the date and time, and the exact words they confirmed | Kept permanently, as proof of permission |
-| Only for organizers with volunteer tracking: adult volunteers' names, email addresses, and how many shifts they signed up for and checked in to (the organizer's volunteer history) | 2 years after their last event, or right away when the organizer removes them |
+| Only for organizers with volunteer tracking, and only for volunteers who signed up while it was on: adult volunteers' names, email addresses, and how many shifts they signed up for and checked in to (the organizer's volunteer history) | 2 years after their last event, or right away when the organizer removes them |
 | Files shared with an event | 30 days after the event |
 | Booth partners' contact details | 15 months after the event |
-| Band and group directors' contact details, their accessibility and staging needs, and their meal note | 2 years after the event, so a contest can invite them back |
+| Band and group directors' contact details, their accessibility and staging needs, and their meal note | 2 years after the event, so a contest can invite them back, or 30 days after it when the director chooses "Don't keep my details" |
 | Feedback sent to us, including any screenshot | 1 year after it's sent. The copies in our issue tracker and team email are deleted by hand once we've dealt with them |
 | Requests from our website's pilot sign-up and pricing forms, and from a sign-up offer page like /tmea | 1 year after they're sent. A request that became an account stays with the account |
-| Records of the emails we sent | 14 to 180 days after sending |
+| Records of the emails we sent | 14 to 180 days after sending, and sooner when the details they were about are deleted (unless the address has a sign-in account) |
 | Organizer and team sign-in accounts and their sign-in history | 90 days after the organizer's account is closed |
-| Directors' sign-in accounts | When they ask us to delete them |
+| Directors' sign-in accounts | With their contact details (above), unless they also help run an event; 7 days after it's made when the director never confirmed their code; or when they ask |
 | Totals without names for visitor days: how many families, adults, and children registered, how many adults checked in, and how many were sent to the front office | Kept with the event |
 | A closed account and everything in it, except the permission records for volunteers under 18 | 90 days after it's closed |
 
 Details behind the rows: conference bookings
-follow `20261211000000_conference_weekly_hours.sql`. Volunteers' shift totals are kept without names.
+follow `20261211000000_conference_weekly_hours.sql`. A volunteer who cancels their last shift or item is deleted with the cancel (20270309000000_cancel_deletes_volunteer.sql), unless someone they signed up is still signed up; an organizer releasing a no-show keeps the record until the 10-day clean-up. The cancel email is sent from details read before the delete, and the record of emails sent to that address is then removed unless another sign-up, registration, or booking still uses it. Emails waiting to be sent about sign-up changes (signup_change_emails) and room schedules (room_schedule_emails) are deleted with the details they're about, and sent ones after 7 days. Volunteers' shift totals are kept without names.
 Band meal notes were added to the 2-year clean-up on 2026-11-29 (purge_band_directors in
 20270212000000_privacy_live_fixes.sql, which also clears notes left on registrations cleared before).
 
-Directors' sign-in accounts have no automatic deletion rule yet (see Part 3); they're deleted when
-they ask.
+Directors' sign-in accounts are deleted with their contact details, 2 years after the event or 30 days
+after it if the director chose "Don't keep my details" (on the registration form, or later from the link in
+their confirmation email). An account that also has an organizer or team role is kept. A registration
+started with a code that was never confirmed is deleted after 7 days, with the account made for it if it was
+never signed in to and has no other use (20270308000000_trust_signals.sql).
+
+Every public sign-up page and confirmation email (2026-12-17) shows the event's own deletion date
+("kept for 10 days after the event ends, then deleted on May 5, 2027"), and links to a short page, /your-info,
+that sums up this table for the people signing up.
 
 The Account Host can also delete an event at any time, which removes everything attached to it
 right away. Permission records for volunteers under 18 are kept even then (the website says so too). Emails and calendar invites already sent (to families, volunteers, directors, and
@@ -397,7 +404,6 @@ addresses, or screenshots), and Google (Maps Platform, no personal information),
    district may ask for deletion of everything:
    - admin activity log;
    - records of removed team members;
-   - directors' sign-in accounts;
    - names on contest-day activity notes, which go when the event is deleted;
    - unused invitations;
    - Supabase's sign-in audit log.

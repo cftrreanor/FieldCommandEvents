@@ -17,7 +17,10 @@ export function GuestRegister({
   chaperoneLimit,
   kind,
   meals = null,
+  trust,
 }: {
+  /** The trust words and "Don't keep my details" box (src/components/band-form.tsx). */
+  trust: { organizer: string; lastDay: string; slug: string };
   eventId: string;
   classifications: string[];
   chaperoneLimit: number;
@@ -72,7 +75,7 @@ export function GuestRegister({
           submitLabel={`Register ${kind}`}
           kind={kind}
           meals={meals}
-          emailHint="We'll send a code here to confirm your registration."
+          trust={{ ...trust, guest: true }}
         />
       </div>
     </>

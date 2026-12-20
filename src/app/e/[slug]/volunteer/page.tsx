@@ -1,6 +1,9 @@
+import { signupPreview } from "@/lib/signup-preview";
 import type { Metadata } from "next";
 import { EventHeaderBar, EventHeading } from "@/components/event-brand";
-import { loadEventBrand } from "@/lib/event-brand";
+import { loadEventBrand, loadOrganizerName } from "@/lib/event-brand";
+import { TrustLine } from "@/components/trust-line";
+import { TrustProvider } from "@/components/trust-context";
 import Link from "next/link";
 import { Card } from "@/components/ui";
 import { missing } from "@/lib/schema-check";
@@ -72,7 +75,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   // "More ways to help" puts the account's other events on this page, so while it can show, search engines are asked
   // not to list the page (owner, 2026-11-21).
   const block = event.status === "published" && (await orgPageOn(event.id));
-  return { title: `Volunteer: ${event.name}`, ...(block ? { robots: { index: false, follow: false } } : {}) };
+  return {
+    title: `Volunteer: ${event.name}`,
+    ...(await signupPreview((await params).slug)),
+    ...(block ? { robots: { index: false, follow: false } } : {}),
+  };
 }
 
 export default async function VolunteerSignupPage({
@@ -186,11 +193,16 @@ export default async function VolunteerSignupPage({
   const published = event.status === "published";
   const closed = published && ((!isOpen && !opensOn) || allPartsClosed);
   const mode: MoreMode = closed ? "closed" : isOpen && allTaken ? "full" : "open";
-  const [keepsHistory, pageOn, contact] = await Promise.all([
+  const [keepsHistory, pageOn, contact, organizerName] = await Promise.all([
     keepsVolunteerHistory(event.id),
     published ? orgPageOn(event.id) : false,
     closed && !fairDay ? closedContact(event.id) : null,
+    loadOrganizerName(slug),
   ]);
+  const organizer = organizerName ?? event.name;
+  // Trust signals (2026-12-17): the group's name under the event's, and the facts the form's words need. History is
+  // only for shift sign-ups.
+  const trust = { organizer, lastDay: event.ends_on, slug, keepsHistory: keepsHistory && !itemsOnly };
   const more = published ? (
     <Suspense fallback={null}>
       <MoreWays eventId={event.id} mode={mode} />
@@ -240,7 +252,8 @@ export default async function VolunteerSignupPage({
   );
   const volHeading = (
     <EventHeading band={band} eyebrow={itemsOnly ? "Sign-up" : "Volunteer sign-up"} title={event.name}>
-      <p className="mt-1 text-muted">{dayLine}</p>
+      <TrustLine organizer={organizer} />
+      <p className="mt-3 text-muted">{dayLine}</p>
       <p className="text-muted">
         {[event.venue_name, event.venue_address].filter(Boolean).join(" · ")} ·{" "}
         <a
@@ -258,7 +271,8 @@ export default async function VolunteerSignupPage({
   );
   const heading = confirmStep ? (
     <EventHeading band={band} title={event.name} compact>
-      <p className="mt-1 text-sm text-muted">
+      <TrustLine organizer={organizer} />
+      <p className="mt-2 text-sm text-muted">
         {formatDateRange(event.starts_on, event.ends_on)} · {[event.venue_name, event.venue_address].filter(Boolean).join(" · ")}
       </p>
     </EventHeading>
@@ -267,7 +281,8 @@ export default async function VolunteerSignupPage({
       full={volHeading}
       short={
         <EventHeading band={band} eyebrow={itemsOnly ? "Sign-up" : "Volunteer sign-up"} title={event.name} compact>
-          <p className="mt-1 text-muted">{dayLine}</p>
+          <TrustLine organizer={organizer} promise={false} />
+          <p className="mt-2 text-muted">{dayLine}</p>
         </EventHeading>
       }
     />
@@ -275,7 +290,8 @@ export default async function VolunteerSignupPage({
     volHeading
   ) : (
     <EventHeading band={band} eyebrow={itemsOnly ? "Sign-up" : "Volunteer sign-up"} title={event.name}>
-      <p className="mt-2 text-muted">
+      <TrustLine organizer={organizer} />
+      <p className="mt-3 text-muted">
         {/* The day and the event's hours, with the zone (built check); without hours yet, the zone alone. */}
         {formatDateRange(event.starts_on, event.ends_on)} ·{" "}
         {vol && event.window_start && event.window_end ? formatTimeRange(event.window_start, event.window_end, tz) : `All times ${zoneName(tz)}`}
@@ -311,7 +327,7 @@ export default async function VolunteerSignupPage({
 
   if (confirmStep && wanted) {
     return (
-      <>
+      <TrustProvider value={trust}>
         <EventHeaderBar slug={slug} />
         {band && heading}
         <main className={`mx-auto w-full max-w-2xl flex-1 px-4 ${vol ? "py-4 sm:py-8" : "py-4 sm:py-10"}`}>
@@ -334,8 +350,6 @@ export default async function VolunteerSignupPage({
               }
               needs={{ name: !remembered, email: !remembered, phone: !remembered?.phone }}
               via={viaShort!}
-              keepsHistory={keepsHistory}
-              eventName={event.name}
               pickHref={`/e/${slug}/volunteer?via=${viaShort}`}
               underHref={stepHref({ form: "full", minor: "1", fresh: "1" })}
               childHref={stepHref(remembered ? { form: "full", who: "children" } : { form: "full", fresh: "1", who: "children" })}
@@ -347,7 +361,7 @@ export default async function VolunteerSignupPage({
             />
           </div>
         </main>
-      </>
+      </TrustProvider>
     );
   }
 
@@ -359,7 +373,7 @@ export default async function VolunteerSignupPage({
   );
 
   return (
-    <>
+    <TrustProvider value={trust}>
     {/* An items-only page has no Sign in (spec 2026-12-07, screen 21): nobody needs an account to bring something. */}
     <EventHeaderBar slug={slug}>{itemsOnly ? <span /> : undefined}</EventHeaderBar>
     {band && heading}
@@ -446,7 +460,6 @@ export default async function VolunteerSignupPage({
               vol={vol}
               disabled={!isOpen}
               opensOn={opensOn ? signupWhen(event) : undefined}
-              keepsHistory={keepsHistory}
               via={via === "direct" ? undefined : via}
               more={more}
               moreBelow={pageOn}
@@ -476,7 +489,7 @@ export default async function VolunteerSignupPage({
 
       {(mode !== "open" || publicStations.length === 0) && alreadySigned}
     </main>
-    </>
+    </TrustProvider>
   );
 }
 

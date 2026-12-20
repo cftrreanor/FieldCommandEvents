@@ -1,5 +1,6 @@
 "use client";
 
+import { BOOKING_EMAIL_HINT } from "@/lib/trust";
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { ActionPendingContext } from "@/components/action-form";
@@ -36,7 +37,6 @@ export function BookingForm({
   times,
   modes,
   teacher,
-  shared = false,
   place,
   zone,
   askChild = true,
@@ -45,15 +45,16 @@ export function BookingForm({
   contact = null,
   preview = false,
   privacy,
+  whoSees,
 }: {
+  /** Who sees a booking, as the phone and note hints say it (trust signals: src/lib/trust.ts bookingWhoSees). */
+  whoSees: string;
   action: (prev: BookingState, formData: FormData) => Promise<BookingState>;
   times: OpenTime[];
   /** The ways the teacher offers; with more than one, the family picks. */
   modes: Mode[];
   /** The teacher's name, as families see it. */
   teacher: string;
-  /** Its hosts also send booking emails to other addresses, so the note says so. */
-  shared?: boolean;
   /** The room and school, for meeting in person. */
   place: string;
   /** The conference's time zone by name, e.g. "Central Time". */
@@ -68,7 +69,7 @@ export function BookingForm({
   contact?: string | null;
   /** The organizer previewing a draft: no Book button. */
   preview?: boolean;
-  /** "Who sees your details": at the form's end, above the bar, and under "You're booked" while open times remain. */
+  /** How long it's kept, with "How we handle your info": at the form's end, above the bar, and under "You're booked". */
   privacy?: ReactNode;
 }) {
   const router = useRouter();
@@ -412,7 +413,7 @@ export function BookingForm({
                   <Field label="Name">
                     <Input required maxLength={120} value={p.name} onChange={(e) => set(i, { name: e.target.value })} autoComplete={i ? "off" : "name"} />
                   </Field>
-                  <Field label="Email">
+                  <Field label="Email" hint={i === 0 ? BOOKING_EMAIL_HINT : undefined}>
                     <Input
                       required
                       type="email"
@@ -424,7 +425,7 @@ export function BookingForm({
                   </Field>
                   {/* Phone calls: the first parent's number is the one asked for above. */}
                   {!(askPhone && i === 0) && (
-                    <Field label="Mobile phone (optional)">
+                    <Field label="Mobile phone (optional)" hint={i === 0 ? `Only ${whoSees} see it.` : undefined}>
                       <Input type="tel" maxLength={30} value={p.phone} onChange={(e) => set(i, { phone: e.target.value })} autoComplete={i ? "off" : "tel"} />
                     </Field>
                   )}
@@ -454,13 +455,13 @@ export function BookingForm({
             <Field
               label="Anything you'd like to talk about? (optional)"
               // Without the child's name, the note isn't about a student, so no medical caution.
-              hint={`Only ${teacher}${shared ? ", their helpers, and the people they've chosen to notify" : " and their helpers"} see your note.${askChild ? " Please leave out health or medical details; share those with the school directly." : ""}`}
+              hint={`Only ${whoSees} see your note.${askChild ? " Please leave out health details." : ""}`}
             >
               <Textarea name="note" rows={3} maxLength={500} defaultValue={state.values?.note} />
             </Field>
           </section>
 
-          {/* "Who sees your details" in full, after the note as before, at the form's end above the bar (never after Book). */}
+          {/* How long the booking is kept, at the form's end just above the bar (never after Book). */}
           {privacy}
           {/* The security check, where it asks for a tap: at the form's end, just above the bar. */}
           {!preview && <BotCheck />}

@@ -160,17 +160,23 @@ export function emailShell({
   footer,
   logoUrl,
   preheader,
+  fine,
+  tagline = true,
 }: {
   content: string;
-  /** Lines under the card; the product name and tagline always come last. */
+  /** Lines under the card; the product name and tagline come last, unless `tagline` is false. */
   footer?: string[];
+  /** A confirmation's trust lines (already HTML), first under the card (trust signals, 2026-12-17). */
+  fine?: string;
+  /** Off for people who signed up: no promotion of the product in their emails. */
+  tagline?: boolean;
   logoUrl?: string | null;
   preheader?: string;
 }) {
   const hidden = preheader
     ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#f4f2ee">${escape(preheader)}${"&#8199;&#847;".repeat(40)}</div>`
     : "";
-  const lines = [...(footer ?? []).map(escape), `${escape(brand.name)} · ${escape(brand.tagline)}`];
+  const lines = [...(footer ?? []).map(escape), ...(tagline ? [`${escape(brand.name)} · ${escape(brand.tagline)}`] : [])];
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0;padding:0;background:#f4f2ee">
 ${hidden}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f2ee;padding:24px 12px">
 <tr><td align="center">
@@ -179,7 +185,8 @@ ${hidden}<table role="presentation" width="100%" cellpadding="0" cellspacing="0"
 <tr><td style="background:#ffffff;border:1px solid ${LINE};border-top:0;border-radius:0 0 12px 12px;padding:28px;color:${INK}">
 ${content}
 </td></tr>
-<tr><td style="padding:16px 28px;font-size:13px;line-height:20px;color:${MUTED};text-align:center">${lines.join("<br>")}</td></tr>
+${fine ? `<tr><td style="padding:20px 28px 4px">${fine}</td></tr>` : ""}
+${lines.length ? `<tr><td style="padding:16px 28px;font-size:13px;line-height:20px;color:${MUTED};text-align:center">${lines.join("<br>")}</td></tr>` : ""}
 </table>
 </td></tr>
 </table>

@@ -1,3 +1,4 @@
+import { signupPreview } from "@/lib/signup-preview";
 import type { Metadata } from "next";
 import { FileLinks } from "@/components/file-links";
 import { filesFor } from "@/lib/event-files";
@@ -67,8 +68,9 @@ async function loadEvent(slug: string) {
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const event = await loadEvent((await params).slug);
-  return { title: event?.name ?? "Event" };
+  const { slug } = await params;
+  const event = await loadEvent(slug);
+  return { title: event?.name ?? "Event", ...(await signupPreview(slug)) };
 }
 
 /**

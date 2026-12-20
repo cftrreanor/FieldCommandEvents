@@ -3,7 +3,7 @@
 import { friendlyDbError, type ActionState } from "@/lib/action-state";
 import { getUser } from "@/lib/auth";
 import { createRegistration } from "@/lib/band-registration";
-import { bandColumns, parseBand, registrationIsOpen } from "@/lib/bands";
+import { bandColumns, forgetChoice, parseBand, registrationIsOpen } from "@/lib/bands";
 import { getOrigin } from "@/lib/data";
 import { emailLayout, sendEmail } from "@/lib/email";
 import { groupWords } from "@/lib/event-types";
@@ -14,11 +14,12 @@ import { createAdminClient, createClient } from "@/lib/supabase/server";
 // form, then confirm with a code we email them (or that email's button).
 // Nothing is registered until they do. See 20261208000000_pending_band_registrations.sql.
 
-type Details = ReturnType<typeof bandColumns> | FestivalColumns;
+type Details = (ReturnType<typeof bandColumns> | FestivalColumns) & { forget_after_event?: boolean };
 type Pending = { id: string; event_id: string; email: string; details: Details; sent_at: string };
 
 export type GuestState = ActionState & { pending?: { id: string; email: string; bandName: string } };
 
+// Held answers expire after this; the daily clean-up deletes them (and an account made only for the code).
 const KEEP_DAYS = 7;
 const RESEND_SECONDS = 60;
 
@@ -34,7 +35,7 @@ async function loadEvent(eventId: string) {
 }
 
 /** Email the code (and a button that does the same) to finish the registration. */
-async function sendCode(pending: Pending, event: { slug: string; name: string; event_type: string | null }) {
+async function sendCode(pending: Pending, event: { id: string; slug: string; name: string; event_type: string | null }) {
   const admin = createAdminClient();
   // Makes the account if this is someone new; we send the email ourselves.
   const link = await admin.auth.admin.generateLink({ type: "magiclink", email: pending.email });
@@ -57,7 +58,8 @@ async function sendCode(pending: Pending, event: { slug: string; name: string; e
     },
     footer: `If you didn't register a ${one} for ${event.name}, you can ignore this email. Nothing is registered until it's confirmed.`,
   });
-  return sendEmail({ to: pending.email, subject: `${code} is your code to finish registering ${pending.details.band_name}`, html, text });
+  // From the group's name, like the confirmation that follows it (trust signals, 2026-12-17).
+  return sendEmail({ to: pending.email, subject: `${code} is your code to finish registering ${pending.details.band_name}`, html, text, eventId: event.id, fromGroup: true });
 }
 
 /** The form, filled in by someone who isn't signed in: hold it, and email them a code. */
@@ -65,7 +67,7 @@ export async function startGuestRegistration(eventId: string, _prev: GuestState,
   const user = await getUser();
   const parsed = parseBand(formData);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  const details = bandColumns(parsed.data);
+  const details = { ...bandColumns(parsed.data), ...forgetChoice(formData) };
   // Signed in after all (another tab): register straight away.
   if (user) return createRegistration(eventId, user, details);
 
@@ -84,8 +86,6 @@ async function hold(event: NonNullable<Awaited<ReturnType<typeof loadEvent>>>, a
   const eventId = event.id;
   const admin = createAdminClient();
   const email = address.trim().toLowerCase();
-  const cutoff = new Date(Date.now() - KEEP_DAYS * 86400000).toISOString();
-  await admin.from("pending_band_registrations").delete().lt("created_at", cutoff);
   // Their latest try replaces an earlier one for the same band.
   await admin
     .from("pending_band_registrations")
@@ -113,10 +113,11 @@ export async function startFestivalGuest(eventId: string, _prev: GuestState, for
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "Your email: enter an email address we can send the code to" };
   const parsed = parseFestival(formData, event, email);
   if ("error" in parsed) return { error: parsed.error };
-  if (user) return createRegistration(eventId, user, parsed.columns);
+  const columns = { ...parsed.columns, ...forgetChoice(formData) };
+  if (user) return createRegistration(eventId, user, columns);
   const { data: full } = await createAdminClient().rpc("group_event_full", { ev: eventId });
   if (full) return { error: "This festival is full. Contact the organizer to ask about a spot." };
-  return hold(event, email, parsed.columns);
+  return hold(event, email, columns);
 }
 
 async function loadPending(id: string) {
@@ -124,6 +125,7 @@ async function loadPending(id: string) {
     .from("pending_band_registrations")
     .select("id, event_id, email, details, sent_at")
     .eq("id", id)
+    .gte("created_at", new Date(Date.now() - KEEP_DAYS * 86400000).toISOString())
     .maybeSingle();
   return data as Pending | null;
 }
