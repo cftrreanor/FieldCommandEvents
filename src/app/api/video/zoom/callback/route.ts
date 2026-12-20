@@ -20,6 +20,10 @@ export async function GET(request: NextRequest) {
     res.cookies.set(OAUTH_COOKIE, "", { path: "/api/video", maxAge: 0 });
     return res;
   };
+  // Started from Zoom's side ("Add" in Zoom's App Marketplace): there's no state of ours to check, so the code isn't
+  // trusted. Start our own Connect instead (signing in first if needed); Zoom already said yes, so it comes straight
+  // back here with a state we can check.
+  if (!saved) return NextResponse.redirect(new URL("/api/video/zoom/connect?return=/dashboard/account", origin));
   const user = await getUser();
   if (!user) return NextResponse.redirect(new URL("/login", origin));
   const params = request.nextUrl.searchParams;
