@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { requireUser } from "@/lib/auth";
 import { isPlacesConfigured } from "@/lib/places";
+import { readyProviders, type VideoProvider } from "@/lib/video-accounts";
 import { saveMeetingPlace } from "../actions";
 import { ConferencePlaceForm } from "../conference-steps";
 import { lastRoomFrom, loadMeetingSetup } from "../load";
@@ -12,9 +14,20 @@ export const metadata: Metadata = { title: "Where you'll meet" };
  * (specs 2026-12-08 and 2026-12-10): the same step page before and after publishing. Once published, or with people
  * booked, it saves all or nothing with Save, and emails nobody, as before (issue 418).
  */
-export default async function MeetingPlaceStep({ params }: PageProps<"/dashboard/events/[eventId]/conferences/place">) {
+export default async function MeetingPlaceStep({ params, searchParams }: PageProps<"/dashboard/events/[eventId]/conferences/place">) {
   const { eventId } = await params;
+  const { video: videoResult } = (await searchParams) as { video?: string };
   const s = await loadMeetingSetup(eventId);
+  // Zoom and Google, for organizers who can connect them (the tester switch: lib/video-accounts).
+  const user = await requireUser();
+  const providers = readyProviders(user.email);
+  const [{ data: mine }, { data: me }] = providers.length
+    ? await Promise.all([s.supabase.rpc("my_video_connections"), s.supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle()])
+    : [{ data: null }, { data: null }];
+  const connected: Partial<Record<VideoProvider, string>> = {};
+  for (const c of (mine ?? []) as { provider: VideoProvider; account_email: string | null; status: string }[]) {
+    if (c.status === "connected") connected[c.provider] = c.account_email ?? "";
+  }
   const live = s.published || s.booked > 0;
   const last = s.settings.room ? null : await lastRoomFrom(s.supabase, s.event.organization_id, eventId);
   return (
@@ -33,6 +46,18 @@ export default async function MeetingPlaceStep({ params }: PageProps<"/dashboard
         booked={live ? s.upcoming : 0}
         meetingsHref={`${s.base}/meetings`}
         kind={s.meeting ? "meeting" : "conference"}
+        videoAccounts={
+          providers.length
+            ? {
+                providers,
+                connected,
+                ownerElsewhere: Boolean(s.videoConnected && s.settings.video_owner && s.settings.video_owner !== user.id),
+                returnTo: `${s.base}/place`,
+                blocked: videoResult === "zoom-blocked" || videoResult === "google-blocked",
+                name: me?.full_name?.trim() || "you",
+              }
+            : undefined
+        }
         draft={
           live
             ? undefined

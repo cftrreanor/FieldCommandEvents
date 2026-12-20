@@ -1,0 +1,26 @@
+import { timingSafeEqual } from "node:crypto";
+import * as Sentry from "@sentry/nextjs";
+import { NextResponse, type NextRequest } from "next/server";
+import { runVideoMeetings } from "@/lib/video-meetings";
+
+// Every few minutes (Supabase pg_cron calls it: docs/SETUP-GUIDE.md, "Zoom: a meeting for each family"): makes,
+// moves, and removes each booking's own video meeting that's due, and retries the ones Zoom didn't answer. The daily
+// job runs it too, as a backstop. Called with the CRON_SECRET, like the daily job.
+
+export const maxDuration = 120;
+
+export async function GET(request: NextRequest) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return NextResponse.json({ error: "CRON_SECRET is not set" }, { status: 503 });
+  const given = Buffer.from(request.headers.get("authorization") ?? "");
+  const expected = Buffer.from(`Bearer ${secret}`);
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+  try {
+    return NextResponse.json(await runVideoMeetings({ limit: 50 }));
+  } catch (e) {
+    Sentry.captureException(e);
+    return NextResponse.json({ error: "Video meetings failed" }, { status: 500 });
+  }
+}

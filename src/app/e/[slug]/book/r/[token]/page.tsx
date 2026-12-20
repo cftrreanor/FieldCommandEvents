@@ -81,7 +81,7 @@ export default async function ManageBookingPage({ params }: Params) {
                 rel="noreferrer"
                 className="mt-2 inline-flex min-h-11 items-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand-hover"
               >
-                Join the meeting
+                {place.joinLabel ?? "Join the meeting"}
               </a>
             )}
           </div>

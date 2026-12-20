@@ -48,6 +48,7 @@ import {
   type ConferenceSettings,
   type Mode,
   type Schedule,
+  type VideoJoin,
 } from "@/lib/conferences";
 import { bookerCount, setupWords, words, type SetupWords } from "@/lib/kind-words";
 import { listAnd } from "@/lib/duplicate-words";
@@ -55,6 +56,7 @@ import { linkFrom, passcodeFrom } from "@/lib/meeting-link";
 import { displayTime, formatDuration } from "@/lib/schedule";
 import { formatDate, US_TIMEZONES } from "@/lib/time";
 import { Info } from "../volunteer-publish-parts";
+import { firstJoin, VideoJoinChoice, type VideoAccounts } from "./video-join";
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 type Next = { href: string; label: string };
@@ -1239,6 +1241,7 @@ function PlaceInner({
   booked = 0,
   meetingsHref,
   kind = "conference",
+  videoAccounts,
 }: {
   action: Action;
   initial: ConferenceSettings;
@@ -1258,6 +1261,8 @@ function PlaceInner({
   /** Live: Your meetings, for "See the 4 people who booked". */
   meetingsHref?: string;
   kind?: SetupKind;
+  /** Zoom and Google for this organizer (spec 2026-12-20 video links); absent when neither is open to them. */
+  videoAccounts?: VideoAccounts;
 }) {
   const w = setupWords(kind);
   const autosave = Boolean(draft);
@@ -1273,6 +1278,10 @@ function PlaceInner({
   const [link, setLink] = useState(initial.video_link ?? "");
   const [passcode, setPasscode] = useState(initial.video_passcode ?? "");
   const [waiting, setWaiting] = useState(initial.waiting_room_confirmed);
+  const [join, setJoin] = useState<VideoJoin>(firstJoin(initial.video_join, initial.video_link, videoAccounts));
+  const oneLink = join === "one_link";
+  // A meeting for each booking still needs its account connected (screens 1 and 3).
+  const joinReady = oneLink || Boolean(videoAccounts && (videoAccounts.connected[join] !== undefined || videoAccounts.ownerElsewhere));
   const [left, setLeft] = useState<Record<string, boolean>>({});
   const [tried, setTried] = useState(false);
   const [venueNow, setVenueNow] = useState<{ name: string; address: string } | null>(null);
@@ -1285,9 +1294,9 @@ function PlaceInner({
   // Problems said under each box, once it's been left or Next pressed (L22). The rules are saveMeetingPlace's.
   const problems = {
     room: inPerson && !room.trim() && (tried || left.room) ? "Fill this in" : null,
-    link: video && link.trim() && !linkOk && (tried || left.link) ? "Paste the whole link. It starts with https://" : video && !link.trim() && tried ? "Fill this in" : null,
-    passcode: video && /\s/.test(passcode) ? "Just the passcode, with no spaces" : null,
-    waiting: video && !waiting && tried ? "Turn on the waiting room or lobby, then check this box" : null,
+    link: video && oneLink && link.trim() && !linkOk && (tried || left.link) ? "Paste the whole link. It starts with https://" : video && oneLink && !link.trim() && tried ? "Fill this in" : null,
+    passcode: video && oneLink && /\s/.test(passcode) ? "Just the passcode, with no spaces" : null,
+    waiting: video && oneLink && !waiting && tried ? "Turn on the waiting room or lobby, then check this box" : null,
   };
   const count = Object.values(problems).filter(Boolean).length;
   const fix =
@@ -1309,7 +1318,13 @@ function PlaceInner({
   // Until it's been looked at (typed in, or tapped into and left), the copied room isn't saved: the rest saves, the room
   // waits, and the bar keeps saying "Check the room" (spec 2026-12-10, 40; built check, consultant 1).
   const roomUnchecked = fromLast && !roomTouched && inPerson;
-  const todo = !modes.length ? "Choose how you'll meet" : roomUnchecked ? "Check the room" : null;
+  const todo = !modes.length
+    ? "Choose how you'll meet"
+    : roomUnchecked
+      ? "Check the room"
+      : video && !joinReady
+        ? `Connect ${join === "google" ? "Google" : "Zoom"}`
+        : null;
   // Live with people booked: a note right under the box that changed, while it differs from what's saved (M3 1), so it
   // shows above the keyboard. The bar then says it once more after saving, with the way to them.
   const live = !autosave && booked > 0;
@@ -1444,6 +1459,30 @@ function PlaceInner({
           {video && (
             <section className="space-y-4 border-t border-border pt-4">
               <h2 className="!mb-2 text-base font-semibold sm:!mb-3">Video</h2>
+              {videoAccounts && videoAccounts.providers.length > 0 && (
+                <VideoJoinChoice
+                  v={videoAccounts}
+                  join={join}
+                  onJoin={(j) => {
+                    setJoin(j);
+                    const f = formRef.current?.closest("form");
+                    if (autosave && f) auto.edited(f);
+                  }}
+                  booker={w.booker}
+                  bookers={w.bookers}
+                  title={kind === "meeting" ? "Meeting" : "Conference"}
+                  child={kind !== "meeting"}
+                />
+              )}
+              {!oneLink ? (
+                // Kept as they are, so switching back to one link finds them again.
+                <>
+                  <input type="hidden" name="videoLink" value={link} />
+                  <input type="hidden" name="videoPasscode" value={passcode} />
+                  {waiting && <input type="hidden" name="waitingRoom" value="on" />}
+                </>
+              ) : (
+              <>
               <Box
                 label="Meeting link"
                 problem={problems.link}
@@ -1530,6 +1569,8 @@ function PlaceInner({
                   )}
                 </div>
               </div>
+              </>
+              )}
             </section>
           )}
 
@@ -1562,7 +1603,7 @@ function PlaceInner({
             setTried(true);
             const f = formRef.current?.closest("form");
             // Today's rules: the place saves without what's still to come; Next says what that is first.
-            const needs = (inPerson && !room.trim()) || (video && (!linkOk || !waiting)) || /\s/.test(passcode);
+            const needs = (inPerson && !room.trim()) || (video && oneLink && (!linkOk || !waiting)) || (video && oneLink && /\s/.test(passcode));
             if (needs) f?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
             return !needs || tried;
           }}

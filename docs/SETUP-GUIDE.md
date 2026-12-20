@@ -276,14 +276,39 @@ Zoom's pages change often, so the names below may differ a little.
    and add the same address to the **OAuth Allow List**.
 4. **Scopes:** add only these: `meeting:write:meeting`, `meeting:update:meeting`, `meeting:delete:meeting`, and
    `user:read:user`. Nothing that reads email, recordings, or other people.
-5. **Access → Event subscription:** turn it on, add the event **App deauthorized** (under *App*), and set the
-   address to `https://fieldcommandevents.com/api/video/zoom/deauthorize`. Copy the **Secret Token** shown there.
-6. In **Vercel → Settings → Environment Variables**, add `ZOOM_CLIENT_ID`, `ZOOM_CLIENT_SECRET` (from **Basic
-   information → App Credentials**), and `ZOOM_WEBHOOK_SECRET` (the Secret Token), each **Sensitive**, then
-   **Deployments → ⋯ → Redeploy**. Back in Zoom, press **Validate** next to the event address: it should turn green.
-7. **Testers:** under **Local Test** (or **Beta Test**), add the Zoom emails of anyone trying it before approval.
-8. **Approval (later, once meetings are made per booking):** **Submit** the app for review with a short demo video,
-   the privacy page, and the support email. Zoom reviews it, usually in a few weeks. Then any organizer can connect.
+5. **Access → Event subscription:** skip for now. Zoom's app builder (Dec 2026) has no "App deauthorized" event to
+   pick, so leave the subscription off. It only covers someone removing the app from inside Zoom; we'll set it up
+   before submitting for approval (step 9). `ZOOM_WEBHOOK_SECRET` isn't needed until then.
+6. In **Vercel → Settings → Environment Variables**, add `ZOOM_CLIENT_ID` and `ZOOM_CLIENT_SECRET` (from **Basic
+   information → App Credentials**), each **Sensitive**, and `ZOOM_TESTERS`: the emails people sign in to
+   Field Command Events with, separated by commas. Until Zoom approves the app, only they see "Connect Zoom". Then
+   **Deployments → ⋯ → Redeploy**.
+7. **Testing before approval:** there's no tester list in Zoom. While the app is in **Development**, only you and
+   people in your own Zoom account can connect it, using the **Development** Client ID and secret (step 6). Test from
+   Field Command Events (**Account → Video accounts → Connect Zoom**), not Zoom's **Add app now** button or its
+   authorization URL: those start from Zoom's side, which isn't handled yet (to do before step 9).
+8. **Every few minutes, make the meetings that are due.** When Zoom is slow at the moment someone books, the link
+   follows a few minutes later. A job in Supabase calls the site every 5 minutes to do that. In **Supabase → SQL
+   Editor**, run this once, putting your `CRON_SECRET` (the daily job's password, from your password manager) where
+   it says, in the SQL Editor only, never in chat:
+   ```sql
+   create extension if not exists pg_cron;
+   create extension if not exists pg_net;
+   select vault.create_secret('PASTE-CRON_SECRET-HERE', 'cron_secret');
+   select cron.schedule('video-meetings', '*/5 * * * *', $$
+     select net.http_get(
+       url := 'https://fieldcommandevents.com/api/cron/video',
+       headers := jsonb_build_object('Authorization', 'Bearer ' ||
+         (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')));
+   $$);
+   ```
+   To check it: **Supabase → Integrations → Cron** lists `video-meetings` with each run. The daily job also runs it
+   once a day as a backup.
+9. **Approval (later, once meetings are made per booking):** **Submit** the app for review with a short demo video,
+   the privacy page, and the support email. Zoom reviews it, usually in a few weeks. Once it's approved, add
+   `ZOOM_APPROVED` with the value `true` in Vercel, swap `ZOOM_CLIENT_ID` and `ZOOM_CLIENT_SECRET` for the
+   **Production** tab's pair, and redeploy: then every organizer can connect. Before submitting: the "app removed in
+   Zoom" notice (step 5) and installs started from Zoom's side must be built.
 
 ## Daily job (parent ID reminders and clean-up)
 Once a day Vercel runs a small job (set up in `vercel.json`, nothing to click). It emails
