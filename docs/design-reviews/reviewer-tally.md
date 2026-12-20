@@ -51,3 +51,4 @@ owner for dropping from that kind of check (owner, 2026-12-06: `docs/design-deci
 | 2026-12-12 | Event day with no signal mock-up panel | 1 (8) | 1 (6) | 0 (7) | 6 (9) | 1 (7) | — |
 | 2026-12-14 | Shared window light check (built) | 3 (5) | 3 (8) | 0 (3) | — | 2 (6) | — |
 | 2026-12-14 | Spacing groundwork light check (built) | — | 1 (1) | — | — | — | — |
+| 2026-12-20 | Video links for each booking mock-up panel | 2 (10) | 4 (6) | 6 (12) | 10 (12) | 3 (10) | — |

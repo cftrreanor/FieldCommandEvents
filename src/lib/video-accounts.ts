@@ -1,0 +1,149 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import { createAdminClient } from "@/lib/supabase/server";
+import { openToken, sealToken } from "@/lib/video-crypto";
+
+// Organizers' Zoom and Google accounts (docs/design-specs/2026-12-20-video-links.md). Slice 1: Zoom's connect,
+// callback, and disconnect. Each provider is off until its keys are set in Vercel, and then only Zoom's or Google's
+// test accounts can connect until the app is approved (decision K5).
+
+export type VideoProvider = "zoom" | "google";
+
+export const PROVIDER_NAME: Record<VideoProvider, string> = { zoom: "Zoom", google: "Google" };
+
+/** The cookie that carries the sign-in's one-time state and where to come back to. */
+export const OAUTH_COOKIE = "video_oauth";
+
+export function providerReady(provider: VideoProvider): boolean {
+  if (!process.env.VIDEO_TOKEN_KEY) return false;
+  if (provider === "zoom") return Boolean(process.env.ZOOM_CLIENT_ID && process.env.ZOOM_CLIENT_SECRET);
+  return Boolean(process.env.GOOGLE_OAUTH_CLIENT_ID && process.env.GOOGLE_OAUTH_CLIENT_SECRET);
+}
+
+/** The providers whose keys are set, in the order they're shown. */
+export function readyProviders(): VideoProvider[] {
+  return (["zoom", "google"] as const).filter(providerReady);
+}
+
+export function callbackUrl(origin: string, provider: VideoProvider) {
+  return `${origin}/api/video/${provider}/callback`;
+}
+
+/** Only our own dashboard pages, so the sign-in can't be used to send someone elsewhere. */
+export function safeReturnPath(raw: string | null | undefined): string {
+  return raw && /^\/dashboard(\/[\w\-/]*)?(\?[\w\-=&%.]*)?$/.test(raw) ? raw : "/dashboard/account";
+}
+
+export function newOAuthState(provider: VideoProvider, returnTo: string) {
+  const state = randomBytes(24).toString("base64url");
+  return { state, cookie: JSON.stringify({ state, provider, returnTo: safeReturnPath(returnTo) }) };
+}
+
+export function readOAuthCookie(raw: string | undefined): { state: string; provider: VideoProvider; returnTo: string } | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as { state?: unknown; provider?: unknown; returnTo?: unknown };
+    if (typeof v.state !== "string" || (v.provider !== "zoom" && v.provider !== "google")) return null;
+    return { state: v.state, provider: v.provider, returnTo: safeReturnPath(typeof v.returnTo === "string" ? v.returnTo : null) };
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Zoom
+// ---------------------------------------------------------------------------------------------------------------
+
+function zoomBasic() {
+  return `Basic ${Buffer.from(`${process.env.ZOOM_CLIENT_ID}:${process.env.ZOOM_CLIENT_SECRET}`).toString("base64")}`;
+}
+
+export function zoomAuthorizeUrl(redirectUri: string, state: string) {
+  const u = new URL("https://zoom.us/oauth/authorize");
+  u.searchParams.set("response_type", "code");
+  u.searchParams.set("client_id", process.env.ZOOM_CLIENT_ID ?? "");
+  u.searchParams.set("redirect_uri", redirectUri);
+  u.searchParams.set("state", state);
+  return u.toString();
+}
+
+/** Trades the sign-in's code for Zoom's keys, then reads who signed in. */
+export async function zoomConnect(code: string, redirectUri: string) {
+  const res = await fetch("https://zoom.us/oauth/token", {
+    method: "POST",
+    headers: { Authorization: zoomBasic(), "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectUri }),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Zoom token exchange failed: ${res.status}`);
+  const tokens = (await res.json()) as { access_token?: string; refresh_token?: string };
+  if (!tokens.access_token || !tokens.refresh_token) throw new Error("Zoom token exchange returned no keys");
+  const me = await fetch("https://api.zoom.us/v2/users/me", { headers: { Authorization: `Bearer ${tokens.access_token}` }, cache: "no-store" });
+  if (!me.ok) throw new Error(`Zoom users/me failed: ${me.status}`);
+  const user = (await me.json()) as { id?: string; email?: string };
+  return { refreshToken: tokens.refresh_token, accountEmail: user.email ?? null, providerUserId: user.id ?? null };
+}
+
+/** Tells Zoom to forget our key. Best effort: the connection is removed on our side either way. */
+async function zoomRevoke(refreshToken: string) {
+  const res = await fetch("https://zoom.us/oauth/revoke", {
+    method: "POST",
+    headers: { Authorization: zoomBasic(), "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ token: refreshToken }),
+    cache: "no-store",
+  });
+  if (!res.ok) console.warn("Zoom revoke failed", { status: res.status });
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Saving and removing
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Saves (or replaces) the organizer's connection, sealed. Only server code holds the key. */
+export async function saveConnection(
+  userId: string,
+  provider: VideoProvider,
+  c: { refreshToken: string; accountEmail: string | null; providerUserId: string | null },
+) {
+  const admin = createAdminClient();
+  const { error } = await admin.from("video_connections").upsert(
+    {
+      user_id: userId,
+      provider,
+      account_email: c.accountEmail,
+      provider_user_id: c.providerUserId,
+      refresh_token_enc: sealToken(c.refreshToken),
+      status: "connected",
+      broken_at: null,
+      connected_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id,provider" },
+  );
+  if (error) throw new Error(`Saving the video connection failed: ${error.message}`);
+}
+
+/** Tells the provider to forget our key, then removes it here. */
+export async function revokeStoredKey(userId: string, provider: VideoProvider) {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("video_connections")
+    .select("refresh_token_enc")
+    .eq("user_id", userId)
+    .eq("provider", provider)
+    .maybeSingle();
+  if (error) throw new Error(`Reading the video connection failed: ${error.message}`);
+  if (!data) return;
+  try {
+    if (provider === "zoom") await zoomRevoke(openToken(data.refresh_token_enc));
+  } catch (e) {
+    console.warn("Revoking the stored key failed", { provider, message: e instanceof Error ? e.message : String(e) });
+  }
+}
+
+/** Zoom said the organizer removed our app: forget their key. */
+export async function forgetZoomUser(providerUserId: string) {
+  const admin = createAdminClient();
+  const { error } = await admin.from("video_connections").delete().eq("provider", "zoom").eq("provider_user_id", providerUserId);
+  if (error) throw new Error(`Removing the Zoom connection failed: ${error.message}`);
+}

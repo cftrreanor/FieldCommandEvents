@@ -19895,4 +19895,55 @@ end $$;
 reset role;
 
 
+-- ---------------------------------------------------------------------------
+-- Video accounts (20270308000000): only the server reads the stored keys; each organizer sees and removes only
+-- their own connection, never the key.
+-- ---------------------------------------------------------------------------
+insert into public.video_connections (user_id, provider, account_email, provider_user_id, refresh_token_enc)
+values
+  ('00000000-0000-0000-0000-000000000001', 'zoom', 'host@school.org', 'zoom-host', 'v1:secret-host'),
+  ('00000000-0000-0000-0000-000000000003', 'zoom', 'lead@school.org', 'zoom-lead', 'v1:secret-lead');
+
+set role authenticated;
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000003","email":"lead@example.com"}';
+do $$
+declare ok boolean := false;
+begin
+  begin
+    perform 1 from public.video_connections;
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'a signed-in organizer cannot read the video_connections table';
+  ok := false;
+  begin
+    update public.video_connections set status = 'broken';
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'a signed-in organizer cannot change the video_connections table';
+  assert (select count(*) from public.my_video_connections()) = 1, 'each organizer sees only their own connection';
+  assert (select account_email from public.my_video_connections()) = 'lead@school.org', 'and it is theirs';
+  assert not public.delete_my_video_connection('google'), 'removing a connection they do not have removes nothing';
+  assert public.delete_my_video_connection('zoom'), 'they can remove their own';
+end $$;
+reset role;
+
+do $$ begin
+  assert not exists (select 1 from public.video_connections where user_id = '00000000-0000-0000-0000-000000000003'), 'the lead''s connection is gone';
+  assert exists (select 1 from public.video_connections where user_id = '00000000-0000-0000-0000-000000000001'), 'the host''s is untouched';
+end $$;
+
+set role anon;
+do $$
+declare ok boolean := false;
+begin
+  begin
+    perform public.my_video_connections();
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'nobody signed out can list video connections';
+end $$;
+reset role;
+delete from public.video_connections;
+
+
 \echo 'All database security tests passed.'
