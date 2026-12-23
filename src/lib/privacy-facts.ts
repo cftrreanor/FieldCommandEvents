@@ -80,6 +80,11 @@ export const deleted: { what: string; when: string; note?: string }[] = [
     what: "Only for organizers with volunteer tracking, and only for volunteers who signed up while it was on: adult volunteers' names, email addresses, and how many shifts they signed up for and checked in to (the organizer's volunteer history)",
     when: "2 years after their last event, or right away when the organizer removes them",
   },
+  {
+    what: "Each video booking's own meeting link and passcode, for organizers who connect Zoom or Google",
+    when: "With the booking: 30 days after the meeting, or right away if the booking is canceled",
+    note: "The meeting comes off the organizer's Zoom or Google account at the same time. If an organizer disconnects, meetings already made stay in their account for them to keep or delete",
+  },
   { what: "Files shared with an event", when: "30 days after the event" },
   { what: "Booth partners' contact details", when: "15 months after the event" },
   {

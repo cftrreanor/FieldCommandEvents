@@ -151,6 +151,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Event-day button "Run today's meetings"; once every meeting is past, "Log who came" (2026-12-10-setup-shared-fixes S5, S9).
 - Bot check required before launch; bookings limited per device (2026-11-07-meetings).
 - Organizers using Google Meet get no calendar invite from us for video bookings: Google's own event (which we make, move, and delete) is already in their calendar, with the Meet link (owner, 2026-12-20).
+- The website pages for conferences and meetings mention a meeting for each booking only for providers Zoom or Google has approved (ZOOM_APPROVED / GOOGLE_APPROVED); what we promise is what we send ("We send only a meeting title with your name…"), never what people type into Zoom or Meet themselves (owner, 2026-12-21).
 
 ## Visitor check-in
 

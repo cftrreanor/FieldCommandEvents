@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 };
 
 /** Shown at the top, for reviewers. Change it whenever this page changes. */
-const UPDATED = "December 20, 2026";
+const UPDATED = "December 23, 2026";
 
 const linkClass = "font-medium text-brand underline underline-offset-4";
 

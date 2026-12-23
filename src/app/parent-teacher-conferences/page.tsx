@@ -10,8 +10,9 @@ import { HowItWorks, type HowStep } from "@/components/how-it-works";
 import { SiteFooter } from "@/components/site-footer";
 import { PilotForm } from "@/app/pilot-form";
 import { requestPilot } from "@/app/pilot-actions";
-import { CONFERENCES_PAGE, type Audience } from "@/lib/audiences";
+import { CONFERENCES_PAGE, ZOOM_HELP_PAGE, type Audience } from "@/lib/audiences";
 import { brand } from "@/lib/brand";
+import { liveVideo, type LiveVideo } from "@/lib/video-launch";
 import { PILOT_GROUPS_CAP, SCHOOL_PILOT_END_LABEL } from "@/lib/pilot";
 import { LineIcon } from "@/components/line-icon";
 import { connection } from "next/server";
@@ -113,7 +114,8 @@ const steps: HowStep[] = [
   },
 ];
 
-const sections: Audience["sections"] = [
+// The point about a meeting for each booking shows only once Zoom or Google has approved the app (lib/video-launch).
+const sections = (v: LiveVideo | null): Audience["sections"] => [
   {
     title: "Set up in minutes",
     body: "Pick your day and hours, how long each meeting runs, and the minutes between meetings. Your meeting times are worked out for you.",
@@ -121,6 +123,9 @@ const sections: Audience["sections"] = [
       "Meetings of 10 to 60 minutes, with up to 15 minutes between them",
       "Add up to eight breaks, like lunch or a planning period, each with its own label",
       "Offer any mix of in person, video, and phone calls, and each family picks one",
+      ...(v
+        ? [`Connect your ${v.account} account once, and each family on video gets their own ${v.video} meeting with a waiting room. We make, move, and remove it for you`]
+        : []),
       "Using one video link for everyone? You confirm it has a waiting room first, so families don't walk in on each other",
     ],
     screen: {
@@ -178,7 +183,7 @@ const PRICES_LINK = { href: PRICES.href, label: "See packages and prices" };
 
 // Plain answers to what teachers ask before signing up. While the pricing page is live, the paid-package answers point
 // to it (Content F7).
-const faqs = (freeAnswer: string, live: boolean): Faq[] => [
+const faqs = (freeAnswer: string, live: boolean, v: LiveVideo | null): Faq[] => [
   {
     q: "Is it free for teachers?",
     a: freeAnswer,
@@ -186,8 +191,20 @@ const faqs = (freeAnswer: string, live: boolean): Faq[] => [
   },
   {
     q: "Can families meet on video or by phone?",
-    a: "Yes. Offer in person, video, phone calls, or any mix, and each family picks one when they book. For phone calls, families give the number to call, and you call them.",
+    a: v
+      ? `Yes. Offer in person, video, phone calls, or any mix, and each family picks one when they book. For video, connect your ${v.account} account so each family gets their own meeting, or paste one link for everyone. For phone calls, families give the number to call, and you call them.`
+      : "Yes. Offer in person, video, phone calls, or any mix, and each family picks one when they book. For phone calls, families give the number to call, and you call them.",
   },
+  ...(v
+    ? [
+        {
+          q: `What does ${v.account} see about families?`,
+          a: "We send only a meeting title with your name, like \u201cConference with Ms. Ruiz\u201d, and the time. We never send a family\u2019s or a child\u2019s name, or their contact details.",
+          // The help page is about Zoom: linked only while Zoom is offered.
+          ...(v.account.includes("Zoom") ? { link: { href: ZOOM_HELP_PAGE.path, label: "How video meetings work" } } : {}),
+        },
+      ]
+    : []),
   {
     q: "Do families see my phone number?",
     a: "No. We never ask for your number. Calling from your own phone? In the US, dial *67 before the number to hide yours, or use a school phone.",
@@ -224,7 +241,7 @@ const faqs = (freeAnswer: string, live: boolean): Faq[] => [
   },
   {
     q: "Will bookings show up on my calendar?",
-    a: "Yes. When a family books, changes their time, or cancels, you get an email with a calendar invite, so each meeting is added, moved, or removed on your own calendar. Every booking is also on your Meetings page.",
+    a: `Yes. When a family books, changes their time, or cancels, you get an email with a calendar invite, so each meeting is added, moved, or removed on your own calendar. Every booking is also on your Meetings page.${v?.google ? " With Google Meet, each meeting is already in your Google Calendar, so there\u2019s no separate invite." : ""}`,
   },
 ];
 
@@ -233,6 +250,7 @@ export default async function ConferencesPage() {
   const site = await sitePricing();
   const after = site.afterPilot;
   const offer = freeOffer(await freeTeacher(), after);
+  const video = liveVideo();
   const START = startHref(site, "#join", ["conference"]);
   const oneForm = startsOnPricingForm(site);
   return (
@@ -297,7 +315,7 @@ export default async function ConferencesPage() {
 
         <HowItWorks steps={steps} className="" />
 
-        <FeatureSections sections={sections} />
+        <FeatureSections sections={sections(video)} />
 
         <section className="mx-auto max-w-6xl px-4 pb-16 pt-4 sm:px-6">
           <div className={`rounded-lg p-8 sm:p-12 ${infoBox}`}>
@@ -317,7 +335,7 @@ export default async function ConferencesPage() {
         <section id="faq" className="scroll-mt-20 border-t border-border">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
             <h2 className="text-3xl font-normal leading-[1.02] tracking-tight sm:text-4xl">Common questions</h2>
-            <FaqList faqs={faqs(offer.faq, site.live)} />
+            <FaqList faqs={faqs(offer.faq, site.live, video)} />
           </div>
         </section>
 

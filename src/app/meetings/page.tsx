@@ -10,8 +10,9 @@ import { HowItWorks, type HowStep } from "@/components/how-it-works";
 import { SiteFooter } from "@/components/site-footer";
 import { PilotForm } from "@/app/pilot-form";
 import { requestPilot } from "@/app/pilot-actions";
-import { MEETINGS_PAGE, type Audience } from "@/lib/audiences";
+import { MEETINGS_PAGE, ZOOM_HELP_PAGE, type Audience } from "@/lib/audiences";
 import { brand } from "@/lib/brand";
+import { liveVideo, type LiveVideo } from "@/lib/video-launch";
 import { AFTER_PILOT_NOTE, MEETING_SCHEDULING, PILOT_GROUPS_CAP, pilotCta, SCHEDULE_PILOT_END_LABEL, SCHOOL_PILOT_END_LABEL } from "@/lib/pilot";
 import { LineIcon } from "@/components/line-icon";
 
@@ -49,7 +50,8 @@ const steps: HowStep[] = [
   },
 ];
 
-const sections: Audience["sections"] = [
+// The point about a meeting for each booking shows only once Zoom or Google has approved the app (lib/video-launch).
+const sections = (v: LiveVideo | null): Audience["sections"] => [
   {
     title: "Set up in minutes",
     body: "Pick your day or weekly hours, how long each meeting runs, and the minutes between meetings. Your meeting times are worked out for you.",
@@ -58,6 +60,9 @@ const sections: Audience["sections"] = [
       "Breaks like lunch, and days off for holidays",
       "With weekly hours, choose how much notice people give and how far ahead they can book",
       "Offer any mix of in person, video, and phone calls, and each person picks one",
+      ...(v
+        ? [`Connect your ${v.account} account once, and each person on video gets their own ${v.video} meeting with a waiting room. We make, move, and remove it for you`]
+        : []),
     ],
   },
   {
@@ -90,7 +95,7 @@ const privacy = [
 ];
 
 // Plain answers to what organizers ask before signing up.
-const faqs = [
+const faqs = (v: LiveVideo | null) => [
   {
     q: "What can I use Meetings for?",
     a: "Any time people book a one-on-one with you: counselor and advising appointments, office hours, coaching check-ins, scholarship or college application help, and PTA or booster meetings. For parent-teacher conferences, use our conference scheduling, which asks for each child's name.",
@@ -101,8 +106,20 @@ const faqs = [
   },
   {
     q: "Can people meet on video or by phone?",
-    a: "Yes. Offer in person, video, phone calls, or any mix, and each person picks one when they book. For phone calls, they give the number to call, and you call them.",
+    a: v
+      ? `Yes. Offer in person, video, phone calls, or any mix, and each person picks one when they book. For video, connect your ${v.account} account so each person gets their own meeting, or paste one link for everyone. For phone calls, they give the number to call, and you call them.`
+      : "Yes. Offer in person, video, phone calls, or any mix, and each person picks one when they book. For phone calls, they give the number to call, and you call them.",
   },
+  ...(v
+    ? [
+        {
+          q: `What does ${v.account} see about the people who book?`,
+          a: "We send only a meeting title with your name, like \u201cOffice hours with Mr. Lee\u201d, and the time. We never send the names or contact details of people who book.",
+          // The help page is about Zoom: linked only while Zoom is offered.
+          ...(v.account.includes("Zoom") ? { link: { href: ZOOM_HELP_PAGE.path, label: "How video meetings work" } } : {}),
+        },
+      ]
+    : []),
   {
     q: "Do people see my phone number?",
     a: "No. We never ask for your number. Calling from your own phone? In the US, dial *67 before the number to hide yours, or use a work phone.",
@@ -117,7 +134,7 @@ const faqs = [
   },
   {
     q: "Will bookings show up on my calendar?",
-    a: "Yes. When someone books, changes their time, or cancels, you get an email with a calendar invite, so each meeting is added, moved, or removed on your own calendar.",
+    a: `Yes. When someone books, changes their time, or cancels, you get an email with a calendar invite, so each meeting is added, moved, or removed on your own calendar.${v?.google ? " With Google Meet, each meeting is already in your Google Calendar, so there\u2019s no separate invite." : ""}`,
   },
   {
     q: "What if someone doesn't show?",
@@ -141,6 +158,7 @@ export default async function MeetingsPage() {
   const after = schedulePilotOver();
   const site = { ...(await sitePricing()), afterPilot: after };
   const CTA = pilotCta(after);
+  const video = liveVideo();
   // The request form at the bottom of this page, or once the pricing page is live after the pilot, the pricing request
   // form with meetings filled in (owner decision, follow-up check 2).
   const START = startHref(site, "#join", ["meeting"]);
@@ -212,7 +230,7 @@ export default async function MeetingsPage() {
 
         <HowItWorks steps={steps} className="" />
 
-        <FeatureSections sections={sections} />
+        <FeatureSections sections={sections(video)} />
 
         <section className="mx-auto max-w-6xl px-4 pb-16 pt-4 sm:px-6">
           <div className={`rounded-lg p-8 sm:p-12 ${infoBox}`}>
@@ -232,7 +250,7 @@ export default async function MeetingsPage() {
         <section id="faq" className="scroll-mt-20 border-t border-border">
           <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
             <h2 className="text-3xl font-normal leading-[1.02] tracking-tight sm:text-4xl">Common questions</h2>
-            <FaqList faqs={faqs} />
+            <FaqList faqs={faqs(video)} />
           </div>
         </section>
 
