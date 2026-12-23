@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { ActionPendingContext } from "@/components/action-form";
 import { BotCheck } from "@/components/bot-check";
+import { PinnedBar, SubmitBar } from "@/components/pinned-bar";
 import { SubmitButton } from "@/components/submit-button";
 import { Button, Card, Field, Input, Textarea } from "@/components/ui";
 import type { Mode } from "@/lib/conferences";
@@ -108,23 +109,6 @@ export function BookingForm({
   useEffect(() => {
     if (state.taken) timesRef.current?.scrollIntoView({ block: "center" });
   }, [state]);
-
-  // The pinned bar measures itself, so the page leaves exactly its height + 16 px under everything (globals.css
-  // [data-sheet-bar], spacing standard 2026-12-09).
-  const bar = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = bar.current;
-    if (!el) return;
-    const root = document.documentElement;
-    const setH = () => root.style.setProperty("--sheet-bar", `${Math.ceil(el.getBoundingClientRect().height)}px`);
-    setH();
-    const watch = new ResizeObserver(setH);
-    watch.observe(el);
-    return () => {
-      watch.disconnect();
-      root.style.removeProperty("--sheet-bar");
-    };
-  });
 
   // "You're booked" takes the focus, so a screen reader starts there (the form it replaces had it).
   const bookedHeading = useRef<HTMLHeadingElement>(null);
@@ -495,43 +479,22 @@ export function BookingForm({
 
           {/* The bar pinned to the bottom holds Book. It stays the form's child, so form:invalid (Book's muted "not ready
               yet" look) and form[data-missing] (the red line) reach it, and Book stays the form's own submit button. */}
-          <div ref={bar} data-sheet-bar className="fixed inset-x-0 bottom-[var(--pin-bottom,0px)] z-20 border-t-2 border-border bg-surface shadow-[0_-6px_16px_rgb(0_0_0/0.10)]">
-            <div className="mx-auto max-w-2xl px-4 py-3">
-              {preview ? (
-                // The organizer's preview of a draft: everything as people will see it, except booking.
-                <p className="rounded-md border border-border bg-brand-soft px-3 py-2 text-sm">Preview: booking opens when you publish.</p>
-              ) : (
-                <div className="sm:flex sm:items-center sm:gap-4">
-                  {/* The bar's lines. With the keyboard up only Book shows, unless the server has said something. */}
-                  <div data-bar-lines className={`sm:flex-1 ${state.error ? "" : "kb-hide"} ${state.error || needed.length ? "mb-2 sm:mb-0" : ""}`}>
-                    {/* After Book is tapped early, whatever is missing: "Fill in the marked boxes." (globals.css [data-missing-line]). */}
-                    <p data-missing-line className="text-sm font-semibold text-danger" />
-                    {state.error ? (
-                      // The server's own message, in the bar where the person just tapped (L41), shown and read out with the keyboard up too.
-                      <p role="alert" tabIndex={-1} data-form-message className="text-sm font-semibold text-danger">
-                        {state.error}
-                      </p>
-                    ) : (
-                      needed.length > 0 && <p className="text-sm text-muted">Still needed: {listWords(needed)}</p>
-                    )}
-                  </div>
-                  {/* Today's muted "not ready yet" look until the form is ready (form:invalid, globals.css; owner CK2). */}
-                  <SubmitButton pendingText="Booking…" className="w-full text-base sm:w-auto">
-                    {/* With a day to pick (several days, or weekly hours' calendar, even with one open day left), Book names the day too. */}
-                    {pickedTime ? `Book ${calendar || days.length > 1 ? `${pickedTime.dayLabel}, ` : ""}${pickedTime.label}` : "Book this time"}
-                  </SubmitButton>
-                </div>
-              )}
-            </div>
-          </div>
+          {preview ? (
+            // The organizer's preview of a draft: everything as people will see it, except booking.
+            <PinnedBar>
+              <p className="rounded-md border border-border bg-brand-soft px-3 py-2 text-sm">Preview: booking opens when you publish.</p>
+            </PinnedBar>
+          ) : (
+            <SubmitBar error={state.error} needed={needed}>
+              {/* Today's muted "not ready yet" look until the form is ready (form:invalid, globals.css; owner CK2). */}
+              <SubmitButton pendingText="Booking…" className="w-full text-base sm:w-auto">
+                {/* With a day to pick (several days, or weekly hours' calendar, even with one open day left), Book names the day too. */}
+                {pickedTime ? `Book ${calendar || days.length > 1 ? `${pickedTime.dayLabel}, ` : ""}${pickedTime.label}` : "Book this time"}
+              </SubmitButton>
+            </SubmitBar>
+          )}
         </ActionPendingContext>
       </form>
     </div>
   );
-}
-
-/** "a time", "a time and your name", "a time, how you'll meet, and your name" (Oxford comma). */
-function listWords(items: string[]) {
-  if (items.length < 3) return items.join(" and ");
-  return `${items.slice(0, -1).join(", ")}, and ${items.at(-1)}`;
 }

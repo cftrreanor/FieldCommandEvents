@@ -1,6 +1,6 @@
 "use server";
 
-import { BOT_CHECK_FAILED, passesBotCheck } from "@/lib/bot-check";
+import { passesBotCheck } from "@/lib/bot-check";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -16,12 +16,15 @@ const EVENT_FIELDS = "slug, name, starts_on, ends_on, window_start, window_end, 
 /** "You're already registered" emails go out at most this often per registration. */
 const LINK_EMAIL_MINUTES = 10;
 
+/** The security check sits just above the Register bar, which says this. */
+const NOT_A_PERSON = "We couldn't confirm you're a person. Check the box above and tap Register again. If it keeps happening, reload the page.";
+
 /** One other adult on the form: First and Last, with their id when they're already on the registration. */
 export type FormAdult = { id?: string; first_name: string; last_name: string };
 
 export type ParentState = ActionState & {
   /** existing: that email was already registered, so nothing changed (we emailed its link). updated: edited from the link. */
-  confirmed?: { email: string; emailSent: boolean; children: Child[]; existing?: boolean; updated?: boolean };
+  confirmed?: { email: string; emailSent: boolean; children: Child[]; /** Everyone coming, the registering adult first. */ adults: string[]; existing?: boolean; updated?: boolean };
   values?: { parentFirst: string; parentLast: string; email: string; phone: string; otherAdults: FormAdult[]; children: Child[] };
 };
 
@@ -90,7 +93,7 @@ export async function registerParents(eventId: string, _prev: ParentState, formD
     return { error: "Something went wrong. Please try again.", values };
   }
   if (!v) return { error: invalid, values };
-  if (!(await passesBotCheck(formData))) return { error: BOT_CHECK_FAILED, values };
+  if (!(await passesBotCheck(formData))) return { error: NOT_A_PERSON, values };
 
   const admin = createAdminClient();
   const { data: token, error } = await admin.rpc("register_parents", {
@@ -132,7 +135,7 @@ export async function registerParents(eventId: string, _prev: ParentState, formD
       );
       emailSent = await sendEmail({ to: reg.email, ...message, eventId });
     }
-    return { ok: true, confirmed: { email: v.email, emailSent, children: [], existing: true } };
+    return { ok: true, confirmed: { email: v.email, emailSent, children: [], adults: [], existing: true } };
   }
 
   const { data: reg } = await admin.from("parent_registrations").select("id, calendar_sequence").eq("access_token", token as string).single();
@@ -146,7 +149,7 @@ export async function registerParents(eventId: string, _prev: ParentState, formD
     );
     emailSent = await sendEmail({ to: v.email, ...message, eventId });
   }
-  return { ok: true, confirmed: { email: v.email, emailSent, children: v.children } };
+  return { ok: true, confirmed: { email: v.email, emailSent, children: v.children, adults: [v.parentName, ...v.otherNames] } };
 }
 
 /** From the parent's own link: change the registration (the email stays the same). Sends an updated calendar invite. */
@@ -185,7 +188,7 @@ export async function updateParents(token: string, _prev: ParentState, formData:
     emailSent = await sendEmail({ to: reg.email, ...message, eventId: eventId as string });
   }
   revalidatePath(`/e/${event?.slug}/parents/r/${token}`);
-  return { ok: true, confirmed: { email: reg?.email ?? "", emailSent, children: v.children, updated: true } };
+  return { ok: true, confirmed: { email: reg?.email ?? "", emailSent, children: v.children, adults: [v.parentName, ...v.otherNames], updated: true } };
 }
 
 /** From the parent's own link. Also removes the calendar invite. */

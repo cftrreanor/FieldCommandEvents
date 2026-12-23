@@ -2,18 +2,17 @@ import { signupPreview } from "@/lib/signup-preview";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { EventHeaderBar } from "@/components/event-brand";
-import { TrustLine } from "@/components/trust-line";
 import { loadOrganizerName } from "@/lib/event-brand";
 import { Card } from "@/components/ui";
 import { hasParents } from "@/lib/event-types";
 import { GRADES } from "@/lib/grades";
-import { closesAtLabel, ID_REMINDER, parentRegistrationClosed } from "@/lib/parents";
+import { closesAtLabel, parentRegistrationClosed } from "@/lib/parents";
 import { missing } from "@/lib/schema-check";
 import { createClient } from "@/lib/supabase/server";
 import { formatDateRange, formatTimeRange } from "@/lib/time";
 import { registerParents } from "./actions";
 import { ParentsForm } from "./parents-form";
-import { LineIcon } from "@/components/line-icon";
+import { EventWhen, IdNote } from "./parts";
 
 type Params = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -42,68 +41,56 @@ export default async function ParentRegistrationPage({ params, searchParams }: P
   if (!hasParents(event.event_type)) redirect(`/e/${slug}`);
 
   const closed = parentRegistrationClosed(event);
-  const organizer = (await loadOrganizerName(slug)) ?? event.name;
-  const trust = { organizer, startsOn: event.starts_on, endsOn: event.ends_on, slug };
+  const organizer = await loadOrganizerName(slug);
+  const trust = { organizer: organizer ?? event.name, startsOn: event.starts_on, endsOn: event.ends_on, slug };
+  const visit = {
+    name: event.name,
+    when: `${formatDateRange(event.starts_on, event.ends_on)} · ${formatTimeRange(event.window_start, event.window_end, event.timezone)}`,
+    place: [event.venue_name, event.venue_address].filter(Boolean).join(" · "),
+  };
 
   return (
     <>
       <EventHeaderBar slug={slug} />
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:py-12">
-        <header>
-          <p className="text-sm font-medium text-muted">Parent registration</p>
-          <h1 className="mt-1 text-4xl font-medium tracking-tight sm:text-5xl">{event.name}</h1>
-          <TrustLine organizer={organizer} />
-          <p className="mt-3 text-muted">
-            {formatDateRange(event.starts_on, event.ends_on)} · {formatTimeRange(event.window_start, event.window_end, event.timezone)}
-          </p>
-          <p className="mt-1 text-muted">{[event.venue_name, event.venue_address].filter(Boolean).join(" · ")}</p>
-          {event.public_notes && <p className="mt-4 leading-7">{event.public_notes}</p>}
-        </header>
-
-        {canceled === "1" && (
-          <Card className="mt-6 bg-brand-soft" role="status">
-            <p className="font-medium">Your registration was canceled.</p>
-          </Card>
-        )}
-
-        <div className="mt-8">
-          {!closed ? (
-            <>
-              <p className="mb-6 leading-7 text-muted">
-                Please register everyone you&apos;re coming for before the event. At the door, a staff member checks your
-                name and your photo ID.
-              </p>
-              {event.parent_registration_closes_at && (
-                <p className="mb-6 font-medium">
-                  Registration closes {closesAtLabel(event.parent_registration_closes_at, event.timezone)}.
-                </p>
-              )}
-              <ParentsForm action={registerParents.bind(null, event.id)} grades={GRADES} idReminder={ID_REMINDER} trust={trust} />
-            </>
-          ) : (closed === "closed" || closed === "deadline") && event.parent_walk_ins_allowed ? (
-            <Card className="space-y-3">
-              <p className="text-lg font-semibold">Registration is closed, but you can still attend.</p>
-              <p className="leading-7">
-                Come during the event, {formatDateRange(event.starts_on, event.ends_on)},{" "}
-                {formatTimeRange(event.window_start, event.window_end, event.timezone)}
-                {event.venue_name ? ` at ${event.venue_name}` : ""}, and check in at the door.
-              </p>
-              <p className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 font-medium">
-                <LineIcon name="id" inline />Every adult must bring a valid government-issued photo ID (driver&apos;s license, state ID, or passport).
-                You won&apos;t be let in without it.
-              </p>
-            </Card>
-          ) : (
-            <Card>
-              <p className="font-medium">
-                {closed === "draft" ? "Preview: this page isn't public yet." : closed === "over" ? "This event is over." : "Registration is closed."}
-              </p>
-              {(closed === "closed" || closed === "deadline") && (
-                <p className="mt-1 text-sm text-muted">Please contact the school if you still need to attend.</p>
-              )}
+      {/* Once they've registered, the confirmation names the event, so the page's own header steps aside. */}
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-4 sm:py-8 [&:has([data-registered])_[data-page-top]]:hidden">
+        <div data-page-top>
+          <header>
+            <p className="text-sm font-medium text-muted">Parent registration</p>
+            <h1 className="mt-1 text-3xl font-medium leading-tight tracking-tight">{event.name}</h1>
+            <EventWhen event={visit} className="mt-2" />
+            {organizer && <p className="mt-2 text-base font-medium">{organizer}</p>}
+            {event.public_notes && <p className="mt-3 leading-7">{event.public_notes}</p>}
+          </header>
+          {canceled === "1" && (
+            <Card className="mt-4 bg-brand-soft" role="status">
+              <p className="font-medium">Your registration was canceled.</p>
             </Card>
           )}
+          {!closed && event.parent_registration_closes_at && (
+            <p className="mt-6 mb-3 font-medium">Register by {closesAtLabel(event.parent_registration_closes_at, event.timezone)}</p>
+          )}
+          {(closed || !event.parent_registration_closes_at) && <div className="h-6" />}
         </div>
+
+        {!closed ? (
+          <ParentsForm action={registerParents.bind(null, event.id)} grades={GRADES} trust={trust} event={visit} />
+        ) : (closed === "closed" || closed === "deadline") && event.parent_walk_ins_allowed ? (
+          <Card className="space-y-3">
+            <h2 className="text-lg font-semibold leading-tight">Registration is closed, but you can still attend</h2>
+            <p>Go to the front office during the event with your photo ID.</p>
+            <IdNote />
+          </Card>
+        ) : (
+          <Card>
+            <p className="font-medium">
+              {closed === "draft" ? "Preview: this page isn't public yet." : closed === "over" ? "This event is over." : "Registration is closed."}
+            </p>
+            {(closed === "closed" || closed === "deadline") && (
+              <p className="mt-1 text-sm text-muted">Please contact the school if you still need to attend.</p>
+            )}
+          </Card>
+        )}
       </main>
     </>
   );

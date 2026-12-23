@@ -3,8 +3,9 @@
 // The volunteer sign-up sheet's step-through (spec docs/design-specs/2026-12-09-volunteer-signup.md, owner VS4-VS10):
 // the pinned bar, the "How would you like to help?" choice, the job list's rows, and the quiet tags. Only how the
 // sheet looks; the picks, rules, and saves stay in signup-form.tsx, as before.
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { LineIcon } from "@/components/line-icon";
+import { PinnedBar } from "@/components/pinned-bar";
 import { formatTime, utcToZonedDate, formatDate } from "@/lib/time";
 import type { PublicShift, PublicStation } from "./signup-form";
 
@@ -102,58 +103,36 @@ export function StepBar({
         {shortStatus && <span className="kb-only">{shortStatus}</span>}
       </p>
     ) : null;
-  // The page leaves the bar's own height under everything (spacing standard 2026-12-09), measured as it changes: a status
-  // line, the keyboard, or a wrapped button makes it taller.
-  const bar = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = bar.current;
-    if (!el) return;
-    const root = document.documentElement;
-    const set = () => root.style.setProperty("--sheet-bar", `${Math.ceil(el.getBoundingClientRect().height)}px`);
-    set();
-    const watch = new ResizeObserver(set);
-    watch.observe(el);
-    return () => {
-      watch.disconnect();
-      root.style.removeProperty("--sheet-bar");
-    };
-  }, []);
   return (
-    <div
-      ref={bar}
-      data-sheet-bar
-      className="fixed inset-x-0 bottom-[var(--pin-bottom,0px)] z-20 border-t-2 border-border bg-surface shadow-[0_-6px_16px_rgb(0_0_0/0.10)]"
-    >
-      <div className="mx-auto max-w-2xl px-4 py-3">
-        {stack ? (
-          <div className="space-y-1">
+    <PinnedBar>
+      {stack ? (
+        <div className="space-y-1">
+          {main}
+          {status && (
+            <p role="status" className={`text-center text-sm ${tone === "danger" ? "font-semibold text-danger" : "text-muted"}`}>
+              {status}
+            </p>
+          )}
+        </div>
+      ) : more ? (
+        <>
+          {statusLine("kb-hide mb-2")}
+          <div className="grid grid-cols-2 gap-2">
+            {more}
             {main}
-            {status && (
-              <p role="status" className={`text-center text-sm ${tone === "danger" ? "font-semibold text-danger" : "text-muted"}`}>
-                {status}
-              </p>
-            )}
           </div>
-        ) : more ? (
-          <>
-            {statusLine("kb-hide mb-2")}
-            <div className="grid grid-cols-2 gap-2">
-              {more}
-              {main}
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="kb-one-line kb-status-fill flex items-center gap-3">
-              {statusLine("min-w-0 flex-1")}
-              {!status && <span className="flex-1" />}
-              {main}
-            </div>
-            {link && <div className="kb-hide -mb-2 text-right">{link}</div>}
-          </>
-        )}
-      </div>
-    </div>
+        </>
+      ) : (
+        <>
+          <div className="kb-one-line kb-status-fill flex items-center gap-3">
+            {statusLine("min-w-0 flex-1")}
+            {!status && <span className="flex-1" />}
+            {main}
+          </div>
+          {link && <div className="kb-hide -mb-2 text-right">{link}</div>}
+        </>
+      )}
+    </PinnedBar>
   );
 }
 

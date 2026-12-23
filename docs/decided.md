@@ -160,6 +160,9 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Only Hosts and Co-hosts open the report and downloads; Volunteer Leads and the door team see families the day before through event day, never emails (2026-11-14-visitor-attendance round 2 #3).
 - The door note is a soft amber note, no red and no lock; Hosts and Co-hosts can undo at the door (2026-11-14-visitor-attendance built).
 - Data is kept 30 days and deleted on the last day + 31; names-free totals are kept (2026-11-14-visitor-attendance #10, follow-up).
+- Parent registration shows the group's name but no "sign-ups by…" or "No account needed…" lines; what the email and phone are for, and who sees them, sits behind one "Why do we need this?" under the phone. Other public pages follow later (issue 535) (owner, 2026-12-23-visitor-checkin-phone #4, #5).
+- Families who didn't register in time go to the front office; the closed page and the door say so (2026-12-23-visitor-checkin-phone #2).
+- At the door: the Front office count is for Hosts and Co-hosts only, counts are the number alone, and messages say "internet connection", not "signal" (2026-12-23-visitor-checkin-phone #3, #7, #8).
 - Visitor check-in stays school-focused; a non-school visitor type is not now (2026-10-30-setup-redesign-mockup-v2).
 
 ## Team and roles

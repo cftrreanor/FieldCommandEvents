@@ -1,5 +1,6 @@
 import { infoLink, parentTrust } from "@/lib/trust-emails";
 import "server-only";
+import { ID_REMINDER } from "@/lib/visitor-form";
 import { brand } from "@/lib/brand";
 import { emailLayout, type CalendarInvite } from "@/lib/email";
 import { buildIcs, type IcsEvent } from "@/lib/ics";
@@ -38,8 +39,6 @@ export const sortedAdults = (raw: unknown): RegisteredAdult[] =>
 /** Everyone after the adult who registered, by name (emails, the calendar invite, the parent's page). */
 export const otherAdultNames = (raw: unknown): string[] => sortedAdults(raw).filter((a) => a.position > 0).map((a) => a.full_name);
 
-export const ID_REMINDER =
-  "Bring a valid government-issued photo ID (driver's license, state ID, or passport). You won't be let in without it.";
 
 type OpenFields = {
   status: string;
