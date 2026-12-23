@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { eventInfoFor } from "@/app/your-info/actions";
 import { SetupDrawer } from "@/components/setup-drawer";
 import { EventInfoView, FullInfo } from "@/components/your-info";
@@ -15,6 +16,7 @@ import { infoHref, type InfoRole } from "@/lib/your-info-words";
  */
 export function InfoLink({ slug, role, className = "" }: { slug?: string; role?: InfoRole; className?: string }) {
   const [open, setOpen] = useState(false);
+  const [opened, setOpened] = useState(false);
   // undefined: not loaded yet; null: no event view (a draft, or no slug), so the full page.
   const [info, setInfo] = useState<EventInfo | null | undefined>(slug ? undefined : null);
   return (
@@ -24,6 +26,7 @@ export function InfoLink({ slug, role, className = "" }: { slug?: string; role?:
         onClick={(e) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
           e.preventDefault();
+          setOpened(true);
           setOpen(true);
           if (slug && info === undefined) {
             eventInfoFor(slug, role ?? "").then(setInfo, () => setInfo(null));
@@ -33,17 +36,23 @@ export function InfoLink({ slug, role, className = "" }: { slug?: string; role?:
       >
         How we handle your info
       </a>
-      <SetupDrawer open={open} title="How we handle your info" onClose={() => setOpen(false)} guard={false}>
-        {info === undefined ? (
-          <p className="text-muted" role="status">
-            Loading…
-          </p>
-        ) : info ? (
-          <EventInfoView info={info} inWindow />
-        ) : (
-          <FullInfo inWindow />
+      {/* Made on the first tap, at the end of the page: the link sits inside a paragraph, which can't hold a window (the
+          browser moved it out, and React then rebuilt the whole page as it loaded). */}
+      {opened &&
+        createPortal(
+          <SetupDrawer open={open} title="How we handle your info" onClose={() => setOpen(false)} guard={false}>
+            {info === undefined ? (
+              <p className="text-muted" role="status">
+                Loading…
+              </p>
+            ) : info ? (
+              <EventInfoView info={info} inWindow />
+            ) : (
+              <FullInfo inWindow />
+            )}
+          </SetupDrawer>,
+          document.body,
         )}
-      </SetupDrawer>
     </>
   );
 }

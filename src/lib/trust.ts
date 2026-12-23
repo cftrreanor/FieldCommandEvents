@@ -101,11 +101,15 @@ export function doorDays(startsOn: string, endsOn: string) {
   return `${fmt(from)} ${twoDays ? "and" : "to"} ${to}`;
 }
 
-/** School visits: the phone box (organizers any time; door staff from the day before, parent_door_window). */
-export function parentPhoneHint(organizer: string, startsOn: string, endsOn: string) {
-  return `${possessive(organizer)} organizers see it. Door staff see it only on ${doorDays(startsOn, endsOn)}.`;
+/**
+ * School visits, behind "Why do we need this?" (owner, 2026-12-23): what the email and phone are for and who sees them
+ * (organizers any time; door staff from the day before, parent_door_window).
+ */
+export const PARENT_EMAIL_WHY = "for your confirmation, a link to change or cancel, and a day-before reminder.";
+export function parentPhoneWhy(organizer: string, startsOn: string, endsOn: string) {
+  return `optional, in case ${organizer} needs to contact you. Its organizers see it. Door staff see it only on ${doorDays(startsOn, endsOn)}.`;
 }
-export const PARENT_EMAIL_HINT = `For your confirmation and a day-before reminder. ${NO_SPAM}`;
+export const NO_ACCOUNT_WHY = "You're not creating an account, and we won't send you ads, spam, or targeted emails.";
 
 /** School visits: under Register (without the info link, which follows it). */
 export function parentKeptLine(endsOn: string) {

@@ -7,14 +7,23 @@ import { eventForShare, shareLink } from "@/lib/share";
 import { createClient } from "@/lib/supabase/server";
 import { zonedToUtc } from "@/lib/time";
 
-/** At the door, after looking at one adult's photo ID (or undo). Refused for someone sent to the front office. */
-export async function setParentCheckedIn(eventId: string, adultId: string, checkedIn: boolean): Promise<ActionState> {
-  await requireUser();
+/**
+ * At the door, after looking at one adult's photo ID (or undo). Refused for someone sent to the front office.
+ * `already`: someone else had checked them in first, so this phone offers no quick Undo of the other person's tap.
+ */
+export async function setParentCheckedIn(eventId: string, adultId: string, checkedIn: boolean): Promise<ActionState & { already?: boolean }> {
+  const user = await requireUser();
   const supabase = await createClient();
   const { error } = await supabase.rpc("set_parent_adult_checked_in", { p_adult: adultId, p_in: checkedIn });
   if (error) return { error: error.code === "P0001" ? error.message : friendlyDbError(error) };
+  let already = false;
+  if (checkedIn) {
+    const { data, error: whoError } = await supabase.from("parent_registration_adults").select("checked_in_by").eq("id", adultId).maybeSingle();
+    if (whoError) console.error("Reading who checked an adult in failed", whoError);
+    already = Boolean(data?.checked_in_by && data.checked_in_by !== user.id);
+  }
   revalidatePath(`/dashboard/events/${eventId}`, "layout");
-  return { ok: true };
+  return { ok: true, already };
 }
 
 /**

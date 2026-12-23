@@ -41,8 +41,9 @@ export function AutoRefresh({
   paused?: boolean;
   /** Skip a refresh while one is still running, and slow to every 30 seconds after two slow ones. */
   adaptive?: boolean;
-  /** "line": just the dot and "Updated just now" inside a sentence; the page shows its own offline line. */
-  variant?: "block" | "line";
+  /** "short": the block without "Updates on its own", offline line included.
+   * "line": just the dot and "Updated just now" inside a sentence; the page shows its own offline line. */
+  variant?: "block" | "short" | "line";
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -128,11 +129,12 @@ export function AutoRefresh({
   const minutes = Math.floor((Math.max(now, updatedAt) - updatedAt) / 60000);
   const at = new Date(updatedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   return (
-    <p className={`text-xs print:hidden ${online ? "text-muted" : "font-semibold text-danger"} ${className}`}>
+    <p className={`${variant === "short" ? "text-sm" : "text-xs"} print:hidden ${online ? "text-muted" : "font-semibold text-danger"} ${className}`}>
       {online ? (
         <>
           <span aria-hidden className="mr-1 inline-block size-2 rounded-full bg-success align-middle" />
-          Updates on its own · {minutes < 1 ? "Updated just now" : `Updated ${minutes} min ago`}
+          {variant === "short" ? "" : "Updates on its own · "}
+          {minutes < 1 ? "Updated just now" : `Updated ${minutes} min ago`}
         </>
       ) : (
         `Offline. Showing what loaded at ${at}. This page updates again when you're back online.`

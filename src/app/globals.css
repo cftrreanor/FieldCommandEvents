@@ -317,6 +317,18 @@ form label:has(:is(input, select, textarea)[data-why="fix"]:invalid:not([data-pi
 form[data-missing] label:has(:is(input, select, textarea)[data-why="fix"]:invalid:not([data-picker-box]))::after {
   content: "▲ Check this answer";
 }
+/* A list to pick from says so (Grade on parent registration), and a box to tick has its own line under it, once
+   someone has tried to save without it (owner, visitor check-in, 2026-12-23). */
+form[data-missing] label:has(select[data-pick-one]:invalid)::after,
+form label:has(select[data-pick-one][data-left]:invalid)::after {
+  content: "▲ Pick one";
+}
+[data-tick-line] {
+  display: none;
+}
+form[data-missing] :has(> label input[type="checkbox"]:invalid) > [data-tick-line] {
+  display: block;
+}
 /* A box that says its own, more exact problem under it: not the shared one as well. */
 form label[data-own-problem]::after {
   content: none !important;
