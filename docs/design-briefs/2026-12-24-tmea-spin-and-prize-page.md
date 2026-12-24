@@ -4,7 +4,7 @@
 from a phone and a laptop.
 
 Phase: Design. Panel review and the owner's six answers are in (docs/design-reviews/2026-12-24-tmea-spin-mockups.md). The
-mock-ups (60 screens, on a private canvas) hold all of it. Waiting for the owner's approval of the design.
+mock-ups (61 screens, on a private canvas) hold all of it. Waiting for the owner's approval of the design.
 
 ## Owner's answers (2026-12-24)
 
@@ -46,6 +46,10 @@ These win over the request below.
 - **S5** Student lines in the poll download leave the day off. Adult lines keep it.
 - **S6** Who can enter: "adults who work with or support a school music program", for the attorney to confirm.
 - Booth mode uses the volunteer kiosk's pattern: its own pass on the laptop, and a PIN to leave.
+- **Screens at the booth (owner, 2026-12-24): a laptop and a monitor.** The laptop stays on the wheel, the monitor shows the
+  booth screen, and the owner's phone runs the drawing. One admin row, "Set up the laptop and monitor", replaces "Open
+  booth mode" and "Open the booth screen". The booth screen keeps going after booth mode signs the admin out, so it needs
+  its own view-only pass (first names and last initials only). It has no buttons, and nothing ever draws by itself.
 - Someone drawn who comes late, or isn't there, is out until the next day's drawing.
 
 ## Assumed, for the owner to confirm at the design approval
