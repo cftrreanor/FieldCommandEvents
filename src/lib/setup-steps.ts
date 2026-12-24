@@ -43,6 +43,13 @@ export const SETUP_STEPS = {
     { key: "options", label: "More options", path: "/conferences/options", optional: true },
     { key: "publish", label: "Publish", path: "", optional: false },
   ],
+  // A visitor check-in event: Event details are enough to publish, which also opens parent registration (owner, 2026-12-24).
+  visitor: [
+    { key: "details", label: "Event details", path: "/edit", optional: false },
+    { key: "registration", label: "Parent registration", path: "/parents", optional: true },
+    { key: "volunteers", label: "Jobs and shifts", path: "/volunteering", optional: true },
+    { key: "publish", label: "Publish", path: "", optional: false },
+  ],
 } as const;
 export type StepsKind = keyof typeof SETUP_STEPS;
 
@@ -52,6 +59,7 @@ export const STEP_PATHS: Record<StepsKind, string[]> = {
   band: SETUP_STEPS.band.map((s) => s.path),
   festival: SETUP_STEPS.festival.map((s) => s.path),
   meeting: SETUP_STEPS.meeting.map((s) => s.path),
+  visitor: SETUP_STEPS.visitor.map((s) => s.path),
 };
 
 /**
@@ -103,7 +111,7 @@ export type SetupStepFacts = {
   saved?: string[];
 };
 
-/** A conference or meetings step's state on the step bar (spec 2026-12-10, section 3). */
+/** A conference, meetings, or visitor event step's state on the step bar (spec 2026-12-10, section 3). */
 export type MeetingStepState = "now" | "done" | "needs" | "not-yet" | "optional";
 
 /**

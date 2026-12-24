@@ -23,9 +23,10 @@ type StepsProps = {
   detailsLabel?: string;
 };
 
-/** Volunteer events get the redesigned step bar; conferences and Meetings their own; every other kind keeps main's (owner decision 46). */
+/** Volunteer events get the redesigned step bar; conferences, Meetings, and visitor events theirs; every other kind keeps main's (owner decision 46). */
 export function SetupSteps(props: StepsProps) {
   if (props.conference) return <ConferenceStepBar eventId={props.eventId} facts={props.facts} preview={props.preview} detailsLabel={props.detailsLabel} />;
+  if (props.kind === "visitor") return <ConferenceStepBar eventId={props.eventId} kind="visitor" facts={props.facts} preview={props.preview} />;
   return props.kind === "volunteer" ? <VolunteerSetupSteps {...props} /> : <MainSetupSteps {...props} />;
 }
 

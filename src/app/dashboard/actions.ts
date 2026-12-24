@@ -2,7 +2,7 @@
 
 import { jobHref } from "@/lib/volunteer-links";
 import { revalidatePath } from "next/cache";
-import { eventTypeLabel, hasConferences, isEventType } from "@/lib/event-types";
+import { eventTypeLabel, hasConferences, hasParents, isEventType } from "@/lib/event-types";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
@@ -216,6 +216,8 @@ export async function createEvent(_prev: ActionState, formData: FormData): Promi
           : eventType === "group_event"
             ? // A festival's step 2: Rooms and schedule.
               `/dashboard/events/${data.id}/rooms`
+            : hasParents(eventType as string)
+              ? `/dashboard/events/${data.id}/parents`
             : `/dashboard/events/${data.id}/edit?setup=1&section=team`,
   );
 }
@@ -363,6 +365,13 @@ export async function publishAndOpen(eventId: string): Promise<ActionState> {
   const result = await setEventPublished(eventId, true);
   if (result.error) return result;
   redirect(`/dashboard/events/${eventId}?published=1`);
+}
+
+/** A visitor check-in event's Publish step: publish (which opens parent registration), then the page with the link for families. */
+export async function publishVisitorEvent(eventId: string): Promise<ActionState> {
+  const result = await setEventPublished(eventId, true);
+  if (result.error) return result;
+  redirect(`/dashboard/events/${eventId}/parents?published=1`);
 }
 
 /** Volunteer Setup's one button: publish the event, open volunteer sign-ups, then go to the event's page. */

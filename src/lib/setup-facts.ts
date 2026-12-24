@@ -10,6 +10,7 @@ import { tooLongRooms, type Room } from "@/lib/rooms";
 import { isSponsorKind } from "@/lib/sponsors";
 import { loadEventSponsors } from "@/lib/sponsors-data";
 import { utcToZonedDate } from "@/lib/time";
+import { closesLabel } from "@/lib/visitor-words";
 import { signupClock, signupOpensLaterOn } from "@/lib/volunteer-signup";
 import { loadAccountPlan } from "@/lib/plan";
 
@@ -124,6 +125,8 @@ export async function loadSetupFacts(eventId: string): Promise<SetupFacts | null
     parentRegistrationOpen: event.parent_registration_open,
     parentFamilies,
     parentClosesAt: Boolean(event.parent_registration_closes_at),
+    parentClosesLabel: event.parent_registration_closes_at ? closesLabel(event.parent_registration_closes_at, event.timezone) : null,
+    parentClosesPast: Boolean(event.parent_registration_closes_at && new Date(event.parent_registration_closes_at) <= new Date()),
     conferenceMissing: conferenceHere ? notReady(conference, event.venue_address, event.event_type, videoConnected) : null,
     // The setup steps split it: what Meeting times and Where you'll meet each still need.
     conferenceTimesMissing: conferenceHere

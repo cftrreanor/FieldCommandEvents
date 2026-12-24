@@ -13,12 +13,13 @@ import { SetupSteps } from "@/components/volunteer-steps";
 import { sponsorsEnabled } from "@/lib/sponsors-data";
 import type { StepsKind } from "@/lib/setup-steps";
 import { SetupLogo } from "../_components/setup-logo";
+import { VisitorDetailsForm } from "../_components/visitor-details";
 import { StartFromEvent, type PastEvent } from "../_components/start-from-event";
 import { duplicateCounts } from "@/lib/duplicate-event";
 import { canDuplicateKind, comesOverParts, listAnd, longRange } from "@/lib/duplicate-words";
 import { loadBrand } from "@/lib/badges";
 import { EventTypeChoices } from "@/components/event-type-picker";
-import { hasConferences, isEventType } from "@/lib/event-types";
+import { hasConferences, hasParents, isEventType } from "@/lib/event-types";
 import { endedSentence, loadAccountHost, loadAccountPlan, pickerGroups, planEnded, startableTypes, typeNotes, typeWords } from "@/lib/plan";
 import { freeStatusLong } from "@/lib/admin";
 import { accountCampaign } from "@/lib/campaign-server";
@@ -134,6 +135,26 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
         <div className="mx-auto max-w-5xl" data-required-marks>
           <SetupSteps eventId="" kind="volunteer" facts={{ middleDone: false, middleNote: null, count: null, needs: { shifts: false, items: false } }} preview />
           {form}
+        </div>
+      );
+    }
+    // A visitor check-in event, phone first (owner, 2026-12-24): step 1 in the same step bar as conferences.
+    if (hasParents(type)) {
+      return (
+        <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-5xl flex-col" data-required-marks data-bar-says-missing data-sp1>
+          <SetupSteps eventId="" kind="visitor" facts={{ middleDone: false, middleNote: null, count: null }} preview />
+          <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">Event details</h1>
+          <p className="mt-1 text-sm text-muted">{changeKind}</p>
+          {trialNote}
+          <VisitorDetailsForm
+            action={createEvent}
+            organizationId={org.id}
+            autosave={false}
+            venueSearchEnabled={isPlacesConfigured}
+            initial={{ name: "", timezone: org.default_timezone, startsOn: day, endsOn: day, startTime: "", endTime: "", description: "" }}
+            next={{ href: "", label: "Parent registration" }}
+            more={brand && <SetupLogo eventId={null} logo={brand.logo} color={brand.color} />}
+          />
         </div>
       );
     }

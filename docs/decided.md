@@ -163,6 +163,9 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Parent registration shows the group's name but no "sign-ups by…" or "No account needed…" lines; what the email and phone are for, and who sees them, sits behind one "Why do we need this?" under the phone. Other public pages follow later (issue 535) (owner, 2026-12-23-visitor-checkin-phone #4, #5).
 - Families who didn't register in time go to the front office; the closed page and the door say so (2026-12-23-visitor-checkin-phone #2).
 - At the door: the Front office count is for Hosts and Co-hosts only, counts are the number alone, and messages say "internet connection", not "signal" (2026-12-23-visitor-checkin-phone #3, #7, #8).
+- Publishing a visitor event opens parent registration too, as volunteer events, band contests, and meetings do (owner, 2026-12-24-visitor-organizer-phone #1).
+- The school downloads the visitor list itself, as a Co-host; the organizer never "sends" it (2026-12-24-visitor-organizer-phone #2).
+- Parent registration has no tabs: one card with what matters now, rows for the rest, and one joined family list behind a search and "See all" (2026-12-24-visitor-organizer-phone #3 to #5).
 - Visitor check-in stays school-focused; a non-school visitor type is not now (2026-10-30-setup-redesign-mockup-v2).
 
 ## Team and roles

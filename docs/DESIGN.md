@@ -192,13 +192,17 @@ Pick by how the host uses the page:
 
 - **A flow gets tabs.** The setup has parts done in turn, each with its own status, that the host
   comes back to until they're all done (Band Registration, Performance schedule, Rooms & schedule,
-  Conference and Meeting Setup, Parent Registration, Booths & Partners, Volunteer Setup, Team setup).
+  Booths & Partners, Team setup).
   - A status card sits on top, with the link, Copy link, Preview page, any extra buttons, and the
     main action in one row and the QR code folded underneath.
   - Below it are tabs (`SetupTabs`), each with a ✓ or a yellow dot and a status line.
   - Each tab has a footer pinned to the bottom of the screen that holds its Save.
   - Leaving a tab with unsaved changes asks "Save your changes first?"
   - Day-of work (check-in) is its own page, not a tab.
+- **A phone-first page gets no tabs, on any screen size** (owner, 2026-12-24: Parent registration, as volunteer events,
+  conferences, and meetings already do). A draft is set up in steps with the step bar. Once published: one card says
+  where things stand with the one thing to do now, a few rows (title, status line, ›) open what's needed less, and a
+  long list shows a search and "See all". A kind still on tabs moves to this when it gets its phone redesign.
 - **Information gets one page.** Short settings the host reads and adjusts, and needs to see
   together, stay on one page with no tabs (Email settings, Maps & documents, Publishing &
   more). Splitting them would only hide things.
