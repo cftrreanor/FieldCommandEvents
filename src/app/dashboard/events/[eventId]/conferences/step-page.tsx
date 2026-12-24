@@ -42,7 +42,20 @@ export function StepPage({
  * (from the event's layout) while it's a draft, or "← Spring conferences" once it's published (one way back, L24),
  * then the title, and the form with its pinned bar filling the rest of the screen.
  */
-export function ConferenceStepPage({ eventId, title, back, children }: { eventId: string; title: string; back?: { href: string; label: string }; children: ReactNode }) {
+export function ConferenceStepPage({
+  eventId,
+  title,
+  back,
+  area = "conference",
+  children,
+}: {
+  eventId: string;
+  title: string;
+  back?: { href: string; label: string };
+  /** Whose "saved this" line to show (a visitor event's Parent registration step: "parents"). */
+  area?: SaveArea;
+  children: ReactNode;
+}) {
   return (
     // data-sp1: the spacing standard (2026-12-09, SP1): 16 px under the header bar on phones, 12 under the step bar.
     <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-5xl flex-col" data-required-marks data-bar-says-missing data-sp1>
@@ -53,7 +66,7 @@ export function ConferenceStepPage({ eventId, title, back, children }: { eventId
         </Link>
       )}
       <h1 className="text-3xl font-medium tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{title}</h1>
-      <SavedBy eventId={eventId} area="conference" className="mt-1" />
+      <SavedBy eventId={eventId} area={area} className="mt-1" />
       <div className="mt-2 flex flex-1 flex-col">{children}</div>
     </div>
   );

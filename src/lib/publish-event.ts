@@ -7,6 +7,7 @@ import { brand } from "@/lib/brand";
 import { isUnpublishedCopy, loadCopyCoordinators } from "@/lib/duplicate-event";
 import { createClient } from "@/lib/supabase/server";
 import { words } from "@/lib/kind-words";
+import { hasParents } from "@/lib/event-types";
 
 /**
  * Publishes or unpublishes an event as the signed-in person, so the database's plan checks (publish_gate) and
@@ -28,13 +29,24 @@ export async function changePublished(eventId: string, publish: boolean, signupO
     }
   }
   const supabase = await createClient();
+  // Publishing a visitor check-in event opens parent registration in the same step (owner, 2026-12-24), as publishing
+  // opens sign-up, booking, and registration on the other kinds. Its closing time, if any, still closes it.
+  let opensParents = false;
+  if (publish) {
+    const { data: ev, error: kindError } = await supabase.from("events").select("event_type").eq("id", eventId).maybeSingle();
+    if (kindError) {
+      console.error("Reading the event's kind before publishing failed", kindError);
+      return { error: "Something went wrong, and the event wasn't published. Please try again." };
+    }
+    opensParents = hasParents(ev?.event_type);
+  }
   const { data, error } = await supabase
     .from("events")
     // Publishing with sign-up closed ("open sign-up later") or unpublishing clears any opening day, so nothing
     // opens by itself: a day is set only while sign-up is switched on (the database keeps the same rule).
     .update(
       publish
-        ? { status: "published", ...(signupOpen === undefined ? {} : signupOpen ? { volunteer_signup_open: true } : { volunteer_signup_open: false, volunteer_signup_opens_on: null }) }
+        ? { status: "published", ...(opensParents ? { parent_registration_open: true } : {}), ...(signupOpen === undefined ? {} : signupOpen ? { volunteer_signup_open: true } : { volunteer_signup_open: false, volunteer_signup_opens_on: null }) }
         : { status: "draft", volunteer_signup_open: false, volunteer_signup_opens_on: null },
     )
     .eq("id", eventId)

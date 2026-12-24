@@ -8,7 +8,7 @@ import { usePendingCounts } from "@/components/pending-edits";
 import { meetingStepStates, SETUP_STEPS, type MeetingStepState, type SetupStepFacts } from "@/lib/setup-steps";
 
 /**
- * The step bar for parent-teacher conferences and Meetings (spec 2026-12-10-setup-shared-fixes.md, section 3):
+ * The step bar for parent-teacher conferences, Meetings, and visitor check-in events (spec 2026-12-10-setup-shared-fixes.md, section 3):
  * plain "Not yet" until a step is reached, navy "Now" for the step you're on, a shape for each state on the phone strip,
  * and a header that names the step only. The step's own status is the pinned bar's; the lists read it (step-status).
  */
@@ -16,12 +16,14 @@ export function ConferenceStepBar({
   eventId,
   facts,
   preview = false,
-  detailsLabel = "Details",
+  detailsLabel,
+  kind = "meeting",
 }: {
   eventId: string;
   facts: SetupStepFacts;
   /** The new-event form, before the event exists: step 1 is "Now", the rest "Not yet", and none are links yet. */
   preview?: boolean;
+  kind?: "meeting" | "visitor";
   /** Step 1 is named as its page title ("Event details", "Conference details"). */
   detailsLabel?: string;
 }) {
@@ -30,7 +32,7 @@ export function ConferenceStepBar({
   const barSays = useStepStatus();
   const unsaved = pending.failed + pending.incomplete + pending.unadded > 0;
   const base = `/dashboard/events/${eventId}`;
-  const steps = SETUP_STEPS.meeting.filter((s) => !facts.skip?.includes(s.key)).map((s) => (s.key === "details" ? { ...s, label: detailsLabel } : s));
+  const steps = SETUP_STEPS[kind].filter((s) => !facts.skip?.includes(s.key)).map((s) => (s.key === "details" && detailsLabel ? { ...s, label: detailsLabel } : s));
   // Event settings (Details with ?section=) is a settings page, not the Details step.
   const query = useSearchParams();
   const settings = query.has("section") || query.has("step");

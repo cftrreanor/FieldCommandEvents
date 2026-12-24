@@ -1,5 +1,6 @@
 import { VolunteerPublishStep, VolunteerPublished } from "./volunteer-publish";
 import { ConferencePublishStep, ConferencePublished } from "./conference-publish";
+import { VisitorPublishStep } from "./visitor-publish";
 import { jobHref } from "@/lib/volunteer-links";
 import { EmailsToYou } from "./emails-to-you";
 import { loadNotifyRecipients } from "@/lib/notify-recipients";
@@ -151,7 +152,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   const roomsHere = hasRooms(event.event_type);
   const conferenceHere = hasConferences(event.event_type);
   // Set up in steps (the step bar along the top is the one tracker until it's published): no second checklist beside it.
-  const steppedSetup = conferenceHere || event.event_type === "volunteer" || event.event_type === "band_contest" || roomsHere;
+  const steppedSetup = conferenceHere || event.event_type === "volunteer" || event.event_type === "band_contest" || roomsHere || hasParents(event.event_type);
   const booking = bookingWords(event.event_type);
   const words = groupWords(event.event_type);
   // A volunteer event's, a parent-teacher conference's, and a meetings event's organizer pages follow the spacing standard
@@ -185,6 +186,9 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
       />
     );
   }
+  // A visitor check-in event's draft: its Publish step (owner, 2026-12-24). Publishing goes on to Parent registration.
+  if (hasParents(event.event_type) && access.isHost && event.status !== "published")
+    return <VisitorPublishStep supabase={supabase} event={event} viewerId={user.id} />;
   const [
     { data: stationData },
     { data: shifts },
@@ -937,7 +941,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
             <div className="flex flex-wrap gap-2">
               {access.isHost && (
                 <Link href={`/dashboard/events/${eventId}/parents`} className={BTN_OUTLINE}>
-                  Parent Registration
+                  Parent registration
                 </Link>
               )}
               {/* Door check-in is its own page, like volunteer check-in. */}

@@ -13,7 +13,7 @@ import { freeStatus } from "@/lib/admin";
 import type { Organization } from "@/lib/data";
 import { eventPhase, type BandDay } from "@/lib/contest-day";
 import { bandSteps, dayStatus, type DayStatus, type ProgressRow } from "@/lib/director-day";
-import { hasConferences, hasEnsembles, hasRooms, usesJobs } from "@/lib/event-types";
+import { hasConferences, hasEnsembles, hasParents, hasRooms, usesJobs } from "@/lib/event-types";
 import {
   arrange,
   dayOf,
@@ -476,7 +476,7 @@ export async function MyEventsBody({
             <Bar filled={t.shiftFilled} cap={t.shiftCap} />
           </>
         )}
-        {!usesJobs(e.event_type) || hasEnsembles(e.event_type) ? <p className={t?.shifts ? "text-muted" : "font-medium"}>{signupLine(e.event_type, n)}</p> : null}
+        {!usesJobs(e.event_type) || hasEnsembles(e.event_type) || hasParents(e.event_type) ? <p className={t?.shifts ? "text-muted" : "font-medium"}>{signupLine(e.event_type, n)}</p> : null}
         {t && t.itemsLeft > 0 && <p className="text-muted">{t.itemsLeft} {words(e.event_type).bringMany} still needed</p>}
         {spotHolder?.id === e.id && <p className="text-muted">Uses your one free conference spot through {formatDate(spotHolder.ends_on, { weekday: undefined, year: undefined })}</p>}
       </div>
