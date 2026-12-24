@@ -3,7 +3,7 @@
 **Scope:** booth visitors spin, win a prize, get their own prize page, and enter the daily drawing, and the owner runs it
 from a phone and a laptop.
 
-Phase: Design. Mock-ups made and reviewed 2026-12-24 (44 screens, on a private canvas; docs/design-reviews/2026-12-24-tmea-spin-mockups.md). Waiting for the owner's answers to S1–S6.
+Phase: Design. Mock-ups made and reviewed 2026-12-24 (44 screens, on a private canvas; docs/design-reviews/2026-12-24-tmea-spin-mockups.md). Waiting for the owner's answers to S1, S2, and S4–S6.
 
 ## Owner's answers (2026-12-24)
 
@@ -32,7 +32,8 @@ These win over the request below.
 - **Drawing:** the owner picks "Immediate winner" (must be at the booth now) or "Timed winner" (10 minutes to get there,
   shown on the screen, their prize page, and an email) before each draw. The owner brings more
   than 3 kits, so they can draw another winner at any time: a timed winner keeps their time and a kit is held for them.
-  The kit count is set in admin. Rules say "at least one" kit a day.
+  The kit count is set in admin. Rules say "at least one" kit a day. Picking the kind draws nothing: a second tap,
+  "Spin", starts the names (panel S3).
 
 ## Assumed, for the owner to confirm at the design approval
 
