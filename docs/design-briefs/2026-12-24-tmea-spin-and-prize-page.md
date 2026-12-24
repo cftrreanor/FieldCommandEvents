@@ -26,8 +26,9 @@ These win over the request below.
 - **Calendar:** Google and Apple / Outlook buttons on the prize page, and a calendar file on the prize email.
 - **Closed page** in natural words ("You're a little early").
 - **Drawing:** the owner picks "Immediate winner" (must be at the booth now) or "Timed winner" (10 minutes to get there,
-  shown on the screen, their prize page, and an email) before each draw. Proposed, not confirmed: a timed draw can't be
-  redrawn until the time is up.
+  shown on the screen, their prize page, and an email) before each draw. The owner brings more
+  than 3 kits, so they can draw another winner at any time: a timed winner keeps their time and a kit is held for them.
+  The kit count is set in admin. Rules say "at least one" kit a day.
 
 ## Assumed, for the owner to confirm at the design approval
 
