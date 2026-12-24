@@ -24,6 +24,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { dayWords, longDayWords, PROGRAMS, programWords, roleLabel, shortDayWords, utcToCentralDate } from "@/lib/campaign";
 import { loadCampaigns } from "@/lib/campaign-server";
 import { campaignWarnings, loadAccountsForWarnings, type CampaignAccount } from "@/lib/campaign-admin";
+import { BOOTH_POLL, boothRoleLabel } from "@/lib/booth";
 import { giveCampaignOffer, inviteCampaignCohost, setCampaignOffer } from "../offer-actions";
 
 export const generateMetadata = (): Metadata => ({ title: requestWord(pilotOver()) });
@@ -59,6 +60,8 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
   const email = String(r.email).toLowerCase();
   // A request from a sign-up offer (20270214000000_tmea_campaign.sql): its campaign, warnings, and the owner's actions.
   const campaign = r.campaign ? ((await loadCampaigns()) ?? []).find((c) => c.key === r.campaign) ?? null : null;
+  // They spun the wheel at our booth (20270312000000_tmea_spin.sql); booth_only: that's all they've done.
+  const boothAt = r.booth_campaign ? ((await loadCampaigns()) ?? []).find((c) => c.key === r.booth_campaign) ?? null : null;
   type OfferRow = { id: string; name: string; email: string; organization: string; programs: string[]; program_role: string | null; campaign: string | null; organization_id: string | null; created_at: string; plan_code: string | null };
   let sameSchoolRows: OfferRow[] = [];
   /** Accounts whose team has this email ("Already has an account"). */
@@ -120,8 +123,11 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
       kind: "pipeline",
       title: campaign
         ? `${r.name} asked for ${r.in_time ? "a free account" : "an account"} from /${campaign.page_path} (${campaign.short_name})`
-        : `${r.name} ${r.created_at.slice(0, 10) > SCHOOL_PILOT_END ? "asked to get started" : "asked to join the pilot"}`,
+        : r.booth_only
+          ? `${r.name} spun the wheel at our ${boothAt?.short_name ?? ""} booth`
+          : `${r.name} ${r.created_at.slice(0, 10) > SCHOOL_PILOT_END ? "asked to get started" : "asked to join the pilot"}`,
     },
+    ...(boothAt && !r.booth_only && r.booth_at ? [{ at: r.booth_at, kind: "pipeline" as const, title: `${r.name} spun the wheel at our ${boothAt.short_name} booth` }] : []),
     ...(inv ? [{ at: inv.invited_at, kind: "pipeline" as const, title: "Host invitation sent" }] : []),
     ...(inv?.used_at ? [{ at: inv.used_at, kind: "account" as const, title: "Set up their organization", href: account ? `/admin/accounts/${account.id}` : undefined }] : []),
     ...noteItems((noteData ?? []) as unknown as NoteRow[]),
@@ -142,6 +148,8 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <Tag tone={r.status === "declined" ? "neutral" : "brand"}>{stageLabel(r.status)}</Tag>
             {campaign && <Tag tone="brand">{campaign.short_name}</Tag>}
+            {boothAt && <Tag tone="neutral">{boothAt.short_name} booth</Tag>}
+            {r.news_opt_in_at && <Tag tone="neutral">Wants news</Tag>}
             <span>
               {r.organization && r.organization !== r.name ? `${r.organization} · ` : ""}
               <a href={`mailto:${r.email}`} className="text-brand underline underline-offset-4">
@@ -215,7 +223,20 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
               <p className="mt-2 text-xs text-muted">Ready-made notes for each answer are under Email, Write an email.</p>
             </Panel>
           )}
-          {!campaign && (
+          {boothAt && (
+            <Panel title={`${boothAt.short_name} booth`}>
+              <Facts
+                items={[
+                  ["Role", boothRoleLabel(r.booth_role, r.booth_role_other) || "—"],
+                  ["Contest day poll", BOOTH_POLL.find((x) => x.value === r.booth_poll)?.label ?? "Didn't answer"],
+                  ["News and tips", r.news_opt_in_at ? "Asked for them" : "Didn't ask, so don't send any"],
+                  ...(r.booth_at ? [["First spin", longDayWords(utcToCentralDate(r.booth_at))] as [string, string]] : []),
+                ]}
+              />
+              {r.booth_only && <p className="mt-3 text-sm">They haven&apos;t asked for an account or the offer.</p>}
+            </Panel>
+          )}
+          {!campaign && !r.booth_only && (
             <Panel title="Request">
               <Facts
                 items={[

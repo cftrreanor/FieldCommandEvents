@@ -14,7 +14,8 @@ import { invitePackageChoices, loadTiers, tierNames } from "@/lib/package-names"
 import { InviteHostPanel } from "./invite-host-panel";
 import { PipelineBoard, type BoardCard } from "./board";
 import Link from "next/link";
-import { programWords, roleLabel, ROLES, sentWords, utcToCentralDate } from "@/lib/campaign";
+import { boothRoleLabel } from "@/lib/booth";
+import { programWords, roleLabel, ROLES, sentWords, shortDayWords, utcToCentralDate } from "@/lib/campaign";
 import { campaignNames } from "@/lib/campaign-server";
 import { campaignWarnings, loadAccountsForWarnings, warningLabels } from "@/lib/campaign-admin";
 import { isSchemaError } from "@/lib/schema-check";
@@ -42,10 +43,17 @@ type Request = {
   says_has_account?: boolean;
   offer_decision?: string | null;
   times_sent?: number;
+  // From our booth (20270312000000_tmea_spin.sql; missing before it runs).
+  booth_campaign?: string | null;
+  booth_only?: boolean;
+  booth_role?: string | null;
+  booth_role_other?: string | null;
+  news_opt_in_at?: string | null;
 };
 
 const BASE_COLUMNS = "id, name, email, organization, status, contest_when, bands, volunteers, stage_changed_at, organization_id, created_at";
 const OFFER_COLUMNS = `${BASE_COLUMNS}, campaign, plan_code, programs, program_role, in_time, says_has_account, offer_decision, times_sent`;
+const BOOTH_COLUMNS = `${OFFER_COLUMNS}, booth_campaign, booth_only, booth_role, booth_role_other, news_opt_in_at`;
 
 /** "Moved just now", "3 h in stage", "12 days in stage". */
 function inStage(iso: string) {
@@ -56,15 +64,17 @@ function inStage(iso: string) {
 }
 
 /** Pilot requests from the home page, as a board: new → contacted → invited → set up → active. */
-export default async function PipelinePage({ searchParams }: { searchParams: Promise<{ campaign?: string; role?: string }> }) {
+export default async function PipelinePage({ searchParams }: { searchParams: Promise<{ campaign?: string; role?: string; booth?: string }> }) {
   const names = await tierNames();
   const invitePackages = invitePackageChoices(await loadTiers());
   await requirePlatformAdmin();
   const admin = createAdminClient();
-  const { campaign: filter, role: roleParam } = await searchParams;
+  const { campaign: filter, role: roleParam, booth } = await searchParams;
   // With an offer picked, by role too: Program director, Booster lead, or Other school staff (decision 13).
   const roleFilter = filter && ROLES.some((x) => x.value === roleParam) ? roleParam! : null;
   const loadRequests = async () => {
+    const all = await admin.from("pilot_requests").select(BOOTH_COLUMNS).order("created_at", { ascending: false });
+    if (!isSchemaError(all.error)) return all;
     const res = await admin.from("pilot_requests").select(OFFER_COLUMNS).order("created_at", { ascending: false });
     // Before the sign-up offers update: the board as it was.
     return isSchemaError(res.error) ? admin.from("pilot_requests").select(BASE_COLUMNS).order("created_at", { ascending: false }) : res;
@@ -83,7 +93,8 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
         await loadAccountsForWarnings(),
       )
     : new Map();
-  const inOffer = filter ? everyone.filter((r) => r.campaign === filter) : everyone;
+  // Everyone who spun at that convention's booth, whether or not they also asked for the offer.
+  const inOffer = booth ? everyone.filter((r) => r.booth_campaign === booth) : filter ? everyone.filter((r) => r.campaign === filter) : everyone;
   const requests = roleFilter ? inOffer.filter((r) => r.program_role === roleFilter) : inOffer;
   const today = utcToZonedDate(new Date().toISOString(), ADMIN_TZ);
   const nextFollowUp = new Map<string, string>();
@@ -116,19 +127,24 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
             .filter(Boolean)
             .map((x) => String(x).replace(/^./, (c) => c.toUpperCase()))
             .join(" · ")
-        : null,
-      tags: r.campaign ? warningLabels(warnings.get(r.id), r.says_has_account).map((label) => ({ label, tone: "warning" as const })) : [],
-      sent: r.campaign ? `${sentWords(utcToCentralDate(r.created_at), r.in_time ?? null)}${(r.times_sent ?? 1) > 1 ? ` · sent ${r.times_sent} times` : ""}` : null,
+        : r.booth_campaign
+          ? [`${offers[r.booth_campaign] ?? r.booth_campaign} booth`, boothRoleLabel(r.booth_role, r.booth_role_other)].filter(Boolean).join(" · ")
+          : null,
+      tags: [
+        ...(r.campaign ? warningLabels(warnings.get(r.id), r.says_has_account).map((label) => ({ label, tone: "warning" as const })) : []),
+        ...(r.news_opt_in_at ? [{ label: "Wants news", tone: "neutral" as const }] : []),
+      ],
+      sent: r.campaign ? `${sentWords(utcToCentralDate(r.created_at), r.in_time ?? null)}${(r.times_sent ?? 1) > 1 ? ` · sent ${r.times_sent} times` : ""}` : r.booth_only ? `Spun ${shortDayWords(utcToCentralDate(r.created_at))}` : null,
     };
   });
-  const open = requests.filter((r) => r.status !== "declined" && r.status !== "active" && r.status !== "teacher").length;
+  const open = requests.filter((r) => !r.booth_only && r.status !== "declined" && r.status !== "active" && r.status !== "teacher").length;
 
   return (
     <div>
       <PageHeader
         title="Pipeline"
         // The count says what's shown: "5 TMEA 2027 requests" with an offer picked (Content F11, UX F11, consultant C5).
-        sub={`${requests.length} ${filter ? `${offers[filter] ?? filter} request` : requestWord(pilotOver()).toLowerCase()}${requests.length === 1 ? "" : "s"}${roleFilter ? ` (${roleLabel(roleFilter)})` : ""} · ${open} in progress. Cards move on their own when you invite a host, when they set up their account, and when they publish their first event.`}
+        sub={booth ? `${requests.length} ${requests.length === 1 ? "person" : "people"} spun the wheel at the ${offers[booth] ?? booth} booth. A card that says only "booth" hasn't asked for an account.` : `${requests.filter((r) => !r.booth_only).length} ${filter ? `${offers[filter] ?? filter} request` : requestWord(pilotOver()).toLowerCase()}${requests.filter((r) => !r.booth_only).length === 1 ? "" : "s"}${roleFilter ? ` (${roleLabel(roleFilter)})` : ""} · ${open} in progress. Cards move on their own when you invite a host, when they set up their account, and when they publish their first event.`}
         actions={
           <InviteHostPanel
             names={names}
@@ -146,10 +162,10 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
         <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Show">
           <Link
             href="/admin/pipeline"
-            aria-current={!filter ? "true" : undefined}
-            className={`rounded-md border px-2.5 py-1 text-sm ${!filter ? "border-brand bg-brand text-brand-foreground" : "border-border bg-surface hover:bg-background"}`}
+            aria-current={!filter && !booth ? "true" : undefined}
+            className={`rounded-md border px-2.5 py-1 text-sm ${!filter && !booth ? "border-brand bg-brand text-brand-foreground" : "border-border bg-surface hover:bg-background"}`}
           >
-            All requests ({everyone.length})
+            All {everyone.some((r) => r.booth_only) ? "cards" : "requests"} ({everyone.length})
           </Link>
           {Object.entries(offers).map(([key, label]) => (
             <Link
@@ -161,6 +177,18 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
               {label} ({everyone.filter((r) => r.campaign === key).length})
             </Link>
           ))}
+          {Object.entries(offers)
+            .filter(([key]) => everyone.some((r) => r.booth_campaign === key))
+            .map(([key, label]) => (
+              <Link
+                key={`booth-${key}`}
+                href={`/admin/pipeline?booth=${encodeURIComponent(key)}`}
+                aria-current={booth === key ? "true" : undefined}
+                className={`rounded-md border px-3 py-1 text-sm ${booth === key ? "border-brand bg-brand text-brand-foreground" : "border-border bg-surface hover:bg-background"}`}
+              >
+                {label} booth ({everyone.filter((r) => r.booth_campaign === key).length})
+              </Link>
+            ))}
         </div>
       )}
       {filter && (

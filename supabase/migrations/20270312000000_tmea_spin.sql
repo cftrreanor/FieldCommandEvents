@@ -60,7 +60,7 @@ create index if not exists booth_prizes_campaign_idx on public.booth_prizes (cam
 create table if not exists public.booth_prize_days (
   prize_id  uuid not null references public.booth_prizes (id) on delete cascade,
   day       date not null,
-  amount    int not null check (amount between 0 and 2000),
+  amount    int not null check (amount between 0 and 999),
   primary key (prize_id, day)
 );
 
@@ -376,9 +376,9 @@ begin
          set email_owed_at = now(), email_tries = 0, email_failed = false,
              resends = case when resends_day = v_day then resends + 1 else 1 end, resends_day = v_day
        where id = who.id;
-      return jsonb_build_object('status', 'again', 'resent', true, 'entrant', who.id);
+      return jsonb_build_object('status', 'again', 'resent', true, 'own', who.token is not distinct from p_token, 'entrant', who.id);
     end if;
-    return jsonb_build_object('status', 'again', 'resent', false, 'entrant', who.id);
+    return jsonb_build_object('status', 'again', 'resent', false, 'own', who.token is not distinct from p_token, 'entrant', who.id);
   end if;
 
   -- The booth's own cap, far above a busy hour: past it something is wrong, and the server's alert says so.
@@ -636,8 +636,8 @@ begin
   end if;
   for k in select jsonb_object_keys(coalesce(p_amounts, '{}')) loop
     if k !~ '^\d{4}-\d{2}-\d{2}$' or k::date not between c.convention_starts_on and c.convention_ends_on
-       or coalesce(p_amounts ->> k, '') !~ '^\d{1,4}$' or (p_amounts ->> k)::int > 2000 then
-      raise exception 'Enter an amount from 0 to 2,000 for each day' using errcode = 'P0001';
+       or coalesce(p_amounts ->> k, '') !~ '^\d{1,4}$' or (p_amounts ->> k)::int > 999 then
+      raise exception 'Enter an amount from 0 to 999 for each day' using errcode = 'P0001';
     end if;
     n := (p_amounts ->> k)::int;
     won := (select count(*) from booth_spins where prize_id = v_id and day = k::date)
@@ -676,14 +676,14 @@ begin
   if p.id is null then
     raise exception 'That prize was removed' using errcode = 'P0001';
   end if;
-  if p_by is null or abs(p_by) > 2000 or not exists (select 1 from campaigns c where c.key = p.campaign and p_day between c.convention_starts_on and c.convention_ends_on) then
-    raise exception 'Enter an amount from 0 to 2,000' using errcode = 'P0001';
+  if p_by is null or abs(p_by) > 999 or not exists (select 1 from campaigns c where c.key = p.campaign and p_day between c.convention_starts_on and c.convention_ends_on) then
+    raise exception 'Enter an amount from 0 to 999' using errcode = 'P0001';
   end if;
   was := public.booth_left(p.id, p_day);
   -- Never under none left: spins since the page loaded may have taken some.
   by_now := greatest(p_by, -was);
   insert into booth_prize_days (prize_id, day, amount) values (p.id, p_day, greatest(by_now, 0))
-  on conflict (prize_id, day) do update set amount = least(2000, greatest(0, booth_prize_days.amount + by_now));
+  on conflict (prize_id, day) do update set amount = least(999, greatest(0, booth_prize_days.amount + by_now));
   return public.booth_left(p.id, p_day);
 end;
 $$;

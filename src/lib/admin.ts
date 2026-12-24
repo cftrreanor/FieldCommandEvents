@@ -176,6 +176,10 @@ export function describeAdminLog(r: AdminLogRow, names?: Record<string, string>)
       ? `Gave ${r.organization?.name ?? "an account"} the offer: free through ${r.details.free_until ? formatDate(r.details.free_until, { weekday: undefined }) : "?"}`
       : `${r.details.email ?? "A request"}: gives the offer`;
   if (r.action === "campaign_offer_not_given") return `${r.details.email ?? "A request"}: doesn't get the offer${r.details.note ? ` (${r.details.note})` : ""}`;
+  if (r.action === "booth_prize_added") return `Added the booth prize ${r.details.name ?? ""}`;
+  if (r.action === "booth_prize_changed") return `Changed the booth prize ${r.details.name ?? ""}`;
+  if (r.action === "booth_prize_removed") return `Removed the booth prize ${r.details.name ?? ""}`;
+  if (r.action === "booth_hours_changed") return `${r.details.name ?? "Booth"}: changed the booth's hours and drawing times`;
   if (r.action === "campaign_cohost_invited") return `Invited ${r.details.email ?? "someone"} as a co-host on ${r.organization?.name ?? "an account"}`;
   return r.action.replaceAll("_", " ");
 }

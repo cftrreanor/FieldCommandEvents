@@ -1,3 +1,4 @@
+import { withoutBoothLeads } from "@/lib/booth-leads";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -100,11 +101,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       ? supabase.from("events").select("id, status, event_type, starts_on, ends_on", { count: "exact" }).eq("organization_id", org.id)
       : Promise.resolve({ data: [], count: 0 }),
     isAdmin
-      ? supabase
-          .from("pilot_requests")
-          .select("id", { count: "exact", head: true })
-          .eq("status", "new")
-          .then((r) => r.count ?? 0)
+      ? withoutBoothLeads((skip) => {
+          const q = supabase.from("pilot_requests").select("id", { count: "exact", head: true }).eq("status", "new");
+          return skip ? q.eq("booth_only", false) : q;
+        }).then((r) => r.count ?? 0)
       : Promise.resolve(0),
     coHostRows.length ? accountName(coHostRows[0].events.organization_id) : Promise.resolve(null),
   ]);

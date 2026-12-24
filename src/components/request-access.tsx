@@ -1,3 +1,4 @@
+import { withoutBoothLeads } from "@/lib/booth-leads";
 import { PilotForm } from "@/app/pilot-form";
 import { requestPilot } from "@/app/pilot-actions";
 import { Card } from "@/components/ui";
@@ -16,14 +17,10 @@ export async function RequestAccess({ email, name }: { email: string; name?: str
   // Once the pilot ends, these words lose it (docs/design-decisions/2026-11-22-pricing-page.md).
   const after = pilotOver();
   // Pilot requests are only readable with the server's key.
-  const { data: request } = await createAdminClient()
-    .from("pilot_requests")
-    .select("created_at, status")
-    .eq("email", email.toLowerCase())
-    .neq("status", "declined")
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const { data: request } = await withoutBoothLeads((skip) => {
+    const q = createAdminClient().from("pilot_requests").select("created_at, status").eq("email", email.toLowerCase()).neq("status", "declined");
+    return (skip ? q.eq("booth_only", false) : q).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  });
 
   if (request) {
     return (
