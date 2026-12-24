@@ -13,6 +13,22 @@ Phase: Design. Mock-ups made 2026-12-24 (36 screens, on a private canvas), waiti
 - **No browser notifications.** Email, plus the drawer when the prize page is open.
 - "Book a 15-minute call" opens the owner's existing booking page, /e/meet-with-field-command-events-69co/book.
 
+## Changed by the owner on the mock-ups (2026-12-24)
+
+These win over the request below.
+
+- **Student poll:** school level, instrument or voice part, and the contest-day question, all optional, under "Quick poll,
+  totally anonymous". No name, email, school, device ID, or IP address is saved, and no IP address goes to the bot check.
+- **Adults** get the contest-day question too ("Quick poll, optional"), saved with their lead.
+- **Poll results in admin:** students and adults apart, by day and in total, with a CSV. The owner can compare answers
+  (by instrument, school level, or role) without names, so a student's answers are saved together with the day and no
+  time. Groups under 5 aren't compared.
+- **Calendar:** Google and Apple / Outlook buttons on the prize page, and a calendar file on the prize email.
+- **Closed page** in natural words ("You're a little early").
+- **Drawing:** the owner picks "Immediate winner" (must be at the booth now) or "Timed winner" (10 minutes to get there,
+  shown on the screen, their prize page, and an email) before each draw. Proposed, not confirmed: a timed draw can't be
+  redrawn until the time is up.
+
 ## Assumed, for the owner to confirm at the design approval
 
 - Hours and drawing time are set per day in admin. The exhibit hours in the mock-ups come from an undated TMEA page.
