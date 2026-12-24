@@ -3,7 +3,7 @@
 **Scope:** booth visitors spin, win a prize, get their own prize page, and enter the daily drawing, and the owner runs it
 from a phone and a laptop.
 
-Phase: Design. Mock-ups made 2026-12-24 (36 screens, on a private canvas), waiting for the owner's comments, then one panel round.
+Phase: Design. Mock-ups made and reviewed 2026-12-24 (44 screens, on a private canvas; docs/design-reviews/2026-12-24-tmea-spin-mockups.md). Waiting for the owner's answers to S1–S6.
 
 ## Owner's answers (2026-12-24)
 
