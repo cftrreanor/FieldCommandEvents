@@ -3,7 +3,8 @@
 **Scope:** booth visitors spin, win a prize, get their own prize page, and enter the daily drawing, and the owner runs it
 from a phone and a laptop.
 
-Phase: Design. Mock-ups made and reviewed 2026-12-24 (44 screens, on a private canvas; docs/design-reviews/2026-12-24-tmea-spin-mockups.md). Waiting for the owner's answers to S1, S2, and S4–S6.
+Phase: Design. Panel review and the owner's six answers are in (docs/design-reviews/2026-12-24-tmea-spin-mockups.md). The
+mock-ups (60 screens, on a private canvas) hold all of it. Waiting for the owner's approval of the design.
 
 ## Owner's answers (2026-12-24)
 
@@ -34,6 +35,18 @@ These win over the request below.
   than 3 kits, so they can draw another winner at any time: a timed winner keeps their time and a kit is held for them.
   The kit count is set in admin. Rules say "at least one" kit a day. Picking the kind draws nothing: a second tap,
   "Spin", starts the names (panel S3).
+
+## Decided from the panel review (owner, 2026-12-24)
+
+- **S1** The prize page shows the QR code and the typed code together, with no switch button.
+- **S2** Laptop prizes count as handed out at the spin ("Got it, next visitor"), with an undo from the owner's phone.
+- **S3** Pick the kind of winner, then tap Spin. Nothing is drawn or emailed before Spin.
+- **S4** Prizes must be picked up by closing time that day; prizes left go back on the wheel. When a wheel is empty,
+  adults still enter the drawing.
+- **S5** Student lines in the poll download leave the day off. Adult lines keep it.
+- **S6** Who can enter: "adults who work with or support a school music program", for the attorney to confirm.
+- Booth mode uses the volunteer kiosk's pattern: its own pass on the laptop, and a PIN to leave.
+- Someone drawn who comes late, or isn't there, is out until the next day's drawing.
 
 ## Assumed, for the owner to confirm at the design approval
 

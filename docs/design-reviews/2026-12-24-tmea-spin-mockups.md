@@ -21,12 +21,12 @@ Each one changes something the owner asked for, or is theirs to set. Scores are 
 
 | | Question | Found by | Score | Recommended | Decision |
 |---|---|---|---|---|---|
-| S1 | The prize page opens on a typed code, but the booth phone opens on a camera (screens 11, 28) | 3 of 5 | 1+3+2+2 = 8, Next | Show both together, QR code on top, with no switch button | |
-| S2 | A laptop visitor who walks off with the prize without tapping "I've got my prize" can collect a second one (23, 24) | 4 of 5 | 2+3+3+1 = 9, Next | Count laptop prizes as handed out at the spin, with an Undo on the owner's phone | |
+| S1 | The prize page opens on a typed code, but the booth phone opens on a camera (screens 11, 28) | 3 of 5 | 1+3+2+2 = 8, Next | Show both together, QR code on top, with no switch button | Take the advice (owner, 2026-12-24) |
+| S2 | A laptop visitor who walks off with the prize without tapping "I've got my prize" can collect a second one (23, 24) | 4 of 5 | 2+3+3+1 = 9, Next | Count laptop prizes as handed out at the spin, with an Undo on the owner's phone | Take the advice (owner, 2026-12-24) |
 | S3 | One tap on "Immediate winner" or "Timed winner" starts a public draw, and a timed one emails the person (34, 37) | 4 of 5 | 2+3+3+1 = 9, Next | Pick the kind first, then one "Draw a winner" button | Owner, 2026-12-24: both kinds go through a "Spin" tap, so no name shows right away |
-| S4 | Nothing says what happens when a wheel runs out, or to prizes won and never collected (27, 31) | 3 of 5 | 2+2+3+2 = 9, Next | Collect by closing time that day; uncollected prizes go back on the wheel. When a wheel is empty, adults still enter the drawing | |
-| S5 | A student line in the download with a count of 1, plus the day, could point to one person (9, 25, 27) | 1 of 5 | 3+2+3+1 = 9, Next (Harm 3) | Leave the day off student lines. The mixes stay | |
-| S6 | "Other" can enter, but the rules say "educators and booster officers" (4, 20) | 4 of 5 | 2+2+2+1 = 7, Next | Say who can enter as "adults who work with or support a school music program", for the attorney to confirm | |
+| S4 | Nothing says what happens when a wheel runs out, or to prizes won and never collected (27, 31) | 3 of 5 | 2+2+3+2 = 9, Next | Collect by closing time that day; uncollected prizes go back on the wheel. When a wheel is empty, adults still enter the drawing | Take the advice (owner, 2026-12-24) |
+| S5 | A student line in the download with a count of 1, plus the day, could point to one person (9, 25, 27) | 1 of 5 | 3+2+3+1 = 9, Next (Harm 3) | Leave the day off student lines. The mixes stay | Take the advice (owner, 2026-12-24) |
+| S6 | "Other" can enter, but the rules say "educators and booster officers" (4, 20) | 4 of 5 | 2+2+2+1 = 7, Next | Say who can enter as "adults who work with or support a school music program", for the attorney to confirm | Take the advice (owner, 2026-12-24) |
 
 ## Fixed on the mock-ups with no decision needed
 
@@ -63,7 +63,7 @@ Each one changes something the owner asked for, or is theirs to set. Scores are 
 - The /tmea banner: "Starts in about 40 minutes", and "Spin and enter" stays while the wheel is open.
 - The closed page's evening and after-Saturday versions, drawn.
 - School level looks tappable; "Remove this prize" is red and confirms; plainer booth words ("Adults", "Good code").
-- "Your prize: pencils" works for any prize name; "You won a pencils" doesn't.
+- "You won pencils", not "You won a pencils": the words fit the prize name, and the prize screen shows how it reads.
 - No limits by Wi-Fi address, and a high booth-only cap that alerts instead of blocking.
 
 ## What's working well
