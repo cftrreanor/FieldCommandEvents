@@ -20,9 +20,9 @@ These win over the request below.
 - **Student poll:** school level, instrument or voice part, and the contest-day question, all optional, under "Quick poll,
   totally anonymous". No name, email, school, device ID, or IP address is saved, and no IP address goes to the bot check.
 - **Adults** get the contest-day question too ("Quick poll, optional"), saved with their lead.
-- **Poll results in admin:** students and adults apart, by day and in total, with a CSV. The owner can compare answers
-  (by instrument, school level, or role) without names, so a student's answers are saved together with the day and no
-  time. Groups under 5 aren't compared.
+- **Poll results are a CSV download only**, from the booth admin page: no results or compare screens. One line for each day
+  and mix of answers, with its count, students and adults (by role) apart, and no names or emails, so the owner can look
+  for patterns. A student's answers are saved together with the day and no time.
 - **Calendar:** Google and Apple / Outlook buttons on the prize page, and a calendar file on the prize email.
 - **Closed page** in natural words ("You're a little early").
 - **Drawing:** the owner picks "Immediate winner" (must be at the booth now) or "Timed winner" (10 minutes to get there,
