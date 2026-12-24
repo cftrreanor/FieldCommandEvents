@@ -611,7 +611,14 @@ with expected(migration, kind, a, b) as (values
   ('20270311000000_video_per_booking','column','video_connections','access_token_enc'),
   ('20270311000000_video_per_booking','body','conference_not_ready','when ''video'' = any (s.meeting_modes) and s.video_join in (''zoom'', ''google'') and not exists ('),
   ('20270311000000_video_per_booking','body','use_my_video_account','if p_provider not in (''zoom'', ''google'') then'),
-  ('20270311000000_video_per_booking','body','begin_video_token_refresh','update public.video_connections')
+  ('20270311000000_video_per_booking','body','begin_video_token_refresh','update public.video_connections'),
+  ('20270312000000_tmea_spin','column','campaigns','drawing_on'),
+  ('20270312000000_tmea_spin','column','campaigns','drawing_kits'),
+  ('20270312000000_tmea_spin','table','booth_days',''),
+  ('20270312000000_tmea_spin','table','booth_prizes',''),
+  ('20270312000000_tmea_spin','body','submit_campaign_request','select id into from_booth from pilot_requests'),
+  ('20270312000000_tmea_spin','body','booth_moment','with t as (select (p_at at time zone ''America/Chicago'') as local),'),
+  ('20270312000000_tmea_spin','body','booth_came_back','join lateral (select d.day, d.closes_at from booth_days d where d.campaign = p.campaign and d.day < p_day order by d.day desc limit 1) prev on true')
 ), found as (
   select e.*, case e.kind
     when 'table' then to_regclass('public.' || e.a) is not null

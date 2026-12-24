@@ -20484,4 +20484,214 @@ end $$;
 reset role;
 
 
+-- ---------------------------------------------------------------------------
+-- Spin to win at the booth (20270312000000_tmea_spin.sql): only the server spins and opens prize pages, one spin per
+-- email a day, retries keep their prize, stock never goes under zero, a typed email never opens someone's prize page,
+-- students leave nothing about themselves, booth leads aren't offer requests, and prizes and hours are admins' only.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  k constant text := 'tmea-2027';
+  today date := (now() at time zone 'America/Chicago')::date;
+  tote uuid := gen_random_uuid();
+  pen uuid := gen_random_uuid();
+  sticker uuid := gen_random_uuid();
+  a uuid := gen_random_uuid();
+  b uuid := gen_random_uuid();
+  r jsonb;
+  r2 jsonb;
+  tok text;
+  n int;
+  ok boolean;
+  t text;
+begin
+  begin -- everything here is undone at the end
+    -- The clock, on the real dates: both sides of opening, closing, the 5 minutes after it, and the last day.
+    update public.campaigns set convention_starts_on = '2027-02-11', convention_ends_on = '2027-02-13' where key = k;
+    assert (public.booth_moment(k, '2027-02-10 12:00-06') ->> 'state') = 'early', 'booth: the day before is early';
+    assert (public.booth_moment(k, '2027-02-11 08:59:59-06') ->> 'state') = 'early', 'booth: a second before opening is early';
+    assert (public.booth_moment(k, '2027-02-11 09:00-06') ->> 'state') = 'open', 'booth: open at 9:00';
+    assert (public.booth_moment(k, '2027-02-11 16:59:59-06') ->> 'state') = 'open', 'booth: open until 5:00';
+    assert (public.booth_moment(k, '2027-02-11 17:00-06') ->> 'state') = 'evening', 'booth: closed at 5:00';
+    assert (public.booth_moment(k, '2027-02-11 17:00-06') ->> 'day') = '2027-02-12', 'booth: and Friday is next';
+    assert (public.booth_moment(k, '2027-02-12 07:00-06') ->> 'state') = 'early', 'booth: Friday morning is early, not closed';
+    assert (public.booth_moment(k, '2027-02-13 12:59-06') ->> 'state') = 'open', 'booth: Saturday until 1:00';
+    assert (public.booth_moment(k, '2027-02-13 13:00-06') ->> 'state') = 'over', 'booth: over after Saturday closes';
+    assert public.booth_spin_day(k, '2027-02-11 08:59:59-06') is null, 'booth: no spin before opening';
+    assert public.booth_spin_day(k, '2027-02-11 17:04:59-06') = '2027-02-11', 'booth: a spin sent just before closing still counts';
+    assert public.booth_spin_day(k, '2027-02-11 17:05-06') is null, 'booth: and 5 minutes later it doesn''t';
+
+    -- Today as the only convention day, open all day.
+    update public.campaigns set convention_starts_on = today, convention_ends_on = today where key = k;
+    insert into public.booth_days values (k, today, '00:00', '23:59:59', '15:00');
+    insert into public.booth_prizes (id, campaign, name, audience) values (tote, k, 'Tote bag', 'adults'), (pen, k, 'Pen', 'both'), (sticker, k, 'Sticker', 'students');
+    insert into public.booth_prize_days values (tote, today, 1), (pen, today, 0), (sticker, today, 1);
+
+    -- Visitors and hosts reach only the public read, and it has no amounts or people.
+    foreach t in array array['anon', 'authenticated'] loop
+      execute format('set local role %I', t);
+      perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}', true);
+      r := public.booth_page('tmea');
+      assert r -> 'adults' = '["Tote bag"]' and r -> 'students' = '["Sticker"]', 'booth: only prizes with some left are on the wheels';
+      assert not r ?| array['prizes', 'kits', 'entrants'], 'booth: the page''s read has no amounts';
+      begin perform 1 from public.booth_entrants; raise exception 'FAIL: % read booth entrants', t; exception when insufficient_privilege then null; end;
+      begin perform 1 from public.booth_spins; raise exception 'FAIL: % read booth spins', t; exception when insufficient_privilege then null; end;
+      begin perform 1 from public.booth_student_poll; raise exception 'FAIL: % read the student poll', t; exception when insufficient_privilege then null; end;
+      begin perform public.booth_spin(k, a, 'Dana Whitfield', 'dana@example.org', 'Cedar Ridge', 'director', null, false, null); raise exception 'FAIL: % spun without the server', t; exception when insufficient_privilege then null; end;
+      begin perform public.booth_student_spin(k, a, '', '', ''); raise exception 'FAIL: % spun as a student without the server', t; exception when insufficient_privilege then null; end;
+      begin perform public.booth_prize_page('x'); raise exception 'FAIL: % opened a prize page without the server', t; exception when insufficient_privilege then null; end;
+      begin perform public.booth_spin_done(k, a); raise exception 'FAIL: % read a spin', t; exception when insufficient_privilege then null; end;
+      begin perform public.booth_claim_emails(); raise exception 'FAIL: % claimed booth emails', t; exception when insufficient_privilege then null; end;
+      begin perform public.booth_email_done(a, true); raise exception 'FAIL: % marked booth emails', t; exception when insufficient_privilege then null; end;
+      begin perform public.purge_booth(); raise exception 'FAIL: % purged the booth', t; exception when insufficient_privilege then null; end;
+      begin perform public.admin_booth('tmea'); raise exception 'FAIL: % opened the booth admin', t; exception when insufficient_privilege then null; end;
+      begin perform public.admin_save_booth_prize(k, null, 'Hat', 'adults', '{}'); raise exception 'FAIL: % added a prize', t; exception when insufficient_privilege then null; end;
+      begin perform public.admin_change_booth_stock(tote, today, 5); raise exception 'FAIL: % changed stock', t; exception when insufficient_privilege then null; end;
+      begin perform public.admin_remove_booth_prize(tote); raise exception 'FAIL: % removed a prize', t; exception when insufficient_privilege then null; end;
+      begin perform public.admin_change_booth_kits(k, 1); raise exception 'FAIL: % changed the kits', t; exception when insufficient_privilege then null; end;
+      begin perform public.admin_save_booth_hours(k, true, '1', '[]'); raise exception 'FAIL: % changed the hours', t; exception when insufficient_privilege then null; end;
+      begin perform 1 from public.admin_booth_poll(k); raise exception 'FAIL: % downloaded the poll', t; exception when insufficient_privilege then null; end;
+      reset role;
+    end loop;
+
+    -- An adult's first spin: a prize, a code, a private page, an email owed, and a lead card that isn't an offer request.
+    set local role service_role;
+    r := public.booth_spin(k, a, ' Dana  Whitfield ', 'Dana@Example.org', 'Cedar Ridge High School', 'director', null, true, 'food');
+    assert r ->> 'status' = 'won' and r ->> 'prize' = 'Tote bag', 'booth: the first spin wins what''s left';
+    tok := r ->> 'token';
+    assert char_length(tok) = 64, 'booth: a new email opens its own prize page';
+    r2 := public.booth_spin(k, a, 'Dana Whitfield', 'dana@example.org', 'Cedar Ridge High School', 'director', null, true, 'food');
+    assert r2 = r, 'booth: sending the same spin again gives the same answer';
+    assert public.booth_spin_done(k, a) = r, 'booth: and so does looking it up';
+    r2 := public.booth_prize_page(tok);
+    assert r2 -> 'spin' ->> 'prize' = 'Tote bag' and (r2 ->> 'entries')::int = 2, 'booth: the form and the news box are 2 entries';
+    assert public.booth_prize_page('nope') is null, 'booth: a wrong link opens nothing';
+    reset role;
+    assert (select count(*) from public.booth_spins where campaign = k) = 1, 'booth: one spin was saved';
+    assert public.booth_left(tote, today) = 0, 'booth: the stock went down';
+    assert (select booth_only and campaign is null and in_time is null and booth_campaign = k and news_opt_in_at is not null
+              from public.pilot_requests where email = 'dana@example.org'), 'booth: a lead card, not an offer request';
+
+    -- The same email again today: no second spin, and nothing that opens the page.
+    set local role service_role;
+    r := public.booth_spin(k, b, 'Someone Else', 'dana@example.org', 'Elsewhere', 'director', null, false, null);
+    assert r ->> 'status' = 'again' and r ->> 'token' is null and not r ? 'prize', 'booth: one spin per email a day, and no page for a typed email';
+    -- Out of prizes: still a lead, still in the drawing, and no spin used.
+    r := public.booth_spin(k, b, 'Marcus Hale', 'marcus@example.org', 'Lakeview', 'other', 'Private teacher', false, null);
+    assert r ->> 'status' = 'out' and r ->> 'token' is not null, 'booth: an empty wheel still enters the drawing';
+    reset role;
+    assert (select sum(amount) from public.booth_entries e join public.booth_entrants x on x.id = e.entrant_id where x.email = 'marcus@example.org') = 1, 'booth: with 1 entry';
+    update public.booth_prize_days set amount = 3 where prize_id = pen;
+    set local role service_role;
+    -- A known email from another device: it wins, with the code, but the page's link only goes to the email.
+    r := public.booth_spin(k, b, 'Not Marcus', 'marcus@example.org', 'Elsewhere', 'other', 'x', false, null);
+    assert r ->> 'status' = 'won' and r ->> 'token' is null and r ->> 'code' ~ '^[A-HJ-NP-Z2-9]{6}$', 'booth: a known email from elsewhere can''t open the page';
+    assert public.booth_spin_done(k, b) ->> 'token' is null, 'booth: not by retrying either';
+    reset role;
+    assert (select name from public.booth_entrants where email = 'marcus@example.org') = 'Marcus Hale', 'booth: a typed name doesn''t replace the first one';
+    begin
+      perform public.booth_spin(k, gen_random_uuid(), 'Bo Lane', 'not-an-email', 'Lakeside', 'director', null, false, null);
+      raise exception 'FAIL: the booth took a bad email';
+    exception when sqlstate 'P0001' then
+      if sqlerrm like 'FAIL%' then raise; end if;
+    end;
+
+    -- The email: claimed once, retried after a failure, done when sent.
+    set local role service_role;
+    r := public.booth_claim_emails();
+    assert jsonb_array_length(r) = 2, 'booth: both emails are owed';
+    assert jsonb_array_length(public.booth_claim_emails()) = 0, 'booth: and claimed once';
+    perform public.booth_email_done((x ->> 'entrant')::uuid, x ->> 'email' = 'marcus@example.org') from jsonb_array_elements(r) x;
+    reset role;
+    assert (select email_failed from public.booth_entrants where email = 'dana@example.org'), 'booth: a failed email is known';
+    update public.booth_entrants set email_tried_at = now() - interval '3 minutes', email_sent_at = email_sent_at + interval '1 second' where campaign = k;
+    set local role service_role;
+    r := public.booth_claim_emails();
+    assert jsonb_array_length(r) = 1 and r -> 0 ->> 'email' = 'dana@example.org', 'booth: only the failed one is tried again';
+
+    -- Students: a prize and counted answers, with nothing about them.
+    b := gen_random_uuid();
+    r := public.booth_student_spin(k, b, 'high', 'trumpet', 'Dana Whitfield, 555-0100');
+    assert r ->> 'status' = 'won', 'booth: a student wins';
+    assert public.booth_student_spin(k, b, 'high', 'trumpet', 'food') = r, 'booth: a student''s retry is the same prize';
+    perform public.booth_student_spin(k, gen_random_uuid(), '', '', '');
+    reset role;
+    assert (select count(*) = 1 and sum(answers) = 1 and max(poll) = '' from public.booth_student_poll where campaign = k), 'booth: answers count once, only ones on the list, and skipping leaves nothing';
+    assert (select array_agg(attname::text order by attnum) from pg_attribute where attrelid = 'public.booth_student_spins'::regclass and attnum > 0 and not attisdropped)
+             = array['id', 'campaign', 'day', 'prize_id'], 'booth: a student''s spin has no name, email, school, device, address, or time';
+    assert (select array_agg(attname::text order by attnum) from pg_attribute where attrelid = 'public.booth_student_poll'::regclass and attnum > 0 and not attisdropped)
+             = array['campaign', 'level', 'part', 'poll', 'answers'], 'booth: nor do their answers';
+
+    -- The odds: never an empty prize, never the other wheel's.
+    update public.booth_prize_days set amount = 500 where prize_id = tote;
+    for i in 1..60 loop
+      assert public.booth_pick(k, today, false) in (tote, pen), 'booth: adults win from their wheel';
+      assert public.booth_pick(k, today, true) is distinct from tote, 'booth: students never win an adult prize';
+    end loop;
+
+    -- Never picked up: back on the wheel the next day, once the day has closed.
+    insert into public.booth_days values (k, today - 1, '00:00', '12:00', '11:00');
+    update public.booth_spins set day = today - 1 where id = a;
+    assert public.booth_came_back(tote, today) = 1, 'booth: a prize not picked up comes back the next day';
+    assert public.booth_came_back(tote, today, ((today - 1) + time '11:59') at time zone 'America/Chicago') = 0, 'booth: not before that day closes';
+    update public.booth_spins set picked_up_at = now() where id = a;
+    assert public.booth_came_back(tote, today) = 0, 'booth: a picked up one doesn''t';
+
+    -- Admins: prizes, stock, hours, and the download.
+    insert into public.platform_admins (user_id) values ('00000000-0000-0000-0000-000000000002') on conflict do nothing;
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","email":"director@example.com"}', true);
+    assert (public.admin_booth('tmea') ->> 'in_drawing')::int = 2, 'booth: the admin sees how many are in the drawing';
+    a := public.admin_save_booth_prize(k, null, 'Lanyard', 'both', jsonb_build_object(today::text, 5));
+    assert public.admin_change_booth_stock(a, today, 2) = 7, 'booth: stock goes up';
+    assert public.admin_change_booth_stock(a, today, -50) = 0, 'booth: and never under none';
+    n := public.admin_change_booth_kits(k, 6);
+    assert n = 6 and public.admin_change_booth_kits(k, -50) = 0, 'booth: kits never go under none';
+    begin
+      perform public.admin_save_booth_prize(k, null, 'lanyard', 'both', '{}');
+      raise exception 'FAIL: two prizes with one name';
+    exception when sqlstate 'P0001' then if sqlerrm like 'FAIL%' then raise; end if;
+    end;
+    begin
+      perform public.admin_save_booth_prize(k, pen, 'Pen', 'both', jsonb_build_object(today::text, 0));
+      raise exception 'FAIL: an amount went under what was won';
+    exception when sqlstate 'P0001' then if sqlerrm like 'FAIL%' then raise; end if;
+    end;
+    begin
+      perform public.admin_save_booth_hours(k, true, '1234', jsonb_build_array(jsonb_build_object('day', today, 'opens', '09:00', 'closes', '17:00', 'drawing', '18:00')));
+      raise exception 'FAIL: a drawing after closing';
+    exception when sqlstate 'P0001' then if sqlerrm like 'FAIL%' then raise; end if;
+    end;
+    perform public.admin_save_booth_hours(k, false, ' 1234 ', jsonb_build_array(jsonb_build_object('day', today, 'opens', '09:00', 'closes', '17:00', 'drawing', '15:00')));
+    assert not exists (select 1 from public.admin_booth_poll(k) p where p.who = 'student' and p.day is not null), 'booth: student lines have no day';
+    assert exists (select 1 from public.admin_booth_poll(k) p where p.who = 'director' and p.day = today and p.poll = 'food'), 'booth: adult lines keep the day and the role';
+    perform public.admin_remove_booth_prize(a);
+    reset role;
+    assert (select booth = '1234' and not drawing_on from public.campaigns where key = k), 'booth: the hours page saves the booth and the drawing';
+    assert not public.booth_page('tmea') -> 'adults' ? 'Lanyard', 'booth: a removed prize is off the wheels';
+
+    -- Asking for the offer after spinning: the same card becomes a new request. The booth alone never reached the digest.
+    set local role service_role;
+    assert not public.claim_campaign_digest(k, true)::text like '%dana@example.org%', 'booth: a lead is never in the offer''s digest';
+    r := public.submit_campaign_request(k, 'Dana Whitfield', 'dana@example.org', 'Cedar Ridge High School', null, array['band'], 'director', null, false, null, null);
+    assert r ->> 'status' = 'saved', 'booth: asking for the offer after a spin is a new request';
+    assert public.claim_campaign_digest(k, true)::text like '%dana@example.org%', 'booth: and it''s in the digest';
+    reset role;
+    assert (select count(*) = 1 and bool_and(campaign = k and booth_campaign = k and not booth_only) from public.pilot_requests where email = 'dana@example.org'), 'booth: on the one card';
+
+    -- Deleted after 90 days, both sides; the card stays.
+    update public.campaigns set convention_starts_on = today - 90, convention_ends_on = today - 90 where key = k;
+    assert public.purge_booth() = 0, 'booth: kept through day 90';
+    update public.campaigns set convention_starts_on = today - 91, convention_ends_on = today - 91 where key = k;
+    assert public.purge_booth() = 2, 'booth: and deleted the day after';
+    assert not exists (select 1 from public.booth_spins) and not exists (select 1 from public.booth_entries)
+           and not exists (select 1 from public.booth_student_spins), 'booth: spins, codes, and entries go with them';
+    assert exists (select 1 from public.pilot_requests where email = 'marcus@example.org'), 'booth: the lead cards stay';
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+end $$;
+reset role;
+
+
 \echo 'All database security tests passed.'
