@@ -66,6 +66,16 @@ Each one changes something the owner asked for, or is theirs to set. Scores are 
 - "You won pencils", not "You won a pencils": the words fit the prize name, and the prize screen shows how it reads.
 - No limits by Wi-Fi address, and a high booth-only cap that alerts instead of blocking.
 
+## Light check after the fixes (UX and Content, all 60 screens)
+
+Nothing rated Now. Fixed on the mock-ups: a "Leave" link and forgotten-PIN help on the laptop, the wheel prize and "Earn
+more entries" kept on the drawing pages, "Not here" and "Draw another winner" that don't sound like they draw at once,
+matching counts, "picked up" as the one word for it, and an honest line for people saved offline near a drawing.
+
+For the build, written on the canvas notes rather than drawn: Saturday's "last drawing" words on every screen that says
+tomorrow, "Open my prize page" only on the phone that spun, "Pick a kind of winner first", an undo after "Not here", a
+wrong PIN, and "Still waiting for Dana W., until 3:12 PM" on the crowd screen.
+
 ## What's working well
 
 - One question first, with large targets, and the chosen role folds into a row with "Change".
