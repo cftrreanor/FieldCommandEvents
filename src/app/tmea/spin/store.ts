@@ -8,7 +8,7 @@ export type Mine =
 
 const mineKey = (campaign: string) => `booth-mine:${campaign}`;
 const draftKey = (campaign: string) => `booth-draft:${campaign}`;
-const spinKey = (campaign: string) => `booth-spin:${campaign}`;
+const spinKey = (campaign: string, who: "adult" | "student") => `booth-spin-${who}:${campaign}`;
 
 function read<T>(store: () => Storage, key: string): T | null {
   try {
@@ -34,12 +34,17 @@ export const saveMine = (campaign: string, mine: Mine | null) => write(local, mi
 export const readDraft = <T>(campaign: string) => read<T>(tab, draftKey(campaign));
 export const saveDraft = (campaign: string, draft: unknown) => write(tab, draftKey(campaign), draft);
 
-/** This spin's random id: the same one until there's an answer, so a retry (even after a reload) is the same spin. */
-export function spinId(campaign: string): string {
-  const had = read<string>(local, spinKey(campaign));
-  if (had) return had;
+/**
+ * This spin's random id: the same one until there's an answer, so a retry (even after a reload) is the same spin.
+ * A new day or another email makes a new one, so nobody gets someone else's prize. Students' ids are kept apart from
+ * adults', so a student's spin never shares one with a name.
+ */
+export function spinId(campaign: string, who: "adult" | "student", day: string, email = ""): string {
+  const key = spinKey(campaign, who);
+  const had = read<{ id: string; day: string; email: string }>(local, key);
+  if (had?.id && had.day === day && had.email === email) return had.id;
   const id = crypto.randomUUID();
-  write(local, spinKey(campaign), id);
+  write(local, key, { id, day, email });
   return id;
 }
-export const spinAnswered = (campaign: string) => write(local, spinKey(campaign), null);
+export const spinAnswered = (campaign: string, who: "adult" | "student") => write(local, spinKey(campaign, who), null);

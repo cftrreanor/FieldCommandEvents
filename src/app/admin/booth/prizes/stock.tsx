@@ -22,6 +22,7 @@ function Stock({ name, left, save, reload, title, zero }: { zero?: string; name:
   const want = useRef<number | null>(left);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const busy = useRef(false);
+  const lost = useRef(false);
 
   // A newer number from the server (the page was opened again): only when nothing here is waiting.
   useEffect(() => {
@@ -31,7 +32,18 @@ function Stock({ name, left, save, reload, title, zero }: { zero?: string; name:
   }, [left]);
 
   const push = async () => {
-    if (busy.current || want.current === null || want.current === base.current) return;
+    if (busy.current || want.current === null) return;
+    // The last answer never came, so that change may be saved already: count from what's really there.
+    if (lost.current) {
+      busy.current = true;
+      const n = await reload().catch(() => null);
+      busy.current = false;
+      if (n === null) return setNote({ kind: "unknown" });
+      lost.current = false;
+      base.current = n;
+      if (want.current === n) setNote({ kind: "saved", by: 0 });
+    }
+    if (want.current === null || want.current === base.current) return;
     busy.current = true;
     const sent = want.current;
     const by = sent - base.current;
@@ -48,9 +60,10 @@ function Stock({ name, left, save, reload, title, zero }: { zero?: string; name:
         base.current = r.left;
         want.current = Math.max(0, r.left + extra);
         setShown(want.current);
-        setNote({ kind: "saved", by });
+        setNote({ kind: "saved", by: r.by });
       }
     } catch {
+      lost.current = true;
       setNote({ kind: "unknown" });
       busy.current = false;
       return;
@@ -67,6 +80,7 @@ function Stock({ name, left, save, reload, title, zero }: { zero?: string; name:
   const check = async () => {
     const n = await reload().catch(() => null);
     if (n === null) return;
+    lost.current = false;
     base.current = want.current = n;
     setShown(n);
     setNote(null);

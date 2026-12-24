@@ -6,7 +6,7 @@
 // their own phone. Design: docs/design-briefs/2026-12-24-tmea-spin-and-prize-page.md.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { BOT_CHECK_RESET, BotCheck, waitForBotCheck } from "@/components/bot-check";
 import { ChoiceRows, FILLED, LINK, OUTLINE } from "@/components/setup-parts";
 import { pilotSource } from "@/components/site-metrics";
@@ -49,8 +49,8 @@ import { Wheel } from "./wheel";
 
 type Traps = { startedAt: number; touched: boolean; website: string };
 export type SpinActions = {
-  adult: (campaign: string, spin: string, form: BoothForm, traps: Traps, bot: FormData) => Promise<SpinAnswer>;
-  student: (campaign: string, spin: string, answers: { level: string; part: string; poll: string }, traps: Traps) => Promise<StudentAnswer>;
+  adult: (campaign: string, spin: string, form: BoothForm, traps: Traps, extra: { bot: string; mine: string; source: string }) => Promise<SpinAnswer>;
+  student: (campaign: string, spin: string, form: { level: string; part: string; poll: string }, traps: Traps) => Promise<StudentAnswer>;
 };
 type Phase = "form" | "spinning" | "landing" | "checking" | "won" | "out" | "again" | "closed";
 const EMPTY: Omit<BoothForm, "role"> = { other: "", name: "", email: "", school: "", poll: "", news: false };
@@ -59,17 +59,45 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const NO_ANSWER_MS = 20_000;
 /** The wheel turns at least this long, so a quick answer doesn't look like nothing happened. */
 const TURN_MS = 1200;
-const timeout = <T,>(p: Promise<T>) => Promise.race([p, wait(NO_ANSWER_MS).then(() => Promise.reject(new Error("no answer")))]);
+/** Sends a spin, and gives up on it (so the phone lets go of the stuck request) after NO_ANSWER_MS. */
+async function post<T>(body: object): Promise<T> {
+  const stop = new AbortController();
+  const t = setTimeout(() => stop.abort(), NO_ANSWER_MS);
+  try {
+    const res = await fetch("/api/booth-spin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: stop.signal });
+    if (!res.ok) throw new Error(`booth-spin ${res.status}`);
+    return (await res.json()) as T;
+  } finally {
+    clearTimeout(t);
+  }
+}
+const LIVE: SpinActions = {
+  adult: (campaign, spin, form, traps, extra) => post({ who: "adult", campaign, spin, form, traps, ...extra }),
+  student: (campaign, spin, form, traps) => post({ who: "student", campaign, spin, form, traps }),
+};
+
+/**
+ * Every screen of the game. The bot check sits in the same place on all of them: React keeps it (and the pass it has
+ * already earned) while the form gives way to the turning wheel.
+ */
+function Screen({ children, check, ...shell }: ComponentProps<typeof BoothShell> & { check: ReactNode }) {
+  return (
+    <BoothShell {...shell}>
+      <Fragment key="screen">{children}</Fragment>
+      <Fragment key="check">{check}</Fragment>
+    </BoothShell>
+  );
+}
 
 export function SpinGame({
   page,
-  actions,
+  actions = LIVE,
   offerOpen,
   preview,
   banner,
 }: {
   page: BoothPage;
-  actions: SpinActions;
+  actions?: SpinActions;
   offerOpen: boolean;
   /** An admin's preview: nothing is sent or remembered. */
   preview?: { prizeHref: string; start?: "out" | "again" };
@@ -138,6 +166,13 @@ export function SpinGame({
     title.current?.focus({ preventScroll: true });
   }, [phase]);
 
+  // Someone who waits on the closed screen gets the wheel when it opens.
+  const openNow = m.state === "open";
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the clock moved on
+    if (openNow) setPhase((p) => (p === "closed" ? "form" : p));
+  }, [openNow]);
+
   const change = (patch: Partial<typeof EMPTY>) => {
     touched.current = true;
     setF((v) => ({ ...v, ...patch }));
@@ -174,6 +209,12 @@ export function SpinGame({
       sending.current = true;
       setError(null);
       if (!again) setPhase("spinning");
+      // The hours may have changed since this page loaded: then our own clock still says open.
+      const closed = () => {
+        if (m.state !== "open") return setPhase("closed");
+        setPhase("form");
+        setError("The wheel isn't open right now. Reload this page to see our hours.");
+      };
       const since = Date.now();
       const settled = async () => {
         const left = Math.max(TURN_MS - (Date.now() - since), 0);
@@ -183,14 +224,14 @@ export function SpinGame({
       try {
         const quick = 1600 - (Date.now() - started.current);
         if (quick > 0) await wait(quick);
-        const id = preview ? "" : spinId(key);
+        const id = preview ? "" : spinId(key, student ? "student" : "adult", m.today, student ? "" : f.email.trim().toLowerCase());
         const done = () => {
           if (preview) return;
-          spinAnswered(key);
+          spinAnswered(key, student ? "student" : "adult");
           saveDraft(key, null);
         };
         if (student) {
-          const r = await timeout(actions.student(key, id, quiz, traps()));
+          const r = await actions.student(key, id, quiz, traps());
           await settled();
           if (r.status === "error") {
             setPhase("form");
@@ -203,18 +244,18 @@ export function SpinGame({
             const spun: Mine = { who: "student", day: m.today, prize: r.prize, at };
             if (!preview) saveMine(key, spun);
             await land(r.prize, { at, day: m.today });
-          } else setPhase(r.status);
+          } else if (r.status === "closed") closed();
+          else setPhase("out");
           return;
         }
         // The bot check's pass: the first send waits for it, and a retry asks for a fresh one.
         if (form.current && !preview) await waitForBotCheck(form.current, again ? 8000 : 15_000);
-        const bot = new FormData(form.current ?? undefined);
+        const bot = String(new FormData(form.current ?? undefined).get("cf-turnstile-response") ?? "");
         const old = preview ? null : readMine(key);
-        if (old?.who === "adult" && old.token) bot.set("mine", old.token);
-        bot.set("source", pilotSource());
+        const own = old?.who === "adult" ? old.token : null;
         let r: SpinAnswer;
         try {
-          r = await timeout(actions.adult(key, id, { ...f, role: role! }, traps(), bot));
+          r = await actions.adult(key, id, { ...f, role: role! }, traps(), { bot, mine: own ?? "", source: pilotSource() });
         } finally {
           form.current?.dispatchEvent(new Event(BOT_CHECK_RESET));
         }
@@ -239,9 +280,9 @@ export function SpinGame({
           setAnswer({ token: r.token });
           setPhase("out");
         } else if (r.status === "again") {
-          setAnswer({ resent: r.resent, own: r.own, token: r.own && old?.who === "adult" ? old.token : null });
+          setAnswer({ resent: r.resent, own: r.own, token: r.own ? own : null });
           setPhase("again");
-        } else setPhase("closed");
+        } else closed();
       } catch {
         // The connection dropped. The spin may have gone through: ask again with the same id until we know.
         setPhase("checking");
@@ -249,7 +290,7 @@ export function SpinGame({
         sending.current = false;
       }
     },
-    [actions, f, key, land, m.today, pick, preview, quiz, role, student],
+    [actions, f, key, land, m.state, m.today, pick, preview, quiz, role, student],
   );
 
   // Hanging on: try again when the connection is back, and every few seconds.
@@ -311,11 +352,19 @@ export function SpinGame({
     );
   const after = page.days.find((d) => d.day > m.today);
   const closesToday = page.days.find((d) => d.day === m.today)?.closes;
-  const shell = { titleRef: title, banner };
+  // Only for adults: Cloudflare sees a visitor's address. Someone who picked Other may be about to say they're a
+  // student, so theirs waits until they start on their own details.
+  const checking = role && !student && !preview && (role !== "other" || (Boolean(f.name || f.email || f.school) && !saysStudent(f.other)));
+  const check = checking && (
+    <form ref={form} onSubmit={(e) => e.preventDefault()} className="mt-4">
+      <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
+      <BotCheck eager manualReset />
+    </form>
+  );
+  const shell = { titleRef: title, banner, check };
 
-  // The form stays on the page while a spin is sent (its bot check pass is in it), out of sight.
   const adultForm = role && !student && (
-    <form id="booth-form" ref={form} noValidate onSubmit={onSpin} className="space-y-4">
+    <form id="booth-form" noValidate onSubmit={onSpin} className="space-y-4">
       <Field label="Name" error={errors.name} errorId="booth-name-error">
         <Input id="booth-name" autoComplete="name" value={f.name} maxLength={200} aria-invalid={errors.name ? true : undefined} aria-describedby={errors.name ? "booth-name-error" : undefined} onChange={(e) => change({ name: e.target.value })} />
       </Field>
@@ -346,17 +395,10 @@ export function SpinGame({
         <input type="checkbox" className="size-5 shrink-0" checked={f.news} onChange={(e) => change({ news: e.target.checked })} />
         <span>Send me Field Command news and tips{page.drawing_on && " (+1 bonus entry)"}</span>
       </label>
-      <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
-      {!preview && <BotCheck manualReset />}
       <button type="submit" className="sr-only" tabIndex={-1} aria-hidden>
         Spin the wheel
       </button>
     </form>
-  );
-  const kept = adultForm && phase !== "form" && (
-    <div inert className="sr-only">
-      {adultForm}
-    </div>
   );
 
   // This phone's spin from earlier today.
@@ -365,20 +407,19 @@ export function SpinGame({
   if (phase === "spinning" || phase === "landing") {
     const land = phase === "landing" && answer.prize ? slices.indexOf(answer.prize) : undefined;
     return (
-      <BoothShell {...shell} title={first ? `Good luck, ${first}` : "Good luck"} sub="Every spin wins a prize">
+      <Screen {...shell} title={first ? `Good luck, ${first}` : "Good luck"} sub="Every spin wins a prize">
         <div className="mt-8 flex justify-center" onAnimationEnd={(e) => e.animationName === "prize-wheel-land" && setTimeout(() => stopped.current(), 700)}>
           <Wheel items={slices} motion={land === undefined ? "turn" : "land"} win={land} />
         </div>
         <p role="status" className="mt-6 text-center text-lg">
           Spinning…
         </p>
-        {kept}
-      </BoothShell>
+      </Screen>
     );
   }
   if (phase === "checking")
     return (
-      <BoothShell
+      <Screen
         {...shell}
         title={first ? `Hang on, ${first}` : "Hang on"}
         sub="We're checking on your spin"
@@ -392,15 +433,14 @@ export function SpinGame({
           <Wheel items={slices} dim className="max-w-[320px]" />
         </div>
         <p className="mt-6 text-center">Your connection dropped. You won&apos;t lose your spin or your prize.</p>
-        {kept}
-      </BoothShell>
+      </Screen>
     );
 
   const studentWin = phase === "won" && student ? { prize: answer.prize!, day: answer.day!, at: answer.at! } : today?.who === "student" ? today : null;
   if (studentWin) {
     const wheel = wheelSlices(page.students.includes(studentWin.prize) ? page.students : [...page.students, studentWin.prize]);
     return (
-      <BoothShell {...shell} title={`You won ${aPrize(studentWin.prize)}`} sub={`Show this screen at the booth to pick ${itThem(studentWin.prize)} up`}>
+      <Screen {...shell} title={`You won ${aPrize(studentWin.prize)}`} sub={`Show this screen at the booth to pick ${itThem(studentWin.prize)} up`}>
         <div className="mt-6 flex justify-center">
           <Wheel items={wheel} win={wheel.indexOf(studentWin.prize)} className="max-w-[320px]" />
         </div>
@@ -409,7 +449,7 @@ export function SpinGame({
           You spun at {clockAt(studentWin.at)}, {shortDay(studentWin.day)}
         </p>
         {closesToday && <p className="mt-1 text-center text-sm">Pick {itThem(studentWin.prize)} up by {clock(closesToday)} today</p>}
-      </BoothShell>
+      </Screen>
     );
   }
 
@@ -417,7 +457,7 @@ export function SpinGame({
   // already, so its link only goes to the email.
   if (phase === "won" && answer.prize)
     return (
-      <BoothShell {...shell} title={`You won ${aPrize(answer.prize)}`} sub={first ? `Nice spin, ${first}` : undefined}>
+      <Screen {...shell} title={`You won ${aPrize(answer.prize)}`} sub={first ? `Nice spin, ${first}` : undefined}>
         <div className="mt-4 space-y-4">
           <Card className="text-center">
             <p className="text-sm font-semibold">Show this at the booth to pick {itThem(answer.prize)} up</p>
@@ -438,13 +478,13 @@ export function SpinGame({
           )}
           {offer()}
         </div>
-      </BoothShell>
+      </Screen>
     );
 
   if (phase === "out") {
     const token = answer.token;
     return (
-      <BoothShell {...shell} title="We're out of prizes for today" sub={`Sorry${first ? `, ${first}` : ""}. It was a busy day at the booth`}>
+      <Screen {...shell} title="We're out of prizes for today" sub={`Sorry${first ? `, ${first}` : ""}. It was a busy day at the booth`}>
         <div className="mt-4 space-y-4">
           {!student && next && (
             <Card>
@@ -472,7 +512,7 @@ export function SpinGame({
             ))}
           {!student && offer()}
         </div>
-      </BoothShell>
+      </Screen>
     );
   }
 
@@ -480,7 +520,7 @@ export function SpinGame({
     const token = phase === "again" ? answer.token : today?.who === "adult" ? today.token : null;
     const known = phase === "again" && f.email;
     return (
-      <BoothShell {...shell} title="You've already spun today">
+      <Screen {...shell} title="You've already spun today">
         <div className="mt-4 space-y-4">
           <p>
             {known ? (
@@ -523,7 +563,7 @@ export function SpinGame({
             Spin for someone else
           </button>
         </div>
-      </BoothShell>
+      </Screen>
     );
   }
 
@@ -531,7 +571,7 @@ export function SpinGame({
   if (phase === "closed" || (m.state !== "open" && !role)) {
     if (m.state === "over" || m.state === "off")
       return (
-        <BoothShell {...shell} title={`That's a wrap for ${page.short_name}`}>
+        <Screen {...shell} title={`That's a wrap for ${page.short_name}`}>
           <div className="mt-4 space-y-4">
             <p>
               The wheel{page.drawing_on ? " and the drawings are" : " is"} done. Thanks for stopping by {boothWords(page.booth)}.
@@ -539,12 +579,12 @@ export function SpinGame({
             {m.today <= page.days[page.days.length - 1].day && <p>If you spun, your prize page link still works through tonight.</p>}
             {offer()}
           </div>
-        </BoothShell>
+        </Screen>
       );
     const d = m.day!;
     const eve = m.state === "evening";
     return (
-      <BoothShell
+      <Screen
         {...shell}
         title={eve ? "We're closed for today" : "You're a little early"}
         sub={eve ? `Come back ${weekday(d.day)} at ${clock(d.opens)}` : `The wheel opens ${d.day === m.today ? "today" : whenDay(m.today, d.day)} at ${clock(d.opens)}`}
@@ -558,13 +598,13 @@ export function SpinGame({
           <HoursCard days={page.days} />
           {offer()}
         </div>
-      </BoothShell>
+      </Screen>
     );
   }
 
   if (!role)
     return (
-      <BoothShell {...shell} title="Spin to win" sub="Every spin wins a prize">
+      <Screen {...shell} title="Spin to win" sub="Every spin wins a prize">
         <fieldset className="mt-6">
           <legend className="text-sm font-semibold">I&apos;m a</legend>
           <div className="mt-2 space-y-2">
@@ -585,11 +625,11 @@ export function SpinGame({
         <div className="mt-6">
           <RulesLine drawing={page.drawing_on} />
         </div>
-      </BoothShell>
+      </Screen>
     );
 
   return (
-    <BoothShell
+    <Screen
       {...shell}
       title="Spin to win"
       sub="Every spin wins a prize"
@@ -681,7 +721,7 @@ export function SpinGame({
           </div>
         </>
       )}
-    </BoothShell>
+    </Screen>
   );
 }
 

@@ -20493,6 +20493,7 @@ do $$
 declare
   k constant text := 'tmea-2027';
   today date := (now() at time zone 'America/Chicago')::date;
+  b_ent uuid;
   tote uuid := gen_random_uuid();
   pen uuid := gen_random_uuid();
   sticker uuid := gen_random_uuid();
@@ -20643,10 +20644,20 @@ begin
     perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","email":"director@example.com"}', true);
     assert (public.admin_booth('tmea') ->> 'in_drawing')::int = 2, 'booth: the admin sees how many are in the drawing';
     a := public.admin_save_booth_prize(k, null, 'Lanyard', 'both', jsonb_build_object(today::text, 5));
-    assert public.admin_change_booth_stock(a, today, 2) = 7, 'booth: stock goes up';
-    assert public.admin_change_booth_stock(a, today, -50) = 0, 'booth: and never under none';
-    n := public.admin_change_booth_kits(k, 6);
-    assert n = 6 and public.admin_change_booth_kits(k, -50) = 0, 'booth: kits never go under none';
+    assert public.admin_change_booth_stock(a, today, 2) = '{"left": 7, "by": 2}', 'booth: stock goes up';
+    assert public.admin_change_booth_stock(a, today, -50) = '{"left": 0, "by": -7}', 'booth: and never under none, saying what really changed';
+    -- One that came back from the day before can be taken off, and put back.
+    reset role;
+    insert into public.booth_entrants (campaign, email, name, school, role) values (k, 'back@example.org', 'Back Again', 'Cedar Ridge High School', 'director') returning id into b_ent;
+    insert into public.booth_spins (id, entrant_id, campaign, day, prize_id, code) values (gen_random_uuid(), b_ent, k, today - 1, a, 'BACK22');
+    set local role authenticated;
+    assert public.admin_change_booth_stock(a, today, -1) = '{"left": 0, "by": -1}', 'booth: a prize that came back can be taken off';
+    assert public.admin_change_booth_stock(a, today, 1) = '{"left": 1, "by": 1}', 'booth: and put back';
+    reset role;
+    delete from public.booth_entrants where id = b_ent;
+    set local role authenticated;
+    n := (public.admin_change_booth_kits(k, 6) ->> 'left')::int;
+    assert n = 6 and public.admin_change_booth_kits(k, -50) = '{"left": 0, "by": -6}', 'booth: kits never go under none';
     begin
       perform public.admin_save_booth_prize(k, null, 'lanyard', 'both', '{}');
       raise exception 'FAIL: two prizes with one name';
@@ -20662,7 +20673,21 @@ begin
       raise exception 'FAIL: a drawing after closing';
     exception when sqlstate 'P0001' then if sqlerrm like 'FAIL%' then raise; end if;
     end;
+    begin
+      perform public.admin_save_booth_hours(k, true, '1234', jsonb_build_array(jsonb_build_object('day', today, 'opens', null, 'closes', null, 'drawing', null)));
+      raise exception 'FAIL: closed a day people had spun on';
+    exception when sqlstate 'P0001' then if sqlerrm like 'FAIL%' then raise; end if;
+    end;
     perform public.admin_save_booth_hours(k, false, ' 1234 ', jsonb_build_array(jsonb_build_object('day', today, 'opens', '09:00', 'closes', '17:00', 'drawing', '15:00')));
+    reset role;
+    update public.campaigns set convention_ends_on = today + 1 where key = k;
+    set local role authenticated;
+    perform public.admin_save_booth_hours(k, false, '1234', jsonb_build_array(jsonb_build_object('day', today + 1, 'opens', '09:00', 'closes', '17:00', 'drawing', '15:00')));
+    perform public.admin_save_booth_hours(k, false, '1234', jsonb_build_array(jsonb_build_object('day', today + 1, 'opens', null, 'closes', null, 'drawing', null)));
+    assert (select d ->> 'opens' is null from jsonb_array_elements(public.admin_booth('tmea') -> 'days') d where (d ->> 'day')::date = today + 1), 'booth: a day saved with no times is closed';
+    reset role;
+    update public.campaigns set convention_ends_on = today where key = k;
+    set local role authenticated;
     assert not exists (select 1 from public.admin_booth_poll(k) p where p.who = 'student' and p.day is not null), 'booth: student lines have no day';
     assert exists (select 1 from public.admin_booth_poll(k) p where p.who = 'director' and p.day = today and p.poll = 'food'), 'booth: adult lines keep the day and the role';
     perform public.admin_remove_booth_prize(a);
@@ -20673,11 +20698,12 @@ begin
     -- Asking for the offer after spinning: the same card becomes a new request. The booth alone never reached the digest.
     set local role service_role;
     assert not public.claim_campaign_digest(k, true)::text like '%dana@example.org%', 'booth: a lead is never in the offer''s digest';
+    update public.pilot_requests set status = 'declined' where email = 'dana@example.org';
     r := public.submit_campaign_request(k, 'Dana Whitfield', 'dana@example.org', 'Cedar Ridge High School', null, array['band'], 'director', null, false, null, null);
     assert r ->> 'status' = 'saved', 'booth: asking for the offer after a spin is a new request';
     assert public.claim_campaign_digest(k, true)::text like '%dana@example.org%', 'booth: and it''s in the digest';
     reset role;
-    assert (select count(*) = 1 and bool_and(campaign = k and booth_campaign = k and not booth_only) from public.pilot_requests where email = 'dana@example.org'), 'booth: on the one card';
+    assert (select count(*) = 1 and bool_and(campaign = k and booth_campaign = k and not booth_only and status = 'new') from public.pilot_requests where email = 'dana@example.org'), 'booth: on the one card';
 
     -- Deleted after 90 days, both sides; the card stays.
     update public.campaigns set convention_starts_on = today - 90, convention_ends_on = today - 90 where key = k;

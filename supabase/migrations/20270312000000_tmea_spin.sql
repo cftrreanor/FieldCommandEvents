@@ -60,7 +60,8 @@ create index if not exists booth_prizes_campaign_idx on public.booth_prizes (cam
 create table if not exists public.booth_prize_days (
   prize_id  uuid not null references public.booth_prizes (id) on delete cascade,
   day       date not null,
-  amount    int not null check (amount between 0 and 999),
+  -- Under 0 only when an admin takes away prizes that came back from the day before.
+  amount    int not null check (amount between -999 and 999),
   primary key (prize_id, day)
 );
 
@@ -577,7 +578,7 @@ begin
       select jsonb_agg(jsonb_build_object(
                'id', p.id, 'name', p.name, 'audience', p.audience, 'left', public.booth_left(p.id, d),
                'days', (select coalesce(jsonb_object_agg(x.day, jsonb_build_object(
-                                 'amount', x.amount, 'left', public.booth_left(p.id, x.day), 'back', public.booth_came_back(p.id, x.day),
+                                 'amount', greatest(0, x.amount), 'left', public.booth_left(p.id, x.day), 'back', public.booth_came_back(p.id, x.day),
                                  'won', (select count(*) from booth_spins s where s.prize_id = p.id and s.day = x.day)
                                       + (select count(*) from booth_student_spins s where s.prize_id = p.id and s.day = x.day))), '{}')
                           from booth_prize_days x where x.prize_id = p.id))
@@ -657,9 +658,11 @@ $$;
 revoke execute on function public.admin_save_booth_prize(text, uuid, text, text, jsonb) from public, anon;
 grant execute on function public.admin_save_booth_prize(text, uuid, text, text, jsonb) to authenticated;
 
--- One day's stock, up or down by a number: two people (or a spin) changing it at once both count. Returns what's left.
-create or replace function public.admin_change_booth_stock(p_prize uuid, p_day date, p_by int)
-returns int
+-- One day's stock, up or down by a number: two people (or a spin) changing it at once both count. Returns what's left,
+-- and how much really changed (fewer may have been left), so Undo puts back exactly that.
+drop function if exists public.admin_change_booth_stock(uuid, date, int);
+create function public.admin_change_booth_stock(p_prize uuid, p_day date, p_by int)
+returns jsonb
 language plpgsql security definer set search_path = public
 as $$
 declare
@@ -682,9 +685,9 @@ begin
   was := public.booth_left(p.id, p_day);
   -- Never under none left: spins since the page loaded may have taken some.
   by_now := greatest(p_by, -was);
-  insert into booth_prize_days (prize_id, day, amount) values (p.id, p_day, greatest(by_now, 0))
-  on conflict (prize_id, day) do update set amount = least(999, greatest(0, booth_prize_days.amount + by_now));
-  return public.booth_left(p.id, p_day);
+  insert into booth_prize_days (prize_id, day, amount) values (p.id, p_day, by_now)
+  on conflict (prize_id, day) do update set amount = least(999, booth_prize_days.amount + by_now);
+  return jsonb_build_object('left', public.booth_left(p.id, p_day), 'by', public.booth_left(p.id, p_day) - was);
 end;
 $$;
 revoke execute on function public.admin_change_booth_stock(uuid, date, int) from public, anon;
@@ -710,26 +713,29 @@ $$;
 revoke execute on function public.admin_remove_booth_prize(uuid) from public, anon;
 grant execute on function public.admin_remove_booth_prize(uuid) to authenticated;
 
-create or replace function public.admin_change_booth_kits(p_campaign text, p_by int)
-returns int
+drop function if exists public.admin_change_booth_kits(text, int);
+create function public.admin_change_booth_kits(p_campaign text, p_by int)
+returns jsonb
 language plpgsql security definer set search_path = public
 as $$
 declare
+  was int;
   n int;
 begin
   if not public.is_platform_admin() then
     raise exception 'Only Field Command Events admins can change prizes' using errcode = '42501';
   end if;
+  select drawing_kits into was from campaigns where key = p_campaign for no key update;
   update campaigns set drawing_kits = least(100, greatest(0, drawing_kits + greatest(-100, least(100, coalesce(p_by, 0))))) where key = p_campaign
   returning drawing_kits into n;
-  return n;
+  return jsonb_build_object('left', n, 'by', n - was);
 end;
 $$;
 revoke execute on function public.admin_change_booth_kits(text, int) from public, anon;
 grant execute on function public.admin_change_booth_kits(text, int) to authenticated;
 
 -- Hours and drawing times: [{"day":"2027-02-11","opens":"09:00","closes":"17:00","drawing":"15:00"}], the booth
--- number, and whether the drawing runs. Logged.
+-- number, and whether the drawing runs. A day sent with no times is closed. Logged.
 create or replace function public.admin_save_booth_hours(p_campaign text, p_drawing_on boolean, p_booth text, p_days jsonb)
 returns void
 language plpgsql security definer set search_path = public
@@ -742,6 +748,8 @@ begin
   if not public.is_platform_admin() then
     raise exception 'Only Field Command Events admins can change the booth''s hours' using errcode = '42501';
   end if;
+  -- The booth's lock first, as a spin takes it, so the two never wait for each other.
+  perform pg_advisory_xact_lock(hashtext('booth:' || coalesce(p_campaign, '')));
   select * into c from campaigns where key = p_campaign for update;
   if c.key is null then
     raise exception 'That booth doesn''t exist' using errcode = 'P0001';
@@ -749,10 +757,16 @@ begin
   if v_booth is not null and (char_length(v_booth) > 10 or v_booth ~ '[\r\n]') then
     raise exception 'Keep the booth number to 10 characters' using errcode = 'P0001';
   end if;
-  perform pg_advisory_xact_lock(hashtext('booth:' || c.key));
   for x in select * from jsonb_to_recordset(coalesce(p_days, '[]')) as t(day date, opens time, closes time, drawing time) loop
     if x.day is null or x.day not between c.convention_starts_on and c.convention_ends_on then
       raise exception 'That day isn''t part of the convention' using errcode = 'P0001';
+    end if;
+    if x.opens is null and x.closes is null and x.drawing is null then
+      if exists (select 1 from booth_spins where campaign = c.key and day = x.day) or exists (select 1 from booth_student_spins where campaign = c.key and day = x.day) then
+        raise exception 'People have already spun on %, so its times can''t be empty', to_char(x.day, 'Dy, Mon FMDD') using errcode = 'P0001';
+      end if;
+      delete from booth_days where campaign = c.key and day = x.day;
+      continue;
     end if;
     if x.opens is null or x.closes is null or x.drawing is null then
       raise exception 'Fill in every time for %', to_char(x.day, 'Dy, Mon FMDD') using errcode = 'P0001';
@@ -766,6 +780,9 @@ begin
     insert into booth_days (campaign, day, opens_at, closes_at, drawing_at) values (c.key, x.day, x.opens, x.closes, x.drawing)
     on conflict (campaign, day) do update set opens_at = excluded.opens_at, closes_at = excluded.closes_at, drawing_at = excluded.drawing_at;
   end loop;
+  if not exists (select 1 from booth_days where campaign = c.key) then
+    raise exception 'Set the times for at least one day' using errcode = 'P0001';
+  end if;
   update campaigns set drawing_on = coalesce(p_drawing_on, drawing_on), booth = v_booth, updated_at = now(), updated_by = auth.uid() where key = c.key;
   insert into admin_log (admin_id, action, details)
   values (auth.uid(), 'booth_hours_changed', jsonb_build_object('name', c.short_name, 'booth', v_booth, 'drawing_on', p_drawing_on));
@@ -902,6 +919,8 @@ begin
   if from_booth is not null then
     update pilot_requests
        set booth_only = false, name = v_name, organization = v_school, phone = coalesce(v_phone, phone), campaign = c.key,
+           -- A new ask, even from someone declined before.
+           status = case when status = 'declined' then 'new' else status end,
            plan_code = v_plan, programs = v_programs, program_role = p_role, in_time = v_in_time, offer_free_through = v_free,
            says_has_account = coalesce(p_says_has_account, false), source = coalesce(v_source, source), created_at = now()
      where id = from_booth;

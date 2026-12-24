@@ -24,7 +24,7 @@ export function HoursForm({ campaign, booth, drawingOn, days }: { campaign: stri
     const problem = used
       .map((d) =>
         !d.opens || !d.closes || !d.drawing
-          ? `Fill in every time for ${shortDay(d.day)}`
+          ? `Fill in every time for ${shortDay(d.day)}, or empty all three if we're closed`
           : d.closes <= d.opens
             ? `Spins have to close after they open on ${shortDay(d.day)}`
             : d.drawing < d.opens || d.drawing > d.closes
@@ -36,7 +36,7 @@ export function HoursForm({ campaign, booth, drawingOn, days }: { campaign: stri
     if (problem) return;
     go(async () => {
       try {
-        const res = await saveHours(campaign, v.on, v.booth, used);
+        const res = await saveHours(campaign, v.on, v.booth, v.days);
         if (res.error) return setError(res.error);
         leave();
         toast("Hours saved");
@@ -54,7 +54,7 @@ export function HoursForm({ campaign, booth, drawingOn, days }: { campaign: stri
           <input type="checkbox" className="size-5" checked={v.on} onChange={(e) => setV({ ...v, on: e.target.checked })} />
           <span className="font-semibold">Run the daily drawing</span>
         </label>
-        <p className="text-sm">If you change a drawing time, tell people at the booth.</p>
+        <p className="text-sm">Leave a day empty if we&apos;re closed. If you change a drawing time, tell people at the booth.</p>
         <Field label="Booth number">
           <Input value={v.booth} maxLength={10} onChange={(e) => setV({ ...v, booth: e.target.value })} />
         </Field>

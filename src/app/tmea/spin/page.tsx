@@ -5,7 +5,6 @@ import { BOOTH_PATH, centralNow } from "@/lib/booth";
 import { loadBoothPage } from "@/lib/booth-server";
 import { missing } from "@/lib/schema-check";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { spinStudentWheel, spinWheel } from "./actions";
 import { SpinGame } from "./game";
 
 export const metadata: Metadata = {
@@ -22,5 +21,5 @@ export default async function SpinPage() {
   if (res.status === "missing") missing();
   if (res.status !== "ok") notFound();
   const { page } = res;
-  return <SpinGame page={page} actions={{ adult: spinWheel, student: spinStudentWheel }} offerOpen={centralNow(new Date(page.now)).date <= page.offer_ends_on} />;
+  return <SpinGame page={page} offerOpen={centralNow(new Date(page.now)).date <= page.offer_ends_on} />;
 }

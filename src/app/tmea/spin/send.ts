@@ -1,4 +1,4 @@
-"use server";
+import "server-only";
 
 import { after } from "next/server";
 import { BOT_CHECK_FAILED, botCheckMissingLive, passesBotCheck } from "@/lib/bot-check";
@@ -22,7 +22,7 @@ const won = (r: SpinRow): SpinAnswer => ({ status: "won", prize: r.prize ?? "", 
  * already went through gives the same prize back before the bot check, so a dropped connection never costs one.
  * The email with their link goes out after the answer.
  */
-export async function spinWheel(campaign: string, spin: string, typed: BoothForm, traps: Traps, bot: FormData): Promise<SpinAnswer> {
+export async function spinWheel(campaign: string, spin: string, typed: BoothForm, traps: Traps, extra: { bot: string; mine: string; source: string }): Promise<SpinAnswer> {
   if (!UUID.test(spin)) return { status: "error", error: TRY_AGAIN };
   const admin = createAdminClient();
   const before = await admin.rpc("booth_spin_done", { p_campaign: campaign, p_spin: spin });
@@ -34,9 +34,10 @@ export async function spinWheel(campaign: string, spin: string, typed: BoothForm
   if (typed.role === "student" || (typed.role === "other" && saysStudent(typed.other))) return { status: "student" };
   const { form, errors } = checkBoothForm(typed);
   if (Object.keys(errors).length) return { status: "error", error: "", errors };
+  const bot = new FormData();
+  bot.set("cf-turnstile-response", extra.bot);
   if (!(await passesBotCheck(bot))) return { status: "error", error: BOT_CHECK_FAILED };
 
-  const own = String(bot.get("mine") ?? "");
   const { data, error } = await admin.rpc("booth_spin", {
     p_campaign: campaign,
     p_spin: spin,
@@ -47,8 +48,8 @@ export async function spinWheel(campaign: string, spin: string, typed: BoothForm
     p_role_other: form.role === "other" ? form.other : null,
     p_news: form.news,
     p_poll: form.poll || null,
-    p_source: String(bot.get("source") ?? "").slice(0, 60) || null,
-    p_token: /^[0-9a-f]{64}$/.test(own) ? own : null,
+    p_source: extra.source.slice(0, 60) || null,
+    p_token: /^[0-9a-f]{64}$/.test(extra.mine) ? extra.mine : null,
   });
   if (error) {
     if (error.code === "P0001") return { status: "error", error: `${error.message}.` };
