@@ -25,6 +25,9 @@ These win over the request below.
   for patterns. A student's answers are saved together with the day and no time.
 - **Reminders are calendar only, no reminder email:** Google and Apple / Outlook buttons on the prize page, and a calendar
   file on the prize email. The drawer still shows 15 minutes before a drawing if the prize page is open.
+- **Offer button** ("See our TMEA offer") is the primary button, and goes away after the offer's last day (February 20).
+- **Prizes:** each is for Adults, Students, or Both (one shared amount), with an amount for each day. Wheel slices are
+  even; the odds follow what's left, and the rules say so. Up to about 8 prizes a wheel.
 - **Closed page** in natural words ("You're a little early").
 - **Drawing:** the owner picks "Immediate winner" (must be at the booth now) or "Timed winner" (10 minutes to get there,
   shown on the screen, their prize page, and an email) before each draw. The owner brings more
