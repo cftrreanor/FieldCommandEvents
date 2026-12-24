@@ -9,8 +9,8 @@ Phase: Design. Mock-ups made 2026-12-24 (36 screens, on a private canvas), waiti
 
 - Built before self sign-up. The +3 entries stay hidden, and the total reads "of 4", until self sign-up is live.
 - Drawings: Thursday and Friday at 3:00 PM, **Saturday at 11:30 AM** (so the booth can close before 1:00 PM). Central Time.
-- Reminders go out 15 minutes before each drawing: 2:45 PM, and 11:15 AM on Saturday.
-- **No browser notifications.** Email, plus the drawer when the prize page is open.
+- The reminder is 15 minutes before each drawing: 2:45 PM, and 11:15 AM on Saturday.
+- **No browser notifications.**
 - "Book a 15-minute call" opens the owner's existing booking page, /e/meet-with-field-command-events-69co/book.
 
 ## Changed by the owner on the mock-ups (2026-12-24)
@@ -23,7 +23,8 @@ These win over the request below.
 - **Poll results are a CSV download only**, from the booth admin page: no results or compare screens. One line for each day
   and mix of answers, with its count, students and adults (by role) apart, and no names or emails, so the owner can look
   for patterns. A student's answers are saved together with the day and no time.
-- **Calendar:** Google and Apple / Outlook buttons on the prize page, and a calendar file on the prize email.
+- **Reminders are calendar only, no reminder email:** Google and Apple / Outlook buttons on the prize page, and a calendar
+  file on the prize email. The drawer still shows 15 minutes before a drawing if the prize page is open.
 - **Closed page** in natural words ("You're a little early").
 - **Drawing:** the owner picks "Immediate winner" (must be at the booth now) or "Timed winner" (10 minutes to get there,
   shown on the screen, their prize page, and an email) before each draw. The owner brings more
