@@ -75,6 +75,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
   const loadRequests = async () => {
     const all = await admin.from("pilot_requests").select(BOOTH_COLUMNS).order("created_at", { ascending: false });
     if (!isSchemaError(all.error)) return all;
+    console.error("The booth update hasn't been run; the Pipeline shows without it", all.error);
     const res = await admin.from("pilot_requests").select(OFFER_COLUMNS).order("created_at", { ascending: false });
     // Before the sign-up offers update: the board as it was.
     return isSchemaError(res.error) ? admin.from("pilot_requests").select(BASE_COLUMNS).order("created_at", { ascending: false }) : res;

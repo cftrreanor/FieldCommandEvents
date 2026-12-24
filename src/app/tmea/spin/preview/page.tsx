@@ -45,8 +45,8 @@ export default async function SpinPreview({ searchParams }: { searchParams: Prom
   const page: BoothPage = {
     ...res.page,
     now,
-    adults: res.page.adults.length ? res.page.adults : ["Your prizes"],
-    students: res.page.students.length ? res.page.students : ["Your student prizes"],
+    adults: res.page.adults.length ? res.page.adults : ["Sample prize"],
+    students: res.page.students.length ? res.page.students : ["Sample student prize"],
   };
   const banner = (
     <PreviewNote>

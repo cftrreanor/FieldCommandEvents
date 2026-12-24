@@ -5,5 +5,8 @@
  */
 export async function withoutBoothLeads<T extends { error: unknown }>(run: (skip: boolean) => PromiseLike<T>): Promise<T> {
   const r = await run(true);
-  return r.error ? run(false) : r;
+  // Any error, not only "no such column": a count-only query's error comes back without its code.
+  if (!r.error) return r;
+  console.error("Leaving out booth leads failed; counted without it", r.error);
+  return run(false);
 }

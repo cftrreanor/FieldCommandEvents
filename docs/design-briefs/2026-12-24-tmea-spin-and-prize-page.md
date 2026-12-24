@@ -3,8 +3,9 @@
 **Scope:** booth visitors spin, win a prize, get their own prize page, and enter the daily drawing, and the owner runs it
 from a phone and a laptop.
 
-Phase: Design. Panel review and the owner's six answers are in (docs/design-reviews/2026-12-24-tmea-spin-mockups.md). The
-mock-ups (61 screens, on a private canvas) hold all of it. Waiting for the owner's approval of the design.
+Phase: Build. The owner approved the design on 2026-12-24 ("Approve and build"). Part 1 of 3 is built (spin page, prize
+page, rules, prizes and hours); decisions in docs/design-decisions/2026-12-24-tmea-spin.md. Next: part 2 (laptop, claim
+codes, drawing, booth screen), then part 3 (calendar, more entries, call bookings). Mock-ups: 61 screens on a private canvas.
 
 ## Owner's answers (2026-12-24)
 
