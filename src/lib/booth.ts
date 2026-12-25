@@ -225,6 +225,8 @@ export type PrizePage = {
   email_failed: boolean;
   entries: number;
   spin: { day: string; prize: string; code: string; picked_up_at: string | null } | null;
+  /** The last time their name was drawn. Missing before the part 2 database update. */
+  draw?: { day: string; kind: "now" | "timed"; until: string | null; drawn_at: string; status: "waiting" | "won" | "not_here" | "late" } | null;
 };
 
 /** A spin sent right at closing still has time to reach the counter; the words keep saying the closing time. */

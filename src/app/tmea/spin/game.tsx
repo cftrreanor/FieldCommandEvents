@@ -8,18 +8,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { BOT_CHECK_RESET, BotCheck, waitForBotCheck } from "@/components/bot-check";
-import { ChoiceRows, FILLED, LINK, OUTLINE } from "@/components/setup-parts";
+import { FILLED, LINK, OUTLINE } from "@/components/setup-parts";
 import { pilotSource } from "@/components/site-metrics";
-import { Button, Card, Field, FieldError, Input, Select } from "@/components/ui";
-import { WhyWeAsk } from "@/components/why-we-ask";
+import { Button, Card, FieldError } from "@/components/ui";
 import {
   aPrize,
-  BOOTH_LEVELS,
-  BOOTH_PARTS,
-  BOOTH_POLL,
   BOOTH_ROLES,
   boothMoment,
-  boothRoleLabel,
   boothTitle,
   boothWords,
   checkBoothForm,
@@ -43,6 +38,7 @@ import {
   type SpinAnswer,
   type StudentAnswer,
 } from "@/lib/booth";
+import { AdultFields, EMPTY, OtherField, RoleChoices, RolePicked, StudentQuiz } from "./fields";
 import { BoothShell, h2, HoursCard, OFFER, RulesLine } from "./parts";
 import { readDraft, readMine, saveDraft, saveMine, spinAnswered, spinId, type Mine } from "./store";
 import { Wheel } from "./wheel";
@@ -53,7 +49,6 @@ export type SpinActions = {
   student: (campaign: string, spin: string, form: { level: string; part: string; poll: string }, traps: Traps) => Promise<StudentAnswer>;
 };
 type Phase = "form" | "spinning" | "landing" | "checking" | "won" | "out" | "again" | "closed";
-const EMPTY: Omit<BoothForm, "role"> = { other: "", name: "", email: "", school: "", poll: "", news: false };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** No answer in this long counts as a dropped connection: the same spin is sent again. */
 const NO_ANSWER_MS = 20_000;
@@ -365,36 +360,7 @@ export function SpinGame({
 
   const adultForm = role && !student && (
     <form id="booth-form" noValidate onSubmit={onSpin} className="space-y-4">
-      <Field label="Name" error={errors.name} errorId="booth-name-error">
-        <Input id="booth-name" autoComplete="name" value={f.name} maxLength={200} aria-invalid={errors.name ? true : undefined} aria-describedby={errors.name ? "booth-name-error" : undefined} onChange={(e) => change({ name: e.target.value })} />
-      </Field>
-      <Field label="Email" error={errors.email} errorId="booth-email-error">
-        <Input id="booth-email" type="email" inputMode="email" autoComplete="email" value={f.email} maxLength={254} aria-invalid={errors.email ? true : undefined} aria-describedby={errors.email ? "booth-email-error" : undefined} onChange={(e) => change({ email: e.target.value })} />
-      </Field>
-      <Field label="School or program" error={errors.school} errorId="booth-school-error">
-        <Input id="booth-school" autoComplete="organization" value={f.school} maxLength={200} aria-invalid={errors.school ? true : undefined} aria-describedby={errors.school ? "booth-school-error" : undefined} onChange={(e) => change({ school: e.target.value })} />
-      </Field>
-      <WhyWeAsk>
-        <p>Your email is where your prize page goes. We only send news if you check the box below. Your poll answer is kept with your details.</p>
-        {page.drawing_on && <p>If we draw your name, our booth screen shows your first name and last initial.</p>}
-      </WhyWeAsk>
-      <section className="space-y-2">
-        <h2 className={h2}>Quick poll, optional</h2>
-        <Field label="What would make contest day better?">
-          <Select value={f.poll} onChange={(e) => change({ poll: e.target.value })}>
-            <option value="">Choose one</option>
-            {BOOTH_POLL.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </section>
-      <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-field-border px-3 py-2 text-sm">
-        <input type="checkbox" className="size-5 shrink-0" checked={f.news} onChange={(e) => change({ news: e.target.checked })} />
-        <span>Send me Field Command news and tips{page.drawing_on && " (+1 bonus entry)"}</span>
-      </label>
+      <AdultFields f={f} errors={errors} change={change} drawing={page.drawing_on} />
       <button type="submit" className="sr-only" tabIndex={-1} aria-hidden>
         Spin the wheel
       </button>
@@ -605,23 +571,7 @@ export function SpinGame({
   if (!role)
     return (
       <Screen {...shell} title="Spin to win" sub="Every spin wins a prize">
-        <fieldset className="mt-6">
-          <legend className="text-sm font-semibold">I&apos;m a</legend>
-          <div className="mt-2 space-y-2">
-            {/* Buttons, not radio buttons: a choice opens the next part, so arrow keys mustn't pick one on the way. */}
-            {BOOTH_ROLES.map((r) => (
-              <button
-                key={r.value}
-                type="button"
-                onClick={() => pick(r.value)}
-                className="flex min-h-12 w-full items-center gap-3 rounded-lg border border-field-border px-3 py-2 text-left text-sm font-semibold hover:border-brand hover:bg-brand-soft"
-              >
-                <span aria-hidden className="size-5 shrink-0 rounded-full border-[1.5px] border-field-border bg-surface" />
-                {r.label}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        <RoleChoices pick={pick} />
         <div className="mt-6">
           <RulesLine drawing={page.drawing_on} />
         </div>
@@ -652,58 +602,13 @@ export function SpinGame({
       }
     >
       <div className={`mt-4 ${student ? "space-y-6" : "space-y-4"}`}>
-        <div className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-brand bg-brand-soft px-3 text-sm ring-1 ring-brand">
-          <span className="font-semibold">{boothRoleLabel(role)}</span>
-          <button type="button" onClick={() => pick(null)} className={`${LINK} min-h-11 text-sm`}>
-            Change<span className="sr-only"> what you do</span>
-          </button>
-        </div>
+        <RolePicked role={role} pick={pick} />
         {student ? (
-          <section className="space-y-4">
-            <div>
-              <h2 className={h2}>Quick poll, totally anonymous</h2>
-              <p className="mt-1 text-sm">Answer any, or skip straight to the wheel.</p>
-            </div>
-            <fieldset>
-              <legend className="text-sm font-semibold">School level</legend>
-              <div className="mt-2 grid grid-cols-3 gap-2">
-                {BOOTH_LEVELS.map((v) => {
-                  const on = quiz.level === v.value;
-                  return (
-                    <button
-                      key={v.value}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => setQuiz({ ...quiz, level: on ? "" : v.value })}
-                      className={`min-h-12 rounded-lg border px-1 text-sm font-semibold ${on ? "border-foreground bg-foreground text-background" : "border-field-border bg-surface hover:border-brand"}`}
-                    >
-                      {v.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </fieldset>
-            <Field label="Instrument or voice part">
-              <Select value={quiz.part} onChange={(e) => setQuiz({ ...quiz, part: e.target.value })}>
-                <option value="">Choose one</option>
-                {BOOTH_PARTS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <ChoiceRows name="booth-poll" legend="What would make contest day better?" items={[...BOOTH_POLL]} value={(quiz.poll || null) as (typeof BOOTH_POLL)[number]["value"] | null} onChange={(poll) => setQuiz({ ...quiz, poll })} />
-            <p className="text-sm font-semibold">No name, email, or school</p>
-          </section>
+          <StudentQuiz quiz={quiz} setQuiz={setQuiz} />
         ) : (
           <>
             {/* Outside the form, so typing "student" here never loads the bot check. */}
-            {role === "other" && (
-              <Field label="What do you do?" error={errors.other} errorId="booth-other-error">
-                <Input id="booth-other" value={f.other} maxLength={80} aria-invalid={errors.other ? true : undefined} aria-describedby={errors.other ? "booth-other-error" : undefined} onChange={(e) => change({ other: e.target.value })} />
-              </Field>
-            )}
+            {role === "other" && <OtherField f={f} errors={errors} change={change} />}
             {errors.role && <FieldError>{errors.role}</FieldError>}
             {adultForm}
           </>

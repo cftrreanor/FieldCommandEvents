@@ -6,14 +6,15 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { FILLED, OUTLINE } from "@/components/setup-parts";
 import { Card } from "@/components/ui";
-import { aPrize, boothMoment, boothTitle, boothWords, centralNow, clock, clockAt, codeWords, firstName, itThem, prizeState, prizeWord, shortDay, weekday, whenDay, type BoothPage, type PrizePage } from "@/lib/booth";
+import { aPrize, boothMoment, boothTitle, boothWords, centralNow, clock, clockAt, codeWords, entryWords, firstName, itThem, prizeState, prizeWord, shortDay, weekday, whenDay, type BoothDay, type BoothPage, type PrizePage } from "@/lib/booth";
+import { drawStatus, minutesUntil } from "@/lib/booth-floor";
 import { dayWords } from "@/lib/campaign";
 import { BoothShell, h2, KitCard, OFFER, RulesLine, SPIN } from "../../spin/parts";
 import { readMine, saveMine } from "../../spin/store";
 
 export function PrizeView({
   token,
-  p,
+  p: loaded,
   page,
   qr,
   fresh,
@@ -29,12 +30,38 @@ export function PrizeView({
   banner?: ReactNode;
 }) {
   const [now, setNow] = useState(() => new Date(page.now));
+  const [news, setNews] = useState<Pick<PrizePage, "entries" | "spin" | "draw"> | null>(null);
+  const p = news ? { ...loaded, ...news } : loaded;
   useEffect(() => {
     if (!token) return;
     const ahead = new Date(page.now).getTime() - Date.now();
     const t = setInterval(() => setNow(new Date(Date.now() + ahead)), 15_000);
     return () => clearInterval(t);
   }, [page.now, token]);
+  // While the booth is open, the page asks if their name was drawn, or their prize picked up. A fetch, not a page
+  // refresh: with no connection, what's showing has to stay.
+  const open = boothMoment(page.days, now).state === "open";
+  useEffect(() => {
+    if (!token || !open) return;
+    const ask = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const res = await fetch("/api/booth-prize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }), signal: AbortSignal.timeout(10_000) });
+        if (!res.ok) return;
+        const { entries, spin, draw } = await res.json();
+        // A new prize needs its own QR code, which comes with the page.
+        if (spin?.code === loaded.spin?.code) setNews({ entries, spin, draw });
+      } catch {
+        // Offline: the page keeps what it has.
+      }
+    };
+    const t = setInterval(ask, 30_000);
+    document.addEventListener("visibilitychange", ask);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", ask);
+    };
+  }, [token, open, loaded.spin?.code]);
   // This phone has the page's link, so the wheel page can offer it, and tomorrow's spin comes back here.
   useEffect(() => {
     if (!token) return;
@@ -80,6 +107,43 @@ export function PrizeView({
 
   const first = firstName(p.name);
   const spin = p.spin;
+  const closes = days.find((d) => d.day === spin?.day)?.closes;
+  // Their prize: the code to show, or that they have it.
+  const got =
+    !spin || (state !== "collected" && state !== "code") ? null : state === "collected" ? (
+      <Card>
+        <h2 className={h2}>
+          <span aria-hidden className="text-success">
+            ✓{" "}
+          </span>
+          You picked up your {prizeWord(spin.prize)}
+        </h2>
+        <p className="mt-1 text-sm">
+          {shortDay(spin.day)} at {clockAt(spin.picked_up_at!)}
+        </p>
+      </Card>
+    ) : (
+      <Card>
+        <div className="text-center">
+          <p className="text-sm font-semibold">Show this at the booth to pick {itThem(spin.prize)} up</p>
+          {qr && (
+            <span className="mt-3 inline-block rounded-lg border border-border bg-white p-3">
+              <svg role="img" aria-label="QR code with your claim code" viewBox={`0 0 ${qr.size} ${qr.size}`} width={176} height={176} shapeRendering="crispEdges">
+                <path d={qr.d} fill="#0a0a0a" />
+              </svg>
+            </span>
+          )}
+          <p className="mt-2 font-mono text-3xl font-semibold tracking-widest">{codeWords(spin.code)}</p>
+          <p className="mt-2 font-semibold">
+            {boothTitle(booth)}
+            {closes && `, by ${clock(closes)} today`}
+          </p>
+          <p className="mt-1 text-sm text-muted">
+            Works once. If you don&apos;t pick {itThem(spin.prize)} up by closing, {itThem(spin.prize) === "it" ? "it goes" : "they go"} back on the wheel.
+          </p>
+        </div>
+      </Card>
+    );
   const kit = page.drawing_on && <KitCard entries={p.entries} days={days} booth={booth} at={now} today={today} />;
   const again = canSpin && (
     <Link href={SPIN} className={`${FILLED} w-full`}>
@@ -94,6 +158,66 @@ export function PrizeView({
     </>
   );
   const nextDay = m.day && (m.state === "open" ? days.find((d) => d.day > today) : m.day);
+
+  // Their name was drawn: on its way out of here, or won, or a little late today.
+  const draw = p.draw;
+  const drawn = draw && drawStatus(draw, now);
+  if (draw && drawn === "won")
+    return (
+      <BoothShell title="You won the Event Day Kit" sub={`Congratulations, ${first}`} banner={banner}>
+        <div className="mt-4 space-y-4">
+          <Card>
+            <h2 className={h2}>Enjoy your kit</h2>
+            <p className="mt-1 text-sm">If you don&apos;t have it yet, ask us at {boothWords(booth)}.</p>
+          </Card>
+          <p>It&apos;s one kit per person, so your name won&apos;t be drawn again.</p>
+          {got}
+          {again}
+          {offer(canSpin ? OUTLINE : FILLED)}
+        </div>
+      </BoothShell>
+    );
+  if (draw && draw.day === today && drawn === "waiting") {
+    const left = draw.until ? minutesUntil(draw.until, now) : 0;
+    return (
+      <BoothShell title="Your name was drawn" sub={`Come get your Event Day Kit, ${first}`} banner={banner}>
+        <div className="mt-4 space-y-4">
+          <Card>
+            <p className="text-sm font-semibold">
+              {draw.until ? "Be at" : "Come to"} {boothWords(booth)} {draw.until && "by"}
+            </p>
+            <p className="mt-1 text-4xl font-semibold">{draw.until ? clockAt(draw.until) : "Right now"}</p>
+            {draw.until && (
+              <p className="mt-2 text-sm">
+                About {left} {left === 1 ? "minute" : "minutes"} from now
+              </p>
+            )}
+          </Card>
+          <p>
+            If you can&apos;t make it in time, the kit goes to someone else.
+            {days.some((d) => d.day > today) && ` You'll still be in ${drawingDay(days, today)}'s drawing.`}
+          </p>
+          {got}
+        </div>
+      </BoothShell>
+    );
+  }
+  if (draw && draw.day === today && drawn === "late")
+    return (
+      <BoothShell title="You just missed it" sub={`We held your kit until ${clockAt(draw.until!)}`} banner={banner}>
+        <div className="mt-4 space-y-4">
+          <p>
+            {days.some((d) => d.day > today)
+              ? `You're still in ${drawingDay(days, today)}'s drawing with ${p.entries === 1 ? "your entry" : `all ${entryWords(p.entries)}`}.`
+              : "That was the last day of drawings. Thanks for stopping by."}
+          </p>
+          <KitCard entries={p.entries} days={days.filter((d) => d.day > today)} booth={booth} at={now} today={today} />
+          {got}
+          {again}
+          {offer(canSpin ? OUTLINE : FILLED)}
+        </div>
+      </BoothShell>
+    );
 
   if (state === "missed" && spin) {
     const closed = days.find((d) => d.day === spin.day);
@@ -133,7 +257,6 @@ export function PrizeView({
       </BoothShell>
     );
 
-  const closes = days.find((d) => d.day === spin.day)?.closes;
   return (
     <BoothShell
       title={`You won ${aPrize(spin.prize)}`}
@@ -159,40 +282,7 @@ export function PrizeView({
             <p>Keep it open, or take a screenshot of your code.</p>
           </div>
         )}
-        {state === "collected" ? (
-          <Card>
-            <h2 className={h2}>
-              <span aria-hidden className="text-success">
-                ✓{" "}
-              </span>
-              You picked up your {prizeWord(spin.prize)}
-            </h2>
-            <p className="mt-1 text-sm">
-              {shortDay(spin.day)} at {clockAt(spin.picked_up_at!)}
-            </p>
-          </Card>
-        ) : (
-          <Card>
-            <div className="text-center">
-              <p className="text-sm font-semibold">Show this at the booth to pick {itThem(spin.prize)} up</p>
-              {qr && (
-                <span className="mt-3 inline-block rounded-lg border border-border bg-white p-3">
-                  <svg role="img" aria-label="QR code with your claim code" viewBox={`0 0 ${qr.size} ${qr.size}`} width={176} height={176} shapeRendering="crispEdges">
-                    <path d={qr.d} fill="#0a0a0a" />
-                  </svg>
-                </span>
-              )}
-              <p className="mt-2 font-mono text-3xl font-semibold tracking-widest">{codeWords(spin.code)}</p>
-              <p className="mt-2 font-semibold">
-                {boothTitle(booth)}
-                {closes && `, by ${clock(closes)} today`}
-              </p>
-              <p className="mt-1 text-sm text-muted">
-                Works once. If you don&apos;t pick {itThem(spin.prize)} up by closing, {itThem(spin.prize) === "it" ? "it goes" : "they go"} back on the wheel.
-              </p>
-            </div>
-          </Card>
-        )}
+        {got}
         {again}
         {kit}
         {foot}
@@ -200,6 +290,9 @@ export function PrizeView({
     </BoothShell>
   );
 }
+
+/** The next day with a drawing: "tomorrow" or "Saturday". */
+const drawingDay = (days: BoothDay[], today: string) => whenDay(today, days.find((d) => d.day > today)!.day);
 
 /** A link that opens no page. */
 export function NoPrizePage({ booth }: { booth: string | null }) {

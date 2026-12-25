@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BOOTH_PATH } from "@/lib/booth";
-import { loadBoothPage, loadPrizePage, qrPath } from "@/lib/booth-server";
+import { loadBoothPage, loadPrizePage } from "@/lib/booth-server";
+import { qrPath } from "@/lib/qr-path";
 import { missing } from "@/lib/schema-check";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { NoPrizePage, PrizeView } from "./view";

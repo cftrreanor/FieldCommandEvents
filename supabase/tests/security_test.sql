@@ -20719,5 +20719,226 @@ begin
 end $$;
 reset role;
 
+-- ---------------------------------------------------------------------------
+-- The booth's laptop, claim codes, drawing, and screen (20270313000000_tmea_booth.sql): a pass is needed to spin on the
+-- laptop, an offline spin is saved once with its own prize and time, the PIN locks, only admins draw, a name is drawn
+-- once a day and never after winning, a retry never draws twice, kits are never promised twice, a prize is handed out
+-- once, and the screen shows first names and last initials only.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  k constant text := 'tmea-2027';
+  today date := (now() at time zone 'America/Chicago')::date;
+  tote uuid := gen_random_uuid();
+  pen uuid := gen_random_uuid();
+  sticker uuid := gen_random_uuid();
+  a uuid; b uuid; c uuid; d uuid; e uuid;
+  lap uuid; lap2 uuid; scr uuid;
+  h text := repeat('a', 64);
+  h2 text := repeat('b', 64);
+  hs text := repeat('c', 64);
+  pin text := repeat('p', 60);
+  tok text := repeat('0123456789abcdef', 4);
+  r jsonb;
+  t text;
+  n int;
+begin
+  begin -- everything here is undone at the end
+    delete from public.booth_days where campaign = k;
+    update public.campaigns set convention_starts_on = today, convention_ends_on = today, drawing_on = true, drawing_kits = 2 where key = k;
+    insert into public.booth_days values (k, today, '00:00', '23:59:59', '00:00:01');
+    insert into public.booth_prizes (id, campaign, name, audience) values (tote, k, 'Tote bag', 'adults'), (pen, k, 'Pen', 'adults'), (sticker, k, 'Sticker', 'students');
+    insert into public.booth_prize_days values (tote, today, 5), (pen, today, 5), (sticker, today, 5);
+    insert into public.platform_admins (user_id) values ('00000000-0000-0000-0000-000000000002') on conflict do nothing;
+
+    -- Nobody signed in or out reads the tables or calls the server's functions; someone who isn't an admin can't run the booth.
+    foreach t in array array['booth_devices', 'booth_laptop_repeats', 'booth_draws'] loop
+      assert not has_table_privilege('anon', 'public.' || t, 'select') and not has_table_privilege('authenticated', 'public.' || t, 'select'), 'floor: ' || t || ' is private';
+    end loop;
+    select count(*) into n from pg_proc p where p.pronamespace = 'public'::regnamespace
+       and p.proname in ('booth_draw_state', 'booth_short_name', 'booth_laptop_day', 'booth_in_drawing', 'booth_kits_held', 'booth_spin', 'booth_student_spin', 'booth_laptop_ping', 'booth_laptop_pass',
+                         'booth_laptop_spin', 'booth_laptop_student_spin', 'booth_pin_try', 'booth_laptop_end', 'booth_screen', 'booth_claim_draw_email', 'booth_draw_email_done', 'booth_spin_card',
+                         'booth_prize_page', 'purge_booth')
+       and not has_function_privilege('anon', p.oid, 'execute') and not has_function_privilege('authenticated', p.oid, 'execute') and has_function_privilege('service_role', p.oid, 'execute');
+    assert n = 19, 'floor: only the server calls the server''s functions (' || n || ')';
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}', true);
+    foreach t in array array[
+      format('select public.admin_start_booth_device(%L, ''laptop'', %L, %L)', k, h, pin), format('select public.admin_set_booth_pin(%L, %L)', k, pin),
+      'select public.admin_booth_floor(''tmea'')', format('select public.admin_arm_booth(%L, ''now'')', k), format('select public.admin_booth_draw(%L, gen_random_uuid(), ''now'')', k),
+      'select public.admin_decide_booth_draw(gen_random_uuid(), ''won'')', format('select public.admin_booth_code(%L, ''ABC234'')', k), format('select public.admin_booth_find(%L, ''da'')', k),
+      'select public.admin_booth_pick_up(gen_random_uuid())'] loop
+      begin
+        execute t;
+        raise exception 'FAIL: not an admin, but this worked: %', t;
+      exception when insufficient_privilege then null;
+      end;
+    end loop;
+
+    -- The laptop: its pass, an online spin (handed out right away), and a wrong secret.
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","email":"director@example.com"}', true);
+    lap := public.admin_start_booth_device(k, 'laptop', h, pin);
+    scr := public.admin_start_booth_device(k, 'screen', hs);
+    set local role service_role;
+    assert public.booth_laptop_ping(lap, h2, 0) is null, 'floor: a wrong secret gets nothing';
+    assert public.booth_laptop_ping(scr, hs, 0) is null, 'floor: the screen''s pass isn''t the laptop''s';
+    r := public.booth_laptop_ping(lap, h, 3);
+    assert (r ->> 'on')::boolean and jsonb_array_length(r -> 'stock') = 3 and not r::text like '%pin%', 'floor: the laptop gets the stock, and never the PIN';
+    assert public.booth_laptop_spin(lap, h2, gen_random_uuid(), 'No Pass', 'nopass@example.org', 'School', 'director', null, false, null) ->> 'status' = 'ended', 'floor: no spin without the pass';
+    a := gen_random_uuid();
+    r := public.booth_laptop_spin(lap, h, a, 'Dana Whitfield', 'dana@example.org', 'Cedar Ridge High School', 'director', null, true, null);
+    assert r ->> 'status' = 'won' and (r ->> 'entries')::int = 2, 'floor: a spin on the laptop, with news';
+    assert (select picked_up_at is not null from public.booth_spins where id = a), 'floor: and it''s handed out';
+
+    -- Offline: saved later with its own prize, time, and page link; sent twice, it counts once.
+    b := gen_random_uuid();
+    r := public.booth_laptop_spin(lap, h, b, 'Marcus Lee', 'marcus@example.org', 'Lakeview', 'administrator', null, false, null, now() - interval '3 days', pen, tok);
+    perform public.booth_laptop_spin(lap, h, b, 'Marcus Lee', 'marcus@example.org', 'Lakeview', 'administrator', null, false, null, now(), pen, tok);
+    assert (select count(*) = 1 and bool_and(prize_id = pen and day = today and picked_up_at >= now() - interval '1 minute') from public.booth_spins where entrant_id = (r ->> 'entrant')::uuid),
+           'floor: an offline spin keeps its prize, its time is never before the laptop started, and it counts once';
+    assert public.booth_prize_page(tok) is not null, 'floor: the link the laptop showed opens the prize page';
+    assert public.booth_left(pen, today) = 4 - (select count(*) from public.booth_spins where id = a and prize_id = pen), 'floor: and the stock went down';
+    -- The same person again offline, unknown to the laptop: the second prize comes off the stock once, and never opens their page.
+    c := gen_random_uuid();
+    n := public.booth_left(tote, today);
+    r := public.booth_laptop_spin(lap, h, c, 'Marcus Lee', 'marcus@example.org', 'Lakeview', 'administrator', null, false, null, now(), tote, repeat('9', 64));
+    perform public.booth_laptop_spin(lap, h, c, 'Marcus Lee', 'marcus@example.org', 'Lakeview', 'administrator', null, false, null, now(), tote, repeat('9', 64));
+    assert public.booth_left(tote, today) = n - 1, 'floor: a second prize handed out offline comes off once';
+    assert public.booth_prize_page(repeat('9', 64)) is null, 'floor: a typed email never gets a link to someone''s page';
+    -- The laptop gave up on an answer and handed out another prize: that's the one that counts.
+    d := gen_random_uuid();
+    perform public.booth_laptop_spin(lap, h, d, 'Priya Shah', 'priya@example.org', 'Oak Hill', 'booster', null, false, null);
+    perform public.booth_laptop_spin(lap, h, d, 'Priya Shah', 'priya@example.org', 'Oak Hill', 'booster', null, false, null, now(), pen, null);
+    assert (select prize_id = pen from public.booth_spins where id = d), 'floor: what the laptop handed out is what counts';
+    -- Students: counted, with nothing about them.
+    r := public.booth_laptop_student_spin(lap, h, gen_random_uuid(), 'high', null, null, now(), sticker);
+    assert public.booth_left(sticker, today) = 4, 'floor: a student''s offline prize comes off the stock';
+
+    -- The PIN: five tries, then a lock, which a new PIN from the phone lifts.
+    for i in 1..5 loop
+      r := public.booth_pin_try(lap, h);
+      assert r ->> 'pin_hash' = pin and not (r ->> 'locked')::boolean, 'floor: five tries';
+    end loop;
+    r := public.booth_pin_try(lap, h);
+    assert (r ->> 'locked')::boolean and r ->> 'pin_hash' is null, 'floor: then it locks';
+    set local role authenticated;
+    perform public.admin_set_booth_pin(k, repeat('q', 60));
+    set local role service_role;
+    assert public.booth_pin_try(lap, h) ->> 'pin_hash' = repeat('q', 60), 'floor: a new PIN opens it again';
+
+    -- A new laptop turns the old one off; what the old one saved before that still arrives.
+    set local role authenticated;
+    lap2 := public.admin_start_booth_device(k, 'laptop', h2, pin);
+    set local role service_role;
+    assert not (public.booth_laptop_ping(lap, h, 1) ->> 'on')::boolean, 'floor: the old laptop is off';
+    assert public.booth_pin_try(lap, h) is null, 'floor: and its PIN does nothing';
+    assert public.booth_laptop_spin(lap, h, gen_random_uuid(), 'Live Spin', 'live@example.org', 'School', 'director', null, false, null) ->> 'status' = 'ended', 'floor: no new spins on it';
+    assert public.booth_laptop_spin(lap, h, gen_random_uuid(), 'Sam Ortiz', 'sam@example.org', 'Hill Country', 'assistant', null, false, null, now(), tote, null) ->> 'status' = 'won', 'floor: but saved ones arrive';
+    reset role;
+    update public.booth_devices set ended_at = now() - interval '3 days' where id = lap;
+    set local role service_role;
+    assert public.booth_laptop_spin(lap, h, gen_random_uuid(), 'Old Spin', 'old@example.org', 'School', 'director', null, false, null, now(), tote, null) ->> 'status' = 'ended', 'floor: for two days';
+
+    -- Claim codes. A phone's spin isn't handed out yet.
+    e := gen_random_uuid();
+    perform public.booth_spin(k, e, 'Rosa Diaz', 'rosa@example.org', 'Bay High', 'director', null, false, null);
+    reset role;
+    select code into t from public.booth_spins where id = e;
+    set local role authenticated;
+    r := public.admin_booth_code(k, lower(left(t, 3)) || '-' || right(t, 3));
+    assert r ->> 'status' = 'good' and r ->> 'name' = 'Rosa Diaz', 'floor: a code typed any way finds the prize';
+    assert not r::text like '%rosa@example.org%', 'floor: without their email';
+    assert (public.admin_booth_pick_up(e) ->> 'done')::boolean, 'floor: handed out';
+    r := public.admin_booth_pick_up(e);
+    assert not (r ->> 'done')::boolean and r ->> 'status' = 'used', 'floor: and only once';
+    assert public.admin_booth_pick_up(e, true) ->> 'status' = 'good', 'floor: undone';
+    assert public.admin_booth_code(k, 'ZZZZZZ') is null, 'floor: an unknown code';
+    assert public.admin_booth_find(k, 'r') = '[]' and jsonb_array_length(public.admin_booth_find(k, 'ROSA')) = 1 and public.admin_booth_find(k, '%%') = '[]', 'floor: finding people by name';
+    reset role;
+    update public.booth_spins set day = today - 1 where id = e;
+    set local role authenticated;
+    assert public.admin_booth_code(k, t) ->> 'status' = 'late' and not (public.admin_booth_pick_up(e) ->> 'done')::boolean, 'floor: one that went back on the wheel can''t be handed out';
+
+    -- The drawing: two kits.
+    n := (public.admin_booth_floor('tmea') ->> 'people')::int;
+    assert n >= 4, 'floor: everyone with entries is in it';
+    perform public.admin_arm_booth(k, 'timed');
+    set local role service_role;
+    assert public.booth_screen(scr, hs) ->> 'armed' = 'timed', 'floor: the screen says which kind is next';
+    assert public.booth_screen(lap2, h2) is null, 'floor: the laptop''s pass doesn''t open the screen';
+    set local role authenticated;
+    a := gen_random_uuid();
+    perform public.admin_booth_draw(k, a, 'timed');
+    perform public.admin_booth_draw(k, a, 'timed');
+    r := public.admin_booth_floor('tmea');
+    assert jsonb_array_length(r -> 'draws') = 1 and (r ->> 'people')::int = n - 1 and (r ->> 'held')::int = 1 and (r ->> 'kits_left')::int = 1, 'floor: a retry never draws twice, and their kit is held';
+    assert (r -> 'draws' -> 0 ->> 'until')::timestamptz >= now() + interval '10 minutes', 'floor: at least 10 whole minutes';
+    b := gen_random_uuid();
+    perform public.admin_booth_draw(k, b, 'now');
+    begin
+      perform public.admin_booth_draw(k, gen_random_uuid(), 'now');
+      raise exception 'FAIL: a third name for two kits';
+    exception when sqlstate 'P0001' then if sqlerrm like 'FAIL%' then raise; end if;
+    end;
+    perform public.admin_decide_booth_draw(b, 'not_here');
+    c := gen_random_uuid();
+    perform public.admin_booth_draw(k, c, 'now');
+    begin
+      perform public.admin_decide_booth_draw(b, 'undo');
+      raise exception 'FAIL: undid someone after drawing again';
+    exception when sqlstate 'P0001' then if sqlerrm like 'FAIL%' then raise; end if;
+    end;
+    perform public.admin_decide_booth_draw(c, 'won');
+    perform public.admin_decide_booth_draw(c, 'won');
+    reset role;
+    assert (select drawing_kits from public.campaigns where key = k) = 1, 'floor: a win takes one kit, once';
+    assert (select count(distinct entrant_id) = 3 from public.booth_draws), 'floor: nobody is drawn twice in a day';
+    -- The timed one runs out of time: a minute's grace for the tap, then too late, and the kit is free again.
+    update public.booth_draws set until = now() - interval '30 seconds' where id = a;
+    set local role authenticated;
+    assert (public.admin_booth_floor('tmea') ->> 'kits_left')::int = 1, 'floor: a late winner''s kit is free';
+    perform public.admin_decide_booth_draw(a, 'won');
+    perform public.admin_decide_booth_draw(a, 'undo');
+    reset role;
+    assert (select drawing_kits from public.campaigns where key = k) = 1, 'floor: undo gives the kit back';
+    update public.booth_draws set kind = 'timed', until = now() - interval '2 minutes' where id = a;
+    set local role authenticated;
+    begin
+      perform public.admin_decide_booth_draw(a, 'won');
+      raise exception 'FAIL: won after their time ran out';
+    exception when sqlstate 'P0001' then if sqlerrm like 'FAIL%' then raise; end if;
+    end;
+    reset role;
+    select e2.token into t from public.booth_draws x join public.booth_entrants e2 on e2.id = x.entrant_id where x.id = a;
+    set local role service_role;
+    assert public.booth_prize_page(t) -> 'draw' ->> 'status' = 'late', 'floor: their prize page says they missed it';
+    assert public.booth_claim_draw_email(a) is null, 'floor: and no email goes out late';
+    r := public.booth_screen(scr, hs);
+    assert not r::text ~ '(Whitfield|Marcus Lee|Shah|Ortiz|Diaz|@|School|Cedar)', 'floor: the screen has no last names, emails, or schools';
+    -- The winner's email, once.
+    reset role;
+    update public.booth_draws set until = now() + interval '9 minutes' where id = a;
+    set local role service_role;
+    assert public.booth_claim_draw_email(a) ? 'email' and public.booth_claim_draw_email(a) is null, 'floor: one sender at a time';
+    perform public.booth_draw_email_done(a, true);
+    assert public.booth_claim_draw_email(a) is null, 'floor: and it''s sent once';
+    -- The next day: a past winner is out, and someone drawn but not here is back in.
+    reset role;
+    update public.booth_draws set day = today - 1;
+    select count(*) into n from public.booth_in_drawing(k, today) i join public.booth_draws x on x.entrant_id = i.entrant;
+    assert n = 2, 'floor: the winner is out for good, the others are back';
+    -- Past the convention, the screen is blank, and after 90 days it's all gone.
+    update public.campaigns set convention_starts_on = today - 91, convention_ends_on = today - 91 where key = k;
+    set local role service_role;
+    assert public.booth_screen(scr, hs) is null, 'floor: the screen''s pass ends with the convention';
+    perform public.purge_booth();
+    reset role;
+    assert not exists (select 1 from public.booth_draws) and not exists (select 1 from public.booth_devices) and not exists (select 1 from public.booth_laptop_repeats), 'floor: deleted after 90 days';
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+end $$;
+reset role;
+
 
 \echo 'All database security tests passed.'

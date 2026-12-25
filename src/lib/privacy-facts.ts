@@ -99,7 +99,7 @@ export const deleted: { what: string; when: string; note?: string }[] = [
   },
   { what: "Requests from our website's pilot sign-up and pricing forms, and from a sign-up offer page like /tmea", when: "1 year after they're sent", note: "A request that became an account stays with the account" },
   {
-    what: "Prize wheel at our convention booth: spins, claim codes, prize pages, and drawing entries",
+    what: "Prize wheel at our convention booth: spins, claim codes, prize pages, drawing entries, and winners",
     when: "90 days after the convention",
     note: "The adult's name, email address, school, what they do, and poll answer stay with our requests for 1 year. Students' spins and poll answers are counted without anything about who they are",
   },
