@@ -1,3 +1,4 @@
+import { withoutBoothLeads } from "@/lib/booth-leads";
 import { requestWord } from "@/lib/pilot";
 import { pilotOver } from "@/lib/site-pricing";
 import type { Metadata } from "next";
@@ -21,7 +22,10 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const admin = createAdminClient();
   const today = utcToZonedDate(new Date().toISOString(), ADMIN_TZ);
   const [{ count: newRequests }, { count: due }, { count: pricingRequests }] = await Promise.all([
-    admin.from("pilot_requests").select("id", { count: "exact", head: true }).eq("status", "new"),
+    withoutBoothLeads((skip) => {
+      const q = admin.from("pilot_requests").select("id", { count: "exact", head: true }).eq("status", "new");
+      return skip ? q.eq("booth_only", false) : q;
+    }),
     admin.from("admin_notes").select("id", { count: "exact", head: true }).is("done_at", null).lte("follow_up_on", today),
     // Null (no count) before 20270211000000_pricing_page.sql runs.
     admin.from("pricing_requests").select("id", { count: "exact", head: true }).is("handled_at", null),
@@ -38,6 +42,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         { href: "/admin/pipeline", label: "Pipeline", count: newRequests ?? 0, alert: true },
         { href: "/admin/pricing-requests", label: "Pricing requests", count: pricingRequests ?? 0, alert: true },
         { href: "/admin/offers", label: "Sign-up offers" },
+        { href: "/admin/booth", label: "Booth" },
         { href: "/admin/people", label: "People" },
         { href: "/admin/accounts", label: "Accounts" },
         { href: "/admin/packages", label: "Packages" },

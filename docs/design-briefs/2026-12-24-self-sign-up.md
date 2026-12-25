@@ -1,0 +1,68 @@
+# Brief: self sign-up with a pilot of any package (2026-12-24)
+
+**Scope in one line:** people create their own account, start on the package they choose right away, and land in their
+first event, while the owner follows up personally.
+
+Status: plan agreed with the owner, 2026-12-24. No mock-ups and nothing built. The prize page is built first, from the
+owner's own prompt.
+
+## The owner's request
+1. **Sign-up page.** Name, email, school or program, role, package, and password; the request form's bot check and
+   per-email limits. The email is confirmed before the account opens. No payment details at sign-up. Arriving from
+   /tmea, a package card's "Choose", or a prize page link fills in what we know, leaving only the password.
+2. **Pilot.** A paid package starts a pilot right away, with no time limit shown. The package screen shows "Pilot" and
+   "Set up payment": pay by card (only once Stripe is connected), a PDF quote with our W-9, or send it to the booster
+   club (quote and pay link). Free: one free volunteer event per account, ever, up to 2 days in a row. No approval
+   step; admin shows "Already has an account" and "Possible same school".
+3. **Follow-up.** Day 30: "Ready for follow-up" in admin and on the Pipeline card, with events created, volunteers
+   signed up, and last sign-in. Actions: "Followed up", "Extend pilot", "PO pending", "Move to Free", each logged with
+   who and why. Day 60 with no payment, PO pending, or extension: move to Free, keep everything, and email what changed
+   and how to come back. Both day counts are set in admin.
+4. **Privacy.** A new account on any package sees only its own events, volunteers, registrations, and settings.
+5. **First event.** Straight there after confirming; about 3 minutes on a phone; the package's setup guide one tap away.
+6. **Pipeline and drawing.** A card at "Set up" (matched by email) with the package, pilot start, and "TMEA 2027" or
+   "Website". "Active" when payment or a PO is recorded. A TMEA sign-up's first event adds 3 drawing entries. One daily
+   summary email to the owner: new sign-ups, accounts ready for follow-up, flagged accounts.
+7. **/tmea.** "Pilot any package today" and "No card needed. Set up your first event before you leave the convention"
+   replace the July 31 offer in the hero, form, confirmation, emails, and share image together.
+
+Database changes come as SQL files the owner runs in Supabase, listed in the setup guide.
+
+## The owner's answers (2026-12-24)
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Paying later | Keep the approved Stripe pattern (B11d in the Stripe decisions, PR 514): an optional "save a card now" step, nothing charged that day |
+| 2 | First charge for a TMEA pilot that saves a card | **August 1, 2027** |
+| 3 | A warning email before the move to Free | **No**, no automated warning emails |
+| 4 | Free on /tmea | **Not offered there**: people choose one of the offer's packages |
+| 5 | Prize page | The owner has a separate prompt. Claude recommended building it first |
+| 6 | First event | **Nothing pre-loaded** (drops the "Fall Contest Weekend" starter) |
+
+## Claude's assumptions, told to the owner and open to change
+- Accounts a week from moving to Free show in the owner's daily summary. The moved-to-Free email stays, as requested.
+- "We'll email you before your free period ends" comes down for new sign-ups; existing accounts keep their reminder.
+- Accounts and requests that already have a date (June 30 or July 31, 2027) keep it.
+- Free's one volunteer event is on top of parent-teacher conferences, and counts once published.
+- The August 1 date shows only on the payment step.
+- A fifth action, "Record payment or PO", moves a card to Active (publishing an event does that today).
+- An admin switch keeps self sign-up hidden until it's ready.
+- "Other school staff" get no drawing entries (2026-12-04-tmea-page #5).
+
+## Order
+Prize page; sign-up; follow-up tools; Stripe parts 1 and 2 (PR 514 conflicts with main, and its update shares the
+number 20270308000000 with trust signals); quotes, booster club, and the /tmea switch. The convention is February
+11–13, 2027. If time is tight, the follow-up tools can finish just after it.
+
+## Privacy findings to build on
+- Checked on a throwaway database, a new account on Free, Volunteer Command, Event Command, or Competition Command saw
+  no other account's drafts, volunteers, or band registrations. Many tables were empty in that check, family
+  registrations included: add permanent cases to supabase/tests/security_test.sql.
+- Published events' public details are readable, and can be listed, by anyone. True before this work.
+- People read their own volunteer record by matching email (`current_email()`), so an account must never open on an
+  unconfirmed email. A confirmation link opened on another device asks for the password too, so nobody can set a
+  password on someone else's address. Supabase's confirm-email setting has to be checked before launch.
+- Accounts are created only by our server, so calling Supabase directly can't skip the bot check.
+
+## Still needed from the owner
+The prize page prompt, and the W-9 as a PDF (uploaded in admin, never in chat).

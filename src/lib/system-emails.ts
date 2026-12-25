@@ -259,7 +259,80 @@ function contactCase(label: string, rows: PreviewRow[], vars: Record<string, str
   };
 }
 
+const boothFields: SystemEmailField[] = [
+  { key: "a_prize", label: "The prize, in a sentence", sample: "a tote bag" },
+  { key: "prize", label: "The prize", sample: "tote bag" },
+  { key: "booth", label: "The booth", sample: "Booth 1234" },
+  { key: "pick_up_by", label: "When to pick it up by", sample: "5:00 PM today" },
+];
+const boothDrawingFields: SystemEmailField[] = [
+  { key: "drawing", label: "The next drawing", sample: "today's 3:00 PM drawing" },
+  { key: "entries", label: "How many entries they have", sample: "2 entries" },
+  { key: "last_day", label: "The convention's last day", sample: "Saturday, February 13" },
+];
+const boothFooter: SystemEmailPart = {
+  key: "footer",
+  label: "Footer",
+  when: "Always, at the end",
+  place: "footer",
+  starting: "Your prize page link is just for you. It works through {{last_day}}.",
+};
+const boothCases: PreviewCase[] = [
+  { key: "drawing", label: "With a drawing coming up", blocks: [{ kind: "body" }, { kind: "part", key: "drawing" }, { kind: "button", label: "Open my prize page" }, { kind: "footer", part: "footer" }] },
+  { key: "none", label: "After the last drawing", blocks: [{ kind: "body" }, { kind: "button", label: "Open my prize page" }, { kind: "footer", part: "footer" }] },
+];
+
 export const SYSTEM_EMAILS: SystemEmail[] = [
+  {
+    key: "booth_prize",
+    group: "Our booth",
+    name: "Prize page, after a spin",
+    description: "Goes to an adult who spins the wheel at our booth and wins, right away. The button opens their own prize page. Sent again if they fill in the form a second time that day.",
+    fields: [...boothFields, ...boothDrawingFields],
+    required: [],
+    starting: {
+      subject: "Your prize from {{brand}}: {{prize}}",
+      heading: "You won {{a_prize}}",
+      body: "Open your prize page and show the code at {{booth}} by {{pick_up_by}} to pick it up.",
+      button_label: "Open my prize page",
+    },
+    locked: [],
+    parts: [
+      {
+        key: "drawing",
+        label: "Drawing",
+        when: "While there's a drawing still to come",
+        starting: "You're also in {{drawing}} for an Event Day Kit, with {{entries}}. You must be present to win.",
+      },
+      boothFooter,
+    ],
+    cases: boothCases,
+  },
+  {
+    key: "booth_out",
+    group: "Our booth",
+    name: "Prize page, when we're out of prizes",
+    description: "Goes to an adult who spins the wheel at our booth when no prizes are left that day, right away. The button opens their own prize page.",
+    fields: boothDrawingFields,
+    required: [],
+    starting: {
+      subject: "Your prize page from {{brand}}",
+      heading: "We ran out of prizes for today",
+      body: "Sorry, it was a busy day at the booth. Your prize page says when you can spin again.",
+      button_label: "Open my prize page",
+    },
+    locked: [],
+    parts: [
+      {
+        key: "drawing",
+        label: "Drawing",
+        when: "While there's a drawing still to come",
+        starting: "You're still in {{drawing}} for an Event Day Kit, with {{entries}}. You must be present to win.",
+      },
+      boothFooter,
+    ],
+    cases: boothCases,
+  },
   {
     key: "host_invitation",
     group: "Hosts",

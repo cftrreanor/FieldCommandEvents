@@ -849,3 +849,28 @@ html[data-name-open][data-keyboard="up"] body {
     animation: none;
   }
 }
+
+/* The prize wheel (app/tmea/spin/wheel.tsx): it keeps turning until the answer is back, then slows down onto the
+   prize. With reduced motion it doesn't turn (the rule above), and the prize shows at once. */
+@keyframes prize-wheel-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes prize-wheel-land {
+  from {
+    transform: rotate(-1440deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+.prize-wheel {
+  transform-origin: 160px 166px;
+}
+.prize-wheel-turn {
+  animation: prize-wheel-turn 0.7s linear infinite;
+}
+.prize-wheel-land {
+  animation: prize-wheel-land 3.4s cubic-bezier(0.12, 0.7, 0.2, 1) both;
+}

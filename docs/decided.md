@@ -220,6 +220,8 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Pricing wording is honest: passes say "for one event", and until passes add licenses the page says a pass doesn't raise the team limit (2026-11-22-pricing-page built #1, follow-up #1).
 - New packages copy an existing one, prices "Not set"; Free, Free Teacher, and Event Command can't be retired (2026-11-10-admin-packages-people).
 - TMEA offer: free through July 31, 2027 for requests sent from /tmea by February 20, 2027, existing accounts included; each request keeps the date it was shown (2026-12-04-tmea-page #1, #2, #9, #16).
+- TMEA booth: prizes are held until closing that day, then go back on the wheel; nothing draws by itself (pick Immediate or Timed winner, then Spin); must be present to win; no browser notifications or reminder emails, only a calendar item; poll results are a CSV only (2026-12-24-tmea-spin S3–S5).
+- Students at our booth stay anonymous: no name, email, school, device ID, or IP address saved or sent to anyone, so no bot check for them (2026-12-24-tmea-spin).
 - Sponsors is an add-on a Field Command admin turns on per account; the Organization page is in every package (2026-11-12-sponsors, 2026-11-20-organization-page #4).
 
 ## Sponsors and the Organization page
@@ -275,7 +277,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Edit on the spot while building a job or item: ROADMAP Next, item 2 (2026-12-06-volunteer-event owner request).
 - Undo an import, fixing a Coordinator's mistyped email, and Undo after "Save and add another job": roadmap; the import cleanup is its own piece (2026-12-06-volunteer-event P5, VF5, BC5).
 - A parent's name and phone for a teen signing up alone: its own small piece (2026-12-06-volunteer-event N7).
-- "Notify me", passes lifting the team limit, the TMEA drawing, and an app-wide account picker: later projects (2026-11-20-organization-page, 2026-11-22-pricing-page follow-up #1, 2026-12-04-tmea-page #10, 2026-11-05-my-team-built #5).
+- "Notify me", passes lifting the team limit, and an app-wide account picker: later projects (2026-11-20-organization-page, 2026-11-22-pricing-page follow-up #1, 2026-12-04-tmea-page #10, 2026-11-05-my-team-built #5).
 - Emailing people about a new room, video link, or passcode: issue 418 (2026-12-10-meetings-setup M3).
 - Volunteer step bars' amber on steps not reached: issue 456; "Nobody is emailed" across the rest of the app: issue 470 (2026-12-10-setup-shared-fixes S3, S10).
 - Band contests, festivals, and fairs keep the older "Who are you signing up?" page: issue 461 (2026-12-10-signup-start SS3).

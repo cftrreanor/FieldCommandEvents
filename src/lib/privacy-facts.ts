@@ -45,7 +45,7 @@ export const collected = [
     event: "Feedback and requests sent to us",
     students: "None asked for",
     adults:
-      "Feedback: what you write, the page, your browser, an optional screenshot, and an email address for our reply. If you're signed in, your name and account are included. Requests from our website's pilot sign-up and pricing forms: name, email address, group name, and what you asked about. Requests from a sign-up offer page like /tmea: name, email address, school, an optional phone number, program, role, and the package picked, with no student information",
+      "Feedback: what you write, the page, your browser, an optional screenshot, and an email address for our reply. If you're signed in, your name and account are included. Requests from our website's pilot sign-up and pricing forms: name, email address, group name, and what you asked about. Requests from a sign-up offer page like /tmea: name, email address, school, an optional phone number, program, role, and the package picked, with no student information. The prize wheel at our convention booth: an adult's name, email address, school, what they do, an optional poll answer, and whether they want news from us",
   },
 ];
 
@@ -98,6 +98,11 @@ export const deleted: { what: string; when: string; note?: string }[] = [
     note: "The copies in our issue tracker and team email are deleted by hand once we've dealt with them",
   },
   { what: "Requests from our website's pilot sign-up and pricing forms, and from a sign-up offer page like /tmea", when: "1 year after they're sent", note: "A request that became an account stays with the account" },
+  {
+    what: "Prize wheel at our convention booth: spins, claim codes, prize pages, and drawing entries",
+    when: "90 days after the convention",
+    note: "The adult's name, email address, school, what they do, and poll answer stay with our requests for 1 year. Students' spins and poll answers are counted without anything about who they are",
+  },
   { what: "Records of the emails we sent", when: "14 to 180 days after sending, or sooner when the details they were about are deleted" },
   { what: "Organizer and team sign-in accounts and their sign-in history", when: "90 days after the organizer's account is closed" },
   { what: "Directors' sign-in accounts", when: "With their contact details, unless they also help run an event, or when they ask" },

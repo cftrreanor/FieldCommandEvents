@@ -52,6 +52,8 @@ export async function runRetention(admin: Admin) {
   // Directors' details (2 years, or 30 days for those who asked), with their account link; a code never used after 7 days.
   const bandDetailsRemoved = await call("purge_band_directors");
   const pendingRegistrationsRemoved = await call("purge_pending_band_registrations");
+  // Our own booth's spins, claim codes, and prize pages, 90 days after the convention.
+  const boothSpinsRemoved = await call("purge_booth");
   const boothContactsRemoved = await call("purge_booth_contacts");
   const bandPrefillsRemoved = await call("purge_band_prefills");
   // A Coordinator removed from a duplicated event: their address goes once Undo can't bring it back (10 minutes).
@@ -104,5 +106,5 @@ export async function runRetention(admin: Admin) {
     else usersDeleted++;
   }
 
-  return { accountsClosed, usersDeleted, pilotRequestsPurged, pricingRequestsPurged, bandDetailsRemoved, pendingRegistrationsRemoved, boothContactsRemoved, bandPrefillsRemoved, copyRemovalsCleared, filesDeleted, sponsorsPurged, sponsorLogosCleared, sponsorFilesRemoved, feedbackPurged };
+  return { accountsClosed, usersDeleted, pilotRequestsPurged, pricingRequestsPurged, bandDetailsRemoved, pendingRegistrationsRemoved, boothSpinsRemoved, boothContactsRemoved, bandPrefillsRemoved, copyRemovalsCleared, filesDeleted, sponsorsPurged, sponsorLogosCleared, sponsorFilesRemoved, feedbackPurged };
 }

@@ -189,6 +189,18 @@ it leaves for the browser's own error page and the list is gone (2026-12-23, the
 - **Check:** refresh only when the server answered; `AutoRefresh` catches up when the connection returns. Test a tap
   with the browser offline.
 
+## E19. A server page can't read a style from a browser file
+A class name exported by a file marked "use client" arrives in a server page as something else, so the link or button
+silently loses its look (2026-12-24, the booth's "Add a prize"; issue 541 has two older pages).
+- **Check:** shared class names live in a plain file, or the button moves into the client piece. Look at every built
+  button in a screenshot; the type check doesn't catch it.
+
+## E20. Test a public form with the bot check on
+Local runs have no bot-check keys, so they pass whatever the form does. The booth's form moved in the page while it was
+sending, React rebuilt the check, and its pass was gone: live, nobody could have spun (2026-12-24, found in code review).
+- **Check:** `BotCheck` keeps one place in the page from the first tap to the answer. Run the flow once with a site key
+  set and a stand-in for Cloudflare's script, and check that the request carries the pass.
+
 ## Retired and merged numbers
 
 None yet. When a number loses its heading, add a line here (`- E7: merged into E2`, or `- E7: retired`) and don't
@@ -214,6 +226,8 @@ reuse it.
 - [ ] **E16** Back and Forward work from every step, after Confirm, after a remove, and after changing who's signing up; one Back leaves the flow
 - [ ] **E17** A fallback to older columns reports the error it fell back from
 - [ ] **E18** A tap tried with the browser offline keeps the page and says so on the row
+- [ ] **E19** No server page imports a class name from a "use client" file
+- [ ] **E20** Every new public form tried with the bot check switched on; the request carries its pass
 - [ ] The project rules: grants in the same migration file, safe to run twice, functions redefined from their latest version, a security test for every RLS and security-definer change
 - [ ] `npm run lint && npm run typecheck && npm test && npm run test:db && npm run build` pass
 

@@ -224,6 +224,14 @@ underlined and marked for screen readers
   package: Free" with Free's contents and "Want Event Command back?". A new offer (another convention) still needs code:
   a page route like /tmea and its row in the database. Decisions:
   `docs/design-decisions/2026-12-04-tmea-page.md`
+- **Spin to win at our own booth** (/tmea/spin; open only during booth hours): adults pick what they do, fill in name,
+  email, and school, and spin for a prize that's in stock. They get a private prize page (/tmea/prize/…, by email) with a
+  QR code and claim code good until closing that day, and entries in the daily Event Day Kit drawing. Students spin
+  their own wheel after an anonymous poll: nothing about them is saved. Rules at /tmea/rules (draft until the attorney's
+  review). Admin "Booth": prizes and what's left, hours and drawing times, the poll as a CSV, and a preview of every
+  screen. Someone who only spun has a Pipeline card but isn't counted as a request. Everything but that card is deleted
+  90 days after the convention. Still to come: scanning codes, running the drawing, the laptop and monitor, and the
+  calendar reminder. Decisions: `docs/design-decisions/2026-12-24-tmea-spin.md`
 - **Sponsors add-on** (an admin switches it on per account): band contests, festivals, and fairs thank their own
   sponsors on the main public event page only (a "Presented by" line, a thank-you section by level, and one line on
   the day). Never on sign-up, registration, or director pages, or in emails. Decisions:
@@ -279,6 +287,8 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
   alerts, Cloudflare Turnstile on public forms
 
 ## Recent changes (newest first)
+- 2026-12-24 (branch claude/practical-euler-xd7a6j, PR pending): TMEA spin to win, part 1 of 3: the wheel, prize page, rules,
+  and Admin "Booth" (prizes, hours, poll download, preview). Database update `20270312000000_tmea_spin.sql`
 - 2026-12-23 (branch claude/practical-euler-xd7a6j, PR pending): Visitor check-in on phones, part 1. Parent registration has a pinned Register bar that says what's still needed, "Why do we need this?" under the phone, children before other adults, and a full confirmation; a family's own page opens its Change form in place. The door lists families by last name with one Check in per adult, count buttons that filter (Front office for Hosts and Co-hosts), Undo for 10 seconds and then ⋯, failures on the row, and rows that stay put while other phones check people in. Shared parts: PinnedBar and SubmitBar (also booking and volunteer sign-up), UndoButton (also volunteer event day), CountFilter, WhyWeAsk. "How we handle your info" no longer makes every public page rebuild as it loads. No database update.
 - 2026-12-23 (branch claude/video-links-words, PR pending): Video links slice 5, the words. /parent-teacher-conferences and /meetings gain, only for approved providers (src/lib/video-launch.ts): a "Set up in minutes" point (connect once, each family or person on video gets their own meeting with a waiting room), a video FAQ answer that offers it beside one shared link, a new FAQ "What does Zoom or Google see…" ("We send only a meeting title with your name… never…"), and with Google, "each meeting is already in your Google Calendar". The Data privacy page and Privacy Policy gain a deletion row for each booking's own link and passcode (in privacy-facts.ts). Wording from a Content and Marketing light check, owner-approved. No database update.
 - 2026-12-20 (branch claude/video-links-google, PR pending): Video links slice 4, Google Meet. Organizers can connect Google (openid, email, calendar.events) the same way as Zoom; each video booking gets a private event in their primary calendar with no guests and its own Meet link (people ask to join; no passcode), moved on reschedule and deleted on cancel, by the same worker. Zoom's and Google's Connect and callback routes now share src/lib/video-oauth-routes.ts. Where you'll meet and Account say the Google-specific things (what's checked when Google says no; "asks people to wait until you let them in"). Google joins the service providers on the Data privacy page, the Privacy Policy, and DATA-PRIVACY.md. Setup: SETUP-GUIDE "Google Meet". Off until GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET are set; testers only (GOOGLE_TESTERS) until verified. No database update.

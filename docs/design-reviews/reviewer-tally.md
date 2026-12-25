@@ -57,3 +57,4 @@ owner for dropping from that kind of check (owner, 2026-12-06: `docs/design-deci
 | 2026-12-20 | Zoom help page light check | — | — | 2 (7) | — | — | Marketing 2 (6) |
 | 2026-12-21 | Video links website wording light check | — | — | 3 (5) | — | — | Marketing 1 (3) |
 | 2026-12-23 | Visitor check-in phone mock-up panel | 4 (7) | 4 (8) | — | 5 (8) | — | — |
+| 2026-12-24 | TMEA spin mock-up panel (counts by role weren't kept) | — | — | — | — | — | — |
