@@ -37,7 +37,8 @@ async function prizeEmail(page: BoothPage, p: PrizePage, url: string) {
   const now = new Date(page.now);
   const { today } = boothMoment(page.days, now);
   const next = page.drawing_on ? nextDrawing(page.days, now) : null;
-  const spin = p.spin && p.spin.day === today ? p.spin : null;
+  // A spin saved on the laptop can arrive the day after, so the day alone can't say if the wheel was empty.
+  const spin = p.spin && (p.email_out === undefined ? p.spin.day === today : !p.email_out) ? p.spin : null;
   const closes = page.days.find((d) => d.day === (spin?.day ?? today))?.closes;
   // Won on our booth laptop: they have the prize already.
   const inHand = Boolean(spin?.picked_up_at);

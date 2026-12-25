@@ -7,7 +7,7 @@ import { FILLED, LINK, OUTLINE } from "@/components/setup-parts";
 import { Field, Input } from "@/components/ui";
 import { prizeWord } from "@/lib/booth";
 import { readCode, type SpinCard } from "@/lib/booth-floor";
-import { findCode, pickUp } from "../floor-actions";
+import { findCode, pickUp } from "../run-booth";
 import { Warn } from "../notes";
 
 /** The camera looks for a code this often. */

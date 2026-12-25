@@ -18,7 +18,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** `token`: null when this email has a prize page already, so its link only goes to the email. */
 export type LaptopAnswer =
   | { status: "won" | "out"; prize: string; token: string | null; entries: number }
-  | { status: "again" | "closed" | "student" | "off" }
+  /** `refused`: the database won't take what was typed, however often it's sent. */
+  | { status: "again" | "closed" | "student" | "off" | "refused" }
   | { status: "error"; errors?: BoothErrors };
 
 /** Says the laptop is here, and gets the hours and stock. Null: no pass on this device. */
@@ -40,7 +41,7 @@ export async function laptopSpin(spin: string, typed: BoothForm, token: string, 
   if (!UUID.test(spin)) return { status: "error" };
   if (typed.role === "student" || (typed.role === "other" && saysStudent(typed.other))) return { status: "student" };
   const { form, errors } = checkBoothForm(typed);
-  if (Object.keys(errors).length) return { status: "error", errors };
+  if (Object.keys(errors).length) return saved ? { status: "refused" } : { status: "error", errors };
   const { data, error } = await createAdminClient().rpc("booth_laptop_spin", {
     ...device,
     p_spin: spin,
@@ -55,8 +56,8 @@ export async function laptopSpin(spin: string, typed: BoothForm, token: string, 
     ...savedArgs(saved),
   });
   if (error) {
-    console.error("booth_laptop_spin failed", error);
-    return { status: "error" };
+    console.error("booth_laptop_spin failed", error.code);
+    return { status: /^(P0001|22...|23514)$/.test(error.code) ? "refused" : "error" };
   }
   const r = data as { status: string; entrant?: string; prize?: string; token?: string | null; entries?: number };
   if (r.status === "ended") return { status: "off" };

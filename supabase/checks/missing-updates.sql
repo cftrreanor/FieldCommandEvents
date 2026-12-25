@@ -618,7 +618,14 @@ with expected(migration, kind, a, b) as (values
   ('20270312000000_tmea_spin','table','booth_prizes',''),
   ('20270312000000_tmea_spin','body','submit_campaign_request','select id into from_booth from pilot_requests'),
   ('20270312000000_tmea_spin','body','booth_moment','with t as (select (p_at at time zone ''America/Chicago'') as local),'),
-  ('20270312000000_tmea_spin','body','booth_came_back','join lateral (select d.day, d.closes_at from booth_days d where d.campaign = p.campaign and d.day < p_day order by d.day desc limit 1) prev on true')
+  ('20270312000000_tmea_spin','body','booth_came_back','join lateral (select d.day, d.closes_at from booth_days d where d.campaign = p.campaign and d.day < p_day order by d.day desc limit 1) prev on true'),
+  ('20270313000000_tmea_booth','table','booth_devices',''),
+  ('20270313000000_tmea_booth','index','booth_devices_one_laptop',''),
+  ('20270313000000_tmea_booth','column','booth_entrants','email_out'),
+  ('20270313000000_tmea_booth','table','booth_laptop_repeats',''),
+  ('20270313000000_tmea_booth','body','booth_prize_page','''email_failed'', e.email_failed, ''email_out'', e.email_out,'),
+  ('20270313000000_tmea_booth','body','purge_booth','delete from booth_laptop_repeats s using campaigns c'),
+  ('20270313000000_tmea_booth','body','booth_draw_state','select case when p_status = ''waiting'' and p_until is not null and now() >= p_until then ''late'' else p_status end;')
 ), found as (
   select e.*, case e.kind
     when 'table' then to_regclass('public.' || e.a) is not null

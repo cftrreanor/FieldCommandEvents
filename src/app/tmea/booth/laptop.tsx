@@ -49,7 +49,7 @@ async function post<T>(body: object, ms = GIVE_UP_MS): Promise<T> {
 }
 /** The address of this person's prize page, made here so its QR code can show before our server has them. */
 const newToken = () => [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join("");
-const settled = (r: LaptopAnswer) => r.status === "won" || r.status === "out" || r.status === "again" || r.status === "student";
+const settled = (r: LaptopAnswer) => r.status === "won" || r.status === "out" || r.status === "again" || r.status === "student" || r.status === "refused";
 
 export function BoothLaptop({
   start,
@@ -125,6 +125,8 @@ export function BoothLaptop({
         if (!settled(r)) continue;
         sent++;
         setQueue(takeFromQueue(w.spin));
+        // Our server has it now, but the count here is from before: if the next one fails, the prize must stay gone.
+        setBox((b) => b && { ...b, stock: b.stock.map((p) => (p.id === w.prize ? { ...p, left: p.left - 1 } : p)) });
       }
       if (sent) await checkIn();
     } catch {
@@ -271,6 +273,10 @@ export function BoothLaptop({
           setErrors(r.errors);
           return setPhase("form");
         }
+        if (r?.status === "refused") {
+          setError("Check the name, email, and school, then try again.");
+          return setPhase("form");
+        }
         if (r?.status === "student") {
           pick("student");
           return setPhase("form");
@@ -355,7 +361,7 @@ export function BoothLaptop({
               <h2 className="text-xl font-semibold">{answer.saved ? "We'll email your prize page" : answer.token ? "Take your prize page with you" : "We emailed your prize page"}</h2>
               <p className="mt-2">{answer.saved ? "We're offline right now. You'll get it when we're back online." : `Your entries${drawing ? " and the next drawing" : ""} are there.`}</p>
               <p className="mt-2 text-muted">
-                {answer.saved ? "You can scan this now, but the page won't open until then." : answer.token ? `We emailed the same link to ${maskEmail(answer.email)}.` : `Look for it at ${maskEmail(answer.email)}.`}
+                {answer.saved ? "Scan this for later: it opens once we're back online. If you've spun here before, use the link in the email." : answer.token ? `We emailed the same link to ${maskEmail(answer.email)}.` : `Look for it at ${maskEmail(answer.email)}.`}
               </p>
             </div>
           </div>

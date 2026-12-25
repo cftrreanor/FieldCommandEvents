@@ -37,6 +37,9 @@ create table if not exists public.booth_devices (
 );
 create unique index if not exists booth_devices_one_laptop on public.booth_devices (campaign) where kind = 'laptop' and ended_at is null;
 
+-- The email they're owed is about an empty wheel, not a prize. A saved spin can arrive a day later, so the day can't say.
+alter table public.booth_entrants add column if not exists email_out boolean not null default false;
+
 -- Spins an offline laptop did for someone who had already spun that day, so sending one twice counts once.
 create table if not exists public.booth_laptop_repeats (
   id        uuid primary key,
@@ -182,6 +185,10 @@ begin
     if p_laptop and p_prize is not null then
       update booth_spins set prize_id = p_prize where id = p_spin and prize_id <> p_prize
          and exists (select 1 from booth_prizes where id = p_prize and campaign = c.key);
+      if found then
+        -- Their email named the other prize.
+        update booth_entrants set email_owed_at = now(), email_tries = 0, email_failed = false, email_out = false where id = who.id;
+      end if;
     end if;
     return public.booth_spin_done(c.key, p_spin);
   end if;
@@ -229,7 +236,7 @@ begin
     if (who.email_sent_at is null or who.email_sent_at < now() - interval '10 minutes')
        and (who.resends_day is distinct from v_day or who.resends < 3) then
       update booth_entrants
-         set email_owed_at = now(), email_tries = 0, email_failed = false,
+         set email_owed_at = now(), email_tries = 0, email_failed = false, email_out = false,
              resends = case when resends_day = v_day then resends + 1 else 1 end, resends_day = v_day
        where id = who.id;
       return jsonb_build_object('status', 'again', 'resent', true, 'own', who.token is not distinct from p_token, 'entrant', who.id);
@@ -281,7 +288,7 @@ begin
   if prize is null then
     -- Nothing left to win: no spin is used, so they can spin if more prizes come out today. The email goes once.
     if who.email_owed_at is null or (who.email_owed_at at time zone 'America/Chicago')::date < v_day then
-      update booth_entrants set email_owed_at = now(), email_tries = 0, email_failed = false where id = who.id;
+      update booth_entrants set email_owed_at = now(), email_tries = 0, email_failed = false, email_out = true where id = who.id;
     end if;
     return jsonb_build_object('status', 'out', 'token', case when own then who.token end, 'entrant', who.id);
   end if;
@@ -293,7 +300,7 @@ begin
   end loop;
   insert into booth_spins (id, entrant_id, campaign, day, prize_id, code, own_page, picked_up_at)
   values (p_spin, who.id, c.key, v_day, prize, v_code, coalesce(own, false), case when p_laptop then coalesce(p_at, now()) end);
-  update booth_entrants set email_owed_at = now(), email_tries = 0, email_failed = false where id = who.id;
+  update booth_entrants set email_owed_at = now(), email_tries = 0, email_failed = false, email_out = false where id = who.id;
   return public.booth_spin_done(c.key, p_spin);
 end;
 $$;
@@ -440,7 +447,8 @@ $$;
 revoke execute on function public.booth_laptop_ping(uuid, text, int) from public, anon, authenticated;
 grant execute on function public.booth_laptop_ping(uuid, text, int) to service_role;
 
--- The pass a laptop spin needs, and when it happened: a saved spin's time is kept between the pass's start and now. A
+-- The pass a laptop spin needs, and when it happened: a saved spin's time is kept between the first time
+-- any laptop started (a laptop started again can still hold yesterday's spins) and now. A
 -- laptop that was turned off can still send what it saved before that, for two days.
 create or replace function public.booth_laptop_pass(p_device uuid, p_token_hash text, p_at timestamptz, out campaign text, out at timestamptz)
 language plpgsql stable security definer set search_path = public
@@ -453,7 +461,7 @@ begin
     return;
   end if;
   campaign := d.campaign;
-  at := greatest(d.started_at, least(p_at, coalesce(d.ended_at, now())));
+  at := greatest((select min(started_at) from booth_devices x where x.campaign = d.campaign and x.kind = 'laptop'), least(p_at, coalesce(d.ended_at, now())));
   if p_at is null then
     at := null;
   end if;
@@ -639,6 +647,8 @@ begin
   end if;
   select * into x from booth_draws where id = p_draw and campaign = c.key;
   if x.id is not null then
+    -- Whatever was picked since is over: the screen shows this name.
+    update campaigns set booth_armed = null, booth_armed_at = null where key = c.key;
     return x.id;
   end if;
   if coalesce(p_kind, '') not in ('now', 'timed') then
@@ -855,7 +865,7 @@ language sql stable security definer set search_path = public
 as $$
   select jsonb_build_object(
     'campaign', e.campaign, 'path', c.page_path, 'entrant', e.id, 'name', e.name, 'email', e.email,
-    'email_failed', e.email_failed,
+    'email_failed', e.email_failed, 'email_out', e.email_out,
     'entries', (select coalesce(sum(amount), 0) from booth_entries where entrant_id = e.id),
     'spin', (select jsonb_build_object('day', s.day, 'prize', p.name, 'code', s.code, 'picked_up_at', s.picked_up_at)
                from booth_spins s join booth_prizes p on p.id = s.prize_id where s.entrant_id = e.id order by s.day desc limit 1),

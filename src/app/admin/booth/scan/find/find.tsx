@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Field, Input } from "@/components/ui";
 import { centralNow, clockAt, shortDay } from "@/lib/booth";
 import type { Found, SpinCard } from "@/lib/booth-floor";
-import { findPeople } from "../../floor-actions";
+import { findPeople } from "../../run-booth";
 import { BoothRow } from "../../row";
 import { BOX } from "../../ui";
 

@@ -22,7 +22,8 @@ export async function loadAdminBooth(): Promise<AdminBooth> {
 export async function loadFloor(needed: true): Promise<BoothFloor>;
 export async function loadFloor(needed?: false): Promise<BoothFloor | null>;
 export async function loadFloor(needed = false): Promise<BoothFloor | null> {
-  const { data } = await (await createClient()).rpc("admin_booth_floor", { p_path: BOOTH_PATH });
+  const { data, error } = await (await createClient()).rpc("admin_booth_floor", { p_path: BOOTH_PATH });
+  if (error) console.error("admin_booth_floor failed", error);
   if (!data && needed) missing();
   return (data as BoothFloor | null) ?? null;
 }

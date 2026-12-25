@@ -20826,6 +20826,14 @@ begin
     set local role service_role;
     assert public.booth_pin_try(lap, h) ->> 'pin_hash' = repeat('q', 60), 'floor: a new PIN opens it again';
 
+    -- An answer that got lost, and another prize handed out: the email goes again, about that one.
+    update public.booth_entrants set email_sent_at = now(), email_owed_at = now() - interval '1 hour' where email = 'marcus@example.org';
+    perform public.booth_laptop_spin(lap, h, b, 'Marcus Lee', 'marcus@example.org', 'Lakeview', 'administrator', null, false, null, now(), pen, null);
+    assert (select email_owed_at < now() from public.booth_entrants where email = 'marcus@example.org'), 'floor: the same prize sends no second email';
+    perform public.booth_laptop_spin(lap, h, b, 'Marcus Lee', 'marcus@example.org', 'Lakeview', 'administrator', null, false, null, now(), tote, null);
+    assert (select email_owed_at = now() and not email_out from public.booth_entrants where email = 'marcus@example.org'), 'floor: a changed prize does';
+    perform public.booth_laptop_spin(lap, h, b, 'Marcus Lee', 'marcus@example.org', 'Lakeview', 'administrator', null, false, null, now(), pen, null);
+
     -- A new laptop turns the old one off; what the old one saved before that still arrives.
     set local role authenticated;
     lap2 := public.admin_start_booth_device(k, 'laptop', h2, pin);
@@ -20838,6 +20846,19 @@ begin
     update public.booth_devices set ended_at = now() - interval '3 days' where id = lap;
     set local role service_role;
     assert public.booth_laptop_spin(lap, h, gen_random_uuid(), 'Old Spin', 'old@example.org', 'School', 'director', null, false, null, now(), tote, null) ->> 'status' = 'ended', 'floor: for two days';
+
+    -- Started again the next morning, a laptop still holds yesterday's spins: they keep their day.
+    reset role;
+    update public.booth_devices set started_at = now() - interval '30 hours' where id = lap;
+    insert into public.booth_days (campaign, day, opens_at, closes_at, drawing_at) select k, today - 1, opens_at, closes_at, drawing_at from public.booth_days where campaign = k and day = today on conflict do nothing;
+    set local role service_role;
+    r := public.booth_laptop_spin(lap2, h2, gen_random_uuid(), 'Yes Terday', 'yesterday@example.org', 'School', 'director', null, false, null, now() - interval '24 hours', tote, null);
+    assert (select day = today - 1 from public.booth_spins where entrant_id = (r ->> 'entrant')::uuid), 'floor: yesterday''s spin stays yesterday''s';
+    assert not (select email_out from public.booth_entrants where id = (r ->> 'entrant')::uuid), 'floor: and its email is about the prize';
+    reset role;
+    delete from public.booth_entrants where email = 'yesterday@example.org';
+    delete from public.booth_days where campaign = k and day = today - 1;
+    set local role service_role;
 
     -- Claim codes. A phone's spin isn't handed out yet.
     e := gen_random_uuid();

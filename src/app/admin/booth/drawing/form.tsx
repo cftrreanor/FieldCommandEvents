@@ -7,7 +7,7 @@ import { ChoiceRows, OUTLINE } from "@/components/setup-parts";
 import { Button, Card } from "@/components/ui";
 import { centralNow, clock, entryWords, firstName, nextDrawing, shortDay, type BoothDay } from "@/lib/booth";
 import type { BoothFloor, DrawKind } from "@/lib/booth-floor";
-import { armDrawing, drawName } from "../floor-actions";
+import { armDrawing, drawName } from "../run-booth";
 import { LaptopNote, waitingFor, WaitingRows } from "../notes";
 import { BoothRow } from "../row";
 import { BOX } from "../ui";

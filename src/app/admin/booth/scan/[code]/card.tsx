@@ -2,17 +2,19 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { FILLED, LINK, OUTLINE } from "@/components/setup-parts";
 import { centralNow, clock, clockAt, codeWords, itThem, shortDay } from "@/lib/booth";
 import type { SpinCard } from "@/lib/booth-floor";
-import { pickUp } from "../../floor-actions";
+import { pickUp } from "../../run-booth";
 
 export function ClaimCard({ start, closes }: { start: SpinCard; closes: string | null }) {
   const router = useRouter();
   const [card, setCard] = useState(start);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // When a tap's answer was lost: the next answer says "used" if that tap did save.
+  const lost = useRef(0);
   const good = card.status === "good";
   const used = card.status === "used";
   const picked = card.picked_up_at;
@@ -22,12 +24,18 @@ export function ClaimCard({ start, closes }: { start: SpinCard; closes: string |
     if (busy) return;
     setBusy(true);
     setError(null);
-    const res = await pickUp(card.spin, undo).catch(() => ({ error: "We lost the connection, so this may not have saved. Tap again to be sure." }));
+    const tapped = Date.now();
+    const res = await pickUp(card.spin, undo).catch(() => {
+      lost.current ||= tapped;
+      return { error: "We lost the connection, so this may not have saved. Tap again to be sure." };
+    });
     if ("error" in res) {
       setBusy(false);
       return setError(res.error);
     }
-    if (!undo && res.done) return router.replace(`/admin/booth/scan?handed=${card.code}`);
+    // Compared by our server's clock, so the phone's own time doesn't matter.
+    const mine = lost.current > 0 && res.card.picked_up_at && new Date(res.now).getTime() - new Date(res.card.picked_up_at).getTime() <= Date.now() - lost.current + 2000;
+    if (!undo && (res.done || mine)) return router.replace(`/admin/booth/scan?handed=${card.code}`);
     // Someone else marked it first, or it was undone: say how it stands now.
     setBusy(false);
     setCard(res.card);

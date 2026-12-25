@@ -7,7 +7,7 @@ import { FILLED, LINK, OUTLINE } from "@/components/setup-parts";
 import { Card } from "@/components/ui";
 import { boothRoleLabel, centralNow, clock, clockAt, firstName, nextDrawing, shortDay, type BoothDay } from "@/lib/booth";
 import { drawStatus, drawWords, minutesLeft, type BoothFloor, type Draw, type DrawStatus } from "@/lib/booth-floor";
-import { decideDraw } from "../../floor-actions";
+import { decideDraw } from "../../run-booth";
 import { BOX, h2 } from "../../ui";
 import { useFloor } from "../../use-floor";
 
