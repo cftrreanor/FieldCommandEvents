@@ -307,7 +307,8 @@ Zoom's pages change often, so the names below may differ a little.
          (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')));
    $$);
    ```
-   To check it: **Supabase → Integrations → Cron** lists `video-meetings` with each run. The daily job also runs it
+   To check it: **Supabase → Integrations → Cron** lists `video-meetings` with each run. The same job sends the booth's
+   end-of-day email during a convention, so it has to be running then, even without Zoom. The daily job also runs it
    once a day as a backup.
 9. **Approval:** everything Zoom's reviewers ask for is in `docs/ZOOM-REVIEW.md`: the Production tab's settings, the
    pages and links, the test plan, the security answers, and the test login. Submit from the **Production** tab.

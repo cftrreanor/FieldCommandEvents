@@ -400,6 +400,45 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
     ],
   },
   {
+    key: "booth_day",
+    group: "Our booth",
+    name: "The day's results, to you",
+    description: "Goes to the support inbox and every admin about 30 minutes after the booth closes each convention day. A day nobody stopped by gets none.",
+    fields: [
+      { key: "offer", label: "The convention", sample: "TMEA 2027" },
+      { key: "day", label: "The day", sample: "Thursday" },
+      { key: "people", label: "How many people spun", sample: "182 people" },
+      { key: "leads", label: "How many adults", sample: "64 leads" },
+      { key: "students", label: "How many students", sample: "118 students" },
+    ],
+    required: [],
+    starting: { subject: "{{offer}}, {{day}}: {{leads}} and {{students}}", heading: "{{day}} at the booth", body: "{{people}} spun the wheel today.", button_label: "See today's leads" },
+    locked: [],
+    cases: [
+      {
+        key: "day",
+        label: "After closing",
+        blocks: [
+          { kind: "body" },
+          { kind: "fixed", text: "62 of them are in Friday's drawing at 3:00 PM." },
+          {
+            kind: "rows",
+            rows: [
+              { title: "Leads: 64", detail: "58 new · 41 asked for news and tips · 6 booked a call" },
+              { title: "Students: 118", detail: "Counted, with no names" },
+              { title: "Prizes handed out: 171", detail: "11 went back on the wheel at closing" },
+              { title: "Event Day Kit winners", detail: "Dana Whitfield · Cedar Ridge High School" },
+              { title: "What would make contest day better?", detail: "Shorter waits between events: 61\nKnowing the schedule sooner: 48" },
+              { title: "Need a look", detail: "Sam Ortiz · Oak Hill High School: we couldn't email their prize page" },
+            ],
+          },
+          { kind: "button", label: "See today's leads" },
+          { kind: "fixed", text: "Download the poll answers" },
+        ],
+      },
+    ],
+  },
+  {
     key: "host_invitation",
     group: "Hosts",
     name: "Host invitation",

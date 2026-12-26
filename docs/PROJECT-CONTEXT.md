@@ -235,7 +235,8 @@ underlined and marked for screen readers
   all). The call is on our own booking page, the one in the offer's call link, with their name and email filled in;
   canceling it takes the 2 back, and their Pipeline card says "Call booked". The prize page and its email put the
   drawings on their calendar (15-minute reminder), and an open prize page says so 15 minutes before. On convention
-  days /tmea shows the next drawing in place of the booth line.
+  days /tmea shows the next drawing in place of the booth line. About 30 minutes after closing each day, the admins get
+  an email with the day's leads, students, prizes, winners, poll so far, and anyone who needs a look.
   - **On the booth laptop** (/tmea/booth, "booth mode"): visitors spin one after another and take the prize right away
     (it counts as picked up). Starting it signs the admin out; leaving takes the booth PIN. It works offline: it picks
     prizes from the stock it last saw, keeps people on the laptop, and sends them once it's back.
@@ -300,7 +301,7 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
 
 ## Recent changes (newest first)
 - 2026-12-26 (branch claude/practical-euler-xd7a6j, PR pending): TMEA spin to win, part 3 of 3: book a call for 2 more entries,
-  calendar buttons and file, the 15-minutes-before window, and the drawing on /tmea. Still to come: the owner's
+  calendar buttons and file, the 15-minutes-before window, the drawing on /tmea, and the
   end-of-day email. Database update `20270314000000_tmea_calls.sql`
 - 2026-12-25 (branch claude/practical-euler-xd7a6j, PR pending): TMEA spin to win, part 2 of 3: the booth laptop, the booth
   screen, claim codes, and the drawing. Database update `20270313000000_tmea_booth.sql`

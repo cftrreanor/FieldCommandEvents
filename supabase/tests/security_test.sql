@@ -20980,7 +20980,7 @@ declare
   t text;
 begin
   begin -- everything here is undone at the end
-    foreach t in array array['booth_call(text,uuid)', 'booth_call_event(text)', 'booth_call_follow()'] loop
+    foreach t in array array['booth_day_results(text,date)', 'booth_claim_day_email()', 'booth_day_email_done(text,date)', 'booth_call(text,uuid)', 'booth_call_event(text)', 'booth_call_follow()'] loop
       assert not has_function_privilege('anon', 'public.' || t, 'execute') and not has_function_privilege('authenticated', 'public.' || t, 'execute'), 'calls: only the server runs ' || t;
     end loop;
     insert into public.organizations (id, name, slug) values (org, 'Calls Test', 'calls-test');
@@ -21038,5 +21038,60 @@ begin
 end $$;
 reset role;
 
+
+-- The email after each booth day closes (20270314000000_tmea_calls.sql): from 30 minutes after closing, once, only
+-- for a day somebody came, with numbers that add up.
+do $$
+declare
+  k text := 'tmea-2027';
+  shut timestamp := (now() at time zone 'America/Chicago') - interval '31 minutes';
+  d date;
+  p uuid := gen_random_uuid();
+  a uuid := gen_random_uuid();
+  b uuid := gen_random_uuid();
+  c uuid := gen_random_uuid();
+  r jsonb;
+begin
+  begin -- everything here is undone at the end
+    assert not has_table_privilege('anon', 'public.booth_day_emails', 'select') and not has_table_privilege('authenticated', 'public.booth_day_emails', 'select'), 'day email: private';
+    d := shut::date;
+    delete from public.booth_days where campaign = k;
+    delete from public.booth_entrants where campaign = k;
+    delete from public.booth_student_spins where campaign = k;
+    delete from public.booth_student_poll where campaign = k;
+    delete from public.booth_devices where campaign = k;
+    update public.campaigns set drawing_on = true where key = k;
+    -- Just after midnight, a closing time 31 minutes ago can be too close to the day's start for the hours' rule: closed all but a second of it.
+    insert into public.booth_days values (k, d, '00:00', greatest(shut::time, '00:00:01'), '00:00'), (k, d + 1, '00:00', '23:59', '15:00');
+    insert into public.booth_prizes (id, campaign, name, audience) values (p, k, 'Tote bag', 'both');
+    assert public.booth_claim_day_email() is null, 'day email: none for a day nobody came';
+    insert into public.booth_entrants (id, campaign, email, name, school, role, poll, poll_day, created_at, email_failed) values
+      (a, k, 'a@example.org', 'Dana Whitfield', 'Cedar Ridge', 'director', 'waits', d, shut, false),
+      (b, k, 'b@example.org', 'Priya Shah', 'Westlake', 'director', null, null, shut, false),
+      (c, k, 'c@example.org', 'Sam Ortiz', 'Oak Hill', 'director', 'food', d, shut, true);
+    insert into public.booth_entries values (a, 'form', 1), (a, 'news', 1), (a, 'call', 2), (b, 'form', 1), (c, 'form', 1);
+    insert into public.booth_spins (id, entrant_id, campaign, day, prize_id, code, picked_up_at) values (gen_random_uuid(), a, k, d, p, 'AAAAAA', now()), (gen_random_uuid(), b, k, d, p, 'BBBBBB', null);
+    insert into public.booth_student_spins values (gen_random_uuid(), k, d, p), (gen_random_uuid(), k, d, null);
+    insert into public.booth_student_poll values (k, 'high', 'flute', 'waits', 3), (k, 'high', 'flute', '', 5);
+    insert into public.booth_draws (id, campaign, day, entrant_id, kind, status, until) values (gen_random_uuid(), k, d, a, 'now', 'won', null), (gen_random_uuid(), k, d, b, 'timed', 'waiting', now() - interval '1 hour');
+    set local role service_role;
+    r := public.booth_claim_day_email();
+    assert (r ->> 'leads')::int = 3 and (r ->> 'new')::int = 3 and (r ->> 'news')::int = 1 and (r ->> 'calls')::int = 1 and (r ->> 'students')::int = 2, 'day email: leads and students';
+    assert (r ->> 'handed_out')::int = 2 and (r ->> 'returned')::int = 1, 'day email: prizes';
+    assert (r ->> 'in_next')::int = 2 and (r -> 'next' ->> 'day')::date = d + 1, 'day email: the winner is out of tomorrow''s drawing, and someone who missed theirs is in it';
+    assert r -> 'winners' = '[{"name":"Dana Whitfield","school":"Cedar Ridge"}]' and r -> 'poll' = '{"waits":4,"food":1}', 'day email: winners, and the poll adds students and adults';
+    assert r -> 'no_email' -> 0 ->> 'name' = 'Sam Ortiz' and r -> 'missed' -> 0 ->> 'name' = 'Priya Shah' and not (r -> 'missed' -> 0 ->> 'undecided')::boolean, 'day email: who needs a look';
+    assert public.booth_claim_day_email() is null, 'day email: claimed once';
+    update public.booth_day_emails set tried_at = now() - interval '11 minutes';
+    assert public.booth_claim_day_email() is not null, 'day email: tried again after a failure';
+    perform public.booth_day_email_done(k, d);
+    update public.booth_day_emails set tried_at = now() - interval '11 minutes';
+    assert public.booth_claim_day_email() is null, 'day email: sent once';
+    reset role;
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+end $$;
+reset role;
 
 \echo 'All database security tests passed.'

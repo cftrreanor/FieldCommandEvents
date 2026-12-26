@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Spin to win at the TMEA booth, part 3 (brief docs/design-briefs/2026-12-24-tmea-spin-and-prize-page.md): book a
--- 15-minute call for 2 more entries. Needs 20270313000000_tmea_booth.sql.
+-- 15-minute call for 2 more entries, and an email to the admins after each day closes. Needs 20270313000000_tmea_booth.sql.
 --
 --   * The call is booked on our own booking page, the one in the offer's call link (campaigns.call_link). booth_call()
 --     ties a booking to the person whose prize page it came from: 2 entries, once, and their Pipeline card says a call
@@ -9,6 +9,8 @@
 --     takes the 2 entries back. Bookings nobody tagged are left alone.
 --   * booth_page() says if a call can be booked, and booth_prize_page() when theirs is. Both are their latest versions
 --     with one line added.
+--
+--   * booth_claim_day_email() hands the server one day's results to email, from 30 minutes to a day after it closes.
 --
 -- Safe to run twice.
 -- =============================================================================
@@ -146,3 +148,99 @@ as $$
 $$;
 revoke execute on function public.booth_prize_page(text) from public, anon, authenticated;
 grant execute on function public.booth_prize_page(text) to service_role;
+
+-- 5. The email after each day closes -------------------------------------------------------------------------------
+create table if not exists public.booth_day_emails (
+  campaign  text not null references public.campaigns (key) on update cascade on delete cascade,
+  day       date not null,
+  tried_at  timestamptz not null default now(),
+  tries     int not null default 1,
+  sent_at   timestamptz,
+  primary key (campaign, day)
+);
+alter table public.booth_day_emails enable row level security;
+revoke all on public.booth_day_emails from public, anon, authenticated;
+grant select, insert, update, delete on public.booth_day_emails to service_role;
+
+-- One day's results. Leads are the adults who spun that day, or tried when the wheel was empty.
+create or replace function public.booth_day_results(p_campaign text, p_day date)
+returns jsonb
+language sql stable security definer set search_path = public
+as $$
+  with days as (select * from booth_days where campaign = p_campaign),
+  next as (select day, to_char(drawing_at, 'HH24:MI') as drawing from days where day > p_day order by day limit 1),
+  leads as (
+    select e.* from booth_entrants e
+     where e.campaign = p_campaign
+       and (exists (select 1 from booth_spins s where s.entrant_id = e.id and s.day = p_day)
+            or ((e.created_at at time zone 'America/Chicago')::date = p_day and not exists (select 1 from booth_spins s where s.entrant_id = e.id)))),
+  spins as (select * from booth_spins where campaign = p_campaign and day = p_day),
+  kids as (select * from booth_student_spins where campaign = p_campaign and day = p_day),
+  drawn as (
+    select d.*, public.booth_draw_state(d.status, d.until) as state, e.name, e.school
+      from booth_draws d join booth_entrants e on e.id = d.entrant_id where d.campaign = p_campaign and d.day = p_day)
+  select jsonb_build_object(
+    'campaign', c.key, 'short_name', c.short_name, 'booth', c.booth, 'drawing_on', c.drawing_on, 'day', p_day,
+    'next', (select jsonb_build_object('day', day, 'drawing', drawing) from next),
+    'leads', (select count(*) from leads),
+    'new', (select count(*) from leads l where not exists (select 1 from booth_spins s where s.entrant_id = l.id and s.day < p_day)),
+    'news', (select count(*) from leads l join booth_entries n on n.entrant_id = l.id and n.kind = 'news'),
+    'calls', (select count(*) from leads l join booth_entries n on n.entrant_id = l.id and n.kind = 'call'),
+    'students', (select count(*) from kids),
+    'in_next', (select count(*) from leads l join public.booth_in_drawing(p_campaign, (select day from next)) i on i.entrant = l.id),
+    'handed_out', (select count(*) from spins where picked_up_at is not null) + (select count(*) from kids where prize_id is not null),
+    'returned', (select count(*) from spins where picked_up_at is null),
+    'winners', coalesce((select jsonb_agg(jsonb_build_object('name', name, 'school', school) order by drawn_at) from drawn where state = 'won'), '[]'),
+    'poll', coalesce((select jsonb_object_agg(poll, n) from (
+        select poll, sum(n) as n from (
+          select poll, answers::bigint as n from booth_student_poll where campaign = p_campaign and poll <> ''
+          union all select poll, count(*) from booth_entrants where campaign = p_campaign and poll is not null group by poll) a
+         group by poll having sum(n) > 0) p), '{}'),
+    'no_email', coalesce((select jsonb_agg(jsonb_build_object('name', name, 'school', school) order by name) from leads where email_failed and email_sent_at is null), '[]'),
+    'missed', coalesce((select jsonb_agg(jsonb_build_object('name', name, 'school', school, 'undecided', state = 'waiting') order by drawn_at) from drawn where state <> 'won'), '[]'),
+    'laptop_waiting', coalesce((select sum(waiting) from booth_devices where campaign = p_campaign and kind = 'laptop' and ended_at is null), 0),
+    'total', jsonb_build_object(
+      'leads', (select count(*) from booth_entrants where campaign = p_campaign),
+      'students', (select count(*) from booth_student_spins where campaign = p_campaign),
+      'winners', (select count(*) from booth_draws where campaign = p_campaign and status = 'won')))
+    from campaigns c where c.key = p_campaign;
+$$;
+revoke execute on function public.booth_day_results(text, date) from public, anon, authenticated;
+grant execute on function public.booth_day_results(text, date) to service_role;
+
+-- The next day owed an email, or null. A day nobody stopped by gets none. A failed one is tried again 10 minutes later.
+create or replace function public.booth_claim_day_email()
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  d record;
+  r jsonb;
+begin
+  for d in
+    select b.campaign, b.day from booth_days b
+     where now() >= ((b.day + b.closes_at) at time zone 'America/Chicago') + interval '30 minutes'
+       and now() < ((b.day + b.closes_at) at time zone 'America/Chicago') + interval '1 day'
+     order by b.day
+  loop
+    r := public.booth_day_results(d.campaign, d.day);
+    continue when (r ->> 'leads')::int + (r ->> 'students')::int = 0;
+    insert into booth_day_emails as m (campaign, day) values (d.campaign, d.day)
+      on conflict (campaign, day) do update set tried_at = now(), tries = m.tries + 1
+      where m.sent_at is null and m.tries < 5 and m.tried_at < now() - interval '10 minutes';
+    if found then
+      return r;
+    end if;
+  end loop;
+  return null;
+end;
+$$;
+revoke execute on function public.booth_claim_day_email() from public, anon, authenticated;
+grant execute on function public.booth_claim_day_email() to service_role;
+
+create or replace function public.booth_day_email_done(p_campaign text, p_day date)
+returns void
+language sql security definer set search_path = public
+as $$ update booth_day_emails set sent_at = now() where campaign = p_campaign and day = p_day; $$;
+revoke execute on function public.booth_day_email_done(text, date) from public, anon, authenticated;
+grant execute on function public.booth_day_email_done(text, date) to service_role;
