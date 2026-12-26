@@ -18686,7 +18686,7 @@ do $$ declare msg text; begin
                                      array['ad0e0000-0000-0000-0000-0000000005f2']::uuid[], true, '[]', '[]', 15);
   exception when sqlstate 'P0005' then msg := sqlerrm;
   end;
-  assert msg = 'The spots left in Face painting, ' || public.shift_hours(now() + interval '20 days 3 hours', now() + interval '20 days 5 hours', 'America/Chicago')
+  assert msg = 'The spots left in Face painting, ' || (select public.shift_hours(s.starts_at, s.ends_at, 'America/Chicago') from public.shifts s where s.id = 'ad0e0000-0000-0000-0000-0000000005f2')
                || ', are kept for adults (18+). Pick another shift.',
          'more options: a held spot''s message names the job and its hours (got ' || coalesce(msg, 'nothing') || ')';
   set session_replication_role = replica;
@@ -19911,8 +19911,8 @@ declare
   b_forget uuid := gen_random_uuid();
   b_keep uuid := gen_random_uuid();
   tok uuid;
-  tier text := (select code from public.plan_tiers where volunteer_history limit 1);
-  plain text := (select code from public.plan_tiers where not volunteer_history limit 1);
+  tier text := (select code from public.plan_tiers where volunteer_history and retired_at is null order by code limit 1);
+  plain text := (select code from public.plan_tiers where not volunteer_history and retired_at is null order by code limit 1);
   c record;
   ok boolean;
 begin
