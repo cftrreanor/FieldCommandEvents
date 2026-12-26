@@ -188,9 +188,11 @@ export function checkBoothForm(f: BoothForm): { form: BoothForm; errors: BoothEr
   const errors: BoothErrors = {};
   if (!BOOTH_ROLES.some((r) => r.value === form.role)) errors.role = "Choose what you do";
   if (form.role === "other" && !form.other) errors.other = "Tell us what you do";
-  if (form.name.length < 2 || form.name.length > 200) errors.name = "Enter your name";
+  // Counted the way the database counts: an emoji is one, not two.
+  const size = (s: string) => [...s].length;
+  if (size(form.name) < 2 || size(form.name) > 200) errors.name = "Enter your name";
   if (form.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.email = "Check the email address. It needs an @ and an ending like .org";
-  if (form.school.length < 2 || form.school.length > 200) errors.school = "Enter your school or program";
+  if (size(form.school) < 2 || size(form.school) > 200) errors.school = "Enter your school or program";
   return { form, errors };
 }
 
@@ -223,8 +225,12 @@ export type PrizePage = {
   name: string;
   email: string;
   email_failed: boolean;
+  /** The email they're owed says the wheel was empty. Missing before the part 2 database update. */
+  email_out?: boolean;
   entries: number;
   spin: { day: string; prize: string; code: string; picked_up_at: string | null } | null;
+  /** The last time their name was drawn. Missing before the part 2 database update. */
+  draw?: { day: string; kind: "now" | "timed"; until: string | null; drawn_at: string; status: "waiting" | "won" | "not_here" | "late" } | null;
 };
 
 /** A spin sent right at closing still has time to reach the counter; the words keep saying the closing time. */

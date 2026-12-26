@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { clock, shortDay } from "@/lib/booth";
 import { BoothPageShell, loadAdminBooth } from "../parts";
+import { FILLED } from "../ui";
 import { StockLists } from "./stock";
 
 export const metadata: Metadata = { title: "Prizes" };
@@ -14,6 +16,9 @@ export default async function BoothPrizesPage() {
   return (
     <BoothPageShell title="Prizes" sub={`Left ${isToday ? "today, " : ""}${shortDay(day)}`} back={{ href: "/admin/booth", label: "Booth" }}>
       <div className="mt-4 space-y-4">
+        <Link href="/admin/booth/scan" className={`${FILLED} w-full`}>
+          Scan a claim code
+        </Link>
         <StockLists
           campaign={b.key}
           day={day}

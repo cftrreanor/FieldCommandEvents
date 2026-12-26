@@ -1,6 +1,6 @@
 import "server-only";
-import QRCode from "qrcode";
-import { aPrize, boothMoment, boothWords, clock, drawingWords, entryWords, longDay, nextDrawing, prizeWord, whenDay, type BoothPage, type PrizePage } from "@/lib/booth";
+import { aPrize, BOOTH_PATH, boothMoment, boothWords, clock, clockAt, drawingWords, entryWords, longDay, nextDrawing, prizeWord, whenDay, type BoothPage, type PrizePage } from "@/lib/booth";
+import { minutesUntil } from "@/lib/booth-floor";
 import { brand } from "@/lib/brand";
 import { emailLayout, pause, sendEmail } from "@/lib/email";
 import { isSchemaError } from "@/lib/schema-check";
@@ -32,22 +32,17 @@ export async function loadPrizePage(token: string): Promise<PrizePage | null> {
   return data as PrizePage | null;
 }
 
-/** A QR code as one SVG path, so the page doesn't load the QR library. */
-export function qrPath(text: string): { d: string; size: number } {
-  const m = QRCode.create(text, { errorCorrectionLevel: "M" }).modules;
-  let d = "";
-  for (let y = 0; y < m.size; y++) for (let x = 0; x < m.size; x++) if (m.get(y, x)) d += `M${x} ${y}h1v1h-1z`;
-  return { d, size: m.size };
-}
-
-/** The email with their prize page's link: their prize, or that the wheel was empty. Nothing they typed is in it. */
+/** The email with their prize page's link: their prize, that they have it already (the booth laptop), or that the wheel was empty. Nothing they typed is in it. */
 async function prizeEmail(page: BoothPage, p: PrizePage, url: string) {
   const now = new Date(page.now);
   const { today } = boothMoment(page.days, now);
   const next = page.drawing_on ? nextDrawing(page.days, now) : null;
-  const spin = p.spin && p.spin.day === today ? p.spin : null;
+  // A spin saved on the laptop can arrive the day after, so the day alone can't say if the wheel was empty.
+  const spin = p.spin && (p.email_out === undefined ? p.spin.day === today : !p.email_out) ? p.spin : null;
   const closes = page.days.find((d) => d.day === (spin?.day ?? today))?.closes;
-  const key = spin ? "booth_prize" : "booth_out";
+  // Won on our booth laptop: they have the prize already.
+  const inHand = Boolean(spin?.picked_up_at);
+  const key = inHand ? "booth_prize_laptop" : spin ? "booth_prize" : "booth_out";
   const vars = {
     a_prize: spin ? aPrize(spin.prize) : "",
     prize: spin ? prizeWord(spin.prize) : "",
@@ -63,7 +58,11 @@ async function prizeEmail(page: BoothPage, p: PrizePage, url: string) {
     ? {
         subject: `Your prize from ${brand.name}: ${vars.prize}`,
         heading: `You won ${vars.a_prize}`,
-        paragraphs: [`Open your prize page and show the code at ${vars.booth} by ${vars.pick_up_by} to pick it up.`],
+        paragraphs: [
+          inHand
+            ? `Thanks for spinning the wheel at ${vars.booth}. Your prize page has your entries and the next drawing.`
+            : `Open your prize page and show the code at ${vars.booth} by ${vars.pick_up_by} to pick it up.`,
+        ],
       }
     : {
         subject: `Your prize page from ${brand.name}`,
@@ -110,4 +109,47 @@ export async function sendBoothEmails(path: string, entrant: string, origin: str
   } catch (e) {
     console.error("sendBoothEmails failed", e);
   }
+}
+
+/**
+ * Tells a timed winner they have a few minutes to reach the booth. Claimed first, so it's sent once, and tried again
+ * twice if it fails: there's no point in sending it late. Never throws.
+ */
+export async function sendDrawEmail(draw: string, origin: string): Promise<void> {
+  try {
+    const admin = createAdminClient();
+    const load = await loadBoothPage(BOOTH_PATH);
+    if (load.status !== "ok") return;
+    for (let i = 0; i < 3; i++) {
+      const { data, error } = await admin.rpc("booth_claim_draw_email", { p_draw: draw });
+      if (error) return console.error("booth_claim_draw_email failed", error);
+      const row = data as { email: string; token: string; until: string; day: string } | null;
+      if (!row) return;
+      const ok = Boolean(await sendEmail({ to: row.email, ...(await winnerEmail(load.page, row, `${origin}/${BOOTH_PATH}/prize/${row.token}`)), fromApp: true }).catch(() => null));
+      const { error: doneError } = await admin.rpc("booth_draw_email_done", { p_draw: draw, p_sent: ok });
+      if (doneError) console.error("booth_draw_email_done failed", doneError);
+      if (ok || minutesUntil(row.until, new Date()) < 2) return;
+      await pause(2000);
+    }
+  } catch (e) {
+    console.error("sendDrawEmail failed", e);
+  }
+}
+
+async function winnerEmail(page: BoothPage, row: { until: string; day: string }, url: string) {
+  const key = "booth_winner";
+  const vars = { booth: boothWords(page.booth), come_by: clockAt(row.until), last_day: longDay(page.days[page.days.length - 1].day) };
+  const saved = await loadSystemEmail(key);
+  const custom = customWords(key, saved, vars);
+  const again = page.days.some((d) => d.day > row.day);
+  const { html, text } = emailLayout({
+    heading: custom?.heading || "Your name was drawn",
+    paragraphs: [
+      ...(custom?.paragraphs ?? [`We drew your name for the Event Day Kit. Come to ${vars.booth} by ${vars.come_by} to get it.`]),
+      partWords(key, saved, again ? "late" : "late_last", vars),
+    ].filter(Boolean),
+    button: { label: custom?.button || "Open my prize page", url },
+    footer: partWords(key, saved, "footer", vars) || undefined,
+  });
+  return { subject: custom?.subject || `Your name was drawn: come to ${vars.booth} by ${vars.come_by}`, html, text };
 }

@@ -309,6 +309,31 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
     cases: boothCases,
   },
   {
+    key: "booth_prize_laptop",
+    group: "Our booth",
+    name: "Prize page, after a spin on our laptop",
+    description: "Goes to an adult who spins the wheel on our booth laptop and wins. They already have the prize, so it's about their prize page. If the laptop was offline, it goes when it's back online.",
+    fields: [...boothFields.filter((f) => f.key !== "pick_up_by"), ...boothDrawingFields],
+    required: [],
+    starting: {
+      subject: "Your prize from {{brand}}: {{prize}}",
+      heading: "You won {{a_prize}}",
+      body: "Thanks for spinning the wheel at {{booth}}. Your prize page has your entries and the next drawing.",
+      button_label: "Open my prize page",
+    },
+    locked: [],
+    parts: [
+      {
+        key: "drawing",
+        label: "Drawing",
+        when: "While there's a drawing still to come",
+        starting: "You're in {{drawing}} for an Event Day Kit, with {{entries}}. You must be present to win.",
+      },
+      boothFooter,
+    ],
+    cases: boothCases,
+  },
+  {
     key: "booth_out",
     group: "Our booth",
     name: "Prize page, when we're out of prizes",
@@ -332,6 +357,39 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
       boothFooter,
     ],
     cases: boothCases,
+  },
+  {
+    key: "booth_winner",
+    group: "Our booth",
+    name: "Your name was drawn",
+    description: "Goes to a timed winner of the Event Day Kit drawing, right when their name is drawn. They have about 10 minutes to reach the booth. An immediate winner gets no email.",
+    fields: [
+      { key: "booth", label: "The booth", sample: "Booth 1234" },
+      { key: "come_by", label: "When to be there by", sample: "3:12 PM" },
+      { key: "last_day", label: "The convention's last day", sample: "Saturday, February 13" },
+    ],
+    required: ["come_by"],
+    starting: {
+      subject: "Your name was drawn: come to {{booth}} by {{come_by}}",
+      heading: "Your name was drawn",
+      body: "We drew your name for the Event Day Kit. Come to {{booth}} by {{come_by}} to get it.",
+      button_label: "Open my prize page",
+    },
+    locked: [],
+    parts: [
+      {
+        key: "late",
+        label: "If they can't make it",
+        when: "While there's another day of drawings",
+        starting: "If you can't make it in time, the kit goes to someone else. You'll still be in tomorrow's drawing.",
+      },
+      { key: "late_last", label: "If they can't make it, on the last day", when: "On the last day", starting: "If you can't make it in time, the kit goes to someone else." },
+      boothFooter,
+    ],
+    cases: [
+      { key: "late", label: "With another day to come", blocks: [{ kind: "body" }, { kind: "part", key: "late" }, { kind: "button", label: "Open my prize page" }, { kind: "footer", part: "footer" }] },
+      { key: "last", label: "On the last day", blocks: [{ kind: "body" }, { kind: "part", key: "late_last" }, { kind: "button", label: "Open my prize page" }, { kind: "footer", part: "footer" }] },
+    ],
   },
   {
     key: "host_invitation",

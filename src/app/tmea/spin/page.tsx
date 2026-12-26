@@ -9,7 +9,7 @@ import { SpinGame } from "./game";
 
 export const metadata: Metadata = {
   title: "Spin to win",
-  description: "Stop by our booth and spin the wheel. Every spin wins a prize.",
+  description: "Stop by our booth and spin the wheel. Every spin wins a prize while supplies last.",
   robots: { index: false, follow: false },
 };
 
