@@ -12,6 +12,8 @@
 --
 --   * booth_claim_day_email() hands the server one day's results to email, from 30 minutes to a day after it closes.
 --
+--   * admin_booth_draw(): a timed winner gets 10 whole minutes, even when drawn in the first second of a minute.
+--
 -- Safe to run twice.
 -- =============================================================================
 
@@ -244,3 +246,69 @@ language sql security definer set search_path = public
 as $$ update booth_day_emails set sent_at = now() where campaign = p_campaign and day = p_day; $$;
 revoke execute on function public.booth_day_email_done(text, date) from public, anon, authenticated;
 grant execute on function public.booth_day_email_done(text, date) to service_role;
+
+-- 6. A timed winner's 10 minutes ---------------------------------------------------------------------------------
+-- The latest version, with the time rounded up to the next whole minute: rounding with seconds came up short by less
+-- than a second right after a minute turned.
+create or replace function public.admin_booth_draw(p_campaign text, p_draw uuid, p_kind text)
+returns uuid
+language plpgsql security definer set search_path = public
+as $$
+declare
+  c campaigns;
+  x booth_draws;
+  today date := (now() at time zone 'America/Chicago')::date;
+  opens time;
+  who uuid;
+  names text[];
+begin
+  if not public.is_platform_admin() then
+    raise exception 'Only Field Command Events admins can run the booth' using errcode = '42501';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('booth:' || coalesce(p_campaign, '')));
+  select * into c from campaigns where key = p_campaign;
+  if c.key is null or p_draw is null then
+    raise exception 'That booth doesn''t exist' using errcode = 'P0001';
+  end if;
+  select * into x from booth_draws where id = p_draw and campaign = c.key;
+  if x.id is not null then
+    -- Whatever was picked since is over: the screen shows this name.
+    update campaigns set booth_armed = null, booth_armed_at = null where key = c.key;
+    return x.id;
+  end if;
+  if coalesce(p_kind, '') not in ('now', 'timed') then
+    raise exception 'Pick a kind of winner first' using errcode = 'P0001';
+  end if;
+  if not c.drawing_on then
+    raise exception 'The daily drawing is off. Turn it on under Hours and drawing times' using errcode = 'P0001';
+  end if;
+  select opens_at into opens from booth_days where campaign = c.key and day = today;
+  if opens is null or (now() at time zone 'America/Chicago')::time < opens then
+    raise exception 'You can draw once the booth is open' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from booth_draws where campaign = c.key and day = today and kind = 'now' and status = 'waiting') then
+    raise exception 'Say if the last person drawn is here first' using errcode = 'P0001';
+  end if;
+  if c.drawing_kits - public.booth_kits_held(c.key) < 1 then
+    raise exception 'There are no kits left to draw' using errcode = 'P0001';
+  end if;
+  with line as (select entrant, sum(entries) over (order by entrant) as upto from public.booth_in_drawing(c.key, today)),
+  -- One roll for the whole pick.
+  roll as materialized (select random() * coalesce((select max(upto) from line), 0) as r)
+  select l.entrant into who from line l, roll where l.upto > roll.r order by l.upto limit 1;
+  if who is null then
+    raise exception 'Nobody is left to draw today' using errcode = 'P0001';
+  end if;
+  select array_agg(n) into names from (
+    select public.booth_short_name(e.name) as n from public.booth_in_drawing(c.key, today) i join booth_entrants e on e.id = i.entrant
+     where e.id <> who order by random() limit 12) t;
+  insert into booth_draws (id, campaign, day, entrant_id, kind, until, drawn_by, reel)
+  values (p_draw, c.key, today, who, p_kind,
+          -- At least 10 whole minutes, ending on the minute everyone is told.
+          case when p_kind = 'timed' then date_trunc('minute', now() + interval '11 minutes' - interval '1 microsecond') end, auth.uid(), coalesce(names, '{}'));
+  update campaigns set booth_armed = null, booth_armed_at = null where key = c.key;
+  return p_draw;
+end;
+$$;
+revoke execute on function public.admin_booth_draw(text, uuid, text) from public, anon;
+grant execute on function public.admin_booth_draw(text, uuid, text) to authenticated;
