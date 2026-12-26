@@ -19,7 +19,7 @@ export function Drawing({ token, p, page, now, today }: { token: string | null; 
   const [soonest] = drawingEvents(page, now);
   return (
     <>
-      <KitCard entries={p.entries} most={mostEntries(page)} days={page.days} booth={page.booth} at={now} today={today} />
+      <KitCard entries={p.entries} most={mostEntries({ calls: page.calls || Boolean(p.call_at) })} days={page.days} booth={page.booth} at={now} today={today} />
       {next && (page.calls || p.call_at) && <MoreEntries token={token} callAt={p.call_at ?? null} />}
       {next && soonest && (
         <Card>

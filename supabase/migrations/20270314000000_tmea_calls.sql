@@ -22,14 +22,15 @@ create unique index if not exists booth_entrants_call_idx on public.booth_entran
 alter table public.pilot_requests add column if not exists booth_call_at timestamptz;
 
 -- 2. The booking page the calls are on --------------------------------------------------------------------------
--- Null when the call link is empty, or isn't a published booking page of ours: then no entries can be promised.
+-- Null when the call link is empty, or isn't a published booking page of ours, or its last day has passed: then no entries can be promised.
 create or replace function public.booth_call_event(p_campaign text)
 returns uuid
 language sql stable security definer set search_path = public
 as $$
   select e.id from campaigns c
     join events e on e.slug = substring(c.call_link from '^https://(?:www\.)?fieldcommandevents\.com/e/([a-z0-9-]+)/book/?$')
-   where c.key = p_campaign and e.status = 'published' and e.event_type::text in ('meeting', 'conference');
+   where c.key = p_campaign and e.status = 'published' and e.event_type::text in ('meeting', 'conference')
+     and e.ends_on >= (now() at time zone e.timezone)::date;
 $$;
 revoke execute on function public.booth_call_event(text) from public, anon, authenticated;
 grant execute on function public.booth_call_event(text) to service_role;
@@ -48,11 +49,11 @@ begin
   if who.id is null or b.id is null or b.event_id is distinct from public.booth_call_event(who.campaign) then
     return false;
   end if;
-  -- One call counts for each person, and one person for each call.
+  -- One call to come counts for each person, and one person for each call.
   if who.call_booking = b.id then
     return true;
   end if;
-  if who.call_booking is not null or exists (select 1 from booth_entrants where call_booking = b.id) then
+  if b.starts_at <= now() or who.call_booking is not null or exists (select 1 from booth_entrants where call_booking = b.id) then
     return false;
   end if;
   update booth_entrants set call_booking = b.id, call_at = b.starts_at where id = who.id;

@@ -227,8 +227,7 @@ names, cookies, or IP addresses (site_metrics: the day, page, source, and count)
   (fc_contest_info), keep the try-it demo on our website working (fc_demo), and let a volunteer's phone
   remember the sign-ups they made for up to 6 months (the volunteer pass, 180 days). When someone taps
   "Book a 15-minute call" on their booth prize page, a cookie sent only to our booking page holds their prize page's
-  key for up to 2 hours (booth_call), so their name and email address are filled in and the call adds their entries. It
-  ends when the call is booked.
+  key for up to 2 hours (booth_call), so their name and email address are filled in and the call adds their entries.
 - Your browser also keeps a few small choices on your device, like a closed notice or a folded section
   (localStorage: closed notices, folded sections, the setup guide). Our visitor count keeps a note in
   that browser tab (sessionStorage) so a visit is only counted once, and a sign-up offer's request form (like /tmea)

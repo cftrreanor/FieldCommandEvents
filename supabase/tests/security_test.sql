@@ -20987,6 +20987,8 @@ begin
     insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on, window_start, window_end, venue_name, venue_address)
       select x.id, org, x.slug, x.slug, 'published', 'meeting', 'America/Chicago', today, today, now(), now() + interval '1 hour', 'Our office', '1 Main St, Austin, TX'
         from (values (ev, 'talk-to-us-1a2b'), (other, 'someone-elses-3c4d')) x(id, slug);
+    insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on, window_start, window_end, venue_name, venue_address)
+      values (gen_random_uuid(), org, 'Ended', 'ended-5e6f', 'published', 'meeting', 'America/Chicago', today - 1, today - 1, now() - interval '1 day', now() - interval '23 hours', 'Our office', '1 Main St, Austin, TX');
     insert into public.pilot_requests (id, name, email, organization, status) values (card, 'Dana Whitfield', 'dana@example.org', 'Cedar Ridge', 'new');
     insert into public.booth_entrants (id, campaign, email, name, school, role, token, request_id) values (dana, k, 'dana@example.org', 'Dana Whitfield', 'Cedar Ridge', 'director', tok, card), (marcus, k, 'marcus@example.org', 'Marcus Hale', 'Lakeview', 'director', tok2, null);
     insert into public.booth_entries values (dana, 'form', 1), (marcus, 'form', 1);
@@ -20994,8 +20996,8 @@ begin
     insert into public.conference_bookings (event_id, starts_at, parents, meeting_mode) values (ev, now() + interval '4 days', '[{"name":"Dana Whitfield","email":"d2@example.org"}]', 'video') returning access_token into b2;
     insert into public.conference_bookings (event_id, starts_at, parents, meeting_mode) values (other, now() + interval '3 days', '[{"name":"Dana Whitfield","email":"dana@example.org"}]', 'video') returning access_token into b3;
 
-    -- No call link, one to another site, or one to a page that isn't published: no entries are promised.
-    foreach t in array array[null, 'https://calendly.example.com/e/talk-to-us-1a2b/book', 'https://www.fieldcommandevents.com/e/nope/book'] loop
+    -- No call link, one to another site, a page that isn't published, or one whose last day has passed: no entries are promised.
+    foreach t in array array[null, 'https://calendly.example.com/e/talk-to-us-1a2b/book', 'https://www.fieldcommandevents.com/e/nope/book', 'https://www.fieldcommandevents.com/e/ended-5e6f/book'] loop
       update public.campaigns set call_link = t where key = k;
       assert (public.booth_page('tmea') ->> 'calls')::boolean = false and not public.booth_call(tok, b1), 'calls: only on our own booking page';
     end loop;

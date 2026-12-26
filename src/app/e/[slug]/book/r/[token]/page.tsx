@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { EventHeaderBar } from "@/components/event-brand";
 import { Card } from "@/components/ui";
+import { tagBoothCall } from "@/lib/booth-server";
 import { meetingPlace, meetingWhen } from "@/lib/conference-bookings";
 import { isMeeting } from "@/lib/event-types";
 import { modesOf } from "@/lib/conferences";
@@ -36,6 +37,9 @@ export default async function ManageBookingPage({ params }: Params) {
       </>
     );
   }
+
+  // Booked before they opened their prize page at our booth (or the first try failed): it counts now.
+  await tagBoothCall(token);
 
   const { event, settings, teacher } = conf;
   const tz = event.timezone;

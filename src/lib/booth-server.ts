@@ -48,15 +48,14 @@ export async function boothCaller(): Promise<{ name: string; email: string } | n
   return p && !p.call_at ? { name: p.name.slice(0, 120), email: p.email } : null;
 }
 
-/** The call they just booked counts: 2 more entries, and their Pipeline card says so. Never throws: the call is booked. */
-export async function tagBoothCall(slug: string, booking: string): Promise<void> {
+/** The call they just booked counts: 2 more entries, and their Pipeline card says so. Never throws: the call is booked.
+ * The cookie stays for its 2 hours, so someone who cancels and books again still gets them; asking twice is safe. */
+export async function tagBoothCall(booking: string): Promise<void> {
   try {
-    const jar = await cookies();
-    const token = jar.get(BOOTH_CALL_COOKIE)?.value;
+    const token = (await cookies()).get(BOOTH_CALL_COOKIE)?.value;
     if (!token) return;
     const { error } = await createAdminClient().rpc("booth_call", { p_token: token, p_booking: booking });
-    if (error) return console.error("booth_call failed", error);
-    jar.delete({ name: BOOTH_CALL_COOKIE, path: `/e/${slug}/book` });
+    if (error) console.error("booth_call failed", error);
   } catch (e) {
     console.error("tagBoothCall failed", e);
   }
