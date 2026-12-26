@@ -47,7 +47,8 @@ export function FeedbackButton() {
   }, []);
 
   // The sign-up kiosk is a shared device: no way off it, and no form that names anyone (spec 2026-12-13, 03).
-  if (pathname?.startsWith("/kiosk")) return null;
+  // Our own booth's laptop and monitor are the same.
+  if (/^\/(kiosk|tmea\/(booth|screen))(\/|$)/.test(pathname ?? "")) return null;
   return (
     <>
       <button

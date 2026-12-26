@@ -3,10 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePlatformAdmin } from "@/lib/admin";
 import { BOOTH_PATH, type BoothPage, type PrizePage } from "@/lib/booth";
-import { loadBoothPage, qrPath } from "@/lib/booth-server";
+import type { ScreenState } from "@/lib/booth-floor";
+import { loadBoothPage } from "@/lib/booth-server";
+import { qrPath } from "@/lib/qr-path";
 import { missing } from "@/lib/schema-check";
 import { PrizeView } from "../../prize/[token]/view";
 import { PreviewNote } from "../../view";
+import { BoothLaptop } from "../../booth/laptop";
+import { BoothScreen } from "../../screen/screen";
 import { PreviewGame } from "./game";
 
 // An admin's preview of the wheel and the prize page on convention day, with the saved prizes and hours: the real
@@ -23,7 +27,16 @@ const SCREENS = [
   ["prize", "Prize page"],
   ["collected", "Picked up"],
   ["missed", "Not picked up"],
+  ["drawn", "Name drawn"],
+  ["late", "Too late"],
+  ["kit", "Won the kit"],
   ["closed", "Prize page closed"],
+  ["laptop", "Booth laptop"],
+  ["laptop-offline", "Laptop, offline"],
+  ["screen", "Booth screen"],
+  ["screen-pick", "Screen, before a name"],
+  ["screen-name", "Screen, a name"],
+  ["screen-won", "Screen, a winner"],
 ] as const;
 type Show = (typeof SCREENS)[number][0];
 
@@ -65,7 +78,26 @@ export default async function SpinPreview({ searchParams }: { searchParams: Prom
       </nav>
     </PreviewNote>
   );
-  if (show === "prize" || show === "collected" || show === "missed" || show === "closed") {
+  const names = ["Priya N.", "Marcus H.", "Elena G.", "Tom W.", "Owen R."];
+  const later = (min: number) => new Date(new Date(now).getTime() + min * 60_000).toISOString();
+  if (show === "laptop" || show === "laptop-offline") {
+    const stock = [...page.adults.map((name) => ({ name, audience: "adults" as const })), ...page.students.map((name) => ({ name, audience: "students" as const }))];
+    return (
+      <BoothLaptop
+        key={show}
+        start={{ on: true, locked_until: null, page, stock: stock.map((s, i) => ({ ...s, id: String(i), left: 5 })) }}
+        origin="https://example.org"
+        preview={{ online: show === "laptop" }}
+        banner={banner}
+      />
+    );
+  }
+  if (show === "screen" || show === "screen-pick" || show === "screen-name" || show === "screen-won") {
+    const draw = { id: "preview", name: "Dana W.", kind: "timed" as const, until: later(10), status: show === "screen-won" ? ("won" as const) : ("waiting" as const), drawn_at: now, decided_at: show === "screen-won" ? now : null, reel: names };
+    const state: ScreenState = { page, people: 41, armed: show === "screen-pick" ? "timed" : null, armed_at: null, draws: show === "screen-name" || show === "screen-won" ? [draw] : [] };
+    return <BoothScreen key={show} start={state} qr={qrPath("https://example.org/tmea/spin")} preview banner={banner} />;
+  }
+  if (show === "prize" || show === "drawn" || show === "late" || show === "kit" || show === "collected" || show === "missed" || show === "closed") {
     const p: PrizePage = {
       campaign: page.key,
       path: BOOTH_PATH,
@@ -74,7 +106,11 @@ export default async function SpinPreview({ searchParams }: { searchParams: Prom
       email: "dana@example.org",
       email_failed: false,
       entries: 2,
-      spin: { day: first.day, prize: page.adults[0], code: "K7M4QX", picked_up_at: show === "collected" ? at(first.day, first.opens, 80) : null },
+      spin: { day: first.day, prize: page.adults[0], code: "K7M4QX", picked_up_at: show === "collected" || show === "drawn" || show === "late" || show === "kit" ? at(first.day, first.opens, 80) : null },
+      draw:
+        show === "drawn" || show === "late" || show === "kit"
+          ? { day: first.day, kind: "timed", until: later(show === "late" ? -1 : 6), drawn_at: now, status: show === "kit" ? "won" : "waiting" }
+          : null,
     };
     return <PrizeView key={show} token={null} p={p} page={page} qr={qrPath("K7M4QX")} fresh={show === "prize"} banner={banner} />;
   }

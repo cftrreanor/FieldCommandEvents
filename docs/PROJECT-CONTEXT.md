@@ -230,8 +230,15 @@ underlined and marked for screen readers
   their own wheel after an anonymous poll: nothing about them is saved. Rules at /tmea/rules (draft until the attorney's
   review). Admin "Booth": prizes and what's left, hours and drawing times, the poll as a CSV, and a preview of every
   screen. Someone who only spun has a Pipeline card but isn't counted as a request. Everything but that card is deleted
-  90 days after the convention. Still to come: scanning codes, running the drawing, the laptop and monitor, and the
-  calendar reminder. Decisions: `docs/design-decisions/2026-12-24-tmea-spin.md`
+  90 days after the convention. Still to come: the calendar reminder and extra entries.
+  - **On the booth laptop** (/tmea/booth, "booth mode"): visitors spin one after another and take the prize right away
+    (it counts as picked up). Starting it signs the admin out; leaving takes the booth PIN. It works offline: it picks
+    prizes from the stock it last saw, keeps people on the laptop, and sends them once it's back.
+  - **On the monitor** (/tmea/screen): the next drawing, a QR code to spin, and names as they're drawn (first name and
+    last initial). Its pass only reads.
+  - **On the owner's phone** (Admin "Booth"): scan, type, or find a claim code and mark it picked up; draw a name
+    (Immediate: be here now; Timed: 10 minutes, with an email), then mark won or not here; set a new booth PIN.
+  Decisions: `docs/design-decisions/2026-12-24-tmea-spin.md`
 - **Sponsors add-on** (an admin switches it on per account): band contests, festivals, and fairs thank their own
   sponsors on the main public event page only (a "Presented by" line, a thank-you section by level, and one line on
   the day). Never on sign-up, registration, or director pages, or in emails. Decisions:
@@ -287,6 +294,8 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
   alerts, Cloudflare Turnstile on public forms
 
 ## Recent changes (newest first)
+- 2026-12-25 (branch claude/practical-euler-xd7a6j, PR pending): TMEA spin to win, part 2 of 3: the booth laptop, the booth
+  screen, claim codes, and the drawing. Database update `20270313000000_tmea_booth.sql`
 - 2026-12-24 (branch claude/practical-euler-xd7a6j, PR pending): TMEA spin to win, part 1 of 3: the wheel, prize page, rules,
   and Admin "Booth" (prizes, hours, poll download, preview). Database update `20270312000000_tmea_spin.sql`
 - 2026-12-23 (branch claude/practical-euler-xd7a6j, PR pending): Visitor check-in on phones, part 1. Parent registration has a pinned Register bar that says what's still needed, "Why do we need this?" under the phone, children before other adults, and a full confirmation; a family's own page opens its Change form in place. The door lists families by last name with one Check in per adult, count buttons that filter (Front office for Hosts and Co-hosts), Undo for 10 seconds and then ⋯, failures on the row, and rows that stay put while other phones check people in. Shared parts: PinnedBar and SubmitBar (also booking and volunteer sign-up), UndoButton (also volunteer event day), CountFilter, WhyWeAsk. "How we handle your info" no longer makes every public page rebuild as it loads. No database update.

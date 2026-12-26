@@ -180,6 +180,9 @@ export function describeAdminLog(r: AdminLogRow, names?: Record<string, string>)
   if (r.action === "booth_prize_changed") return `Changed the booth prize ${r.details.name ?? ""}`;
   if (r.action === "booth_prize_removed") return `Removed the booth prize ${r.details.name ?? ""}`;
   if (r.action === "booth_hours_changed") return `${r.details.name ?? "Booth"}: changed the booth's hours and drawing times`;
+  if (r.action === "booth_laptop_started") return "Started booth mode on a laptop";
+  if (r.action === "booth_screen_opened") return "Opened the booth screen";
+  if (r.action === "booth_kit_won") return `Marked ${r.details.name ?? "someone"} as an Event Day Kit winner`;
   if (r.action === "campaign_cohost_invited") return `Invited ${r.details.email ?? "someone"} as a co-host on ${r.organization?.name ?? "an account"}`;
   return r.action.replaceAll("_", " ");
 }

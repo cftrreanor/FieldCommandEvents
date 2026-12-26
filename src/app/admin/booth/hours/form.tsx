@@ -8,7 +8,8 @@ import { Card, Field, Input } from "@/components/ui";
 import { shortDay, type AdminBooth } from "@/lib/booth";
 import { saveHours } from "../actions";
 import { SaveBar, useUnsaved } from "../save-bar";
-import { h2 } from "../ui";
+import { BoothRow } from "../row";
+import { BOX, h2 } from "../ui";
 
 export function HoursForm({ campaign, booth, drawingOn, days }: { campaign: string; booth: string; drawingOn: boolean; days: AdminBooth["days"] }) {
   const router = useRouter();
@@ -58,6 +59,9 @@ export function HoursForm({ campaign, booth, drawingOn, days }: { campaign: stri
         <Field label="Booth number">
           <Input value={v.booth} maxLength={10} onChange={(e) => setV({ ...v, booth: e.target.value })} />
         </Field>
+        <div className={BOX}>
+          <BoothRow href="/admin/booth/pin" title="Booth PIN" sub="To leave booth mode on the laptop. Set a new one if you forget it" />
+        </div>
         {v.days.map((d) => (
           <Card key={d.day}>
             <h2 className={h2}>{shortDay(d.day)}</h2>
