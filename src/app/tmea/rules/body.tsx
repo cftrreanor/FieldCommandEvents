@@ -17,7 +17,7 @@ export function RulesBody({ page }: { page: BoothPage }) {
   const wheel: [string, string[]] = [
     "The prize wheel",
     [
-      `Every spin wins a prize. Your chance of each prize depends on how many are left. If we run out for the day, you can spin again the next day${page.drawing_on ? ", and you're still in the drawing" : ""}.`,
+      `Every spin wins a prize while supplies last. Your chance of each prize depends on how many are left. If we run out for the day, you can spin again the next day${page.drawing_on ? ", and you're still in the drawing" : ""}.`,
       "Students have their own wheel. They don't give us a name, an email, or a school.",
       "Pick up your prize by the time the booth closes that day. Prizes left at closing go back on the wheel.",
     ],

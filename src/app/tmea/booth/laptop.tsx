@@ -408,7 +408,7 @@ export function BoothLaptop({
     side = (
       <>
         {h1("Spin to win", false)}
-        <p className="mt-1 text-lg text-muted">Every spin wins a prize</p>
+        <p className="mt-1 text-lg text-muted">Every spin wins a prize while supplies last</p>
         {!role ? (
           <RoleChoices pick={pick} />
         ) : (

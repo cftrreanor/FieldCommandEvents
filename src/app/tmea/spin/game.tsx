@@ -373,7 +373,7 @@ export function SpinGame({
   if (phase === "spinning" || phase === "landing") {
     const land = phase === "landing" && answer.prize ? slices.indexOf(answer.prize) : undefined;
     return (
-      <Screen {...shell} title={first ? `Good luck, ${first}` : "Good luck"} sub="Every spin wins a prize">
+      <Screen {...shell} title={first ? `Good luck, ${first}` : "Good luck"} sub="Every spin wins a prize while supplies last">
         <div className="mt-8 flex justify-center" onAnimationEnd={(e) => e.animationName === "prize-wheel-land" && setTimeout(() => stopped.current(), 700)}>
           <Wheel items={slices} motion={land === undefined ? "turn" : "land"} win={land} />
         </div>
@@ -559,7 +559,7 @@ export function SpinGame({
           <p>
             {eve
               ? `We'll be back at ${boothWords(page.booth)} with more prizes ${d.day === dayAfter(m.today) ? "in the morning" : `on ${weekday(d.day)}`}.`
-              : `Stop by ${boothWords(page.booth)} in the exhibit hall and give it a spin. Everyone wins a prize.`}
+              : `Stop by ${boothWords(page.booth)} in the exhibit hall and give it a spin. Everyone wins a prize while supplies last.`}
           </p>
           <HoursCard days={page.days} />
           {offer()}
@@ -570,7 +570,7 @@ export function SpinGame({
 
   if (!role)
     return (
-      <Screen {...shell} title="Spin to win" sub="Every spin wins a prize">
+      <Screen {...shell} title="Spin to win" sub="Every spin wins a prize while supplies last">
         <RoleChoices pick={pick} />
         <div className="mt-6">
           <RulesLine drawing={page.drawing_on} />
@@ -582,7 +582,7 @@ export function SpinGame({
     <Screen
       {...shell}
       title="Spin to win"
-      sub="Every spin wins a prize"
+      sub="Every spin wins a prize while supplies last"
       bar={
         <>
           <div aria-live="polite">

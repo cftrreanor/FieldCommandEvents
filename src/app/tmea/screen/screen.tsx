@@ -119,7 +119,7 @@ export function BoothScreen({ start, qr, preview = false, banner }: { start: Scr
             </>
           ) : (
             <p className="font-semibold leading-tight" style={size(84, { maxWidth: u(720) })}>
-              {page.drawing_on ? "The drawings are done. Thanks for coming" : "Every spin wins a prize"}
+              {page.drawing_on ? "The drawings are done. Thanks for coming" : "Every spin wins a prize while supplies last"}
             </p>
           )}
           <p className="font-semibold" style={size(48, { marginTop: u(32) })}>
