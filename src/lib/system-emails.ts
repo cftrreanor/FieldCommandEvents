@@ -277,8 +277,13 @@ const boothFooter: SystemEmailPart = {
   place: "footer",
   starting: "Your prize page link is just for you. It works through {{last_day}}.",
 };
+const boothCalendar: SystemEmailPart[] = [
+  { key: "calendar", label: "Calendar", when: "While there's more than one drawing to come", starting: "The drawing times are attached, so you can add them to your calendar." },
+  { key: "calendar_last", label: "Calendar, last drawing", when: "While there's one drawing to come", starting: "The last drawing is attached, so you can add it to your calendar." },
+];
 const boothCases: PreviewCase[] = [
-  { key: "drawing", label: "With a drawing coming up", blocks: [{ kind: "body" }, { kind: "part", key: "drawing" }, { kind: "button", label: "Open my prize page" }, { kind: "footer", part: "footer" }] },
+  { key: "drawing", label: "With drawings coming up", blocks: [{ kind: "body" }, { kind: "part", key: "drawing" }, { kind: "part", key: "calendar" }, { kind: "button", label: "Open my prize page" }, { kind: "fixed", text: "Add the next drawing to Google Calendar" }, { kind: "footer", part: "footer" }] },
+  { key: "last", label: "With one drawing left", blocks: [{ kind: "body" }, { kind: "part", key: "drawing" }, { kind: "part", key: "calendar_last" }, { kind: "button", label: "Open my prize page" }, { kind: "fixed", text: "Add the next drawing to Google Calendar" }, { kind: "footer", part: "footer" }] },
   { key: "none", label: "After the last drawing", blocks: [{ kind: "body" }, { kind: "button", label: "Open my prize page" }, { kind: "footer", part: "footer" }] },
 ];
 
@@ -304,6 +309,7 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
         when: "While there's a drawing still to come",
         starting: "You're also in {{drawing}} for an Event Day Kit, with {{entries}}. You must be present to win.",
       },
+      ...boothCalendar,
       boothFooter,
     ],
     cases: boothCases,
@@ -329,6 +335,7 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
         when: "While there's a drawing still to come",
         starting: "You're in {{drawing}} for an Event Day Kit, with {{entries}}. You must be present to win.",
       },
+      ...boothCalendar,
       boothFooter,
     ],
     cases: boothCases,
@@ -354,6 +361,7 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
         when: "While there's a drawing still to come",
         starting: "You're still in {{drawing}} for an Event Day Kit, with {{entries}}. You must be present to win.",
       },
+      ...boothCalendar,
       boothFooter,
     ],
     cases: boothCases,

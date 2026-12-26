@@ -225,7 +225,10 @@ names, cookies, or IP addresses (site_metrics: the day, page, source, and count)
 - The only cookies keep people signed in (Supabase's sign-in cookies, and fc_next for where to go after
   signing in, 1 hour), remember whether a band director folded away their contest information
   (fc_contest_info), keep the try-it demo on our website working (fc_demo), and let a volunteer's phone
-  remember the sign-ups they made for up to 6 months (the volunteer pass, 180 days).
+  remember the sign-ups they made for up to 6 months (the volunteer pass, 180 days). When someone taps
+  "Book a 15-minute call" on their booth prize page, a cookie sent only to our booking page holds their prize page's
+  key for up to 2 hours (booth_call), so their name and email address are filled in and the call adds their entries. It
+  ends when the call is booked.
 - Your browser also keeps a few small choices on your device, like a closed notice or a folded section
   (localStorage: closed notices, folded sections, the setup guide). Our visitor count keeps a note in
   that browser tab (sessionStorage) so a visit is only counted once, and a sign-up offer's request form (like /tmea)
@@ -347,7 +350,7 @@ Check marks show data the service can collect when a district uses the matching 
 | Category | Element | Collected | Notes |
 |---|---|---|---|
 | Application technology metadata | IP addresses | ✓ | Passed to Cloudflare for bot checks on public forms; limits on repeated form sends; sign-in security records; short-term hosting logs |
-| | Browser, device, cookies | ✓ | Cookies only to keep people signed in, remember a display setting, run the demo, and let a volunteer's phone remember the sign-ups they made (6 months); no tracking cookies |
+| | Browser, device, cookies | ✓ | Cookies only to keep people signed in, remember a display setting, run the demo, fill in a call booked from a booth prize page (2 hours), and let a volunteer's phone remember the sign-ups they made (6 months); no tracking cookies |
 | Application use statistics | Meta data on user interaction | | Not collected (no analytics) |
 | Assessment | Any | | Not collected |
 | Attendance | Student school attendance | | Not collected. Event door check-in times are recorded for adults, and deleted 30 days after the event. |

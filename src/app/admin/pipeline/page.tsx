@@ -49,11 +49,13 @@ type Request = {
   booth_role?: string | null;
   booth_role_other?: string | null;
   news_opt_in_at?: string | null;
+  booth_call_at?: string | null;
 };
 
 const BASE_COLUMNS = "id, name, email, organization, status, contest_when, bands, volunteers, stage_changed_at, organization_id, created_at";
 const OFFER_COLUMNS = `${BASE_COLUMNS}, campaign, plan_code, programs, program_role, in_time, says_has_account, offer_decision, times_sent`;
 const BOOTH_COLUMNS = `${OFFER_COLUMNS}, booth_campaign, booth_only, booth_role, booth_role_other, news_opt_in_at`;
+const CALL_COLUMNS = `${BOOTH_COLUMNS}, booth_call_at`;
 
 /** "Moved just now", "3 h in stage", "12 days in stage". */
 function inStage(iso: string) {
@@ -73,6 +75,9 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
   // With an offer picked, by role too: Program director, Booster lead, or Other school staff (decision 13).
   const roleFilter = filter && ROLES.some((x) => x.value === roleParam) ? roleParam! : null;
   const loadRequests = async () => {
+    const calls = await admin.from("pilot_requests").select(CALL_COLUMNS).order("created_at", { ascending: false });
+    if (!isSchemaError(calls.error)) return calls;
+    console.error("The booth calls update hasn't been run; the Pipeline shows without them", calls.error);
     const all = await admin.from("pilot_requests").select(BOOTH_COLUMNS).order("created_at", { ascending: false });
     if (!isSchemaError(all.error)) return all;
     console.error("The booth update hasn't been run; the Pipeline shows without it", all.error);
@@ -133,6 +138,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
           : null,
       tags: [
         ...(r.campaign ? warningLabels(warnings.get(r.id), r.says_has_account).map((label) => ({ label, tone: "warning" as const })) : []),
+        ...(r.booth_call_at ? [{ label: "Call booked", tone: "neutral" as const }] : []),
         ...(r.news_opt_in_at ? [{ label: "Wants news", tone: "neutral" as const }] : []),
       ],
       sent: r.campaign ? `${sentWords(utcToCentralDate(r.created_at), r.in_time ?? null)}${(r.times_sent ?? 1) > 1 ? ` · sent ${r.times_sent} times` : ""}` : r.booth_only ? `Spun ${shortDayWords(utcToCentralDate(r.created_at))}` : null,

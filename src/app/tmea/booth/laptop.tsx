@@ -8,7 +8,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { FILLED, LINK, OUTLINE } from "@/components/setup-parts";
 import { FieldError } from "@/components/ui";
-import { aPrize, boothMoment, checkBoothForm, clock, dayFrom, entryWords, firstName, itThem, nextDrawing, saysStudent, weekday, wheelSlices, whenDay, type BoothErrors, type BoothRole } from "@/lib/booth";
+import { aPrize, boothMoment, CALL_ENTRIES, checkBoothForm, clock, dayFrom, entryWords, firstName, itThem, nextDrawing, saysStudent, weekday, wheelSlices, whenDay, type BoothErrors, type BoothRole } from "@/lib/booth";
 import { pickPrize, savedWords, wheelNames, type LaptopState } from "@/lib/booth-floor";
 import { brand } from "@/lib/brand";
 import { maskEmail } from "@/lib/kiosk-rules";
@@ -220,6 +220,8 @@ export function BoothLaptop({
   const stock = box.stock.map((p) => ({ ...p, left: p.left - queue.filter((w) => w.prize === p.id).length }));
   const m = boothMoment(page.days, now);
   const drawing = page.drawing_on ? nextDrawing(page.days, now) : null;
+  // Only a call adds entries from the phone: the news box is on this form.
+  const more = drawing && page.calls ? CALL_ENTRIES : 0;
   const student = role === "student";
   const names = answer.prize ? answer.names : wheelNames(stock, student);
   const slices = wheelSlices(names.length ? names : ["Prizes"]);
@@ -359,7 +361,7 @@ export function BoothLaptop({
             {answer.token && <PageQr url={`${origin}/tmea/prize/${answer.token}`} />}
             <div>
               <h2 className="text-xl font-semibold">{answer.saved ? "We'll email your prize page" : answer.token ? "Take your prize page with you" : "We emailed your prize page"}</h2>
-              <p className="mt-2">{answer.saved ? "We're offline right now. You'll get it when we're back online." : `Your entries${drawing ? " and the next drawing" : ""} are there.`}</p>
+              <p className="mt-2">{answer.saved ? "We're offline right now. You'll get it when we're back online." : more > 0 && answer.token ? `Earn up to ${more} more entries on your phone` : `Your entries${drawing ? " and the next drawing" : ""} are there.`}</p>
               <p className="mt-2 text-muted">
                 {answer.saved ? "Scan this for later: it opens once we're back online. If you've spun here before, use the link in the email." : answer.token ? `We emailed the same link to ${maskEmail(answer.email)}.` : `Look for it at ${maskEmail(answer.email)}.`}
               </p>

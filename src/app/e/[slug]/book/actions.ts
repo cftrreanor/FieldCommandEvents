@@ -9,6 +9,7 @@ import { bookingEmail, bookingLink, emailTeacher, meetingWhen, ownLinkProvider, 
 import { getOrigin } from "@/lib/data";
 import { pause, sendEmail } from "@/lib/email";
 import { normalizePhone } from "@/lib/phone";
+import { tagBoothCall } from "@/lib/booth-server";
 import { asksChildName } from "@/lib/conference-settings";
 import { createAdminClient } from "@/lib/supabase/server";
 import { owedOrReady } from "@/lib/video-links";
@@ -147,6 +148,7 @@ export async function bookConference(eventId: string, _prev: BookingState, formD
 
   const loaded = await loadBooking(token as string);
   const conf = await loadConference({ id: eventId });
+  if (conf) await tagBoothCall(conf.event.slug, token as string);
   if (!loaded || !conf) return { error: "Something went wrong. Please try again.", values };
   const booking = loaded.meeting_mode === "video" && ownLinkProvider(conf.settings) ? await ownLinkNow(loaded) : loaded;
   const origin = await getOrigin();

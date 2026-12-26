@@ -24,7 +24,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { dayWords, longDayWords, PROGRAMS, programWords, roleLabel, shortDayWords, utcToCentralDate } from "@/lib/campaign";
 import { loadCampaigns } from "@/lib/campaign-server";
 import { campaignWarnings, loadAccountsForWarnings, type CampaignAccount } from "@/lib/campaign-admin";
-import { BOOTH_POLL, boothRoleLabel } from "@/lib/booth";
+import { BOOTH_POLL, boothRoleLabel, callWhen } from "@/lib/booth";
 import { giveCampaignOffer, inviteCampaignCohost, setCampaignOffer } from "../offer-actions";
 
 export const generateMetadata = (): Metadata => ({ title: requestWord(pilotOver()) });
@@ -149,6 +149,7 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
             <Tag tone={r.status === "declined" ? "neutral" : "brand"}>{stageLabel(r.status)}</Tag>
             {campaign && <Tag tone="brand">{campaign.short_name}</Tag>}
             {boothAt && <Tag tone="neutral">{boothAt.short_name} booth</Tag>}
+            {r.booth_call_at && <Tag tone="neutral">Call booked</Tag>}
             {r.news_opt_in_at && <Tag tone="neutral">Wants news</Tag>}
             <span>
               {r.organization && r.organization !== r.name ? `${r.organization} · ` : ""}
@@ -230,6 +231,7 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
                   ["Role", boothRoleLabel(r.booth_role, r.booth_role_other) || "—"],
                   ["Contest day poll", BOOTH_POLL.find((x) => x.value === r.booth_poll)?.label ?? "Didn't answer"],
                   ["News and tips", r.news_opt_in_at ? "Asked for them" : "Didn't ask, so don't send any"],
+                  ...(r.booth_call_at ? [["15-minute call", `${callWhen(r.booth_call_at)}, Central time`] as [string, string]] : []),
                   ...(r.booth_at ? [["First spin", longDayWords(utcToCentralDate(r.booth_at))] as [string, string]] : []),
                 ]}
               />

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { brand } from "@/lib/brand";
+import { loadBoothPage } from "@/lib/booth-server";
 import { loadCampaignPage, offerOpen, pageMeta } from "@/lib/campaign";
 import { missing } from "@/lib/schema-check";
 import { createAnonClient } from "@/lib/site-pricing";
@@ -40,5 +41,10 @@ export default async function OfferPage() {
   if (!res) notFound();
   if (res.status === "missing") missing();
   if (res.status !== "ok") notFound();
-  return <OfferView c={res.page} today={res.page.today} />;
+  // The drawing's strip. The offer page never waits on it: without it, the plain booth line shows.
+  const booth = await loadBoothPage(PATH).catch((e) => {
+    console.error("The offer page couldn't read the drawings", e);
+    return null;
+  });
+  return <OfferView c={res.page} today={res.page.today} booth={booth?.status === "ok" ? booth.page : null} />;
 }

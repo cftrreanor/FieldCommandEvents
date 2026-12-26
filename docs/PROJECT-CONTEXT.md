@@ -230,7 +230,12 @@ underlined and marked for screen readers
   their own wheel after an anonymous poll: nothing about them is saved. Rules at /tmea/rules (draft until the attorney's
   review). Admin "Booth": prizes and what's left, hours and drawing times, the poll as a CSV, and a preview of every
   screen. Someone who only spun has a Pipeline card but isn't counted as a request. Everything but that card is deleted
-  90 days after the convention. Still to come: the calendar reminder and extra entries.
+  90 days after the convention.
+  Extra entries: the form and the news box are 1 each, and a 15-minute call booked from the prize page adds 2 (4 in
+  all). The call is on our own booking page, the one in the offer's call link, with their name and email filled in;
+  canceling it takes the 2 back, and their Pipeline card says "Call booked". The prize page and its email put the
+  drawings on their calendar (15-minute reminder), and an open prize page says so 15 minutes before. On convention
+  days /tmea shows the next drawing in place of the booth line.
   - **On the booth laptop** (/tmea/booth, "booth mode"): visitors spin one after another and take the prize right away
     (it counts as picked up). Starting it signs the admin out; leaving takes the booth PIN. It works offline: it picks
     prizes from the stock it last saw, keeps people on the laptop, and sends them once it's back.
@@ -294,6 +299,9 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
   alerts, Cloudflare Turnstile on public forms
 
 ## Recent changes (newest first)
+- 2026-12-26 (branch claude/practical-euler-xd7a6j, PR pending): TMEA spin to win, part 3 of 3: book a call for 2 more entries,
+  calendar buttons and file, the 15-minutes-before window, and the drawing on /tmea. Still to come: the owner's
+  end-of-day email. Database update `20270314000000_tmea_calls.sql`
 - 2026-12-25 (branch claude/practical-euler-xd7a6j, PR pending): TMEA spin to win, part 2 of 3: the booth laptop, the booth
   screen, claim codes, and the drawing. Database update `20270313000000_tmea_booth.sql`
 - 2026-12-24 (branch claude/practical-euler-xd7a6j, PR pending): TMEA spin to win, part 1 of 3: the wheel, prize page, rules,

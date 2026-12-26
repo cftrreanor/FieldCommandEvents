@@ -84,7 +84,7 @@ export function HoursCard({ days }: { days: BoothDay[] }) {
 }
 
 /** Their place in the drawing, on the prize page. */
-export function KitCard({ entries, days, booth, at, today }: { entries: number; days: BoothDay[]; booth: string | null; at: Date; today: string }) {
+export function KitCard({ entries, most, days, booth, at, today }: { entries: number; most: number; days: BoothDay[]; booth: string | null; at: Date; today: string }) {
   const next = nextDrawing(days, at);
   if (!next)
     return (
@@ -98,6 +98,12 @@ export function KitCard({ entries, days, booth, at, today }: { entries: number; 
       <h2 className={h2}>You&apos;re in every drawing until you win</h2>
       <p className="mt-1 text-sm">Event Day Kit · {boothDates(days)} · Must be present to win</p>
       <p className="mt-3 text-2xl font-semibold tabular-nums">You have {entryWords(entries)}</p>
+      <p className="text-sm">{entries < most ? `You can earn up to ${most}` : "That's the most anyone can have"}</p>
+      <div aria-hidden className="mt-2 flex gap-1">
+        {Array.from({ length: Math.max(most, entries) }, (_, i) => (
+          <span key={i} className={`h-2 flex-1 rounded-sm ${i < entries ? "bg-brand" : "border border-field-border"}`} />
+        ))}
+      </div>
       <p className="mt-3 text-sm">
         <span className="font-semibold">{next.last ? "Last drawing:" : "Next drawing:"}</span> {dayFrom(today, next.day)}, {clock(next.drawing)}, {boothTitle(booth)}
       </p>

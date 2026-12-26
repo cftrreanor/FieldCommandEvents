@@ -20962,4 +20962,79 @@ end $$;
 reset role;
 
 
+-- A call booked from a prize page (20270314000000_tmea_calls.sql): only the server ties one to a person, on our own
+-- booking page; 2 entries once; a new time follows, and canceling before the call takes them back.
+do $$
+declare
+  k text := 'tmea-2027';
+  today date := (now() at time zone 'America/Chicago')::date;
+  org uuid := gen_random_uuid();
+  ev uuid := gen_random_uuid();
+  other uuid := gen_random_uuid();
+  dana uuid := gen_random_uuid();
+  marcus uuid := gen_random_uuid();
+  card uuid := gen_random_uuid();
+  tok text := repeat('d', 64);
+  tok2 text := repeat('e', 64);
+  b1 uuid; b2 uuid; b3 uuid; b4 uuid;
+  t text;
+begin
+  begin -- everything here is undone at the end
+    foreach t in array array['booth_call(text,uuid)', 'booth_call_event(text)', 'booth_call_follow()'] loop
+      assert not has_function_privilege('anon', 'public.' || t, 'execute') and not has_function_privilege('authenticated', 'public.' || t, 'execute'), 'calls: only the server runs ' || t;
+    end loop;
+    insert into public.organizations (id, name, slug) values (org, 'Calls Test', 'calls-test');
+    insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on, window_start, window_end, venue_name, venue_address)
+      select x.id, org, x.slug, x.slug, 'published', 'meeting', 'America/Chicago', today, today, now(), now() + interval '1 hour', 'Our office', '1 Main St, Austin, TX'
+        from (values (ev, 'talk-to-us-1a2b'), (other, 'someone-elses-3c4d')) x(id, slug);
+    insert into public.pilot_requests (id, name, email, organization, status) values (card, 'Dana Whitfield', 'dana@example.org', 'Cedar Ridge', 'new');
+    insert into public.booth_entrants (id, campaign, email, name, school, role, token, request_id) values (dana, k, 'dana@example.org', 'Dana Whitfield', 'Cedar Ridge', 'director', tok, card), (marcus, k, 'marcus@example.org', 'Marcus Hale', 'Lakeview', 'director', tok2, null);
+    insert into public.booth_entries values (dana, 'form', 1), (marcus, 'form', 1);
+    insert into public.conference_bookings (event_id, starts_at, parents, meeting_mode) values (ev, now() + interval '3 days', '[{"name":"Dana Whitfield","email":"dana@example.org"}]', 'video') returning access_token into b1;
+    insert into public.conference_bookings (event_id, starts_at, parents, meeting_mode) values (ev, now() + interval '4 days', '[{"name":"Dana Whitfield","email":"d2@example.org"}]', 'video') returning access_token into b2;
+    insert into public.conference_bookings (event_id, starts_at, parents, meeting_mode) values (other, now() + interval '3 days', '[{"name":"Dana Whitfield","email":"dana@example.org"}]', 'video') returning access_token into b3;
+
+    -- No call link, one to another site, or one to a page that isn't published: no entries are promised.
+    foreach t in array array[null, 'https://calendly.example.com/e/talk-to-us-1a2b/book', 'https://www.fieldcommandevents.com/e/nope/book'] loop
+      update public.campaigns set call_link = t where key = k;
+      assert (public.booth_page('tmea') ->> 'calls')::boolean = false and not public.booth_call(tok, b1), 'calls: only on our own booking page';
+    end loop;
+    update public.campaigns set call_link = 'https://www.fieldcommandevents.com/e/talk-to-us-1a2b/book' where key = k;
+
+    set local role service_role;
+    assert (public.booth_page('tmea') ->> 'calls')::boolean, 'calls: on';
+    assert public.booth_prize_page(tok) ->> 'call_at' is null, 'calls: none yet';
+    assert not public.booth_call(tok, b3) and not public.booth_call(repeat('f', 64), b1) and not public.booth_call(tok, gen_random_uuid()), 'calls: another event, a wrong link, or no booking earns nothing';
+    assert public.booth_call(tok, b1) and public.booth_call(tok, b1), 'calls: tied, and a retry is fine';
+    assert not public.booth_call(tok2, b1), 'calls: one call never counts for two people';
+    assert not public.booth_call(tok, b2), 'calls: a second call earns nothing more';
+    assert (public.booth_prize_page(tok) ->> 'entries')::int = 3 and public.booth_prize_page(tok) ->> 'call_at' is not null, 'calls: 2 more entries';
+    assert (public.booth_prize_page(tok2) ->> 'entries')::int = 1, 'calls: nobody else''s changed';
+    reset role;
+    assert (select booth_call_at is not null from public.pilot_requests where id = card), 'calls: the card says a call is booked';
+
+    -- A new time, then someone else's cancel, then theirs.
+    update public.conference_bookings set starts_at = starts_at + interval '1 hour' where access_token = b1;
+    assert (select e.call_at = b.starts_at and r.booth_call_at = b.starts_at from public.booth_entrants e, public.conference_bookings b, public.pilot_requests r where e.id = dana and b.access_token = b1 and r.id = card), 'calls: a new time follows';
+    perform public.cancel_conference_booking(b2);
+    assert (select count(*) = 1 from public.booth_entries where kind = 'call'), 'calls: an untagged cancel changes nothing';
+    perform public.cancel_conference_booking(b1);
+    assert (select sum(amount) = 1 from public.booth_entries where entrant_id = dana) and (select call_at is null and call_booking is null from public.booth_entrants where id = dana)
+       and (select booth_call_at is null from public.pilot_requests where id = card), 'calls: canceling takes the entries back';
+
+    -- Booked again; cleaned up after the call happened: it still counts.
+    insert into public.conference_bookings (event_id, starts_at, parents, meeting_mode) values (ev, now() + interval '5 days', '[{"name":"Dana Whitfield","email":"dana@example.org"}]', 'video') returning access_token into b4;
+    assert public.booth_call(tok, b4), 'calls: booking again earns them again';
+    update public.conference_bookings set starts_at = now() - interval '1 hour' where access_token = b4;
+    delete from public.conference_bookings where access_token = b4;
+    assert (select sum(amount) = 3 from public.booth_entries where entrant_id = dana) and (select booth_call_at is not null from public.pilot_requests where id = card), 'calls: a call that happened stays';
+    delete from public.booth_entrants where id = dana;
+    assert (select booth_call_at is not null from public.pilot_requests where id = card), 'calls: the card keeps it after the booth''s data is gone';
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+end $$;
+reset role;
+
+
 \echo 'All database security tests passed.'

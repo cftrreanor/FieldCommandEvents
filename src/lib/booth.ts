@@ -2,6 +2,9 @@
 // words, shared by the page, its prize page, its emails, the rules, and admin. Client-safe; only relative imports, so
 // `npm test` runs it directly. Brief: docs/design-briefs/2026-12-24-tmea-spin-and-prize-page.md.
 
+import { sequenceNow, type IcsEvent } from "./ics.ts";
+import { zonedToUtc } from "./time.ts";
+
 /** The offer page the booth belongs to (campaigns.page_path). */
 export const BOOTH_PATH = "tmea";
 
@@ -16,6 +19,8 @@ export type BoothPage = {
   drawing_on: boolean;
   offer_ends_on: string;
   now: string;
+  /** A 15-minute call can be booked for more entries. Missing before the part 3 database update. */
+  calls?: boolean;
   days: BoothDay[];
   /** The names on each wheel: only prizes with some left. */
   adults: string[];
@@ -50,9 +55,13 @@ export const BOOTH_PARTS = ["Flute", "Clarinet", "Saxophone", "Oboe", "Bassoon",
 );
 const labelIn = (list: readonly { value: string; label: string }[], v: string | null) => list.find((x) => x.value === v)?.label ?? "";
 
-/** The most entries anyone can earn today: the form and the news box. Booking a call (+2) and a first event (+3) join
- * these when they're built and really add entries. */
-export const MOST_ENTRIES = 2;
+/** Our own booking page in the offer's call link, by its event's address (booth_call_event() reads it the same way). */
+export const callSlug = (link: string | null) => link?.match(/^https:\/\/(?:www\.)?fieldcommandevents\.com\/e\/([a-z0-9-]+)\/book\/?$/)?.[1] ?? null;
+/** What a booked call adds (booth_call() in the database). */
+export const CALL_ENTRIES = 2;
+/** The most entries anyone can earn: the form, the news box, and a call while they can be booked. A first event (+3)
+ * joins these when self sign-up is live and really adds entries. */
+export const mostEntries = (page: Pick<BoothPage, "calls">) => 2 + (page.calls ? CALL_ENTRIES : 0);
 
 // ---------------------------------------------------------------------------------------------------------------
 // The clock (Central Time), worked out the way booth_moment() does
@@ -92,6 +101,38 @@ export function nextDrawing(days: BoothDay[], at: Date): (BoothDay & { last: boo
   return d ? { ...d, last: d.day === days[days.length - 1].day } : null;
 }
 
+/** A Central date and time as a moment. */
+export const centralMoment = (day: string, time: string) => zonedToUtc(day, time, "America/Chicago");
+/** Whole minutes until a drawing, rounded up. */
+export const minutesToDrawing = (d: BoothDay, at: Date) => Math.ceil((centralMoment(d.day, d.drawing).getTime() - at.getTime()) / 60_000);
+/** How long before a drawing an open prize page and the calendar both say so. */
+export const REMIND_MINUTES = 15;
+/** "15 minutes", "1 minute", or "6 hours" from an hour and a half out. */
+export function aboutWords(minutes: number): string {
+  const [n, unit] = minutes >= 90 ? [Math.round(minutes / 60), "hour"] : [Math.max(1, minutes), "minute"];
+  return `${n} ${unit}${n === 1 ? "" : "s"}`;
+}
+
+/** Every drawing still to come, as calendar events. Safe to send to anyone: nothing about a person is in them. */
+export function drawingEvents(page: Pick<BoothPage, "key" | "short_name" | "city" | "booth" | "days" | "drawing_on">, at: Date): IcsEvent[] {
+  if (!page.drawing_on) return [];
+  return page.days
+    .map((d) => ({ d, start: centralMoment(d.day, d.drawing) }))
+    .filter(({ start }) => start > at)
+    .map(({ d, start }) => ({
+      uid: `${page.key}-drawing-${d.day}@fieldcommandevents.com`,
+      timezone: "America/Chicago",
+      sequence: sequenceNow(at.getTime()),
+      start,
+      end: new Date(start.getTime() + 15 * 60_000),
+      summary: "Event Day Kit drawing",
+      location: `${boothTitle(page.booth)}, ${page.short_name} exhibit hall, ${page.city}`,
+      description: "You must be present to win.",
+      alarm: "Event Day Kit drawing",
+      alarmMinutes: REMIND_MINUTES,
+    }));
+}
+
 const noon = (d: string) => new Date(`${d}T12:00:00Z`);
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => noon(d).toLocaleDateString("en-US", { ...o, timeZone: "UTC" });
 /** "Friday" */
@@ -105,6 +146,8 @@ export function clock(t: string, short = false): string {
   const [h, m] = t.split(":").map(Number);
   return `${h % 12 || 12}${short && !m ? "" : `:${String(m).padStart(2, "0")}`} ${h < 12 ? "AM" : "PM"}`;
 }
+/** A booked call: "Tue, Feb 16 at 4:00 PM". */
+export const callWhen = (iso: string) => `${shortDay(centralNow(new Date(iso)).date)} at ${clockAt(iso)}`;
 /** A saved moment as "11:20 AM". */
 export const clockAt = (iso: string) => clock(centralNow(new Date(iso)).time);
 
@@ -231,6 +274,8 @@ export type PrizePage = {
   spin: { day: string; prize: string; code: string; picked_up_at: string | null } | null;
   /** The last time their name was drawn. Missing before the part 2 database update. */
   draw?: { day: string; kind: "now" | "timed"; until: string | null; drawn_at: string; status: "waiting" | "won" | "not_here" | "late" } | null;
+  /** When the call they booked for more entries is. Missing before the part 3 database update. */
+  call_at?: string | null;
 };
 
 /** A spin sent right at closing still has time to reach the counter; the words keep saying the closing time. */
