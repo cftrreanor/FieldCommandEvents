@@ -19,7 +19,7 @@ export type BoothPage = {
   drawing_on: boolean;
   offer_ends_on: string;
   now: string;
-  /** A 15-minute call can be booked for more entries. Missing before the part 3 database update. */
+  /** A 30-minute call can be booked for more entries. Missing before the part 3 database update. */
   calls?: boolean;
   days: BoothDay[];
   /** The names on each wheel: only prizes with some left. */

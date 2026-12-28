@@ -231,7 +231,7 @@ export default async function PilotRequestPage({ params }: PageProps<"/admin/pip
                   ["Role", boothRoleLabel(r.booth_role, r.booth_role_other) || "—"],
                   ["Contest day poll", BOOTH_POLL.find((x) => x.value === r.booth_poll)?.label ?? "Didn't answer"],
                   ["News and tips", r.news_opt_in_at ? "Asked for them" : "Didn't ask, so don't send any"],
-                  ...(r.booth_call_at ? [["15-minute call", `${callWhen(r.booth_call_at)}, Central time`] as [string, string]] : []),
+                  ...(r.booth_call_at ? [["30-minute call", `${callWhen(r.booth_call_at)}, Central time`] as [string, string]] : []),
                   ...(r.booth_at ? [["First spin", longDayWords(utcToCentralDate(r.booth_at))] as [string, string]] : []),
                 ]}
               />

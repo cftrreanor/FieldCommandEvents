@@ -208,7 +208,7 @@ export function OfferView({ c, today, booth, banner }: { c: CampaignPage; today:
                 {c.call_link && (
                   <div>
                     <a href={c.call_link} target="_blank" rel="noreferrer" className={`${BTN_OUTLINE} w-full gap-2`}>
-                      Book a 15-minute call
+                      Book a 30-minute call
                       <ExternalIcon />
                       <span className="sr-only">(opens our booking page in a new tab)</span>
                     </a>

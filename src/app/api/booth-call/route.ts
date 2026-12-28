@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 const go = (path: string) => new Response(null, { status: 303, headers: { Location: path, "Cache-Control": "no-store" } });
 
 /**
- * "Book a 15-minute call" on a prize page: opens our booking page with their name and email filled in. Who they are
+ * "Book a 30-minute call" on a prize page: opens our booking page with their name and email filled in. Who they are
  * travels in a cookie only that booking page gets, for 2 hours, so no address or log has their details or their link.
  */
 export async function POST(req: Request) {

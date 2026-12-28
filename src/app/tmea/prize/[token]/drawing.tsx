@@ -45,7 +45,7 @@ export function Drawing({ token, p, page, now, today }: { token: string | null; 
 function MoreEntries({ token, callAt }: { token: string | null; callAt: string | null }) {
   const words = (sub: string) => (
     <span className="flex-1">
-      <span className="block text-base font-semibold">Book a 15-minute call</span>
+      <span className="block text-base font-semibold">Book a 30-minute call</span>
       <span className="block text-muted">{sub}</span>
     </span>
   );

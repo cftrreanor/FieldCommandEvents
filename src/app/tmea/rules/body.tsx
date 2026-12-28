@@ -37,7 +37,7 @@ export function RulesBody({ page }: { page: BoothPage }) {
         ],
         [
           "Ways to earn entries",
-          ["Fill in the spin to win form: 1 entry. The quick poll is optional and adds none.", "Ask for news and tips: 1 entry", ...(page.calls ? [`Book a 15-minute call with us from your prize page: ${CALL_ENTRIES} entries. If you cancel it, they come off.`] : []), `The most anyone can have is ${mostEntries(page)}.`],
+          ["Fill in the spin to win form: 1 entry. The quick poll is optional and adds none.", "Ask for news and tips: 1 entry", ...(page.calls ? [`Book a 30-minute call with us from your prize page: ${CALL_ENTRIES} entries. If you cancel it, they come off.`] : []), `The most anyone can have is ${mostEntries(page)}.`],
         ],
         ["How it works", [`Entries carry over to each remaining drawing until you win. Each entry has the same chance. Each person can win once. ${weekday(last)} is the last drawing.`]],
         wheel,
