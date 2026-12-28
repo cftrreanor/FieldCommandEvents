@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import * as Sentry from "@sentry/nextjs";
 import { NextResponse, type NextRequest } from "next/server";
+import { sendBoothDayEmail } from "@/lib/booth-day-email";
 import { getOrigin } from "@/lib/data";
 import { pause, sendEmail } from "@/lib/email";
 import { bookingEmail, bookingLink, withCallPhone, type Booking } from "@/lib/conference-bookings";
@@ -394,6 +395,8 @@ async function runDailyJob() {
   // Sign-up offers: any requests no digest has covered yet (a request sends one at most hourly; this catches the rest), and the one reminder a month before a campaign
   // account's free period ends (June 1 for July 31). Other free-period reminders skip accounts with a campaign, so
   // nobody gets two.
+  // The booth's email after closing, if the every-few-minutes job didn't send it.
+  await sendBoothDayEmail(origin);
   const offerDigests = Date.now() - started < 280_000 ? await flushCampaignDigests(origin) : 0;
   const offerReminders = Date.now() - started < 280_000 ? await sendCampaignReminders(origin, started + 285_000) : 0;
 

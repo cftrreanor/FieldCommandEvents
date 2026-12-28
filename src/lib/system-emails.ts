@@ -277,8 +277,13 @@ const boothFooter: SystemEmailPart = {
   place: "footer",
   starting: "Your prize page link is just for you. It works through {{last_day}}.",
 };
+const boothCalendar: SystemEmailPart[] = [
+  { key: "calendar", label: "Calendar", when: "While there's more than one drawing to come", starting: "The drawing times are attached, so you can add them to your calendar." },
+  { key: "calendar_last", label: "Calendar, last drawing", when: "While there's one drawing to come", starting: "The last drawing is attached, so you can add it to your calendar." },
+];
 const boothCases: PreviewCase[] = [
-  { key: "drawing", label: "With a drawing coming up", blocks: [{ kind: "body" }, { kind: "part", key: "drawing" }, { kind: "button", label: "Open my prize page" }, { kind: "footer", part: "footer" }] },
+  { key: "drawing", label: "With drawings coming up", blocks: [{ kind: "body" }, { kind: "part", key: "drawing" }, { kind: "part", key: "calendar" }, { kind: "button", label: "Open my prize page" }, { kind: "fixed", text: "Add the next drawing to Google Calendar" }, { kind: "footer", part: "footer" }] },
+  { key: "last", label: "With one drawing left", blocks: [{ kind: "body" }, { kind: "part", key: "drawing" }, { kind: "part", key: "calendar_last" }, { kind: "button", label: "Open my prize page" }, { kind: "fixed", text: "Add the next drawing to Google Calendar" }, { kind: "footer", part: "footer" }] },
   { key: "none", label: "After the last drawing", blocks: [{ kind: "body" }, { kind: "button", label: "Open my prize page" }, { kind: "footer", part: "footer" }] },
 ];
 
@@ -304,6 +309,7 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
         when: "While there's a drawing still to come",
         starting: "You're also in {{drawing}} for an Event Day Kit, with {{entries}}. You must be present to win.",
       },
+      ...boothCalendar,
       boothFooter,
     ],
     cases: boothCases,
@@ -329,6 +335,7 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
         when: "While there's a drawing still to come",
         starting: "You're in {{drawing}} for an Event Day Kit, with {{entries}}. You must be present to win.",
       },
+      ...boothCalendar,
       boothFooter,
     ],
     cases: boothCases,
@@ -354,6 +361,7 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
         when: "While there's a drawing still to come",
         starting: "You're still in {{drawing}} for an Event Day Kit, with {{entries}}. You must be present to win.",
       },
+      ...boothCalendar,
       boothFooter,
     ],
     cases: boothCases,
@@ -389,6 +397,45 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
     cases: [
       { key: "late", label: "With another day to come", blocks: [{ kind: "body" }, { kind: "part", key: "late" }, { kind: "button", label: "Open my prize page" }, { kind: "footer", part: "footer" }] },
       { key: "last", label: "On the last day", blocks: [{ kind: "body" }, { kind: "part", key: "late_last" }, { kind: "button", label: "Open my prize page" }, { kind: "footer", part: "footer" }] },
+    ],
+  },
+  {
+    key: "booth_day",
+    group: "Our booth",
+    name: "The day's results, to you",
+    description: "Goes to the support inbox and every admin about 30 minutes after the booth closes each convention day. A day nobody stopped by gets none.",
+    fields: [
+      { key: "offer", label: "The convention", sample: "TMEA 2027" },
+      { key: "day", label: "The day", sample: "Thursday" },
+      { key: "people", label: "How many people spun", sample: "182 people" },
+      { key: "leads", label: "How many adults", sample: "64 leads" },
+      { key: "students", label: "How many students", sample: "118 students" },
+    ],
+    required: [],
+    starting: { subject: "{{offer}}, {{day}}: {{leads}} and {{students}}", heading: "{{day}} at the booth", body: "{{people}} spun the wheel today.", button_label: "See today's leads" },
+    locked: [],
+    cases: [
+      {
+        key: "day",
+        label: "After closing",
+        blocks: [
+          { kind: "body" },
+          { kind: "fixed", text: "62 of them are in Friday's drawing at 3:00 PM." },
+          {
+            kind: "rows",
+            rows: [
+              { title: "Leads: 64", detail: "58 new · 41 asked for news and tips · 6 booked a call" },
+              { title: "Students: 118", detail: "Counted, with no names" },
+              { title: "Prizes handed out: 171", detail: "11 went back on the wheel at closing" },
+              { title: "Event Day Kit winners", detail: "Dana Whitfield · Cedar Ridge High School" },
+              { title: "What would make contest day better?", detail: "Shorter waits between events: 61\nKnowing the schedule sooner: 48" },
+              { title: "Need a look", detail: "Sam Ortiz · Oak Hill High School: we couldn't email their prize page" },
+            ],
+          },
+          { kind: "button", label: "See today's leads" },
+          { kind: "fixed", text: "Download the poll answers" },
+        ],
+      },
     ],
   },
   {

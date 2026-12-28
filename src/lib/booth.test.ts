@@ -1,7 +1,8 @@
 // Run with: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aPrize, boothDates, boothMoment, checkBoothForm, clock, dayFrom, drawingTimes, drawingWords, nextDrawing, pollRows, prizeState, saysStudent, wheelSlices, whenDay, type BoothDay } from "./booth.ts";
+import { buildIcs } from "./ics.ts";
+import { aboutWords, aPrize, boothDates, boothMoment, callSlug, callWhen, checkBoothForm, clock, drawingEvents, minutesToDrawing, mostEntries, dayFrom, drawingTimes, drawingWords, nextDrawing, pollRows, prizeState, saysStudent, wheelSlices, whenDay, type BoothDay } from "./booth.ts";
 
 const days: BoothDay[] = [
   { day: "2027-02-11", opens: "09:00", closes: "17:00", drawing: "15:00" },
@@ -88,4 +89,37 @@ test("the poll download has no day on a student's line", () => {
   ]);
   assert.deepEqual(rows[1], ["Student", "", "High school", "Trumpet", "Better food", 3]);
   assert.deepEqual(rows[2], ["Program director", "Thu, Feb 11", "", "", "Shorter waits between events", 1]);
+});
+
+test("the drawings' calendar file: every drawing still to come, a 15-minute reminder, and nothing about a person", () => {
+  const page = { key: "tmea-2027", short_name: "TMEA 2027", city: "San Antonio", booth: "1234", days, drawing_on: true };
+  const all = drawingEvents(page, at("2027-02-11T09:00:00"));
+  assert.deepEqual(all.map((e) => e.uid), ["2027-02-11", "2027-02-12", "2027-02-13"].map((d) => `tmea-2027-drawing-${d}@fieldcommandevents.com`));
+  const ics = buildIcs("PUBLISH", [all[0], ...all.slice(1)]);
+  assert.equal(ics.match(/BEGIN:VCALENDAR/g)?.length, 1);
+  assert.equal(ics.match(/BEGIN:VEVENT/g)?.length, 3);
+  assert.equal(ics.match(/END:VEVENT/g)?.length, 3);
+  assert.equal(ics.match(/TRIGGER:-PT15M/g)?.length, 3);
+  assert.ok(ics.includes("20270211T150000") && ics.includes("20270213T113000"));
+  assert.ok(!/ATTENDEE|ORGANIZER/.test(ics));
+  assert.equal(drawingEvents(page, at("2027-02-12T15:00:00")).length, 1);
+  assert.equal(drawingEvents(page, at("2027-02-13T11:30:00")).length, 0);
+  assert.equal(drawingEvents({ ...page, drawing_on: false }, at("2027-02-11T09:00:00")).length, 0);
+});
+
+test("how long until a drawing, in words", () => {
+  assert.equal(minutesToDrawing(days[0], at("2027-02-11T14:45:00")), 15);
+  assert.equal(minutesToDrawing(days[0], at("2027-02-11T14:44:59")), 16);
+  assert.equal(aboutWords(1), "1 minute");
+  assert.equal(aboutWords(89), "89 minutes");
+  assert.equal(aboutWords(90), "2 hours");
+  assert.equal(aboutWords(360), "6 hours");
+});
+
+test("a call counts only on our own booking page, and the most entries follow it", () => {
+  assert.equal(callSlug("https://www.fieldcommandevents.com/e/talk-to-us-1a2b/book"), "talk-to-us-1a2b");
+  for (const l of [null, "https://calendly.example.com/e/x/book", "https://www.fieldcommandevents.com/e/x", "https://evil.example/?https://www.fieldcommandevents.com/e/x/book"]) assert.equal(callSlug(l), null);
+  assert.equal(mostEntries({ calls: true }), 4);
+  assert.equal(mostEntries({}), 2);
+  assert.equal(callWhen("2027-02-16T22:00:00Z"), "Tue, Feb 16 at 4:00 PM");
 });

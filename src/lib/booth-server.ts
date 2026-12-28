@@ -1,8 +1,10 @@
 import "server-only";
-import { aPrize, BOOTH_PATH, boothMoment, boothWords, clock, clockAt, drawingWords, entryWords, longDay, nextDrawing, prizeWord, whenDay, type BoothPage, type PrizePage } from "@/lib/booth";
+import { cookies } from "next/headers";
+import { aPrize, BOOTH_PATH, boothMoment, boothWords, clock, clockAt, drawingEvents, drawingWords, entryWords, longDay, nextDrawing, prizeWord, whenDay, type BoothPage, type PrizePage } from "@/lib/booth";
 import { minutesUntil } from "@/lib/booth-floor";
 import { brand } from "@/lib/brand";
 import { emailLayout, pause, sendEmail } from "@/lib/email";
+import { buildIcs, googleCalendarUrl } from "@/lib/ics";
 import { isSchemaError } from "@/lib/schema-check";
 import { createAnonClient } from "@/lib/site-pricing";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -32,11 +34,43 @@ export async function loadPrizePage(token: string): Promise<PrizePage | null> {
   return data as PrizePage | null;
 }
 
+/** On the booking page's address only: whose prize page they came from. Set by /api/booth-call. */
+export const BOOTH_CALL_COOKIE = "booth_call";
+
+/** Someone booking a call from their prize page: the name and email to fill in. Null for everyone else. */
+export async function boothCaller(): Promise<{ name: string; email: string } | null> {
+  const token = (await cookies()).get(BOOTH_CALL_COOKIE)?.value;
+  if (!token) return null;
+  const p = await loadPrizePage(token).catch((e) => {
+    console.error("Filling in a booth call failed", e);
+    return null;
+  });
+  return p && !p.call_at ? { name: p.name.slice(0, 120), email: p.email } : null;
+}
+
+/** The call they just booked counts: 2 more entries, and their Pipeline card says so. Never throws: the call is booked.
+ * The cookie stays for its 2 hours, so someone who cancels and books again still gets them; asking twice is safe. */
+export async function tagBoothCall(booking: string): Promise<void> {
+  try {
+    const token = (await cookies()).get(BOOTH_CALL_COOKIE)?.value;
+    if (!token) return;
+    const { error } = await createAdminClient().rpc("booth_call", { p_token: token, p_booking: booking });
+    if (error) console.error("booth_call failed", error);
+  } catch (e) {
+    console.error("tagBoothCall failed", e);
+  }
+}
+
+/** The calendar file's name, on the prize page and in the email. */
+export const DRAWINGS_FILE = "event-day-kit-drawings.ics";
+
 /** The email with their prize page's link: their prize, that they have it already (the booth laptop), or that the wheel was empty. Nothing they typed is in it. */
 async function prizeEmail(page: BoothPage, p: PrizePage, url: string) {
   const now = new Date(page.now);
   const { today } = boothMoment(page.days, now);
-  const next = page.drawing_on ? nextDrawing(page.days, now) : null;
+  // One kit per person: a winner isn't in any more drawings.
+  const next = page.drawing_on && p.draw?.status !== "won" ? nextDrawing(page.days, now) : null;
+  const [soonest, ...later] = next ? drawingEvents(page, now) : [];
   // A spin saved on the laptop can arrive the day after, so the day alone can't say if the wheel was empty.
   const spin = p.spin && (p.email_out === undefined ? p.spin.day === today : !p.email_out) ? p.spin : null;
   const closes = page.days.find((d) => d.day === (spin?.day ?? today))?.closes;
@@ -71,11 +105,17 @@ async function prizeEmail(page: BoothPage, p: PrizePage, url: string) {
       };
   const { html, text } = emailLayout({
     heading: custom?.heading || built.heading,
-    paragraphs: [...(custom?.paragraphs ?? built.paragraphs), ...(next ? [partWords(key, saved, "drawing", vars)] : [])].filter(Boolean),
+    paragraphs: [...(custom?.paragraphs ?? built.paragraphs), ...(next ? [partWords(key, saved, "drawing", vars), partWords(key, saved, later.length ? "calendar" : "calendar_last", vars)] : [])].filter(Boolean),
     button: { label: custom?.button || "Open my prize page", url },
+    ...(soonest ? { link: { label: "Add the next drawing to Google Calendar", url: googleCalendarUrl(soonest) } } : {}),
     footer: partWords(key, saved, "footer", vars) || undefined,
   });
-  return { subject: custom?.subject || built.subject, html, text };
+  return {
+    subject: custom?.subject || built.subject,
+    html,
+    text,
+    ...(soonest ? { attachments: [{ filename: DRAWINGS_FILE, content: buildIcs("PUBLISH", [soonest, ...later]), contentType: "text/calendar; charset=utf-8" }] } : {}),
+  };
 }
 
 /**

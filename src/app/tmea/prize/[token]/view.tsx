@@ -9,8 +9,9 @@ import { Card } from "@/components/ui";
 import { aPrize, boothMoment, boothTitle, boothWords, centralNow, clock, clockAt, codeWords, entryWords, firstName, itThem, prizeState, prizeWord, shortDay, weekday, whenDay, type BoothDay, type BoothPage, type PrizePage } from "@/lib/booth";
 import { drawStatus, minutesUntil } from "@/lib/booth-floor";
 import { dayWords } from "@/lib/campaign";
-import { BoothShell, h2, KitCard, OFFER, RulesLine, SPIN } from "../../spin/parts";
+import { BoothShell, h2, OFFER, RulesLine, SPIN } from "../../spin/parts";
 import { readMine, saveMine } from "../../spin/store";
+import { Drawing } from "./drawing";
 
 export function PrizeView({
   token,
@@ -30,7 +31,7 @@ export function PrizeView({
   banner?: ReactNode;
 }) {
   const [now, setNow] = useState(() => new Date(page.now));
-  const [news, setNews] = useState<Pick<PrizePage, "entries" | "spin" | "draw"> | null>(null);
+  const [news, setNews] = useState<Pick<PrizePage, "entries" | "spin" | "draw" | "call_at"> | null>(null);
   const p = news ? { ...loaded, ...news } : loaded;
   useEffect(() => {
     if (!token) return;
@@ -40,28 +41,34 @@ export function PrizeView({
   }, [page.now, token]);
   // While the booth is open, the page asks if their name was drawn, or their prize picked up. A fetch, not a page
   // refresh: with no connection, what's showing has to stay.
-  const open = boothMoment(page.days, now).state === "open";
+  // Coming back to it, at any hour, asks too: they may have just booked a call.
+  const { state: wheel } = boothMoment(page.days, now);
+  const open = wheel === "open";
   useEffect(() => {
-    if (!token || !open) return;
+    if (!token || wheel === "over") return;
     const ask = async () => {
       if (document.visibilityState !== "visible") return;
       try {
         const res = await fetch("/api/booth-prize", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }), signal: AbortSignal.timeout(10_000) });
         if (!res.ok) return;
-        const { entries, spin, draw } = await res.json();
+        const { entries, spin, draw, call_at } = await res.json();
         // A new prize needs its own QR code, which comes with the page.
-        if (spin?.code === loaded.spin?.code) setNews({ entries, spin, draw });
+        if (spin?.code === loaded.spin?.code) setNews({ entries, spin, draw, call_at });
       } catch {
         // Offline: the page keeps what it has.
       }
     };
-    const t = setInterval(ask, 30_000);
+    const t = open ? setInterval(ask, 30_000) : undefined;
+    // The browser's Back can show the page as it was left.
+    const back = (e: PageTransitionEvent) => e.persisted && ask();
     document.addEventListener("visibilitychange", ask);
+    window.addEventListener("pageshow", back);
     return () => {
       clearInterval(t);
       document.removeEventListener("visibilitychange", ask);
+      window.removeEventListener("pageshow", back);
     };
-  }, [token, open, loaded.spin?.code]);
+  }, [token, wheel, open, loaded.spin?.code]);
   // This phone has the page's link, so the wheel page can offer it, and tomorrow's spin comes back here.
   useEffect(() => {
     if (!token) return;
@@ -144,7 +151,7 @@ export function PrizeView({
         </div>
       </Card>
     );
-  const kit = page.drawing_on && <KitCard entries={p.entries} days={days} booth={booth} at={now} today={today} />;
+  const kit = <Drawing token={token} p={p} page={page} now={now} today={today} />;
   const again = canSpin && (
     <Link href={SPIN} className={`${FILLED} w-full`}>
       Spin again
@@ -211,7 +218,7 @@ export function PrizeView({
               ? `You're still in ${drawingDay(days, today)}'s drawing with ${p.entries === 1 ? "your entry" : `all ${entryWords(p.entries)}`}.`
               : "That was the last day of drawings. Thanks for stopping by."}
           </p>
-          <KitCard entries={p.entries} days={days.filter((d) => d.day > today)} booth={booth} at={now} today={today} />
+          <Drawing token={token} p={p} page={{ ...page, days: days.filter((d) => d.day > today) }} now={now} today={today} />
           {got}
           {again}
           {offer(canSpin ? OUTLINE : FILLED)}

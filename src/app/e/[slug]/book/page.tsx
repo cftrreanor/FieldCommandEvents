@@ -7,6 +7,7 @@ import { Card } from "@/components/ui";
 import { formatDuration } from "@/lib/schedule";
 import { missing } from "@/lib/schema-check";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
+import { boothCaller } from "@/lib/booth-server";
 import { meetingStarts, modesLabel, modesOf, weeklySummary } from "@/lib/conferences";
 import { formatDate, formatTime, formatTimeRange, utcToZonedDate, utcToZonedTime, zonedToUtc, zoneName } from "@/lib/time";
 import { bookingWords } from "@/lib/event-types";
@@ -57,6 +58,8 @@ export default async function BookConferencePage({ params, searchParams }: Param
     const day = utcToZonedDate(t.starts_at, event.timezone);
     return { value: t.starts_at, label: formatTime(t.starts_at, event.timezone), day, dayLabel: formatDate(day, { year: undefined }) };
   });
+  // From a prize page at our convention booth: their name and email are filled in.
+  const caller = published ? await boothCaller() : null;
   const weekly = settings.schedule === "weekly";
   const school = [event.venue_name, event.venue_address].filter(Boolean).join(", ");
   // Where to meet: with one way, its details; with more, the family picks below.
@@ -127,6 +130,7 @@ export default async function BookConferencePage({ params, searchParams }: Param
               askChild={askChild}
               calendar={weekly}
               meeting={!words.child}
+              person={caller}
               // Only an email the organizer chose to show, and not once it's over (decisions 2026-11-08).
               contact={times.length || utcToZonedDate(new Date().toISOString(), event.timezone) > event.ends_on ? null : (settings.contact_email ?? null)}
               // At the form's end, above the pinned Book bar, and under "You're booked". Nothing to say about a

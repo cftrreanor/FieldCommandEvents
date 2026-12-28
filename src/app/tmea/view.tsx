@@ -28,6 +28,8 @@ import {
 import { listWords } from "@/lib/plan";
 import { kindWords } from "@/lib/pricing";
 import { SPONSOR_KINDS, SPONSOR_PROMISE } from "@/lib/sponsors";
+import type { BoothPage } from "@/lib/booth";
+import { DrawingBanner } from "./drawing-banner";
 import { OfferPackageCard } from "./package-card";
 import { BTN_OUTLINE, DownloadIcon, ExternalIcon, InfoNote, LINK, OfferHeader, PILL, PinIcon, sectionTitle, WIDTH } from "./parts";
 
@@ -46,7 +48,8 @@ const SEE_IT = ["/band-contests", "/choir-festivals", "/volunteer-events"]
   .map((path) => AUDIENCES.find((a) => a.path === path))
   .filter((a): a is (typeof AUDIENCES)[number] => Boolean(a));
 
-export function OfferView({ c, today, banner }: { c: CampaignPage; today: string; banner?: ReactNode }) {
+/** `booth`: the wheel's hours and drawings, when they're set. */
+export function OfferView({ c, today, booth, banner }: { c: CampaignPage; today: string; booth?: BoothPage | null; banner?: ReactNode }) {
   const open = offerOpen(c, today);
   const w = offerWords(c);
   const saving = yearlySavingLine(c.packages);
@@ -58,6 +61,20 @@ export function OfferView({ c, today, banner }: { c: CampaignPage; today: string
     open
       ? { href: requestHref(c.page_path, code), label: `Choose ${name}` }
       : { href: c.pricing_live ? askHref(code) : requestHref(c.page_path, code), label: `Ask about ${name}` };
+
+  // The booth line: only with a booth number, and only through the convention's last day.
+  const boothLine = boothShows(c, today) && (
+    <div className="border-b border-border bg-brand-soft">
+      <p className={`mx-auto ${WIDTH} flex flex-wrap items-center gap-x-2 gap-y-0.5 px-4 py-3 font-medium sm:px-6`}>
+        <PinIcon className="size-5 text-brand dark:text-foreground" />
+        <span className="font-semibold">{boothParts(c)[0]}</span>
+        <span aria-hidden className="hidden text-muted sm:inline">
+          ·
+        </span>
+        <span className="basis-full pl-7 sm:basis-auto sm:pl-0">{boothParts(c).slice(1).join(" · ")}</span>
+      </p>
+    </div>
+  );
 
   return (
     <div className="flex flex-1 flex-col">
@@ -107,19 +124,8 @@ export function OfferView({ c, today, banner }: { c: CampaignPage; today: string
           </div>
         </section>
 
-        {/* Booth line: only with a booth number, and only through the convention's last day */}
-        {boothShows(c, today) && (
-          <div className="border-b border-border bg-brand-soft">
-            <p className={`mx-auto ${WIDTH} flex flex-wrap items-center gap-x-2 gap-y-0.5 px-4 py-3 font-medium sm:px-6`}>
-              <PinIcon className="size-5 text-brand dark:text-foreground" />
-              <span className="font-semibold">{boothParts(c)[0]}</span>
-              <span aria-hidden className="hidden text-muted sm:inline">
-                ·
-              </span>
-              <span className="basis-full pl-7 sm:basis-auto sm:pl-0">{boothParts(c).slice(1).join(" · ")}</span>
-            </p>
-          </div>
-        )}
+        {/* On convention days with a drawing to come, the drawing takes the booth line's place */}
+        {booth ? <DrawingBanner key={booth.now} page={booth} width={WIDTH} preview={Boolean(banner)} fallback={boothLine} /> : boothLine}
 
         {/* Packages: only those in the offer and shown on the website */}
         {c.packages.length > 0 && (

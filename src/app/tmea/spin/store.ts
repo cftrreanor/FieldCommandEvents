@@ -10,6 +10,8 @@ const mineKey = (campaign: string) => `booth-mine:${campaign}`;
 const draftKey = (campaign: string) => `booth-draft:${campaign}`;
 const spinKey = (campaign: string, who: "adult" | "student") => `booth-spin-${who}:${campaign}`;
 
+const remindedKey = (campaign: string) => `booth-reminded:${campaign}`;
+
 function read<T>(store: () => Storage, key: string): T | null {
   try {
     return JSON.parse(store().getItem(key) ?? "null") as T | null;
@@ -30,6 +32,9 @@ const tab = () => window.sessionStorage;
 
 export const readMine = (campaign: string) => read<Mine>(local, mineKey(campaign));
 export const saveMine = (campaign: string, mine: Mine | null) => write(local, mineKey(campaign), mine);
+/** The last day this phone closed the "drawing starts in 15 minutes" window. */
+export const readReminded = (campaign: string) => read<string>(local, remindedKey(campaign));
+export const saveReminded = (campaign: string, day: string) => write(local, remindedKey(campaign), day);
 /** An adult's answers, kept in this tab until they spin. */
 export const readDraft = <T>(campaign: string) => read<T>(tab, draftKey(campaign));
 export const saveDraft = (campaign: string, draft: unknown) => write(tab, draftKey(campaign), draft);

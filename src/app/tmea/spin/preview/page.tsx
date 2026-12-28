@@ -25,6 +25,8 @@ const SCREENS = [
   ["out", "Out of prizes"],
   ["again", "Already spun"],
   ["prize", "Prize page"],
+  ["call", "Call booked"],
+  ["soon", "15 minutes before"],
   ["collected", "Picked up"],
   ["missed", "Not picked up"],
   ["drawn", "Name drawn"],
@@ -54,11 +56,12 @@ export default async function SpinPreview({ searchParams }: { searchParams: Prom
     return new Date(new Date(`${day}T${time}:00-06:00`).getTime() + minutes * 60_000).toISOString();
   };
   const now =
-    show === "early" ? at(first.day, first.opens, -20 * 60) : show === "evening" || show === "missed" ? at(first.day, first.closes, 60) : show === "over" ? at(last.day, last.closes, 60) : show === "closed" ? at(last.day, "12:00", 24 * 60) : at(first.day, first.opens, 90);
+    show === "early" ? at(first.day, first.opens, -20 * 60) : show === "evening" || show === "missed" ? at(first.day, first.closes, 60) : show === "over" ? at(last.day, last.closes, 60) : show === "closed" ? at(last.day, "12:00", 24 * 60) : show === "soon" ? at(first.day, first.drawing, -15) : at(first.day, first.opens, 90);
   const page: BoothPage = {
     ...res.page,
     now,
     adults: res.page.adults.length ? res.page.adults : ["Sample prize"],
+    calls: true,
     students: res.page.students.length ? res.page.students : ["Sample student prize"],
   };
   const banner = (
@@ -97,7 +100,7 @@ export default async function SpinPreview({ searchParams }: { searchParams: Prom
     const state: ScreenState = { page, people: 41, armed: show === "screen-pick" ? "timed" : null, armed_at: null, draws: show === "screen-name" || show === "screen-won" ? [draw] : [] };
     return <BoothScreen key={show} start={state} qr={qrPath("https://example.org/tmea/spin")} preview banner={banner} />;
   }
-  if (show === "prize" || show === "drawn" || show === "late" || show === "kit" || show === "collected" || show === "missed" || show === "closed") {
+  if (show === "prize" || show === "call" || show === "soon" || show === "drawn" || show === "late" || show === "kit" || show === "collected" || show === "missed" || show === "closed") {
     const p: PrizePage = {
       campaign: page.key,
       path: BOOTH_PATH,
@@ -105,8 +108,9 @@ export default async function SpinPreview({ searchParams }: { searchParams: Prom
       name: "Dana Whitfield",
       email: "dana@example.org",
       email_failed: false,
-      entries: 2,
-      spin: { day: first.day, prize: page.adults[0], code: "K7M4QX", picked_up_at: show === "collected" || show === "drawn" || show === "late" || show === "kit" ? at(first.day, first.opens, 80) : null },
+      entries: show === "call" || show === "soon" ? 4 : 2,
+      call_at: show === "call" || show === "soon" ? at(last.day, "16:00", 3 * 24 * 60) : null,
+      spin: { day: first.day, prize: page.adults[0], code: "K7M4QX", picked_up_at: show === "collected" || show === "soon" || show === "drawn" || show === "late" || show === "kit" ? at(first.day, first.opens, 80) : null },
       draw:
         show === "drawn" || show === "late" || show === "kit"
           ? { day: first.day, kind: "timed", until: later(show === "late" ? -1 : 6), drawn_at: now, status: show === "kit" ? "won" : "waiting" }

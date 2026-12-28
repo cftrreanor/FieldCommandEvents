@@ -44,6 +44,7 @@ export function BookingForm({
   calendar = false,
   meeting = false,
   contact = null,
+  person = null,
   preview = false,
   privacy,
   whoSees,
@@ -68,6 +69,8 @@ export function BookingForm({
   meeting?: boolean;
   /** Who to write to when every time is booked (shown only then). */
   contact?: string | null;
+  /** The first person, filled in (they came from their prize page at our booth). They can change it. */
+  person?: { name: string; email: string } | null;
   /** The organizer previewing a draft: no Book button. */
   preview?: boolean;
   /** How long it's kept, with "How we handle your info": at the form's end, above the bar, and under "You're booked". */
@@ -84,7 +87,7 @@ export function BookingForm({
   const askPhone = mode === "phone";
   const [startedAt] = useState(() => Date.now());
   const [time, setTime] = useState(state.values?.startsAt ?? "");
-  const [parents, setParents] = useState<Parent[]>(() => state.values?.parents ?? [blankParent()]);
+  const [parents, setParents] = useState<Parent[]>(() => state.values?.parents ?? [{ ...blankParent(), ...person }]);
   const set = (i: number, patch: Partial<Parent>) => setParents((list) => list.map((p, j) => (j === i ? { ...p, ...patch } : p)));
 
   // Someone took the time first: fetch the times that are still open. The

@@ -23,6 +23,8 @@ export type IcsEvent = IcsTiming & {
   attendee?: { name: string; email: string };
   /** Reminder text shown an hour before (an all-day event: at 6 PM the evening before). False for no reminder. */
   alarm?: string | false;
+  /** How many minutes before a timed event the reminder shows. An hour, unless this says otherwise. */
+  alarmMinutes?: number;
 };
 
 /**
@@ -142,16 +144,27 @@ function when(event: IcsEvent) {
     : [`DTSTART:${stamp(event.start)}`, `DTEND:${stamp(event.end)}`];
 }
 
-export function buildIcs(method: IcsMethod, event: IcsEvent, organizerName = brand.name) {
-  const allDay = event.allDay !== undefined;
+/** One calendar file: one event, or several in the same time zone (only for PUBLISH: an invitation holds one). */
+export function buildIcs(method: IcsMethod, event: IcsEvent | [IcsEvent, ...IcsEvent[]], organizerName = brand.name) {
+  const events = Array.isArray(event) ? event : [event];
+  const { timezone } = events[0];
   const lines = [
     "BEGIN:VCALENDAR",
     "PRODID:-//FieldCommand//Volunteer Shifts//EN",
     "VERSION:2.0",
     "CALSCALE:GREGORIAN",
     `METHOD:${method}`,
-    `X-WR-TIMEZONE:${event.timezone}`,
-    ...(allDay ? [] : vtimezone(event.timezone)),
+    `X-WR-TIMEZONE:${timezone}`,
+    ...(events.every((e) => e.allDay !== undefined) ? [] : vtimezone(timezone)),
+    ...events.flatMap((e) => vevent(method, e, organizerName)),
+    "END:VCALENDAR",
+  ];
+  return lines.map(fold).join("\r\n") + "\r\n";
+}
+
+function vevent(method: IcsMethod, event: IcsEvent, organizerName: string) {
+  const allDay = event.allDay !== undefined;
+  return [
     "BEGIN:VEVENT",
     `UID:${event.uid}`,
     `SEQUENCE:${event.sequence}`,
@@ -177,11 +190,9 @@ export function buildIcs(method: IcsMethod, event: IcsEvent, organizerName = bra
         ]),
     ...(method === "CANCEL" || event.alarm === false
       ? []
-      : ["BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escapeText(event.alarm ?? "Volunteer shift")}`, `TRIGGER:${allDay ? "-PT6H" : "-PT1H"}`, "END:VALARM"]),
+      : ["BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escapeText(event.alarm ?? "Volunteer shift")}`, `TRIGGER:${allDay ? "-PT6H" : event.alarmMinutes ? `-PT${event.alarmMinutes}M` : "-PT1H"}`, "END:VALARM"]),
     "END:VEVENT",
-    "END:VCALENDAR",
   ];
-  return lines.map(fold).join("\r\n") + "\r\n";
 }
 
 /**

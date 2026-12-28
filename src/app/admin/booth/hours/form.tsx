@@ -55,7 +55,7 @@ export function HoursForm({ campaign, booth, drawingOn, days }: { campaign: stri
           <input type="checkbox" className="size-5" checked={v.on} onChange={(e) => setV({ ...v, on: e.target.checked })} />
           <span className="font-semibold">Run the daily drawing</span>
         </label>
-        <p className="text-sm">Leave a day empty if we&apos;re closed. If you change a drawing time, tell people at the booth.</p>
+        <p className="text-sm">Leave a day empty if we&apos;re closed. If you change a drawing time, tell people at the booth: if they already added it to their calendar, it won&apos;t update there.</p>
         <Field label="Booth number">
           <Input value={v.booth} maxLength={10} onChange={(e) => setV({ ...v, booth: e.target.value })} />
         </Field>
