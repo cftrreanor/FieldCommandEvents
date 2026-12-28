@@ -3,8 +3,7 @@
 **Scope in one line:** people create their own account, start on the package they choose right away, and land in their
 first event, while the owner follows up personally.
 
-Status: plan agreed with the owner, 2026-12-24. No mock-ups and nothing built. The prize page is built first, from the
-owner's own prompt.
+Status: in Design. The prize page is live. Mock-ups are with the owner for comments (2026-12-28); nothing is built.
 
 ## The owner's request
 1. **Sign-up page.** Name, email, school or program, role, package, and password; the request form's bot check and
@@ -38,6 +37,19 @@ Database changes come as SQL files the owner runs in Supabase, listed in the set
 | 4 | Free on /tmea | **Not offered there**: people choose one of the offer's packages |
 | 5 | Prize page | The owner has a separate prompt. Claude recommended building it first |
 | 6 | First event | **Nothing pre-loaded** (drops the "Fall Contest Weekend" starter) |
+
+## The owner's answers on the mock-ups (2026-12-28)
+- The Account page has one quiet line saying a pilot can end and moves to Free. Still no warning emails.
+- People can switch packages themselves during a pilot; the pilot's start date stays the same.
+- The website's sign-up page shows package prices, even while the pricing page is off.
+- Email is verified before the first event. The screen is "Verify your email address" and says why we ask.
+- Every sign-up form says "You won't be charged during your pilot", with no payment details needed.
+- Password rules stay as they are (no required uppercase, number, or symbol). The guidelines show as a list on the
+  sign-up forms and the Account page, with a check or an X as people type.
+- Passkeys are part of this work (issue 547): offered on the sign-up form in place of a password and set up right after
+  the email is verified, offered after the first event to people who chose a password, and managed on the Account page.
+  On Sign in, the passkey is the main button, the email link is second, and the password is a text link.
+- Supabase calls passkeys experimental: build them last, behind their own off switch.
 
 ## Claude's assumptions, told to the owner and open to change
 - Accounts a week from moving to Free show in the owner's daily summary. The moved-to-Free email stays, as requested.
