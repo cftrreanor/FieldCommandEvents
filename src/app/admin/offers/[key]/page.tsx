@@ -39,7 +39,7 @@ function pageShows(
     [`“See us at ${c.short_name}”`, boothShows(c, today) ? `Shown through ${shortDayWords(c.convention_ends_on)}` : c.booth ? "Gone (the convention is over)" : "Gone (no booth number)"],
     ["Booth line", c.booth ? (boothShows(c, today) ? `Shown through ${shortDayWords(c.convention_ends_on)}` : "Gone (the convention is over)") : "Gone (no booth number)"],
     ["Packages", packages ? `${packages} shown` : "Gone (none in the offer on the website)"],
-    ["Book a 15-minute call", c.call_link ? "Shown" : "Gone (no link)"],
+    ["Book a 30-minute call", c.call_link ? "Shown" : "Gone (no link)"],
     ["Booster club overview", c.pdf_path ? "Shown" : "Gone (no file)"],
     ["Links to /pricing", pricingLive ? "Shown" : "Hidden (/pricing is off)"],
     ["Search engines", open ? "Kept out while the offer runs" : "Allowed"],

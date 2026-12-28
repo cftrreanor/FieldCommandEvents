@@ -126,7 +126,7 @@ function Fields({ values, choices, freeThroughNow }: { values: SettingsValues; c
         <legend className="text-sm font-semibold">The call</legend>
         <Field
           label="Call link (optional)"
-          hint="A booking page, starting with https://. Opens in a new tab. Leave it blank and “Book a 15-minute call” is gone."
+          hint="A booking page, starting with https://. Opens in a new tab. Leave it blank and “Book a 30-minute call” is gone."
           error={errors.callLink}
         >
           <Input name="callLink" type="url" inputMode="url" defaultValue={values.callLink} maxLength={500} />

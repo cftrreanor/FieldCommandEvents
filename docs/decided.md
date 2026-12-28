@@ -224,6 +224,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - TMEA drawing: a name can be drawn before the posted time, with no extra "are you sure"; someone drawn who is late or not there is out until the next day's drawing; one kit per person (2026-12-24-tmea-spin).
 - Students at our booth stay anonymous: no name, email, school, device ID, or IP address saved or sent to anyone, so no bot check for them (2026-12-24-tmea-spin).
 - TMEA booth: "Every spin wins a prize" and "Everyone wins a prize" always end with "while supplies last" (owner, 2026-12-26).
+- TMEA: the call we offer is 30 minutes, the same as our booking page (owner, 2026-12-28).
 - Sponsors is an add-on a Field Command admin turns on per account; the Organization page is in every package (2026-11-12-sponsors, 2026-11-20-organization-page #4).
 
 ## Sponsors and the Organization page

@@ -197,7 +197,7 @@ underlined and marked for screen readers
   July 31, 2027", one "Request your free account" button, and what happens after July 31: Free, from Free's own
   data), "Find us at booth [number]" through the convention's last day, the packages in the offer (yearly and monthly
   prices, "Save $X a year", "Pay yearly and save X%" only when true for every card, licenses, "Choose [package]"),
-  Sponsors with the sponsor promise, "Book a 15-minute call" and the booster club overview PDF (each gone until set),
+  Sponsors with the sponsor promise, "Book a 30-minute call" and the booster club overview PDF (each gone until set),
   and a closing band. Requests count from the day the page went live through 11:59 PM Central on February 20, by the
   server's clock; after that the page shows a calm ended line and "Request an account". Links to /pricing follow its
   switch. The request form (/tmea/request) asks name, email, school, optional phone, program(s), role (Program
@@ -231,7 +231,7 @@ underlined and marked for screen readers
   review). Admin "Booth": prizes and what's left, hours and drawing times, the poll as a CSV, and a preview of every
   screen. Someone who only spun has a Pipeline card but isn't counted as a request. Everything but that card is deleted
   90 days after the convention.
-  Extra entries: the form and the news box are 1 each, and a 15-minute call booked from the prize page adds 2 (4 in
+  Extra entries: the form and the news box are 1 each, and a 30-minute call booked from the prize page adds 2 (4 in
   all). The call is on our own booking page, the one in the offer's call link, with their name and email filled in;
   canceling it takes the 2 back, and their Pipeline card says "Call booked". The prize page and its email put the
   drawings on their calendar (15-minute reminder), and an open prize page says so 15 minutes before. On convention
