@@ -48,6 +48,7 @@ Database changes come as SQL files the owner runs in Supabase, listed in the set
   sign-up forms and the Account page, with a check or an X as people type.
 - Passkeys are part of this work (issue 547): offered on the sign-up form in place of a password and set up right after
   the email is verified, offered after the first event to people who chose a password, and managed on the Account page.
+  The sign-up form starts with the password, with "Use a passkey instead" beside it.
   On Sign in, the passkey is the main button, the email link is second, and the password is a text link.
 - Supabase calls passkeys experimental: build them last, behind their own off switch.
 
