@@ -28,6 +28,10 @@ Stripe's planner agrees with the approved design. Its production checks, and whe
   is a one-time price (`packagePrice` makes recurring ones). Put `organization_id`, `package`, and `rate` on the
   subscription as well as the Checkout session. Handle `checkout.session.async_payment_failed` (a bank payment that
   fails days later). Leave `payment_method_types` out, so Stripe shows the methods turned on in its settings.
+- **Part 3:** the daily job runs `billing_run_due` for each paying account, then cancels in Stripe everything
+  `billing_stops_due()` lists (`src/lib/stripe-stops.ts`), every day until Stripe confirms it, and Admin shows any
+  still on the list after a day. A charge that goes through after monthly ended here is refunded: nothing is owed
+  for those days (#19).
 - **Part 3:** handle `charge.refunded`, `charge.dispute.created`, and `radar.early_fraud_warning.created`.
 - **Before live:** a live key limited to what the site uses; if the accountant says to charge sales tax, an active
   Stripe Tax registration first (without one, Stripe collects nothing and doesn't say so).

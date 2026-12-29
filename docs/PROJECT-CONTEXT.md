@@ -301,6 +301,12 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
   alerts, Cloudflare Turnstile on public forms
 
 ## Recent changes (newest first)
+- 2026-12-29 (branch claude/festive-hopper-jtpvat, PR pending): Stripe payments, a missed cancellation, found testing
+  part 1 on QA. When a failed card's 14 days ran out, the site moved the account to Free but asked Stripe to cancel only
+  once, while its test clock was still moving, so monthly stayed on in Stripe. Now what ended here stays on a list
+  (`billing_stops_due`) until Stripe confirms it, the QA tools wait for the clock and say so if Stripe hasn't canceled,
+  and each later move tries again. The daily retry for real customers is in the build plan, part 3. Nothing customers
+  see changes. Database update: `20270319000000_stripe_stops.sql`.
 - 2026-12-29 (branch claude/festive-hopper-jtpvat, PR pending): Stripe payments, fixes to part 1, before its first test.
   The $0 invoice Stripe sends when free days start no longer counts as a payment (it cleared a failed card). Subscription
   events now record what's in Stripe at that moment (`Db.subscription` in `src/lib/stripe-events.ts`), so a late one can't

@@ -9,8 +9,9 @@ import type Stripe from "stripe";
 import { reviewerEmail } from "@/lib/qa";
 import { qaAddDays, situationLabel, type Picks, type QaPaymentState } from "@/lib/qa-payments";
 import type { QaReviewer } from "@/lib/qa-reviewer";
-import { stripe } from "@/lib/stripe";
+import { stripe, stripeTestMode } from "@/lib/stripe";
 import { packagePrice } from "@/lib/stripe-catalog";
+import { clockReady, stopInStripe } from "@/lib/stripe-stops";
 import type { createAdminClient } from "@/lib/supabase/server";
 import { zonedToUtc } from "@/lib/time";
 
@@ -136,9 +137,10 @@ async function matchInStripe(admin: Admin, s: Stripe, who: QaReviewer & { orgId:
 
 /**
  * Move the QA date ahead (never back), with Stripe's test clock when there is one, and run what came due on the
- * way. Later updates add the reminders and emails due on the way to DUE_HOOKS.
+ * way. Later updates add the reminders and emails due on the way to DUE_HOOKS. Returns a note when the date moved but
+ * Stripe hasn't canceled something that ended here.
  */
-export async function moveQaDate(admin: Admin, orgId: string, to: Date): Promise<{ error?: string }> {
+export async function moveQaDate(admin: Admin, orgId: string, to: Date): Promise<{ error?: string; note?: string }> {
   const { data: clock, error: clockError } = await admin.from("billing_clocks").select("now_at, stripe_test_clock_id").eq("organization_id", orgId).maybeSingle();
   if (clockError) return { error: "We couldn't read the QA date. Try again." };
   if (!clock) return { error: "Set up a situation first." };
@@ -157,17 +159,46 @@ export async function moveQaDate(admin: Admin, orgId: string, to: Date): Promise
   }
   const { error: moveError } = await admin.rpc("qa_move_billing_clock", { p_org: orgId, p_to: to.toISOString() });
   if (moveError) return { error: moveError.code === "P0001" ? `${moveError.message}` : "We couldn't move the QA date. Try again." };
-  const { data: due, error: dueError } = await admin.rpc("billing_run_due", { p_org: orgId, p_simulate_charges: !(s && stripeClock) });
+  const { error: dueError } = await admin.rpc("billing_run_due", { p_org: orgId, p_simulate_charges: !(s && stripeClock) });
   if (dueError) {
     console.error("Running what came due failed", dueError);
     return { error: "The QA date moved, but what came due didn't run. Move ahead again to retry." };
   }
-  for (const id of ((due as { stop_stripe_subscriptions?: string[] } | null)?.stop_stripe_subscriptions ?? [])) {
-    // Day 14 of a failed card: monthly stops in Stripe too (#19).
-    if (s) await s.subscriptions.cancel(id).catch((e) => console.error("Stopping a Stripe subscription failed", e));
-  }
+  const stopped = !s || (await stopEnded(admin, s, orgId, stripeClock));
   for (const hook of DUE_HOOKS) await hook(admin, orgId, new Date(clock.now_at as string), to);
-  return {};
+  return stopped ? {} : { note: "The QA date moved, but Stripe hasn't canceled the monthly payment yet. Move 1 day ahead to try again." };
+}
+
+/**
+ * Cancel in Stripe what ended here (day 14 of a failed card, #19), including any an earlier move couldn't. False when
+ * something is still to cancel; it stays on the database's list, and the next move tries again.
+ */
+async function stopEnded(admin: Admin, s: Stripe, orgId: string, clock: string | null): Promise<boolean> {
+  const { data, error } = await admin.rpc("billing_stops_due", { p_org: orgId });
+  if (error) {
+    console.error("Reading what to cancel in Stripe failed", error);
+    return false;
+  }
+  const ids = (data ?? []) as string[];
+  if (ids.length === 0) return true;
+  try {
+    // The clock was just told to move, and Stripe refuses changes until it's done.
+    if (clock && !(await clockReady(s.testHelpers.testClocks, clock))) return false;
+  } catch (e) {
+    console.error("Waiting for the Stripe test clock failed", e);
+    return false;
+  }
+  let all = true;
+  for (const id of ids) {
+    if (!(await stopInStripe(s.subscriptions, id, stripeTestMode()))) {
+      all = false;
+      continue;
+    }
+    const { error: confirmError } = await admin.rpc("billing_stop_confirmed", { p_stripe_subscription: id });
+    // It's canceled in Stripe. Still on the list, so the next move asks again and confirms it.
+    if (confirmError) console.error("Recording a canceled Stripe subscription failed", confirmError);
+  }
+  return all;
 }
 
 /** What later updates run when time passes: reminder emails and the like, from one QA date to the next. */

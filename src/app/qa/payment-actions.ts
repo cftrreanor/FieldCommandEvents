@@ -32,7 +32,7 @@ export async function setPaymentSituation(raw: unknown): Promise<ActionState & {
 }
 
 /** Move the QA date ahead: some days, or to a date ("2028-04-14", 9 AM in the account's time zone). */
-export async function moveQaDateAhead(by: { days: number } | { to: string }): Promise<ActionState> {
+export async function moveQaDateAhead(by: { days: number } | { to: string }): Promise<ActionState & { note?: string }> {
   const r = await reviewerWithOrg();
   if (!r.who) return { error: r.error };
   const { data: clock, error } = await r.admin.from("billing_clocks").select("now_at").eq("organization_id", r.who.orgId).maybeSingle();
@@ -49,7 +49,7 @@ export async function moveQaDateAhead(by: { days: number } | { to: string }): Pr
   const moved = await moveQaDate(r.admin, r.who.orgId, to);
   if (moved.error) return { error: moved.error };
   revalidatePath("/", "layout");
-  return { ok: true };
+  return { ok: true, note: moved.note };
 }
 
 /** Clear the payment details on the test account (its events stay). */

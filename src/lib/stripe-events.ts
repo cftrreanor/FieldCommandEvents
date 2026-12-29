@@ -119,6 +119,10 @@ async function subscriptionSeen(sub: Stripe.Subscription, db: Db, deleted: boole
     p_card_last4: pm?.card?.last4 ?? null,
     p_payment_method: idOf(sub.default_payment_method),
   });
+  // Over in Stripe too: off the list of ones still to cancel (src/lib/stripe-stops.ts).
+  if (deleted || sub.status === "canceled" || sub.status === "incomplete_expired") {
+    await call(db, "billing_stop_confirmed", { p_stripe_subscription: sub.id });
+  }
   return { result: "handled", organizationId: acct.id };
 }
 

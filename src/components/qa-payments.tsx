@@ -92,12 +92,15 @@ function Ready({ data, state, onSetEach }: { data: QaPaymentsData; state: QaPaym
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const words = readyWords(state);
-  const run = (fn: () => Promise<{ error?: string }>) => {
+  const run = (fn: () => Promise<{ error?: string; note?: string }>) => {
     setError(null);
+    setNote(null);
     start(async () => {
       const done = await fn();
       if (done.error) return setError(done.error);
+      setNote(done.note ?? null);
       router.refresh();
     });
   };
@@ -164,6 +167,11 @@ function Ready({ data, state, onSetEach }: { data: QaPaymentsData; state: QaPaym
           Time only moves ahead, as on Stripe&apos;s test clock. Reminders and charges due along the way run, and their emails land in the Outbox. To go back, set up the
           situation again.
         </p>
+        {note && (
+          <p role="status" className="mt-2 text-sm font-semibold">
+            {note}
+          </p>
+        )}
         {error && <FormMessage error={error} />}
       </div>
 
