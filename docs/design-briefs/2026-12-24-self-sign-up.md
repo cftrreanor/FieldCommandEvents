@@ -3,7 +3,7 @@
 **Scope in one line:** people create their own account, start on the package they choose right away, and land in their
 first event, while the owner follows up personally.
 
-Status: in Design. The prize page is live. Mock-ups are with the owner for comments (2026-12-28); nothing is built.
+Status: in Design. The prize page is live. The panel reviewed the mock-ups (2026-12-28), and the fixes are drawn; nothing is built.
 
 ## The owner's request
 1. **Sign-up page.** Name, email, school or program, role, package, and password; the request form's bot check and
@@ -51,6 +51,18 @@ Database changes come as SQL files the owner runs in Supabase, listed in the set
   The sign-up form starts with the password, with "Use a passkey instead" beside it.
   On Sign in, the passkey is the main button, the email link is second, and the password is a text link.
 - Supabase calls passkeys experimental: build them last, behind their own off switch.
+
+## The owner's answers after the review panel (2026-12-29)
+Review: docs/design-reviews/2026-12-28-self-sign-up-mockups.md. These replace anything above that differs.
+- **No 60-day limit.** Schools are free through June 30, 2027, and the forms and Account page say so. The day-60 move to
+  Free is dropped. Parent-teacher conferences stay always free for teachers.
+- Everything in the package works during the pilot, and nothing published in it uses up a Free limit.
+- Email people when their password or passkey changes.
+- Don't lean on "Free". The website form has no Free card, only a line for conferences. Packages, prices, and what's
+  included come from the admin's Packages page, which the owner has updated: the drawn ones are samples.
+- Yes to: the passkey screens for another device and a failed setup, the folding package list, "Someone else" on TMEA.
+- Still open: the updated package list; the date for TMEA sign-ups (July 31 is on /tmea now) and for groups that aren't
+  schools; volunteers and co-hosts who already have a sign-in; Supabase's "Confirm email" setting.
 
 ## Claude's assumptions, told to the owner and open to change
 - Accounts a week from moving to Free show in the owner's daily summary. The moved-to-Free email stays, as requested.
