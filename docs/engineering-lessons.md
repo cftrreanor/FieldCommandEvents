@@ -193,7 +193,8 @@ Actions one at a time, so a stuck one holds up every tap after it (2026-12-24 an
 
 ## E19. A server page can't read a style from a browser file
 A class name exported by a file marked "use client" arrives in a server page as something else, so the link or button
-silently loses its look (2026-12-24, the booth's "Add a prize"; issue 541 has two older pages).
+silently loses its look (2026-12-24, the booth's "Add a prize"; 2026-12-29, sign-up's "Sign in" and the two older pages
+in issue 541, fixed by moving the shared names to `src/lib/button-classes.ts`).
 - **Check:** shared class names live in a plain file, or the button moves into the client piece. Look at every built
   button in a screenshot; the type check doesn't catch it.
 
@@ -202,6 +203,11 @@ Local runs have no bot-check keys, so they pass whatever the form does. The boot
 sending, React rebuilt the check, and its pass was gone: live, nobody could have spun (2026-12-24, found in code review).
 - **Check:** `BotCheck` keeps one place in the page from the first tap to the answer. Run the flow once with a site key
   set and a stand-in for Cloudflare's script, and check that the request carries the pass.
+
+## E21. Row rules show more than your own rows
+`organization_members` lets a co-host read everyone's rows on the account they help with, so "is this person an owner?"
+without their own id said yes for co-hosts (2026-12-29, found in code review).
+- **Check:** a question about the signed-in person filters by their id, and one about their accounts skips closed ones.
 
 ## Retired and merged numbers
 
@@ -230,6 +236,7 @@ reuse it.
 - [ ] **E18** A tap tried with the browser offline keeps the page and says so on the row; a tap that never gets an answer doesn't hold up the next one
 - [ ] **E19** No server page imports a class name from a "use client" file
 - [ ] **E20** Every new public form tried with the bot check switched on; the request carries its pass
+- [ ] **E21** Questions about the signed-in person filter by their own id, and skip closed accounts
 - [ ] The project rules: grants in the same migration file, safe to run twice, functions redefined from their latest version, a security test for every RLS and security-definer change
 - [ ] `npm run lint && npm run typecheck && npm test && npm run test:db && npm run build` pass
 

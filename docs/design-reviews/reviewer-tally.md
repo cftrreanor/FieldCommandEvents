@@ -58,3 +58,4 @@ owner for dropping from that kind of check (owner, 2026-12-06: `docs/design-deci
 | 2026-12-21 | Video links website wording light check | — | — | 3 (5) | — | — | Marketing 1 (3) |
 | 2026-12-23 | Visitor check-in phone mock-up panel | 4 (7) | 4 (8) | — | 5 (8) | — | — |
 | 2026-12-24 | TMEA spin mock-up panel (counts by role weren't kept) | — | — | — | — | — | — |
+| 2026-12-28 | Self sign-up mock-up panel | 3 (10) | 1 (10) | 2 (10) | 7 (9) | 3 (10) | — |
