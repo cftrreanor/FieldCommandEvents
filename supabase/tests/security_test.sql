@@ -21094,4 +21094,192 @@ begin
 end $$;
 reset role;
 
+-- Self sign-up (20270316000000_self_sign_up.sql): off until switched on, nothing opens before the email is proven,
+-- and the new account sees nobody else's data.
+do $$
+declare
+  k text := 'tmea-2027';
+  boss uuid := gen_random_uuid();
+  dana uuid := gen_random_uuid();
+  helper uuid := gen_random_uuid();
+  other uuid;
+  s1 uuid := gen_random_uuid();
+  s2 uuid := gen_random_uuid();
+  s3 uuid := gen_random_uuid();
+  s4 uuid := gen_random_uuid();
+  hash text := '$2b$10$J0xpRF2/j7p0B8Nmgpf0Y.SrnUUE/YhWmPF5dIl9uYkXlu6OydNnq';
+  dev text := repeat('a', 64);
+  tok text := repeat('b', 64);
+  tok2 text := repeat('c', 64);
+  r jsonb;
+  org uuid;
+  org2 uuid;
+  ev uuid;
+  ent uuid := gen_random_uuid();
+  free date;
+  f text;
+begin
+  begin -- everything here is undone at the end
+    -- Private: only the server's key.
+    foreach f in array array['signups', 'signup_sends'] loop
+      assert not has_table_privilege('anon', 'public.' || f, 'select') and not has_table_privilege('authenticated', 'public.' || f, 'select, insert, update, delete'), 'sign-up: ' || f || ' is private';
+    end loop;
+    foreach f in array array['start_signup(uuid,text,text,text,text,text,text,text,text,text,text)', 'renew_signup(uuid,text,text,text,text)', 'signup_link(text,text)',
+        'signup_password_try(text)', 'open_signup(text,uuid,text)', 'signup_kind(text)', 'signup_free_until(text,text,text,date)', 'purge_signups()', 'take_signup_send(text)'] loop
+      assert not has_function_privilege('anon', 'public.' || f, 'execute') and not has_function_privilege('authenticated', 'public.' || f, 'execute'), 'sign-up: ' || f || ' is the server''s';
+    end loop;
+
+    insert into auth.users (id, email, email_confirmed_at) values (boss, 'boss-su@example.org', now()), (helper, 'helper-su@example.org', now());
+    insert into public.platform_admins (user_id) values (boss);
+    update public.plan_tiers set show_on_website = true, retired_at = null where code in ('event', 'schedule');
+    update public.campaigns set packages = array['event', 'schedule'], offer_ends_on = current_date + 30, free_through = '2027-07-31' where key = k;
+    update public.site_settings set self_signup_on = false;
+
+    -- Dates: the offer's, February 1 for other groups and Schedule Command, June 30 for schools, then a request.
+    assert public.signup_free_until(k, 'event', 'director') = '2027-07-31', 'sign-up: the offer''s date';
+    assert public.signup_free_until(null, 'event', 'teacher', '2027-01-05') = '2027-06-30' and public.signup_free_until(null, 'event', 'booster', '2027-06-30') = '2027-06-30', 'sign-up: schools have June 30';
+    assert public.signup_free_until(null, 'event', 'other', '2027-02-01') = '2027-02-01' and public.signup_free_until(null, 'schedule', 'teacher', '2027-01-05') = '2027-02-01', 'sign-up: February 1';
+    assert public.signup_free_until(null, 'event', 'other', '2027-02-02') is null and public.signup_free_until(null, 'event', 'staff', '2027-07-01') is null, 'sign-up: a request once the day has passed';
+
+    -- Off: nothing starts, whatever the page says. Only an admin switches it.
+    set local role service_role;
+    assert public.start_signup(s1, 'Dana-SU@example.org', 'Dana Whitfield', 'Lakeside Band', 'director', 'event', k, hash, dev, tok, 'x') ->> 'status' = 'off', 'sign-up: off means off';
+    reset role;
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', helper, 'email', 'helper-su@example.org', 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin perform public.admin_set_self_signup(true); assert false, 'sign-up: only an admin switches it';
+    exception when insufficient_privilege then null; end;
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', boss, 'email', 'boss-su@example.org', 'role', 'authenticated')::text, true);
+    perform public.admin_set_self_signup(true);
+    reset role;
+    assert (select count(*) = 1 from public.admin_log where action = 'self_signup_on' and admin_id = boss), 'sign-up: the switch is logged';
+
+    set local role service_role;
+    assert public.start_signup(s1, 'dana-su@example.org', 'Dana Whitfield', 'Lakeside Band', 'director', 'free', null, hash, dev, tok, null) ->> 'status' = 'package', 'sign-up: never the free package';
+    r := public.start_signup(s1, ' Dana-SU@example.org', 'Dana  Whitfield', 'Lakeside Band', 'director', 'event', k, hash, dev, tok, 'x');
+    assert r ->> 'status' = 'saved' and r ->> 'kind' = 'new', 'sign-up: saved';
+    assert public.start_signup(s1, 'dana-su@example.org', 'Dana Whitfield', 'Lakeside Band', 'director', 'event', k, hash, dev, tok2, 'x') ->> 'status' = 'duplicate', 'sign-up: a double tap is one';
+    reset role;
+    assert not exists (select 1 from auth.users where email = 'dana-su@example.org') and not exists (select 1 from public.organizations where name = 'Lakeside Band'), 'sign-up: nothing opens yet';
+    set local role service_role;
+
+    -- The link: this browser opens it, another needs the password, and ten wrong ones end it.
+    assert public.signup_link(tok, dev) ->> 'state' = 'open' and public.signup_link(tok, repeat('9', 64)) ->> 'state' = 'password' and public.signup_link(tok, null) ->> 'state' = 'password', 'sign-up: another browser needs the password';
+    assert public.signup_link(repeat('8', 64), dev) ->> 'state' = 'none', 'sign-up: a wrong link';
+    for i in 1..10 loop assert public.signup_password_try(tok), 'sign-up: ten tries'; end loop;
+    assert not public.signup_password_try(tok), 'sign-up: no eleventh try';
+
+    -- Sending again: once a minute, from the browser that signed up, and only the newest link works.
+    assert public.renew_signup(s1, dev, null, tok2) ->> 'status' = 'wait' and public.renew_signup(s1, repeat('9', 64), null, tok2) ->> 'status' = 'none', 'sign-up: wait a minute, and not from another browser';
+    update public.signups set link_sent_at = now() - interval '25 hours' where id = s1;
+    assert public.signup_link(tok, dev) ->> 'state' = 'expired', 'sign-up: links last 24 hours';
+    assert public.renew_signup(null, null, tok, tok2) ->> 'status' = 'saved', 'sign-up: a new link';
+    assert public.signup_link(tok, dev) ->> 'state' = 'none' and public.signup_link(tok2, dev) ->> 'state' = 'open', 'sign-up: only the newest link';
+
+    -- Off: no new links either. On: a wrong email can be put right 3 times.
+    reset role; update public.site_settings set self_signup_on = false; set local role service_role;
+    assert public.renew_signup(s1, dev, null, repeat('c', 64), 'else-su@example.org') ->> 'status' = 'off', 'sign-up: off sends nothing';
+    reset role; update public.site_settings set self_signup_on = true; set local role service_role;
+    perform public.start_signup('00000000-0000-4000-8000-00000000c106', 'typo0-su@example.org', 'Ty Po', 'Typo Band', 'director', 'event', k, hash, dev, repeat('d', 64), null);
+    for i in 1..3 loop assert public.renew_signup('00000000-0000-4000-8000-00000000c106', dev, null, md5('n' || i) || md5('m' || i), 'typo' || i || '-su@example.org') ->> 'status' = 'saved', 'sign-up: a corrected email'; end loop;
+    assert public.renew_signup('00000000-0000-4000-8000-00000000c106', dev, null, repeat('e', 64), 'typo4-su@example.org') ->> 'status' = 'often', 'sign-up: 3 corrections';
+
+    -- Limits stay with the address, whatever the sign-up.
+    perform public.start_signup(gen_random_uuid(), 'dana-su@example.org', 'Dana', 'Lakeside Band', 'director', 'event', k, hash, dev, repeat('1', 64), null);
+    perform public.start_signup(gen_random_uuid(), 'dana-su@example.org', 'Dana', 'Lakeside Band', 'director', 'event', k, hash, dev, repeat('2', 64), null);
+    assert public.start_signup(gen_random_uuid(), 'dana-su@example.org', 'Dana', 'Lakeside Band', 'director', 'event', k, hash, dev, repeat('3', 64), null) ->> 'status' = 'often', 'sign-up: four emails an hour';
+    reset role;
+
+    -- An offer that has ended counts as the website: its date and packages.
+    update public.campaigns set offer_ends_on = current_date - 1, packages = array['event'] where key = k;
+    set local role service_role;
+    assert public.start_signup('00000000-0000-4000-8000-00000000c105', 'late-su@example.org', 'Lee Ortiz', 'Late Band', 'director', 'event', k, hash, dev, repeat('b', 64), null) ->> 'status' = 'saved', 'sign-up: after the offer';
+    reset role;
+    assert (select campaign is null and free_until = '2027-06-30' from public.signups where email = 'late-su@example.org'), 'sign-up: an ended offer gives nothing';
+    update public.campaigns set offer_ends_on = current_date + 30, packages = array['event', 'schedule'] where key = k;
+
+    -- Opening needs that email's own proven sign-in.
+    begin perform public.open_signup(tok2, helper, 'su-lakeside'); assert false, 'sign-up: another person''s sign-in can''t open it';
+    exception when insufficient_privilege then null; end;
+    insert into auth.users (id, email, encrypted_password, created_at) values (dana, 'dana-su@example.org', 'someone else''s', now() - interval '1 hour');
+    assert public.signup_link(tok2, dev) ->> 'state' = 'password', 'sign-up: an unproven sign-in is asked for the password';
+    begin perform public.open_signup(tok2, dana, 'su-lakeside'); assert false, 'sign-up: the email must be proven';
+    exception when insufficient_privilege then null; end;
+    update auth.users set email_confirmed_at = now() where id = dana;
+    assert (select encrypted_password = '' from auth.users where id = dana), 'sign-up: a password typed before the email was proven never works';
+    update auth.users set encrypted_password = 'their own', email_confirmed_at = now() where id = dana;
+    assert (select encrypted_password = 'their own' from auth.users where id = dana), 'sign-up: their own password stays';
+    insert into auth.users (id, email, encrypted_password, created_at) values ('00000000-0000-4000-8000-00000000c107', 'made-su@example.org', 'ours', now());
+    update auth.users set email_confirmed_at = now() where id = '00000000-0000-4000-8000-00000000c107';
+    assert (select encrypted_password = 'ours' from auth.users where id = '00000000-0000-4000-8000-00000000c107'), 'sign-up: a sign-in we make and confirm in one step keeps its password';
+
+    insert into public.pilot_requests (name, email, organization, campaign, booth_only) values ('Dana', 'dana-su@example.org', 'Lakeside', k, true);
+    insert into public.booth_entrants (id, campaign, email, name, school, role) values (ent, k, 'dana-su@example.org', 'Dana Whitfield', 'Lakeside', 'director');
+    insert into public.booth_entries values (ent, 'form', 1);
+    set local role service_role;
+    org := public.open_signup(tok2, dana, 'su-lakeside');
+    assert public.open_signup(tok2, dana, 'su-lakeside-2') = org, 'sign-up: opening twice is one account';
+    reset role;
+    assert (select o.name = 'Lakeside Band' and o.package = 'event' and o.subscription_status = 'comped' and o.free_until = '2027-07-31' and o.campaign = k and o.self_signup_at is not null
+              from public.organizations o where o.id = org), 'sign-up: the package and the pilot they chose';
+    assert (select count(*) = 1 from public.organization_members where user_id = dana and role = 'owner' and organization_id = org), 'sign-up: they host it';
+    assert (select count(*) = 1 and bool_and(status = 'set_up' and organization_id = org and not booth_only and plan_code = 'event') from public.pilot_requests where email = 'dana-su@example.org'), 'sign-up: their card moves to Set up';
+    assert (select password_hash is null and opened_at is not null from public.signups where id = s1) and (select count(*) > 1 and bool_and(password_hash is null) from public.signups where email = 'dana-su@example.org')
+       and public.signup_link(repeat('1', 64), dev) ->> 'state' = 'used', 'sign-up: no password copies are left, and other sign-ups open nothing';
+    assert public.signup_link(tok2, dev) ->> 'state' = 'used', 'sign-up: a used link';
+
+    -- They see their own account, and nobody else's.
+    select id into other from public.organizations where id <> org limit 1;
+    assert other is not null, 'sign-up: another account to look for';
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', dana, 'email', 'dana-su@example.org', 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    assert (select count(*) = 1 and bool_and(id = org) from public.organizations), 'sign-up: only their own account';
+    assert not exists (select 1 from public.events where organization_id <> org and status = 'draft') and not exists (select 1 from public.organization_members where organization_id <> org)
+       and not exists (select 1 from public.profiles where id <> dana), 'sign-up: nobody else''s drafts, team, or details';
+    assert (public.my_drawing_entries() ->> 'entries')::int = 1 and not (public.my_drawing_entries() ->> 'earned')::boolean, 'sign-up: entries before';
+    insert into public.events (organization_id, name, slug, starts_on, ends_on, window_start, window_end, venue_address, event_type, created_by)
+    values (org, 'Spring Concert', 'spring-concert', current_date + 60, current_date + 60, now() + interval '60 days', now() + interval '60 days 3 hours', '1 Main St', 'volunteer', dana) returning id into ev;
+    insert into public.events (organization_id, name, slug, starts_on, ends_on, window_start, window_end, venue_address, event_type, created_by)
+    values (org, 'Fall Concert', 'fall-concert', current_date + 90, current_date + 90, now() + interval '90 days', now() + interval '90 days 3 hours', '1 Main St', 'volunteer', dana);
+    assert (public.my_drawing_entries() ->> 'entries')::int = 4 and (public.my_drawing_entries() ->> 'earned')::boolean, 'sign-up: the first event adds 3, once';
+    begin update public.organizations set package = 'free', free_until = '2030-01-01' where id = org; assert false, 'sign-up: nobody changes their own dates';
+    exception when insufficient_privilege then null; end;
+    reset role;
+
+    -- A new account sends fewer invitations.
+    insert into public.invitation_sends (organization_id) select org from generate_series(1, 15);
+    begin insert into public.invitation_sends (organization_id) values (org); assert false, 'sign-up: 15 invitations an hour';
+    exception when sqlstate 'P0001' then null; end;
+    insert into public.invitation_sends (organization_id) select other from generate_series(1, 16);
+
+    -- Someone who hosts already, and someone who only signs in to help.
+    set local role service_role;
+    assert public.start_signup(s2, 'dana-su@example.org', 'Dana', 'Second', 'director', 'event', null, hash, dev, repeat('4', 64), null) ->> 'status' = 'often', 'sign-up: the hour''s limit still holds';
+    reset role; delete from public.signup_sends; set local role service_role;
+    assert public.start_signup(s2, 'dana-su@example.org', 'Dana', 'Second', 'director', 'event', null, hash, dev, repeat('4', 64), null) ->> 'kind' = 'existing', 'sign-up: already an account';
+    assert public.signup_link(repeat('4', 64), dev) ->> 'state' = 'used', 'sign-up: their link opens nothing';
+    begin perform public.open_signup(repeat('4', 64), dana, 'su-second'); assert false, 'sign-up: no second account';
+    exception when sqlstate 'P0001' then null; end;
+    assert public.start_signup(s3, 'helper-su@example.org', 'Hal Reed', 'Oak PTA', 'booster', 'schedule', null, hash, dev, repeat('5', 64), null) ->> 'kind' = 'finish', 'sign-up: they only help';
+    perform public.start_signup(s3, 'helper-su@example.org', 'Hal Reed', 'Oak PTA', 'booster', 'schedule', null, hash, dev, repeat('5', 64), null);
+    assert (select password_hash is null from public.signups where id = s3), 'sign-up: their typed password isn''t kept';
+    assert public.signup_link(repeat('5', 64), null) ->> 'state' = 'confirm', 'sign-up: a button elsewhere';
+    org2 := public.open_signup(repeat('5', 64), helper, 'su-oak');
+    reset role;
+    assert (select status = 'set_up' and organization_id = org2 and self_signup_at is not null and program_role = 'booster' from public.pilot_requests where email = 'helper-su@example.org'), 'sign-up: a new card';
+
+    -- Someone whose account was closed can start again.
+    update public.organizations set closed_at = now() where id = org2;
+    assert public.signup_kind('helper-su@example.org') = 'finish', 'sign-up: a closed account doesn''t count';
+
+    -- Cleaned up.
+    update public.signups set opened_at = now() - interval '31 days' where id = s1;
+    update public.signups set link_sent_at = now() - interval '8 days' where id = s2;
+    assert public.purge_signups() = 2, 'sign-up: old ones go';
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+end $$;
+reset role;
+
 \echo 'All database security tests passed.'

@@ -300,6 +300,11 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
   alerts, Cloudflare Turnstile on public forms
 
 ## Recent changes (newest first)
+- 2026-12-29 (branch claude/practical-euler-xd7a6j, PR pending): self sign-up, part 1 of 2, off until switched on in Admin
+  (Self sign-up). People create their own account at /create-account from the website, the TMEA page, a prize page, or
+  Sign in, verify their email, and land in their first event on a pilot of the package they chose. New accounts show in
+  the Pipeline under Set up. A password typed before an email is proven stops working once it is. Decisions:
+  `docs/design-decisions/2026-12-29-self-sign-up.md`. Database update `20270316000000_self_sign_up.sql`
 - 2026-12-29 (branch claude/practical-euler-xd7a6j, PR pending): the pilot for other groups and Schedule Command on its own
   runs through February 1, 2027, not January 1 (quick fix, owner). Database update `20270315000000_other_groups_date.sql`
 - 2026-12-26 (branch claude/practical-euler-xd7a6j, PR pending): TMEA spin to win, part 3 of 3: book a call for 2 more entries,

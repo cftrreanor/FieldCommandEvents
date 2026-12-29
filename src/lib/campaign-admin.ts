@@ -45,13 +45,13 @@ export type Warnings<R> = {
 };
 
 /** The warnings for each request from a campaign, by id. An account the request itself set up isn't a warning. */
-export function campaignWarnings<R extends WarnRequest & { organization_id?: string | null; says_has_account?: boolean }>(
+export function campaignWarnings<R extends WarnRequest & { organization_id?: string | null; says_has_account?: boolean; self_signup_at?: string | null }>(
   requests: readonly R[],
   accounts: readonly CampaignAccount[],
 ): Map<string, Warnings<R>> {
   const out = new Map<string, Warnings<R>>();
   for (const r of requests) {
-    if (!r.campaign) continue;
+    if (!r.campaign && !r.self_signup_at) continue;
     const found = matchingAccounts(r, accounts).filter((a) => a.id !== r.organization_id);
     out.set(r.id, {
       accounts: found.filter((a) => onTeam(a, r.email)),

@@ -210,6 +210,8 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 ## Packages, pricing, and limits
 
 - Pilot: schools, PTOs, and booster clubs free through June 30, 2027 (except Schedule Command); everyone else ends February 1, 2027 (moved from January 1; owner, 2026-12-29); the owner updates existing accounts in Admin (2026-12-02-pilot-dates #1–3, #5).
+- Supabase's "Confirm email" is on; nothing left for the owner to check (owner's screenshot, 2026-12-29).
+- Self sign-up: from February 2, 2027, groups that aren't schools (and Schedule Command) send a request instead, until Stripe is ready (owner, 2026-12-29).
 - After a pilot ends, an account keeps what it made and publishes one volunteer event at a time, with 1 license (Admin's Packages page, "Free Account"; owner, 2026-12-29).
 - Free Teacher (conferences) is always free; accounts get meetings only if their package includes them (2026-12-02-pilot-dates #4, #8).
 - "We'll email you before your free period ends", with a reminder two weeks before (2026-12-02-pilot-dates #6).

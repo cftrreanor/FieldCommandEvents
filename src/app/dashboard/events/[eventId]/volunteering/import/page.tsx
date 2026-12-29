@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Badge } from "@/components/ui";
-import { FILLED, LINK } from "@/components/setup-parts";
+import { FILLED, LINK } from "@/lib/button-classes";
 import { getEventAccess } from "@/lib/data";
 import type { Choice } from "@/lib/imports";
 import { missing } from "@/lib/schema-check";

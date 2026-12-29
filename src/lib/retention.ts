@@ -47,6 +47,8 @@ export async function runRetention(admin: Admin) {
 
   const accountsClosed = await call("purge_closed_accounts");
   const pilotRequestsPurged = await call("purge_pilot_requests");
+  // Sign-ups nobody finished after 7 days, and finished ones' leftovers after 30.
+  await call("purge_signups");
   // Requests from the pricing page, a year after they're sent.
   const pricingRequestsPurged = await call("purge_pricing_requests");
   // Directors' details (2 years, or 30 days for those who asked), with their account link; a code never used after 7 days.

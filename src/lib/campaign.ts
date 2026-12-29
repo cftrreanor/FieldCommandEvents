@@ -273,7 +273,9 @@ export const ROLES = [
   { value: "staff", label: "Other school staff" },
 ] as const;
 export const programLabel = (v: string) => PROGRAMS.find((p) => p.value === v)?.label ?? v;
-export const roleLabel = (v: string | null | undefined) => ROLES.find((r) => r.value === v)?.label ?? "—";
+// "Teacher" and "someone else" come only from self sign-up (src/lib/sign-up.ts).
+export const roleLabel = (v: string | null | undefined) =>
+  ROLES.find((r) => r.value === v)?.label ?? (v === "teacher" ? "Teacher or director" : v === "other" ? "Someone else" : "—");
 /** "band and choir" */
 export const programWords = (vs: readonly string[]) => listWords(PROGRAMS.filter((p) => vs.includes(p.value)).map((p) => p.label.toLowerCase()));
 
@@ -392,7 +394,8 @@ export function sameSchool<T extends WarnRequest>(r: WarnRequest, all: readonly 
       o.campaign === r.campaign &&
       o.email.toLowerCase() !== r.email.toLowerCase() &&
       cleanSchool(o.organization) === key &&
-      (r.program_role === "booster" || o.program_role === "booster" || o.programs.some((p) => r.programs.includes(p))),
+      // Someone who created their own account wasn't asked which program.
+      (!r.programs.length || !o.programs.length || r.program_role === "booster" || o.program_role === "booster" || o.programs.some((p) => r.programs.includes(p))),
   );
 }
 

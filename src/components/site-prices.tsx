@@ -27,9 +27,10 @@ export function PricesHeaderLink({ live }: { live: boolean }) {
 /**
  * Where every "Get started" (and "Start free") goes: once the pilot is over and the pricing page is live, the pricing
  * request form, with the page's kind of event filled in; otherwise the form on the page (`joinHref`). One form, not two
- * (owner decision, follow-up check 2).
+ * (owner decision, follow-up check 2). During the pilot, with self sign-up on, people create their own account.
  */
-export function startHref(site: { live: boolean; afterPilot: boolean }, joinHref: string, kinds: readonly string[] = []): string {
+export function startHref(site: { live: boolean; afterPilot: boolean; signUp?: boolean }, joinHref: string, kinds: readonly string[] = []): string {
+  if (site.signUp && !site.afterPilot) return "/create-account";
   if (!(site.afterPilot && site.live)) return joinHref;
   return `/pricing/ask?start=1${kinds.length ? `&kinds=${kinds.map(encodeURIComponent).join(",")}` : ""}`;
 }
@@ -64,6 +65,7 @@ export const HEADER_CTA_CLASS =
 export function HeaderCta({
   afterPilot,
   live,
+  signUp = false,
   joinHref,
   label = "Join the pilot",
   afterLabel = "Get started",
@@ -71,6 +73,8 @@ export function HeaderCta({
 }: {
   afterPilot: boolean;
   live: boolean;
+  /** Self sign-up is on. */
+  signUp?: boolean;
   /** The pilot form: "#join" on its own page, "/#join" elsewhere. */
   joinHref: string;
   label?: string;
@@ -82,7 +86,7 @@ export function HeaderCta({
   const text = afterPilot ? afterLabel : label;
   // The request form says where it came from: "Get started: ask about a package" (Content F10).
   return (
-    <CtaLink href={startHref({ live, afterPilot }, joinHref, kinds)} className={HEADER_CTA_CLASS}>
+    <CtaLink href={startHref({ live, afterPilot, signUp }, joinHref, kinds)} className={HEADER_CTA_CLASS}>
       {text}
     </CtaLink>
   );

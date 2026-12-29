@@ -47,17 +47,34 @@ export const pricingPageLive = unstable_cache(
   { revalidate: 60, tags: ["pricing-page"] },
 );
 
+/** Self sign-up's switch, kept for a minute like the pricing page's. Off when it can't be read (before the database update, say). */
+export const selfSignUpOn = unstable_cache(
+  async (): Promise<boolean> => {
+    try {
+      const { data, error } = await createAdminClient().from("site_settings").select("self_signup_on").eq("id", true).maybeSingle();
+      return !error && Boolean(data?.self_signup_on);
+    } catch {
+      return false;
+    }
+  },
+  ["self-signup-on"],
+  { revalidate: 60, tags: ["pricing-page"] },
+);
+
 export type SitePricing = {
   live: boolean;
   /** The school pilot is over: every page's after-pilot words (the meetings page uses schedulePilotOver()). */
   afterPilot: boolean;
   phase: PilotPhase;
+  /** People can create their own account (Admin, Self sign-up). */
+  signUp: boolean;
 };
 
 /** Everything at once, for a page's header, menu, footer, and pilot lines. */
 export async function sitePricing(): Promise<SitePricing> {
   const phase = pilotPhase();
-  return { live: await pricingPageLive(), afterPilot: phase === "over", phase };
+  const [live, signUp] = await Promise.all([pricingPageLive(), selfSignUpOn()]);
+  return { live, afterPilot: phase === "over", phase, signUp };
 }
 
 /**

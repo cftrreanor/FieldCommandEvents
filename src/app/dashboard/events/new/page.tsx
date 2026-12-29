@@ -18,6 +18,8 @@ import { StartFromEvent, type PastEvent } from "../_components/start-from-event"
 import { duplicateCounts } from "@/lib/duplicate-event";
 import { canDuplicateKind, comesOverParts, listAnd, longRange } from "@/lib/duplicate-words";
 import { loadBrand } from "@/lib/badges";
+import { FirstEvent } from "../_components/first-event";
+import { myDrawingEntries } from "@/lib/drawing-entries";
 import { EventTypeChoices } from "@/components/event-type-picker";
 import { hasConferences, hasParents, isEventType } from "@/lib/event-types";
 import { endedSentence, loadAccountHost, loadAccountPlan, pickerGroups, planEnded, startableTypes, typeNotes, typeWords } from "@/lib/plan";
@@ -38,7 +40,7 @@ export const metadata: Metadata = { title: "New event" };
 export default async function NewEventPage({ searchParams }: PageProps<"/dashboard/events/new">) {
   const org = await getMyOrganization();
   if (!org) redirect("/dashboard");
-  const { type, on } = await searchParams;
+  const { type, on, first } = await searchParams;
   // The plan's own kinds come first in the picker; any other kind can be set up to try.
   // Before the packages update, teacher accounts host conferences only.
   const supabase = await createClient();
@@ -51,20 +53,29 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
       ? await supabase.from("events").select("name, event_type, status, starts_on, ends_on, timezone").eq("organization_id", org.id).eq("status", "published")
       : { data: null };
     const ended = endedSentence(plan, freeStatusLong(org), org.subscription_status, await accountCampaign(supabase, org.id));
+    const picker = (label?: string) => (
+      <EventTypeChoices
+        included={included}
+        notes={plan ? typeNotes(plan, published ?? []) : undefined}
+        lead={plan && planEnded(plan) ? "conference" : undefined}
+        groups={{ ...pickerGroups(plan, included, ended), ...(label ? { label } : {}) }}
+      />
+    );
+    // Straight from creating their own account (src/app/create-account), until the first event is saved.
+    if (first === "1" && plan && !ended) {
+      const [{ count }, entries] = await Promise.all([
+        supabase.from("events").select("id", { count: "exact", head: true }).eq("organization_id", org.id),
+        myDrawingEntries(supabase),
+      ]);
+      if (!count) return <FirstEvent packageName={plan.package_name} drawing={Boolean(entries && !entries.earned)} volunteers={!included || included.includes("volunteer")}>{picker(`Included in your ${plan.package_name} package`)}</FirstEvent>;
+    }
     return (
       <div className="mx-auto max-w-2xl">
         <Link href="/dashboard" className="text-sm text-muted hover:text-foreground">
           ← My events
         </Link>
         <h1 className="mt-3 text-3xl font-medium tracking-tight sm:text-4xl">What kind of event is this?</h1>
-        <div className="mt-8">
-          <EventTypeChoices
-            included={included}
-            notes={plan ? typeNotes(plan, published ?? []) : undefined}
-            lead={plan && planEnded(plan) ? "conference" : undefined}
-            groups={pickerGroups(plan, included, ended)}
-          />
-        </div>
+        <div className="mt-8">{picker()}</div>
       </div>
     );
   }

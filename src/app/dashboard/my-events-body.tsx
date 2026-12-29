@@ -39,7 +39,7 @@ import { draftStep, setupStepFacts, stepsKindFor } from "@/lib/setup-step-facts"
 import { createAdminClient, type createClient } from "@/lib/supabase/server";
 import { formatDate, formatTime, utcToZonedDate } from "@/lib/time";
 import { signupOpensLaterOn, signupState, signupWhen } from "@/lib/volunteer-signup";
-import { pilotOver, pricingPageLive } from "@/lib/site-pricing";
+import { pilotOver, pricingPageLive, selfSignUpOn } from "@/lib/site-pricing";
 import { startHref } from "@/components/site-prices";
 import { pilotCta } from "@/lib/pilot";
 import { freeContents } from "@/lib/campaign-server";
@@ -1060,13 +1060,14 @@ function PlanNotice({
 /** For helpers and directors who don't host: a way to start (or ask to). */
 async function RunYourOwnBox({ invited, folded }: { invited: boolean; folded: boolean }) {
   const afterPilot = pilotOver();
-  const live = await pricingPageLive();
+  const [live, signUp] = await Promise.all([pricingPageLive(), selfSignUpOn()]);
+  const creates = signUp && !afterPilot;
   const text = `Set up and run your contest, festival, or school event in one place.${
-    invited ? "" : afterPilot ? " Our team sets up each organizer account." : " Organizer accounts are by invitation while we're in the pilot."
+    invited || creates ? "" : afterPilot ? " Our team sets up each organizer account." : " Organizer accounts are by invitation while we're in the pilot."
   }`;
   const ask = invited
     ? { href: "/dashboard/setup", label: "Set up your account" }
-    : { href: startHref({ live, afterPilot }, "/#join"), label: afterPilot ? pilotCta(afterPilot) : "Ask for an invitation" };
+    : { href: startHref({ live, afterPilot, signUp }, "/#join"), label: creates ? "Create an account" : afterPilot ? pilotCta(afterPilot) : "Ask for an invitation" };
   return <RunYourOwn initiallyFolded={folded} text={text} ask={ask} />;
 }
 

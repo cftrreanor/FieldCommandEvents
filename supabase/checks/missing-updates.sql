@@ -633,7 +633,26 @@ with expected(migration, kind, a, b) as (values
   ('20270314000000_tmea_calls','body','booth_page','''offer_ends_on'', c.offer_ends_on, ''now'', now(), ''calls'', public.booth_call_event(c.key) is not null,'),
   ('20270314000000_tmea_calls','body','booth_prize_page','from booth_draws d where d.entrant_id = e.id order by d.drawn_at desc limit 1),'),
   ('20270314000000_tmea_calls','body','admin_booth_draw','case when p_kind = ''timed'' then date_trunc(''minute'', now() + interval ''11 minutes'' - interval ''1 microsecond'') end, auth.uid(), coalesce(names, ''{}''));'),
-  ('20270315000000_other_groups_date','body','create_organization','when ''schedule'' then date ''2027-02-01''')
+  ('20270315000000_other_groups_date','body','create_organization','when ''schedule'' then date ''2027-02-01'''),
+  ('20270316000000_self_sign_up','column','site_settings','self_signup_on'),
+  ('20270316000000_self_sign_up','table','signups',''),
+  ('20270316000000_self_sign_up','table','signup_sends',''),
+  ('20270316000000_self_sign_up','column','organizations','self_signup_at'),
+  ('20270316000000_self_sign_up','column','pilot_requests','self_signup_at'),
+  ('20270316000000_self_sign_up','function','admin_set_self_signup',''),
+  ('20270316000000_self_sign_up','function','signup_free_until',''),
+  ('20270316000000_self_sign_up','function','signup_kind',''),
+  ('20270316000000_self_sign_up','function','take_signup_send',''),
+  ('20270316000000_self_sign_up','function','start_signup',''),
+  ('20270316000000_self_sign_up','function','renew_signup',''),
+  ('20270316000000_self_sign_up','function','signup_link',''),
+  ('20270316000000_self_sign_up','function','signup_password_try',''),
+  ('20270316000000_self_sign_up','function','open_signup',''),
+  ('20270316000000_self_sign_up','function','purge_signups',''),
+  ('20270316000000_self_sign_up','function','my_drawing_entries',''),
+  ('20270316000000_self_sign_up','trigger','events','events_booth_first_event'),
+  ('20270316000000_self_sign_up','trigger','invitation_sends','invitation_sends_new_account'),
+  ('20270316000000_self_sign_up','trigger','band_invitations','band_invitations_new_account')
 ), found as (
   select e.*, case e.kind
     when 'table' then to_regclass('public.' || e.a) is not null

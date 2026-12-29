@@ -191,7 +191,7 @@ export default async function AdministratorsPage() {
         <Link href="/login" className={headerLinkClass}>
           Sign in
         </Link>
-        <HeaderCta afterPilot={after} live={site.live} joinHref="#join" />
+        <HeaderCta afterPilot={after} live={site.live} signUp={site.signUp} joinHref="#join" />
       </HeaderBar>
 
       <main className="flex-1">

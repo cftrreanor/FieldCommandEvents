@@ -20,6 +20,7 @@ export function PrizeView({
   qr,
   fresh,
   banner,
+  signUp = false,
 }: {
   /** Null in an admin's preview: nothing is remembered. */
   token: string | null;
@@ -29,6 +30,8 @@ export function PrizeView({
   /** They just spun. */
   fresh: boolean;
   banner?: ReactNode;
+  /** Self sign-up is on: the offer's button goes straight to the form, with their details filled in. */
+  signUp?: boolean;
 }) {
   const [now, setNow] = useState(() => new Date(page.now));
   const [news, setNews] = useState<Pick<PrizePage, "entries" | "spin" | "draw" | "call_at"> | null>(null);
@@ -85,8 +88,8 @@ export function PrizeView({
   const canSpin = m.state === "open" && p.spin?.day !== today;
   const offer = (cls: string) =>
     canOffer && (
-      <Link href={OFFER} className={`${cls} w-full`}>
-        See our {page.short_name.replace(/ \d{4}$/, "")} offer
+      <Link href={signUp && token ? `/create-account?prize=${token}` : OFFER} className={`${cls} w-full`}>
+        {signUp && token ? "Create your free account" : `See our ${page.short_name.replace(/ \d{4}$/, "")} offer`}
       </Link>
     );
 
