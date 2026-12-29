@@ -21876,6 +21876,12 @@ begin
     assert (select status from public.billing_subscriptions where organization_id = other_org) = 'ended', 'canceled before its day';
     assert (select package = 'event' and subscription_status = 'comped' from public.organizations where id = other_org), 'the free period carries on';
 
+    -- A switch's charge without its dates keeps the next charge day.
+    insert into public.billing_subscriptions (organization_id, package_code, billing, status, price_cents, starts_on, paid_through, next_charge_on, stripe_subscription_id)
+    values (other_org, 'event', 'monthly', 'active', 12500, today, today + 29, today + 30, 'sub_ord_1');
+    perform public.billing_monthly_charge(other_org, 'sub_ord_1', 'in_ord_1', true, 4000, 330, null, null, null, null, null, 'upgrade');
+    assert (select next_charge_on = today + 30 and paid_through = today + 29 from public.billing_subscriptions where stripe_subscription_id = 'sub_ord_1'), 'the next charge day stays';
+
     -- The teacher rate's code: the Account Host only, 5 tries, 5 codes a day, and only the newest works.
     begin perform public.billing_teacher_code(org, marcus, 'Oak High', 'm@oak.example', 'h0'); assert false, 'teacher code: not a Co-host'; exception when insufficient_privilege then null; end;
     perform public.billing_teacher_code(org, dana, 'Oak High', 'd@oak.example', 'h1');

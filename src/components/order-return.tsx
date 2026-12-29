@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { checkOrder } from "@/app/dashboard/order/actions";
 import { Callout } from "@/components/callout";
 import { LINK } from "@/lib/button-classes";
@@ -30,8 +30,14 @@ function Checking({ id, on }: { id: string; on: "account" | "event" }) {
       const got = await checkOrder(id).catch(() => undefined);
       if (stopped) return;
       if (got === null) return setGone(true);
+      if (got && !got.wait) {
+        // Together, so "is on" never shows above a card that's still the old one.
+        return startTransition(() => {
+          setWords(got);
+          router.refresh();
+        });
+      }
       if (got) setWords(got);
-      if (got && !got.wait) return router.refresh();
       const waited = Date.now() - started;
       if (waited > 30_000) setSlow(true);
       if (waited < 180_000) timer = setTimeout(ask, waited > 30_000 ? 5000 : 2000);

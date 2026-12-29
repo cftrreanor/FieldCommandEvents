@@ -140,7 +140,7 @@ async function taxed(f: Facts, cents: number, calls: Calls) {
   return { cents: t.cents, row: { label: !f.certificate && where ? `Sales tax (${where})` : label, value: money(t.cents) }, place: t.place, zipError: null, missing: null };
 }
 
-const REFUND_HOW = "Refunds go back to the card that paid. Get one from your Account page.";
+const REFUND_HOW = "Refunds go back to the card that paid. Write to us for one, from your Account page.";
 const PAY_PAGE = "Card or bank account, on Stripe's secure page";
 const NEVER_SEE = "We never see your card number.";
 
@@ -531,7 +531,7 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
   }
   const on = when === "now" ? f.today : when === "renewal" ? renewal : after!.start;
   const lines = from ? endsLines(from, pkg, f.team, words) : [];
-  if (lines.length) v.ends = { title: `When ${fromName} ends on ${day(on)}`, lines };
+  if (lines.length) v.ends = { title: `When ${fromName} ends on ${day(when === "renewal" ? s.through : on)}`, lines };
   if (when !== "renewal") {
     const full: Row = { label: `Full difference, ${whole} ((${price(old)} − ${price(cents)}) × ${n}/12)`, value: money(s.differenceCents), quiet: when === "after_event" };
     const taxBack = withTax(back) - back;

@@ -323,7 +323,6 @@ as $$
 $$;
 revoke execute on function public.billing_months_left(date, date) from public, anon, authenticated;
 grant execute on function public.billing_months_left(date, date) to service_role;
-grant execute on function public.billing_months_left(date, date) to service_role;
 
 -- The last published event still to come that a package doesn't include and no pass covers (B10a).
 create or replace function public.billing_blocking_event(p_org uuid, p_package text)
@@ -656,7 +655,7 @@ begin
          set status = case when status = 'canceled' then 'canceled' else 'active' end,
              starts_on = coalesce(starts_on, p_covers_from),
              paid_through = greatest(coalesce(paid_through, p_covers_through), p_covers_through),
-             next_charge_on = case when status = 'canceled' then null else p_covers_through + 1 end,
+             next_charge_on = case when status = 'canceled' then null else coalesce(p_covers_through + 1, next_charge_on) end,
              failed_at = null, grace_until = null, updated_at = now()
        where id = s.id;
     elsif s.status <> 'past_due' then

@@ -57,6 +57,7 @@ test("back from paying", () => {
   assert.equal(doneWords({ ...o, kind: "monthly", mode: "save_card", payment: null }).title, "Card saved. Event Command is on monthly.");
   assert.equal(doneWords({ ...o, kind: "pass", name: "Band contest pass" }).title, "Band contest pass added");
   assert.equal(doneWords({ ...o, status: "open" }).wait, true);
+  assert.match(switchedWords("back")!.text, /refunding the difference/);
   assert.equal(switchedWords("else"), null);
 });
 

@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { cardPaymentsOn } from "@/lib/billing-run";
 import { brand } from "@/lib/brand";
 import { LINK } from "@/lib/button-classes";
-import { defaultPackage, orderWho, quote, type Ask } from "@/lib/order-server";
+import { defaultBilling, defaultPackage, orderWho, quote, type Ask } from "@/lib/order-server";
 import { OrderForm } from "./order-form";
 
 export const metadata: Metadata = { title: "Order" };
@@ -36,7 +36,9 @@ export default async function OrderPage({ searchParams }: PageProps<"/dashboard/
   }
   const code = pass || keep ? null : (one("package") ?? (await defaultPackage(who)));
   if (!pass && !keep && !code) redirect("/dashboard/account?package=1");
-  const ask: Ask = { package: code, pass, keep, setup, billing: one("billing") === "monthly" ? "monthly" : "yearly", when: one("when") };
+  const asked = one("billing");
+  const billing = asked === "monthly" || asked === "yearly" ? asked : await defaultBilling(who);
+  const ask: Ask = { package: code, pass, keep, setup, billing, when: one("when") };
   const first = await quote(who, ask);
   if (first.state !== "ok") {
     return (

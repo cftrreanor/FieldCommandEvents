@@ -239,6 +239,12 @@ export async function defaultPackage(who: Who): Promise<string | null> {
   return tiers.some((t) => t.code === org?.package && isOfferedPackage(t)) ? (org!.package as string) : null;
 }
 
+/** How they pay now: a monthly account changing its package stays monthly unless it asks for yearly. */
+export async function defaultBilling(who: Who): Promise<"yearly" | "monthly"> {
+  const { data } = await createAdminClient().from("billing_subscriptions").select("billing").eq("organization_id", who.org.id).neq("status", "ended").maybeSingle();
+  return data?.billing === "monthly" ? "monthly" : "yearly";
+}
+
 const ACCOUNT = "/dashboard/account";
 /** Where they land after paying: the event a pass is for, or the Account page. */
 const doneUrl = (pass: string | null, order: string) => `${pass ? `/dashboard/events/${pass}` : ACCOUNT}?order=${order}`;
@@ -451,15 +457,16 @@ async function placeDowngrade(p: Placing, act: Extract<Built["act"], { do: "down
     const down = await changePublished(act.cancel.id, false);
     if (down.error) return { error: down.error };
   }
+  let back: unknown;
   try {
-    await p.ctx.rpc("billing_downgrade_now", { p_org: p.who.org.id, p_user: p.who.user.id, p_package: p.ask.package, p_price: act.price, p_reason: p.reason });
+    back = await p.ctx.rpc("billing_downgrade_now", { p_org: p.who.org.id, p_user: p.who.user.id, p_package: p.ask.package, p_price: act.price, p_reason: p.reason });
   } catch (e) {
     if (!act.cancel) throw e;
     console.error("Switching after unpublishing failed", e);
     return { error: `${act.cancel.name} is unpublished now, but the switch didn't go through. ${e instanceof DbError && e.code === "P0001" ? `${e.message}.` : "Try again."}` };
   }
   await settle(p.who.org.id);
-  return { go: `${ACCOUNT}?switched=now` };
+  return { go: `${ACCOUNT}?switched=${Number(back) > 0 ? "back" : "now"}` };
 }
 
 export type OrderState = { status: "open" | "processing" | "done" | "expired" | "failed" };

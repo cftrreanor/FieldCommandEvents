@@ -125,10 +125,10 @@ export function OrderForm({ first, ask: start, back, left }: { first: Ok; ask: A
     <div>
       {title}
       {left && (
-        <Callout tone="warning" className="mt-4">
+        <div className="mt-4 rounded-lg border border-brand/40 bg-brand-soft px-4 py-3 text-sm leading-6">
           <p className="font-semibold">No payment made. Nothing changed.</p>
           <p>Your choices are still here.</p>
-        </Callout>
+        </div>
       )}
       {unlocked && !q.teacher && (
         <Callout tone="success" className="mt-4">

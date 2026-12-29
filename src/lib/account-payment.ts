@@ -170,6 +170,8 @@ export function doneWords(o: DoneFacts): DoneWords {
 export const switchedWords = (s: string | undefined): { title: string; text: string } | null =>
   s === "now"
     ? { title: "You've switched packages", text: "What you have now is below." }
+    : s === "back"
+      ? { title: "You've switched packages", text: "We're refunding the difference to how you paid. Banks usually take 5 to 10 days to show it." }
     : s === "later"
       ? { title: "Your switch is set up", text: "Nothing was charged today. The dates are below, and you can take it off before then." }
       : s === "kept"
