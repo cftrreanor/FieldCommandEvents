@@ -47,9 +47,10 @@ was canceled). It sends these to one web address, called a webhook.
 1. In Stripe (in the sandbox): **Developers → Webhooks → Add endpoint** (in newer screens: **Workbench → Webhooks →
    Create an event destination**, then pick **Webhook endpoint**).
 2. **Endpoint URL:** `https://qa.fieldcommandevents.com/api/stripe/webhook`
-3. **Events to send:** pick these seven (type each name in the search box and tick it):
+3. **Events to send:** pick these eight (type each name in the search box and tick it):
    - `checkout.session.completed`
    - `checkout.session.async_payment_succeeded`
+   - `checkout.session.async_payment_failed` (added with part 2: a bank payment that fails days later)
    - `customer.subscription.created`
    - `customer.subscription.updated`
    - `customer.subscription.deleted`
@@ -92,6 +93,28 @@ Our site sends its own receipts and payment emails, with the right dates and wor
 
 Tell me "Stripe test mode is set up" when it's done. If a step looks different from what's written here, send me a
 screenshot of the screen (with no keys showing) and I'll point to the right button.
+
+---
+
+## Trying part 2: ordering and paying (QA site)
+Do these once, before your first test order:
+
+1. **Database:** run `supabase/migrations/20270320000000_stripe_orders.sql` in the QA site's Supabase SQL Editor.
+2. **One more webhook event:** in Stripe (in the sandbox), open **Workbench → Webhooks →** your endpoint **→ Edit
+   destination**, tick `checkout.session.async_payment_failed`, and save.
+3. **Sales tax (optional; leave it for later if you like):** in Stripe (in the sandbox), open **Tax → Settings**, and
+   add your head office address. Under **Registrations**, add **Texas**. This is practice mode: it registers nothing
+   with the state.
+4. **Turn it on:** on the QA site, open **Admin → Packages → Payments** and switch **Card payment** and **Monthly
+   payment** on. Switch **Sales tax** on only if you did step 3. Leave all three off on the live site.
+
+Then place a test order:
+
+1. On the QA site: **QA tools → Payments → Clear payments**, so your test account starts fresh.
+2. Open **Account → Set up payment** (or **Choose a package**).
+3. Pick yearly or monthly, and tap the button at the bottom. Stripe's page opens.
+4. Pay with card `4242 4242 4242 4242`, any future date, any 3 digits, and any ZIP.
+5. You land back on Account, which says what's on. The receipt is in the QA **Outbox**.
 
 ---
 

@@ -102,3 +102,22 @@ for 8 months is $1,000.00, or $375.00 for May, June, and July ($1,500 × 3/12).
 | 39 | Admin Change package on paying accounts | Owner (Claude's pick): **kept**, for requests by phone or email | |
 | 40 | "Pay on [date]" vs "Pay later" | Owner (Claude's pick): **"Pay on [date]"** | Says exactly when the charge happens (no surprises, #27) |
 | 41 | Paying early from the Account card (09b) | Owner (Claude's pick): **the year's dates don't move** | |
+
+## Part 2 build notes (2026-12-29)
+
+Built from the approved v2 mock-ups. Differences, for the owner to accept or change at the PR:
+
+- **Hidden until its part is built:** "Get an invoice" (5), "Ask someone else to pay" and asking the Account Host (4),
+  "No school email? Ask us to check" (6), and on Account the receipt, refund, update card, and cancel links (3). Until
+  part 3, the card says to write to us for those.
+- **Account:** the heading stays "Your package: Event Command", and what's included stays a list, as today. The first
+  monthly charge says "$125 plus any sales tax", because the tax is worked out on the day. "Pay $1,082.50 now" (09b) is
+  reached through "Change payment setup".
+- **Publish:** the pass-added message (08c) is at the top of the event's page, with "Go to Publish". Every kind of
+  event gets the "Get a pass" and "See packages" buttons, not only band contests.
+- **Switching a yearly package today with an event in the way (04f):** the event is unpublished, not canceled, because
+  the app has no "canceled" state for an event.
+- **Added:** "Keep Event Command" (takes off a switch that's set up; planned for part 3), an email when a bank payment
+  fails days later, "Your bank payment is on its way" while one clears, a note that a refund is coming after switching
+  to a smaller package, and a Sales tax switch in Admin, off to start.
+- An account that pays, or has a card saved, can't use the pilot's free package switch anymore.

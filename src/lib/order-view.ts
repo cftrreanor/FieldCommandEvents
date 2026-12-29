@@ -173,11 +173,11 @@ function base(f: Facts, billing: Billing): OrderView {
   };
 }
 
-/** The ZIP and tax-exempt boxes: not asked again once we have them (01e, 04). */
-function taxBoxes(f: Facts, v: OrderView, t: { place: string | null; zipError: string | null }, again: boolean) {
+/** The ZIP and tax-exempt boxes: not asked again once we have them (01e, 04). A teacher pays for their own classes, so no tax-exempt box (#33). */
+function taxBoxes(f: Facts, v: OrderView, t: { place: string | null; zipError: string | null }, again: boolean, rate: Rate = "standard") {
   if (!f.taxOn) return;
   if (!(f.zip && !t.zipError && (again || f.certificate?.accepted))) v.zip = { value: f.zip ?? "", place: t.place, error: t.zipError };
-  if (!f.certificate?.accepted) v.exempt = { certificate: f.certificate?.name ?? null, locked: false };
+  if (rate !== "teacher" && !f.certificate?.accepted) v.exempt = { certificate: f.certificate?.name ?? null, locked: false };
 }
 
 /** An event's one-time pass (01c). */
@@ -280,7 +280,7 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
         ],
       };
     } else if (billing === "yearly") v.billingNote += ` Covers ${day(start)} through ${day(through)}. ${next}`;
-    taxBoxes(f, v, t, false);
+    taxBoxes(f, v, t, false, rate);
     v.missing = t.missing;
     v.rows = [{ label: line, value: money(cents) }, ...(t.row ? [t.row] : [])];
     if (later) {
@@ -353,7 +353,7 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
         `Your year starts ${start.endsWith("-01") ? `at the start of ${month}` : day(start)} and covers ${day(start)} through ${day(through)}. ${next}`,
         `Yearly is paid once and never renews on its own. Monthly stops: there's no ${day(sub.next_charge_on ?? addDays(start, 30))} charge.`,
       ];
-      taxBoxes(f, v, t, true);
+      taxBoxes(f, v, t, true, rate);
       v.missing = t.missing;
       v.total = total;
       v.rows = [
@@ -383,7 +383,7 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
         { value: "today", label: `Pay ${money(total)} today`, text: `Your year still starts ${day(start)}.` },
       ],
     };
-    taxBoxes(f, v, t, true);
+    taxBoxes(f, v, t, true, rate);
     v.missing = t.missing;
     v.total = today ? total : 0;
     v.rows = [
@@ -431,7 +431,7 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
     v.lead = nowPart
       ? [`${pkg.name} starts as soon as it's paid. You pay ${money(nowPart.total)} today for the rest of this month, then ${money(monthTotal)} on ${eachMonthOn(end).replace(/ of each month.*/, "")}.`]
       : [`${pkg.name} starts as soon as it's paid. You pay today for the rest of this month.`];
-    taxBoxes(f, v, month, true);
+    taxBoxes(f, v, month, true, rate);
     v.missing = month.missing;
     if (pending) {
       v.lead = [`You're set to switch to ${pending.name} on ${day(pending.starts_on)}. Keep ${from?.name ?? "your package"} first, then come back to switch to ${pkg.name}.`];
@@ -476,7 +476,7 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
     v.lead = [
       `You pay the difference for the ${n === 1 ? "whole month" : `${n} whole months`} left. ${pkg.name} switches on when it's paid, and your year still ends ${day(s.through)}. Next renewal: ${day(addDays(s.through, 1))}.`,
     ];
-    taxBoxes(f, v, t, true);
+    taxBoxes(f, v, t, true, rate);
     v.missing = t.missing;
     v.total = s.differenceCents + t.cents;
     const big = Math.round((cents * n) / 12);

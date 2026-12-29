@@ -210,6 +210,20 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('tax-certificates', 'tax-certificates', false, 10485760, array['application/pdf', 'image/jpeg', 'image/png'])
 on conflict (id) do nothing;
 
+-- Certificate files nothing points to any more (a closed account's, a replaced one, an upload never finished), once
+-- they're a day old: the daily job takes them out of storage (src/lib/retention.ts).
+create or replace function public.tax_certificate_orphans(p_limit integer default 1000)
+returns setof text
+language sql stable security definer set search_path = public
+as $$
+  select o.name from storage.objects o
+   where o.bucket_id = 'tax-certificates' and o.created_at < now() - interval '1 day'
+     and not exists (select 1 from tax_certificates c where c.file_path = o.name)
+   order by o.created_at limit greatest(coalesce(p_limit, 1000), 1);
+$$;
+revoke execute on function public.tax_certificate_orphans(integer) from public, anon, authenticated;
+grant execute on function public.tax_certificate_orphans(integer) to service_role;
+
 -- 2. The clockwork -----------------------------------------------------------------------------------------------
 create or replace function public.billing_sync_org(p_org uuid)
 returns void

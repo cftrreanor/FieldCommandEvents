@@ -712,7 +712,8 @@ with expected(migration, kind, a, b) as (values
   ('20270320000000_stripe_orders','body','billing_monthly_charge','n billing_next;'),
   ('20270320000000_stripe_orders','body','billing_run_due','charge uuid[] := ''{}'';'),
   ('20270320000000_stripe_orders','body','qa_clear_payments','delete from billing_next where organization_id = p_org;'),
-  ('20270320000000_stripe_orders','body','billing_checkout_paid','The package goes on when the paid time starts: billing_sync_org, below.')
+  ('20270320000000_stripe_orders','body','billing_checkout_paid','The package goes on when the paid time starts: billing_sync_org, below.'),
+  ('20270320000000_stripe_orders','function','tax_certificate_orphans','')
 ), found as (
   select e.*, case e.kind
     when 'table' then to_regclass('public.' || e.a) is not null

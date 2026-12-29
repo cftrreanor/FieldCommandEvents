@@ -21882,6 +21882,15 @@ begin
     perform public.billing_monthly_charge(other_org, 'sub_ord_1', 'in_ord_1', true, 4000, 330, null, null, null, null, null, 'upgrade');
     assert (select next_charge_on = today + 30 and paid_through = today + 29 from public.billing_subscriptions where stripe_subscription_id = 'sub_ord_1'), 'the next charge day stays';
 
+    -- A certificate file nothing points to is cleaned up after a day; one in use, or just uploaded, stays.
+    reset role;
+    insert into public.tax_certificates (organization_id, uploaded_by, file_path, file_name) values (org, dana, org || '/kept.pdf', 'kept.pdf');
+    insert into storage.objects (bucket_id, name, created_at) values ('tax-certificates', org || '/kept.pdf', now() - interval '3 days'),
+      ('tax-certificates', org || '/loose.pdf', now() - interval '3 days'), ('tax-certificates', org || '/new.pdf', now());
+    assert (select array_agg(x) from public.tax_certificate_orphans(10) x) = array[org || '/loose.pdf'], 'only the loose, day-old file';
+    assert not has_function_privilege('authenticated', 'public.tax_certificate_orphans(integer)', 'execute'), 'the server''s only';
+    set local role service_role;
+
     -- The teacher rate's code: the Account Host only, 5 tries, 5 codes a day, and only the newest works.
     begin perform public.billing_teacher_code(org, marcus, 'Oak High', 'm@oak.example', 'h0'); assert false, 'teacher code: not a Co-host'; exception when insufficient_privilege then null; end;
     perform public.billing_teacher_code(org, dana, 'Oak High', 'd@oak.example', 'h1');

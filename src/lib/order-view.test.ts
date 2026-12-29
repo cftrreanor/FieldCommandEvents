@@ -80,6 +80,7 @@ test("01h: the teacher rate", async () => {
   const b = await show(facts({ today: "2027-01-08", teacher: true }), schedule);
   assert.equal(b.view.billingNote, "Yearly is paid once and never renews on its own. Covers Jan 8, 2027 through Jan 7, 2028. Next renewal: Jan 8, 2028.");
   assert.deepEqual(rows(b), ["Schedule Command, yearly, teacher rate | $48.00", "Sales tax (Melissa, TX 8.25%) | $3.96", "Due today | $51.96"]);
+  assert.equal(b.view.exempt, null, "no tax-exempt box on a teacher's own order (#33)");
 });
 
 test("04a: monthly to yearly, charged when the paid month ends", async () => {

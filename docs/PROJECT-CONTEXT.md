@@ -301,6 +301,13 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
   alerts, Cloudflare Turnstile on public forms
 
 ## Recent changes (newest first)
+- 2026-12-29 (branch claude/festive-hopper-jtpvat, PR pending): Stripe payments, part 2 of 6: ordering and paying. The
+  order page (`/dashboard/order`: packages, passes, renewals, switches, tax-exempt, the teacher rate by school email),
+  coming back from Stripe, Account's paid states, buying a pass or package at Publish, payment setup at first sign-in,
+  our receipts, and a Sales tax switch in admin. What each screen says is in `src/lib/order-view.ts`; what it asks Stripe
+  for is in `src/lib/order-stripe.ts`; each payment is recorded once, in the database. Everything stays hidden until
+  Card payment is on. Still to come: refunds, card changes, failed-card and reminder emails (part 3), asking someone
+  else to pay (4), invoices (5), checks by hand (6). Database update: `20270320000000_stripe_orders.sql`.
 - 2026-12-29 (branch claude/festive-hopper-jtpvat, PR pending): Stripe payments, a missed cancellation, found testing
   part 1 on QA. When a failed card's 14 days ran out, the site moved the account to Free but asked Stripe to cancel only
   once, while its test clock was still moving, so monthly stayed on in Stripe. Now what ended here stays on a list

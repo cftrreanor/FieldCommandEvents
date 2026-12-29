@@ -77,6 +77,19 @@ export async function runRetention(admin: Admin) {
     else sponsorFilesRemoved += batch.length;
   }
 
+  // Tax-exemption certificates nothing points to any more, a closed account's included.
+  let certificatesRemoved = 0;
+  const { data: loose, error: looseError } = await admin.rpc("tax_certificate_orphans", { p_limit: 1000 });
+  if (looseError && !isSchemaError(looseError)) console.error("tax_certificate_orphans failed", looseError);
+  const certificates = (loose ?? []) as string[];
+  for (let i = 0; i < certificates.length; i += 100) {
+    const batch = certificates.slice(i, i + 100);
+    const { error } = await admin.storage.from("tax-certificates").remove(batch);
+    // Left for tomorrow on a failure.
+    if (error) console.error("Removing unused tax certificates failed", error);
+    else certificatesRemoved += batch.length;
+  }
+
   // Feedback a year old: screenshots out of storage, then their rows (a row left behind is retried tomorrow),
   // then the feedback that had no screenshot.
   let feedbackPurged = 0;
@@ -108,5 +121,5 @@ export async function runRetention(admin: Admin) {
     else usersDeleted++;
   }
 
-  return { accountsClosed, usersDeleted, pilotRequestsPurged, pricingRequestsPurged, bandDetailsRemoved, pendingRegistrationsRemoved, boothSpinsRemoved, boothContactsRemoved, bandPrefillsRemoved, copyRemovalsCleared, filesDeleted, sponsorsPurged, sponsorLogosCleared, sponsorFilesRemoved, feedbackPurged };
+  return { accountsClosed, usersDeleted, pilotRequestsPurged, pricingRequestsPurged, bandDetailsRemoved, pendingRegistrationsRemoved, boothSpinsRemoved, boothContactsRemoved, bandPrefillsRemoved, copyRemovalsCleared, filesDeleted, sponsorsPurged, sponsorLogosCleared, sponsorFilesRemoved, certificatesRemoved, feedbackPurged };
 }
