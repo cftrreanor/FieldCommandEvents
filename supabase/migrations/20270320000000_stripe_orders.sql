@@ -509,6 +509,9 @@ begin
     return null;
   end if;
   -- Monthly set up to follow the paid time they have now: it starts then (billing_next_start).
+  update billing_next set stripe_subscription_id = p_stripe_subscription
+   where organization_id = p_org and how = 'saved_card' and billing = 'monthly' and stripe_subscription_id is null and p_stripe_status = 'trialing'
+     and not exists (select 1 from billing_subscriptions where stripe_subscription_id = p_stripe_subscription);
   if exists (select 1 from billing_next where organization_id = p_org and stripe_subscription_id = p_stripe_subscription) then
     return null;
   end if;
@@ -834,6 +837,11 @@ begin
   elsif exists (select 1 from billing_next where organization_id = p_org and how = 'paid') then
     raise exception 'Your next year is paid already' using errcode = 'P0001';
   end if;
+  -- A bank payment takes days: nobody pays twice while one is on its way.
+  if exists (select 1 from billing_orders where organization_id = p_org and status = 'processing' and mode = 'checkout'
+               and (case when kind = 'pass' then event_id end) is not distinct from (case when p_kind = 'pass' then p_event end)) then
+    raise exception 'A payment for this is on its way already. We''ll email you when it goes through' using errcode = 'P0001';
+  end if;
   select * into o from billing_orders
    where organization_id = p_org and status = 'open' and (case when kind = 'pass' then event_id end) is not distinct from (case when p_kind = 'pass' then p_event end)
      for update;
@@ -892,6 +900,16 @@ as $$
 $$;
 revoke execute on function public.billing_order_close(uuid, text) from public, anon, authenticated;
 grant execute on function public.billing_order_close(uuid, text) to service_role;
+
+-- A bank payment is on its way: Stripe says in a few days whether it went through.
+create or replace function public.billing_order_waiting(p_order uuid)
+returns void
+language sql security definer set search_path = public
+as $$
+  update billing_orders set status = 'processing' where id = p_order and status = 'open';
+$$;
+revoke execute on function public.billing_order_waiting(uuid) from public, anon, authenticated;
+grant execute on function public.billing_order_waiting(uuid) to service_role;
 
 -- Paid. Once per order, however often Stripe says so. p_amount_cents is before tax.
 create or replace function public.billing_order_paid(p_order uuid, p_amount_cents integer, p_tax_cents integer, p_session text, p_invoice text,
@@ -1051,12 +1069,26 @@ $$;
 revoke execute on function public.billing_order_card_saved(uuid, text, text, text, text) from public, anon, authenticated;
 grant execute on function public.billing_order_card_saved(uuid, text, text, text, text) to service_role;
 
+-- What the server needs to name and time a monthly payment in Stripe.
+create or replace function public.billing_order_place(p_order uuid)
+returns jsonb
+language sql stable security definer set search_path = public
+as $$
+  select jsonb_build_object('name', t.name, 'timezone', g.default_timezone, 'now', public.billing_now(g.id))
+    from billing_orders o join organizations g on g.id = o.organization_id left join plan_tiers t on t.code = o.package_code where o.id = p_order;
+$$;
+revoke execute on function public.billing_order_place(uuid) from public, anon, authenticated;
+grant execute on function public.billing_order_place(uuid) to service_role;
+
 -- Monthly from a saved card is set up in Stripe: remember which one.
 create or replace function public.billing_order_linked(p_order uuid, p_stripe_subscription text)
 returns boolean
 language plpgsql security definer set search_path = public
 as $$
 begin
+  -- Monthly paid on Stripe's page: Stripe made it there, and billing_subscription_seen recorded it.
+  update billing_orders set status = 'done', finished_at = coalesce(finished_at, now()) where id = p_order and mode = 'checkout' and kind = 'monthly' and status <> 'done';
+  update billing_subscriptions set order_id = p_order where stripe_subscription_id = p_stripe_subscription and order_id is null;
   update billing_subscriptions set stripe_subscription_id = p_stripe_subscription, updated_at = now() where order_id = p_order and status <> 'ended' and billing = 'monthly';
   if found then
     return true;
@@ -1150,6 +1182,9 @@ as $$
   union select organization_id from billing_next where how <> 'offer' and how <> 'monthly_change' and (starts_on <= billing_today(organization_id) or how = 'after_event')
   union select organization_id from billing_subscriptions where status = 'ended' and stripe_subscription_id is not null and stripe_stopped_at is null
   union select organization_id from billing_refunds where status = 'due'
+  -- Monthly to turn off in Stripe, because something paid or set up follows it.
+  union select n.organization_id from billing_next n join billing_subscriptions s on s.organization_id = n.organization_id
+   where n.how in ('saved_card', 'paid') and s.status = 'active' and s.billing = 'monthly' and s.stripe_subscription_id is not null
   union select organization_id from billing_payments where receipt_sent_at is null and status = 'paid' and not qa_simulated;
 $$;
 revoke execute on function public.billing_orgs_due() from public, anon, authenticated;
