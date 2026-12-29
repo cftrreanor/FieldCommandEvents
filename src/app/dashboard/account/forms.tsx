@@ -1,11 +1,14 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ActionForm } from "@/components/action-form";
+import { ActionForm, ActionFormMessage } from "@/components/action-form";
+import { NewPassword } from "@/components/new-password";
 import { PasswordInput } from "@/components/password-input";
 import { SubmitButton } from "@/components/submit-button";
-import { Button, Field, Input } from "@/components/ui";
-import { passwordStrength } from "@/lib/password-strength";
+import { Button, Field, FieldError, Input } from "@/components/ui";
+import { LINK } from "@/lib/button-classes";
+import { newPasswordProblem } from "@/lib/password-strength";
 import { setPassword, updateProfile } from "./actions";
 
 export function ProfileForm({ fullName, phone }: { fullName: string; phone: string }) {
@@ -25,14 +28,21 @@ export function ProfileForm({ fullName, phone }: { fullName: string; phone: stri
   );
 }
 
-const BAR = ["bg-danger", "bg-danger", "bg-warning", "bg-success"];
-const TEXT = ["text-danger", "text-danger", "text-warning", "text-success"];
-
-/** Password status, and the form to set or change it (opened on request). */
-export function PasswordSection({ hasPassword, email, name }: { hasPassword: boolean; email: string; name: string }) {
-  const [open, setOpen] = useState(false);
+/** Password status, and the form to set or change it (opened on request, or at once from a security email: `secure`). */
+export function PasswordSection({ hasPassword, passkeys, email, name, secure }: { hasPassword: boolean; passkeys: boolean; email: string; name: string; secure: boolean }) {
+  const [open, setOpen] = useState(secure);
   const [pw, setPw] = useState("");
-  const strength = passwordStrength(pw, { email, name });
+  const [again, setAgain] = useState("");
+  const [errors, setErrors] = useState<{ password?: string; confirm?: string }>({});
+  // A box says what to fix in itself, so the message box is only for what the server says.
+  const [checked, setChecked] = useState(false);
+  const router = useRouter();
+  const close = () => {
+    setPw("");
+    setAgain("");
+    setErrors({});
+    setOpen(false);
+  };
 
   if (!open) {
     return (
@@ -40,7 +50,7 @@ export function PasswordSection({ hasPassword, email, name }: { hasPassword: boo
         {hasPassword ? (
           <p className="text-sm leading-6">
             <span className="font-semibold text-success">✓ You have a password.</span>{" "}
-            <span className="text-muted">Sign in with it or with an email link, whichever is handier.</span>
+            <span className="text-muted">Sign in with it{passkeys ? ", a passkey, or an email link" : " or with an email link"}, whichever is handier.</span>
           </p>
         ) : (
           <p className="text-sm leading-6 text-muted">
@@ -48,7 +58,7 @@ export function PasswordSection({ hasPassword, email, name }: { hasPassword: boo
             keep working too.
           </p>
         )}
-        <Button type="button" variant="secondary" onClick={() => setOpen(true)}>
+        <Button type="button" variant="secondary" className="w-full" onClick={() => setOpen(true)}>
           {hasPassword ? "Change password" : "Set a password"}
         </Button>
       </div>
@@ -59,72 +69,58 @@ export function PasswordSection({ hasPassword, email, name }: { hasPassword: boo
     <ActionForm
       action={setPassword}
       className="space-y-4"
+      noValidate
+      messageInside
       onSuccess={() => {
-        setPw("");
-        setOpen(false);
+        close();
+        // Next, their passkeys, or the page's usual order.
+        if (secure) router.replace(passkeys ? "/dashboard/account?secure=2" : "/dashboard/account");
       }}
-      validate={(data) => {
-        const s = passwordStrength(String(data.get("password") ?? ""), { email, name });
-        if (s.blocked) return { error: s.tip ?? "Please choose a different password." };
-        if (data.get("password") !== data.get("confirm")) return { error: "The two passwords don't match." };
-        return null;
+      validate={() => {
+        const password = newPasswordProblem(pw, { email, name }) ?? undefined;
+        const confirm = !password && pw !== again ? "The two passwords don't match" : undefined;
+        setErrors({ password, confirm });
+        setChecked(!password && !confirm);
+        return password || confirm ? { error: password ?? confirm! } : null;
       }}
     >
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="new-password" className="text-sm font-semibold">
-          {hasPassword ? "New password" : "Choose a password"}
-        </label>
-        <PasswordInput
-          id="new-password"
-          name="password"
-          autoComplete="new-password"
-          minLength={8}
-          maxLength={72}
-          required
-          autoFocus
-          aria-describedby="password-strength password-tip"
-          onChange={(e) => setPw(e.target.value)}
-        />
-        {/* Strength: a 3-part bar plus words, updated as they type. */}
-        <div aria-hidden className="mt-1 grid grid-cols-3 gap-1">
-          {[1, 2, 3].map((n) => (
-            <span key={n} className={`h-1.5 rounded-full ${pw && strength.level >= n ? BAR[strength.level] : "bg-border"}`} />
-          ))}
-        </div>
-        <p id="password-strength" className="text-sm" aria-live="polite">
-          {pw ? (
-            <>
-              <span className="text-muted">Strength: </span>
-              <span className={`font-semibold ${TEXT[strength.level]}`}>{strength.label}</span>
-              {strength.tip && <span className="text-muted"> · {strength.tip}</span>}
-            </>
-          ) : (
-            <span className="text-muted">At least 8 characters</span>
-          )}
-        </p>
-        <p id="password-tip" className="text-sm leading-6 text-muted">
-          Tip: 3 or 4 random words, like “tuba lantern maple river” (pick your own), are strong and easy to remember.
-          Or let your browser suggest one and save it for you.
-        </p>
-      </div>
-      <div className="flex flex-col gap-1.5">
+      {secure && <input type="hidden" name="secure" value="1" />}
+      {checked && <ActionFormMessage />}
+      <NewPassword
+        label={hasPassword ? "New password" : "Choose a password"}
+        value={pw}
+        onChange={(v) => {
+          setPw(v);
+          setErrors({});
+        }}
+        email={email}
+        name={name}
+        error={errors.password}
+      />
+      <div className="flex flex-col gap-1">
         <label htmlFor="confirm-password" className="text-sm font-semibold">
           Type it again
         </label>
-        <PasswordInput id="confirm-password" name="confirm" autoComplete="new-password" minLength={8} maxLength={72} required />
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <SubmitButton>Save password</SubmitButton>
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => {
-            setPw("");
-            setOpen(false);
+        <PasswordInput
+          id="confirm-password"
+          name="confirm"
+          autoComplete="new-password"
+          maxLength={72}
+          value={again}
+          onChange={(e) => {
+            setAgain(e.target.value);
+            setErrors({});
           }}
-        >
+          aria-invalid={errors.confirm ? true : undefined}
+          aria-describedby={errors.confirm ? "confirm-password-error" : undefined}
+        />
+        {errors.confirm && <FieldError id="confirm-password-error">{errors.confirm}</FieldError>}
+      </div>
+      <div>
+        <SubmitButton className="w-full">Save password</SubmitButton>
+        <button type="button" onClick={close} className={`${LINK} mt-1 min-h-11 w-full text-sm`}>
           Cancel
-        </Button>
+        </button>
       </div>
     </ActionForm>
   );

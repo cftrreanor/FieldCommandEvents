@@ -9,7 +9,8 @@ import { getOrigin } from "@/lib/data";
 import { endKioskAfterSignIn } from "@/lib/kiosk";
 import { loadTiers } from "@/lib/package-names";
 import { newPasswordProblem } from "@/lib/password-strength";
-import { checkSignUp, cleanEmail, EMAIL_PROBLEM, fixSignUp, isEmail, type SignUpAnswers } from "@/lib/sign-up";
+import { passkeysOn } from "@/lib/passkeys";
+import { checkSignUp, cleanEmail, EMAIL_PROBLEM, FIRST_EVENT, fixSignUp, isEmail, type SignUpAnswers } from "@/lib/sign-up";
 import {
   clearSignUpCookie,
   hashPassword,
@@ -49,12 +50,13 @@ export async function startSignUp(form: FormData): Promise<StartResult> {
   const load = offer ? await loadCampaignPage(createAnonClient(), offer) : null;
   const c = load?.status === "ok" && offerOpen(load.page, load.page.today) ? load.page : null;
   const packages = signUpPackages(await loadTiers(), c?.packages.map((p) => p.code)).map((t) => t.code);
-  const { answers: a, errors } = checkSignUp(form, packages);
+  const passkey = form.get("passkey") === "1" && (await passkeysOn());
+  const { answers: a, errors } = checkSignUp(form, packages, passkey);
   const n = Object.keys(errors).length;
   if (n) return { ok: false, error: fixSignUp(n), errors };
   if (!(await passesBotCheck(form))) return { ok: false, error: BOT_CHECK_FAILED };
 
-  const [secret, token, hash] = [newKey(), newKey(), await hashPassword(a.password)];
+  const [secret, token, hash] = [newKey(), newKey(), passkey ? null : await hashPassword(a.password)];
   const admin = createAdminClient();
   const start = (id: string) =>
     admin.rpc("start_signup", {
@@ -69,6 +71,7 @@ export async function startSignUp(form: FormData): Promise<StartResult> {
       p_device_hash: keyHash(secret),
       p_token_hash: keyHash(token),
       p_source: String(form.get("source") ?? ""),
+      p_passkey: passkey,
     });
   const typedId = String(form.get("requestId") ?? "");
   let id = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(typedId) ? typedId : randomUUID();
@@ -168,12 +171,14 @@ export async function openSignUp(token: string, choose: boolean, _prev: OpenResu
   }
 
   const admin = createAdminClient();
-  const metadata = { full_name: link.name!, has_password: true, password_set_at: new Date().toISOString() };
+  // A passkey sign-up has no password: they set up the passkey next, and an email link always works.
+  const withPassword = !link.passkey;
+  const metadata = { full_name: link.name!, ...(withPassword ? { has_password: true, password_set_at: new Date().toISOString() } : { has_password: false }) };
   let userId = link.user_id ?? null;
   if (!userId) {
     const { data, error } = await admin.auth.admin.createUser({
       email: link.email!,
-      ...(chosen ? { password: chosen } : { password_hash: link.password_hash! }),
+      ...(!withPassword ? {} : chosen ? { password: chosen } : { password_hash: link.password_hash! }),
       email_confirm: true,
       user_metadata: metadata,
     });
@@ -188,11 +193,11 @@ export async function openSignUp(token: string, choose: boolean, _prev: OpenResu
       }
       userId = now.user_id!;
     }
-  } else if (chosen) {
+  } else if (chosen || (link.passkey && link.kind === "new")) {
     // A sign-in was started for this email but never proven: whatever password it has is replaced by theirs.
-    // Proven first, which drops that password (drop_unproven_password), then theirs.
+    // Proven first, which drops that password (drop_unproven_password), then theirs, if they chose one.
     const proven = await admin.auth.admin.updateUserById(userId, { email_confirm: true });
-    const { error } = proven.error ? proven : await admin.auth.admin.updateUserById(userId, { password: chosen, user_metadata: metadata });
+    const { error } = proven.error ? proven : await admin.auth.admin.updateUserById(userId, { ...(chosen ? { password: chosen } : {}), user_metadata: metadata });
     if (error) {
       console.error("Finishing a started sign-in failed", error);
       return { error: TRY_AGAIN };
@@ -209,10 +214,11 @@ export async function openSignUp(token: string, choose: boolean, _prev: OpenResu
   const { data: magic, error: linkError } = await admin.auth.admin.generateLink({ type: "magiclink", email: link.email! });
   const { error: signInError } = linkError ? { error: linkError } : await supabase.auth.verifyOtp({ token_hash: magic.properties.hashed_token, type: "magiclink" });
   await clearSignUpCookie();
+  const next = link.passkey && (await passkeysOn()) ? "/create-account/passkey" : FIRST_EVENT;
   if (signInError) {
     console.error("Signing in after a sign-up failed", signInError);
-    redirect(`/login?next=${encodeURIComponent("/dashboard/events/new?first=1")}`);
+    redirect(`/login?next=${encodeURIComponent(next)}`);
   }
   await endKioskAfterSignIn(supabase);
-  redirect("/dashboard/events/new?first=1");
+  redirect(next);
 }

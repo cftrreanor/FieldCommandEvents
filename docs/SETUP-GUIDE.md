@@ -173,8 +173,9 @@ first, and each runs once. Running an old one again will error (harmless, but co
 | `20270101000000_email_sender_person.sql` | **Emails come from a person**: event emails show as from a person and who they're with, like "Becca Smith, Cedar Ridge Band Boosters via Field Command Events". Under Event settings → Email settings, hosts pick which of the account's hosts or co-hosts emails come from (the event's creator to start). Only the account's hosts can be picked. | ✅ run |
 | `20270102000000_group_signup.sql` | **Signing up a group**: one person can sign up themselves and up to 6 others, each on their own shifts. Shifts can be adults only or have a minimum age, and a minor's age is kept so it can be checked. A guardian's confirmation for each minor is kept permanently and can't be changed. Volunteers can switch a shift with their own link. Each person picks what their daily volunteer summary includes. | ✅ run |
 | `20270213000000_pilot_dates.sql` | **Two pilot dates**: a new account's free pilot follows its package when the invitation didn't set one: Schedule Command through January 1, 2027, Free Teacher with no end date, and every other package through June 30, 2027 (for schools, PTOs, and booster clubs; for another group, set January 1, 2027 on the invitation). An invitation on Free Teacher can leave the date blank. Accounts you already have don't change: update them in Admin, on each account's page | Not run yet |
-| `20270315000000_other_groups_date.sql` | **Other groups' pilot date is February 1, 2027** (it was January 1): a new Schedule Command account with no date on its invitation is free through February 1. Accounts and invitations you already have don't change: set February 1 on each one in Admin | ⬜ to run |
-| `20270316000000_self_sign_up.sql` | **Self sign-up** (people create their own account from the website, the TMEA page, or a prize page): the on/off switch in Admin → Self sign-up, which starts **off**; sign-ups waiting on their email, deleted after 7 days if nobody finishes; 3 more drawing entries for a TMEA account's first event; and fewer invitations a day from a brand-new account for its first 14 days. It needs Supabase's **Confirm email** on, which it is (checked 2026-12-29); the switch checks by itself | ⬜ to run |
+| `20270315000000_other_groups_date.sql` | **Other groups' pilot date is February 1, 2027** (it was January 1): a new Schedule Command account with no date on its invitation is free through February 1. Accounts and invitations you already have don't change: set February 1 on each one in Admin | ✅ run |
+| `20270316000000_self_sign_up.sql` | **Self sign-up** (people create their own account from the website, the TMEA page, or a prize page): the on/off switch in Admin → Self sign-up, which starts **off**; sign-ups waiting on their email, deleted after 7 days if nobody finishes; 3 more drawing entries for a TMEA account's first event; and fewer invitations a day from a brand-new account for its first 14 days. It needs Supabase's **Confirm email** on, which it is (checked 2026-12-29); the switch checks by itself | ✅ run |
+| `20270317000000_package_choice_and_passkeys.sql` | **Changing packages, and passkeys**: an Account Host can change their own package during a pilot, or ask for one after it; and the on/off switch for passkeys, which starts **off** (see "Passkeys" below). Run it **before** merging: the sign-up form needs it | ⬜ to run |
 | `20270103000000_feedback.sql` | **Feedback from any page**: a place to keep what people send from the Feedback button (the message, page, browser, and an optional screenshot in a private folder). Only our server saves it and only platform admins can read it, in Admin → Feedback. | ✅ run |
 
 ## Pilot requests
@@ -428,6 +429,26 @@ If Cloudflare is ever unreachable, the forms keep working (and Sentry sends an a
 families are never locked out on event day. To turn it off, delete either key and redeploy.
 
 ---
+
+## Passkeys (sign in with a face or fingerprint)
+
+Supabase, our sign-in service, makes and keeps the passkeys. It calls them experimental, so they have their own off
+switch. Do this after the update above is run and the change is live:
+
+1. In Supabase, open **Authentication**, then **Passkeys**, and turn on **Enable Passkey authentication**.
+2. Fill in:
+   - Relying Party Display Name: `Field Command Events`
+   - Relying Party ID: `fieldcommandevents.com`
+   - Relying Party Origins: `https://www.fieldcommandevents.com,https://fieldcommandevents.com`
+3. Save.
+4. On www.fieldcommandevents.com, open **Admin**, then **Self sign-up**, and tap **Turn on passkeys**. It checks steps 1
+   to 3 by itself and says what's missing.
+5. Try it on your own phone: open **Account**, tap **Set up a passkey**, sign out, and sign back in with it.
+
+Don't change the Relying Party ID later: every passkey people have made would stop working. Passkeys only work on the
+real site, so preview links never show them. If anything goes wrong, tap **Turn off passkeys**, which hides them everywhere:
+passwords and email links keep working. To stop passkeys people already made from working too, also turn them off in
+Supabase (step 1).
 
 ## Feedback button (GitHub issues)
 Every page has a **Feedback** button on its right edge. Anyone can use it, signed in or

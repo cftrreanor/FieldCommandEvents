@@ -21124,7 +21124,7 @@ begin
     foreach f in array array['signups', 'signup_sends'] loop
       assert not has_table_privilege('anon', 'public.' || f, 'select') and not has_table_privilege('authenticated', 'public.' || f, 'select, insert, update, delete'), 'sign-up: ' || f || ' is private';
     end loop;
-    foreach f in array array['start_signup(uuid,text,text,text,text,text,text,text,text,text,text)', 'renew_signup(uuid,text,text,text,text)', 'signup_link(text,text)',
+    foreach f in array array['start_signup(uuid,text,text,text,text,text,text,text,text,text,text,boolean)', 'renew_signup(uuid,text,text,text,text)', 'signup_link(text,text)',
         'signup_password_try(text)', 'open_signup(text,uuid,text)', 'signup_kind(text)', 'signup_free_until(text,text,text,date)', 'purge_signups()', 'take_signup_send(text)'] loop
       assert not has_function_privilege('anon', 'public.' || f, 'execute') and not has_function_privilege('authenticated', 'public.' || f, 'execute'), 'sign-up: ' || f || ' is the server''s';
     end loop;
@@ -21276,6 +21276,133 @@ begin
     update public.signups set opened_at = now() - interval '31 days' where id = s1;
     update public.signups set link_sent_at = now() - interval '8 days' where id = s2;
     assert public.purge_signups() = 2, 'sign-up: old ones go';
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+end $$;
+reset role;
+
+-- Changing your own package, and passkeys (20270317000000_package_choice_and_passkeys.sql): only the Account Host, only a
+-- package that's offered, the pilot's last day stays, and after the pilot it's only a request.
+do $$
+declare
+  boss uuid := gen_random_uuid();
+  dana uuid := gen_random_uuid();
+  cole uuid := gen_random_uuid();
+  other uuid;
+  org uuid;
+  r jsonb;
+  f text;
+  dev text := repeat('a', 64);
+  s1 uuid := gen_random_uuid();
+begin
+  begin -- everything here is undone at the end
+    foreach f in array array['package_choice(uuid)', 'pilot_day_on(uuid,text)', 'start_signup(uuid,text,text,text,text,text,text,text,text,text,text,boolean)', 'signup_link(text,text)'] loop
+      assert not has_function_privilege('anon', 'public.' || f, 'execute') and not has_function_privilege('authenticated', 'public.' || f, 'execute'), 'packages: ' || f || ' is private';
+    end loop;
+    foreach f in array array['my_package_choices(uuid)', 'choose_my_package(uuid,text)', 'admin_set_passkey_site(text)'] loop
+      assert not has_function_privilege('anon', 'public.' || f, 'execute'), 'packages: ' || f || ' needs a sign-in';
+    end loop;
+    insert into auth.users (id, email, email_confirmed_at) values (boss, 'boss-pk@example.org', now()), (dana, 'dana-pk@example.org', now()), (cole, 'cole-pk@example.org', now());
+    insert into public.platform_admins (user_id) values (boss);
+    update public.plan_tiers set show_on_website = true, retired_at = null where code in ('event', 'schedule', 'volunteer');
+    insert into public.plan_tiers (code, name, kind, event_types, sort) values ('hidden_pk', 'Internal Testing', 'package', '{volunteer}', 99);
+    select id into other from public.organizations limit 1;
+    insert into public.organizations (name, slug, subscription_status, free_until, self_signup_at) values ('Pack Band', 'pack-band', 'comped', '2027-06-30', now()) returning id into org;
+    perform set_config('app.package_change', 'on', true);
+    update public.organizations set package = 'event' where id = org;
+    perform set_config('app.package_change', 'off', true);
+    insert into public.organization_members (organization_id, user_id, role) values (org, dana, 'owner'), (org, cole, 'admin');
+    insert into public.pilot_requests (name, email, organization, status, organization_id, plan_code, program_role, self_signup_at) values ('Dana', 'dana-pk@example.org', 'Pack Band', 'set_up', org, 'event', 'teacher', now());
+
+    -- A co-host, and someone from outside, can't.
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', cole, 'email', 'cole-pk@example.org', 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    assert public.my_package_choices(org) is null, 'packages: a co-host has no choices';
+    begin perform public.choose_my_package(org, 'volunteer'); assert false, 'packages: a co-host can''t change it';
+    exception when insufficient_privilege then null; end;
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', dana, 'email', 'dana-pk@example.org', 'role', 'authenticated')::text, true);
+    assert public.my_package_choices(other) is null, 'packages: not another account''s';
+    begin perform public.choose_my_package(other, 'volunteer'); assert false, 'packages: not another account''s package';
+    exception when insufficient_privilege then null; end;
+
+    -- The Account Host: what's offered, and nothing else.
+    r := public.my_package_choices(org);
+    assert r ->> 'mode' = 'switch' and r -> 'packages' @> '[{"code":"volunteer","free_until":"2027-06-30"}]', 'packages: the pilot''s day stays';
+    assert not r -> 'packages' @> '[{"code":"hidden_pk"}]' and not r -> 'packages' @> '[{"code":"free"}]', 'packages: never a hidden or free one';
+    foreach f in array array['hidden_pk', 'free', 'free_teacher', 'nope'] loop
+      begin perform public.choose_my_package(org, f); assert false, 'packages: ' || f || ' can''t be picked';
+      exception when sqlstate 'P0001' then null; end;
+    end loop;
+    assert public.choose_my_package(org, 'event') ->> 'status' = 'same', 'packages: the same one changes nothing';
+    assert public.choose_my_package(org, 'volunteer') = '{"status":"switched","free_until":"2027-06-30"}', 'packages: switched';
+    begin update public.organizations set free_until = '2030-01-01' where id = org; assert false, 'packages: not their own date';
+    exception when insufficient_privilege then null; end;
+    reset role;
+    assert (select package = 'volunteer' and free_until = '2027-06-30' from public.organizations where id = org) and (select plan_code = 'volunteer' from public.pilot_requests where organization_id = org), 'packages: the account and its card';
+    assert (select count(*) = 1 from public.admin_log where organization_id = org and action = 'package_changed' and admin_id = dana and details ->> 'source' = 'host'), 'packages: logged';
+
+    -- Schedule Command's own day on the website, and back; a day we set by hand stays.
+    assert public.pilot_day_on(org, 'schedule') = '2027-02-01' and public.pilot_day_on(org, 'event') = '2027-06-30', 'packages: Schedule Command''s day';
+    set local role authenticated;
+    assert public.choose_my_package(org, 'schedule') ->> 'free_until' = '2027-02-01' and public.choose_my_package(org, 'volunteer') ->> 'free_until' = '2027-06-30', 'packages: there and back gains nothing';
+    reset role;
+    assert (select free_until = '2027-06-30' from public.organizations where id = org), 'packages: the first day again';
+    update public.organizations set free_until = '2027-09-30' where id = org;
+    assert public.pilot_day_on(org, 'schedule') = '2027-09-30', 'packages: a day set by hand stays';
+    update public.organizations set free_until = '2027-07-31', campaign = 'tmea-2027' where id = org;
+    update public.campaigns set packages = array['event'] where key = 'tmea-2027';
+    set local role authenticated;
+    assert public.my_package_choices(org) -> 'packages' = '[{"code":"event","free_until":"2027-07-31"}]', 'packages: an offer''s packages and day';
+    reset role;
+
+    -- Ten changes a day.
+    insert into public.admin_log (admin_id, action, organization_id, details) select dana, 'package_changed', org, '{"source":"host"}' from generate_series(1, 7);
+    set local role authenticated;
+    begin perform public.choose_my_package(org, 'event'); assert false, 'packages: ten changes a day';
+    exception when sqlstate 'P0001' then null; end;
+    reset role;
+
+    -- After the pilot: a request, once a day for each, and the package stays as it is.
+    update public.organizations set free_until = current_date - 2 where id = org;
+    set local role authenticated;
+    assert public.my_package_choices(org) ->> 'mode' = 'ask', 'packages: after the pilot';
+    assert public.choose_my_package(org, 'event') ->> 'status' = 'asked' and public.choose_my_package(org, 'event') ->> 'status' = 'already', 'packages: asked once';
+    reset role;
+    assert (select package = 'volunteer' and free_until = current_date - 2 from public.organizations where id = org), 'packages: asking changes nothing';
+
+    -- Paid, suspended, closed, and free teacher accounts: nobody switches those here.
+    update public.organizations set subscription_status = 'active', free_until = null where id = org;
+    set local role authenticated; assert public.my_package_choices(org) is null, 'packages: a paid one'; reset role;
+    update public.organizations set subscription_status = 'comped', free_until = '2027-06-30', suspended_at = now() where id = org;
+    set local role authenticated; assert public.my_package_choices(org) is null, 'packages: a suspended one'; reset role;
+    update public.organizations set suspended_at = null, closed_at = now() where id = org;
+    set local role authenticated; assert public.my_package_choices(org) is null, 'packages: a closed one';
+
+    -- Passkeys: only an admin switches them, to a real address.
+    begin perform public.admin_set_passkey_site('example.org'); assert false, 'passkeys: only an admin';
+    exception when insufficient_privilege then null; end;
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', boss, 'email', 'boss-pk@example.org', 'role', 'authenticated')::text, true);
+    begin perform public.admin_set_passkey_site('https://example.org/'); assert false, 'passkeys: only an address';
+    exception when sqlstate 'P0001' then null; end;
+    perform public.admin_set_passkey_site('example.org');
+    perform public.admin_set_passkey_site('example.org');
+    reset role;
+    assert (select passkey_site = 'example.org' from public.site_settings) and (select count(*) = 1 from public.admin_log where action = 'passkeys_on' and admin_id = boss), 'passkeys: on, logged once';
+    set local role authenticated; perform public.admin_set_passkey_site(null); reset role;
+    assert (select passkey_site is null from public.site_settings), 'passkeys: off';
+
+    -- A sign-up with a passkey keeps no password, and another browser gets a button, never a password box.
+    update public.site_settings set self_signup_on = true;
+    set local role service_role;
+    assert public.start_signup(s1, 'pat-pk@example.org', 'Pat Lee', 'Oak Band', 'teacher', 'event', null, 'x', dev, repeat('b', 64), null, true) ->> 'status' = 'saved', 'passkeys: a sign-up';
+    reset role;
+    assert (select passkey and password_hash is null from public.signups where id = s1), 'passkeys: no password kept';
+    insert into auth.users (id, email, encrypted_password, created_at) values (gen_random_uuid(), 'pat-pk@example.org', 'someone else''s', now() - interval '1 hour');
+    set local role service_role;
+    assert public.signup_link(repeat('b', 64), dev) ->> 'state' = 'open' and public.signup_link(repeat('b', 64), null) ->> 'state' = 'confirm', 'passkeys: a button elsewhere';
+    assert public.signup_link(repeat('b', 64), dev) ->> 'kind' = 'new', 'passkeys: an unproven sign-in is still new';
+    reset role;
     raise exception 'undo' using errcode = 'P0099';
   exception when sqlstate 'P0099' then null;
   end;

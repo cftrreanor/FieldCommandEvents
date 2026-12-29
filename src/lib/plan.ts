@@ -101,13 +101,12 @@ export function startableTypes(plan: AccountPlan): string[] {
 }
 
 /**
- * Why the account is on Free now, in one sentence with the package named as a package (owner, 2026-12-06): "Your free
- * pilot of the Event Command package ended November 30, 2026". No period, so it can lead a longer sentence.
+ * Why the account is on Free now, in one sentence: "Your pilot of Event Command ended June 30, 2027" (approved mock-ups,
+ * 2026-12-29). No period, so it can lead a longer sentence.
  */
 export function endedPackageSentence(o: { packageName: string; status: string; freeEnded: boolean; day: string | null; campaign?: string | null }): string {
-  const pkg = `the ${o.packageName} package`;
-  if (o.freeEnded && o.day && o.campaign && o.status === "comped") return `Your ${o.campaign} free period for ${pkg} ended ${o.day}`;
-  if (o.freeEnded && o.day) return `Your free ${o.status === "trialing" ? "trial" : "pilot"} of ${pkg} ended ${o.day}`;
+  if (o.freeEnded && o.day && o.campaign && o.status === "comped") return `Your ${o.campaign} free period for the ${o.packageName} package ended ${o.day}`;
+  if (o.freeEnded && o.day) return `Your ${o.status === "trialing" ? "trial" : "pilot"} of ${o.packageName} ended ${o.day}`;
   return `Your ${o.packageName} package ended`;
 }
 
@@ -213,6 +212,22 @@ export function includedLines(plan: AccountPlan): string[] {
     plan.volunteer_history ? "Volunteer tracking across your events" : "Volunteer tracking isn't included",
   ];
   return lines;
+}
+
+/** What the free package includes, only what's there (approved mock-ups, 2026-12-29): "Volunteer events, one published at a time". */
+export function freeLines(plan: AccountPlan): string[] {
+  return [
+    ...sortTypes([...new Set([...plan.own_event_types, ...plan.one_at_a_time])]).map((t) => `${capitalize(typeWords(t))}${plan.one_at_a_time.includes(t) ? ", one published at a time" : ""}`),
+    `${licenses(plan.max_team)}, and volunteers and families never need one`,
+    ...(plan.event_staff ? ["Volunteer Leads and Coordinators, each using a license"] : []),
+    ...(plan.volunteer_history ? ["Volunteer tracking across your events"] : []),
+  ];
+}
+
+/** "You can publish one volunteer event at a time, and drafts don't count.", or null when it has no such limit. */
+export function oneAtATimeLine(plan: AccountPlan): string | null {
+  const kinds = sortTypes(plan.one_at_a_time).map((t) => typeWords(t).replace(/s$/, ""));
+  return kinds.length ? `You can publish one ${listWords(kinds).replace(/ and /, " and one ")} at a time, and drafts don't count.` : null;
 }
 
 /** Usage against the limits: "Volunteer events published: 1 of 1", "Licenses: 2 of 2". */

@@ -527,6 +527,43 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
     locked: ["The events you already help with stay the same, and so does the way you sign in. Didn't ask for this? Ignore this email, and nothing changes."],
   },
   {
+    key: "password_changed",
+    group: "Account safety",
+    name: "Their password was changed",
+    description: "Goes to someone's own email right after the password for their account is set or changed.",
+    fields: [
+      { key: "first_name", label: "Their first name", sample: "Dana" },
+      { key: "when", label: "When it changed", sample: "December 28 at 2:14 PM Central" },
+    ],
+    required: ["when"],
+    starting: {
+      subject: "Your password was changed",
+      heading: "Your password was changed",
+      body: "Hi {{first_name}},\n\nThe password for your {{brand}} account was changed on {{when}}. If that was you, there's nothing to do.",
+      button_label: "Secure my account",
+    },
+    locked: ["If it wasn't you, tap the button to choose a new password and sign out everywhere else."],
+  },
+  {
+    key: "passkey_changed",
+    group: "Account safety",
+    name: "A passkey was added or removed",
+    description: "Goes to someone's own email right after a passkey is added to their account or removed from it.",
+    fields: [
+      { key: "first_name", label: "Their first name", sample: "Dana" },
+      { key: "change", label: "What happened", sample: "added to" },
+      { key: "when", label: "When it changed", sample: "December 28 at 2:14 PM Central" },
+    ],
+    required: ["change", "when"],
+    starting: {
+      subject: "Your passkeys were changed",
+      heading: "Your passkeys were changed",
+      body: "Hi {{first_name}},\n\nA passkey was {{change}} your {{brand}} account on {{when}}. If that was you, there's nothing to do.",
+      button_label: "Secure my account",
+    },
+    locked: ["If it wasn't you, tap the button to choose a new password, remove any passkey you don't know, and sign out everywhere else."],
+  },
+  {
     key: "kiosk_pin_off",
     group: "Hosts",
     name: "Sign-up kiosk PIN stopped working",

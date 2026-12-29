@@ -3,6 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { friendlyDbError, type ActionState } from "@/lib/action-state";
 import { requirePlatformAdmin } from "@/lib/admin";
+import { siteHost, worksOn } from "@/lib/passkeys";
 import { requireSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
@@ -15,6 +16,44 @@ async function emailsUnproven() {
   } catch {
     return true;
   }
+}
+
+/** The web address Supabase makes passkeys for, or null while they're off there. "unread": it didn't answer. */
+async function passkeyAddress(): Promise<string | null | "unread"> {
+  const { url, key } = requireSupabaseEnv();
+  try {
+    const res = await fetch(`${url}/auth/v1/passkeys/authentication/options`, {
+      method: "POST",
+      headers: { apikey: key, "Content-Type": "application/json" },
+      body: "{}",
+      cache: "no-store",
+    });
+    const body = (await res.json().catch(() => null)) as { options?: { rpId?: string; publicKey?: { rpId?: string } } } | null;
+    if (res.status >= 500 || res.status === 429) return "unread";
+    return (res.ok && (body?.options?.rpId ?? body?.options?.publicKey?.rpId)) || null;
+  } catch {
+    return "unread";
+  }
+}
+
+/** Turn passkeys on or off (admin_set_passkey_site logs it). On only once Supabase makes them for this site's own address. */
+export async function setPasskeys(on: boolean): Promise<ActionState> {
+  await requirePlatformAdmin();
+  let site: string | null = null;
+  if (on) {
+    site = await passkeyAddress();
+    if (site === "unread") return { error: "Supabase didn't answer. Try again in a minute." };
+    if (!site) return { error: "Turn on passkeys in Supabase first (Authentication, Passkeys). The setup guide has the steps." };
+    const host = await siteHost();
+    if (!worksOn(site, host))
+      return { error: `Supabase makes passkeys for ${site}, and this page is on ${host}. Turn them on from ${site}, or fix the Relying Party ID in Supabase.` };
+  }
+  const { error } = await (await createClient()).rpc("admin_set_passkey_site", { p_site: site });
+  if (error) return { error: friendlyDbError(error) };
+  // passkeysOn() (src/lib/passkeys.ts) keeps it for a minute under this tag.
+  updateTag("pricing-page");
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 /** Turn self sign-up on or off (admin_set_self_signup checks it's an admin and logs it). Every page that links to it refreshes. */

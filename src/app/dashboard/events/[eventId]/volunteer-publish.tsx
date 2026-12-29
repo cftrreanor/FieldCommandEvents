@@ -10,6 +10,7 @@ import { formatDate, formatTimeRange, utcToZonedDate, zoneName } from "@/lib/tim
 import { loadVolunteerSetup, setupTotals } from "@/lib/volunteer-setup-data";
 import { plural } from "@/lib/volunteer-setup";
 import { signupLastDay, signupOpensLaterOn, signupWhen } from "@/lib/volunteer-signup";
+import { Callout } from "@/components/callout";
 import { volunteerLimitParts } from "../_components/volunteer-limit";
 import { Info, PublishedCard } from "./volunteer-publish-parts";
 import { ItemsCard } from "./volunteer-cards";
@@ -262,9 +263,9 @@ export async function VolunteerPublishStep({ supabase, event, viewerId }: { supa
           </>
         ) : limited ? (
           <>
-            <h2 className="text-lg font-semibold">Can&apos;t publish yet</h2>
+            {!limitParts?.titled && <h2 className="text-lg font-semibold">Can&apos;t publish yet</h2>}
             {/* The same words as step 1 and the copy drawer (owner decision 18); the database's own when they don't apply. */}
-            <div className={`${CALM} mt-3`}>
+            <Callout tone="warning" className={limitParts?.titled ? "" : "mt-3"}>
               {limit ?? (
                 <>
                   <p>{planBlock!.reason}</p>
@@ -276,7 +277,7 @@ export async function VolunteerPublishStep({ supabase, event, viewerId }: { supa
                   </p>
                 </>
               )}
-            </div>
+            </Callout>
             {!limit && planBlock?.other && (
               <Link href={`/dashboard/events/${planBlock.other.id}`} className={`${LINK} mt-1 inline-flex min-h-11 items-center text-sm`}>
                 Open {planBlock.other.name}

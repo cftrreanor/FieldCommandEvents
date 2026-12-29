@@ -17,6 +17,7 @@ export async function createClient() {
 
   return createServerClient(url, key, {
     global: { fetch: schemaAwareFetch },
+    auth: { experimental: { passkey: true } },
     cookies: {
       getAll() {
         return cookieStore.getAll();

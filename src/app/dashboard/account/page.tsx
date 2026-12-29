@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ZOOM_HELP_PAGE } from "@/lib/audiences";
 import Link from "next/link";
+import { Callout } from "@/components/callout";
 import { Badge, Card } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { brand } from "@/lib/brand";
@@ -8,23 +9,24 @@ import { formatPhone } from "@/lib/phone";
 import { getMyOrganization } from "@/lib/data";
 import { loadOrgPageAccounts, orgPageHref } from "@/lib/org-page-summary";
 import { possessive, toReview, WHY_LINE } from "@/lib/org-page-words";
-import { endedPackageSentence, includedLines, loadAccountPlan, usageLines, type AccountPlan } from "@/lib/plan";
-import { CALM_NOTE } from "@/lib/team-words";
-import { freeStatus, freeStatusLong } from "@/lib/admin";
+import { myPasskeys, passkeysOn } from "@/lib/passkeys";
+import { loadAccountPlan } from "@/lib/plan";
 import { dayWords } from "@/lib/campaign";
-import { accountCampaign, afterFreeWords, freeContents } from "@/lib/campaign-server";
 import { createClient } from "@/lib/supabase/server";
 import { isSchemaError } from "@/lib/schema-check";
 import { PROVIDER_NAME, readyProviders, type VideoProvider } from "@/lib/video-accounts";
 import { PasswordSection, ProfileForm } from "./forms";
+import { PackageCard } from "./package-card";
+import { PasskeyCard } from "./passkey-card";
 import { DisconnectVideo } from "./video-accounts";
 
 export const metadata: Metadata = { title: "Account" };
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ video?: string }> }) {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ video?: string; package?: string; secure?: string }> }) {
   const user = await requireUser();
   const supabase = await createClient();
-  const { video: videoResult } = await searchParams;
+  const query = await searchParams;
+  const videoResult = query.video;
   // Zoom and Google (spec 2026-12-20 video links): only providers whose keys are set, plus any already connected.
   const { data: videoRows, error: videoError } = await supabase.rpc("my_video_connections");
   if (videoError && !isSchemaError(videoError)) console.error("my_video_connections failed", { code: videoError.code, message: videoError.message });
@@ -41,38 +43,20 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     supabase.auth.getUser(),
   ]);
   const hasPassword = !!auth.user?.user_metadata?.has_password;
-  // An account from a sign-up offer: its free-through date and what Free includes, from Free's data (decision 12).
-  const campaign = org && plan ? await accountCampaign(supabase, org.id) : null;
-  const free = campaign && org ? freeStatus(org) : null;
-  const offerFree = campaign && org?.subscription_status === "comped" && org.free_until && free ? { until: org.free_until, status: free } : null;
-  // Any package, pilot, trial, or free period that ended: the account is on Free now (org_tier).
-  const ended = Boolean(plan && plan.active !== plan.package);
-  const freeData = offerFree || ended ? await freeContents() : null;
-  // After the offer's free period: the account is on Free, so the card is Free's, from Free's own data, with a quiet
-  // note about what ended and one way back (UX F2, UI U1, consultant C1, TMEA built check). No red, no amber.
-  const endedOffer = Boolean(offerFree?.status.ended);
-  // The same after a pilot, trial, or paid package ends (L35, 2026-12-06 free limits): Free's card, Free's licenses.
-  const endedOther = ended && !offerFree;
-  const otherFree = endedOther && org ? freeStatusLong(org) : null;
-  const endedLine =
-    endedOther && plan && org
-      ? `${endedPackageSentence({ packageName: plan.package_name, status: org.subscription_status, freeEnded: !!otherFree?.ended, day: otherFree?.day ?? null })}.`
-      : null;
-  const shown: AccountPlan | null =
-    plan && (endedOffer || endedOther) && freeData
-      ? {
-          ...plan,
-          package_name: freeData.name,
-          own_event_types: freeData.event_types,
-          one_at_a_time: freeData.one_at_a_time,
-          weekly_hours: freeData.weekly_hours,
-          max_team: freeData.max_team,
-          event_staff: freeData.event_staff,
-          volunteer_history: freeData.volunteer_history,
-        }
-      : plan;
-  const shownPlan = (shown ?? plan) as AccountPlan;
+  // Theirs show even while passkeys are off here, so one they don't know can always be removed.
+  const [canAddPasskey, passkeys] = await Promise.all([passkeysOn(), myPasskeys(supabase)]);
+  const passkeyCard = (canAddPasskey || Boolean(passkeys?.length)) && <PasskeyCard passkeys={passkeys} canAdd={canAddPasskey} />;
+  // From a security email: 1, a new password; 2, then the passkeys, when there are any.
+  const secure = query.secure === "1";
+  const checkPasskeys = query.secure === "2" && Boolean(passkeys?.length);
   const mailto = <a href={`mailto:${brand.supportEmail}`} className="font-semibold text-brand underline underline-offset-4">{brand.supportEmail}</a>;
+
+  const password = (
+    <Card id="password">
+      <h2 className="mb-2 text-lg font-semibold">Password</h2>
+      <PasswordSection hasPassword={hasPassword} passkeys={Boolean(passkeys?.length)} email={user.email} name={profile?.full_name ?? ""} secure={secure} />
+    </Card>
+  );
 
   return (
     <div className="mx-auto max-w-lg space-y-8">
@@ -84,60 +68,30 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <p className="mt-1 text-sm leading-6 text-muted">Need to change your email? Write to us at {mailto}.</p>
       </div>
 
-      {plan && (
-        <Card id="plan">
-          <h2 className="text-lg font-semibold">Your package: {endedOffer || endedOther ? (freeData?.name ?? plan.active_name) : plan.package_name}</h2>
-          {offerFree && !endedOffer && (
-            <>
-              {/* Calm, never amber or red, in July too (2026-12-04 review); no countdown (UI U2). */}
-              <div className="mt-3 border-l-4 border-brand bg-brand-soft px-3 py-2 leading-7 dark:border-foreground">
-                <p className="font-semibold">Free through {dayWords(offerFree.until)}</p>
-                <p className="text-sm leading-6">From the {campaign} offer</p>
-              </div>
-              <p className="mt-3 text-sm leading-6">{afterFreeWords(offerFree.until, freeData)}</p>
-            </>
-          )}
-          {offerFree && endedOffer && (
-            <p className="mt-1 text-sm leading-6 text-muted">
-              Your {campaign} free period for the {plan.package_name} package ended {dayWords(offerFree.until)}.
+      {secure && (
+        // From a security email's button: first the password, then any passkey they don't know.
+        <>
+          <Callout tone="warning">
+            <p className="font-semibold">Secure your account</p>
+            <p>
+              Choose a new password. Saving it signs you out everywhere else.{passkeys?.length ? " Then check your passkeys." : ""}
             </p>
-          )}
-          {endedLine && (
-            // One quiet line, said once: no red, no amber (L35).
-            <p className="mt-1 text-sm leading-6 text-muted">{endedLine} Your published events stay live, and everyone on your team keeps their access.</p>
-          )}
-          <h3 className="mt-4 text-sm font-semibold">What&apos;s included</h3>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">
-            {includedLines(shown ?? plan).map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-          <h3 className="mt-4 text-sm font-semibold">What you&apos;re using</h3>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">
-            {usageLines(shown ?? plan).map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-          {shownPlan.max_team !== null && shownPlan.team > shownPlan.max_team && (
-            // Set apart, said once: what over the limit means, and where to act on it (light check K3, 2026-12-06).
-            <p className={`mt-4 ${CALM_NOTE}`}>
-              Nobody new can be added until your team is within {shownPlan.max_team} {shownPlan.max_team === 1 ? "license" : "licenses"}.{" "}
-              <Link href="/dashboard/team" className="font-medium text-brand underline underline-offset-4">
-                See My team
-              </Link>
-            </p>
-          )}
-          <p className="mt-4 text-sm leading-6 text-muted">
-            {(offerFree && endedOffer) || endedOther ? (
-              <>Want the {plan.package_name} package back? Write to us at {mailto}, and a real person replies within a day.</>
-            ) : offerFree ? (
-              <>Want to keep {plan.package_name} after the free period, or choose another package? Write to us at {mailto}, and a real person replies within a day.</>
-            ) : (
-              <>Need more, or an event your package doesn&apos;t include? Write to us at {mailto} about an upgrade or a one-time event pass.</>
-            )}
-          </p>
-        </Card>
+          </Callout>
+          {password}
+          {passkeyCard}
+        </>
       )}
+      {checkPasskeys && (
+        <>
+          <Callout tone="warning">
+            <p className="font-semibold">Check your passkeys</p>
+            <p>Your new password is saved. Remove any passkey you don&apos;t know, so nobody else can sign in with it.</p>
+          </Callout>
+          {passkeyCard}
+        </>
+      )}
+
+      {org && plan && <PackageCard supabase={supabase} org={org} plan={plan} userId={user.id} openPicker={query.package === "1"} />}
 
       {orgPages.map((a) => {
         const orgPage = a.summary;
@@ -260,10 +214,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <ProfileForm fullName={profile?.full_name ?? ""} phone={formatPhone(profile?.phone)} />
       </Card>
 
-      <Card>
-        <h2 className="mb-2 text-lg font-semibold">Password</h2>
-        <PasswordSection hasPassword={hasPassword} email={user.email} name={profile?.full_name ?? ""} />
-      </Card>
+      {!secure && !checkPasskeys && passkeyCard}
+      {!secure && password}
 
       <p className="text-sm leading-6 text-muted">
         Want your account closed? Write to us at {mailto} and we&apos;ll close it and remove your personal details.

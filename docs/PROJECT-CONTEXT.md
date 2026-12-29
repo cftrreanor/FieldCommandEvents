@@ -300,6 +300,12 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
   alerts, Cloudflare Turnstile on public forms
 
 ## Recent changes (newest first)
+- 2026-12-29 (branch claude/practical-euler-xd7a6j, PR pending): self sign-up, part 2 of 2. On the Account page, an Account Host
+  changes their own package during a pilot, or asks us for one after it; the password form has the sign-up form's guidelines;
+  and "Your password was changed" and "Your passkeys were changed" emails go to the account's own address. Sign in has a new
+  layout. Passkeys (Sign in, the sign-up form, My events, and Account) stay hidden until switched on in Admin (Self sign-up).
+  Decisions: `docs/design-decisions/2026-12-29-self-sign-up-part-2.md`. Database update
+  `20270317000000_package_choice_and_passkeys.sql`
 - 2026-12-29 (branch claude/practical-euler-xd7a6j, PR pending): self sign-up, part 1 of 2, off until switched on in Admin
   (Self sign-up). People create their own account at /create-account from the website, the TMEA page, a prize page, or
   Sign in, verify their email, and land in their first event on a pilot of the package they chose. New accounts show in

@@ -3,8 +3,9 @@
 **Scope in one line:** people create their own account, start on the package they choose right away, and land in their
 first event, while the owner follows up personally.
 
-Status: design approved (owner, 2026-12-29); in Build. Part 1 is signing up, the first event, the on/off switch, and the
-Pipeline. Part 2 is the Account page's package screens, password guidelines, and passkeys.
+Status: design approved (owner, 2026-12-29); built. Part 1 (live) is signing up, the first event, the on/off switch, and the
+Pipeline. Part 2 is the Account page's package screens, password guidelines, and passkeys. Setting up payment waits for
+the payment round.
 
 ## The owner's request
 1. **Sign-up page.** Name, email, school or program, role, package, and password; the request form's bot check and

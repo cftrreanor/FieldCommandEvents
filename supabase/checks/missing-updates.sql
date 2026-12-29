@@ -652,7 +652,17 @@ with expected(migration, kind, a, b) as (values
   ('20270316000000_self_sign_up','function','my_drawing_entries',''),
   ('20270316000000_self_sign_up','trigger','events','events_booth_first_event'),
   ('20270316000000_self_sign_up','trigger','invitation_sends','invitation_sends_new_account'),
-  ('20270316000000_self_sign_up','trigger','band_invitations','band_invitations_new_account')
+  ('20270316000000_self_sign_up','trigger','band_invitations','band_invitations_new_account'),
+  ('20270317000000_package_choice_and_passkeys','column','site_settings','passkey_site'),
+  ('20270317000000_package_choice_and_passkeys','column','signups','passkey'),
+  ('20270317000000_package_choice_and_passkeys','function','admin_set_passkey_site',''),
+  ('20270317000000_package_choice_and_passkeys','function','package_choice',''),
+  ('20270317000000_package_choice_and_passkeys','function','pilot_day_on',''),
+  ('20270317000000_package_choice_and_passkeys','function','my_package_choices',''),
+  ('20270317000000_package_choice_and_passkeys','function','choose_my_package',''),
+  ('20270317000000_package_choice_and_passkeys','body','signup_link','''tries_left'', greatest(0, 10 - s.password_tries), ''same_browser'', s.device_hash = p_device_hash, ''passkey'', s.passkey, ''kind'', kind,'),
+  ('20270317000000_package_choice_and_passkeys','body','package_choice','when o.closed_at is not null or o.suspended_at is not null or o.account_kind = ''teacher'' or o.package = ''free_teacher'' then null'),
+  ('20270317000000_package_choice_and_passkeys','body','pilot_day_on','when o.self_signup_at is null or o.campaign is not null')
 ), found as (
   select e.*, case e.kind
     when 'table' then to_regclass('public.' || e.a) is not null

@@ -54,14 +54,20 @@ export function signUpFreeUntil(o: { offerFree: string | null; pkg: string | nul
   return day >= o.today ? day : null;
 }
 
+/** Where a new account starts. */
+export const FIRST_EVENT = "/dashboard/events/new?first=1";
+
 export type SignUpAnswers = { name: string; email: string; school: string; role: string; package: string; password: string };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export const cleanEmail = (v: unknown) => String(v ?? "").trim().toLowerCase();
 export const isEmail = (v: string) => v.length <= 254 && EMAIL.test(v);
 export const EMAIL_PROBLEM = "Enter an email like name@school.org";
 
-/** Every answer checked at once, in the form's order: in the browser before sending, and again on the server. */
-export function checkSignUp(form: FormData, packages: readonly string[]): { answers: SignUpAnswers; errors: Partial<Record<keyof SignUpAnswers, string>> } {
+/**
+ * Every answer checked at once, in the form's order: in the browser before sending, and again on the server. `passkey`: they
+ * chose to sign in with one, so there's no password.
+ */
+export function checkSignUp(form: FormData, packages: readonly string[], passkey = false): { answers: SignUpAnswers; errors: Partial<Record<keyof SignUpAnswers, string>> } {
   const text = (k: string) => String(form.get(k) ?? "").trim().replace(/\s+/g, " ");
   const answers: SignUpAnswers = { name: text("name"), email: cleanEmail(form.get("email")), school: text("school"), role: text("role"), package: text("package"), password: String(form.get("password") ?? "") };
   const errors: Partial<Record<keyof SignUpAnswers, string>> = {};
@@ -70,7 +76,7 @@ export function checkSignUp(form: FormData, packages: readonly string[]): { answ
   if (answers.school.length < 2 || answers.school.length > 120) errors.school = "Enter your school or program";
   if (![...WEBSITE_ROLES, ...OFFER_ROLES].some((r) => r.value === answers.role)) errors.role = "Choose your role";
   if (!packages.includes(answers.package)) errors.package = "Choose your package";
-  const pw = newPasswordProblem(answers.password, answers);
+  const pw = passkey ? null : newPasswordProblem(answers.password, answers);
   if (pw) errors.password = pw;
   return { answers, errors };
 }

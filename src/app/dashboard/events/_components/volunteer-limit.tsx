@@ -32,12 +32,12 @@ export async function volunteerLimitParts(
   orgId: string,
   userId: string,
   eventId: string | null,
-): Promise<{ node: ReactNode; card: ReactNode; action: { href: string; label: string } | null } | null> {
+): Promise<{ node: ReactNode; card: ReactNode; action: { href: string; label: string } | null; titled?: boolean } | null> {
   const plan = await loadAccountPlan(supabase, orgId);
   if (!plan) return null;
   const host = () => loadAccountHost(supabase, orgId, userId);
   const action = (h: Host, subject: string) =>
-    h.isMe ? { href: "/dashboard/account", label: "Change your package" } : h.email ? { href: `mailto:${h.email}?subject=${encodeURIComponent(subject)}`, label: `Email ${h.name}` } : null;
+    h.isMe ? { href: "/dashboard/account?package=1#plan", label: "Change your package" } : h.email ? { href: `mailto:${h.email}?subject=${encodeURIComponent(subject)}`, label: `Email ${h.name}` } : null;
   if (startableTypes(plan).includes("volunteer")) {
     if (!plan.one_at_a_time.includes("volunteer")) return null;
     const { data } = await supabase
@@ -59,7 +59,7 @@ export async function volunteerLimitParts(
             {live.name} is using your one published event until {until}. {tail}
           </p>
           {h.isMe ? (
-            <Link href="/dashboard/account" className={`${OUTLINE} mt-2`}>
+            <Link href="/dashboard/account?package=1#plan" className={`${OUTLINE} mt-2`}>
               Change your package
             </Link>
           ) : (
@@ -69,6 +69,7 @@ export async function volunteerLimitParts(
       ),
       card: (
         <>
+          <p className="font-semibold">You can publish one volunteer event at a time</p>
           <p>
             <Link href={`/dashboard/events/${live.id}`} className="font-medium text-brand underline underline-offset-4 dark:text-foreground">
               {live.name}
@@ -80,6 +81,7 @@ export async function volunteerLimitParts(
         </>
       ),
       action: action(h, subject),
+      titled: true,
     };
   }
   const h = await host();
@@ -94,7 +96,7 @@ export async function volunteerLimitParts(
       <>
         {words}
         {h.isMe ? (
-          <Link href="/dashboard/account" className={`${OUTLINE} mt-2`}>
+          <Link href="/dashboard/account?package=1#plan" className={`${OUTLINE} mt-2`}>
             Change your package
           </Link>
         ) : (
