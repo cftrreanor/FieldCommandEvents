@@ -14,7 +14,7 @@ import { passkeyAdded, removePasskey } from "./actions";
 export function PasskeyCard({ passkeys, canAdd }: { passkeys: Passkey[] | null; canAdd: boolean }) {
   const supported = usePasskeySupport();
   const [added, setAdded] = useState(false);
-  const { go, busy, failed } = usePasskey("add", async () => {
+  const { go, busy, failed, already } = usePasskey("add", async () => {
     setAdded(true);
     await passkeyAdded();
     return false;
@@ -56,8 +56,19 @@ export function PasskeyCard({ passkeys, canAdd }: { passkeys: Passkey[] | null; 
         {removed.error && <FormMessage error={removed.error} />}
         {failed && (
           <Callout tone="warning" alert className="mt-3">
-            <p className="font-semibold">Your passkey isn&apos;t set up yet</p>
-            <p>It was canceled, or this device can&apos;t use passkeys. Try again, or keep signing in the way you do now.</p>
+            {passkeys?.length ? (
+              <>
+                <p className="font-semibold">{already ? "A passkey is already set up" : "No new passkey was added"}</p>
+                <p>
+                  {already ? "You set one up for this device, and it still works." : "It was canceled, or you already set one up for this device."} To add another, use a different device or browser.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="font-semibold">Your passkey isn&apos;t set up yet</p>
+                <p>It was canceled, or this device can&apos;t use passkeys. Try again, or keep signing in the way you do now.</p>
+              </>
+            )}
           </Callout>
         )}
         {!canAdd || !passkeys ? null : supported ? (
