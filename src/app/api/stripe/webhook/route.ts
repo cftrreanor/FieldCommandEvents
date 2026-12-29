@@ -53,6 +53,15 @@ export async function POST(request: NextRequest) {
       if (error) throw new RetryLater(`organizations: ${error.message}`);
       return data ? { id: data.id as string, timezone: (data.default_timezone as string) || "America/Chicago" } : null;
     },
+    subscription: async (id) => {
+      try {
+        return await s.subscriptions.retrieve(id, { expand: ["default_payment_method"] });
+      } catch (e) {
+        // Gone from Stripe (a QA situation's test clock was deleted).
+        if ((e as { code?: string }).code === "resource_missing") return null;
+        throw new RetryLater(`Reading subscription ${id}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    },
   };
 
   try {

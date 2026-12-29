@@ -5,7 +5,7 @@ import { HANDLERS, RetryLater, dayOf, handleStripeEvent, type Db } from "./strip
 
 // Stripe is never called: api.stripe.com isn't reachable from tests. Events are made up, in the shapes Stripe sends.
 
-function fakeDb(opts: { fail?: string; accounts?: Record<string, string> } = {}) {
+function fakeDb(opts: { fail?: string; accounts?: Record<string, string>; subscriptions?: Record<string, unknown> } = {}) {
   const calls: { fn: string; args: Record<string, unknown> }[] = [];
   const db: Db = {
     rpc: async (fn, args) => {
@@ -16,6 +16,7 @@ function fakeDb(opts: { fail?: string; accounts?: Record<string, string> } = {})
       const found = id ?? (customer ? opts.accounts?.[customer] : null) ?? null;
       return found ? { id: found, timezone: "America/Chicago" } : null;
     },
+    subscription: async (id) => (opts.subscriptions?.[id] ?? null) as Stripe.Subscription | null,
   };
   return { db, calls };
 }
@@ -59,22 +60,64 @@ test("a bank payment still on its way waits for async_payment_succeeded", async 
   assert.equal(calls[0].args.p_package, "event");
 });
 
-test("monthly: the subscription's period and a cancel at the end of the paid month", async () => {
-  const { db, calls } = fakeDb({ accounts: { cus_9: ORG } });
-  const periodEnd = Date.UTC(2028, 4, 1, 14) / 1000; // May 1, 2028, 9 AM Central
+const CANCELED_SUB = {
+  id: "sub_1",
+  customer: "cus_9",
+  status: "active",
+  cancel_at: null,
+  cancel_at_period_end: true,
+  metadata: { package: "event", rate: "standard" },
+  default_payment_method: { id: "pm_1", card: { brand: "visa", last4: "4242" } },
+  items: { data: [{ current_period_end: Date.UTC(2028, 4, 1, 14) / 1000, price: { unit_amount: 12500 } }] }, // May 1, 2028, 9 AM Central
+};
+
+test("a late event can't undo a cancel: what counts is the subscription in Stripe now", async () => {
+  const { db, calls } = fakeDb({ accounts: { cus_9: ORG }, subscriptions: { sub_1: CANCELED_SUB } });
+  // Made before the cancel, delivered after it.
+  await handleStripeEvent(event("customer.subscription.updated", { ...CANCELED_SUB, cancel_at_period_end: false }), db);
+  await handleStripeEvent(event("customer.subscription.created", { ...CANCELED_SUB, cancel_at_period_end: false }), db);
   await handleStripeEvent(
-    event("customer.subscription.updated", {
-      id: "sub_1",
-      customer: "cus_9",
-      status: "active",
-      cancel_at: null,
-      cancel_at_period_end: true,
-      metadata: { package: "event", rate: "standard" },
-      default_payment_method: { id: "pm_1", card: { brand: "visa", last4: "4242" } },
-      items: { data: [{ current_period_end: periodEnd, price: { unit_amount: 12500 } }] },
-    }),
+    event("checkout.session.completed", { id: "cs_3", mode: "subscription", payment_status: "paid", customer: "cus_9", subscription: "sub_1", metadata: { organization_id: ORG } }),
     db,
   );
+  assert.equal(calls.length, 3);
+  for (const c of calls) assert.equal(c.args.p_cancel_on, "2028-05-01");
+});
+
+test("monthly bought at Checkout: the order says what the subscription doesn't", async () => {
+  const { db, calls } = fakeDb({ subscriptions: { sub_1: { ...CANCELED_SUB, metadata: {} } } });
+  const session = { id: "cs_4", mode: "subscription", payment_status: "paid", customer: "cus_9", subscription: "sub_1", metadata: { organization_id: ORG, package: "event", rate: "teacher" } };
+  assert.deepEqual(await handleStripeEvent(event("checkout.session.completed", session), db), { result: "handled", organizationId: ORG });
+  assert.equal(calls[0].args.p_package, "event");
+  assert.equal(calls[0].args.p_rate, "teacher");
+  assert.equal(calls[0].args.p_price_cents, 12500);
+});
+
+test("a subscription that's gone from Stripe is left alone", async () => {
+  const { db, calls } = fakeDb({ accounts: { cus_9: ORG } });
+  assert.equal((await handleStripeEvent(event("customer.subscription.updated", CANCELED_SUB), db)).result, "ignored");
+  assert.equal(calls.length, 0);
+});
+
+test("the $0 invoice that starts free days isn't a payment, but a discounted one is", async () => {
+  const invoice = {
+    id: "in_0",
+    customer: "cus_9",
+    subtotal: 0,
+    total: 0,
+    parent: { subscription_details: { subscription: "sub_1", metadata: { organization_id: ORG } } },
+    lines: { data: [{ period: { start: Date.UTC(2028, 3, 1, 14) / 1000, end: Date.UTC(2028, 3, 2, 14) / 1000 } }] },
+  };
+  const { db, calls } = fakeDb();
+  assert.equal((await handleStripeEvent(event("invoice.paid", invoice), db)).result, "ignored");
+  assert.equal(calls.length, 0);
+  await handleStripeEvent(event("invoice.paid", { ...invoice, id: "in_2", subtotal: 12500 }), db);
+  assert.equal(calls[0].args.p_paid, true);
+});
+
+test("monthly: the subscription's period and a cancel at the end of the paid month", async () => {
+  const { db, calls } = fakeDb({ accounts: { cus_9: ORG }, subscriptions: { sub_1: CANCELED_SUB } });
+  await handleStripeEvent(event("customer.subscription.updated", CANCELED_SUB), db);
   assert.equal(calls[0].fn, "billing_subscription_seen");
   assert.equal(calls[0].args.p_org, ORG, "found by the Stripe customer");
   assert.equal(calls[0].args.p_period_end, "2028-05-01");

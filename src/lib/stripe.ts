@@ -41,28 +41,21 @@ export function stripe(): Stripe | null {
 /** The webhook's signing secret (whsec_…), or null. */
 export const webhookSecret = () => process.env.STRIPE_WEBHOOK_SECRET?.trim() || null;
 
-/** "https://dashboard.stripe.com/test/customers/cus_…": a customer in Stripe's test view. */
-export const stripeTestView = (customer: string | null) =>
-  customer ? `https://dashboard.stripe.com/test/customers/${encodeURIComponent(customer)}` : "https://dashboard.stripe.com/test/dashboard";
+let account: string | null = null;
 
 /**
- * A recurring price for a package, made the first time it's needed and found again by its lookup key (which
- * carries the amount, so a new price in admin makes a new Stripe price).
+ * A customer in Stripe's test view: "https://dashboard.stripe.com/acct_…/test/customers/cus_…". The account in the
+ * address opens the right sandbox, whichever one was open last; if Stripe can't say which it is, the link goes
+ * without it.
  */
-export async function packagePrice(
-  s: Stripe,
-  p: { code: string; name: string; rate: "standard" | "teacher"; billing: "monthly" | "yearly"; cents: number },
-): Promise<string> {
-  const lookup = `fce_${p.code}_${p.rate}_${p.billing}_${p.cents}`;
-  const found = await s.prices.list({ lookup_keys: [lookup], active: true, limit: 1 });
-  if (found.data[0]) return found.data[0].id;
-  const made = await s.prices.create({
-    currency: "usd",
-    unit_amount: p.cents,
-    lookup_key: lookup,
-    recurring: { interval: p.billing === "monthly" ? "month" : "year" },
-    product_data: { name: p.rate === "teacher" ? `${p.name} (teacher rate)` : p.name, metadata: { package: p.code } },
-    metadata: { package: p.code, rate: p.rate },
-  });
-  return made.id;
+export async function stripeTestView(customer: string): Promise<string> {
+  const s = stripe();
+  if (s && !account) {
+    try {
+      account = (await s.accounts.retrieveCurrent({}, { timeout: 3_000, maxNetworkRetries: 0 })).id;
+    } catch (e) {
+      console.error("Asking Stripe which account this is failed", e);
+    }
+  }
+  return `https://dashboard.stripe.com/${account ? `${account}/` : ""}test/customers/${encodeURIComponent(customer)}`;
 }
