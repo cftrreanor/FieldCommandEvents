@@ -9,7 +9,8 @@ import type Stripe from "stripe";
 import { reviewerEmail } from "@/lib/qa";
 import { qaAddDays, situationLabel, type Picks, type QaPaymentState } from "@/lib/qa-payments";
 import type { QaReviewer } from "@/lib/qa-reviewer";
-import { packagePrice, stripe } from "@/lib/stripe";
+import { stripe } from "@/lib/stripe";
+import { packagePrice } from "@/lib/stripe-catalog";
 import type { createAdminClient } from "@/lib/supabase/server";
 import { zonedToUtc } from "@/lib/time";
 

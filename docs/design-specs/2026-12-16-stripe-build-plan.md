@@ -16,3 +16,18 @@ admin payment switches go on (B2), after the last PR and the accountant's sales-
 
 Every PR: the checks in CLAUDE.md, the design-lessons checklist, the engineering-lessons checklist (migrations,
 server actions, emails), every new email in src/lib/system-emails.ts, and Claude's comparison with the mock-ups.
+
+## Checks from Stripe's own plan (2026-12-29)
+
+Stripe's planner agrees with the approved design. Its production checks, and where each one belongs:
+
+- **Every part:** when an event arrives, record what's in Stripe now, not what the event says (part 1 does this for
+  subscriptions). Every "create" tied to an order, a refund, or an invoice passes its own idempotency key, stored
+  with our row before the call, so a retry can't charge or invoice twice.
+- **Part 2:** a subscription whose first payment hasn't gone through (`incomplete`) never turns a package on. Yearly
+  is a one-time price (`packagePrice` makes recurring ones). Put `organization_id`, `package`, and `rate` on the
+  subscription as well as the Checkout session. Handle `checkout.session.async_payment_failed` (a bank payment that
+  fails days later). Leave `payment_method_types` out, so Stripe shows the methods turned on in its settings.
+- **Part 3:** handle `charge.refunded`, `charge.dispute.created`, and `radar.early_fraud_warning.created`.
+- **Before live:** a live key limited to what the site uses; if the accountant says to charge sales tax, an active
+  Stripe Tax registration first (without one, Stripe collects nothing and doesn't say so).

@@ -17,17 +17,18 @@ Plan on about 20 minutes. Do the steps in order.
 
 ---
 
-## 1. Open Stripe in test mode
+## 1. Open your Stripe sandbox
 1. Sign in at **dashboard.stripe.com** with your business's Stripe account.
-2. At the top of the page, turn on **Test mode** (in newer Stripe screens it's a **Sandbox** called "Test mode",
-   picked from the account menu at the top left). The page shows an orange "Test mode" or "Sandbox" bar while
-   you're in it.
-3. Stay in test mode for every step below. If the orange bar is gone, turn it back on before you copy anything.
+2. From the account menu at the top left, pick the sandbox called **Field Command Events LLC sandbox**. A sandbox is
+   Stripe's practice copy of your account, and this is the one Claude can look at to check your setup. If you also
+   see one called "Test mode", don't use it: its keys and webhook are separate.
+3. Stay in that sandbox for every step below. If the bar saying you're in a sandbox is gone, pick it again before you
+   copy anything.
 
 ## 2. Copy the secret key into the QA website's settings
-1. In Stripe (still in test mode): **Developers → API keys**.
+1. In Stripe (still in the sandbox): **Developers → API keys**.
 2. Next to **Secret key**, click **Reveal test key**. It starts with `sk_test_`.
-   If it starts with `sk_live_`, you're not in test mode: go back to step 1.
+   If it starts with `sk_live_`, you're not in the sandbox: go back to step 1.
 3. Click it to copy it.
 4. In a new tab, open **vercel.com → fieldcommand-qa → Settings → Environment Variables → Add**:
 
@@ -43,7 +44,7 @@ The QA site refuses a live key: if one were added by mistake, payments simply st
 Stripe tells the site each time something happens (a payment went through, a card was declined, a monthly payment
 was canceled). It sends these to one web address, called a webhook.
 
-1. In Stripe (test mode): **Developers → Webhooks → Add endpoint** (in newer screens: **Workbench → Webhooks →
+1. In Stripe (in the sandbox): **Developers → Webhooks → Add endpoint** (in newer screens: **Workbench → Webhooks →
    Create an event destination**, then pick **Webhook endpoint**).
 2. **Endpoint URL:** `https://qa.fieldcommandevents.com/api/stripe/webhook`
 3. **Events to send:** pick these seven (type each name in the search box and tick it):
@@ -56,6 +57,10 @@ was canceled). It sends these to one web address, called a webhook.
    - `invoice.payment_failed`
 
    Later updates may ask you to tick a few more; their notes will say which.
+
+   If Stripe asks for either of these, pick:
+   - **Payload format** (or "style"): **Snapshot**. Stripe may recommend "Thin", but our site reads Snapshot.
+   - **API version:** `2026-11-18.endive`
 4. Click **Add endpoint** (or **Create destination**).
 5. On the endpoint's page, find **Signing secret** and click **Reveal**. It starts with `whsec_`. Copy it.
 6. Back in Vercel (**fieldcommand-qa → Settings → Environment Variables → Add**):
@@ -69,7 +74,7 @@ was canceled). It sends these to one web address, called a webhook.
 ## 4. Turn off Stripe's own customer emails
 Our site sends its own receipts and payment emails, with the right dates and wording, so Stripe's would be doubles.
 
-1. In Stripe (test mode): **Settings → Customer emails** (under "Business").
+1. In Stripe (in the sandbox): **Settings → Customer emails** (under "Business").
 2. Turn **off** "Successful payments" and "Refunds".
 3. In **Settings → Billing → Subscriptions and emails**, turn **off** the emails about failed payments,
    expiring cards, and upcoming renewals.

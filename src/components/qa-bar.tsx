@@ -131,7 +131,7 @@ async function reviewerPayments(reviewer: string): Promise<QaPaymentsData | null
       publish: draft ? `/dashboard/events/${draft.id}` : null,
       pricing: live ? "/pricing" : "/pricing/preview",
       admin: `/admin/accounts/${orgId}`,
-      stripe: state?.stripe_customer ? stripeTestView(state.stripe_customer) : null,
+      stripe: state?.stripe_customer ? await stripeTestView(state.stripe_customer) : null,
     },
   };
 }
