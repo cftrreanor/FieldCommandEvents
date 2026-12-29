@@ -58,9 +58,9 @@ export function PasskeyCard({ passkeys, canAdd }: { passkeys: Passkey[] | null; 
           <Callout tone="warning" alert className="mt-3">
             {passkeys?.length ? (
               <>
-                <p className="font-semibold">{already ? "You already have a passkey here" : "No new passkey was added"}</p>
+                <p className="font-semibold">{already ? "You already set up a passkey for this device" : "No new passkey was added"}</p>
                 <p>
-                  {already ? "This browser saved one for your account, and it still works." : "It was canceled, or this browser already saved one for your account."} To add another, use a different device or browser.
+                  {already ? "It still works, so there's nothing to do." : "It was canceled, or you already set one up for this device."} To add another, use a different device or browser.
                 </p>
               </>
             ) : (
