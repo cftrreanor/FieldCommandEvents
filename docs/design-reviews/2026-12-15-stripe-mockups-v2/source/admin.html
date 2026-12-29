@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Stripe v2: admin</title>
+<link rel="stylesheet" href="mock.css"></head><body>
+
+<template id="nav"><nav>
+  <span class="brand">Field Command Events admin</span>
+  <div data-k="home">Home</div>
+  <div class="g">People and accounts</div>
+  <div data-k="acct">Accounts</div><div>Follow-ups</div><div>Pricing requests</div>
+  <div class="g">Payments</div>
+  <div data-k="pay">Payments</div><div data-k="inv">Unpaid invoices <span class="cnt">1</span></div><div data-k="teach">Teacher rates to check <span class="cnt">3</span></div><div data-k="tax">Tax certificates to check <span class="cnt">3</span></div>
+  <div class="g">Setup</div>
+  <div>Packages</div><div data-k="offers">Sign-up offers</div><div>System emails</div><div>Activity</div>
+</nav></template>
+
+<!-- shared Westfield monthly account page -->
+<template id="westfield"><div class="search">Search accounts, people, events</div>
+<div class="ph"><div><h1>Westfield PTO</h1><div class="s">Account Host: Dana Whitfield · PTO · Melissa, Texas</div></div><span class="tg info">Monthly</span></div>
+<div class="atabs"><span>Overview</span><span class="on">Payments</span></div>
+<div class="cols"><div>
+<div class="pnl"><h2>Package and payment</h2><div class="b">
+  <dl class="akv">
+    <dt>Package</dt><dd>Event Command <span class="tg info">Monthly</span></dd>
+    <dt>Free period</dt><dd>School pilot, ended Jun 30, 2027</dd>
+    <dt>Monthly charge</dt><dd>$135.31 on the 1st ($125.00 plus $10.31 sales tax)</dd>
+    <dt>Next charge</dt><dd>Apr 1, 2028</dd>
+    <dt>Card</dt><dd>Visa ending 4242 (Dana Whitfield's)</dd>
+    <dt>Refund due if canceled</dt><dd>None this month: Spring Carnival was published Mar 5, 2028</dd>
+    <dt>Stripe</dt><dd><u>Open in Stripe</u> (new tab)</dd>
+  </dl>
+  <div class="btns"><span class="abtn">Change free period</span><span class="abtn off">Change package</span><span class="abtn d">Cancel monthly payment</span></div>
+  <p class="xs mute mt8">Change package is off while Westfield pays monthly. Cancel monthly first, or ask Dana to switch on her order page.</p>
+</div></div>
+<div class="pnl"><h2>Payments</h2><table>
+  <tr><th>Date</th><th>What</th><th>Amount</th><th>Status</th></tr>
+  <tr><td>Mar 1, 2028</td><td>Event Command, monthly charge</td><td>$135.31</td><td><span class="tg ok">Paid</span></td></tr>
+  <tr><td>Feb 1, 2028</td><td>Event Command, monthly charge</td><td>$135.31</td><td><span class="tg ok">Paid</span></td></tr>
+  <tr><td>Jan 1, 2028</td><td>Event Command, monthly charge</td><td>$135.31</td><td><span class="tg ok">Paid</span></td></tr>
+  <tr><td colspan="4" class="mute">6 more, back to the first charge on Jul 1, 2027</td></tr>
+</table></div>
+</div><div>
+<div class="pnl"><h2>Tax and rates</h2><div class="b"><dl class="akv" style="grid-template-columns:90px 1fr"><dt>Sales tax</dt><dd>Melissa, TX 8.25% · no certificate</dd><dt>Teacher rate</dt><dd>Not used</dd><dt>Offer</dt><dd>School pilot (ended Jun 30, 2027)</dd></dl></div></div>
+<div class="pnl"><h2>Payment timeline</h2><div class="b tl">
+  <div>$135.31 monthly charge paid<div class="d">Mar 1, 2028</div></div>
+  <div>Dana started a yearly checkout and left it unfinished<div class="d">Feb 14, 2028 · not a payment</div></div>
+  <div>$135.31 monthly charge paid<div class="d">Feb 1, 2028</div></div>
+  <div>Dana saved a card for monthly (first charge Jul 1, 2027)<div class="d">Dec 15, 2026</div></div>
+</div></div>
+</div></div></template>
+
+<!-- ============ 11a overview ============ -->
+<section class="screen wide" data-id="11a" data-name="admin-account-overview" data-title="Admin account page: Overview tab keeps one payment line" data-who="Owner, Mar 20, 2028, 1100 px">
+<div class="adm"><nav data-on="acct"></nav><main>
+<div class="search">Search accounts, people, events</div>
+<div class="ph"><div><h1>Westfield PTO</h1><div class="s">Account Host: Dana Whitfield · PTO · Melissa, Texas</div></div><span class="tg info">Monthly</span></div>
+<div class="atabs"><span class="on">Overview</span><span>Payments</span></div>
+<div class="cols"><div>
+<div class="pnl"><h2>Package <u style="text-transform:none;letter-spacing:0;font-weight:400">See Payments</u></h2><div class="b"><p>Event Command, monthly · $135.31 on the 1st · next charge Apr 1, 2028 · card OK</p></div></div>
+<div class="pnl"><h2>Events (4)</h2><div class="b mute">Same as today: the events list</div></div>
+<div class="pnl"><h2>Timeline</h2><div class="b mute">Same as today, without payment entries (they're on Payments)</div></div>
+</div><div>
+<div class="pnl"><h2>Usage</h2><div class="b"><dl class="akv" style="grid-template-columns:90px 1fr"><dt>Licenses</dt><dd>6 in use (Event Command: unlimited)</dd><dt>Published</dt><dd>4 events, 2 still to come through Jun 12, 2028</dd></dl></div></div>
+<div class="pnl"><h2>Hosts (3)</h2><div class="b mute">Same as today</div></div>
+<div class="pnl"><h2>Details</h2><div class="b mute">Same as today</div></div>
+</div></div>
+</main></div>
+</section>
+
+<!-- ============ 11a ============ -->
+<section class="screen wide" data-id="11a" data-name="admin-account-monthly" data-title="Admin account page: Payments tab, monthly" data-who="Owner, Mar 20, 2028, 1100 px">
+<div class="adm"><nav data-on="acct"></nav><main data-tpl="westfield"></main></div>
+</section>
+
+<!-- ============ 11b ============ -->
+<section class="screen wide" data-id="11b" data-name="admin-change-free-period" data-title="Admin: change free period on a monthly account before its first charge" data-who="Owner, Mar 4, 2027">
+<div class="adm"><nav data-on="acct"></nav><main style="min-height:640px">
+<div class="search">Search accounts, people, events</div>
+<div class="ph"><div><h1>Westfield PTO</h1><div class="s">Account Host: Dana Whitfield · PTO · Melissa, Texas</div></div></div>
+<div class="scr"><div class="dlg"><div class="t">Change free period<span class="xx">✕</span></div><div class="c">
+  <label class="al" style="margin-top:0">Free through</label><div class="ai">Jul 31, 2027</div>
+  <div class="eff"><b>What changes</b>Westfield pays monthly. The first charge moves from Jul 1, 2027 to Aug 1, 2027, here and in Stripe. Nothing is charged today.</div>
+  <label class="al">Note, for the activity log (optional)</label><div class="ai ph">For example, an extra month for testing the band contest</div>
+  <p class="xs mute mt8">Dana sees the new dates on her Account page and in her 7-day reminder. She isn't emailed now.</p>
+</div><div class="ft"><span class="abtn">Cancel</span><span class="abtn p">Save free period</span></div></div></div>
+</main></div>
+</section>
+
+<section class="screen wide" data-id="11b" data-name="admin-cancel-monthly" data-title="Admin: cancel monthly payment" data-who="Owner, Mar 20, 2028">
+<div class="adm"><nav data-on="acct"></nav><main style="min-height:640px">
+<div class="search">Search accounts, people, events</div>
+<div class="ph"><div><h1>Westfield PTO</h1><div class="s">Account Host: Dana Whitfield · PTO · Melissa, Texas</div></div></div>
+<div class="scr"><div class="dlg"><div class="t">Cancel Westfield's monthly payment?<span class="xx">✕</span></div><div class="c">
+  <div class="eff" style="margin-top:0"><b>What changes</b>The Apr 1, 2028 charge is called off in Stripe, and nothing more is charged. Event Command stays on through Mar 31, 2028, then Westfield moves to Free.</div>
+  <div class="eff"><b>Refund due under the rule</b>None: Dana published Spring Carnival on Mar 5, 2028, so this month counts as used. A goodwill refund in Stripe changes nothing here.</div>
+  <label class="al">Reason, for the activity log</label><div class="ai ph">For example, Dana asked by phone</div>
+  <p class="xs mute mt8">Dana gets the "Monthly canceled" email, saying Field Command Events canceled it at her request.</p>
+</div><div class="ft"><span class="abtn">Keep monthly payment</span><span class="abtn d">Cancel monthly payment</span></div></div></div>
+</main></div>
+</section>
+
+<section class="screen wide" data-id="11b" data-name="admin-yearly-downgrade" data-title="Admin: yearly account to a smaller package" data-who="Owner, Oct 20, 2027 (Westfield on Event Command yearly)">
+<div class="adm"><nav data-on="acct"></nav><main style="min-height:760px">
+<div class="search">Search accounts, people, events</div>
+<div class="ph"><div><h1>Westfield PTO</h1><div class="s">Account Host: Dana Whitfield · PTO · Melissa, Texas</div></div></div>
+<div class="scr" style="padding-top:24px"><div class="dlg"><div class="t">Change package<span class="xx">✕</span></div><div class="c">
+  <p>Westfield paid $1,082.50 ($1,000.00 plus tax) for Event Command, Jul 1, 2027 through Jun 30, 2028. Today is Oct 20, 2027: 8 whole months left.</p>
+  <label class="al">New package</label><div class="ai">Volunteer Command ($240 a year)</div>
+  <p class="xs mute mt4">Published events Volunteer Command doesn't include: none still to come.</p>
+  <label class="al">When</label>
+  <div class="aopt sel"><span class="rd"></span><div><b>At the end of the paid year</b><p>Event Command stays on through Jun 30, 2028. Nothing is refunded. Dana's renewal offers Volunteer Command at $240.</p></div></div>
+  <div class="aopt"><span class="rd"></span><div><b>Now, with a refund of the difference</b><p>Volunteer Command starts today, through Jun 30, 2028.</p>
+    <div class="asum"><span>($1,000 − $240) × 8/12</span><span>$506.67</span><span>Sales tax on it (8.25%)</span><span>$41.80</span><span class="tot">Refunded to Visa ending 4242</span><span class="tot">$548.47</span></div></div></div>
+  <div class="eff"><b>What changes</b>Nothing in Stripe until Jun 30, 2028: yearly has no charge scheduled.</div>
+</div><div class="ft"><span class="abtn">Cancel</span><span class="abtn p">Change at end of year</span></div></div></div>
+</main></div>
+</section>
+
+<section class="screen wide" data-id="11b" data-name="admin-yearly-upgrade" data-title="Admin: yearly account to a bigger package" data-who="Owner, Oct 20, 2027 (Westfield on Event Command yearly)">
+<div class="adm"><nav data-on="acct"></nav><main style="min-height:720px">
+<div class="search">Search accounts, people, events</div>
+<div class="ph"><div><h1>Westfield PTO</h1><div class="s">Account Host: Dana Whitfield · PTO · Melissa, Texas</div></div></div>
+<div class="scr" style="padding-top:24px"><div class="dlg"><div class="t">Change package<span class="xx">✕</span></div><div class="c">
+  <p>Westfield paid for Event Command, Jul 1, 2027 through Jun 30, 2028. Today is Oct 20, 2027: 8 whole months left.</p>
+  <label class="al">New package</label><div class="ai">Competition Command ($2,500 a year)</div>
+  <div class="asum"><span>Competition Command for 8 months ($2,500 × 8/12)</span><span>$1,666.67</span><span>Event Command for 8 months, already paid ($1,000 × 8/12)</span><span>− $666.67</span><span>Difference</span><span>$1,000.00</span><span>Sales tax (8.25%)</span><span>$82.50</span><span class="tot">Due</span><span class="tot">$1,082.50</span></div>
+  <label class="al">How</label>
+  <div class="aopt sel"><span class="rd"></span><div><b>Send Dana a pay link for $1,082.50</b><p>Competition Command switches on when it's paid. The year still ends Jun 30, 2028.</p></div></div>
+  <div class="aopt"><span class="rd"></span><div><b>Switch now, no charge</b><p>A goodwill upgrade. Recorded in the activity log.</p></div></div>
+</div><div class="ft"><span class="abtn">Cancel</span><span class="abtn p">Send pay link</span></div></div></div>
+</main></div>
+</section>
+
+<!-- ============ 11c ============ -->
+<section class="screen wide" data-id="11c" data-name="admin-payments-list" data-title="Admin: payments list" data-who="Owner, Apr 2, 2028">
+<div class="adm"><nav data-on="pay"></nav><main>
+<div class="search">Search accounts, people, events</div>
+<div class="ph"><div><h1>Payments</h1><div class="s">Card payments, charges, and refunds from Stripe. Unfinished checkouts aren't payments; they show in each account's timeline.</div></div>
+  <div class="btns" style="margin:0"><span class="abtn p">All</span><span class="abtn">Didn't go through (1)</span><span class="abtn">Refunds</span><span class="abtn">Test mode</span></div></div>
+<table class="pnl" style="border:1px solid var(--border)">
+  <tr><th>Date</th><th>Account</th><th>What</th><th>Amount</th><th>Status</th></tr>
+  <tr class="fail"><td>Apr 1, 2028</td><td>Westfield PTO</td><td>Event Command, monthly charge<div class="xs mute">Stripe retries. Moves to Free Apr 14, 2028 if unpaid.</div></td><td>$135.31</td><td><span class="tg warn">Didn't go through</span></td></tr>
+  <tr><td>Apr 1, 2028</td><td>Oak Grove PTA</td><td>Volunteer Command, monthly charge</td><td>$32.48</td><td><span class="tg ok">Paid</span></td></tr>
+  <tr><td>Apr 1, 2028</td><td>Hillside Youth Choir</td><td>Competition Command, monthly charge (tax-exempt)</td><td>$315.00</td><td><span class="tg ok">Paid</span></td></tr>
+  <tr><td>Mar 28, 2028</td><td>Riverside Choir Boosters</td><td>Choir festival pass, Riverside Spring Sing (tax-exempt)</td><td>$125.00</td><td><span class="tg ok">Paid</span></td></tr>
+  <tr><td>Mar 24, 2028</td><td>Test account</td><td>Event Command, yearly</td><td>$1,082.50</td><td><span class="tg ok">Paid</span> <span class="tst">Test mode</span></td></tr>
+  <tr><td>Mar 16, 2028</td><td>Maple Street PTO</td><td>Volunteer Command, monthly: refunded by Patricia Gomez (self-serve)<div class="xs mute">"We're going back to paper this spring."</div></td><td>− $32.48</td><td><span class="tg">Refunded</span></td></tr>
+  <tr><td>Mar 12, 2028</td><td>Lincoln Band Boosters</td><td>Band contest pass, Lincoln Marching Classic (tax-exempt), paid by pay link</td><td>$150.00</td><td><span class="tg ok">Paid</span></td></tr>
+  <tr><td>Mar 1, 2028</td><td>Westfield PTO</td><td>Event Command, monthly charge</td><td>$135.31</td><td><span class="tg ok">Paid</span></td></tr>
+</table>
+</main></div>
+</section>
+
+<!-- ============ 11d ============ -->
+<section class="screen wide" data-id="11d" data-name="admin-teacher-rates-to-check" data-title="Admin: teacher rates to check" data-who="Owner, Feb 15, 2027">
+<div class="adm"><nav data-on="teach"></nav><main>
+<div class="search">Search accounts, people, events</div>
+<div class="ph"><div><h1>Teacher rates to check</h1><div class="s">Teachers unlock the rate with a school email code and pay at once. Check each one afterward. School emails are only shown here.</div></div></div>
+<table class="pnl" style="border:1px solid var(--border)">
+  <tr><th>Teacher</th><th>School</th><th>School email</th><th>Unlocked or asked</th><th>Paying</th><th></th></tr>
+  <tr><td>Elena Alvarez<div class="xs mute">Ms. Alvarez's classes</div></td><td>Cedar Elementary</td><td>ealvarez@cedarisd.example</td><td>Jan 8, 2027</td><td>$48 yearly</td><td><span class="abtn">Confirmed</span> <span class="abtn">Not a teacher</span></td></tr>
+  <tr><td>Jordan Pierce<div class="xs mute">Mr. Pierce's 5th grade</div></td><td>Brookside Elementary</td><td>jpierce@brooksideisd.example</td><td>Feb 3, 2027</td><td>$6 monthly</td><td><span class="abtn">Confirmed</span> <span class="abtn">Not a teacher</span></td></tr>
+  <tr><td>Chris Nguyen<div class="xs mute">Mr. Nguyen's choirs</div></td><td>Oak Ridge Middle</td><td><span class="tg warn">Asked by hand</span><div class="xs mt4"><u>staff-id.jpg</u> · no school email</div></td><td>Asked Feb 14, 2027</td><td>Card saved · $48 yearly, not charged</td><td><span class="abtn">Approve</span> <span class="abtn">Turn down</span></td></tr>
+</table>
+<div class="scr"><div class="dlg"><div class="t">Not a teacher: Elena Alvarez<span class="xx">✕</span></div><div class="c">
+  <p>Her renewal on Jan 8, 2028 will be the regular price, $60 a year. This year stays as paid, and nothing switches off. She's emailed, with your reason if you give one.</p>
+  <label class="al">Reason, shown to her (optional)</label><div class="ai">The school email didn't match Cedar Elementary's staff list.</div>
+</div><div class="ft"><span class="abtn">Cancel</span><span class="abtn p">Mark as not a teacher</span></div></div></div>
+</main></div>
+</section>
+
+<section class="screen wide" data-id="11d" data-name="admin-tax-certificates-to-check" data-title="Admin: tax certificates to check" data-who="Owner, Apr 2, 2027">
+<div class="adm"><nav data-on="tax"></nav><main style="min-height:720px">
+<div class="search">Search accounts, people, events</div>
+<div class="ph"><div><h1>Tax certificates to check</h1><div class="s">Uploaded at checkout; tax was left off at once. Not valid adds tax to future charges; you decide about the current one.</div></div></div>
+<table class="pnl" style="border:1px solid var(--border)">
+  <tr><th>Account</th><th>Document</th><th>Uploaded</th><th>Charge it covered</th><th></th></tr>
+  <tr><td>Lincoln Band Boosters</td><td><u>Lincoln-Boosters-01-339.pdf</u> · Form 01-339</td><td>Apr 1, 2027</td><td>Competition Command, yearly, $2,500.00 on Aug 1, 2027 (not charged yet)</td><td><span class="abtn">Accepted</span> <span class="abtn">Not valid</span></td></tr>
+  <tr><td>Riverside Choir Boosters</td><td><u>RCB-exemption-letter.pdf</u> · Exemption letter</td><td>Mar 29, 2027</td><td>Choir festival pass, $125.00 on Mar 29, 2027</td><td><span class="abtn">Accepted</span> <span class="abtn">Not valid</span></td></tr>
+  <tr><td>Hillside Youth Choir</td><td><u>Hillside-01-339.pdf</u> · Form 01-339</td><td>Mar 15, 2027</td><td>Competition Command, monthly, $315.00 on Mar 15, 2027</td><td><span class="abtn">Accepted</span> <span class="abtn">Not valid</span></td></tr>
+</table>
+<p class="xs mute mt8">A certificate stays on file for later charges once accepted.</p>
+<div class="scr" style="padding-top:24px"><div class="dlg"><div class="t">Not valid: Riverside Choir Boosters<span class="xx">✕</span></div><div class="c">
+  <p>Their exemption letter is removed from file. Future charges include sales tax. They're emailed with your reason and a link to upload a new certificate, which comes back to this list.</p>
+  <label class="al">Reason, shown to them</label><div class="ai">This is a letter from the IRS. Texas needs Form 01-339 or a letter from the Texas Comptroller.</div>
+  <label class="al">The $125.00 choir festival pass on Mar 29, 2027</label>
+  <div class="aopt sel"><span class="rd"></span><div><b>Leave it as it is</b><p>No tax is collected for this pass.</p></div></div>
+  <div class="aopt"><span class="rd"></span><div><b>Send a pay link for the tax</b><p>$10.31 (8.25%), due in 30 days. The pass stays on either way.</p></div></div>
+</div><div class="ft"><span class="abtn">Cancel</span><span class="abtn p">Mark as not valid</span></div></div></div>
+</main></div>
+</section>
+
+<!-- ============ 11e ============ -->
+<section class="screen wide" data-id="11e" data-name="admin-home" data-title="Admin home: counts and the watch flag" data-who="Owner, Apr 16, 2028">
+<div class="adm"><nav data-on="home"></nav><main>
+<div class="search">Search accounts, people, events</div>
+<div class="ph"><div><h1>Home</h1><div class="s">Thursday, Apr 16, 2028</div></div></div>
+<div class="tiles">
+  <div class="tile warn"><div class="n">1</div>Payment not going through<div class="xs mute">Pine Ridge Band Boosters, since Apr 12, 2028</div></div>
+  <div class="tile"><div class="n">2</div>Teacher rates to check</div>
+  <div class="tile"><div class="n">3</div>Tax certificates to check</div>
+  <div class="tile"><div class="n">2</div>Accounts to watch</div>
+</div>
+<div class="cols mt16">
+<div class="pnl"><h2>Accounts to watch</h2><table>
+  <tr><th>Account</th><th>Why</th><th>Since</th></tr>
+  <tr><td><span class="dot a"></span>Maple Street PTO <span class="tg warn">Watch</span></td><td>Canceled within 2 months with 3 events still to come (through May 30, 2028)</td><td>Mar 16, 2028</td></tr>
+  <tr><td><span class="dot a"></span>Westfield PTO <span class="tg warn">Watch</span></td><td>Moved to Free after a failed card; 3 events still to come through Jun 12, 2028</td><td>Apr 15, 2028</td></tr>
+</table></div>
+<div class="pnl"><h2>Self-serve changes this week</h2><div class="b tl">
+  <div>Westfield PTO moved to Free after a failed card<div class="d">Apr 15, 2028</div></div>
+  <div>Oak Grove PTA switched monthly from Volunteer Command to Event Command<div class="d">Apr 13, 2028 · no reason given</div></div>
+  <div>Oak Grove PTA refunded a school fair pass, $108.25<div class="d">Apr 12, 2028 · "Fair moved to the fall"</div></div>
+</div></div>
+</div>
+</main></div>
+</section>
+
+<!-- ============ 11f ============ -->
+<section class="screen wide" data-id="11f" data-name="admin-sign-up-offer" data-title="Admin: sign-up offer settings" data-who="Owner, Mar 1, 2027">
+<div class="adm"><nav data-on="offers"></nav><main>
+<div class="search">Search accounts, people, events</div>
+<div class="ph"><div><h1>TMEA 2027</h1><div class="s">Sign-up offer · 14 accounts joined</div></div><span class="abtn p">Save offer</span></div>
+<div class="pnl" style="max-width:680px"><h2>Offer</h2><div class="b">
+  <label class="al" style="margin-top:0">Package while free</label><div class="ai">Competition Command</div>
+  <label class="al">Free through</label><div class="ai">Jul 31, 2027</div>
+  <label class="al">Payment</label>
+  <div class="aopt sel" style="grid-template-columns:20px 1fr"><span class="rd" style="border-radius:3px;border:0;background:var(--brand)"></span><div><b>Ask for payment setup at first sign-in</b>
+    <p>At first sign-in, the Account Host sees "Set up payment": yearly or monthly, three start choices, Save card, or Remind me later. Nothing is charged before Aug 1, 2027 unless they choose to pay today. Accounts that skip it get reminders on Account and by email (Jun 1, 2027 and 7 days before).</p></div></div>
+</div></div>
+</main></div>
+</section>
+
+<!-- ============ 11g ============ -->
+<template id="invoices"><div class="search">Search accounts, people, events</div>
+<div class="ph"><div><h1>Unpaid invoices</h1><div class="s">One open invoice per account. Card and bank transfer clear on their own; mark checks here.</div></div>
+  <div class="btns" style="margin:0;flex-wrap:nowrap"><span class="abtn p" style="white-space:nowrap">All (4)</span><span class="abtn" style="white-space:nowrap">Due (3)</span><span class="abtn" style="white-space:nowrap">Overdue (1)</span></div></div>
+<table class="pnl" style="border:1px solid var(--border);table-layout:fixed">
+  <tr><th style="width:140px">Account</th><th>What</th><th style="width:84px">Amount</th><th style="width:92px">Sent</th><th style="width:98px">Due</th><th style="width:110px">Status</th><th style="width:176px"></th></tr>
+  <tr class="fail"><td>Westfield PTO<div class="xs mute">To Priya Natarajan</div><div class="xs mt4"><u class="nowrap">Open in Stripe</u></div></td><td>Event Command, yearly, Jul 1, 2028 through Jun 30, 2029<div class="xs mute">PO WPTO-2028-114</div></td><td>$1,082.50</td><td class="nowrap">Jun 2, 2028</td><td class="nowrap">Jul 2, 2028</td><td><span class="tg warn">Overdue</span><div class="xs mute mt4">Warned Jul 17. Moves to Free Aug 1, 2028.</div></td><td><div style="display:flex;flex-direction:column;align-items:flex-start;gap:4px"><span class="abtn nowrap">Mark paid by check</span><span class="abtn">Resend</span></div></td></tr>
+  <tr><td>Lincoln Band Boosters<div class="xs mute">To Sam Ortiz</div><div class="xs mt4"><u class="nowrap">Open in Stripe</u></div></td><td>Competition Command, yearly, Aug 1, 2028 through Jul 31, 2029 (tax-exempt)</td><td>$2,500.00</td><td class="nowrap">Jul 6, 2028</td><td class="nowrap">Aug 5, 2028</td><td><span class="tg">Due</span></td><td><div style="display:flex;flex-direction:column;align-items:flex-start;gap:4px"><span class="abtn nowrap">Mark paid by check</span><span class="abtn">Resend</span></div></td></tr>
+  <tr><td>Riverside Choir Boosters<div class="xs mute">To Ana Ruiz</div><div class="xs mt4"><u class="nowrap">Open in Stripe</u></div></td><td>Choir festival pass, Riverside Fall Sing, Oct 7, 2028 (tax-exempt)<div class="xs mute">PO RCB-0412</div></td><td>$125.00</td><td class="nowrap">Jul 1, 2028</td><td class="nowrap">Jul 31, 2028</td><td><span class="tg">Due</span></td><td><div style="display:flex;flex-direction:column;align-items:flex-start;gap:4px"><span class="abtn nowrap">Mark paid by check</span><span class="abtn">Resend</span></div></td></tr>
+  <tr><td>Oak Grove PTA<div class="xs mute">To Kim Tran</div><div class="xs mt4"><u class="nowrap">Open in Stripe</u></div></td><td>School fair pass, Oak Grove Fall Festival, Oct 14, 2028</td><td>$108.25</td><td class="nowrap">Jul 12, 2028</td><td class="nowrap">Aug 11, 2028</td><td><span class="tg">Due</span></td><td><div style="display:flex;flex-direction:column;align-items:flex-start;gap:4px"><span class="abtn nowrap">Mark paid by check</span><span class="abtn">Resend</span></div></td></tr>
+</table>
+<p class="xs mute mt8">Paid invoices move to Payments.</p></template>
+
+<section class="screen wide" data-id="11g" data-name="admin-unpaid-invoices" data-title="Admin: unpaid invoices" data-who="Owner, Jul 17, 2028">
+<div class="adm"><nav data-on="inv"></nav><main data-tpl="invoices"></main></div>
+</section>
+
+<section class="screen wide" data-id="11g" data-name="admin-mark-paid-by-check" data-title="Admin: mark paid by check" data-who="Owner, Jul 20, 2028 (Westfield's check arrived)">
+<div class="adm"><nav data-on="inv"></nav><main data-tpl="invoices" data-dlg="check" style="min-height:640px"></main></div>
+</section>
+<template id="check"><div class="scr"><div class="dlg"><div class="t">Mark paid by check: Westfield PTO<span class="xx">✕</span></div><div class="c">
+  <p>Invoice FCE-2028-0142 · Event Command, yearly · $1,082.50 due Jul 2, 2028</p>
+  <label class="al">Check number</label><div class="ai">1047</div>
+  <label class="al">Date received</label><div class="ai">Jul 20, 2028</div>
+  <label class="al">Amount</label><div class="ai">$1,082.50</div>
+  <div class="eff"><b>What changes</b>The invoice is marked paid in Stripe, the overdue warning goes away, and Event Command carries on through Jun 30, 2029. Our receipt is emailed to Dana Whitfield and Priya Natarajan.</div>
+</div><div class="ft"><span class="abtn">Cancel</span><span class="abtn p">Mark paid</span></div></div></div></template>
+
+<script>
+(function(){
+  const nav=document.getElementById('nav').innerHTML;
+  document.querySelectorAll('nav[data-on]').forEach(n=>{const k=n.dataset.on;n.outerHTML=nav.replace('data-k="'+k+'"','class="on"');});
+  const w=document.getElementById('westfield').innerHTML;
+  document.querySelectorAll('main[data-tpl="westfield"]').forEach(m=>m.innerHTML=w);
+  const inv=document.getElementById('invoices').innerHTML, chk=document.getElementById('check').innerHTML;
+  document.querySelectorAll('main[data-tpl="invoices"]').forEach(m=>m.innerHTML=inv+(m.dataset.dlg?chk:''));
+})();
+</script>
+<script src="kit.js"></script>
+</body></html>

@@ -3,8 +3,13 @@ import Link from "next/link";
 import { switchReviewer } from "@/app/qa/actions";
 import { QaComments } from "@/components/qa-comments";
 import { QaControl, type QaEvent } from "@/components/qa-control";
+import type { QaPaymentsData } from "@/components/qa-payments";
 import { personasFor } from "@/lib/demo";
 import { QA_COOKIE, isQa, reviewerEmail, reviewerFromCookie } from "@/lib/qa";
+import { dayIn, qaBarLine } from "@/lib/qa-payments";
+import { loadQaPaymentState } from "@/lib/qa-payments-server";
+import { pricingPageLive } from "@/lib/site-pricing";
+import { stripe, stripeTestView } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/server";
 
 /**
@@ -15,13 +20,14 @@ export async function QaBar() {
   if (!isQa()) return null;
   const reviewer = reviewerFromCookie((await cookies()).get(QA_COOKIE)?.value);
   if (!reviewer) return null;
-  const events = await reviewerEvents(reviewer);
+  const [events, payments] = await Promise.all([reviewerEvents(reviewer), reviewerPayments(reviewer)]);
   return (
     <>
-      <QaControl events={events} />
+      <QaControl events={events} payments={payments} />
       <QaComments />
       <div data-qa-ui className="bg-violet text-header print:hidden">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-sm sm:px-6">
+          {payments?.state && <p className="basis-full font-semibold">{qaBarLine(payments.state)}</p>}
           <p className="font-semibold">
             QA site: test data, and emails go to the Outbox
           </p>
@@ -86,4 +92,46 @@ async function reviewerEvents(reviewer: string): Promise<QaEvent[]> {
       label: p.label,
     })),
   }));
+}
+
+/** The Payments section's situation and links, for the reviewer's own QA organization (src/lib/qa-payments.ts). */
+async function reviewerPayments(reviewer: string): Promise<QaPaymentsData | null> {
+  const admin = createAdminClient();
+  const { data: profile } = await admin.from("profiles").select("id").eq("email", reviewerEmail(reviewer)).maybeSingle();
+  if (!profile) return null;
+  const { data: member, error } = await admin
+    .from("organization_members")
+    .select("organization_id, organizations(default_timezone)")
+    .eq("user_id", profile.id)
+    .order("created_at")
+    .limit(1)
+    .maybeSingle();
+  if (error) console.error("Finding the QA organization failed", error);
+  const orgId = (member?.organization_id as string | undefined) ?? null;
+  const tz = (member?.organizations as unknown as { default_timezone: string } | null)?.default_timezone ?? "America/Chicago";
+  if (!orgId) return null;
+  const state = await loadQaPaymentState(admin, orgId);
+  const [{ count, error: countError }, { data: draft, error: draftError }, live] = await Promise.all([
+    state
+      ? admin.from("qa_outbox").select("id", { count: "exact", head: true }).gte("created_at", state.set_at)
+      : Promise.resolve({ count: 0, error: null }),
+    admin.from("events").select("id").eq("organization_id", orgId).eq("status", "draft").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    pricingPageLive(),
+  ]);
+  // Only the count and the Publish link go missing if these fail; the section still works.
+  if (countError) console.error("Counting the QA outbox failed", countError);
+  if (draftError) console.error("Finding a draft event for Publish failed", draftError);
+  return {
+    state,
+    realToday: dayIn(new Date().toISOString(), tz),
+    stripeOn: stripe() !== null,
+    outboxCount: count ?? 0,
+    links: {
+      account: "/dashboard/account",
+      publish: draft ? `/dashboard/events/${draft.id}` : null,
+      pricing: live ? "/pricing" : "/pricing/preview",
+      admin: `/admin/accounts/${orgId}`,
+      stripe: state?.stripe_customer ? stripeTestView(state.stripe_customer) : null,
+    },
+  };
 }

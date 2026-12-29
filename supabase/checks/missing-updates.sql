@@ -662,7 +662,14 @@ with expected(migration, kind, a, b) as (values
   ('20270317000000_package_choice_and_passkeys','function','choose_my_package',''),
   ('20270317000000_package_choice_and_passkeys','body','signup_link','''tries_left'', greatest(0, 10 - s.password_tries), ''same_browser'', s.device_hash = p_device_hash, ''passkey'', s.passkey, ''kind'', kind,'),
   ('20270317000000_package_choice_and_passkeys','body','package_choice','when o.closed_at is not null or o.suspended_at is not null or o.account_kind = ''teacher'' or o.package = ''free_teacher'' then null'),
-  ('20270317000000_package_choice_and_passkeys','body','pilot_day_on','when o.self_signup_at is null or o.campaign is not null')
+  ('20270317000000_package_choice_and_passkeys','body','pilot_day_on','when o.self_signup_at is null or o.campaign is not null'),
+  ('20270318000000_stripe_payments','column','site_settings','card_payments_on'),
+  ('20270318000000_stripe_payments','column','site_settings','monthly_payments_on'),
+  ('20270318000000_stripe_payments','function','admin_set_payment_switch',''),
+  ('20270318000000_stripe_payments','table','pay_links',''),
+  ('20270318000000_stripe_payments','body','admin_set_payment_switch','v_on boolean := coalesce(p_on, false);'),
+  ('20270318000000_stripe_payments','body','billing_now','select coalesce((select now_at from billing_clocks where organization_id = p_org), now());'),
+  ('20270318000000_stripe_payments','body','billing_today','select (public.billing_now(p_org) at time zone coalesce((select default_timezone from organizations where id = p_org), ''America/Chicago''))::date;')
 ), found as (
   select e.*, case e.kind
     when 'table' then to_regclass('public.' || e.a) is not null

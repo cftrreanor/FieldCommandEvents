@@ -17,8 +17,9 @@ Last updated: 2026-12-06 (PR: My events redesign)
 - **Where:** Melissa, Texas. Website and app at fieldcommandevents.com
 - **Stage:** a free pilot. Schools, PTOs, and booster clubs are free through June 30, 2027 (every package except
   Schedule Command); Schedule Command on its own, and other groups, through February 1, 2027; Free Teacher is always
-  free (`docs/design-decisions/2026-12-02-pilot-dates.md`). Nobody can buy a plan in the app yet (Stripe is next;
-  see `docs/ROADMAP.md`)
+  free (`docs/design-decisions/2026-12-02-pilot-dates.md`). Nobody can buy a package in the app yet: Stripe payments
+  are being built in six parts (`docs/design-specs/2026-12-16-stripe-build-plan.md`), and stay off until the admin
+  switches go on after the last part and the accountant's sales-tax answer
 
 ## Kinds of event
 
@@ -300,6 +301,7 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
   alerts, Cloudflare Turnstile on public forms
 
 ## Recent changes (newest first)
+- 2026-12-29 (branch claude/elegant-hamilton-5olwbk, PR pending): Stripe payments, part 1 of 6: the foundation and the QA tools (build plan `docs/design-specs/2026-12-16-stripe-build-plan.md`, decisions `docs/design-decisions/2026-12-04-stripe-payments.md` #35 and B2; sketch 12a–12d). Nothing customers see changes. Admin Packages has a Payments panel with two switches, Card payment and Monthly payment, both Off (monthly needs card on; both stay off until Stripe's keys are added), each confirmed and in the activity log. The QA site's QA tools drawer has a Payments section: eight ready-made situations ("School pilot, nothing paid yet", "Monthly, card didn't go through", "Yearly, invoice overdue", "Co-host, can't pay", and more) or "Or set each one" (one pick per row: who you are, group, free period, package, paying, where it stands, invoice, teacher rate, sales tax; choices that can't go with the rows above are grayed out). Once set: a green "Ready" note, links to open (Account, Pricing page, Outbox with a count, Admin: account, Stripe test view, Publish when a draft is waiting; Order page, Update card, and the payer's page say "Coming in a later update"), the QA date with "1 day ahead", "7 days ahead", "30 days ahead", and "To the card deadline, Apr 14"-style buttons (time only moves ahead; charges and deadlines due on the way run), Stripe's test cards, "Set up another situation", and "Clear payments on my test account". The QA bar's first line reads "QA date: Apr 8, 2028 · Monthly, card didn't go through" while a situation is set. Behind it: the payment tables (yearly and monthly payments, charges, refunds, invoices, pay links, teacher-rate requests, tax certificates; the Account Host and admins read them, Co-hosts only where the account's payment stands), a Stripe webhook at /api/stripe/webhook that handles each event once, and one payment clock per account. Owner guide: `docs/STRIPE-SETUP.md` (test keys on the QA site). Database update `20270318000000_stripe_payments.sql`: the owner needs to run it
 - 2026-12-29 (branch claude/practical-euler-xd7a6j, PR pending): self sign-up, part 2 of 2. On the Account page, an Account Host
   changes their own package during a pilot, or asks us for one after it; the password form has the sign-up form's guidelines;
   and "Your password was changed" and "Your passkeys were changed" emails go to the account's own address. Sign in has a new

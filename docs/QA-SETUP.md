@@ -112,6 +112,11 @@ Every QA page has a **QA tools** button in the bottom-right corner. It opens:
   filled with sample people: a band contest with registration open, a band contest
   happening today, a choir festival, a school fair, a volunteer event, a family
   visitor day, or parent-teacher conferences with families already booked.
+- **Payments:** puts your test account in a payment situation (a ready-made one, like "Monthly, card didn't
+  go through", or one pick per row under **Or set each one**), then lists the pages to open. A **QA date** moves
+  time ahead for your test account only (never back), running the charges and deadlines due on the way; the QA
+  bar shows it. **Clear payments** puts your account back as it was. Stripe test mode is set up separately:
+  `docs/STRIPE-SETUP.md`.
 - **Pages:** every website page and organizer screen, plus the Outbox.
 - **Start over:** deletes every event in your own test organization. Other
   reviewers keep theirs.

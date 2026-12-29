@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Stripe v2: QA tools, Payments</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+/* QA-only chrome: the violet QA bar and the QA tools drawer (full screen on a phone) */
+.qabar{background:#5b3d9e;color:#fff;font-size:13px;line-height:1.4;padding:8px 16px;display:flex;flex-wrap:wrap;gap:2px 12px}
+.qabar b{font-weight:600}.qabar u{font-weight:600}
+.qabar .when{flex-basis:100%;font-weight:600}
+.drawer-top{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);background:#fff;padding:10px 16px}
+.drawer-top h2{font-size:18px}
+.ghost{min-height:44px;display:inline-flex;align-items:center;padding:0 12px;border-radius:12px;font-weight:600}
+.qh{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.pick{display:block;border:1px solid var(--border);background:var(--surface);border-radius:12px;padding:12px;min-height:48px}
+.pick b{display:block}.pick span{display:block;font-size:14px;color:var(--muted);margin-top:2px}
+.pick+.pick{margin-top:8px}
+.grp{margin-top:16px}
+.grp .gl{font-weight:600;font-size:15px}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.pills span{min-height:44px;display:inline-flex;align-items:center;padding:0 14px;border-radius:999px;border:1px solid var(--field-border);background:#fff;font-size:15px}
+.pills .on{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.pills .off{color:#9aa6b2;border-style:dashed;background:var(--background)}
+.links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.links>span{min-height:44px;display:flex;align-items:center;padding:0 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);font-weight:600;color:var(--brand);font-size:15px}
+.links .n{font-weight:400;color:var(--muted);margin-left:4px}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+</style></head><body>
+
+<!-- ============ 12a ============ -->
+<section class="screen" data-id="12a" data-name="qa-payments-ready-made" data-title="QA tools: Payments, ready-made situations" data-who="QA site, reviewer Becca (made-up), Dec 16, 2026">
+<div class="drawer-top"><h2>QA tools</h2><span class="ghost">Close</span></div>
+<div class="page">
+  <p class="sm mute">Above this: See this page on a phone, Your events, and Make a test event, as today.</p>
+  <div class="section">
+    <h3 class="qh">Payments</h3>
+    <p class="sm mt8">Puts your test account in a payment situation, then shows the pages to open. Stripe runs in test mode here, so no real money moves.</p>
+    <div class="mt12">
+      <div class="pick"><b>School pilot, nothing paid yet</b><span>Account Host of a PTO, free through Jun 30, 2027</span></div>
+      <div class="pick"><b>TMEA offer, first sign-in</b><span>Band boosters, sees Payment setup</span></div>
+      <div class="pick"><b>Teacher, waiting for us to check</b><span>Asked by hand, card saved, nothing charged</span></div>
+      <div class="pick"><b>Monthly, paid and running</b><span>Event Command, Visa ending 4242</span></div>
+      <div class="pick"><b>Monthly, card didn't go through</b><span>7 days after the failed charge</span></div>
+      <div class="pick"><b>Yearly, invoice overdue</b><span>45 days after the invoice was sent</span></div>
+      <div class="pick"><b>Event pass from Publish</b><span>On Free, one event ready to publish</span></div>
+      <div class="pick"><b>Co-host, can't pay</b><span>Someone else is the Account Host</span></div>
+    </div>
+    <div class="btn s mt16">Or set each one</div>
+  </div>
+</div>
+</section>
+
+<!-- ============ 12b ============ -->
+<section class="screen" data-id="12b" data-name="qa-payments-set-each" data-title="QA tools: Payments, set each one" data-who="QA site, reviewer Becca (made-up), Dec 16, 2026">
+<div class="drawer-top"><h2>Set each one</h2><span class="ghost">Back</span></div>
+<div class="page">
+  <p class="sm">Pick one in each row. Choices that can't go with what's picked are grayed out.</p>
+
+  <div class="grp"><p class="gl">Who you are</p>
+    <div class="pills"><span class="on">Account Host</span><span>Co-host</span><span>Payer with a pay link</span></div></div>
+
+  <div class="grp"><p class="gl">Group</p>
+    <div class="pills"><span class="on">PTO</span><span>Band boosters</span><span>School</span><span>Teacher</span><span>Other group</span></div></div>
+
+  <div class="grp"><p class="gl">Free period</p>
+    <div class="pills"><span>None</span><span class="on">School pilot</span><span class="off">TMEA</span></div></div>
+
+  <div class="grp"><p class="gl">Package</p>
+    <div class="pills"><span>Free</span><span class="off">Free Teacher</span><span>Schedule Command</span><span class="on">Event Command</span><span>Competition Command</span></div></div>
+
+  <div class="grp"><p class="gl">Paying</p>
+    <div class="pills"><span>Yearly</span><span class="on">Monthly</span><span>Event pass</span></div></div>
+
+  <div class="grp"><p class="gl">Where it stands</p>
+    <div class="pills"><span>Not set up</span><span>Card saved, waiting</span><span>Paid</span><span class="on">Card didn't go through</span><span>Canceled</span><span>Moved to Free</span></div></div>
+
+  <div class="grp"><p class="gl">Invoice</p>
+    <div class="pills"><span class="on">None</span><span class="off">Sent</span><span class="off">Overdue</span><span class="off">Paid by check</span></div>
+    <p class="xs mute mt4">Monthly is card only.</p></div>
+
+  <div class="grp"><p class="gl">Teacher rate</p>
+    <div class="pills"><span class="on">Doesn't apply</span><span class="off">Checked by school email</span><span class="off">Waiting for us</span><span class="off">Turned down</span></div></div>
+
+  <div class="grp"><p class="gl">Sales tax</p>
+    <div class="pills"><span class="on">Charged</span><span>Certificate on file</span><span>Certificate not accepted</span></div></div>
+
+  <div class="btn p mt24" style="margin-top:24px">Set up this situation</div>
+  <p class="sm mute mt8">Replaces the payment details on your test account. Your test events stay.</p>
+</div>
+</section>
+
+<!-- ============ 12c ============ -->
+<section class="screen" data-id="12c" data-name="qa-payments-ready" data-title="QA tools: Payments, situation ready, pages to open, moving time ahead" data-who="QA site, reviewer Becca (made-up), Dec 16, 2026">
+<div class="drawer-top"><h2>QA tools</h2><span class="ghost">Close</span></div>
+<div class="page">
+  <h3 class="qh">Payments</h3>
+  <div class="notice ok mt8"><span class="t">Ready: monthly, card didn't go through</span>
+    <p class="sm">Westfield PTO (test), Event Command monthly. The $135.31 charge on Apr 1, 2028 failed. You're the Account Host.</p></div>
+
+  <div class="section" style="margin-top:20px">
+    <p class="q">Open</p>
+    <div class="links">
+      <span>Account</span><span>Order page</span>
+      <span>Update card</span><span>Publish</span>
+      <span>Pricing page</span><span>Outbox<span class="n">3</span></span>
+      <span>Admin: account</span><span>Stripe test view</span>
+    </div>
+  </div>
+
+  <div class="section">
+    <p class="q">QA date</p>
+    <p class="mt4"><b>Apr 8, 2028</b> <span class="sm mute">(really Dec 16, 2026)</span></p>
+    <div class="pills">
+      <span>1 day ahead</span><span>7 days ahead</span><span>30 days ahead</span>
+      <span>To the card deadline, Apr 14</span><span>To the next charge, May 1</span>
+    </div>
+    <p class="sm mute mt8">Time only moves ahead, as on Stripe's test clock. Reminders and charges due along the way run, and their emails land in the Outbox. To go back, set up the situation again.</p>
+  </div>
+
+  <div class="section">
+    <div class="fold open"><div class="sumrow">Test cards</div>
+      <div class="body">
+        <dl class="kv"><dt>Pays</dt><dd class="mono">4242 4242 4242 4242</dd><dt>Declines</dt><dd class="mono">4000 0000 0000 0002</dd><dt>Bank account</dt><dd>Use the test bank Stripe offers</dd></dl>
+        <p class="sm mute mt8">Any date in the future, any 3 digits, any ZIP.</p>
+      </div></div>
+  </div>
+  <a class="lnk danger mt16">Clear payments on my test account</a>
+</div>
+</section>
+
+<!-- ============ 12d ============ -->
+<section class="screen" data-id="12d" data-name="qa-bar-on-account" data-title="QA bar on a page, with the QA date showing" data-who="QA site, reviewer Becca (made-up), QA date Apr 8, 2028">
+<div class="qabar"><span class="when">QA date: Apr 8, 2028 · Monthly, card didn't go through</span><b>QA site: test data, and emails go to the Outbox</b><span>Reviewing as Becca</span><u>Comments</u><u>Outbox</u><u>Switch reviewer</u></div>
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>becca.qa@example.com</b></p>
+  <div class="card mt16">
+    <h2>Package: Event Command</h2>
+    <p class="mt8"><span class="badge warn">Charge didn't go through</span></p>
+    <div class="notice warn mt8"><span class="t">Your $135.31 charge on Apr 1, 2028 didn't go through</span>
+      <p class="sm">Update your card by Apr 14, 2028. If it isn't paid by then, monthly stops and Westfield PTO (test) moves to Free. Nothing switches off before then.</p></div>
+    <p class="sm mt12">The new card is charged $135.31 right away.</p>
+    <div class="btn p mt8">Update card</div>
+    <dl class="kv mt12"><dt>Card</dt><dd>Visa ending 4242</dd></dl>
+    <a class="lnk mt4">All receipts</a>
+    <a class="lnk danger">Cancel monthly</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<script src="kit.js"></script>
+</body></html>

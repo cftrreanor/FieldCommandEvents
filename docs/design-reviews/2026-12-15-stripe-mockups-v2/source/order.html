@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Stripe v2: order, setup, switching</title>
+<link rel="stylesheet" href="mock.css"></head><body>
+
+<!-- ============ 01a ============ -->
+<section class="screen" data-id="01a" data-name="order-event-command-pilot" data-title="Order: Event Command during the school pilot" data-who="Dana Whitfield, Account Host, Westfield PTO, Dec 15, 2026">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back to Account</a>
+  <h1>Get Event Command</h1>
+  <p class="sub">For Westfield PTO. You're the Account Host, so you choose and pay. Your school pilot is free through Jun 30, 2027.</p>
+
+  <div class="section">
+    <p class="q">How do you want to pay?</p>
+    <div class="seg"><div class="on"><span class="big">Yearly</span><span class="xs">$1,000 a year</span></div><div><span class="big">Monthly</span><span class="xs">$125 a month</span></div></div>
+    <p class="sm mute mt8">Yearly is paid once and never renews on its own. It costs $500 less than 12 months of monthly.</p>
+  </div>
+
+  <div class="section">
+    <p class="q">When do you want to pay?</p>
+    <div class="opts">
+      <div class="opt sel"><span class="rd"></span><div><div class="h">Pay on Jul 1, 2027</div>
+        <div class="d">When your free period ends. Nothing is charged today. Covers Jul 1, 2027 through Jun 30, 2028. Next renewal: Jul 1, 2028.</div></div></div>
+      <div class="opt"><span class="rd"></span><div><div class="h">Pay today</div>
+        <div class="d">Charged $1,082.50 today. You stay free through Jun 30, 2027, then your paid year runs to Jun 30, 2028. That's more than 18 months covered for one payment. Next renewal: Jul 1, 2028.</div></div></div>
+    </div>
+  </div>
+
+  <div class="section stack12">
+    <div class="zip"><div class="f"><span class="l">Billing ZIP</span><div class="inp num">75454</div></div><p class="sm mute" style="padding-bottom:10px">Melissa, TX</p></div>
+    <div class="chk"><span class="bx"></span><span>Our group is tax-exempt <span class="i">i</span></span></div>
+    <div class="sum">
+      <span>Event Command, yearly</span><span class="r">$1,000.00</span>
+      <span>Sales tax (Melissa, TX 8.25%)</span><span class="r">$82.50</span>
+      <span>Total, charged Jul 1, 2027</span><span class="r">$1,082.50</span>
+      <span class="tot">Due today</span><span class="tot r">$0.00</span>
+    </div>
+    <div class="btn p">Save card</div>
+    <p class="sm mute">Save your card today, and we'll remind you 7 days before the payment goes through.</p>
+    <div class="btn s">Get an invoice</div>
+    <p class="sm mute">For purchase orders or checks. Due in 30 days.</p>
+    <a class="lnk">Ask someone else to pay</a>
+  </div>
+
+  <div class="section">
+    <div class="fold"><div class="sumrow">What's included</div></div>
+    <div class="fold"><div class="sumrow">Renewing</div></div>
+    <div class="fold"><div class="sumrow">Refunds</div></div>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 01b ============ -->
+<section class="screen" data-id="01b" data-name="order-tax-exempt" data-title="Order: tax-exempt checked, certificate uploaded, paid today" data-who="Dana Whitfield, Westfield PTO, Dec 15, 2026 (Refunds opened)">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back to Account</a>
+  <h1>Get Event Command</h1>
+  <p class="sub">For Westfield PTO. You're the Account Host, so you choose and pay. Your school pilot is free through Jun 30, 2027.</p>
+
+  <div class="section">
+    <p class="q">How do you want to pay?</p>
+    <div class="seg"><div class="on"><span class="big">Yearly</span><span class="xs">$1,000 a year</span></div><div><span class="big">Monthly</span><span class="xs">$125 a month</span></div></div>
+    <p class="sm mute mt8">Yearly is paid once and never renews on its own. It costs $500 less than 12 months of monthly.</p>
+  </div>
+
+  <div class="section">
+    <p class="q">When do you want to pay?</p>
+    <div class="opts">
+      <div class="opt"><span class="rd"></span><div><div class="h">Pay on Jul 1, 2027</div>
+        <div class="d">When your free period ends. Nothing is charged today. Covers Jul 1, 2027 through Jun 30, 2028. Next renewal: Jul 1, 2028.</div></div></div>
+      <div class="opt sel"><span class="rd"></span><div><div class="h">Pay today</div>
+        <div class="d">Charged $1,000.00 today. You stay free through Jun 30, 2027, then your paid year runs to Jun 30, 2028. That's more than 18 months covered for one payment. Next renewal: Jul 1, 2028.</div></div></div>
+    </div>
+  </div>
+
+  <div class="section stack12">
+    <div class="zip"><div class="f"><span class="l">Billing ZIP</span><div class="inp num">75454</div></div><p class="sm mute" style="padding-bottom:10px">Melissa, TX</p></div>
+    <div class="chk on"><span class="bx"></span><span>Our group is tax-exempt <span class="i">i</span></span></div>
+    <div class="f"><span class="l">Texas exemption certificate (Form 01-339) or exemption letter</span>
+      <div class="file"><span>Westfield-PTO-01-339.pdf · Uploaded</span><a class="in">Remove</a></div>
+      <span class="h">We check it afterward. It stays on file for later charges.</span></div>
+    <div class="sum">
+      <span>Event Command, yearly</span><span class="r">$1,000.00</span>
+      <span>Sales tax (tax-exempt)</span><span class="r">$0.00</span>
+      <span class="tot">Due today</span><span class="tot r">$1,000.00</span>
+    </div>
+    <p class="sm mute">We never see your card number.</p>
+    <div class="btn p">Pay $1,000.00 now</div>
+    <p class="sm mute">Card or bank account, on Stripe's secure page</p>
+    <div class="btn s">Get an invoice</div>
+    <p class="sm mute">For purchase orders or checks. Due in 30 days.</p>
+    <a class="lnk">Ask someone else to pay</a>
+  </div>
+
+  <div class="section">
+    <div class="fold"><div class="sumrow">What's included</div></div>
+    <div class="fold"><div class="sumrow">Renewing</div></div>
+    <div class="fold open"><div class="sumrow">Refunds</div>
+      <div class="body stack8"><p>Until your paid year starts on Jul 1, 2027, a refund is always full, and your free period carries on.</p>
+      <p>After that, a full refund within 30 days if you haven't published an event under Event Command. Later, you get back the whole months left.</p>
+      <p>Refunds go back to the card that paid. Get one from your Account page.</p></div></div>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 01c ============ -->
+<section class="screen" data-id="01c" data-name="order-band-contest-pass" data-title="Order: band contest pass, opened from Publish (Westfield on Free)" data-who="Dana Whitfield, Westfield PTO, Mar 3, 2028 (the event is 43 days away, so Get an invoice shows)">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back to Publish</a>
+  <h1>Get a band contest pass</h1>
+  <p class="sub">For Westfield Band Invitational, Apr 15, 2028.</p>
+  <div class="section">
+    <p>Publishes Westfield Band Invitational. Your team stays at 2 licenses.</p>
+    <p class="sm mute mt4">One payment of $150. The pass is for this event only.</p>
+  </div>
+  <div class="section stack12">
+    <div class="zip"><div class="f"><span class="l">Billing ZIP</span><div class="inp num">75454</div></div><p class="sm mute" style="padding-bottom:10px">Melissa, TX</p></div>
+    <div class="chk"><span class="bx"></span><span>Our group is tax-exempt <span class="i">i</span></span></div>
+    <div class="sum">
+      <span>Band contest pass</span><span class="r">$150.00</span>
+      <span>Sales tax (Melissa, TX 8.25%)</span><span class="r">$12.38</span>
+      <span class="tot">Due today</span><span class="tot r">$162.38</span>
+    </div>
+    <p class="sm mute">After paying, you come back to Publish.</p>
+    <div class="btn p">Pay $162.38 now</div>
+    <p class="sm mute">Card or bank account, on Stripe's secure page</p>
+    <div class="btn s">Get an invoice</div>
+    <p class="sm mute">For purchase orders or checks. Due in 30 days.</p>
+    <a class="lnk">Ask someone else to pay</a>
+  </div>
+  <div class="section">
+    <h3>Running band contests every year?</h3>
+    <p class="sm mute mt4">They come with Competition Command, $2,500 a year or $315 a month.</p>
+    <a class="lnk">See packages</a>
+  </div>
+  <div class="section">
+    <div class="fold"><div class="sumrow">Refunds</div></div>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 01d ============ -->
+<section class="screen" data-id="01d" data-name="order-monthly-pilot" data-title="Order: monthly during the school pilot (starts when the pilot ends)" data-who="Dana Whitfield, Westfield PTO, Dec 15, 2026">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back to Account</a>
+  <h1>Get Event Command</h1>
+  <p class="sub">For Westfield PTO. You're the Account Host, so you choose and pay. Your school pilot is free through Jun 30, 2027.</p>
+  <div class="section">
+    <p class="q">How do you want to pay?</p>
+    <div class="seg"><div><span class="big">Yearly</span><span class="xs">$1,000 a year</span></div><div class="on"><span class="big">Monthly</span><span class="xs">$125 a month</span></div></div>
+    <p class="sm mute mt8">Monthly is charged each month until you cancel.</p>
+  </div>
+  <div class="section">
+    <p class="q">Pay on Jul 1, 2027</p>
+    <p class="sm mute mt4">When your free period ends. Nothing is charged today. Then the 1st of each month.</p>
+  </div>
+  <div class="section stack12">
+    <div class="zip"><div class="f"><span class="l">Billing ZIP</span><div class="inp num">75454</div></div><p class="sm mute" style="padding-bottom:10px">Melissa, TX</p></div>
+    <div class="chk"><span class="bx"></span><span>Our group is tax-exempt <span class="i">i</span></span></div>
+    <div class="sum">
+      <span>Event Command, monthly</span><span class="r">$125.00</span>
+      <span>Sales tax (Melissa, TX 8.25%)</span><span class="r">$10.31</span>
+      <span>Each month, from Jul 1, 2027</span><span class="r">$135.31</span>
+      <span class="tot">Due today</span><span class="tot r">$0.00</span>
+    </div>
+    <div class="btn p">Save card</div>
+    <p class="sm mute">Save your card today, and we'll remind you 7 days before the first payment goes through.</p>
+    <a class="lnk">Ask someone else to pay</a>
+  </div>
+  <div class="section">
+    <div class="fold"><div class="sumrow">What's included</div></div>
+    <div class="fold"><div class="sumrow">Canceling and refunds</div></div>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 01e ============ -->
+<section class="screen" data-id="01e" data-name="renew-competition-command" data-title="Renew early: Competition Command" data-who="Sam Ortiz, Account Host, Lincoln Band Boosters, Jul 6, 2028">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back to Account</a>
+  <h1>Renew Competition Command</h1>
+  <p class="sub">For Lincoln Band Boosters. Paid through Jul 31, 2028.</p>
+  <div class="section">
+    <p class="q">How do you want to pay?</p>
+    <div class="seg"><div class="on"><span class="big">Yearly</span><span class="xs">$2,500 a year</span></div><div><span class="big">Monthly</span><span class="xs">$315 a month</span></div></div>
+    <p class="sm mute mt8">Yearly is paid once and never renews on its own.</p>
+  </div>
+  <div class="section">
+    <p class="q">When should you pay?</p>
+    <div class="opts">
+      <div class="opt sel"><span class="rd"></span><div><div class="h">Pay on Aug 1, 2028</div>
+        <div class="d">Nothing is charged today. Covers Aug 1, 2028 through Jul 31, 2029. Next renewal: Aug 1, 2029.</div></div></div>
+      <div class="opt"><span class="rd"></span><div><div class="h">Pay today</div>
+        <div class="d">Charged $2,500.00 today. Your next year still covers Aug 1, 2028 through Jul 31, 2029. Next renewal: Aug 1, 2029.</div></div></div>
+    </div>
+  </div>
+  <div class="section stack12">
+    <div class="sum">
+      <span>Competition Command, yearly</span><span class="r">$2,500.00</span>
+      <span>Sales tax (tax-exempt, certificate on file)</span><span class="r">$0.00</span>
+      <span>Total, charged Aug 1, 2028</span><span class="r">$2,500.00</span>
+      <span class="tot">Due today</span><span class="tot r">$0.00</span>
+    </div>
+    <div class="btn p">Save card</div>
+    <p class="sm mute">Save your card today, and we'll remind you 7 days before the payment goes through.</p>
+    <div class="btn s">Get an invoice</div>
+    <p class="sm mute">For purchase orders or checks. Due in 30 days.</p>
+    <a class="lnk">Ask someone else to pay</a>
+  </div>
+  <div class="section">
+    <div class="fold"><div class="sumrow">What's included</div></div>
+    <div class="fold"><div class="sumrow">Refunds</div></div>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 01f ============ -->
+<section class="screen" data-id="01f" data-name="teacher-rate-school-email" data-title="Teacher rate: school name and school email; a personal email turned away" data-who="Elena Alvarez, Account Host, Ms. Alvarez's classes, Jan 8, 2027">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back to packages</a>
+  <h1>Get Schedule Command</h1>
+  <p class="sub">For Ms. Alvarez's classes. You're the Account Host, so you choose and pay.</p>
+  <div class="section">
+    <p class="q">How do you want to pay?</p>
+    <div class="seg"><div class="on"><span class="big">Yearly</span><span class="xs">$60 a year</span></div><div><span class="big">Monthly</span><span class="xs">$7 a month</span></div></div>
+  </div>
+  <div class="section stack12">
+    <div class="chk on"><span class="bx"></span><span><b>I'm a classroom teacher using this for my own classes</b><br><span class="sm mute">Teacher rate: $48 a year or $6 a month</span></span></div>
+    <div class="f"><span class="l">School name</span><div class="inp">Cedar Elementary</div></div>
+    <div class="f"><span class="l">School email</span><div class="inp bad">elena.alvarez@gmail.com</div>
+      <span class="e">Use your school email address. We can't confirm a teacher rate with a personal email.</span>
+      <span class="h">We email a 6-digit code to it. Only our team sees this address.</span></div>
+    <div class="btn p">Send code</div>
+    <a class="lnk">No school email? Ask us to check</a>
+    <a class="lnk">Pay the regular price instead</a>
+  </div>
+  <div class="section">
+    <div class="fold"><div class="sumrow">What's included</div></div>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 01g ============ -->
+<section class="screen" data-id="01g" data-name="teacher-rate-code" data-title="Teacher rate: enter the 6-digit code" data-who="Elena Alvarez, Jan 8, 2027, 10:12 AM">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back to packages</a>
+  <h1>Get Schedule Command</h1>
+  <p class="sub">For Ms. Alvarez's classes.</p>
+  <div class="section stack12">
+    <h2>Enter your code</h2>
+    <p>We sent a 6-digit code to <b>ealvarez@cedarisd.example</b>. It works for 15 minutes.</p>
+    <div class="f"><span class="l">Code</span><div class="inp code num">4819</div></div>
+    <div class="btn p faded">Unlock teacher rate</div>
+    <div>
+      <a class="lnk">Send a new code</a>
+      <a class="lnk">Change school email</a>
+      <a class="lnk">Pay the regular price instead</a>
+    </div>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 01h ============ -->
+<section class="screen" data-id="01h" data-name="teacher-rate-unlocked" data-title="Teacher rate unlocked: $48 a year or $6 a month" data-who="Elena Alvarez, Jan 8, 2027">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back to packages</a>
+  <h1>Get Schedule Command</h1>
+  <p class="sub">For Ms. Alvarez's classes.</p>
+  <div class="notice ok mt16"><span class="t">Teacher rate unlocked</span><p class="sm">Your school email is confirmed.</p></div>
+  <div class="section">
+    <p class="q">How do you want to pay?</p>
+    <div class="seg"><div class="on"><span class="big">Yearly</span><span class="xs">$48 a year</span></div><div><span class="big">Monthly</span><span class="xs">$6 a month</span></div></div>
+    <p class="sm mute mt8">Yearly is paid once and never renews on its own. Covers Jan 8, 2027 through Jan 7, 2028. Next renewal: Jan 8, 2028.</p>
+  </div>
+  <div class="section stack12">
+    <div class="zip"><div class="f"><span class="l">Billing ZIP</span><div class="inp num">75454</div></div><p class="sm mute" style="padding-bottom:10px">Melissa, TX</p></div>
+    <div class="sum">
+      <span>Schedule Command, yearly, teacher rate</span><span class="r">$48.00</span>
+      <span>Sales tax (Melissa, TX 8.25%)</span><span class="r">$3.96</span>
+      <span class="tot">Due today</span><span class="tot r">$51.96</span>
+    </div>
+    <p class="sm mute">We never see your card number.</p>
+    <div class="btn p">Pay $51.96 now</div>
+    <p class="sm mute">Card or bank account, on Stripe's secure page</p>
+    <div class="btn s">Get an invoice</div>
+    <p class="sm mute">For purchase orders or checks. Due in 30 days.</p>
+  </div>
+  <div class="section">
+    <div class="fold"><div class="sumrow">What's included</div></div>
+    <div class="fold"><div class="sumrow">About the teacher rate</div></div>
+    <div class="fold"><div class="sumrow">Refunds</div></div>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+
+<!-- ============ 01i ============ -->
+<section class="screen" data-id="01i" data-name="teacher-rate-ask-us" data-title="Teacher rate: no school email, ask us to check (saves the card, charges nothing)" data-who="Elena Alvarez, Account Host, Ms. Alvarez's classes, Jan 8, 2027">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back</a>
+  <h1>Ask us to check</h1>
+  <p class="sub">We'll look at your proof and email you, usually within 2 school days.</p>
+  <div class="section stack12">
+    <div class="f"><span class="l">School name</span><div class="inp">Cedar Elementary</div></div>
+    <div class="f"><span class="l">School district</span><div class="inp">Cedar ISD</div></div>
+    <div class="f"><span class="l">Proof you teach there</span>
+      <div class="file"><span>staff-id.jpg · Uploaded</span><a class="in">Remove</a></div>
+      <span class="h">A staff ID, a letter on school letterhead, or a screenshot of the school's staff directory. Only our team sees it.</span></div>
+  </div>
+  <div class="section">
+    <p class="q">How do you want to pay once approved?</p>
+    <div class="seg"><div class="on"><span class="big">Yearly</span><span class="xs">$48 a year</span></div><div><span class="big">Monthly</span><span class="xs">$6 a month</span></div></div>
+  </div>
+  <div class="section stack12">
+    <div class="sum">
+      <span>Schedule Command, yearly, teacher rate</span><span class="r">$48.00</span>
+      <span>Sales tax (Melissa, TX 8.25%)</span><span class="r">$3.96</span>
+      <span>Total, once you start</span><span class="r">$51.96</span>
+      <span class="tot">Due today</span><span class="tot r">$0.00</span>
+    </div>
+    <div class="notice"><p>Nothing is charged now. Save a card, and when we approve you, we email you a button to start. We charge it only when you tap it.</p></div>
+    <div class="btn p">Save card and send</div>
+    <p class="sm mute">You save your card on Stripe's secure page. We never see your card number.</p>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 01j ============ -->
+<section class="screen" data-id="01j" data-name="teacher-rate-checking" data-title="Teacher rate: we're checking (Account page while waiting)" data-who="Elena Alvarez, Jan 9, 2027">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1>
+  <p class="sub">Ms. Alvarez's classes</p>
+  <div class="notice mt16"><span class="t">We're checking your teacher rate</span><p class="sm">You asked on Jan 8, 2027. We'll email you when it's approved, and nothing is charged until you start.</p></div>
+  <div class="section">
+    <h3>Package</h3>
+    <p class="mt8">Free Teacher, for now</p>
+    <p class="sm mute mt4">Waiting to start: Schedule Command, yearly, $51.96 with tax, Visa ending 4242</p>
+    <a class="lnk mt8">Change my proof</a>
+    <a class="lnk">Pay the regular price instead</a>
+    <a class="lnk danger">Withdraw my request</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 01k ============ -->
+<section class="screen" data-id="01k" data-name="teacher-rate-start" data-title="Teacher rate approved: start your package (opened from the email)" data-who="Elena Alvarez, Jan 10, 2027">
+<div data-appbar></div>
+<div class="page">
+  <div class="notice ok"><span class="t">Teacher rate approved</span><p class="sm">Cedar Elementary, checked Jan 10, 2027.</p></div>
+  <h1 class="mt16">Start Schedule Command</h1>
+  <p class="sub">Yearly at the teacher rate. Your year runs Jan 10, 2027 through Jan 9, 2028.</p>
+  <div class="section stack12">
+    <div class="seg"><div class="on"><span class="big">Yearly</span><span class="xs">$48 a year</span></div><div><span class="big">Monthly</span><span class="xs">$6 a month</span></div></div>
+    <div class="sum">
+      <span>Schedule Command, yearly, teacher rate</span><span class="r">$48.00</span>
+      <span>Sales tax (Melissa, TX 8.25%)</span><span class="r">$3.96</span>
+      <span class="tot">Charged today</span><span class="tot r">$51.96</span>
+    </div>
+    <div class="btn p">Pay $51.96 with Visa ending 4242</div>
+    <a class="lnk">Use a different card</a>
+    <p class="sm mute">Yearly is paid once and never renews on its own. The approval stays good for 30 days.</p>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 01l ============ -->
+<section class="screen" data-id="01l" data-name="pay-by-invoice-yearly" data-title="Get an invoice: yearly renewal (net 30)" data-who="Dana Whitfield, Account Host, Westfield PTO, Jun 2, 2028 (from Renew Event Command, after 09e)">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back to Renew Event Command</a>
+  <h1>Get an invoice</h1>
+  <p class="sub">Event Command, yearly, for Westfield PTO. Covers Jul 1, 2028 through Jun 30, 2029.</p>
+  <div class="notice mt16"><span class="t">Your next year is set right away</span><p class="sm">Event Command carries on Jul 1, 2028 while the invoice is open.</p></div>
+  <div class="section stack16">
+    <div class="f"><span class="l">Billing contact email</span><div class="inp">priya.natarajan@example.com</div><span class="h">We send the invoice here. You get a copy.</span></div>
+    <div class="f"><span class="l">PO number (optional)</span><div class="inp">WPTO-2028-114</div><span class="h">Shows on the invoice.</span></div>
+  </div>
+  <div class="section stack12">
+    <div class="sum">
+      <span>Event Command, yearly</span><span class="r">$1,000.00</span>
+      <span>Sales tax (Melissa, TX 8.25%)</span><span class="r">$82.50</span>
+      <span class="tot">Invoice total</span><span class="tot r">$1,082.50</span>
+      <span class="m">Due (30 days)</span><span class="r m">Jul 2, 2028</span>
+    </div>
+    <p class="sm mute">Pay on the invoice page by card or bank transfer, or mail a check.</p>
+    <div class="btn p">Send invoice</div>
+    <a class="lnk">Download our W-9</a>
+  </div>
+  <div class="section">
+    <div class="fold"><div class="sumrow">If it isn't paid by Jul 2, 2028</div></div>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<section class="screen" data-id="01l" data-name="pay-by-invoice-pass" data-title="Get an invoice: band contest pass (event 30 or more days away)" data-who="Dana Whitfield, Westfield PTO on Free, Mar 3, 2028 (from 01c)">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back to Get a band contest pass</a>
+  <h1>Get an invoice</h1>
+  <p class="sub">Band contest pass for Westfield Band Invitational, Apr 15, 2028.</p>
+  <div class="notice mt16"><span class="t">The pass turns on right away</span><p class="sm">You can publish as soon as the invoice is sent.</p></div>
+  <div class="section stack16">
+    <div class="f"><span class="l">Billing contact email</span><div class="inp">priya.natarajan@example.com</div><span class="h">We send the invoice here. You get a copy.</span></div>
+    <div class="f"><span class="l">PO number (optional)</span><div class="inp ph">For example, WPTO-2028-114</div><span class="h">Shows on the invoice.</span></div>
+  </div>
+  <div class="section stack12">
+    <div class="sum">
+      <span>Band contest pass</span><span class="r">$150.00</span>
+      <span>Sales tax (Melissa, TX 8.25%)</span><span class="r">$12.38</span>
+      <span class="tot">Invoice total</span><span class="tot r">$162.38</span>
+      <span class="m">Due (30 days, before your event)</span><span class="r m">Apr 2, 2028</span>
+    </div>
+    <p class="sm mute">Pay on the invoice page by card or bank transfer, or mail a check.</p>
+    <div class="btn p">Send invoice</div>
+    <a class="lnk">Download our W-9</a>
+  </div>
+  <div class="section">
+    <div class="fold open"><div class="sumrow">If it isn't paid by Apr 2, 2028</div>
+      <div class="body"><p>We send reminders. If it's still unpaid, new registrations stop. The event stays published, and bands already registered keep their spots.</p></div></div>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 02 ============ -->
+<section class="screen" data-id="02" data-name="not-account-host" data-title="Not the Account Host: ask Dana" data-who="Marcus Lee, Co-host, Westfield PTO, Dec 15, 2026">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back to packages</a>
+  <h1>Get Event Command</h1>
+  <p class="sub">For Westfield PTO.</p>
+  <div class="section stack12">
+    <p>Dana Whitfield, the Account Host, chooses and pays for Westfield PTO's package.</p>
+    <p class="sm mute">We email Dana that you asked. You can ask once a day.</p>
+    <div class="btn p">Ask Dana for Event Command</div>
+  </div>
+  <div class="section">
+    <div class="fold"><div class="sumrow">What's included</div></div>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<section class="screen" data-id="02" data-name="not-account-host-sent" data-title="Not the Account Host: asked" data-who="Marcus Lee, Co-host, Dec 15, 2026">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back to packages</a>
+  <h1>Get Event Command</h1>
+  <p class="sub">For Westfield PTO.</p>
+  <div class="section stack12">
+    <div class="notice ok"><span class="t">Asked Dana on Dec 15, 2026</span><p class="sm">We'll email you when Event Command is on. You can ask again tomorrow.</p></div>
+  </div>
+  <div class="section">
+    <div class="fold"><div class="sumrow">What's included</div></div>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 03a ============ -->
+<section class="screen" data-id="03a" data-name="payment-setup-first-sign-in" data-title="Payment setup at first sign-in (TMEA 2027 offer)" data-who="Sam Ortiz, Account Host, Lincoln Band Boosters, Apr 1, 2027">
+<div data-appbar></div>
+<div class="page">
+  <h1>Set up payment</h1>
+  <p class="sub">You're piloting Competition Command free through Jul 31, 2027. Set up payment now so it keeps going on Aug 1, 2027.</p>
+  <div class="section">
+    <p class="q">How do you want to pay?</p>
+    <div class="seg"><div class="on"><span class="big">Yearly</span><span class="xs">$2,500 a year</span></div><div><span class="big">Monthly</span><span class="xs">$315 a month</span></div></div>
+    <p class="sm mute mt8">Yearly is paid once and never renews on its own. It costs $1,280 less than 12 months of monthly.</p>
+  </div>
+  <div class="section">
+    <p class="q">When do you want to pay?</p>
+    <div class="opts">
+      <div class="opt sel"><span class="rd"></span><div><div class="h">Pay on Aug 1, 2027</div>
+        <div class="d">When your free period ends. Nothing is charged today. Covers Aug 1, 2027 through Jul 31, 2028. Next renewal: Aug 1, 2028.</div></div></div>
+      <div class="opt"><span class="rd"></span><div><div class="h">Pay today</div>
+        <div class="d">Charged $2,500 today. You stay free through Jul 31, 2027, then your paid year runs to Jul 31, 2028. That's 16 months covered for one payment. Next renewal: Aug 1, 2028.</div></div></div>
+    </div>
+  </div>
+  <div class="section stack12">
+    <div class="zip"><div class="f"><span class="l">Billing ZIP</span><div class="inp num">75454</div></div><p class="sm mute" style="padding-bottom:10px">Melissa, TX</p></div>
+    <div class="chk on"><span class="bx"></span><span>Our group is tax-exempt <span class="i">i</span></span></div>
+    <div class="f"><span class="l">Texas exemption certificate (Form 01-339) or exemption letter</span>
+      <div class="file"><span>Lincoln-Boosters-01-339.pdf · Uploaded</span><a class="in">Remove</a></div></div>
+    <div class="sum">
+      <span>Competition Command, yearly</span><span class="r">$2,500.00</span>
+      <span>Sales tax (tax-exempt)</span><span class="r">$0.00</span>
+      <span>Total, charged Aug 1, 2027</span><span class="r">$2,500.00</span>
+      <span class="tot">Due today</span><span class="tot r">$0.00</span>
+    </div>
+    <div class="btn p">Save card</div>
+    <p class="sm mute">Save your card today, and we'll remind you 7 days before the payment goes through on Aug 1, 2027. Change or cancel any time before then.</p>
+    <div class="btn s">Get an invoice</div>
+    <p class="sm mute">For purchase orders or checks. Due in 30 days.</p>
+    <a class="lnk">Remind me later</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 03b ============ -->
+<section class="screen" data-id="03b" data-name="payment-setup-monthly" data-title="Payment setup at first sign-in, monthly picked (starts when the offer ends)" data-who="Sam Ortiz, Lincoln Band Boosters, Apr 1, 2027">
+<div data-appbar></div>
+<div class="page">
+  <h1>Set up payment</h1>
+  <p class="sub">You're piloting Competition Command free through Jul 31, 2027. Set up payment now so it keeps going on Aug 1, 2027. Nothing is charged today.</p>
+  <div class="section">
+    <p class="q">How do you want to pay?</p>
+    <div class="seg"><div><span class="big">Yearly</span><span class="xs">$2,500 a year</span></div><div class="on"><span class="big">Monthly</span><span class="xs">$315 a month</span></div></div>
+    <p class="sm mute mt8">Monthly is charged each month until you cancel.</p>
+  </div>
+  <div class="section">
+    <p class="q">Pay on Aug 1, 2027</p>
+    <p class="sm mute mt4">When your free period ends. Nothing is charged today. Then the 1st of each month.</p>
+  </div>
+  <div class="section stack12">
+    <div class="zip"><div class="f"><span class="l">Billing ZIP</span><div class="inp num">75454</div></div><p class="sm mute" style="padding-bottom:10px">Melissa, TX</p></div>
+    <div class="chk on"><span class="bx"></span><span>Our group is tax-exempt <span class="i">i</span></span></div>
+    <div class="f"><span class="l">Texas exemption certificate (Form 01-339) or exemption letter</span>
+      <div class="file"><span>Lincoln-Boosters-01-339.pdf · Uploaded</span><a class="in">Remove</a></div></div>
+    <div class="sum">
+      <span>Competition Command, monthly</span><span class="r">$315.00</span>
+      <span>Sales tax (tax-exempt)</span><span class="r">$0.00</span>
+      <span>Each month, from Aug 1, 2027</span><span class="r">$315.00</span>
+      <span class="tot">Due today</span><span class="tot r">$0.00</span>
+    </div>
+    <div class="btn p">Save card</div>
+    <p class="sm mute">Save your card today, and we'll remind you 7 days before the payment goes through on Aug 1, 2027. Change or cancel any time before then.</p>
+    <a class="lnk">Remind me later</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 04a ============ -->
+<section class="screen" data-id="04a" data-name="monthly-to-yearly" data-title="Switch monthly to yearly (outside the window)" data-who="Dana Whitfield, Westfield PTO on Event Command monthly, Mar 20, 2028">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back to Account</a>
+  <h1>Switch to yearly</h1>
+  <p class="sub">Westfield PTO pays Event Command monthly. Your paid month ends Mar 31, 2028.</p>
+  <div class="section">
+    <p>Your year starts Apr 1, 2028, when your paid month ends, and covers Apr 1, 2028 through Mar 31, 2029. Next renewal: Apr 1, 2029.</p>
+    <p class="sm mute mt8">Yearly is paid once and never renews on its own. Monthly stops: there's no Apr 1, 2028 monthly charge.</p>
+  </div>
+  <div class="section">
+    <p class="q">When should you pay?</p>
+    <div class="opts">
+      <div class="opt sel"><span class="rd"></span><div><div class="h">Charge $1,082.50 on Apr 1, 2028</div><div class="d">To Visa ending 4242. Nothing is charged today.</div></div></div>
+      <div class="opt"><span class="rd"></span><div><div class="h">Pay $1,082.50 today</div><div class="d">Your year still starts Apr 1, 2028.</div></div></div>
+    </div>
+  </div>
+  <div class="section stack12">
+    <div class="chk"><span class="bx"></span><span>Our group is tax-exempt <span class="i">i</span></span></div>
+    <div class="sum">
+      <span>Event Command, yearly</span><span class="r">$1,000.00</span>
+      <span>Sales tax (Melissa, TX 8.25%)</span><span class="r">$82.50</span>
+      <span>Total, charged Apr 1, 2028</span><span class="r">$1,082.50</span>
+      <span class="tot">Due today</span><span class="tot r">$0.00</span>
+    </div>
+    <div class="btn p">Switch to yearly</div>
+    <div class="btn s">Get an invoice</div>
+    <p class="sm mute">For purchase orders or checks. Due in 30 days.</p>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 04b ============ -->
+<section class="screen" data-id="04b" data-name="monthly-to-yearly-window" data-title="Switch monthly to yearly inside the window (the Apr 1 charge counts)" data-who="Dana Whitfield, Westfield PTO, Apr 2, 2028">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back to Account</a>
+  <h1>Switch to yearly</h1>
+  <p class="sub">Westfield PTO pays Event Command monthly. You paid for April on Apr 1, 2028.</p>
+  <div class="notice mt16"><span class="t">Switch by Apr 3, 2028 at 11:59 PM Central Time</span><p class="sm">and this $135.31 counts toward it.</p></div>
+  <div class="section">
+    <p>Your year starts at the start of April and covers Apr 1, 2028 through Mar 31, 2029. Next renewal: Apr 1, 2029.</p>
+    <p class="sm mute mt8">Yearly is paid once and never renews on its own. Monthly stops: there's no May 1, 2028 charge.</p>
+  </div>
+  <div class="section stack12">
+    <div class="chk"><span class="bx"></span><span>Our group is tax-exempt <span class="i">i</span></span></div>
+    <div class="sum">
+      <span>Event Command, yearly</span><span class="r">$1,000.00</span>
+      <span>Sales tax (Melissa, TX 8.25%)</span><span class="r">$82.50</span>
+      <span class="m">Total for the year</span><span class="r m">$1,082.50</span>
+      <span>Already paid for April ($125.00 plus $10.31 tax)</span><span class="r">− $135.31</span>
+      <span class="tot">Due today</span><span class="tot r">$947.19</span>
+    </div>
+    <div class="btn p">Pay $947.19 with Visa ending 4242</div>
+    <div class="btn s">Get an invoice</div>
+    <p class="sm mute">For purchase orders or checks. Due in 30 days.</p>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 04c ============ -->
+<section class="screen" data-id="04c" data-name="monthly-upgrade" data-title="Monthly upgrade: Volunteer Command to Event Command" data-who="Dana Whitfield, Westfield PTO on Volunteer Command monthly, Mar 16, 2028">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back to packages</a>
+  <h1>Switch to Event Command</h1>
+  <p class="sub">Westfield PTO pays Volunteer Command monthly, $30 a month.</p>
+  <div class="section">
+    <p>Event Command starts as soon as it's paid. You pay $53.07 today for the rest of this month, then $135.31 on the 1st.</p>
+  </div>
+  <div class="section stack12">
+    <div class="chk"><span class="bx"></span><span>Our group is tax-exempt <span class="i">i</span></span></div>
+    <div class="sum">
+      <span>Rest of March: Mar 16 through Mar 31, 2028 ($95 × 16/31)</span><span class="r">$49.03</span>
+      <span>Sales tax (Melissa, TX 8.25%)</span><span class="r">$4.04</span>
+      <span class="tot">Due today</span><span class="tot r">$53.07</span>
+      <span class="m">Then each month from Apr 1, 2028 ($125 plus tax)</span><span class="r m">$135.31</span>
+    </div>
+    <p class="sm mute">Monthly is charged each month until you cancel.</p>
+    <div class="btn p">Pay $53.07 with Visa ending 4242</div>
+  </div>
+  <div class="section">
+    <div class="fold"><div class="sumrow">What Event Command adds</div></div>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 04d ============ -->
+<section class="screen" data-id="04d" data-name="monthly-downgrade" data-title="Monthly downgrade: at the next charge" data-who="Dana Whitfield, Westfield PTO on Event Command monthly, Mar 20, 2028">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back to packages</a>
+  <h1>Switch to Volunteer Command</h1>
+  <p class="sub">Westfield PTO pays Event Command monthly, $125 a month.</p>
+  <div class="section stack8">
+    <p>Volunteer Command starts Apr 1, 2028, at your next charge: $32.48 a month ($30 plus sales tax). Event Command stays on through Mar 31, 2028. Nothing is refunded.</p>
+  </div>
+  <div class="section">
+    <h3>When Event Command ends on Mar 31, 2028</h3>
+    <ul class="plain mt8">
+      <li>You can't publish new visitor check-in.</li>
+      <li>Your team uses 6 licenses and Volunteer Command includes 5, so you won't be able to add anyone new.</li>
+    </ul>
+  </div>
+  <div class="section stack12">
+    <div class="sum"><span class="tot">Due today</span><span class="tot r">$0.00</span></div>
+    <div class="btn p">Switch on Apr 1, 2028</div>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 04e ============ -->
+<section class="screen" data-id="04e" data-name="yearly-upgrade" data-title="Yearly upgrade: the difference for the months left" data-who="Dana Whitfield, Westfield PTO on Event Command yearly (Jul 1, 2027 through Jun 30, 2028), Oct 20, 2027">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back to packages</a>
+  <h1>Switch to Competition Command</h1>
+  <p class="sub">Westfield PTO has Event Command, paid through Jun 30, 2028.</p>
+  <div class="section">
+    <p>You pay the difference for the 8 whole months left. Competition Command switches on when it's paid, and your year still ends Jun 30, 2028. Next renewal: Jul 1, 2028.</p>
+  </div>
+  <div class="section stack12">
+    <div class="chk"><span class="bx"></span><span>Our group is tax-exempt <span class="i">i</span></span></div>
+    <div class="sum">
+      <span>Competition Command for 8 months ($2,500 × 8/12)</span><span class="r">$1,666.67</span>
+      <span>Event Command for 8 months, already paid ($1,000 × 8/12)</span><span class="r">− $666.67</span>
+      <span class="m">Difference</span><span class="r m">$1,000.00</span>
+      <span>Sales tax (Melissa, TX 8.25%)</span><span class="r">$82.50</span>
+      <span class="tot">Due today</span><span class="tot r">$1,082.50</span>
+    </div>
+    <div class="btn p">Pay $1,082.50 now</div>
+    <p class="sm mute">Card or bank account, on Stripe's secure page</p>
+    <div class="btn s">Get an invoice</div>
+    <p class="sm mute">For purchase orders or checks. Due in 30 days.</p>
+    <a class="lnk">Ask someone else to pay</a>
+  </div>
+  <div class="section">
+    <div class="fold"><div class="sumrow">What Competition Command adds</div></div>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 04f ============ -->
+<section class="screen" data-id="04f" data-name="yearly-downgrade" data-title="Yearly downgrade with an upcoming event the smaller package doesn't include" data-who="Sam Ortiz, Lincoln Band Boosters on Competition Command yearly (Aug 1, 2027 through Jul 31, 2028), Nov 20, 2027">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back to packages</a>
+  <h1>Switch to Event Command</h1>
+  <p class="sub">Lincoln Band Boosters has Competition Command, paid through Jul 31, 2028.</p>
+  <div class="section">
+    <p class="q">When should it switch?</p>
+    <div class="opts">
+      <div class="opt sel"><span class="rd"></span><div><div class="h">After Spring Band Classic, on Apr 13, 2028</div>
+        <div class="d">Competition Command stays on through your Apr 12 contest. Event Command starts Apr 13, and we refund $375.00 that day for May, June, and July.</div></div></div>
+      <div class="opt"><span class="rd"></span><div><div class="h">Now, and cancel Spring Band Classic</div>
+        <div class="d">Event Command starts today. Spring Band Classic is canceled, and you get back the full $1,000.00 today for the 8 months left.</div></div></div>
+      <div class="opt"><span class="rd"></span><div><div class="h">At renewal on Aug 1, 2028</div>
+        <div class="d">Competition Command stays on through Jul 31, 2028. Your renewal offers Event Command at $1,000. Nothing is refunded.</div></div></div>
+    </div>
+  </div>
+  <div class="notice mt16"><p>You have Spring Band Classic on Apr 12, 2028, which Event Command doesn't include. Keep it and switch after, with $375.00 back for May, June, and July, or switch now and it's canceled, with the full $1,000.00 back.</p></div>
+  <div class="section">
+    <h3>When Competition Command ends on Apr 13, 2028</h3>
+    <ul class="plain mt8"><li>You can't publish new band contests or choir festivals.</li></ul>
+  </div>
+  <div class="section stack12">
+    <div class="sum">
+      <span class="m">Full difference, 8 months (($2,500 − $1,000) × 8/12)</span><span class="r m">$1,000.00</span>
+      <span>After Spring Band Classic: May, June, and July ($1,500 × 3/12)</span><span class="r">$375.00</span>
+      <span>Sales tax (tax-exempt)</span><span class="r">$0.00</span>
+      <span class="tot">Back to Visa ending 1881 on Apr 13, 2028</span><span class="tot r">$375.00</span>
+    </div>
+    <div class="f"><span class="l">What made you change your mind? (optional)</span><div class="inp ta"></div></div>
+    <div class="btn p">Switch on Apr 13, 2028</div>
+    <p class="sm mute">If Spring Band Classic moves, the switch moves with it.</p>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<script src="kit.js"></script>
+</body></html>

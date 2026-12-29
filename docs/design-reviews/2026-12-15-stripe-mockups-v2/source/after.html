@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Stripe v2: after paying, and Publish</title>
+<link rel="stylesheet" href="mock.css"></head><body>
+
+<!-- ============ 07a ============ -->
+<section class="screen" data-id="07a" data-name="payment-received-setting-up" data-title="After paying: payment received, setting up" data-who="Dana Whitfield, Westfield PTO, Dec 15, 2026 (back from Stripe, paid today)">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1>
+  <p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="card mt16">
+    <h2>Package: Free through Jun 30, 2027</h2>
+    <div class="spinrow mt12" role="status"><span class="spin"></span><p><b>Payment received.</b> Setting up your package…</p></div>
+    <p class="sm mute mt8">This usually takes a few seconds.</p>
+  </div>
+  <div class="card"><h2>Your details</h2><p class="sm mute mt4">Name and phone (unchanged)</p></div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 07b ============ -->
+<section class="screen" data-id="07b" data-name="package-is-on" data-title="After paying: package is on" data-who="Dana Whitfield, Westfield PTO, Dec 15, 2026">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1>
+  <p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="notice ok mt16" role="status"><span class="t">Event Command is on</span><p class="sm">Paid $1,082.50 on Dec 15, 2026. We emailed your receipt.</p></div>
+  <div class="card mt12">
+    <h2>Package: Event Command</h2>
+    <p class="mt8"><span class="badge ok">Paid through Jun 30, 2028</span></p>
+    <p class="mt8">Free through Jun 30, 2027 (school pilot), then your paid year runs Jul 1, 2027 through Jun 30, 2028.</p>
+    <p class="sm mute mt4">Paid through Jun 30, 2028 · Renewal reminder Jun 1, 2028</p>
+    <a class="lnk mt4">Receipt</a>
+    <div class="divider"></div>
+    <p class="sm">Until Jul 1, 2027, a refund is always full and your free period carries on.</p>
+    <a class="lnk">Get a full refund</a>
+    <div class="divider"></div>
+    <a class="lnk">What's included</a>
+  </div>
+  <div class="card"><h2>Your details</h2><p class="sm mute mt4">Name and phone (unchanged)</p></div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 07c ============ -->
+<section class="screen" data-id="07c" data-name="slow-confirmation" data-title="After paying: slow confirmation" data-who="Dana Whitfield, Dec 15, 2026 (Stripe hasn't confirmed after 20 seconds)">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1>
+  <p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="card mt16">
+    <h2>Package: Free through Jun 30, 2027</h2>
+    <div class="spinrow mt12" role="status"><span class="spin"></span><p><b>Payment received.</b> Still confirming with Stripe…</p></div>
+    <p class="mt8">You can leave this page. We'll email you when Event Command is on, and you won't be charged again.</p>
+  </div>
+  <div class="card"><h2>Your details</h2><p class="sm mute mt4">Name and phone (unchanged)</p></div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 07d ============ -->
+<section class="screen" data-id="07d" data-name="left-stripe-page" data-title="After leaving Stripe's page without paying (choices kept)" data-who="Dana Whitfield, Dec 15, 2026">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">Back to Account</a>
+  <h1>Get Event Command</h1>
+  <div class="notice mt16" role="status"><span class="t">No payment made. Nothing changed.</span><p class="sm">Your choices are still here.</p></div>
+  <div class="section">
+    <p class="q">How do you want to pay?</p>
+    <div class="seg"><div class="on"><span class="big">Yearly</span><span class="xs">$1,000 a year</span></div><div><span class="big">Monthly</span><span class="xs">$125 a month</span></div></div>
+  </div>
+  <div class="section">
+    <p class="q">When do you want to pay?</p>
+    <div class="opts">
+      <div class="opt"><span class="rd"></span><div><div class="h">Pay on Jul 1, 2027</div>
+        <div class="d">When your free period ends. Nothing is charged today. Covers Jul 1, 2027 through Jun 30, 2028. Next renewal: Jul 1, 2028.</div></div></div>
+      <div class="opt sel"><span class="rd"></span><div><div class="h">Pay today</div>
+        <div class="d">Charged $1,082.50 today. You stay free through Jun 30, 2027, then your paid year runs to Jun 30, 2028. That's more than 18 months covered for one payment. Next renewal: Jul 1, 2028.</div></div></div>
+    </div>
+  </div>
+  <div class="section stack12">
+    <div class="zip"><div class="f"><span class="l">Billing ZIP</span><div class="inp num">75454</div></div><p class="sm mute" style="padding-bottom:10px">Melissa, TX</p></div>
+    <div class="chk"><span class="bx"></span><span>Our group is tax-exempt <span class="i">i</span></span></div>
+    <div class="sum">
+      <span>Event Command, yearly</span><span class="r">$1,000.00</span>
+      <span>Sales tax (Melissa, TX 8.25%)</span><span class="r">$82.50</span>
+      <span class="tot">Due today</span><span class="tot r">$1,082.50</span>
+    </div>
+    <div class="btn p">Pay $1,082.50 now</div>
+    <p class="sm mute">Card or bank account, on Stripe's secure page</p>
+    <div class="btn s">Get an invoice</div>
+    <p class="sm mute">For purchase orders or checks. Due in 30 days.</p>
+    <a class="lnk">Ask someone else to pay</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 07e ============ -->
+<section class="screen" data-id="07e" data-name="card-saved-monthly-on" data-title="After saving the card: monthly on, with the free-period dates" data-who="Dana Whitfield, Westfield PTO, Dec 15, 2026 (from 01d and 06b)">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1>
+  <p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="notice ok mt16" role="status"><span class="t">Card saved. Event Command is on monthly.</span><p class="sm">Nothing was charged today.</p></div>
+  <div class="card mt12">
+    <h2>Package: Event Command</h2>
+    <p class="mt8"><span class="badge info">Free through Jun 30, 2027</span></p>
+    <p class="mt8">First charge $135.31 on Jul 1, 2027, then the 1st of each month. Charged each month until you cancel.</p>
+    <p class="sm mute mt4">We email you 7 days before the first charge.</p>
+    <dl class="kv mt12"><dt>Card</dt><dd>Visa ending 4242</dd></dl>
+    <a class="lnk mt4">Update card</a>
+    <a class="lnk">Change payment setup</a>
+    <div class="divider"></div>
+    <a class="lnk">What's included</a>
+  </div>
+  <div class="card"><h2>Your details</h2><p class="sm mute mt4">Name and phone (unchanged)</p></div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 08a ============ -->
+<section class="screen" data-id="08a" data-name="publish-blocked-account-host" data-title="Publish blocked: Account Host" data-who="Dana Whitfield, Westfield PTO on Free, Mar 3, 2028">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">My events</a>
+  <p class="sm mute">Westfield Band Invitational · Apr 15, 2028</p>
+  <div class="steps">
+    <div><b>Details</b>Done</div><div><b>Bands</b>Done</div><div class="skip"><b>Schedule</b>Skipped</div><div class="now"><b>Publish</b>Now</div>
+  </div>
+  <h1 class="mt16">Publish</h1>
+  <p class="sub">Open registration for bands and put the event page live.</p>
+  <div class="notice warn mt16"><span class="t">Band contests aren't in Free</span>
+    <p class="sm">To publish Westfield Band Invitational, get a band contest pass for this event, or Competition Command.</p></div>
+  <div class="mt12">
+    <div class="btn p">Get a band contest pass</div>
+    <a class="lnk">See packages</a>
+  </div>
+  <div class="section">
+    <h3>Ready</h3>
+    <ul class="plain mt8"><li>Details</li><li>Bands: registration form and fees</li><li>Schedule: skipped (optional)</li></ul>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 08b ============ -->
+<section class="screen" data-id="08b" data-name="publish-blocked-cohost" data-title="Publish blocked: Co-host" data-who="Marcus Lee, Co-host, Westfield PTO on Free, Mar 3, 2028">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">My events</a>
+  <p class="sm mute">Westfield Band Invitational · Apr 15, 2028</p>
+  <div class="steps">
+    <div><b>Details</b>Done</div><div><b>Bands</b>Done</div><div class="skip"><b>Schedule</b>Skipped</div><div class="now"><b>Publish</b>Now</div>
+  </div>
+  <h1 class="mt16">Publish</h1>
+  <p class="sub">Open registration for bands and put the event page live.</p>
+  <div class="notice warn mt16"><span class="t">Band contests aren't in Free</span>
+    <p class="sm">Dana Whitfield, the Account Host, chooses and pays for passes and packages. We email her that you asked. You can ask once a day.</p></div>
+  <div class="mt12"><div class="btn p">Ask Dana for a band contest pass</div></div>
+  <div class="section">
+    <h3>Ready</h3>
+    <ul class="plain mt8"><li>Details</li><li>Bands: registration form and fees</li><li>Schedule: skipped (optional)</li></ul>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<section class="screen" data-id="08b" data-name="publish-blocked-cohost-sent" data-title="Publish blocked: Co-host, after asking" data-who="Marcus Lee, Co-host, Mar 3, 2028">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">My events</a>
+  <p class="sm mute">Westfield Band Invitational · Apr 15, 2028</p>
+  <div class="steps">
+    <div><b>Details</b>Done</div><div><b>Bands</b>Done</div><div class="skip"><b>Schedule</b>Skipped</div><div class="now"><b>Publish</b>Now</div>
+  </div>
+  <h1 class="mt16">Publish</h1>
+  <p class="sub">Open registration for bands and put the event page live.</p>
+  <div class="notice ok mt16" role="status"><span class="t">Asked Dana on Mar 3, 2028</span>
+    <p class="sm">We'll email you when the band contest pass is ready. You can ask again tomorrow.</p></div>
+  <div class="section">
+    <h3>Ready</h3>
+    <ul class="plain mt8"><li>Details</li><li>Bands: registration form and fees</li><li>Schedule: skipped (optional)</li></ul>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 08c ============ -->
+<section class="screen" data-id="08c" data-name="publish-pass-added" data-title="Publish: pass added, ready to publish" data-who="Dana Whitfield, Mar 3, 2028 (back from Stripe)">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">My events</a>
+  <p class="sm mute">Westfield Band Invitational · Apr 15, 2028</p>
+  <div class="steps">
+    <div><b>Details</b>Done</div><div><b>Bands</b>Done</div><div class="skip"><b>Schedule</b>Skipped</div><div class="now"><b>Publish</b>Now · Ready</div>
+  </div>
+  <h1 class="mt16">Publish</h1>
+  <p class="sub">Open registration for bands and put the event page live.</p>
+  <div class="notice ok mt16" role="status"><span class="t">Band contest pass added</span>
+    <p class="sm">Paid $162.38 on Mar 3, 2028. The pass is for this event and can't be moved.</p></div>
+  <div class="section">
+    <p><span class="badge ok">Ready to publish</span></p>
+    <div class="btn p mt12">Publish</div>
+  </div>
+  <div class="section">
+    <h3>Ready</h3>
+    <ul class="plain mt8"><li>Details</li><li>Bands: registration form and fees</li><li>Schedule: skipped (optional)</li></ul>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 08d ============ -->
+<section class="screen" data-id="08d" data-name="publish-pass-invoice-sent" data-title="Publish: pass added by invoice, ready to publish" data-who="Dana Whitfield, Mar 3, 2028 (after 01l, pass)">
+<div data-appbar></div>
+<div class="page">
+  <a class="back">My events</a>
+  <p class="sm mute">Westfield Band Invitational · Apr 15, 2028</p>
+  <div class="steps">
+    <div><b>Details</b>Done</div><div><b>Bands</b>Done</div><div class="skip"><b>Schedule</b>Skipped</div><div class="now"><b>Publish</b>Now · Ready</div>
+  </div>
+  <h1 class="mt16">Publish</h1>
+  <p class="sub">Open registration for bands and put the event page live.</p>
+  <div class="notice ok mt16" role="status"><span class="t">Band contest pass added</span>
+    <p class="sm">Invoice for $162.38 sent to <b class="nowrap">priya.natarajan@example.com</b>, due Apr 2, 2028.</p></div>
+  <div class="section">
+    <p><span class="badge ok">Ready to publish</span></p>
+    <div class="btn p mt12">Publish</div>
+  </div>
+  <div class="section">
+    <h3>Ready</h3>
+    <ul class="plain mt8"><li>Details</li><li>Bands: registration form and fees</li><li>Schedule: skipped (optional)</li></ul>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<script src="kit.js"></script>
+</body></html>

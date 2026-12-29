@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Stripe v2: the Account card</title>
+<link rel="stylesheet" href="mock.css"></head><body>
+
+<!-- ============ 09a ============ -->
+<section class="screen" data-id="09a" data-name="card-free" data-title="Account card: Free" data-who="Elena Alvarez, Account Host, Ms. Alvarez's classes, Jan 8, 2027">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>ealvarez@cedarisd.example</b></p>
+  <div class="card mt16">
+    <h2>Package: Free</h2>
+    <p class="mt8"><span class="badge">Free</span></p>
+    <p class="mt8">One parent-teacher conference event at a time, with 2 licenses.</p>
+    <dl class="kv mt12"><dt>Licenses</dt><dd>1 of 2 used</dd></dl>
+    <div class="btn p mt16">See packages</div>
+  </div>
+  <div class="card"><h2>Your details</h2><p class="sm mute mt4">Name and phone (unchanged)</p></div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 09b ============ -->
+<section class="screen" data-id="09b" data-name="card-free-until-set-up" data-title="Account card: free until, payment set up" data-who="Sam Ortiz, Account Host, Lincoln Band Boosters, Apr 1, 2027 (after 03a)">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>sam.ortiz@example.com</b></p>
+  <div class="card mt16">
+    <h2>Package: Competition Command</h2>
+    <p class="mt8"><span class="badge info">Free through Jul 31, 2027</span></p>
+    <p class="mt8">Free through Jul 31, 2027 · Then Competition Command, $2,500 charged Aug 1, 2027</p>
+    <dl class="kv mt12">
+      <dt>Covers</dt><dd>Aug 1, 2027 through Jul 31, 2028</dd>
+      <dt>Next renewal</dt><dd>Aug 1, 2028</dd>
+      <dt>Card</dt><dd>Visa ending 1881</dd>
+      <dt>Sales tax</dt><dd>Tax-exempt, certificate on file</dd>
+    </dl>
+    <p class="sm mute mt8">Yearly is paid once and never renews on its own. We email you 7 days before the charge.</p>
+    <div class="btn s mt16">Pay $2,500.00 now</div>
+    <p class="sm mute">Your year still covers Aug 1, 2027 through Jul 31, 2028. Nothing has been charged yet.</p>
+    <a class="lnk mt4">Change payment setup</a>
+    <a class="lnk">Update card</a>
+    <a class="lnk danger">Cancel payment setup</a>
+    <div class="divider"></div>
+    <a class="lnk">What's included</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 09c ============ -->
+<section class="screen" data-id="09c" data-name="card-free-until-not-set-up" data-title="Account card: free until, payment not set up (reminder)" data-who="Sam Ortiz, Lincoln Band Boosters, Jun 1, 2027 (chose Remind me later)">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>sam.ortiz@example.com</b></p>
+  <div class="card mt16">
+    <h2>Package: Competition Command</h2>
+    <p class="mt8"><span class="badge info">Free through Jul 31, 2027</span></p>
+    <p class="mt8">Set up payment to keep Competition Command after Jul 31, 2027. Nothing is charged before Aug 1, 2027.</p>
+    <div class="btn p mt16">Set up payment</div>
+    <div class="divider"></div>
+    <a class="lnk">What's included</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 09d ============ -->
+<section class="screen" data-id="09d" data-name="card-paid-through-yearly" data-title="Account card: paid through (yearly), renewal reminder date, passes line" data-who="Dana Whitfield, Westfield PTO, Feb 10, 2028">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="card mt16">
+    <h2>Package: Event Command</h2>
+    <p class="mt8"><span class="badge ok">Paid through Jun 30, 2028</span></p>
+    <p class="mt8">Paid through Jun 30, 2028 · Renewal reminder Jun 1, 2028</p>
+    <dl class="kv mt12">
+      <dt>Paid</dt><dd class="num">$1,082.50 by card on Dec 15, 2026, for Jul 1, 2027 through Jun 30, 2028</dd>
+      <dt>Passes</dt><dd>Band contest pass for Westfield Band Invitational, Apr 15, 2028 · Ready, not published yet</dd>
+    </dl>
+    <div class="btn s mt16">Renew Event Command</div>
+    <a class="lnk mt4">All receipts</a>
+    <div class="divider"></div>
+    <a class="lnk">What's included</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 09e ============ -->
+<section class="screen" data-id="09e" data-name="card-ending-soon" data-title="Account card: ending soon" data-who="Dana Whitfield, Westfield PTO, Jun 2, 2028">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="card mt16">
+    <h2>Package: Event Command</h2>
+    <p class="mt8"><span class="badge info">Ends Jun 30, 2028</span></p>
+    <p class="mt8">Yearly doesn't renew on its own. To keep Event Command, renew by Jun 30, 2028.</p>
+    <h3 class="mt16">When Event Command ends on Jun 30, 2028</h3>
+    <ul class="plain mt8">
+      <li>You can't publish new volunteer events, school fairs, visitor check-in, or meetings.</li>
+      <li>Your team uses 6 licenses and Free includes 2, so you won't be able to add anyone new.</li>
+      <li>You can't add Volunteer Leads or Coordinators.</li>
+    </ul>
+    <div class="btn p mt16">Renew Event Command</div>
+    <div class="divider"></div>
+    <a class="lnk">What's included</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<section class="screen" data-id="09e" data-name="card-last-7-days" data-title="Account card: last 7 days (amber)" data-who="Dana Whitfield, Westfield PTO, Jun 25, 2028">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="card mt16">
+    <h2>Package: Event Command</h2>
+    <p class="mt8"><span class="badge warn">Ends in 5 days</span></p>
+    <div class="notice warn mt8"><span class="t">Event Command ends Jun 30, 2028</span><p class="sm">Yearly doesn't renew on its own. To keep it, renew by then.</p></div>
+    <h3 class="mt16">When Event Command ends on Jun 30, 2028</h3>
+    <ul class="plain mt8">
+      <li>You can't publish new volunteer events, school fairs, visitor check-in, or meetings.</li>
+      <li>Your team uses 6 licenses and Free includes 2, so you won't be able to add anyone new.</li>
+      <li>You can't add Volunteer Leads or Coordinators.</li>
+    </ul>
+    <div class="btn p mt16">Renew Event Command</div>
+    <div class="divider"></div>
+    <a class="lnk">What's included</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 09f ============ -->
+<section class="screen" data-id="09f" data-name="card-moved-to-free" data-title="Account card: moved to Free" data-who="Dana Whitfield, Westfield PTO, Jul 1, 2028">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="card mt16">
+    <h2>Package: Free</h2>
+    <p class="mt8"><span class="badge">Free</span></p>
+    <p class="mt8">Westfield PTO is on Free now. To publish your next event or add to your team, renew Event Command.</p>
+    <p class="sm mt8">Your team uses 6 licenses and Free includes 2, so you can't add anyone new.</p>
+    <div class="btn p mt16">Renew Event Command</div>
+    <a class="lnk mt4">See packages</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 09g ============ -->
+<section class="screen" data-id="09g" data-name="card-monthly-before-first-charge" data-title="Account card: monthly, before the first charge" data-who="Dana Whitfield, Westfield PTO, Mar 4, 2027">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="card mt16">
+    <h2>Package: Event Command</h2>
+    <p class="mt8"><span class="badge info">Free through Jun 30, 2027</span></p>
+    <p class="mt8">Monthly. First charge $135.31 on Jul 1, 2027, then the 1st of each month. Charged each month until you cancel.</p>
+    <dl class="kv mt12"><dt>Card</dt><dd>Visa ending 4242</dd></dl>
+    <a class="lnk mt4">Update card</a>
+    <a class="lnk">Change payment setup</a>
+    <a class="lnk danger">Cancel monthly</a>
+    <p class="sm mute">Nothing has been charged.</p>
+    <div class="divider"></div>
+    <a class="lnk">What's included</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 09h ============ -->
+<section class="screen" data-id="09h" data-name="card-monthly-switch-window" data-title="Account card: monthly, inside the switch-to-yearly window" data-who="Dana Whitfield, Westfield PTO, Apr 2, 2028">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="card mt16">
+    <h2>Package: Event Command</h2>
+    <p class="mt8"><span class="badge ok">Monthly</span></p>
+    <p class="mt8">Charged each month until you cancel.</p>
+    <dl class="kv mt12">
+      <dt>Last charge</dt><dd class="num">$135.31 on Apr 1, 2028</dd>
+      <dt>Next charge</dt><dd class="num">$135.31 on May 1, 2028</dd>
+      <dt>Card</dt><dd>Visa ending 4242</dd>
+    </dl>
+    <a class="lnk mt4">Receipt</a>
+    <div class="notice mt12"><p>Switch to yearly by Apr 3, 2028 at 11:59 PM Central Time and this $135.31 counts toward it.</p></div>
+    <div class="btn s mt12">Switch to yearly</div>
+    <a class="lnk mt4">Update card</a>
+    <a class="lnk">All receipts</a>
+    <a class="lnk danger">Cancel monthly</a>
+    <div class="divider"></div>
+    <a class="lnk">What's included</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 09i ============ -->
+<section class="screen" data-id="09i" data-name="card-paid-by-priya" data-title="Account card: monthly paid with Priya's card" data-who="Dana Whitfield, Westfield PTO, Aug 5, 2027">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="card mt16">
+    <h2>Package: Event Command</h2>
+    <p class="mt8"><span class="badge ok">Monthly</span></p>
+    <p class="mt8">Paid monthly by Priya Natarajan's card. Charged each month until you or Priya cancel.</p>
+    <dl class="kv mt12">
+      <dt>Last charge</dt><dd class="num">$135.31 on Aug 1, 2027</dd>
+      <dt>Next charge</dt><dd class="num">$135.31 on Sep 1, 2027</dd>
+    </dl>
+    <p class="sm mt12">A new pay link goes to whoever you pick. Priya's card stops once the new one pays.</p>
+    <div class="btn s mt8">Change who pays</div>
+    <a class="lnk mt4">All receipts</a>
+    <a class="lnk danger">Cancel monthly</a>
+    <div class="divider"></div>
+    <a class="lnk">What's included</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<section class="screen" data-id="09i" data-name="card-new-account-host" data-title="Account card: new Account Host, still paid with Dana's card" data-who="Marcus Lee, new Account Host, Westfield PTO, Sep 8, 2027">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>marcus.lee@example.com</b></p>
+  <div class="card mt16">
+    <h2>Package: Event Command</h2>
+    <p class="mt8"><span class="badge ok">Monthly</span></p>
+    <div class="notice mt8"><span class="t">Monthly is paid with Dana Whitfield's card</span><p class="sm">We've told Dana. Nothing changes until one of you acts.</p></div>
+    <div class="btn s mt12">Use your own card</div>
+    <dl class="kv mt12">
+      <dt>Last charge</dt><dd class="num">$135.31 on Sep 1, 2027</dd>
+      <dt>Next charge</dt><dd class="num">$135.31 on Oct 1, 2027</dd>
+    </dl>
+    <a class="lnk mt4">All receipts</a>
+    <a class="lnk danger">Cancel monthly</a>
+    <div class="divider"></div>
+    <a class="lnk">What's included</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 09j ============ -->
+<section class="screen" data-id="09j" data-name="cancel-monthly-refund" data-title="Cancel monthly: refund case" data-who="Dana Whitfield, Westfield PTO, Jan 9, 2028 (nothing published in January, no published events still to come)">
+<div class="modal">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="card mt16"><h2>Package: Event Command</h2><p class="mt8"><span class="badge ok">Monthly</span></p></div>
+</div>
+<div class="ov"></div>
+<div class="sheet" role="dialog">
+  <div class="grab"></div>
+  <div class="top"><h2>Cancel monthly?</h2><span class="x">✕</span></div>
+  <p class="mt8">You haven't published anything this month and have no published events still to come, so this month's charge comes back to Visa ending 4242.</p>
+  <div class="sum mt12">
+    <span>Event Command, January</span><span class="r">$125.00</span>
+    <span>Sales tax (Melissa, TX 8.25%)</span><span class="r">$10.31</span>
+    <span class="tot">Refunded</span><span class="tot r">$135.31</span>
+  </div>
+  <p class="mt8">Event Command ends today, and Westfield PTO moves to Free:</p>
+  <ul class="plain mt8 sm">
+    <li>You can't publish new volunteer events, school fairs, visitor check-in, or meetings.</li>
+    <li>Your team uses 6 licenses and Free includes 2, so you won't be able to add anyone new.</li>
+    <li>You can't add Volunteer Leads or Coordinators.</li>
+  </ul>
+  <div class="f mt16"><span class="l">What made you change your mind? (optional)</span><div class="inp ta" style="min-height:72px"></div></div>
+  <div class="mt16"><div class="btn s focus">Keep monthly</div></div>
+  <div class="mt24"><div class="btn d">Cancel and get $135.31 back</div></div>
+</div>
+</div>
+</section>
+
+<!-- ============ 09k ============ -->
+<section class="screen" data-id="09k" data-name="cancel-monthly-no-refund" data-title="Cancel monthly: no refund, naming the event" data-who="Dana Whitfield, Westfield PTO, Mar 20, 2028">
+<div class="modal">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="card mt16"><h2>Package: Event Command</h2><p class="mt8"><span class="badge ok">Monthly</span></p></div>
+</div>
+<div class="ov"></div>
+<div class="sheet" role="dialog">
+  <div class="grab"></div>
+  <div class="top"><h2>Cancel monthly?</h2><span class="x">✕</span></div>
+  <p class="mt8">You published Spring Carnival on Mar 5, 2028, so this month's $135.31 isn't refunded.</p>
+  <p class="mt8">Event Command stays on through Mar 31, 2028, with no more charges. After that:</p>
+  <ul class="plain mt8 sm">
+    <li>You can't publish new volunteer events, school fairs, visitor check-in, or meetings.</li>
+    <li>Your team uses 6 licenses and Free includes 2, so you won't be able to add anyone new.</li>
+    <li>You can't add Volunteer Leads or Coordinators.</li>
+  </ul>
+  <div class="f mt16"><span class="l">What made you change your mind? (optional)</span><div class="inp ta" style="min-height:72px"></div></div>
+  <div class="mt16"><div class="btn s focus">Keep monthly</div></div>
+  <div class="mt24"><div class="btn d">Cancel monthly</div></div>
+</div>
+</div>
+</section>
+
+<!-- ============ 09l ============ -->
+<section class="screen" data-id="09l" data-name="card-monthly-canceled" data-title="Account card: monthly canceled" data-who="Dana Whitfield, Westfield PTO, Mar 20, 2028">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="card mt16">
+    <h2>Package: Event Command</h2>
+    <p class="mt8"><span class="badge">Canceled, ends Mar 31, 2028</span></p>
+    <p class="mt8">You canceled monthly on Mar 20, 2028. Event Command stays on through Mar 31, 2028, with no more charges.</p>
+    <h3 class="mt16">When Event Command ends on Mar 31, 2028</h3>
+    <ul class="plain mt8">
+      <li>You can't publish new volunteer events, school fairs, visitor check-in, or meetings.</li>
+      <li>Your team uses 6 licenses and Free includes 2, so you won't be able to add anyone new.</li>
+      <li>You can't add Volunteer Leads or Coordinators.</li>
+    </ul>
+    <div class="btn p mt16">Restart monthly</div>
+    <a class="lnk mt4">Pay yearly instead</a>
+    <a class="lnk">All receipts</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 09m ============ -->
+<section class="screen" data-id="09m" data-name="card-payment-failed" data-title="Account card: card didn't go through (amber)" data-who="Dana Whitfield, Westfield PTO, Apr 2, 2028">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="card mt16">
+    <h2>Package: Event Command</h2>
+    <p class="mt8"><span class="badge warn">Charge didn't go through</span></p>
+    <div class="notice warn mt8"><span class="t">Your $135.31 charge on Apr 1, 2028 didn't go through</span>
+      <p class="sm">Update your card by Apr 14, 2028. If it isn't paid by then, monthly stops and Westfield PTO moves to Free. Nothing switches off before then.</p></div>
+    <p class="sm mt12">The new card is charged $135.31 right away.</p>
+    <div class="btn p mt8">Update card</div>
+    <dl class="kv mt12"><dt>Card</dt><dd>Visa ending 4242</dd></dl>
+    <a class="lnk mt4">All receipts</a>
+    <a class="lnk danger">Cancel monthly</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 09n ============ -->
+<section class="screen" data-id="09n" data-name="card-refunded" data-title="Account card: refunded" data-who="Dana Whitfield, Westfield PTO, Jan 9, 2028 (after 09j)">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="card mt16">
+    <h2>Package: Free</h2>
+    <p class="mt8"><span class="badge">Refunded on Jan 9, 2028</span></p>
+    <p class="mt8">$135.31 went back to Visa ending 4242. Monthly stopped, and Westfield PTO is on Free now. To publish your next event or add to your team, get Event Command again.</p>
+    <p class="sm mt8">Your team uses 6 licenses and Free includes 2, so you can't add anyone new.</p>
+    <div class="btn p mt16">Get Event Command again</div>
+    <a class="lnk mt4">All receipts</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 09o ============ -->
+<section class="screen" data-id="09o" data-name="refund-pass" data-title="Refund an unused pass" data-who="Dana Whitfield, Westfield PTO on Free, Mar 5, 2028">
+<div class="modal">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="card mt16"><h2>Package: Free</h2>
+    <dl class="kv mt12"><dt>Passes</dt><dd>Band contest pass for Westfield Band Invitational, Apr 15, 2028 · Not published yet</dd></dl>
+    <a class="lnk mt4">Refund this pass</a></div>
+</div>
+<div class="ov"></div>
+<div class="sheet" role="dialog">
+  <div class="grab"></div>
+  <div class="top"><h2>Refund this pass?</h2><span class="x">✕</span></div>
+  <p class="mt8">The pass is removed. To publish Westfield Band Invitational later, you'd need a new pass.</p>
+  <div class="sum mt12">
+    <span>Band contest pass</span><span class="r">$150.00</span>
+    <span>Sales tax (Melissa, TX 8.25%)</span><span class="r">$12.38</span>
+    <span class="tot">Back to Visa ending 4242</span><span class="tot r">$162.38</span>
+  </div>
+  <div class="f mt16"><span class="l">What made you change your mind? (optional)</span><div class="inp ta" style="min-height:72px"></div></div>
+  <div class="mt16"><div class="btn s focus">Keep the pass</div></div>
+  <div class="mt24"><div class="btn d">Refund this pass</div></div>
+</div>
+</div>
+</section>
+
+<section class="screen" data-id="09o" data-name="refund-yearly-first-30-days" data-title="Yearly: full refund in the first 30 days" data-who="Dana Whitfield, Westfield PTO, Jul 12, 2027 (charged Jul 1, 2027, nothing published since)">
+<div class="modal">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="card mt16"><h2>Package: Event Command</h2>
+    <p class="mt8"><span class="badge ok">Paid through Jun 30, 2028</span></p>
+    <p class="sm mt8">Full refund through Jul 30, 2027, if you don't publish an event under Event Command.</p>
+    <a class="lnk">Get a full refund</a></div>
+</div>
+<div class="ov"></div>
+<div class="sheet" role="dialog">
+  <div class="grab"></div>
+  <div class="top"><h2>Get a full refund?</h2><span class="x">✕</span></div>
+  <p class="mt8">Event Command ends today, and Westfield PTO moves to Free:</p>
+  <ul class="plain mt8 sm">
+    <li>You can't publish new volunteer events, school fairs, visitor check-in, or meetings.</li>
+    <li>Your team uses 6 licenses and Free includes 2, so you won't be able to add anyone new.</li>
+    <li>You can't add Volunteer Leads or Coordinators.</li>
+  </ul>
+  <div class="sum mt12">
+    <span>Event Command, yearly</span><span class="r">$1,000.00</span>
+    <span>Sales tax (Melissa, TX 8.25%)</span><span class="r">$82.50</span>
+    <span class="tot">Back to Visa ending 4242</span><span class="tot r">$1,082.50</span>
+  </div>
+  <div class="f mt16"><span class="l">What made you change your mind? (optional)</span><div class="inp ta" style="min-height:72px"></div></div>
+  <div class="mt16"><div class="btn s focus">Keep Event Command</div></div>
+  <div class="mt24"><div class="btn d">Get a full refund</div></div>
+</div>
+</div>
+</section>
+
+<!-- ============ 09p ============ -->
+<section class="screen" data-id="09p" data-name="card-teacher-rate" data-title="Account card: teacher rate (nothing shown about the check)" data-who="Elena Alvarez, Ms. Alvarez's classes, Feb 2, 2027">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>ealvarez@cedarisd.example</b></p>
+  <div class="card mt16">
+    <h2>Package: Schedule Command</h2>
+    <p class="mt8"><span class="badge ok">Paid through Jan 7, 2028</span></p>
+    <p class="mt8">Teacher rate, $48 a year.</p>
+    <p class="sm mute mt4">Paid through Jan 7, 2028 · Renewal reminder Dec 8, 2027</p>
+    <a class="lnk mt4">Receipt</a>
+    <div class="divider"></div>
+    <a class="lnk">What's included</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<section class="screen" data-id="09p" data-name="card-teacher-rate-not-confirmed" data-title="Account card: teacher rate not confirmed" data-who="Elena Alvarez, Feb 20, 2027">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>ealvarez@cedarisd.example</b></p>
+  <div class="card mt16">
+    <h2>Package: Schedule Command</h2>
+    <p class="mt8"><span class="badge ok">Paid through Jan 7, 2028</span></p>
+    <div class="notice mt8"><span class="t">We couldn't confirm the teacher rate</span>
+      <p class="sm">Nothing switches off. Your renewal on Jan 8, 2028 is at the regular price, $60 a year.</p>
+      <p class="sm mt8">From our team: "The school email didn't match Cedar Elementary's staff list."</p></div>
+    <a class="lnk mt4">Think we got it wrong? Write to us</a>
+    <p class="sm mute">Paid through Jan 7, 2028 · Renewal reminder Dec 8, 2027</p>
+    <div class="divider"></div>
+    <a class="lnk">What's included</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 09q ============ -->
+<section class="screen" data-id="09q" data-name="card-cohost-view" data-title="Account card: Co-host view (after moving to Free)" data-who="Marcus Lee, Co-host, Westfield PTO, Jul 1, 2028">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>marcus.lee@example.com</b></p>
+  <div class="card mt16">
+    <h2>Package: Free</h2>
+    <p class="mt8"><span class="badge">Free</span></p>
+    <p class="mt8">Westfield PTO is on Free now. To publish your next event or add to your team, renew Event Command. Dana Whitfield, the Account Host, can renew it.</p>
+    <p class="sm mt8">Your team uses 6 licenses and Free includes 2, so nobody new can be added.</p>
+    <p class="sm mute mt12">We email Dana that you asked. You can ask once a day.</p>
+    <div class="btn s mt8">Ask Dana to renew</div>
+    <a class="lnk mt4">What's included</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<!-- ============ 09r ============ -->
+<section class="screen" data-id="09r" data-name="card-invoice-sent" data-title="Account card: invoice sent (yearly renewal)" data-who="Dana Whitfield, Westfield PTO, Jun 2, 2028 (after 01l, yearly)">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="notice ok mt16" role="status"><span class="t">Invoice sent. Your next year is set.</span><p class="sm">We emailed you a copy.</p></div>
+  <div class="card mt12">
+    <h2>Package: Event Command</h2>
+    <p class="mt8"><span class="badge info">Invoice sent</span></p>
+    <p class="mt8">Invoice sent to <b class="nowrap">priya.natarajan@example.com</b>, due Jul 2, 2028</p>
+    <dl class="kv mt12">
+      <dt>Invoice</dt><dd class="num">$1,082.50 for Jul 1, 2028 through Jun 30, 2029</dd>
+      <dt>PO number</dt><dd>WPTO-2028-114</dd>
+      <dt>Now</dt><dd>Paid through Jun 30, 2028</dd>
+    </dl>
+    <div class="mt16">
+      <div class="btn s">Pay $1,082.50 now</div>
+      <div class="btn s">Resend invoice</div>
+    </div>
+    <a class="lnk mt4">Download our W-9</a>
+    <div class="divider"></div>
+    <a class="lnk">What's included</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<section class="screen" data-id="09r" data-name="card-invoice-overdue" data-title="Account card: invoice overdue, day-45 warning (amber)" data-who="Dana Whitfield, Westfield PTO, Jul 17, 2028 (45 days after sending)">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="card mt16">
+    <h2>Package: Event Command</h2>
+    <p class="mt8"><span class="badge warn">Invoice overdue</span></p>
+    <div class="notice warn mt8"><span class="t">Pay by Aug 1, 2028 or Westfield PTO moves to Free</span>
+      <p class="sm">The $1,082.50 invoice to Priya Natarajan was due Jul 2, 2028. Nothing switches off before Aug 1.</p></div>
+    <div class="btn p mt16">Pay $1,082.50 now</div>
+    <div class="btn s">Resend invoice</div>
+    <p class="sm mute mt8">Mailed a check? It's marked paid when it reaches us.</p>
+    <dl class="kv mt12">
+      <dt>Invoice</dt><dd class="num">Sent Jun 2, 2028</dd>
+      <dt>PO number</dt><dd>WPTO-2028-114</dd>
+      <dt>Covers</dt><dd>Jul 1, 2028 through Jun 30, 2029</dd>
+    </dl>
+    <div class="divider"></div>
+    <a class="lnk">What's included</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<section class="screen" data-id="09r" data-name="card-pass-invoice-overdue" data-title="Account card: pass invoice unpaid, new registrations stopped (event stays published)" data-who="Dana Whitfield, Westfield PTO on Free, Sep 8, 2028 (pass invoice sent Jul 10, due Aug 9, warned Aug 24)">
+<div data-appbar></div>
+<div class="page">
+  <h1>Account</h1><p class="sub">Signed in as <b>dana.whitfield@example.com</b></p>
+  <div class="card mt16">
+    <h2>Package: Free</h2>
+    <p class="mt8"><span class="badge warn">Pass invoice unpaid</span></p>
+    <div class="notice warn mt8"><span class="t">New registrations stopped for Westfield Marching Festival</span>
+      <p class="sm">The $162.38 pass invoice was due Aug 9, 2028. The event stays published, and bands already registered keep their spots. Pay it and registration opens again.</p></div>
+    <div class="btn p mt16">Pay $162.38 now</div>
+    <div class="btn s">Resend invoice</div>
+    <dl class="kv mt12">
+      <dt>Passes</dt><dd>Band contest pass for Westfield Marching Festival, Oct 21, 2028 · Published · Registration stopped</dd>
+      <dt>Invoice</dt><dd>Sent Jul 10, 2028 to Priya Natarajan</dd>
+    </dl>
+    <div class="divider"></div>
+    <a class="lnk">See packages</a>
+  </div>
+</div>
+<div data-foot></div>
+</section>
+
+<script src="kit.js"></script>
+</body></html>
