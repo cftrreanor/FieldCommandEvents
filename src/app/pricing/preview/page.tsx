@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Packages and prices (preview)", robo
 /** The pilot's periods (src/lib/pilot.ts), in the order they come, as the banner names them. */
 const PERIODS: { phase: PilotPhase; label: string }[] = [
   { phase: "both", label: `through ${SCHEDULE_PILOT_END_LABEL}` },
-  { phase: "schools", label: `from January 2 to ${SCHOOL_PILOT_END_LABEL}` },
+  { phase: "schools", label: `from February 2 to ${SCHOOL_PILOT_END_LABEL}` },
   { phase: "over", label: `after ${SCHOOL_PILOT_END_LABEL}` },
 ];
 const isPhase = (v: unknown): v is PilotPhase => PERIODS.some((p) => p.phase === v);

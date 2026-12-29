@@ -7711,8 +7711,8 @@ declare
   org public.organizations;
 begin
   org := public.create_organization('Schedule Only Club', 'schedule-only-club');
-  assert org.package = 'schedule' and org.subscription_status = 'comped' and org.free_until = date '2027-01-01',
-         'Schedule Command with no plan chosen is free through January 1, 2027';
+  assert org.package = 'schedule' and org.subscription_status = 'comped' and org.free_until = date '2027-02-01',
+         'Schedule Command with no plan chosen is free through February 1, 2027';
 end $$;
 set request.jwt.claims = '{"sub":"0000000c-0000-0000-0000-000000000006","email":"fairpilot@example.com"}';
 do $$
@@ -7735,7 +7735,7 @@ end $$;
 reset role;
 do $$ begin
   assert not exists (select 1 from public.organizations where slug in ('schedule-only-club', 'fair-pilot-pto', 'noend-conferences')
-                       and free_until is not null and free_until not in (date '2027-01-01', date '2027-06-30')),
+                       and free_until is not null and free_until not in (date '2027-02-01', date '2027-06-30')),
          'no other date is used';
 end $$;
 -- The reminder two weeks before a free period ends (20270213000000_pilot_dates.sql, owner decision 6): the daily job
@@ -21066,9 +21066,9 @@ begin
     insert into public.booth_prizes (id, campaign, name, audience) values (p, k, 'Tote bag', 'both');
     assert public.booth_claim_day_email() is null, 'day email: none for a day nobody came';
     insert into public.booth_entrants (id, campaign, email, name, school, role, poll, poll_day, created_at, email_failed) values
-      (a, k, 'a@example.org', 'Dana Whitfield', 'Cedar Ridge', 'director', 'waits', d, shut, false),
-      (b, k, 'b@example.org', 'Priya Shah', 'Westlake', 'director', null, null, shut, false),
-      (c, k, 'c@example.org', 'Sam Ortiz', 'Oak Hill', 'director', 'food', d, shut, true);
+      (a, k, 'a@example.org', 'Dana Whitfield', 'Cedar Ridge', 'director', 'waits', d, shut at time zone 'America/Chicago', false),
+      (b, k, 'b@example.org', 'Priya Shah', 'Westlake', 'director', null, null, shut at time zone 'America/Chicago', false),
+      (c, k, 'c@example.org', 'Sam Ortiz', 'Oak Hill', 'director', 'food', d, shut at time zone 'America/Chicago', true);
     insert into public.booth_entries values (a, 'form', 1), (a, 'news', 1), (a, 'call', 2), (b, 'form', 1), (c, 'form', 1);
     insert into public.booth_spins (id, entrant_id, campaign, day, prize_id, code, picked_up_at) values (gen_random_uuid(), a, k, d, p, 'AAAAAA', now()), (gen_random_uuid(), b, k, d, p, 'BBBBBB', null);
     insert into public.booth_student_spins values (gen_random_uuid(), k, d, p), (gen_random_uuid(), k, d, null);

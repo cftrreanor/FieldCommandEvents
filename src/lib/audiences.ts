@@ -58,7 +58,7 @@ export function audienceFaqs(
     return {
       q: f.q,
       a: f.a.replace(PILOT_DATES, pilotDatesSentences(site.phase, live)),
-      // From January 2, 2027, other groups are pointed to the packages: linked while the page is live.
+      // From February 2, 2027, other groups are pointed to the packages: linked while the page is live.
       pricing: dated && live && site.phase === "schools",
     };
   });

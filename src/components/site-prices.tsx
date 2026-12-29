@@ -92,7 +92,7 @@ type PilotSite = { live: boolean; phase: PilotPhase };
 
 /**
  * Who else the pilot is free for, as a sentence after the school line (docs/design-decisions/2026-12-02-pilot-dates.md):
- * through January 1, 2027, other groups and anyone who only needs meeting scheduling; from January 2 through June 30,
+ * through February 1, 2027, other groups and anyone who only needs meeting scheduling; from February 2 through June 30,
  * 2027, other groups go to the packages (linked only while the pricing page is live); after that, nothing.
  */
 export function OtherGroupsLine({ site, linkClassName }: { site: PilotSite; linkClassName: string }) {

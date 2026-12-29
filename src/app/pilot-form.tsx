@@ -34,9 +34,9 @@ export function PilotForm({
   /** Filled in for someone already signed in (their sign-in email and name). */
   defaultEmail?: string;
   defaultName?: string;
-  /** The "Your school or group" example (from January 2, 2027, the home page shows school groups only). */
+  /** The "Your school or group" example (from February 2, 2027, the home page shows school groups only). */
   orgPlaceholder?: string;
-  /** A line under the button (from January 2, 2027, the home page tells other groups to send it anyway). */
+  /** A line under the button (from February 2, 2027, the home page tells other groups to send it anyway). */
   note?: string;
 }) {
   const [sentTo, setSentTo] = useState<string | null>(null);

@@ -139,7 +139,7 @@ function faqs(page: PricingPage, phase: PilotPhase, scheduleName: string) {
             q: "Can we still join the free pilot?",
             a: `${schoolsStillJoin(scheduleName)} ${PILOT_ENDS}`,
           },
-    // From January 2, 2027: groups whose pilot ended January 1 (the home page's card says the same).
+    // From February 2, 2027: groups whose pilot ended February 1 (the home page's card says the same).
     ...(phase === "schools"
       ? [
           {

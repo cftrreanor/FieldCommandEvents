@@ -224,12 +224,12 @@ const pilotColumns = (live: boolean, phase: PilotPhase): Column[] => [
         : { key: item, body: item },
     ),
   })),
-  // From January 2, 2027: what other groups' pilot accounts keep (their free period ended January 1).
+  // From February 2, 2027: what other groups' pilot accounts keep (their free period ended February 1).
   ...(phase === "schools" ? [OTHER_GROUP_CARD] : []),
 ];
 
 /**
- * For groups whose pilot ended January 1, 2027. Each line is what the product does: published events stay live
+ * For groups whose pilot ended February 1, 2027. Each line is what the product does: published events stay live
  * (only publishing checks the plan), nobody is removed, and an account past its free period publishes under Free.
  */
 const OTHER_GROUP_CARD: Column = {
@@ -293,7 +293,7 @@ const afterPilotColumns = (live: boolean, freeWords: string | null): Column[] =>
 ];
 
 const EVERY_FEATURE = `Every feature, free for ${PILOT_GROUPS} through ${SCHOOL_PILOT_END_LABEL}, when the pilot ends`;
-/** Through January 1, 2027, when the two groups' last days differ (the pilot itself ends only for schools on June 30). */
+/** Through February 1, 2027, when the two groups' last days differ (the pilot itself ends only for schools on June 30). */
 const EVERY_FEATURE_BOTH = "Every feature, free through your pilot's last day";
 // Owner decision 6 (wording check 2026-12-04): a promise the daily job keeps (src/lib/free-period-reminder.ts).
 const TALK_PRICING = `Organizers pay to use it after the pilot, and ${EMAIL_BEFORE_END}`;
@@ -637,7 +637,7 @@ export default async function Home() {
                   <PilotForm
                     action={requestPilot}
                     submitLabel={CTA}
-                    // From January 2, 2027 the pilot is for schools, PTOs, and booster clubs; other groups still ask here.
+                    // From February 2, 2027 the pilot is for schools, PTOs, and booster clubs; other groups still ask here.
                     {...(site.phase === "schools"
                       ? {
                           // Short enough to show whole at 390 and 1440 (the longer "Like Oak Elementary PTA or Lakeside Booster Club" was cut off).

@@ -3,8 +3,7 @@
 **Scope in one line:** people create their own account, start on the package they choose right away, and land in their
 first event, while the owner follows up personally.
 
-Status: plan agreed with the owner, 2026-12-24. No mock-ups and nothing built. The prize page is built first, from the
-owner's own prompt.
+Status: in Design. The prize page is live. The panel reviewed the mock-ups (2026-12-28), and the fixes are drawn; nothing is built.
 
 ## The owner's request
 1. **Sign-up page.** Name, email, school or program, role, package, and password; the request form's bot check and
@@ -38,6 +37,39 @@ Database changes come as SQL files the owner runs in Supabase, listed in the set
 | 4 | Free on /tmea | **Not offered there**: people choose one of the offer's packages |
 | 5 | Prize page | The owner has a separate prompt. Claude recommended building it first |
 | 6 | First event | **Nothing pre-loaded** (drops the "Fall Contest Weekend" starter) |
+
+## The owner's answers on the mock-ups (2026-12-28)
+- The Account page has one quiet line saying a pilot can end and moves to Free. Still no warning emails.
+- People can switch packages themselves during a pilot; the pilot's start date stays the same.
+- The website's sign-up page shows package prices, even while the pricing page is off.
+- Email is verified before the first event. The screen is "Verify your email address" and says why we ask.
+- Every sign-up form says "You won't be charged during your pilot", with no payment details needed.
+- Password rules stay as they are (no required uppercase, number, or symbol). The guidelines show as a list on the
+  sign-up forms and the Account page, with a check or an X as people type.
+- Passkeys are part of this work (issue 547): offered on the sign-up form in place of a password and set up right after
+  the email is verified, offered after the first event to people who chose a password, and managed on the Account page.
+  The sign-up form starts with the password, with "Use a passkey instead" beside it.
+  On Sign in, the passkey is the main button, the email link is second, and the password is a text link.
+- Supabase calls passkeys experimental: build them last, behind their own off switch.
+
+## The owner's answers after the review panel (2026-12-29)
+Review: docs/design-reviews/2026-12-28-self-sign-up-mockups.md. These replace anything above that differs.
+- **No 60-day limit.** Schools are free through June 30, 2027, and the forms and Account page say so. The day-60 move to
+  Free is dropped. Parent-teacher conferences stay always free for teachers.
+- Everything in the package works during the pilot, and nothing published in it uses up a Free limit.
+- Email people when their password or passkey changes.
+- Don't lean on "Free". The website form has no Free card, only a line for conferences. Packages, prices, and what's
+  included come from the admin's Packages page, which the owner has updated: the drawn ones are samples.
+- Yes to: the passkey screens for another device and a failed setup, the folding package list, "Someone else" on TMEA.
+- TMEA page and prize page sign-ups are free through July 31, 2027. Schools from the website: June 30, 2027.
+- Groups that aren't schools: February 1, 2027 (moved from January 1), while the owner sets up Stripe.
+- Someone who already signs in as a volunteer or co-host, with no account of their own, gets an email that lets them
+  finish opening one with their saved answers. A password typed on the form is never used for them.
+- Supabase's "Confirm email" is on (owner's screenshot). The four paid packages match the drawn ones.
+- After a pilot, an account moves to "Free Account" (code `free`): one volunteer event published at a time,
+  1 license, no meetings, no conferences, no volunteer tracking, no Leads or Coordinators. This replaces "one volunteer event ever, up to 2 days in a row". The app's
+  one-at-a-time limit already does this. Test accounts are on a hidden "Internal Testing" package.
+- Still open: what groups that aren't schools see on the form from February 2.
 
 ## Claude's assumptions, told to the owner and open to change
 - Accounts a week from moving to Free show in the owner's daily summary. The moved-to-Free email stays, as requested.

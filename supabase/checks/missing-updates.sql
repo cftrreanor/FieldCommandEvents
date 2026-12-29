@@ -632,7 +632,8 @@ with expected(migration, kind, a, b) as (values
   ('20270314000000_tmea_calls','column','pilot_requests','booth_call_at'),
   ('20270314000000_tmea_calls','body','booth_page','''offer_ends_on'', c.offer_ends_on, ''now'', now(), ''calls'', public.booth_call_event(c.key) is not null,'),
   ('20270314000000_tmea_calls','body','booth_prize_page','from booth_draws d where d.entrant_id = e.id order by d.drawn_at desc limit 1),'),
-  ('20270314000000_tmea_calls','body','admin_booth_draw','case when p_kind = ''timed'' then date_trunc(''minute'', now() + interval ''11 minutes'' - interval ''1 microsecond'') end, auth.uid(), coalesce(names, ''{}''));')
+  ('20270314000000_tmea_calls','body','admin_booth_draw','case when p_kind = ''timed'' then date_trunc(''minute'', now() + interval ''11 minutes'' - interval ''1 microsecond'') end, auth.uid(), coalesce(names, ''{}''));'),
+  ('20270315000000_other_groups_date','body','create_organization','when ''schedule'' then date ''2027-02-01''')
 ), found as (
   select e.*, case e.kind
     when 'table' then to_regclass('public.' || e.a) is not null
