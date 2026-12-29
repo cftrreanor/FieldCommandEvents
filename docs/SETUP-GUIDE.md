@@ -329,8 +329,8 @@ in). Switched off until the keys below are in Vercel; until Google verifies the 
 2. **Turn on the Calendar API:** **APIs & Services → Library**, search **Google Calendar API**, **Enable**.
 3. **Branding** (**Google Auth Platform → Branding**, or "OAuth consent screen"): app name Field Command Events, support
    email product@fieldcommandevents.com, the square logo (`docs/zoom-listing/app-icon-512.png`), home page
-   `https://www.fieldcommandevents.com`, privacy policy `https://www.fieldcommandevents.com/privacy`, terms (once
-   live), and **Authorized domain** `fieldcommandevents.com`.
+   `https://www.fieldcommandevents.com`, privacy policy `https://www.fieldcommandevents.com/privacy`, terms
+   `https://www.fieldcommandevents.com/terms`, and **Authorized domain** `fieldcommandevents.com`.
 4. **Audience:** **External**, left in **Testing**. Under **Test users**, add the Google accounts you'll test with (up
    to 100).
 5. **Data access → Add scopes:** `openid`, `.../auth/userinfo.email`, and `.../auth/calendar.events`. Nothing else. If it

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ADMINISTRATORS_PAGE, AUDIENCES, CONFERENCES_PAGE, MEETINGS_PAGE, PRIVACY_POLICY_PAGE, STUDENT_PRIVACY_PAGE } from "@/lib/audiences";
+import { ADMINISTRATORS_PAGE, AUDIENCES, CONFERENCES_PAGE, MEETINGS_PAGE, PRIVACY_POLICY_PAGE, STUDENT_PRIVACY_PAGE, TERMS_PAGE } from "@/lib/audiences";
 import { brand } from "@/lib/brand";
 import { PRICES } from "@/components/site-prices";
 import { pricingPageLive } from "@/lib/site-pricing";
@@ -36,6 +36,9 @@ export async function SiteFooter() {
             </Link>
             <Link href={PRIVACY_POLICY_PAGE.path} className="hover:text-foreground">
               {PRIVACY_POLICY_PAGE.name}
+            </Link>
+            <Link href={TERMS_PAGE.path} className="hover:text-foreground">
+              {TERMS_PAGE.name}
             </Link>
             <a href={`mailto:${brand.supportEmail}`} className="hover:text-foreground">
               {brand.supportEmail}
