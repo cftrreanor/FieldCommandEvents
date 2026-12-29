@@ -61,8 +61,14 @@ Review: docs/design-reviews/2026-12-28-self-sign-up-mockups.md. These replace an
 - Don't lean on "Free". The website form has no Free card, only a line for conferences. Packages, prices, and what's
   included come from the admin's Packages page, which the owner has updated: the drawn ones are samples.
 - Yes to: the passkey screens for another device and a failed setup, the folding package list, "Someone else" on TMEA.
-- Still open: the updated package list; the date for TMEA sign-ups (July 31 is on /tmea now) and for groups that aren't
-  schools; volunteers and co-hosts who already have a sign-in; Supabase's "Confirm email" setting.
+- TMEA page and prize page sign-ups are free through July 31, 2027. Schools from the website: June 30, 2027.
+- Groups that aren't schools: February 1, 2027 (moved from January 1), while the owner sets up Stripe.
+- Someone who already signs in as a volunteer or co-host, with no account of their own, gets an email that lets them
+  finish opening one with their saved answers. A password typed on the form is never used for them.
+- Supabase's "Confirm email" is on (owner's screenshot). The four paid packages match the drawn ones.
+- Still open: what an account keeps after its pilot ends. The fallback package (code `free`) is renamed "Testing
+  Account" in admin and includes everything, so accounts would lose nothing. The four Free screens wait for this.
+- Still open: what groups that aren't schools see on the form from February 2.
 
 ## Claude's assumptions, told to the owner and open to change
 - Accounts a week from moving to Free show in the owner's daily summary. The moved-to-Free email stays, as requested.
