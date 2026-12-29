@@ -66,7 +66,7 @@ Review: docs/design-reviews/2026-12-28-self-sign-up-mockups.md. These replace an
 - Someone who already signs in as a volunteer or co-host, with no account of their own, gets an email that lets them
   finish opening one with their saved answers. A password typed on the form is never used for them.
 - Supabase's "Confirm email" is on (owner's screenshot). The four paid packages match the drawn ones.
-- After a pilot, an account moves to "Free Pilot Account" (code `free`): one volunteer event published at a time,
+- After a pilot, an account moves to "Free Account" (code `free`): one volunteer event published at a time,
   1 license, no meetings, no conferences, no volunteer tracking, no Leads or Coordinators. This replaces "one volunteer event ever, up to 2 days in a row". The app's
   one-at-a-time limit already does this. Test accounts are on a hidden "Internal Testing" package.
 - Still open: what groups that aren't schools see on the form from February 2.
