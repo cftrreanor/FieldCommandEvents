@@ -16,7 +16,7 @@ Last updated: 2026-12-06 (PR: My events redesign)
   joins from a link with no account and no ads. Real people answer support, with a reply within a day
 - **Where:** Melissa, Texas. Website and app at fieldcommandevents.com
 - **Stage:** a free pilot. Schools, PTOs, and booster clubs are free through June 30, 2027 (every package except
-  Schedule Command); Schedule Command on its own, and other groups, through January 1, 2027; Free Teacher is always
+  Schedule Command); Schedule Command on its own, and other groups, through February 1, 2027; Free Teacher is always
   free (`docs/design-decisions/2026-12-02-pilot-dates.md`). Nobody can buy a plan in the app yet (Stripe is next;
   see `docs/ROADMAP.md`)
 
@@ -177,9 +177,9 @@ underlined and marked for screen readers
   optional note, once a day per package). Only admins can read package prices before they're shown. While the
   page is live, "Prices" shows in the marketing pages' header, menu, footer, and sitemap, the home page's pilot
   pricing lines and cost answer point to it (from the page's data), and a kind's page with a shown pass says what
-  it costs. The pilot words follow two dates: through January 1, 2027 every page says "Free for schools, PTOs, and
+  it costs. The pilot words follow two dates: through February 1, 2027 every page says "Free for schools, PTOs, and
   booster clubs through June 30, 2027" and, on a line of its own, that other groups, and anyone who only needs
-  meeting scheduling, are free through January 1, 2027 (only the pricing page names Schedule Command); the meetings
+  meeting scheduling, are free through February 1, 2027 (only the pricing page names Schedule Command); the meetings
   page leads with its own date. From January 2 the school line stays with "Join the pilot", other groups are pointed
   to the packages (linked while the page is live) or told to send the form for prices, the home page adds "Were you
   in the pilot as another group?", the pricing page says schools, PTOs, and booster clubs can still join on every
@@ -262,9 +262,9 @@ In the app the permission names stay **Host**, **Co-host**, and **Account Host**
 - **Directors** (band contests and festivals), **volunteers**, **parents and families:** join from links, no
   account needed (directors can save their details)
 - **Field Command admins:** the admin dashboard (pilot pipeline, accounts, packages, emails) and demo mode. Inviting a
-  host, or changing an account's plan, suggests the last free day for the package (Schedule Command: January 1,
+  host, or changing an account's plan, suggests the last free day for the package (Schedule Command: February 1,
   2027; Free Teacher: no end date, with no pilot status to pick; every other package: June 30, 2027, which is for
-  schools, PTOs, and booster clubs, so the admin sets January 1, 2027 for other groups); the admin can change it.
+  schools, PTOs, and booster clubs, so the admin sets February 1, 2027 for other groups); the admin can change it.
   The hint follows the calendar, and a date already past is never filled in (the admin picks a trial or a package)
 
 ## Demo mode (admins)
@@ -300,6 +300,8 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
   alerts, Cloudflare Turnstile on public forms
 
 ## Recent changes (newest first)
+- 2026-12-29 (branch claude/practical-euler-xd7a6j, PR pending): the pilot for other groups and Schedule Command on its own
+  runs through February 1, 2027, not January 1 (quick fix, owner). Database update `20270315000000_other_groups_date.sql`
 - 2026-12-26 (branch claude/practical-euler-xd7a6j, PR pending): TMEA spin to win, part 3 of 3: book a call for 2 more entries,
   calendar buttons and file, the 15-minutes-before window, the drawing on /tmea, and the
   end-of-day email. Database update `20270314000000_tmea_calls.sql`

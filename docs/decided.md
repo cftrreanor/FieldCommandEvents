@@ -209,7 +209,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 
 ## Packages, pricing, and limits
 
-- Pilot: schools, PTOs, and booster clubs free through June 30, 2027 (except Schedule Command); everyone else ends January 1, 2027; the owner updates existing accounts in Admin (2026-12-02-pilot-dates #1–3, #5).
+- Pilot: schools, PTOs, and booster clubs free through June 30, 2027 (except Schedule Command); everyone else ends February 1, 2027 (moved from January 1; owner, 2026-12-29); the owner updates existing accounts in Admin (2026-12-02-pilot-dates #1–3, #5).
 - Free Teacher (conferences) is always free; accounts get meetings only if their package includes them (2026-12-02-pilot-dates #4, #8).
 - "We'll email you before your free period ends", with a reminder two weeks before (2026-12-02-pilot-dates #6).
 - Yearly is paid once with no automatic renewal; monthly renews until canceled, invoiced by hand until Stripe monthly (needed before August 1, 2027) (2026-12-04-tmea-page #4, #7, replaces 2026-11-22-pricing-page #1).
@@ -255,7 +255,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Home headline "Events without the clipboards"; the site speaks to any group, school pages stay school-focused (2026-11-10-positioning #1, #2).
 - A Sign-up sheets page names frustrations, never competitors (2026-11-10-positioning #3).
 - Pay-after-pilot is a gentle note, not on the nose; no $0 price in search data (2026-11-10-positioning #2).
-- Pilot wording on public pages switches on January 1 whether or not pricing is on; public pages say "meeting scheduling", not "Schedule Command" (2026-11-22-pricing-page built #2, 2026-12-02-pilot-dates #7).
+- Pilot wording on public pages switches after February 1 whether or not pricing is on; public pages say "meeting scheduling", not "Schedule Command" (2026-11-22-pricing-page built #2, 2026-12-02-pilot-dates #7).
 - Sponsors on the website: only "Can we thank our sponsors?" answered "Ask us when you join" (2026-11-12-sponsors).
 
 ## Review process

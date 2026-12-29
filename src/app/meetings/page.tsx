@@ -145,11 +145,11 @@ const faqs = (v: LiveVideo | null) => [
 /**
  * Meetings: anyone books time with an organizer, like office hours or advising. This is Schedule Command's page, so
  * it leads with its own date ("meeting scheduling", never the package name, on public pages), and its pilot words
- * switch after January 1, 2027, when that pilot ends (docs/design-decisions/2026-12-02-pilot-dates.md, rows 6-8),
+ * switch after February 1, 2027, when that pilot ends (docs/design-decisions/2026-12-02-pilot-dates.md, rows 6-8),
  * whether or not the pricing page is on, and the packages page is linked only while it's live
  * (docs/design-decisions/2026-11-22-pricing-page.md, built check, decision 2).
  */
-/** Meetings' own date, first, through January 1, 2027 (wording check 2026-12-04, Content 2). */
+/** Meetings' own date, first, through February 1, 2027 (wording check 2026-12-04, Content 2). */
 const MEETINGS_CAP = `${MEETING_SCHEDULING[0].toUpperCase()}${MEETING_SCHEDULING.slice(1)}`;
 const MEETINGS_FREE = `${MEETINGS_CAP} is free through ${SCHEDULE_PILOT_END_LABEL}.`;
 const SCHOOLS_TOO = `${PILOT_GROUPS_CAP} who run other events with us too are free through ${SCHOOL_PILOT_END_LABEL}.`;
@@ -210,7 +210,7 @@ export default async function MeetingsPage() {
                 <p className="mt-1 text-sm text-on-dark-mute">{SCHOOLS_TOO}</p>
               </>
             ) : site.phase === "schools" ? (
-              // From January 2, 2027, meetings cost money: said plainly, with prices linked while the pricing page is live.
+              // From February 2, 2027, meetings cost money: said plainly, with prices linked while the pricing page is live.
               <p className="mt-4 text-sm text-on-dark-mute">
                 {MEETINGS_CAP} is a paid package now, and we&apos;ll send you{" "}
                 {site.live ? (

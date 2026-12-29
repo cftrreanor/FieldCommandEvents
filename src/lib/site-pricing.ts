@@ -23,7 +23,7 @@ export function pilotPhase(now = new Date()): PilotPhase {
 export function pilotOver(now = new Date()): boolean {
   return pilotPhase(now) === "over";
 }
-/** The pilot for Schedule Command and other groups is over (after January 1, 2027): the meetings page switches. */
+/** The pilot for Schedule Command and other groups is over (after February 1, 2027): the meetings page switches. */
 export function schedulePilotOver(now = new Date()): boolean {
   return pilotPhase(now) !== "both";
 }
