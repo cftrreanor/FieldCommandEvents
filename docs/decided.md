@@ -35,7 +35,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - One pinned bottom bar with one filled main button; "not ready" goes in the status text (2026-12-06-volunteer-event #2, 2026-12-07-mobile-foundation-closed).
 - One muted "not ready yet" button style everywhere, Book and Reschedule included (2026-12-10-conference-booking CK2, CK4, 2026-11-08-meetings-start).
 - Exception: festival event-day group cards each keep a solid next-tap button (2026-11-11-group-festivals round 2).
-- Dark mode has no grey supporting text; the one exception is example text in empty boxes, a softer blue-grey in italics (2026-11-07-my-team-part-3 #6, 2026-11-11-group-festivals round 2, 2026-12-06-my-events #21).
+- Dark mode has no grey text, no exceptions: placeholders are white in italics ("e.g. …"), disabled is white and shows "off" by a fill and field-border edge, never by fading (owner, 2026-12-15; replaces the 2026-11-11 placeholder exception).
 - Dashed means optional or an empty slot only; disabled is solid and muted; locked is solid and muted with a lock (2026-11-08-setup-alignment small items #5).
 - Red only for Delete and the final confirm, with dark text on red in dark mode; Unpublish is an outline; one "Remove…" per person (2026-11-08-setup-alignment, 2026-11-10-my-team #6, 2026-10-30-band-contest-mockups light check #4).
 - Exception: the "something to review" dot on ☰ is red with a white ring (2026-12-06-my-events #8).
@@ -136,7 +136,10 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 ## Conferences and meetings
 
 - Meeting times leads with "One day / Every week" and holds time between meetings and breaks (2026-11-08-meetings-steps #1, 2026-11-09 move).
-- Ways to meet: In person, Video, Phone call; video needs one pasted link, no "add it to each invite" (2026-11-08-meetings-steps, 2026-11-07-meetings #1).
+- Ways to meet: In person, Video, Phone call; video is one pasted link, or a Zoom or Google meeting made for each booking once the organizer connects their account (changed 2026-12-20); never "add it to each invite" (2026-11-08-meetings-steps, 2026-11-07-meetings #1).
+- A link for each booking: Zoom and Google Meet, Free Teacher too, pre-picked once connected, each switched on when Zoom or Google approves the app; a late link follows by email, the booking never fails (2026-12-20-video-links K1–K5).
+- No family or child name goes to Zoom or Google; every Zoom meeting has a waiting room, a passcode, join-before-host off, and recording off; only the connected organizer sees Start (2026-12-20-video-links V3, V4).
+- No link by the day-before reminder: the organizer is emailed and the family is told the organizer will send it; a broken connection shows on My events and by email (2026-12-20-video-links V1, V2).
 - Every week locks once someone books; offer "Make a weekly copy"; never suggest canceling people or unpublishing a live conference (2026-11-07-meetings #3, 2026-10-30-setup-redesign-mockup-v2 #1).
 - Cut hours: ask once, keep them booked and either email each a link or contact them myself (2026-11-08-meetings-steps light check #1).
 - Meetings match conferences as built; shared fixes go to issue 448 (2026-12-10-meetings-setup M2).
@@ -147,6 +150,8 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Unpublished: families keep their times and aren't told (2026-12-10-setup-shared-fixes S10).
 - Event-day button "Run today's meetings"; once every meeting is past, "Log who came" (2026-12-10-setup-shared-fixes S5, S9).
 - Bot check required before launch; bookings limited per device (2026-11-07-meetings).
+- Organizers using Google Meet get no calendar invite from us for video bookings: Google's own event (which we make, move, and delete) is already in their calendar, with the Meet link (owner, 2026-12-20).
+- The website pages for conferences and meetings mention a meeting for each booking only for providers Zoom or Google has approved (ZOOM_APPROVED / GOOGLE_APPROVED); what we promise is what we send ("We send only a meeting title with your name…"), never what people type into Zoom or Meet themselves (owner, 2026-12-21).
 
 ## Visitor check-in
 
@@ -155,6 +160,12 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Only Hosts and Co-hosts open the report and downloads; Volunteer Leads and the door team see families the day before through event day, never emails (2026-11-14-visitor-attendance round 2 #3).
 - The door note is a soft amber note, no red and no lock; Hosts and Co-hosts can undo at the door (2026-11-14-visitor-attendance built).
 - Data is kept 30 days and deleted on the last day + 31; names-free totals are kept (2026-11-14-visitor-attendance #10, follow-up).
+- Parent registration shows the group's name but no "sign-ups by…" or "No account needed…" lines; what the email and phone are for, and who sees them, sits behind one "Why do we need this?" under the phone. Other public pages follow later (issue 535) (owner, 2026-12-23-visitor-checkin-phone #4, #5).
+- Families who didn't register in time go to the front office; the closed page and the door say so (2026-12-23-visitor-checkin-phone #2).
+- At the door: the Front office count is for Hosts and Co-hosts only, counts are the number alone, and messages say "internet connection", not "signal" (2026-12-23-visitor-checkin-phone #3, #7, #8).
+- Publishing a visitor event opens parent registration too, as volunteer events, band contests, and meetings do (owner, 2026-12-24-visitor-organizer-phone #1).
+- The school downloads the visitor list itself, as a Co-host; the organizer never "sends" it (2026-12-24-visitor-organizer-phone #2).
+- Parent registration has no tabs: one card with what matters now, rows for the rest, and one joined family list behind a search and "See all" (2026-12-24-visitor-organizer-phone #3 to #5).
 - Visitor check-in stays school-focused; a non-school visitor type is not now (2026-10-30-setup-redesign-mockup-v2).
 
 ## Team and roles
@@ -182,12 +193,27 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Children's names never go in email subjects (2026-12-11-email-editor).
 - People joining from a link never make an account or see ads; organizers sign in and pay after the pilot (2026-11-10-positioning #4).
 - One Privacy page at /privacy: plain promise, then the attorney's wording, always open; nothing publishes until the attorney approves (2026-11-29-privacy-page).
+- The Privacy Policy at /privacy is the attorney's sections word for word, with the plain facts (what's collected, who sees it, who handles it, when it's deleted) from src/lib/privacy-facts.ts between them, shared with the Data privacy page so the two never disagree; cleared to publish by the owner after a call with the attorney (owner, 2026-12-20).
+- Zoom's app reviewers sign in on the QA site with a passcode, not the live site (owner, 2026-12-20).
 - Feedback is deleted after a year; tracker and team-email copies are deleted by hand (2026-11-29-privacy-page light check #3).
 - Coordinator lists show a name only once they accept or are already on the team (2026-11-20-duplicate-event built #3).
+- Public sign-up pages and their confirmation emails carry trust signals: the group's name, "sign-ups by [product]", "No account needed, no ads, and no spam" ("No password needed" for directors), who sees each field, and the deletion rule plus date ("kept for 10 days after the event ends, then deleted on May 5, 2027"), with a link to /your-info. No product promotion on them (2026-12-17-trust-signals).
+- Band directors can choose "Don't keep my details" (unchecked by default): deleted 30 days after the event, account access ending then too. /your-info and the 2-year lines don't mention it (owner, 2026-12-17).
+- On pages with a pinned bar, the deletion line sits just above the bar, never inside it (2026-12-17-trust-signals #3).
+- The volunteer phone hint says helpers see it "only on the day of your shift", without naming the 3-hours-before case for shifts before 3 AM (owner, 2026-12-17-trust-signals built #11).
+- /your-info with an event shows only that person's four answers (what we have, who sees it, when it's deleted, what we email you) on one phone screen, then "How it works for other people at events" closed; with no event, the full page by task. Every link from a public page or email carries the event and role (2026-12-18-your-info-by-event).
+- Cancelling deletes right away for every kind: a volunteer who cancels their last shift or item is deleted with it, unless someone they signed up is still on (owner, 2026-12-18-your-info-by-event #2).
+- Email hints list every email the person gets and end "No spam or targeted ads." Link previews say "No account needed · Deleted after the event" (history groups "Phone deleted after the event"; directors "No password needed") (owner, 2026-12-18).
+- No "stored in the United States" promise anywhere (the info page, the Data privacy page, DATA-PRIVACY.md): with cloud servers, where data sits is hard to watch (owner, 2026-12-18).
+- The logo upload hint says flyers and handouts go in Maps and documents; the header logo stays a plain logo, not a link to a full-size image (owner, 2026-12-18).
 
 ## Packages, pricing, and limits
 
-- Pilot: schools, PTOs, and booster clubs free through June 30, 2027 (except Schedule Command); everyone else ends January 1, 2027; the owner updates existing accounts in Admin (2026-12-02-pilot-dates #1–3, #5).
+- Pilot: schools, PTOs, and booster clubs free through June 30, 2027 (except Schedule Command); everyone else ends February 1, 2027 (moved from January 1; owner, 2026-12-29); the owner updates existing accounts in Admin (2026-12-02-pilot-dates #1–3, #5).
+- Supabase's "Confirm email" is on; nothing left for the owner to check (owner's screenshot, 2026-12-29).
+- Self sign-up: from February 2, 2027, groups that aren't schools (and Schedule Command) send a request instead, until Stripe is ready (owner, 2026-12-29).
+- Sign in: a passkey first, an email link second, a password as a text link; on the sign-up form, a password first with "Use a passkey instead" (owner, 2026-12-28).
+- After a pilot ends, an account keeps what it made and publishes one volunteer event at a time, with 1 license (Admin's Packages page, "Free Account"; owner, 2026-12-29).
 - Free Teacher (conferences) is always free; accounts get meetings only if their package includes them (2026-12-02-pilot-dates #4, #8).
 - "We'll email you before your free period ends", with a reminder two weeks before (2026-12-02-pilot-dates #6).
 - Yearly is paid once with no automatic renewal; monthly renews until canceled, invoiced by hand until Stripe monthly (needed before August 1, 2027) (2026-12-04-tmea-page #4, #7, replaces 2026-11-22-pricing-page #1).
@@ -198,6 +224,11 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Pricing wording is honest: passes say "for one event", and until passes add licenses the page says a pass doesn't raise the team limit (2026-11-22-pricing-page built #1, follow-up #1).
 - New packages copy an existing one, prices "Not set"; Free, Free Teacher, and Event Command can't be retired (2026-11-10-admin-packages-people).
 - TMEA offer: free through July 31, 2027 for requests sent from /tmea by February 20, 2027, existing accounts included; each request keeps the date it was shown (2026-12-04-tmea-page #1, #2, #9, #16).
+- TMEA booth: prizes are held until closing that day, then go back on the wheel; nothing draws by itself (pick Immediate or Timed winner, then Spin); must be present to win; no browser notifications or reminder emails, only a calendar item; poll results are a CSV only (2026-12-24-tmea-spin S3–S5).
+- TMEA drawing: a name can be drawn before the posted time, with no extra "are you sure"; someone drawn who is late or not there is out until the next day's drawing; one kit per person (2026-12-24-tmea-spin).
+- Students at our booth stay anonymous: no name, email, school, device ID, or IP address saved or sent to anyone, so no bot check for them (2026-12-24-tmea-spin).
+- TMEA booth: "Every spin wins a prize" and "Everyone wins a prize" always end with "while supplies last" (owner, 2026-12-26).
+- TMEA: the call we offer is 30 minutes, the same as our booking page (owner, 2026-12-28).
 - Sponsors is an add-on a Field Command admin turns on per account; the Organization page is in every package (2026-11-12-sponsors, 2026-11-20-organization-page #4).
 
 ## Sponsors and the Organization page
@@ -221,13 +252,14 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Item-only sign-ups get an all-day calendar invite on the event's first day; taking someone off an item sends a short email (2026-12-10-item-invite II1, II3).
 - Names in emails are joined with "and", using the Oxford comma for three or more (2026-12-06-volunteer-event #52).
 - Email editor: calendar notes can't be blank; sentences about other people can be (2026-12-11-email-editor EE2).
+- Sign-up confirmations come from "[Group] via [product]" and end with which other emails they'll get and the deletion date (2026-12-17-trust-signals).
 
 ## Website pages
 
 - Home headline "Events without the clipboards"; the site speaks to any group, school pages stay school-focused (2026-11-10-positioning #1, #2).
 - A Sign-up sheets page names frustrations, never competitors (2026-11-10-positioning #3).
 - Pay-after-pilot is a gentle note, not on the nose; no $0 price in search data (2026-11-10-positioning #2).
-- Pilot wording on public pages switches on January 1 whether or not pricing is on; public pages say "meeting scheduling", not "Schedule Command" (2026-11-22-pricing-page built #2, 2026-12-02-pilot-dates #7).
+- Pilot wording on public pages switches after February 1 whether or not pricing is on; public pages say "meeting scheduling", not "Schedule Command" (2026-11-22-pricing-page built #2, 2026-12-02-pilot-dates #7).
 - Sponsors on the website: only "Can we thank our sponsors?" answered "Ask us when you join" (2026-11-12-sponsors).
 
 ## Review process
@@ -252,7 +284,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Edit on the spot while building a job or item: ROADMAP Next, item 2 (2026-12-06-volunteer-event owner request).
 - Undo an import, fixing a Coordinator's mistyped email, and Undo after "Save and add another job": roadmap; the import cleanup is its own piece (2026-12-06-volunteer-event P5, VF5, BC5).
 - A parent's name and phone for a teen signing up alone: its own small piece (2026-12-06-volunteer-event N7).
-- "Notify me", passes lifting the team limit, the TMEA drawing, and an app-wide account picker: later projects (2026-11-20-organization-page, 2026-11-22-pricing-page follow-up #1, 2026-12-04-tmea-page #10, 2026-11-05-my-team-built #5).
+- "Notify me", passes lifting the team limit, and an app-wide account picker: later projects (2026-11-20-organization-page, 2026-11-22-pricing-page follow-up #1, 2026-12-04-tmea-page #10, 2026-11-05-my-team-built #5).
 - Emailing people about a new room, video link, or passcode: issue 418 (2026-12-10-meetings-setup M3).
 - Volunteer step bars' amber on steps not reached: issue 456; "Nobody is emailed" across the rest of the app: issue 470 (2026-12-10-setup-shared-fixes S3, S10).
 - Band contests, festivals, and fairs keep the older "Who are you signing up?" page: issue 461 (2026-12-10-signup-start SS3).

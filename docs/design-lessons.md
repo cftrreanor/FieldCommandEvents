@@ -168,6 +168,8 @@ one step", "the order is filled in", "add a plan", "last year's contest".
 - Promises that depend on a package or role say so, or are read from the code.
 - A privacy sentence gets the same check as a feature claim: find the policy that keeps it. Any new way data leaves the
   app updates every promise about who sees it, on the form and the privacy page, in the same change.
+- An email or deletion promise lists every email that can come and the real date, read from `src/lib/system-emails.ts`
+  and the clean-up; "Nothing else" only after that list (trust signals, 2026-12-17: five of six reviewers).
 - A status names what the app saw ("Not checked in"), never what it infers ("Didn't come").
 - After an Undo or any other way back, re-read every message about the thing undone; each must still be true.
 - **Before filing a finding, proposing a change, saying "nothing covers it", or telling the owner how something works

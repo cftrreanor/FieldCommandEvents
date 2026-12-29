@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePlatformAdmin } from "@/lib/admin";
+import { centralMoment } from "@/lib/booth";
+import { loadBoothPage } from "@/lib/booth-server";
 import { loadCampaignPage, longDayWords, previewDay } from "@/lib/campaign";
 import { missing } from "@/lib/schema-check";
 import { createAnonClient } from "@/lib/site-pricing";
@@ -22,10 +24,16 @@ export default async function OfferPreview({ searchParams }: { searchParams: Pro
   const { moment } = await searchParams;
   const m = moment === "before" || moment === "during" || moment === "after" ? moment : "during";
   const day = previewDay(res.page, m);
+  // During the convention: 40 minutes before that day's drawing.
+  const load = await loadBoothPage(PATH);
+  const page = load.status === "ok" ? load.page : null;
+  const shown = page?.days.find((d) => d.day === day);
+  const now = shown ? new Date(centralMoment(day, shown.drawing).getTime() - 40 * 60_000) : centralMoment(day, "12:00");
   return (
     <OfferView
       c={res.page}
       today={day}
+      booth={page && { ...page, now: now.toISOString() }}
       banner={
         <PreviewNote>
           <span className="font-semibold">Preview, {MOMENTS[m]}: </span>

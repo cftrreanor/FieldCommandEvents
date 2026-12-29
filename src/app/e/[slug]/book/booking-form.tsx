@@ -1,9 +1,11 @@
 "use client";
 
+import { BOOKING_EMAIL_HINT } from "@/lib/trust";
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { ActionPendingContext } from "@/components/action-form";
 import { BotCheck } from "@/components/bot-check";
+import { PinnedBar, SubmitBar } from "@/components/pinned-bar";
 import { SubmitButton } from "@/components/submit-button";
 import { Button, Card, Field, Input, Textarea } from "@/components/ui";
 import type { Mode } from "@/lib/conferences";
@@ -36,24 +38,25 @@ export function BookingForm({
   times,
   modes,
   teacher,
-  shared = false,
   place,
   zone,
   askChild = true,
   calendar = false,
   meeting = false,
   contact = null,
+  person = null,
   preview = false,
   privacy,
+  whoSees,
 }: {
+  /** Who sees a booking, as the phone and note hints say it (trust signals: src/lib/trust.ts bookingWhoSees). */
+  whoSees: string;
   action: (prev: BookingState, formData: FormData) => Promise<BookingState>;
   times: OpenTime[];
   /** The ways the teacher offers; with more than one, the family picks. */
   modes: Mode[];
   /** The teacher's name, as families see it. */
   teacher: string;
-  /** Its hosts also send booking emails to other addresses, so the note says so. */
-  shared?: boolean;
   /** The room and school, for meeting in person. */
   place: string;
   /** The conference's time zone by name, e.g. "Central Time". */
@@ -66,9 +69,11 @@ export function BookingForm({
   meeting?: boolean;
   /** Who to write to when every time is booked (shown only then). */
   contact?: string | null;
+  /** The first person, filled in (they came from their prize page at our booth). They can change it. */
+  person?: { name: string; email: string } | null;
   /** The organizer previewing a draft: no Book button. */
   preview?: boolean;
-  /** "Who sees your details": at the form's end, above the bar, and under "You're booked" while open times remain. */
+  /** How long it's kept, with "How we handle your info": at the form's end, above the bar, and under "You're booked". */
   privacy?: ReactNode;
 }) {
   const router = useRouter();
@@ -82,7 +87,7 @@ export function BookingForm({
   const askPhone = mode === "phone";
   const [startedAt] = useState(() => Date.now());
   const [time, setTime] = useState(state.values?.startsAt ?? "");
-  const [parents, setParents] = useState<Parent[]>(() => state.values?.parents ?? [blankParent()]);
+  const [parents, setParents] = useState<Parent[]>(() => state.values?.parents ?? [{ ...blankParent(), ...person }]);
   const set = (i: number, patch: Partial<Parent>) => setParents((list) => list.map((p, j) => (j === i ? { ...p, ...patch } : p)));
 
   // Someone took the time first: fetch the times that are still open. The
@@ -107,23 +112,6 @@ export function BookingForm({
   useEffect(() => {
     if (state.taken) timesRef.current?.scrollIntoView({ block: "center" });
   }, [state]);
-
-  // The pinned bar measures itself, so the page leaves exactly its height + 16 px under everything (globals.css
-  // [data-sheet-bar], spacing standard 2026-12-09).
-  const bar = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = bar.current;
-    if (!el) return;
-    const root = document.documentElement;
-    const setH = () => root.style.setProperty("--sheet-bar", `${Math.ceil(el.getBoundingClientRect().height)}px`);
-    setH();
-    const watch = new ResizeObserver(setH);
-    watch.observe(el);
-    return () => {
-      watch.disconnect();
-      root.style.removeProperty("--sheet-bar");
-    };
-  });
 
   // "You're booked" takes the focus, so a screen reader starts there (the form it replaces had it).
   const bookedHeading = useRef<HTMLHeadingElement>(null);
@@ -191,13 +179,40 @@ export function BookingForm({
                   ? `come to ${place}.`
                   : "the place is in your confirmation email."
                 : mode === "video"
-                  ? b.emailSent
+                  ? b.own
+                    ? b.own.link
+                      ? `on ${b.own.provider}, with a link just for your ${meeting ? "meeting" : "conference"}.`
+                      : `your ${b.own.provider} link is on its way. We'll email it soon, with an updated calendar invite.`
+                    : b.emailSent
                     ? "the link to join is in your confirmation email."
                     : "the link to join is on your booking page, below."
                   : `${teacher} calls you at the number you gave.`}
             </p>
           )}
+          {/* Their own meeting's link, right here (video links, screen 8). */}
+          {mode === "video" && b.own?.link && (
+            <div className="space-y-2">
+              <a
+                href={b.own.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-brand px-5 font-semibold text-brand-foreground hover:bg-brand-hover sm:w-auto"
+              >
+                Join on {b.own.provider}
+              </a>
+              <p className="text-sm">
+                {b.own.passcode && (
+                  <>
+                    Passcode <span className="font-semibold tabular-nums">{b.own.passcode}</span>
+                    {" · "}
+                  </>
+                )}
+                Join a minute early and wait. {teacher} lets you in when it&apos;s your turn.
+              </p>
+            </div>
+          )}
           <p className="text-sm text-muted">
+            {b.own?.link && b.emailSent ? "The link and a calendar invite are in your email too. " : ""}
             {b.emailSent
               ? `We emailed your confirmation to ${b.emails.join(" and ")}. It has the details, a calendar invite, and a link to change or cancel. We'll remind you the day before.`
               : "We couldn't send every confirmation email, but your time is booked. Save the link below to change or cancel."}
@@ -412,7 +427,7 @@ export function BookingForm({
                   <Field label="Name">
                     <Input required maxLength={120} value={p.name} onChange={(e) => set(i, { name: e.target.value })} autoComplete={i ? "off" : "name"} />
                   </Field>
-                  <Field label="Email">
+                  <Field label="Email" hint={i === 0 ? BOOKING_EMAIL_HINT : undefined}>
                     <Input
                       required
                       type="email"
@@ -424,7 +439,7 @@ export function BookingForm({
                   </Field>
                   {/* Phone calls: the first parent's number is the one asked for above. */}
                   {!(askPhone && i === 0) && (
-                    <Field label="Mobile phone (optional)">
+                    <Field label="Mobile phone (optional)" hint={i === 0 ? `Only ${whoSees} see it.` : undefined}>
                       <Input type="tel" maxLength={30} value={p.phone} onChange={(e) => set(i, { phone: e.target.value })} autoComplete={i ? "off" : "tel"} />
                     </Field>
                   )}
@@ -454,56 +469,35 @@ export function BookingForm({
             <Field
               label="Anything you'd like to talk about? (optional)"
               // Without the child's name, the note isn't about a student, so no medical caution.
-              hint={`Only ${teacher}${shared ? ", their helpers, and the people they've chosen to notify" : " and their helpers"} see your note.${askChild ? " Please leave out health or medical details; share those with the school directly." : ""}`}
+              hint={`Only ${whoSees} see your note.${askChild ? " Please leave out health details." : ""}`}
             >
               <Textarea name="note" rows={3} maxLength={500} defaultValue={state.values?.note} />
             </Field>
           </section>
 
-          {/* "Who sees your details" in full, after the note as before, at the form's end above the bar (never after Book). */}
+          {/* How long the booking is kept, at the form's end just above the bar (never after Book). */}
           {privacy}
           {/* The security check, where it asks for a tap: at the form's end, just above the bar. */}
           {!preview && <BotCheck />}
 
           {/* The bar pinned to the bottom holds Book. It stays the form's child, so form:invalid (Book's muted "not ready
               yet" look) and form[data-missing] (the red line) reach it, and Book stays the form's own submit button. */}
-          <div ref={bar} data-sheet-bar className="fixed inset-x-0 bottom-[var(--pin-bottom,0px)] z-20 border-t-2 border-border bg-surface shadow-[0_-6px_16px_rgb(0_0_0/0.10)]">
-            <div className="mx-auto max-w-2xl px-4 py-3">
-              {preview ? (
-                // The organizer's preview of a draft: everything as people will see it, except booking.
-                <p className="rounded-md border border-border bg-brand-soft px-3 py-2 text-sm">Preview: booking opens when you publish.</p>
-              ) : (
-                <div className="sm:flex sm:items-center sm:gap-4">
-                  {/* The bar's lines. With the keyboard up only Book shows, unless the server has said something. */}
-                  <div data-bar-lines className={`sm:flex-1 ${state.error ? "" : "kb-hide"} ${state.error || needed.length ? "mb-2 sm:mb-0" : ""}`}>
-                    {/* After Book is tapped early, whatever is missing: "Fill in the marked boxes." (globals.css [data-missing-line]). */}
-                    <p data-missing-line className="text-sm font-semibold text-danger" />
-                    {state.error ? (
-                      // The server's own message, in the bar where the person just tapped (L41), shown and read out with the keyboard up too.
-                      <p role="alert" tabIndex={-1} data-form-message className="text-sm font-semibold text-danger">
-                        {state.error}
-                      </p>
-                    ) : (
-                      needed.length > 0 && <p className="text-sm text-muted">Still needed: {listWords(needed)}</p>
-                    )}
-                  </div>
-                  {/* Today's muted "not ready yet" look until the form is ready (form:invalid, globals.css; owner CK2). */}
-                  <SubmitButton pendingText="Booking…" className="w-full text-base sm:w-auto">
-                    {/* With a day to pick (several days, or weekly hours' calendar, even with one open day left), Book names the day too. */}
-                    {pickedTime ? `Book ${calendar || days.length > 1 ? `${pickedTime.dayLabel}, ` : ""}${pickedTime.label}` : "Book this time"}
-                  </SubmitButton>
-                </div>
-              )}
-            </div>
-          </div>
+          {preview ? (
+            // The organizer's preview of a draft: everything as people will see it, except booking.
+            <PinnedBar>
+              <p className="rounded-md border border-border bg-brand-soft px-3 py-2 text-sm">Preview: booking opens when you publish.</p>
+            </PinnedBar>
+          ) : (
+            <SubmitBar error={state.error} needed={needed}>
+              {/* Today's muted "not ready yet" look until the form is ready (form:invalid, globals.css; owner CK2). */}
+              <SubmitButton pendingText="Booking…" className="w-full text-base sm:w-auto">
+                {/* With a day to pick (several days, or weekly hours' calendar, even with one open day left), Book names the day too. */}
+                {pickedTime ? `Book ${calendar || days.length > 1 ? `${pickedTime.dayLabel}, ` : ""}${pickedTime.label}` : "Book this time"}
+              </SubmitButton>
+            </SubmitBar>
+          )}
         </ActionPendingContext>
       </form>
     </div>
   );
-}
-
-/** "a time", "a time and your name", "a time, how you'll meet, and your name" (Oxford comma). */
-function listWords(items: string[]) {
-  if (items.length < 3) return items.join(" and ");
-  return `${items.slice(0, -1).join(", ")}, and ${items.at(-1)}`;
 }

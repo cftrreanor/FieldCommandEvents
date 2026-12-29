@@ -21,9 +21,11 @@ export async function proxy(request: NextRequest) {
 
 async function route(request: NextRequest) {
   // If Supabase doesn't recognize our callback address it falls back to the
-  // home page, with the sign-in code attached. Finish signing in anyway.
+  // home page, with the sign-in code attached. Finish signing in anyway. Zoom's and Google's sign-ins come back to
+  // /api/video/… with their own code, which is theirs to read.
   const { pathname, searchParams } = request.nextUrl;
-  if (pathname !== "/auth/callback" && (searchParams.has("code") || searchParams.has("token_hash"))) {
+  const videoCallback = pathname.startsWith("/api/video/");
+  if (pathname !== "/auth/callback" && !videoCallback && (searchParams.has("code") || searchParams.has("token_hash"))) {
     const url = request.nextUrl.clone();
     url.pathname = "/auth/callback";
     return NextResponse.redirect(url);

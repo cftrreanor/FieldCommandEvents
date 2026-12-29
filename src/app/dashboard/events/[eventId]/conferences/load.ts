@@ -9,6 +9,7 @@ import { loadAccountPlan } from "@/lib/plan";
 import { missing } from "@/lib/schema-check";
 import { createClient } from "@/lib/supabase/server";
 import { utcToZonedDate, utcToZonedTime } from "@/lib/time";
+import { videoOwnerConnected } from "@/lib/video-accounts";
 
 /** What Meeting setup and its steps need: the event, its settings, and where setup stands. */
 export async function loadMeetingSetup(eventId: string) {
@@ -28,7 +29,12 @@ export async function loadMeetingSetup(eventId: string) {
   const start = utcToZonedTime(event.window_start, tz);
   const end = utcToZonedTime(event.window_end, tz);
   const weekly = settings.schedule === "weekly";
-  const [booked, upcoming, plan] = await Promise.all([conferenceBookedCount(supabase, eventId), upcomingBookedCount(supabase, eventId), loadAccountPlan(supabase, event.organization_id)]);
+  const [booked, upcoming, plan, videoConnected] = await Promise.all([
+    conferenceBookedCount(supabase, eventId),
+    upcomingBookedCount(supabase, eventId),
+    loadAccountPlan(supabase, event.organization_id),
+    videoOwnerConnected(saved),
+  ]);
   return {
     supabase,
     event,
@@ -47,8 +53,9 @@ export async function loadMeetingSetup(eventId: string) {
     plan,
     published: event.status === "published",
     timesDone: Boolean(saved?.times_saved_at) && !(weekly && !settings.weekly_hours.length),
-    placeTodo: placeMissing(saved, event.venue_address, event.event_type),
-    missingNow: notReady(saved, event.venue_address, event.event_type),
+    videoConnected,
+    placeTodo: placeMissing(saved, event.venue_address, event.event_type, videoConnected),
+    missingNow: notReady(saved, event.venue_address, event.event_type, videoConnected),
     base: `/dashboard/events/${eventId}/conferences`,
   };
 }

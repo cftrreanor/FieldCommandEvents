@@ -83,7 +83,7 @@ export default async function VisitorReportPage({ params }: PageProps<"/dashboar
   const when = `${formatDateRange(event.starts_on, event.ends_on)} · ${formatTimeRange(event.window_start, event.window_end, tz, { zone: false })}`;
   const back = (
     <Link href={base} className="inline-flex min-h-11 items-center text-sm text-muted hover:text-foreground">
-      ← Back to Parent Registration
+      ← Back to parent registration
     </Link>
   );
   const heading = (

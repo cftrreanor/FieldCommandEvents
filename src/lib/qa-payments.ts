@@ -1,7 +1,7 @@
 // The QA tools' Payments section (decision #35 in docs/design-decisions/2026-12-04-stripe-payments.md; sketch
 // 12a–12d in docs/design-reviews/2026-12-15-stripe-mockups-v2): the rows of "Set each one", which choices can go
 // together, the ready-made situations, and the words the drawer and the QA bar show. The database side is
-// qa_set_payment_situation() (20270308000000_stripe_payments.sql), which takes these picks as they are.
+// qa_set_payment_situation() (20270318000000_stripe_payments.sql), which takes these picks as they are.
 // Safe in client components; only relative imports, so `npm test` runs it directly.
 
 import { dollars } from "./plan.ts";

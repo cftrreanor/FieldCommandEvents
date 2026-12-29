@@ -23,7 +23,7 @@ export function ZoneInput({ zones, defaultValue }: { zones: readonly string[]; d
               ref.current.value = z;
               ref.current.focus();
             }}
-            className="min-h-8 rounded-full border border-border bg-surface px-3 text-sm hover:border-brand hover:text-brand"
+            className="min-h-11 rounded-full border border-field-border bg-surface px-3 text-sm hover:border-brand hover:text-brand"
           >
             {z}
           </button>

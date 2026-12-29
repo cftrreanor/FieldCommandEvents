@@ -7,6 +7,7 @@ import { loadNotifyRecipients } from "@/lib/notify-recipients";
 import { createAdminClient } from "@/lib/supabase/server";
 import { utcToZonedDate } from "@/lib/time";
 import { hasConferences, isMeeting } from "@/lib/event-types";
+import { ownLinksFor } from "@/lib/video-own-links";
 
 export type ConferenceEvent = BookingEvent & {
   id: string;
@@ -57,7 +58,10 @@ export async function loadBooking(token: string) {
   const { data } = await withCallPhone((columns) =>
     admin.from("conference_bookings").select(`${columns}, event_id`).eq("access_token", token).maybeSingle(),
   );
-  return data as (Booking & { event_id: string }) | null;
+  const booking = data as (Booking & { event_id: string }) | null;
+  // Its own video link, when its event makes one for each booking (spec 2026-12-20 video links).
+  const own = booking?.meeting_mode === "video" ? (await ownLinksFor([booking.id])).get(booking.id) : undefined;
+  return booking && own ? { ...booking, own_link: own } : booking;
 }
 
 /**

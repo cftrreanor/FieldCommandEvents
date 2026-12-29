@@ -8,7 +8,7 @@ import {
   type SetupFacts,
 } from "@/lib/setup-checklist";
 import { SETUP_STEPS, volunteerSkips, type SetupStepFacts, type StepsKind } from "@/lib/setup-steps";
-import { hasConferences, hasRooms } from "@/lib/event-types";
+import { hasConferences, hasParents, hasRooms } from "@/lib/event-types";
 
 /**
  * The step bar's facts for an event being set up, from its setup facts. Shared by the event's pages (the step bar)
@@ -22,11 +22,12 @@ export function stepsKindFor(facts: SetupFacts | null): StepsKind | null {
   if (facts.eventType === "band_contest") return "band";
   if (hasRooms(facts.eventType)) return "festival";
   if (hasConferences(facts.eventType)) return "meeting";
+  if (hasParents(facts.eventType)) return "visitor";
   return null;
 }
 
 export function setupStepFacts(kind: StepsKind, f: SetupFacts): SetupStepFacts {
-  return kind === "volunteer" ? volunteerSteps(f) : kind === "band" ? bandSteps(f) : kind === "festival" ? festivalSteps(f) : meetingSteps(f);
+  return kind === "volunteer" ? volunteerSteps(f) : kind === "band" ? bandSteps(f) : kind === "festival" ? festivalSteps(f) : kind === "visitor" ? visitorSteps(f) : meetingSteps(f);
 }
 
 /**
@@ -152,5 +153,20 @@ function meetingSteps(f: SetupFacts): SetupStepFacts {
     skip: f.conferenceWeekly ? undefined : ["options"],
     // Steps holding something saved count as reached on the step bar (spec 2026-12-10, 3.1).
     saved: [...(f.conferenceTimesSaved ? ["times"] : []), ...(f.conferencePlaceChosen ? ["place"] : [])],
+  };
+}
+
+/**
+ * A visitor check-in event: only Event details is needed to publish. Parent registration is done once it has a closing
+ * time (it's fine without one), and Jobs and shifts once a job volunteers can see has something to sign up for.
+ */
+function visitorSteps(f: SetupFacts): SetupStepFacts {
+  const empty = f.emptyJobs ?? [];
+  return {
+    middleDone: true,
+    middleNote: null,
+    count: null,
+    done: { registration: f.parentClosesAt, volunteers: (f.readyJobs ?? 0) > 0 && empty.length === 0 },
+    notes: { registration: "Optional", volunteers: empty.length ? `Optional · ${emptyJobsNote(empty)}` : "Optional" },
   };
 }

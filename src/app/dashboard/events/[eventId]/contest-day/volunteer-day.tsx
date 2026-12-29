@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { JobBar, JobSwitch, type JobTab } from "@/components/job-bar";
+import { tick, UndoButton } from "@/components/undo-button";
 import { SetupDrawer } from "@/components/setup-drawer";
 import { Button } from "@/components/ui";
 import { InfoLine } from "@/app/dashboard/team/team-parts";
@@ -32,7 +33,6 @@ import {
   overnight,
   shiftCounts,
   timeRange,
-  undoWords,
   alreadyLine,
   phonesOpenLabel,
   shiftDay,
@@ -137,7 +137,6 @@ type Failed = { act: Act; message?: string; calm?: boolean; refused?: Refusal; h
 
 type Send = (eventId: string, assignmentId: string, to: DayStatus, expect: DayStatus, expectAt: string | null, tappedBy?: string) => Promise<StatusResult>;
 
-const tick = () => (typeof performance !== "undefined" ? performance.now() : 0);
 /** A copy without one key. */
 function omit<T>(o: Record<string, T>, key: string): Record<string, T> {
   const next = { ...o };
@@ -978,36 +977,6 @@ function PersonRow({ p, shift, kit, group, started }: { p: DayPerson; shift: Day
         )}
       </div>
     </li>
-  );
-}
-
-/**
- * The Undo that takes the tapped button's place, the same size: a plain "↶ Undo" for 10 seconds, no countdown and no
- * bar (EV35). Taps in its first second are ignored (EV26).
- */
-function UndoButton({ onClick, className = "", label, at, saving }: { onClick: () => void; className?: string; label: string; at: number; saving: boolean }) {
-  const [guarded, setGuarded] = useState(() => tick() - at < UNDO_GUARD_MS);
-  useEffect(() => {
-    const id = setTimeout(() => setGuarded(false), Math.max(0, UNDO_GUARD_MS - (tick() - at)));
-    return () => clearTimeout(id);
-  }, [at]);
-  const words = undoWords(label);
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={saving ? `Saving: ${label}` : words.label}
-      aria-disabled={guarded || saving || undefined}
-      className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md border-2 border-brand bg-surface px-4 text-sm font-semibold text-brand hover:bg-brand-soft dark:border-foreground dark:text-foreground ${className}`}
-    >
-      {saving ? (
-        "Saving…"
-      ) : (
-        <>
-          <span aria-hidden>↶</span> {words.text}
-        </>
-      )}
-    </button>
   );
 }
 

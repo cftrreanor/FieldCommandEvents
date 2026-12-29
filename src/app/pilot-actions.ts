@@ -1,5 +1,6 @@
 "use server";
 
+import { withoutBoothLeads } from "@/lib/booth-leads";
 import { BOT_CHECK_FAILED, passesBotCheck } from "@/lib/bot-check";
 import { fieldErrorState, type ActionState } from "@/lib/action-state";
 import { brand } from "@/lib/brand";
@@ -35,9 +36,12 @@ export async function requestPilot(_prev: ActionState, formData: FormData): Prom
 
   const admin = createAdminClient();
   const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  // Spins at our booth don't count here: a busy hour there never closes this form, and a card from a spin isn't a request.
+  const recent = () => admin.from("pilot_requests").select("id", { count: "exact", head: true }).gte("created_at", hourAgo);
+  const requests = (only: (q: ReturnType<typeof recent>) => ReturnType<typeof recent>) => withoutBoothLeads((skip) => only(skip ? recent().eq("booth_only", false) : recent()));
   const [{ count: mine }, { count: everyone }] = await Promise.all([
-    admin.from("pilot_requests").select("id", { count: "exact", head: true }).eq("email", d.email).gte("created_at", hourAgo),
-    admin.from("pilot_requests").select("id", { count: "exact", head: true }).gte("created_at", hourAgo),
+    requests((q) => q.eq("email", d.email)),
+    requests((q) => q),
   ]);
   // Sent twice (double tap, back button): we already have it.
   if (mine) return { ok: true };

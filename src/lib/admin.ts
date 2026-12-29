@@ -130,8 +130,9 @@ export function describeAdminLog(r: AdminLogRow, names?: Record<string, string>)
     return `Upgraded from a free teacher account to a full account${r.details.package ? ` on ${packageLabel(r.details.package, names)}` : ""}`;
   if (r.action === "package_changed") {
     const words = (p?: { package?: string; rate?: string }) => (p ? `${packageLabel(p.package ?? "?", names)}, ${rateLabel(p.rate ?? "?").toLowerCase()}` : "?");
-    return `Package: ${words(fromObj)} → ${words(toObj)}${r.details.source === "payment" ? " (by payment)" : ""}`;
+    return `Package: ${words(fromObj)} → ${words(toObj)}${r.details.source === "payment" ? " (by payment)" : r.details.source === "host" ? " (by the Account Host)" : ""}`;
   }
+  if (r.action === "package_asked") return `Asked for ${packageLabel(r.details.package ?? "?", names)}`;
   if (r.action === "pass_added")
     return `Added a ${r.details.event_type ? passWords(r.details.event_type) : "event pass"} (${dollars(r.details.price_cents ?? 0)})${r.details.source === "payment" ? " by payment" : ""}`;
   if (r.action === "account_suspended")
@@ -164,6 +165,10 @@ export function describeAdminLog(r: AdminLogRow, names?: Record<string, string>)
   }
   if (r.action === "pass_shown" || r.action === "pass_hidden")
     return `${r.details.event_type ? passLabel(r.details.event_type) : packageLabel(r.details.code ?? "?", names)}: ${r.action === "pass_shown" ? "shown on" : "hidden from"} the website`;
+  if (r.action === "self_signup_on") return "Turned on self sign-up";
+  if (r.action === "self_signup_off") return "Turned off self sign-up";
+  if (r.action === "passkeys_on") return "Turned on passkeys";
+  if (r.action === "passkeys_off") return "Turned off passkeys";
   if (r.action === "pricing_page_live") return "Put the pricing page live";
   if (r.action === "pricing_page_hidden") return "Hid the pricing page";
   if (r.action === "card_payments_on") return "Switched card payment on";
@@ -182,6 +187,13 @@ export function describeAdminLog(r: AdminLogRow, names?: Record<string, string>)
       ? `Gave ${r.organization?.name ?? "an account"} the offer: free through ${r.details.free_until ? formatDate(r.details.free_until, { weekday: undefined }) : "?"}`
       : `${r.details.email ?? "A request"}: gives the offer`;
   if (r.action === "campaign_offer_not_given") return `${r.details.email ?? "A request"}: doesn't get the offer${r.details.note ? ` (${r.details.note})` : ""}`;
+  if (r.action === "booth_prize_added") return `Added the booth prize ${r.details.name ?? ""}`;
+  if (r.action === "booth_prize_changed") return `Changed the booth prize ${r.details.name ?? ""}`;
+  if (r.action === "booth_prize_removed") return `Removed the booth prize ${r.details.name ?? ""}`;
+  if (r.action === "booth_hours_changed") return `${r.details.name ?? "Booth"}: changed the booth's hours and drawing times`;
+  if (r.action === "booth_laptop_started") return "Started booth mode on a laptop";
+  if (r.action === "booth_screen_opened") return "Opened the booth screen";
+  if (r.action === "booth_kit_won") return `Marked ${r.details.name ?? "someone"} as an Event Day Kit winner`;
   if (r.action === "campaign_cohost_invited") return `Invited ${r.details.email ?? "someone"} as a co-host on ${r.organization?.name ?? "an account"}`;
   return r.action.replaceAll("_", " ");
 }

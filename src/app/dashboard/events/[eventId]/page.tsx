@@ -1,5 +1,6 @@
 import { VolunteerPublishStep, VolunteerPublished } from "./volunteer-publish";
 import { ConferencePublishStep, ConferencePublished } from "./conference-publish";
+import { VisitorPublishStep } from "./visitor-publish";
 import { jobHref } from "@/lib/volunteer-links";
 import { EmailsToYou } from "./emails-to-you";
 import { loadNotifyRecipients } from "@/lib/notify-recipients";
@@ -47,6 +48,7 @@ import { FileLinks } from "@/components/file-links";
 import { bookingWords, eventTypeLabel, groupWords, hasBands, hasBooths, hasConferences, hasEnsembles, hasParents, hasRooms, leadWords, usesJobs } from "@/lib/event-types";
 import { meetingStarts, meetingSummary, modesLabel, modesOf, notReady, placeMissing, weeklySummary } from "@/lib/conferences";
 import { loadConferenceSettings } from "@/lib/conference-settings";
+import { videoOwnerConnected } from "@/lib/video-accounts";
 import { groupDay, groupDaySummary, type GroupCheckin, type GroupSlot } from "@/lib/group-day";
 import { closesAtLabel, parentRegistrationClosed } from "@/lib/parents";
 import { parentStats, type ParentStats } from "@/lib/parent-stats";
@@ -150,7 +152,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   const roomsHere = hasRooms(event.event_type);
   const conferenceHere = hasConferences(event.event_type);
   // Set up in steps (the step bar along the top is the one tracker until it's published): no second checklist beside it.
-  const steppedSetup = conferenceHere || event.event_type === "volunteer" || event.event_type === "band_contest" || roomsHere;
+  const steppedSetup = conferenceHere || event.event_type === "volunteer" || event.event_type === "band_contest" || roomsHere || hasParents(event.event_type);
   const booking = bookingWords(event.event_type);
   const words = groupWords(event.event_type);
   // A volunteer event's, a parent-teacher conference's, and a meetings event's organizer pages follow the spacing standard
@@ -184,6 +186,9 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
       />
     );
   }
+  // A visitor check-in event's draft: its Publish step (owner, 2026-12-24). Publishing goes on to Parent registration.
+  if (hasParents(event.event_type) && access.isHost && event.status !== "published")
+    return <VisitorPublishStep supabase={supabase} event={event} viewerId={user.id} />;
   const [
     { data: stationData },
     { data: shifts },
@@ -407,6 +412,8 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   const conference = conferenceHere
     ? (await loadConferenceSettings(supabase, eventId)).saved
     : null;
+  // A meeting for each booking needs its account connected (spec 2026-12-20 video links).
+  const videoConnected = conferenceHere ? await videoOwnerConnected(conference) : false;
   // A count only: the bookings themselves are the teacher's alone.
   const conferenceBooked = conferenceHere ? await conferenceBookedCount(supabase, eventId) : 0;
 
@@ -818,7 +825,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
                 <p className="font-medium">Day and hours not set yet</p>
               )}
               {/* What's missing is the button itself (in the step bar's words), so it isn't said twice. */}
-              {!notReady(conference, event.venue_address, event.event_type) && (
+              {!notReady(conference, event.venue_address, event.event_type, videoConnected) && (
                 <p className="text-muted">{published ? `${booking.Bookers} book from your booking link.` : "Ready to publish."}</p>
               )}
             </div>
@@ -831,7 +838,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
               {/* One button, named after the step it opens: the same names as the step bar (light check, 2026-11-08). */}
               {(() => {
                 const timesTodo = !published && (!conference?.times_saved_at || (conference.schedule === "weekly" && !conference.weekly_hours.length));
-                const placeTodo = !published && !timesTodo && placeMissing(conference, event.venue_address, event.event_type);
+                const placeTodo = !published && !timesTodo && placeMissing(conference, event.venue_address, event.event_type, videoConnected);
                 // A published conference or meetings event changes its times and place on the step pages (specs 2026-12-08
                 // and 2026-12-10), not the tabbed page.
                 if (published) {
@@ -934,7 +941,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
             <div className="flex flex-wrap gap-2">
               {access.isHost && (
                 <Link href={`/dashboard/events/${eventId}/parents`} className={BTN_OUTLINE}>
-                  Parent Registration
+                  Parent registration
                 </Link>
               )}
               {/* Door check-in is its own page, like volunteer check-in. */}

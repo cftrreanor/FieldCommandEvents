@@ -7711,8 +7711,8 @@ declare
   org public.organizations;
 begin
   org := public.create_organization('Schedule Only Club', 'schedule-only-club');
-  assert org.package = 'schedule' and org.subscription_status = 'comped' and org.free_until = date '2027-01-01',
-         'Schedule Command with no plan chosen is free through January 1, 2027';
+  assert org.package = 'schedule' and org.subscription_status = 'comped' and org.free_until = date '2027-02-01',
+         'Schedule Command with no plan chosen is free through February 1, 2027';
 end $$;
 set request.jwt.claims = '{"sub":"0000000c-0000-0000-0000-000000000006","email":"fairpilot@example.com"}';
 do $$
@@ -7735,7 +7735,7 @@ end $$;
 reset role;
 do $$ begin
   assert not exists (select 1 from public.organizations where slug in ('schedule-only-club', 'fair-pilot-pto', 'noend-conferences')
-                       and free_until is not null and free_until not in (date '2027-01-01', date '2027-06-30')),
+                       and free_until is not null and free_until not in (date '2027-02-01', date '2027-06-30')),
          'no other date is used';
 end $$;
 -- The reminder two weeks before a free period ends (20270213000000_pilot_dates.sql, owner decision 6): the daily job
@@ -18686,7 +18686,7 @@ do $$ declare msg text; begin
                                      array['ad0e0000-0000-0000-0000-0000000005f2']::uuid[], true, '[]', '[]', 15);
   exception when sqlstate 'P0005' then msg := sqlerrm;
   end;
-  assert msg = 'The spots left in Face painting, ' || public.shift_hours(now() + interval '20 days 3 hours', now() + interval '20 days 5 hours', 'America/Chicago')
+  assert msg = 'The spots left in Face painting, ' || (select public.shift_hours(s.starts_at, s.ends_at, 'America/Chicago') from public.shifts s where s.id = 'ad0e0000-0000-0000-0000-0000000005f2')
                || ', are kept for adults (18+). Pick another shift.',
          'more options: a held spot''s message names the job and its hours (got ' || coalesce(msg, 'nothing') || ')';
   set session_replication_role = replica;
@@ -19895,7 +19895,7 @@ end $$;
 reset role;
 
 -- ---------------------------------------------------------------------------
--- Stripe payments, part 1 (20270308000000_stripe_payments.sql): who reads the payment tables, the admin
+-- Stripe payments, part 1 (20270318000000_stripe_payments.sql): who reads the payment tables, the admin
 -- switches, each Stripe event once, the webhook's records, the QA date, and the QA tools' situations
 -- ---------------------------------------------------------------------------
 -- Made-up people: Dana (Account Host of Westfield PTO), Marcus (its Co-host), Sam (another account's host),
@@ -20188,5 +20188,1519 @@ delete from public.organizations where id::text like '5a100000-%';
 delete from public.platform_admins where user_id::text like '5a100000-%';
 delete from auth.users where id::text like '5a100000-%';
 
+
+-- Trust signals (20270308000000_trust_signals.sql): the deletion dates the sign-up pages print are kept.
+do $$
+declare
+  org uuid := (select id from public.organizations where slug = 'pf-boosters');
+  ev_old uuid := gen_random_uuid();
+  ev_new uuid := gen_random_uuid();
+  dir_gone uuid := gen_random_uuid();
+  dir_kept uuid := gen_random_uuid();
+  code_only uuid := gen_random_uuid();
+  code_used uuid := gen_random_uuid();
+  code_retry uuid := gen_random_uuid();
+  ev_30 uuid := gen_random_uuid();
+  b_day30 uuid := gen_random_uuid();
+  b_forget uuid := gen_random_uuid();
+  b_keep uuid := gen_random_uuid();
+  tok uuid;
+  tier text := (select code from public.plan_tiers where volunteer_history and retired_at is null order by code limit 1);
+  plain text := (select code from public.plan_tiers where not volunteer_history and retired_at is null order by code limit 1);
+  c record;
+  ok boolean;
+begin
+  begin
+    insert into public.events (id, organization_id, name, slug, status, starts_on, ends_on, window_start, window_end, venue_address)
+    values (ev_old, org, 'Trust Contest', 'trust-contest-' || left(ev_old::text, 8), 'published',
+            current_date - 31, current_date - 31, now() - interval '31 days', now() - interval '31 days' + interval '6 hours', '1 Trust Ln'),
+           (ev_new, org, 'Trust Next', 'trust-next-' || left(ev_new::text, 8), 'draft',
+            current_date + 60, current_date + 60, now() + interval '60 days', now() + interval '60 days 6 hours', '2 Trust Ln');
+    insert into auth.users (id, email) values (dir_gone, 'trust.gone@example.com'), (dir_kept, 'trust.kept@example.com'),
+                                              (code_only, 'trust.code@example.com');
+    insert into auth.users (id, email, last_sign_in_at) values (code_used, 'trust.used@example.com', now());
+    insert into auth.users (id, email) values (code_retry, 'trust.retry@example.com');
+    insert into public.bands (id, event_id, director_user_id, school_name, band_name, classification, school_address,
+                              contact_email, head_director_name, head_director_email, head_director_phone,
+                              student_count, chaperone_count, forget_after_event)
+    values (b_forget, ev_old, dir_gone, 'Trust HS', 'Forget Band', '5A', '1 School Rd', 'trust.gone@example.com', 'Gail Gone',
+            'trust.gone@example.com', '+15125550170', 50, 5, true),
+           (b_keep, ev_old, dir_kept, 'Trust HS', 'Keep Band', '5A', '1 School Rd', 'trust.kept@example.com', 'Kip Kept',
+            'trust.kept@example.com', '+15125550171', 50, 5, false);
+
+    -- Directors register as themselves, so they can save the choice (bands has column-level insert grants).
+    assert has_column_privilege('authenticated', 'public.bands', 'forget_after_event', 'INSERT'),
+           'a director registering can save "Don''t keep my details"';
+    -- Browsers can't run the clean-ups.
+    set local role anon;
+    ok := false;
+    begin
+      perform public.purge_band_directors();
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'browsers can''t run the director clean-up';
+    ok := false;
+    begin
+      perform public.forget_email_log(array['trust.gone@example.com']);
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'browsers can''t clear the email log';
+    ok := false;
+    begin
+      perform public.purge_pending_band_registrations();
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'browsers can''t run the held-registration clean-up';
+    reset role;
+
+    -- The private link: every registration gets one; only the server can read it.
+    tok := (select token from public.band_detail_tokens where band_id = b_keep);
+    assert tok is not null, 'a new registration gets a private link for its details choice';
+    set local role anon;
+    ok := false;
+    begin
+      perform 1 from public.band_detail_tokens;
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'browsers can''t read the private links';
+    select * into c from public.band_details_choice(tok);
+    assert c.band_name = 'Keep Band' and not c.forget_after_event, 'the link''s page shows the band and its choice';
+    assert not exists (select 1 from public.band_details_choice(gen_random_uuid())), 'an unknown link shows nothing';
+    assert public.set_band_details_choice(tok, true), 'the link changes the choice';
+    assert not public.set_band_details_choice(gen_random_uuid(), true), 'an unknown link changes nothing';
+    reset role;
+    assert (select forget_after_event from public.bands where id = b_keep), 'the choice is saved';
+    perform public.set_band_details_choice(tok, false);
+
+    -- Organizers see the choice as a column, not the link.
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}', true);
+    assert not exists (select 1 from public.past_band_directors(ev_new) d where 'Forget Band (Trust HS)' = any (d.bands)),
+           'a director who asked not to be kept isn''t offered for next year''s invitations';
+    assert exists (select 1 from public.past_band_directors(ev_new) d where 'Keep Band (Trust HS)' = any (d.bands)),
+           'one who didn''t is';
+    reset role;
+
+    -- Exactly 30 days after: still kept (the pages print the day after as the deletion day).
+    insert into public.events (id, organization_id, name, slug, status, starts_on, ends_on, window_start, window_end, venue_address)
+    values (ev_30, org, 'Trust Day 30', 'trust-day30-' || left(ev_30::text, 8), 'published',
+            current_date - 30, current_date - 30, now() - interval '30 days', now() - interval '30 days' + interval '6 hours', '3 Trust Ln');
+    update public.events set timezone = 'UTC' where id in (ev_old, ev_30);
+    insert into public.bands (id, event_id, school_name, band_name, classification, school_address, contact_email,
+                              head_director_name, head_director_email, head_director_phone, student_count, chaperone_count,
+                              forget_after_event)
+    values (b_day30, ev_30, 'Trust HS', 'Day Thirty Band', '5A', '1 School Rd', 'trust.d30@example.com', 'Dee Thirty',
+            'trust.d30@example.com', '+15125550174', 50, 5, true);
+
+    -- 31 days after the contest: the opted-out director's details and account link go; the account is queued.
+    insert into public.email_log (to_email, subject, status) values ('trust.gone@example.com', 'Registered', 'sent');
+    set local role service_role;
+    perform public.purge_band_directors();
+    reset role;
+    assert (select director_user_id is null and head_director_email = '' and details_removed_at is not null
+              from public.bands where id = b_forget), 'an opted-out registration loses its details and its account link at 30 days';
+    assert (select director_user_id = dir_kept and head_director_email <> '' from public.bands where id = b_keep),
+           'a registration kept for invitations keeps both';
+    assert exists (select 1 from public.user_deletion_queue where user_id = dir_gone), 'the account left with no role is queued';
+    assert not exists (select 1 from public.user_deletion_queue where user_id = dir_kept), 'the kept director''s isn''t';
+    assert (select head_director_email <> '' and details_removed_at is null from public.bands where id = b_day30),
+           'on day 30 an opted-out registration is still kept';
+    assert not public.set_band_details_choice((select token from public.band_detail_tokens where band_id = b_forget), false),
+           'once the details are gone, the choice can''t be changed back';
+
+    -- A code that was never used: the held answers and the account made for it go after 7 days.
+    insert into public.pending_band_registrations (event_id, email, details, created_at)
+    values (ev_new, 'trust.code@example.com', '{}', now() - interval '8 days'),
+           (ev_new, 'trust.used@example.com', '{}', now() - interval '8 days'),
+           (ev_new, 'trust.retry@example.com', '{}', now() - interval '8 days');
+    update auth.users set created_at = now() - interval '8 days' where id in (code_only, code_used);
+    -- Asked for a second code a day later: the retry replaced the first hold, so the account is older than it.
+    update auth.users set created_at = now() - interval '9 days' where id = code_retry;
+    delete from public.profiles where id = code_retry;
+    insert into public.email_log (to_email, subject, status) values ('trust.code@example.com', 'Your code', 'sent');
+    delete from public.profiles where id = code_only;
+    set local role service_role;
+    assert public.purge_pending_band_registrations() = 3, 'expired held registrations are deleted';
+    reset role;
+    assert exists (select 1 from public.user_deletion_queue where user_id = code_only), 'an account never signed in is queued';
+    assert not exists (select 1 from public.user_deletion_queue where user_id = code_used), 'one that signed in stays';
+    assert exists (select 1 from public.user_deletion_queue where user_id = code_retry), 'one whose code was asked for twice is queued too';
+    assert not exists (select 1 from public.email_log where to_email = 'trust.code@example.com'), 'its email log goes with it';
+
+    -- Volunteer history: only people who signed up while the account kept history.
+    perform set_config('app.package_change', 'on', true);
+    update public.organizations set package = plain where id = org;
+    insert into public.volunteers (event_id, full_name, email, phone) values (ev_old, 'Nell No History', 'trust.nell@example.com', '+15125550172');
+    update public.organizations set package = tier where id = org;
+    insert into public.volunteers (event_id, full_name, email, phone) values (ev_old, 'Hal History', 'trust.hal@example.com', '+15125550173');
+    assert not (select history_ok from public.volunteers where email = 'trust.nell@example.com'), 'signed up without history: not kept';
+    assert (select history_ok from public.volunteers where email = 'trust.hal@example.com'), 'signed up with history: kept';
+
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  assert not exists (select 1 from public.events where id = ev_old), 'the trust checks leave nothing behind';
+end $$;
+reset role;
+
+
+-- Cancelling deletes the person (20270309000000_cancel_deletes_volunteer.sql, owner decision 2026-12-18), and the
+-- email send lists go with the people on them.
+do $$
+declare
+  org    uuid := (select organization_id from public.events where id = '10000000-0000-0000-0000-00000000000a');
+  ev     uuid := 'a1920000-0000-0000-0000-000000000001';
+  ev_old uuid := 'a1920000-0000-0000-0000-000000000002';
+  ev_band uuid := 'a1920000-0000-0000-0000-000000000003';
+  st     uuid := 'a1920000-0000-0000-0000-0000000000a1';
+  st_it  uuid := 'a1920000-0000-0000-0000-0000000000a2';
+  sh     uuid := 'a1920000-0000-0000-0000-0000000000b1';
+  sh2    uuid := 'a1920000-0000-0000-0000-0000000000b2';
+  it     uuid := 'a1920000-0000-0000-0000-0000000000c1';
+  it2    uuid := 'a1920000-0000-0000-0000-0000000000c2';
+  b_old  uuid := 'a1920000-0000-0000-0000-0000000000d1';
+  b_now  uuid := 'a1920000-0000-0000-0000-0000000000d2';
+  consent text := 'I confirm I am this volunteer''s parent or legal guardian, or have their permission to sign them up.';
+  v      uuid;
+  parent uuid;
+  kid    uuid;
+  r      jsonb;
+  tok    uuid;
+  ok     boolean;
+begin
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}', true);
+  begin
+    insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on,
+                               window_start, window_end, venue_address, volunteer_signup_open, uses_shifts, uses_items)
+    values (ev, org, 'Cancel Carnival', 'cancel-carnival', 'published', 'volunteer', 'UTC', current_date + 12, current_date + 12,
+            now() + interval '12 days', now() + interval '12 days 6 hours', '1 Main St', true, true, true),
+           -- Band contests (the default kind), for the directors' send list.
+           (ev_old, org, 'Cancel Old', 'cancel-old', 'published', default, 'UTC', current_date - 31, current_date - 31,
+            now() - interval '31 days', now() - interval '31 days' + interval '6 hours', '1 Main St', true, true, true),
+           (ev_band, org, 'Cancel Contest', 'cancel-contest', 'published', default, 'UTC', current_date + 12, current_date + 12,
+            now() + interval '12 days', now() + interval '12 days 6 hours', '1 Main St', true, true, true);
+    insert into public.stations (id, event_id, name, station_type) values (st, ev, 'Bake sale', 'passive');
+    insert into public.stations (id, event_id, name, signup_kind) values (st_it, ev, 'Potluck', 'items');
+    insert into public.shifts (id, station_id, event_id, title, starts_at, ends_at, max_capacity) values
+      (sh, st, ev, 'Morning', now() + interval '12 days', now() + interval '12 days 2 hours', 10),
+      (sh2, st, ev, 'Afternoon', now() + interval '12 days 3 hours', now() + interval '12 days 5 hours', 10);
+    insert into public.station_items (id, station_id, event_id, name, needed) values
+      (it, st_it, ev, 'Cookies', 3), (it2, st_it, ev, 'Lemonade', 3);
+
+    assert not has_function_privilege('service_role', 'public.forget_volunteer_if_done(uuid)', 'execute')
+       and not has_function_privilege('authenticated', 'public.forget_volunteer_if_done(uuid)', 'execute')
+       and not has_function_privilege('anon', 'public.forget_volunteer_if_done(uuid)', 'execute'),
+           'only the cancel functions delete a volunteer';
+    assert has_function_privilege('service_role', 'public.forget_email_log_unless_held(text[])', 'execute')
+       and not has_function_privilege('authenticated', 'public.forget_email_log_unless_held(text[])', 'execute')
+       and not has_function_privilege('anon', 'public.forget_email_log_unless_held(text[])', 'execute'),
+           'only the server clears the email log after a cancel';
+
+    set local role service_role;
+    -- Two shifts: cancelling one keeps the person; cancelling the last deletes them, and the summary keeps the name.
+    v := public.sign_up_volunteer(ev, 'Cass Cancel', 'cass.c@example.com', '+15125550181', array[sh, sh2], false, '[]', '[]');
+    tok := (select access_token from public.volunteers where id = v);
+    assert public.cancel_with_pass((select id from public.volunteer_assignments where volunteer_id = v and shift_id = sh),
+                                   array[tok], '{}'), 'a volunteer cancels one of two shifts';
+    assert exists (select 1 from public.volunteers where id = v), 'cancelling one of two keeps them';
+    assert public.cancel_with_pass((select id from public.volunteer_assignments where volunteer_id = v), array[tok], '{}'),
+           'and cancels the other';
+    assert not exists (select 1 from public.volunteers where id = v), 'cancelling their last shift deletes them';
+    assert (select count(*) from public.volunteer_dropped_shifts where event_id = ev and full_name = 'Cass Cancel') = 2,
+           'both dropped shifts still name them for the daily summary';
+    assert (select registered_count from public.shifts where id = sh2) = 0, 'and the spot is free';
+
+    -- Items: the last item cancelled with the link deletes them too, and is noted for the summary.
+    v := public.sign_up_volunteer(ev, 'Ida Item', 'ida.i@example.com', '+15125550182', array[]::uuid[], false, '[]',
+           jsonb_build_array(jsonb_build_object('item', it), jsonb_build_object('item', it2)));
+    tok := (select access_token from public.volunteers where id = v);
+    assert public.cancel_item_with_pass((select id from public.item_signups where volunteer_id = v and item_id = it), array[tok], '{}'),
+           'a volunteer cancels one of two items';
+    assert exists (select 1 from public.volunteers where id = v), 'one item left keeps them';
+    assert public.cancel_item_with_pass((select id from public.item_signups where volunteer_id = v), array[tok], '{}'),
+           'and cancels the last';
+    assert not exists (select 1 from public.volunteers where id = v), 'cancelling their last item deletes them';
+    assert exists (select 1 from public.volunteer_dropped_shifts where item_id = it2 and full_name = 'Ida Item'),
+           'the dropped item still names them for the daily summary';
+
+    -- A booker who signed up a child (and has a shift): kept while the child is signed up; both go with the last cancel.
+    r := public.sign_up_group(ev, 'Nina Booker', 'nina.b@example.com', '+15125550183', array[sh], false, null, '[]',
+      jsonb_build_array(jsonb_build_object('name', 'Kit Booker', 'minor', true, 'age', 9, 'shift_ids', jsonb_build_array(sh2))), consent);
+    parent := (r ->> 'booker')::uuid;
+    kid := (r -> 'people' ->> 0)::uuid;
+    tok := (select access_token from public.volunteers where id = parent);
+    assert exists (select 1 from public.minor_consents where volunteer_id = kid), 'the guardian''s permission is recorded';
+    assert public.cancel_with_pass((select id from public.volunteer_assignments where volunteer_id = parent), array[tok], '{}'),
+           'the booker cancels their own shift';
+    assert exists (select 1 from public.volunteers where id = parent), 'the booker is kept while their child is signed up';
+    assert exists (select 1 from public.volunteer_assignments where volunteer_id = kid), 'and the child''s shift is untouched';
+    assert public.cancel_with_pass((select id from public.volunteer_assignments where volunteer_id = kid), array[tok], '{}'),
+           'the booker cancels the child''s shift';
+    assert not exists (select 1 from public.volunteers where id in (parent, kid)), 'both records go with the last cancel';
+    assert exists (select 1 from public.minor_consents where volunteer_id = kid and booker_volunteer_id = parent),
+           'the guardian''s permission record stays';
+    assert exists (select 1 from public.volunteer_dropped_shifts where shift_id = sh2 and full_name = 'Kit B.'),
+           'the child''s dropped shift still names them for the summary';
+
+    -- A booker with no shift of their own: cancelling the one person they signed up deletes both; one of two keeps both.
+    r := public.sign_up_group(ev, 'Omar Only', 'omar.o@example.com', '+15125550184', array[]::uuid[], false, null, '[]',
+      jsonb_build_array(jsonb_build_object('name', 'Ada Only', 'minor', true, 'age', 10, 'shift_ids', jsonb_build_array(sh)),
+                        jsonb_build_object('name', 'Ben Only', 'minor', true, 'age', 12, 'shift_ids', jsonb_build_array(sh2))), consent);
+    parent := (r ->> 'booker')::uuid;
+    kid := (r -> 'people' ->> 0)::uuid;
+    v := (r -> 'people' ->> 1)::uuid;
+    tok := (select access_token from public.volunteers where id = parent);
+    assert public.cancel_with_pass((select id from public.volunteer_assignments where volunteer_id = kid), array[tok], '{}'),
+           'the booker cancels one child';
+    assert not exists (select 1 from public.volunteers where id = kid), 'that child''s record goes';
+    assert exists (select 1 from public.volunteers where id = parent) and exists (select 1 from public.volunteers where id = v),
+           'the booker and the other child stay';
+    assert public.cancel_with_pass((select id from public.volunteer_assignments where volunteer_id = v), array[tok], '{}'),
+           'the booker cancels the other';
+    assert not exists (select 1 from public.volunteers where id in (parent, v)), 'and the booker goes with them';
+    reset role;
+
+    -- Signed in: cancelling your own last shift or item deletes you; an organizer taking someone off doesn't.
+    v := public.sign_up_volunteer(ev, 'Sid Signed', 'sid.s@example.com', '+15125550185', array[sh], false, '[]',
+           jsonb_build_array(jsonb_build_object('item', it)));
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e1","email":"sid.s@example.com"}', true);
+    assert public.cancel_my_item((select signup_id from public.my_items() where event_id = ev limit 1)), 'a signed-in volunteer cancels an item';
+    reset role;
+    assert exists (select 1 from public.volunteers where id = v), 'a shift left keeps them';
+    perform set_config('app.cancel_test', (select id::text from public.volunteer_assignments where volunteer_id = v), true);
+    set local role authenticated;
+    perform public.cancel_assignment(current_setting('app.cancel_test')::uuid);
+    reset role;
+    assert not exists (select 1 from public.volunteers where id = v), 'cancelling their own last shift signed in deletes them';
+
+    v := public.sign_up_volunteer(ev, 'Ned Noshow', 'ned.n@example.com', '+15125550186', array[sh], false, '[]', '[]');
+    perform set_config('app.cancel_test', (select id::text from public.volunteer_assignments where volunteer_id = v), true);
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}', true);
+    perform public.cancel_assignment(current_setting('app.cancel_test')::uuid);
+    reset role;
+    assert exists (select 1 from public.volunteers where id = v), 'an organizer releasing a no-show keeps the record until the clean-up';
+
+    -- The email log after a cancel: kept while another sign-up holds the address, gone once nothing does.
+    insert into public.email_log (to_email, subject, status) values
+      ('ned.n@example.com', 'Signed up', 'sent'), ('cass.c@example.com', 'Canceled', 'sent');
+    set local role service_role;
+    perform public.forget_email_log_unless_held(array['ned.n@example.com', 'Cass.C@example.com']);
+    reset role;
+    assert exists (select 1 from public.email_log where to_email = 'ned.n@example.com'), 'an address still signed up keeps its log';
+    assert not exists (select 1 from public.email_log where to_email = 'cass.c@example.com'), 'a cancelled address''s log goes';
+    set local role anon;
+    ok := false;
+    begin
+      perform public.forget_email_log_unless_held(array['ned.n@example.com']);
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'browsers can''t clear the email log';
+    reset role;
+    -- An address a school visit registration still holds keeps its log too.
+    insert into public.parent_registrations (event_id, parent_name, email, children)
+      values (ev, 'Pat Parent', 'pat.p@example.com', '[{"name": "Sam Parent", "teacher": "Ms. Ray", "grade": "2"}]');
+    insert into public.email_log (to_email, subject, status) values ('pat.p@example.com', 'Registered', 'sent');
+    set local role service_role;
+    perform public.forget_email_log_unless_held(array['pat.p@example.com']);
+    reset role;
+    assert exists (select 1 from public.email_log where to_email = 'pat.p@example.com'), 'a registration''s address keeps its log';
+
+    -- Someone else's item can't be cancelled signed in, and their record stays.
+    v := public.sign_up_volunteer(ev, 'Ola Other', 'ola.o@example.com', '+15125550189', array[]::uuid[], false, '[]',
+           jsonb_build_array(jsonb_build_object('item', it2)));
+    perform set_config('app.cancel_test', (select id::text from public.item_signups where volunteer_id = v), true);
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000e2","email":"sid.s@example.com"}', true);
+    assert not public.cancel_my_item(current_setting('app.cancel_test')::uuid), 'another volunteer''s item can''t be cancelled';
+    reset role;
+    assert exists (select 1 from public.item_signups where volunteer_id = v), 'and it stays';
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}', true);
+
+    -- After the event, a cancel leaves the record for the clean-up, which copies volunteer history first.
+    insert into public.stations (id, event_id, name, station_type) values ('a1920000-0000-0000-0000-0000000000a3', ev_old, 'Past booth', 'passive');
+    insert into public.shifts (id, station_id, event_id, title, starts_at, ends_at, max_capacity, registered_count) values
+      ('a1920000-0000-0000-0000-0000000000b3', 'a1920000-0000-0000-0000-0000000000a3', ev_old, 'Past',
+       now() - interval '31 days', now() - interval '31 days' + interval '2 hours', 10, 1);
+    insert into public.volunteers (event_id, full_name, email, phone) values (ev_old, 'Pia Past', 'pia.p@example.com', '+15125550190')
+      returning id into v;
+    insert into public.volunteer_assignments (volunteer_id, shift_id) values (v, 'a1920000-0000-0000-0000-0000000000b3');
+    tok := (select access_token from public.volunteers where id = v);
+    set local role service_role;
+    assert public.cancel_with_pass((select id from public.volunteer_assignments where volunteer_id = v), array[tok], '{}'),
+           'a volunteer cancels a past shift';
+    reset role;
+    assert exists (select 1 from public.volunteers where id = v), 'a cancel after the event keeps the record for the clean-up';
+
+    -- The send lists: an event's volunteer list goes with its volunteers; sent emails older than 7 days go anywhere.
+    insert into public.signup_change_emails (event_id, batch, kind, to_email, greet_name, status, sent_at, created_at) values
+      (ev_old, gen_random_uuid(), 'shifts_hidden', 'old.waiting@example.com', 'Ola', 'failed', null, now() - interval '40 days'),
+      (ev, gen_random_uuid(), 'shifts_hidden', 'sent.old@example.com', 'Sal', 'sent', now() - interval '8 days', now() - interval '8 days'),
+      (ev, gen_random_uuid(), 'shifts_hidden', 'sent.new@example.com', 'Sue', 'sent', now() - interval '2 days', now() - interval '2 days'),
+      (ev, gen_random_uuid(), 'shifts_hidden', 'waiting@example.com', 'Wes', 'failed', null, now() - interval '9 days');
+    set local role service_role;
+    perform public.purge_volunteers();
+    reset role;
+    assert not exists (select 1 from public.signup_change_emails where event_id = ev_old), 'a past event''s send list goes with its volunteers';
+    assert not exists (select 1 from public.signup_change_emails where to_email = 'sent.old@example.com'), 'sent emails older than 7 days go';
+    assert exists (select 1 from public.signup_change_emails where to_email = 'sent.new@example.com'), 'recent sent emails stay';
+    assert exists (select 1 from public.signup_change_emails where to_email = 'waiting@example.com'), 'unsent emails for a coming event stay';
+
+    insert into public.bands (id, event_id, school_name, band_name, classification, school_address, contact_email,
+                              head_director_name, head_director_email, head_director_phone, student_count, chaperone_count,
+                              forget_after_event) values
+      (b_old, ev_old, 'Cancel HS', 'Gone Band', '5A', '1 School Rd', 'gone.dir@example.com', 'Gil Gone',
+       'gone.dir@example.com', '+15125550187', 50, 5, true),
+      (b_now, ev_band, 'Cancel HS', 'Kept Band', '5A', '1 School Rd', 'kept.dir@example.com', 'Kay Kept',
+       'kept.dir@example.com', '+15125550188', 50, 5, false);
+    insert into public.room_schedule_emails (event_id, batch, kind, band_id, to_email, greet_name, status, sent_at) values
+      (ev_old, gen_random_uuid(), 'posted', b_old, 'gone.dir@example.com', 'Gil', 'failed', null),
+      (ev_band, gen_random_uuid(), 'posted', b_now, 'kept.dir@example.com', 'Kay', 'sent', now() - interval '8 days'),
+      (ev_band, gen_random_uuid(), 'changed', b_now, 'kept.dir@example.com', 'Kay', 'sent', now() - interval '1 day');
+    set local role service_role;
+    perform public.purge_band_directors();
+    reset role;
+    assert (select details_removed_at is not null from public.bands where id = b_old), 'the opted-out group''s details go';
+    assert not exists (select 1 from public.room_schedule_emails where band_id = b_old), 'and its schedule send list with them';
+    assert (select count(*) from public.room_schedule_emails where band_id = b_now) = 1
+       and exists (select 1 from public.room_schedule_emails where band_id = b_now and kind = 'changed'),
+           'a kept group loses only sent emails older than 7 days';
+
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  assert not exists (select 1 from public.events where id = ev), 'the cancel checks leave nothing behind';
+end $$;
+reset role;
+-- ---------------------------------------------------------------------------
+-- Video accounts (20270310000000): only the server reads the stored keys; each organizer sees and removes only
+-- their own connection, never the key.
+-- ---------------------------------------------------------------------------
+insert into public.video_connections (user_id, provider, account_email, provider_user_id, refresh_token_enc)
+values
+  ('00000000-0000-0000-0000-000000000001', 'zoom', 'host@school.org', 'zoom-host', 'v1:secret-host'),
+  ('00000000-0000-0000-0000-000000000003', 'zoom', 'lead@school.org', 'zoom-lead', 'v1:secret-lead');
+
+set role authenticated;
+set request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000003","email":"lead@example.com"}';
+do $$
+declare ok boolean := false;
+begin
+  begin
+    perform 1 from public.video_connections;
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'a signed-in organizer cannot read the video_connections table';
+  ok := false;
+  begin
+    update public.video_connections set status = 'broken';
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'a signed-in organizer cannot change the video_connections table';
+  assert (select count(*) from public.my_video_connections()) = 1, 'each organizer sees only their own connection';
+  assert (select account_email from public.my_video_connections()) = 'lead@school.org', 'and it is theirs';
+  assert not public.delete_my_video_connection('google'), 'removing a connection they do not have removes nothing';
+  assert public.delete_my_video_connection('zoom'), 'they can remove their own';
+end $$;
+reset role;
+
+do $$ begin
+  assert not exists (select 1 from public.video_connections where user_id = '00000000-0000-0000-0000-000000000003'), 'the lead''s connection is gone';
+  assert exists (select 1 from public.video_connections where user_id = '00000000-0000-0000-0000-000000000001'), 'the host''s is untouched';
+end $$;
+
+set role anon;
+do $$
+declare ok boolean := false;
+begin
+  begin
+    perform public.my_video_connections();
+  exception when insufficient_privilege then ok := true;
+  end;
+  assert ok, 'nobody signed out can list video connections';
+end $$;
+reset role;
+delete from public.video_connections;
+
+
+-- ---------------------------------------------------------------------------
+-- A video meeting for each booking (20270311000000): only a Host or Co-host who connected that account can point an
+-- event at it; the trigger keeps one row per video booking in step; only the server reads the rows or runs the worker.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  org uuid := (select organization_id from public.events where id = '10000000-0000-0000-0000-00000000000a');
+  ev  uuid := 'a2110000-0000-0000-0000-000000000001';
+  b1  uuid := 'a2110000-0000-0000-0000-0000000000b1';
+  b2  uuid := 'a2110000-0000-0000-0000-0000000000b2';
+  ok  boolean;
+  vm  record;
+begin
+  begin
+    insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on,
+                               window_start, window_end, venue_address)
+    values (ev, org, 'Video Conferences', 'video-conferences', 'draft', 'conference', 'UTC', current_date + 10, current_date + 10,
+            now() + interval '10 days', now() + interval '10 days 4 hours', '');
+    insert into public.conference_settings (event_id, meeting_minutes, times_saved_at, meeting_modes)
+    values (ev, 15, now(), '{video}');
+
+    -- Nobody signed in can set whose account makes the meetings, or read the rows.
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}', true);
+    ok := false;
+    begin
+      update public.conference_settings set video_owner = '00000000-0000-0000-0000-000000000003' where event_id = ev;
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'a host can''t point an event at someone else''s account';
+    ok := false;
+    begin
+      perform 1 from public.video_meetings;
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'a signed-in organizer can''t read video_meetings';
+    ok := false;
+    begin
+      perform public.claim_video_meetings(1);
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'only the server runs the worker';
+    -- Choosing Zoom needs your own connection.
+    update public.conference_settings set video_join = 'zoom' where event_id = ev;
+    ok := false;
+    begin
+      perform public.use_my_video_account(ev, 'zoom');
+    exception when sqlstate 'P0001' then ok := true;
+    end;
+    assert ok, 'a host without a Zoom connection can''t use Zoom';
+    assert public.conference_not_ready(ev) = 'Connect Zoom first.', 'a link for each family needs Zoom connected';
+    reset role;
+
+    insert into public.video_connections (user_id, provider, account_email, refresh_token_enc)
+    values ('00000000-0000-0000-0000-000000000001', 'zoom', 'host@school.org', 'v1:x');
+
+    -- A stranger can't, even with their own connection; the host can.
+    insert into public.video_connections (user_id, provider, account_email, refresh_token_enc)
+    values ('00000000-0000-0000-0000-000000000006', 'zoom', 'stranger@school.org', 'v1:y');
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000006","email":"stranger@example.com"}', true);
+    ok := false;
+    begin
+      perform public.use_my_video_account(ev, 'zoom');
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'someone outside the event can''t point it at their account';
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}', true);
+    perform public.use_my_video_account(ev, 'zoom');
+    assert public.conference_not_ready(ev) is null, 'with Zoom connected, no pasted link or waiting-room tick is needed';
+    reset role;
+    assert (select video_owner from public.conference_settings where event_id = ev) = '00000000-0000-0000-0000-000000000001',
+           'the event''s meetings are made in the host''s own account';
+
+    -- A video booking gets a row; a sample family doesn't.
+    insert into public.conference_bookings (id, event_id, starts_at, child_name, parents, meeting_mode)
+    values (b1, ev, now() + interval '10 days', 'Sam Lee', '[{"name": "Pat Lee", "email": "pat@example.com"}]', 'video'),
+           (b2, ev, now() + interval '10 days 20 minutes', 'Ada Okafor',
+            '[{"name": "Sample Family", "email": "sample-family1@demo.fieldcommandevents.com"}]', 'video');
+    assert (select state from public.video_meetings where booking_id = b1) = 'needed', 'a video booking needs a meeting';
+    assert not exists (select 1 from public.video_meetings where booking_id = b2), 'sample families never get one';
+
+    -- The worker makes it; a new time makes it due again, with the same meeting kept.
+    set local role service_role;
+    select * into vm from public.claim_video_meetings(5, b1);
+    assert vm.state = 'making' and vm.tries = 1, 'the worker claims it';
+    assert (select count(*) from public.claim_video_meetings(5, b1)) = 0, 'a claimed row isn''t taken twice';
+    assert public.finish_video_meeting(vm.id, vm.target_start, '123', 'https://zoom.us/j/123', '999') = 'made', 'made';
+    reset role;
+    update public.conference_bookings set starts_at = starts_at + interval '1 hour' where id = b1;
+    select * into vm from public.video_meetings where booking_id = b1;
+    assert vm.state = 'needed' and vm.meeting_id = '123', 'a new time moves the same meeting';
+    -- A call that finishes for the old time keeps the details but stays due.
+    set local role service_role;
+    perform public.claim_video_meetings(5, b1);
+    reset role;
+    update public.conference_bookings set starts_at = starts_at + interval '1 hour' where id = b1;
+    set local role service_role;
+    assert public.finish_video_meeting(vm.id, vm.target_start, '123', 'https://zoom.us/j/123', '999') = 'needed',
+           'a meeting moved while the call was out is moved again';
+    reset role;
+
+    -- Switching to in person removes the meeting; so does cancelling.
+    update public.conference_bookings set meeting_mode = 'in_person' where id = b1;
+    assert not exists (select 1 from public.video_meetings where booking_id = b1), 'the row lets go of the booking';
+    assert (select count(*) from public.video_meetings where event_id = ev and state = 'remove' and meeting_id = '123') = 1,
+           'its meeting is removed from Zoom';
+    update public.conference_bookings set meeting_mode = 'video' where id = b1;
+    delete from public.conference_bookings where id = b1;
+    assert not exists (select 1 from public.video_meetings where booking_id = b1), 'a canceled booking leaves no row of its own';
+
+    -- Switching with people already booked: back to one link lets go of their meetings; to Zoom again, every upcoming
+    -- video booking gets one and is owed the link email (sample families still don't).
+    update public.conference_settings set video_join = 'one_link' where event_id = ev;
+    insert into public.conference_bookings (id, event_id, starts_at, child_name, parents, meeting_mode)
+    values (b1, ev, now() + interval '10 days 40 minutes', 'Mia Chen', '[{"name": "Lin Chen", "email": "lin@example.com"}]', 'video');
+    assert not exists (select 1 from public.video_meetings where booking_id = b1), 'one link for everyone makes no meetings';
+    update public.conference_settings set video_join = 'zoom' where event_id = ev;
+    assert (select link_owed from public.video_meetings where booking_id = b1), 'switching to Zoom gives earlier bookings a meeting, with the link owed';
+    assert not exists (select 1 from public.video_meetings where booking_id = b2), 'sample families still get none';
+    update public.conference_settings set video_join = 'one_link' where event_id = ev;
+    assert not exists (select 1 from public.video_meetings where booking_id = b1), 'switching back lets go of them';
+
+    -- The worker's other functions are the server's alone.
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}', true);
+    ok := false;
+    begin
+      perform public.begin_video_token_refresh('00000000-0000-0000-0000-000000000001', 'zoom');
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'only the server refreshes keys';
+    ok := false;
+    begin
+      perform public.finish_video_meeting(gen_random_uuid(), now(), '1', 'https://zoom.us/j/1', '1');
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'only the server saves a made meeting';
+    ok := false;
+    begin
+      perform public.retry_video_meeting(gen_random_uuid(), 'x');
+    exception when insufficient_privilege then ok := true;
+    end;
+    assert ok, 'only the server schedules retries';
+    reset role;
+
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  assert not exists (select 1 from public.events where id = ev), 'the video meeting checks leave nothing behind';
+end $$;
+reset role;
+
+
+-- ---------------------------------------------------------------------------
+-- Spin to win at the booth (20270312000000_tmea_spin.sql): only the server spins and opens prize pages, one spin per
+-- email a day, retries keep their prize, stock never goes under zero, a typed email never opens someone's prize page,
+-- students leave nothing about themselves, booth leads aren't offer requests, and prizes and hours are admins' only.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  k constant text := 'tmea-2027';
+  today date := (now() at time zone 'America/Chicago')::date;
+  b_ent uuid;
+  tote uuid := gen_random_uuid();
+  pen uuid := gen_random_uuid();
+  sticker uuid := gen_random_uuid();
+  a uuid := gen_random_uuid();
+  b uuid := gen_random_uuid();
+  r jsonb;
+  r2 jsonb;
+  tok text;
+  n int;
+  ok boolean;
+  t text;
+begin
+  begin -- everything here is undone at the end
+    -- The clock, on the real dates: both sides of opening, closing, the 5 minutes after it, and the last day.
+    update public.campaigns set convention_starts_on = '2027-02-11', convention_ends_on = '2027-02-13' where key = k;
+    assert (public.booth_moment(k, '2027-02-10 12:00-06') ->> 'state') = 'early', 'booth: the day before is early';
+    assert (public.booth_moment(k, '2027-02-11 08:59:59-06') ->> 'state') = 'early', 'booth: a second before opening is early';
+    assert (public.booth_moment(k, '2027-02-11 09:00-06') ->> 'state') = 'open', 'booth: open at 9:00';
+    assert (public.booth_moment(k, '2027-02-11 16:59:59-06') ->> 'state') = 'open', 'booth: open until 5:00';
+    assert (public.booth_moment(k, '2027-02-11 17:00-06') ->> 'state') = 'evening', 'booth: closed at 5:00';
+    assert (public.booth_moment(k, '2027-02-11 17:00-06') ->> 'day') = '2027-02-12', 'booth: and Friday is next';
+    assert (public.booth_moment(k, '2027-02-12 07:00-06') ->> 'state') = 'early', 'booth: Friday morning is early, not closed';
+    assert (public.booth_moment(k, '2027-02-13 12:59-06') ->> 'state') = 'open', 'booth: Saturday until 1:00';
+    assert (public.booth_moment(k, '2027-02-13 13:00-06') ->> 'state') = 'over', 'booth: over after Saturday closes';
+    assert public.booth_spin_day(k, '2027-02-11 08:59:59-06') is null, 'booth: no spin before opening';
+    assert public.booth_spin_day(k, '2027-02-11 17:04:59-06') = '2027-02-11', 'booth: a spin sent just before closing still counts';
+    assert public.booth_spin_day(k, '2027-02-11 17:05-06') is null, 'booth: and 5 minutes later it doesn''t';
+
+    -- Today as the only convention day, open all day.
+    update public.campaigns set convention_starts_on = today, convention_ends_on = today where key = k;
+    insert into public.booth_days values (k, today, '00:00', '23:59:59', '15:00');
+    insert into public.booth_prizes (id, campaign, name, audience) values (tote, k, 'Tote bag', 'adults'), (pen, k, 'Pen', 'both'), (sticker, k, 'Sticker', 'students');
+    insert into public.booth_prize_days values (tote, today, 1), (pen, today, 0), (sticker, today, 1);
+
+    -- Visitors and hosts reach only the public read, and it has no amounts or people.
+    foreach t in array array['anon', 'authenticated'] loop
+      execute format('set local role %I', t);
+      perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}', true);
+      r := public.booth_page('tmea');
+      assert r -> 'adults' = '["Tote bag"]' and r -> 'students' = '["Sticker"]', 'booth: only prizes with some left are on the wheels';
+      assert not r ?| array['prizes', 'kits', 'entrants'], 'booth: the page''s read has no amounts';
+      begin perform 1 from public.booth_entrants; raise exception 'FAIL: % read booth entrants', t; exception when insufficient_privilege then null; end;
+      begin perform 1 from public.booth_spins; raise exception 'FAIL: % read booth spins', t; exception when insufficient_privilege then null; end;
+      begin perform 1 from public.booth_student_poll; raise exception 'FAIL: % read the student poll', t; exception when insufficient_privilege then null; end;
+      begin perform public.booth_spin(k, a, 'Dana Whitfield', 'dana@example.org', 'Cedar Ridge', 'director', null, false, null); raise exception 'FAIL: % spun without the server', t; exception when insufficient_privilege then null; end;
+      begin perform public.booth_student_spin(k, a, '', '', ''); raise exception 'FAIL: % spun as a student without the server', t; exception when insufficient_privilege then null; end;
+      begin perform public.booth_prize_page('x'); raise exception 'FAIL: % opened a prize page without the server', t; exception when insufficient_privilege then null; end;
+      begin perform public.booth_spin_done(k, a); raise exception 'FAIL: % read a spin', t; exception when insufficient_privilege then null; end;
+      begin perform public.booth_claim_emails(); raise exception 'FAIL: % claimed booth emails', t; exception when insufficient_privilege then null; end;
+      begin perform public.booth_email_done(a, true); raise exception 'FAIL: % marked booth emails', t; exception when insufficient_privilege then null; end;
+      begin perform public.purge_booth(); raise exception 'FAIL: % purged the booth', t; exception when insufficient_privilege then null; end;
+      begin perform public.admin_booth('tmea'); raise exception 'FAIL: % opened the booth admin', t; exception when insufficient_privilege then null; end;
+      begin perform public.admin_save_booth_prize(k, null, 'Hat', 'adults', '{}'); raise exception 'FAIL: % added a prize', t; exception when insufficient_privilege then null; end;
+      begin perform public.admin_change_booth_stock(tote, today, 5); raise exception 'FAIL: % changed stock', t; exception when insufficient_privilege then null; end;
+      begin perform public.admin_remove_booth_prize(tote); raise exception 'FAIL: % removed a prize', t; exception when insufficient_privilege then null; end;
+      begin perform public.admin_change_booth_kits(k, 1); raise exception 'FAIL: % changed the kits', t; exception when insufficient_privilege then null; end;
+      begin perform public.admin_save_booth_hours(k, true, '1', '[]'); raise exception 'FAIL: % changed the hours', t; exception when insufficient_privilege then null; end;
+      begin perform 1 from public.admin_booth_poll(k); raise exception 'FAIL: % downloaded the poll', t; exception when insufficient_privilege then null; end;
+      reset role;
+    end loop;
+
+    -- An adult's first spin: a prize, a code, a private page, an email owed, and a lead card that isn't an offer request.
+    set local role service_role;
+    r := public.booth_spin(k, a, ' Dana  Whitfield ', 'Dana@Example.org', 'Cedar Ridge High School', 'director', null, true, 'food');
+    assert r ->> 'status' = 'won' and r ->> 'prize' = 'Tote bag', 'booth: the first spin wins what''s left';
+    tok := r ->> 'token';
+    assert char_length(tok) = 64, 'booth: a new email opens its own prize page';
+    r2 := public.booth_spin(k, a, 'Dana Whitfield', 'dana@example.org', 'Cedar Ridge High School', 'director', null, true, 'food');
+    assert r2 = r, 'booth: sending the same spin again gives the same answer';
+    assert public.booth_spin_done(k, a) = r, 'booth: and so does looking it up';
+    r2 := public.booth_prize_page(tok);
+    assert r2 -> 'spin' ->> 'prize' = 'Tote bag' and (r2 ->> 'entries')::int = 2, 'booth: the form and the news box are 2 entries';
+    assert public.booth_prize_page('nope') is null, 'booth: a wrong link opens nothing';
+    reset role;
+    assert (select count(*) from public.booth_spins where campaign = k) = 1, 'booth: one spin was saved';
+    assert public.booth_left(tote, today) = 0, 'booth: the stock went down';
+    assert (select booth_only and campaign is null and in_time is null and booth_campaign = k and news_opt_in_at is not null
+              from public.pilot_requests where email = 'dana@example.org'), 'booth: a lead card, not an offer request';
+
+    -- The same email again today: no second spin, and nothing that opens the page.
+    set local role service_role;
+    r := public.booth_spin(k, b, 'Someone Else', 'dana@example.org', 'Elsewhere', 'director', null, false, null);
+    assert r ->> 'status' = 'again' and r ->> 'token' is null and not r ? 'prize', 'booth: one spin per email a day, and no page for a typed email';
+    -- Out of prizes: still a lead, still in the drawing, and no spin used.
+    r := public.booth_spin(k, b, 'Marcus Hale', 'marcus@example.org', 'Lakeview', 'other', 'Private teacher', false, null);
+    assert r ->> 'status' = 'out' and r ->> 'token' is not null, 'booth: an empty wheel still enters the drawing';
+    reset role;
+    assert (select sum(amount) from public.booth_entries e join public.booth_entrants x on x.id = e.entrant_id where x.email = 'marcus@example.org') = 1, 'booth: with 1 entry';
+    update public.booth_prize_days set amount = 3 where prize_id = pen;
+    set local role service_role;
+    -- A known email from another device: it wins, with the code, but the page's link only goes to the email.
+    r := public.booth_spin(k, b, 'Not Marcus', 'marcus@example.org', 'Elsewhere', 'other', 'x', false, null);
+    assert r ->> 'status' = 'won' and r ->> 'token' is null and r ->> 'code' ~ '^[A-HJ-NP-Z2-9]{6}$', 'booth: a known email from elsewhere can''t open the page';
+    assert public.booth_spin_done(k, b) ->> 'token' is null, 'booth: not by retrying either';
+    reset role;
+    assert (select name from public.booth_entrants where email = 'marcus@example.org') = 'Marcus Hale', 'booth: a typed name doesn''t replace the first one';
+    begin
+      perform public.booth_spin(k, gen_random_uuid(), 'Bo Lane', 'not-an-email', 'Lakeside', 'director', null, false, null);
+      raise exception 'FAIL: the booth took a bad email';
+    exception when sqlstate 'P0001' then
+      if sqlerrm like 'FAIL%' then raise; end if;
+    end;
+
+    -- The email: claimed once, retried after a failure, done when sent.
+    set local role service_role;
+    r := public.booth_claim_emails();
+    assert jsonb_array_length(r) = 2, 'booth: both emails are owed';
+    assert jsonb_array_length(public.booth_claim_emails()) = 0, 'booth: and claimed once';
+    perform public.booth_email_done((x ->> 'entrant')::uuid, x ->> 'email' = 'marcus@example.org') from jsonb_array_elements(r) x;
+    reset role;
+    assert (select email_failed from public.booth_entrants where email = 'dana@example.org'), 'booth: a failed email is known';
+    update public.booth_entrants set email_tried_at = now() - interval '3 minutes', email_sent_at = email_sent_at + interval '1 second' where campaign = k;
+    set local role service_role;
+    r := public.booth_claim_emails();
+    assert jsonb_array_length(r) = 1 and r -> 0 ->> 'email' = 'dana@example.org', 'booth: only the failed one is tried again';
+
+    -- Students: a prize and counted answers, with nothing about them.
+    b := gen_random_uuid();
+    r := public.booth_student_spin(k, b, 'high', 'trumpet', 'Dana Whitfield, 555-0100');
+    assert r ->> 'status' = 'won', 'booth: a student wins';
+    assert public.booth_student_spin(k, b, 'high', 'trumpet', 'food') = r, 'booth: a student''s retry is the same prize';
+    perform public.booth_student_spin(k, gen_random_uuid(), '', '', '');
+    reset role;
+    assert (select count(*) = 1 and sum(answers) = 1 and max(poll) = '' from public.booth_student_poll where campaign = k), 'booth: answers count once, only ones on the list, and skipping leaves nothing';
+    assert (select array_agg(attname::text order by attnum) from pg_attribute where attrelid = 'public.booth_student_spins'::regclass and attnum > 0 and not attisdropped)
+             = array['id', 'campaign', 'day', 'prize_id'], 'booth: a student''s spin has no name, email, school, device, address, or time';
+    assert (select array_agg(attname::text order by attnum) from pg_attribute where attrelid = 'public.booth_student_poll'::regclass and attnum > 0 and not attisdropped)
+             = array['campaign', 'level', 'part', 'poll', 'answers'], 'booth: nor do their answers';
+
+    -- The odds: never an empty prize, never the other wheel's.
+    update public.booth_prize_days set amount = 500 where prize_id = tote;
+    for i in 1..60 loop
+      assert public.booth_pick(k, today, false) in (tote, pen), 'booth: adults win from their wheel';
+      assert public.booth_pick(k, today, true) is distinct from tote, 'booth: students never win an adult prize';
+    end loop;
+
+    -- Never picked up: back on the wheel the next day, once the day has closed.
+    insert into public.booth_days values (k, today - 1, '00:00', '12:00', '11:00');
+    update public.booth_spins set day = today - 1 where id = a;
+    assert public.booth_came_back(tote, today) = 1, 'booth: a prize not picked up comes back the next day';
+    assert public.booth_came_back(tote, today, ((today - 1) + time '11:59') at time zone 'America/Chicago') = 0, 'booth: not before that day closes';
+    update public.booth_spins set picked_up_at = now() where id = a;
+    assert public.booth_came_back(tote, today) = 0, 'booth: a picked up one doesn''t';
+
+    -- Admins: prizes, stock, hours, and the download.
+    insert into public.platform_admins (user_id) values ('00000000-0000-0000-0000-000000000002') on conflict do nothing;
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","email":"director@example.com"}', true);
+    assert (public.admin_booth('tmea') ->> 'in_drawing')::int = 2, 'booth: the admin sees how many are in the drawing';
+    a := public.admin_save_booth_prize(k, null, 'Lanyard', 'both', jsonb_build_object(today::text, 5));
+    assert public.admin_change_booth_stock(a, today, 2) = '{"left": 7, "by": 2}', 'booth: stock goes up';
+    assert public.admin_change_booth_stock(a, today, -50) = '{"left": 0, "by": -7}', 'booth: and never under none, saying what really changed';
+    -- One that came back from the day before can be taken off, and put back.
+    reset role;
+    insert into public.booth_entrants (campaign, email, name, school, role) values (k, 'back@example.org', 'Back Again', 'Cedar Ridge High School', 'director') returning id into b_ent;
+    insert into public.booth_spins (id, entrant_id, campaign, day, prize_id, code) values (gen_random_uuid(), b_ent, k, today - 1, a, 'BACK22');
+    set local role authenticated;
+    assert public.admin_change_booth_stock(a, today, -1) = '{"left": 0, "by": -1}', 'booth: a prize that came back can be taken off';
+    assert public.admin_change_booth_stock(a, today, 1) = '{"left": 1, "by": 1}', 'booth: and put back';
+    reset role;
+    delete from public.booth_entrants where id = b_ent;
+    set local role authenticated;
+    n := (public.admin_change_booth_kits(k, 6) ->> 'left')::int;
+    assert n = 6 and public.admin_change_booth_kits(k, -50) = '{"left": 0, "by": -6}', 'booth: kits never go under none';
+    begin
+      perform public.admin_save_booth_prize(k, null, 'lanyard', 'both', '{}');
+      raise exception 'FAIL: two prizes with one name';
+    exception when sqlstate 'P0001' then if sqlerrm like 'FAIL%' then raise; end if;
+    end;
+    begin
+      perform public.admin_save_booth_prize(k, pen, 'Pen', 'both', jsonb_build_object(today::text, 0));
+      raise exception 'FAIL: an amount went under what was won';
+    exception when sqlstate 'P0001' then if sqlerrm like 'FAIL%' then raise; end if;
+    end;
+    begin
+      perform public.admin_save_booth_hours(k, true, '1234', jsonb_build_array(jsonb_build_object('day', today, 'opens', '09:00', 'closes', '17:00', 'drawing', '18:00')));
+      raise exception 'FAIL: a drawing after closing';
+    exception when sqlstate 'P0001' then if sqlerrm like 'FAIL%' then raise; end if;
+    end;
+    begin
+      perform public.admin_save_booth_hours(k, true, '1234', jsonb_build_array(jsonb_build_object('day', today, 'opens', null, 'closes', null, 'drawing', null)));
+      raise exception 'FAIL: closed a day people had spun on';
+    exception when sqlstate 'P0001' then if sqlerrm like 'FAIL%' then raise; end if;
+    end;
+    perform public.admin_save_booth_hours(k, false, ' 1234 ', jsonb_build_array(jsonb_build_object('day', today, 'opens', '09:00', 'closes', '17:00', 'drawing', '15:00')));
+    reset role;
+    update public.campaigns set convention_ends_on = today + 1 where key = k;
+    set local role authenticated;
+    perform public.admin_save_booth_hours(k, false, '1234', jsonb_build_array(jsonb_build_object('day', today + 1, 'opens', '09:00', 'closes', '17:00', 'drawing', '15:00')));
+    perform public.admin_save_booth_hours(k, false, '1234', jsonb_build_array(jsonb_build_object('day', today + 1, 'opens', null, 'closes', null, 'drawing', null)));
+    assert (select d ->> 'opens' is null from jsonb_array_elements(public.admin_booth('tmea') -> 'days') d where (d ->> 'day')::date = today + 1), 'booth: a day saved with no times is closed';
+    reset role;
+    update public.campaigns set convention_ends_on = today where key = k;
+    set local role authenticated;
+    assert not exists (select 1 from public.admin_booth_poll(k) p where p.who = 'student' and p.day is not null), 'booth: student lines have no day';
+    assert exists (select 1 from public.admin_booth_poll(k) p where p.who = 'director' and p.day = today and p.poll = 'food'), 'booth: adult lines keep the day and the role';
+    perform public.admin_remove_booth_prize(a);
+    reset role;
+    assert (select booth = '1234' and not drawing_on from public.campaigns where key = k), 'booth: the hours page saves the booth and the drawing';
+    assert not public.booth_page('tmea') -> 'adults' ? 'Lanyard', 'booth: a removed prize is off the wheels';
+
+    -- Asking for the offer after spinning: the same card becomes a new request. The booth alone never reached the digest.
+    set local role service_role;
+    assert not public.claim_campaign_digest(k, true)::text like '%dana@example.org%', 'booth: a lead is never in the offer''s digest';
+    update public.pilot_requests set status = 'declined' where email = 'dana@example.org';
+    r := public.submit_campaign_request(k, 'Dana Whitfield', 'dana@example.org', 'Cedar Ridge High School', null, array['band'], 'director', null, false, null, null);
+    assert r ->> 'status' = 'saved', 'booth: asking for the offer after a spin is a new request';
+    assert public.claim_campaign_digest(k, true)::text like '%dana@example.org%', 'booth: and it''s in the digest';
+    reset role;
+    assert (select count(*) = 1 and bool_and(campaign = k and booth_campaign = k and not booth_only and status = 'new') from public.pilot_requests where email = 'dana@example.org'), 'booth: on the one card';
+
+    -- Deleted after 90 days, both sides; the card stays.
+    update public.campaigns set convention_starts_on = today - 90, convention_ends_on = today - 90 where key = k;
+    assert public.purge_booth() = 0, 'booth: kept through day 90';
+    update public.campaigns set convention_starts_on = today - 91, convention_ends_on = today - 91 where key = k;
+    assert public.purge_booth() = 2, 'booth: and deleted the day after';
+    assert not exists (select 1 from public.booth_spins) and not exists (select 1 from public.booth_entries)
+           and not exists (select 1 from public.booth_student_spins), 'booth: spins, codes, and entries go with them';
+    assert exists (select 1 from public.pilot_requests where email = 'marcus@example.org'), 'booth: the lead cards stay';
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+end $$;
+reset role;
+
+-- ---------------------------------------------------------------------------
+-- The booth's laptop, claim codes, drawing, and screen (20270313000000_tmea_booth.sql): a pass is needed to spin on the
+-- laptop, an offline spin is saved once with its own prize and time, the PIN locks, only admins draw, a name is drawn
+-- once a day and never after winning, a retry never draws twice, kits are never promised twice, a prize is handed out
+-- once, and the screen shows first names and last initials only.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  k constant text := 'tmea-2027';
+  today date := (now() at time zone 'America/Chicago')::date;
+  tote uuid := gen_random_uuid();
+  pen uuid := gen_random_uuid();
+  sticker uuid := gen_random_uuid();
+  a uuid; b uuid; c uuid; d uuid; e uuid;
+  lap uuid; lap2 uuid; scr uuid;
+  h text := repeat('a', 64);
+  h2 text := repeat('b', 64);
+  hs text := repeat('c', 64);
+  pin text := repeat('p', 60);
+  tok text := repeat('0123456789abcdef', 4);
+  r jsonb;
+  t text;
+  n int;
+begin
+  begin -- everything here is undone at the end
+    delete from public.booth_days where campaign = k;
+    update public.campaigns set convention_starts_on = today, convention_ends_on = today, drawing_on = true, drawing_kits = 2 where key = k;
+    insert into public.booth_days values (k, today, '00:00', '23:59:59', '00:00:01');
+    insert into public.booth_prizes (id, campaign, name, audience) values (tote, k, 'Tote bag', 'adults'), (pen, k, 'Pen', 'adults'), (sticker, k, 'Sticker', 'students');
+    insert into public.booth_prize_days values (tote, today, 5), (pen, today, 5), (sticker, today, 5);
+    insert into public.platform_admins (user_id) values ('00000000-0000-0000-0000-000000000002') on conflict do nothing;
+
+    -- Nobody signed in or out reads the tables or calls the server's functions; someone who isn't an admin can't run the booth.
+    foreach t in array array['booth_devices', 'booth_laptop_repeats', 'booth_draws'] loop
+      assert not has_table_privilege('anon', 'public.' || t, 'select') and not has_table_privilege('authenticated', 'public.' || t, 'select'), 'floor: ' || t || ' is private';
+    end loop;
+    select count(*) into n from pg_proc p where p.pronamespace = 'public'::regnamespace
+       and p.proname in ('booth_draw_state', 'booth_short_name', 'booth_laptop_day', 'booth_in_drawing', 'booth_kits_held', 'booth_spin', 'booth_student_spin', 'booth_laptop_ping', 'booth_laptop_pass',
+                         'booth_laptop_spin', 'booth_laptop_student_spin', 'booth_pin_try', 'booth_laptop_end', 'booth_screen', 'booth_claim_draw_email', 'booth_draw_email_done', 'booth_spin_card',
+                         'booth_prize_page', 'purge_booth')
+       and not has_function_privilege('anon', p.oid, 'execute') and not has_function_privilege('authenticated', p.oid, 'execute') and has_function_privilege('service_role', p.oid, 'execute');
+    assert n = 19, 'floor: only the server calls the server''s functions (' || n || ')';
+    set local role authenticated;
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","email":"host@example.com"}', true);
+    foreach t in array array[
+      format('select public.admin_start_booth_device(%L, ''laptop'', %L, %L)', k, h, pin), format('select public.admin_set_booth_pin(%L, %L)', k, pin),
+      'select public.admin_booth_floor(''tmea'')', format('select public.admin_arm_booth(%L, ''now'')', k), format('select public.admin_booth_draw(%L, gen_random_uuid(), ''now'')', k),
+      'select public.admin_decide_booth_draw(gen_random_uuid(), ''won'')', format('select public.admin_booth_code(%L, ''ABC234'')', k), format('select public.admin_booth_find(%L, ''da'')', k),
+      'select public.admin_booth_pick_up(gen_random_uuid())'] loop
+      begin
+        execute t;
+        raise exception 'FAIL: not an admin, but this worked: %', t;
+      exception when insufficient_privilege then null;
+      end;
+    end loop;
+
+    -- The laptop: its pass, an online spin (handed out right away), and a wrong secret.
+    perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000002","email":"director@example.com"}', true);
+    lap := public.admin_start_booth_device(k, 'laptop', h, pin);
+    scr := public.admin_start_booth_device(k, 'screen', hs);
+    set local role service_role;
+    assert public.booth_laptop_ping(lap, h2, 0) is null, 'floor: a wrong secret gets nothing';
+    assert public.booth_laptop_ping(scr, hs, 0) is null, 'floor: the screen''s pass isn''t the laptop''s';
+    r := public.booth_laptop_ping(lap, h, 3);
+    assert (r ->> 'on')::boolean and jsonb_array_length(r -> 'stock') = 3 and not r::text like '%pin%', 'floor: the laptop gets the stock, and never the PIN';
+    assert public.booth_laptop_spin(lap, h2, gen_random_uuid(), 'No Pass', 'nopass@example.org', 'School', 'director', null, false, null) ->> 'status' = 'ended', 'floor: no spin without the pass';
+    a := gen_random_uuid();
+    r := public.booth_laptop_spin(lap, h, a, 'Dana Whitfield', 'dana@example.org', 'Cedar Ridge High School', 'director', null, true, null);
+    assert r ->> 'status' = 'won' and (r ->> 'entries')::int = 2, 'floor: a spin on the laptop, with news';
+    assert (select picked_up_at is not null from public.booth_spins where id = a), 'floor: and it''s handed out';
+
+    -- Offline: saved later with its own prize, time, and page link; sent twice, it counts once.
+    b := gen_random_uuid();
+    r := public.booth_laptop_spin(lap, h, b, 'Marcus Lee', 'marcus@example.org', 'Lakeview', 'administrator', null, false, null, now() - interval '3 days', pen, tok);
+    perform public.booth_laptop_spin(lap, h, b, 'Marcus Lee', 'marcus@example.org', 'Lakeview', 'administrator', null, false, null, now(), pen, tok);
+    assert (select count(*) = 1 and bool_and(prize_id = pen and day = today and picked_up_at >= now() - interval '1 minute') from public.booth_spins where entrant_id = (r ->> 'entrant')::uuid),
+           'floor: an offline spin keeps its prize, its time is never before the laptop started, and it counts once';
+    assert public.booth_prize_page(tok) is not null, 'floor: the link the laptop showed opens the prize page';
+    assert public.booth_left(pen, today) = 4 - (select count(*) from public.booth_spins where id = a and prize_id = pen), 'floor: and the stock went down';
+    -- The same person again offline, unknown to the laptop: the second prize comes off the stock once, and never opens their page.
+    c := gen_random_uuid();
+    n := public.booth_left(tote, today);
+    r := public.booth_laptop_spin(lap, h, c, 'Marcus Lee', 'marcus@example.org', 'Lakeview', 'administrator', null, false, null, now(), tote, repeat('9', 64));
+    perform public.booth_laptop_spin(lap, h, c, 'Marcus Lee', 'marcus@example.org', 'Lakeview', 'administrator', null, false, null, now(), tote, repeat('9', 64));
+    assert public.booth_left(tote, today) = n - 1, 'floor: a second prize handed out offline comes off once';
+    assert public.booth_prize_page(repeat('9', 64)) is null, 'floor: a typed email never gets a link to someone''s page';
+    -- The laptop gave up on an answer and handed out another prize: that's the one that counts.
+    d := gen_random_uuid();
+    perform public.booth_laptop_spin(lap, h, d, 'Priya Shah', 'priya@example.org', 'Oak Hill', 'booster', null, false, null);
+    perform public.booth_laptop_spin(lap, h, d, 'Priya Shah', 'priya@example.org', 'Oak Hill', 'booster', null, false, null, now(), pen, null);
+    assert (select prize_id = pen from public.booth_spins where id = d), 'floor: what the laptop handed out is what counts';
+    -- Students: counted, with nothing about them.
+    r := public.booth_laptop_student_spin(lap, h, gen_random_uuid(), 'high', null, null, now(), sticker);
+    assert public.booth_left(sticker, today) = 4, 'floor: a student''s offline prize comes off the stock';
+
+    -- The PIN: five tries, then a lock, which a new PIN from the phone lifts.
+    for i in 1..5 loop
+      r := public.booth_pin_try(lap, h);
+      assert r ->> 'pin_hash' = pin and not (r ->> 'locked')::boolean, 'floor: five tries';
+    end loop;
+    r := public.booth_pin_try(lap, h);
+    assert (r ->> 'locked')::boolean and r ->> 'pin_hash' is null, 'floor: then it locks';
+    set local role authenticated;
+    perform public.admin_set_booth_pin(k, repeat('q', 60));
+    set local role service_role;
+    assert public.booth_pin_try(lap, h) ->> 'pin_hash' = repeat('q', 60), 'floor: a new PIN opens it again';
+
+    -- An answer that got lost, and another prize handed out: the email goes again, about that one.
+    update public.booth_entrants set email_sent_at = now(), email_owed_at = now() - interval '1 hour' where email = 'marcus@example.org';
+    perform public.booth_laptop_spin(lap, h, b, 'Marcus Lee', 'marcus@example.org', 'Lakeview', 'administrator', null, false, null, now(), pen, null);
+    assert (select email_owed_at < now() from public.booth_entrants where email = 'marcus@example.org'), 'floor: the same prize sends no second email';
+    perform public.booth_laptop_spin(lap, h, b, 'Marcus Lee', 'marcus@example.org', 'Lakeview', 'administrator', null, false, null, now(), tote, null);
+    assert (select email_owed_at = now() and not email_out from public.booth_entrants where email = 'marcus@example.org'), 'floor: a changed prize does';
+    perform public.booth_laptop_spin(lap, h, b, 'Marcus Lee', 'marcus@example.org', 'Lakeview', 'administrator', null, false, null, now(), pen, null);
+
+    -- A new laptop turns the old one off; what the old one saved before that still arrives.
+    set local role authenticated;
+    lap2 := public.admin_start_booth_device(k, 'laptop', h2, pin);
+    set local role service_role;
+    assert not (public.booth_laptop_ping(lap, h, 1) ->> 'on')::boolean, 'floor: the old laptop is off';
+    assert public.booth_pin_try(lap, h) is null, 'floor: and its PIN does nothing';
+    assert public.booth_laptop_spin(lap, h, gen_random_uuid(), 'Live Spin', 'live@example.org', 'School', 'director', null, false, null) ->> 'status' = 'ended', 'floor: no new spins on it';
+    assert public.booth_laptop_spin(lap, h, gen_random_uuid(), 'Sam Ortiz', 'sam@example.org', 'Hill Country', 'assistant', null, false, null, now(), tote, null) ->> 'status' = 'won', 'floor: but saved ones arrive';
+    reset role;
+    update public.booth_devices set ended_at = now() - interval '3 days' where id = lap;
+    set local role service_role;
+    assert public.booth_laptop_spin(lap, h, gen_random_uuid(), 'Old Spin', 'old@example.org', 'School', 'director', null, false, null, now(), tote, null) ->> 'status' = 'ended', 'floor: for two days';
+
+    -- Started again the next morning, a laptop still holds yesterday's spins: they keep their day.
+    reset role;
+    update public.booth_devices set started_at = now() - interval '30 hours' where id = lap;
+    insert into public.booth_days (campaign, day, opens_at, closes_at, drawing_at) select k, today - 1, opens_at, closes_at, drawing_at from public.booth_days where campaign = k and day = today on conflict do nothing;
+    set local role service_role;
+    r := public.booth_laptop_spin(lap2, h2, gen_random_uuid(), 'Yes Terday', 'yesterday@example.org', 'School', 'director', null, false, null, now() - interval '24 hours', tote, null);
+    assert (select day = today - 1 from public.booth_spins where entrant_id = (r ->> 'entrant')::uuid), 'floor: yesterday''s spin stays yesterday''s';
+    assert not (select email_out from public.booth_entrants where id = (r ->> 'entrant')::uuid), 'floor: and its email is about the prize';
+    reset role;
+    delete from public.booth_entrants where email = 'yesterday@example.org';
+    delete from public.booth_days where campaign = k and day = today - 1;
+    set local role service_role;
+
+    -- Claim codes. A phone's spin isn't handed out yet.
+    e := gen_random_uuid();
+    perform public.booth_spin(k, e, 'Rosa Diaz', 'rosa@example.org', 'Bay High', 'director', null, false, null);
+    reset role;
+    select code into t from public.booth_spins where id = e;
+    set local role authenticated;
+    r := public.admin_booth_code(k, lower(left(t, 3)) || '-' || right(t, 3));
+    assert r ->> 'status' = 'good' and r ->> 'name' = 'Rosa Diaz', 'floor: a code typed any way finds the prize';
+    assert not r::text like '%rosa@example.org%', 'floor: without their email';
+    assert (public.admin_booth_pick_up(e) ->> 'done')::boolean, 'floor: handed out';
+    r := public.admin_booth_pick_up(e);
+    assert not (r ->> 'done')::boolean and r ->> 'status' = 'used', 'floor: and only once';
+    assert public.admin_booth_pick_up(e, true) ->> 'status' = 'good', 'floor: undone';
+    assert public.admin_booth_code(k, 'ZZZZZZ') is null, 'floor: an unknown code';
+    assert public.admin_booth_find(k, 'r') = '[]' and jsonb_array_length(public.admin_booth_find(k, 'ROSA')) = 1 and public.admin_booth_find(k, '%%') = '[]', 'floor: finding people by name';
+    reset role;
+    update public.booth_spins set day = today - 1 where id = e;
+    set local role authenticated;
+    assert public.admin_booth_code(k, t) ->> 'status' = 'late' and not (public.admin_booth_pick_up(e) ->> 'done')::boolean, 'floor: one that went back on the wheel can''t be handed out';
+
+    -- The drawing: two kits.
+    n := (public.admin_booth_floor('tmea') ->> 'people')::int;
+    assert n >= 4, 'floor: everyone with entries is in it';
+    perform public.admin_arm_booth(k, 'timed');
+    set local role service_role;
+    assert public.booth_screen(scr, hs) ->> 'armed' = 'timed', 'floor: the screen says which kind is next';
+    assert public.booth_screen(lap2, h2) is null, 'floor: the laptop''s pass doesn''t open the screen';
+    set local role authenticated;
+    a := gen_random_uuid();
+    perform public.admin_booth_draw(k, a, 'timed');
+    perform public.admin_booth_draw(k, a, 'timed');
+    r := public.admin_booth_floor('tmea');
+    assert jsonb_array_length(r -> 'draws') = 1 and (r ->> 'people')::int = n - 1 and (r ->> 'held')::int = 1 and (r ->> 'kits_left')::int = 1, 'floor: a retry never draws twice, and their kit is held';
+    assert (r -> 'draws' -> 0 ->> 'until')::timestamptz >= now() + interval '10 minutes', 'floor: at least 10 whole minutes';
+    b := gen_random_uuid();
+    perform public.admin_booth_draw(k, b, 'now');
+    begin
+      perform public.admin_booth_draw(k, gen_random_uuid(), 'now');
+      raise exception 'FAIL: a third name for two kits';
+    exception when sqlstate 'P0001' then if sqlerrm like 'FAIL%' then raise; end if;
+    end;
+    perform public.admin_decide_booth_draw(b, 'not_here');
+    c := gen_random_uuid();
+    perform public.admin_booth_draw(k, c, 'now');
+    begin
+      perform public.admin_decide_booth_draw(b, 'undo');
+      raise exception 'FAIL: undid someone after drawing again';
+    exception when sqlstate 'P0001' then if sqlerrm like 'FAIL%' then raise; end if;
+    end;
+    perform public.admin_decide_booth_draw(c, 'won');
+    perform public.admin_decide_booth_draw(c, 'won');
+    reset role;
+    assert (select drawing_kits from public.campaigns where key = k) = 1, 'floor: a win takes one kit, once';
+    assert (select count(distinct entrant_id) = 3 from public.booth_draws), 'floor: nobody is drawn twice in a day';
+    -- The timed one runs out of time: a minute's grace for the tap, then too late, and the kit is free again.
+    update public.booth_draws set until = now() - interval '30 seconds' where id = a;
+    set local role authenticated;
+    assert (public.admin_booth_floor('tmea') ->> 'kits_left')::int = 1, 'floor: a late winner''s kit is free';
+    perform public.admin_decide_booth_draw(a, 'won');
+    perform public.admin_decide_booth_draw(a, 'undo');
+    reset role;
+    assert (select drawing_kits from public.campaigns where key = k) = 1, 'floor: undo gives the kit back';
+    update public.booth_draws set kind = 'timed', until = now() - interval '2 minutes' where id = a;
+    set local role authenticated;
+    begin
+      perform public.admin_decide_booth_draw(a, 'won');
+      raise exception 'FAIL: won after their time ran out';
+    exception when sqlstate 'P0001' then if sqlerrm like 'FAIL%' then raise; end if;
+    end;
+    reset role;
+    select e2.token into t from public.booth_draws x join public.booth_entrants e2 on e2.id = x.entrant_id where x.id = a;
+    set local role service_role;
+    assert public.booth_prize_page(t) -> 'draw' ->> 'status' = 'late', 'floor: their prize page says they missed it';
+    assert public.booth_claim_draw_email(a) is null, 'floor: and no email goes out late';
+    r := public.booth_screen(scr, hs);
+    assert not r::text ~ '(Whitfield|Marcus Lee|Shah|Ortiz|Diaz|@|School|Cedar)', 'floor: the screen has no last names, emails, or schools';
+    -- The winner's email, once.
+    reset role;
+    update public.booth_draws set until = now() + interval '9 minutes' where id = a;
+    set local role service_role;
+    assert public.booth_claim_draw_email(a) ? 'email' and public.booth_claim_draw_email(a) is null, 'floor: one sender at a time';
+    perform public.booth_draw_email_done(a, true);
+    assert public.booth_claim_draw_email(a) is null, 'floor: and it''s sent once';
+    -- The next day: a past winner is out, and someone drawn but not here is back in.
+    reset role;
+    update public.booth_draws set day = today - 1;
+    select count(*) into n from public.booth_in_drawing(k, today) i join public.booth_draws x on x.entrant_id = i.entrant;
+    assert n = 2, 'floor: the winner is out for good, the others are back';
+    -- Past the convention, the screen is blank, and after 90 days it's all gone.
+    update public.campaigns set convention_starts_on = today - 91, convention_ends_on = today - 91 where key = k;
+    set local role service_role;
+    assert public.booth_screen(scr, hs) is null, 'floor: the screen''s pass ends with the convention';
+    perform public.purge_booth();
+    reset role;
+    assert not exists (select 1 from public.booth_draws) and not exists (select 1 from public.booth_devices) and not exists (select 1 from public.booth_laptop_repeats), 'floor: deleted after 90 days';
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+end $$;
+reset role;
+
+
+-- A call booked from a prize page (20270314000000_tmea_calls.sql): only the server ties one to a person, on our own
+-- booking page; 2 entries once; a new time follows, and canceling before the call takes them back.
+do $$
+declare
+  k text := 'tmea-2027';
+  today date := (now() at time zone 'America/Chicago')::date;
+  org uuid := gen_random_uuid();
+  ev uuid := gen_random_uuid();
+  other uuid := gen_random_uuid();
+  dana uuid := gen_random_uuid();
+  marcus uuid := gen_random_uuid();
+  card uuid := gen_random_uuid();
+  tok text := repeat('d', 64);
+  tok2 text := repeat('e', 64);
+  b1 uuid; b2 uuid; b3 uuid; b4 uuid;
+  t text;
+begin
+  begin -- everything here is undone at the end
+    foreach t in array array['booth_day_results(text,date)', 'booth_claim_day_email()', 'booth_day_email_done(text,date)', 'booth_call(text,uuid)', 'booth_call_event(text)', 'booth_call_follow()'] loop
+      assert not has_function_privilege('anon', 'public.' || t, 'execute') and not has_function_privilege('authenticated', 'public.' || t, 'execute'), 'calls: only the server runs ' || t;
+    end loop;
+    insert into public.organizations (id, name, slug) values (org, 'Calls Test', 'calls-test');
+    insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on, window_start, window_end, venue_name, venue_address)
+      select x.id, org, x.slug, x.slug, 'published', 'meeting', 'America/Chicago', today, today, now(), now() + interval '1 hour', 'Our office', '1 Main St, Austin, TX'
+        from (values (ev, 'talk-to-us-1a2b'), (other, 'someone-elses-3c4d')) x(id, slug);
+    insert into public.events (id, organization_id, name, slug, status, event_type, timezone, starts_on, ends_on, window_start, window_end, venue_name, venue_address)
+      values (gen_random_uuid(), org, 'Ended', 'ended-5e6f', 'published', 'meeting', 'America/Chicago', today - 1, today - 1, now() - interval '1 day', now() - interval '23 hours', 'Our office', '1 Main St, Austin, TX');
+    insert into public.pilot_requests (id, name, email, organization, status) values (card, 'Dana Whitfield', 'dana@example.org', 'Cedar Ridge', 'new');
+    insert into public.booth_entrants (id, campaign, email, name, school, role, token, request_id) values (dana, k, 'dana@example.org', 'Dana Whitfield', 'Cedar Ridge', 'director', tok, card), (marcus, k, 'marcus@example.org', 'Marcus Hale', 'Lakeview', 'director', tok2, null);
+    insert into public.booth_entries values (dana, 'form', 1), (marcus, 'form', 1);
+    insert into public.conference_bookings (event_id, starts_at, parents, meeting_mode) values (ev, now() + interval '3 days', '[{"name":"Dana Whitfield","email":"dana@example.org"}]', 'video') returning access_token into b1;
+    insert into public.conference_bookings (event_id, starts_at, parents, meeting_mode) values (ev, now() + interval '4 days', '[{"name":"Dana Whitfield","email":"d2@example.org"}]', 'video') returning access_token into b2;
+    insert into public.conference_bookings (event_id, starts_at, parents, meeting_mode) values (other, now() + interval '3 days', '[{"name":"Dana Whitfield","email":"dana@example.org"}]', 'video') returning access_token into b3;
+
+    -- No call link, one to another site, a page that isn't published, or one whose last day has passed: no entries are promised.
+    foreach t in array array[null, 'https://calendly.example.com/e/talk-to-us-1a2b/book', 'https://www.fieldcommandevents.com/e/nope/book', 'https://www.fieldcommandevents.com/e/ended-5e6f/book'] loop
+      update public.campaigns set call_link = t where key = k;
+      assert (public.booth_page('tmea') ->> 'calls')::boolean = false and not public.booth_call(tok, b1), 'calls: only on our own booking page';
+    end loop;
+    update public.campaigns set call_link = 'https://www.fieldcommandevents.com/e/talk-to-us-1a2b/book' where key = k;
+
+    set local role service_role;
+    assert (public.booth_page('tmea') ->> 'calls')::boolean, 'calls: on';
+    assert public.booth_prize_page(tok) ->> 'call_at' is null, 'calls: none yet';
+    assert not public.booth_call(tok, b3) and not public.booth_call(repeat('f', 64), b1) and not public.booth_call(tok, gen_random_uuid()), 'calls: another event, a wrong link, or no booking earns nothing';
+    assert public.booth_call(tok, b1) and public.booth_call(tok, b1), 'calls: tied, and a retry is fine';
+    assert not public.booth_call(tok2, b1), 'calls: one call never counts for two people';
+    assert not public.booth_call(tok, b2), 'calls: a second call earns nothing more';
+    assert (public.booth_prize_page(tok) ->> 'entries')::int = 3 and public.booth_prize_page(tok) ->> 'call_at' is not null, 'calls: 2 more entries';
+    assert (public.booth_prize_page(tok2) ->> 'entries')::int = 1, 'calls: nobody else''s changed';
+    reset role;
+    assert (select booth_call_at is not null from public.pilot_requests where id = card), 'calls: the card says a call is booked';
+
+    -- A new time, then someone else's cancel, then theirs.
+    update public.conference_bookings set starts_at = starts_at + interval '1 hour' where access_token = b1;
+    assert (select e.call_at = b.starts_at and r.booth_call_at = b.starts_at from public.booth_entrants e, public.conference_bookings b, public.pilot_requests r where e.id = dana and b.access_token = b1 and r.id = card), 'calls: a new time follows';
+    perform public.cancel_conference_booking(b2);
+    assert (select count(*) = 1 from public.booth_entries where kind = 'call'), 'calls: an untagged cancel changes nothing';
+    perform public.cancel_conference_booking(b1);
+    assert (select sum(amount) = 1 from public.booth_entries where entrant_id = dana) and (select call_at is null and call_booking is null from public.booth_entrants where id = dana)
+       and (select booth_call_at is null from public.pilot_requests where id = card), 'calls: canceling takes the entries back';
+
+    -- Booked again; cleaned up after the call happened: it still counts.
+    insert into public.conference_bookings (event_id, starts_at, parents, meeting_mode) values (ev, now() + interval '5 days', '[{"name":"Dana Whitfield","email":"dana@example.org"}]', 'video') returning access_token into b4;
+    assert public.booth_call(tok, b4), 'calls: booking again earns them again';
+    update public.conference_bookings set starts_at = now() - interval '1 hour' where access_token = b4;
+    delete from public.conference_bookings where access_token = b4;
+    assert (select sum(amount) = 3 from public.booth_entries where entrant_id = dana) and (select booth_call_at is not null from public.pilot_requests where id = card), 'calls: a call that happened stays';
+    delete from public.booth_entrants where id = dana;
+    assert (select booth_call_at is not null from public.pilot_requests where id = card), 'calls: the card keeps it after the booth''s data is gone';
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+end $$;
+reset role;
+
+
+-- The email after each booth day closes (20270314000000_tmea_calls.sql): from 30 minutes after closing, once, only
+-- for a day somebody came, with numbers that add up.
+do $$
+declare
+  k text := 'tmea-2027';
+  shut timestamp := (now() at time zone 'America/Chicago') - interval '31 minutes';
+  d date;
+  p uuid := gen_random_uuid();
+  a uuid := gen_random_uuid();
+  b uuid := gen_random_uuid();
+  c uuid := gen_random_uuid();
+  r jsonb;
+begin
+  begin -- everything here is undone at the end
+    assert not has_table_privilege('anon', 'public.booth_day_emails', 'select') and not has_table_privilege('authenticated', 'public.booth_day_emails', 'select'), 'day email: private';
+    d := shut::date;
+    delete from public.booth_days where campaign = k;
+    delete from public.booth_entrants where campaign = k;
+    delete from public.booth_student_spins where campaign = k;
+    delete from public.booth_student_poll where campaign = k;
+    delete from public.booth_devices where campaign = k;
+    update public.campaigns set drawing_on = true where key = k;
+    -- Just after midnight, a closing time 31 minutes ago can be too close to the day's start for the hours' rule: closed all but a second of it.
+    insert into public.booth_days values (k, d, '00:00', greatest(shut::time, '00:00:01'), '00:00'), (k, d + 1, '00:00', '23:59', '15:00');
+    insert into public.booth_prizes (id, campaign, name, audience) values (p, k, 'Tote bag', 'both');
+    assert public.booth_claim_day_email() is null, 'day email: none for a day nobody came';
+    insert into public.booth_entrants (id, campaign, email, name, school, role, poll, poll_day, created_at, email_failed) values
+      (a, k, 'a@example.org', 'Dana Whitfield', 'Cedar Ridge', 'director', 'waits', d, shut at time zone 'America/Chicago', false),
+      (b, k, 'b@example.org', 'Priya Shah', 'Westlake', 'director', null, null, shut at time zone 'America/Chicago', false),
+      (c, k, 'c@example.org', 'Sam Ortiz', 'Oak Hill', 'director', 'food', d, shut at time zone 'America/Chicago', true);
+    insert into public.booth_entries values (a, 'form', 1), (a, 'news', 1), (a, 'call', 2), (b, 'form', 1), (c, 'form', 1);
+    insert into public.booth_spins (id, entrant_id, campaign, day, prize_id, code, picked_up_at) values (gen_random_uuid(), a, k, d, p, 'AAAAAA', now()), (gen_random_uuid(), b, k, d, p, 'BBBBBB', null);
+    insert into public.booth_student_spins values (gen_random_uuid(), k, d, p), (gen_random_uuid(), k, d, null);
+    insert into public.booth_student_poll values (k, 'high', 'flute', 'waits', 3), (k, 'high', 'flute', '', 5);
+    insert into public.booth_draws (id, campaign, day, entrant_id, kind, status, until) values (gen_random_uuid(), k, d, a, 'now', 'won', null), (gen_random_uuid(), k, d, b, 'timed', 'waiting', now() - interval '1 hour');
+    set local role service_role;
+    r := public.booth_claim_day_email();
+    assert (r ->> 'leads')::int = 3 and (r ->> 'new')::int = 3 and (r ->> 'news')::int = 1 and (r ->> 'calls')::int = 1 and (r ->> 'students')::int = 2, 'day email: leads and students';
+    assert (r ->> 'handed_out')::int = 2 and (r ->> 'returned')::int = 1, 'day email: prizes';
+    assert (r ->> 'in_next')::int = 2 and (r -> 'next' ->> 'day')::date = d + 1, 'day email: the winner is out of tomorrow''s drawing, and someone who missed theirs is in it';
+    assert r -> 'winners' = '[{"name":"Dana Whitfield","school":"Cedar Ridge"}]' and r -> 'poll' = '{"waits":4,"food":1}', 'day email: winners, and the poll adds students and adults';
+    assert r -> 'no_email' -> 0 ->> 'name' = 'Sam Ortiz' and r -> 'missed' -> 0 ->> 'name' = 'Priya Shah' and not (r -> 'missed' -> 0 ->> 'undecided')::boolean, 'day email: who needs a look';
+    assert public.booth_claim_day_email() is null, 'day email: claimed once';
+    update public.booth_day_emails set tried_at = now() - interval '11 minutes';
+    assert public.booth_claim_day_email() is not null, 'day email: tried again after a failure';
+    perform public.booth_day_email_done(k, d);
+    update public.booth_day_emails set tried_at = now() - interval '11 minutes';
+    assert public.booth_claim_day_email() is null, 'day email: sent once';
+    reset role;
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+end $$;
+reset role;
+
+-- Self sign-up (20270316000000_self_sign_up.sql): off until switched on, nothing opens before the email is proven,
+-- and the new account sees nobody else's data.
+do $$
+declare
+  k text := 'tmea-2027';
+  boss uuid := gen_random_uuid();
+  dana uuid := gen_random_uuid();
+  helper uuid := gen_random_uuid();
+  other uuid;
+  s1 uuid := gen_random_uuid();
+  s2 uuid := gen_random_uuid();
+  s3 uuid := gen_random_uuid();
+  s4 uuid := gen_random_uuid();
+  hash text := '$2b$10$J0xpRF2/j7p0B8Nmgpf0Y.SrnUUE/YhWmPF5dIl9uYkXlu6OydNnq';
+  dev text := repeat('a', 64);
+  tok text := repeat('b', 64);
+  tok2 text := repeat('c', 64);
+  r jsonb;
+  org uuid;
+  org2 uuid;
+  ev uuid;
+  ent uuid := gen_random_uuid();
+  free date;
+  f text;
+begin
+  begin -- everything here is undone at the end
+    -- Private: only the server's key.
+    foreach f in array array['signups', 'signup_sends'] loop
+      assert not has_table_privilege('anon', 'public.' || f, 'select') and not has_table_privilege('authenticated', 'public.' || f, 'select, insert, update, delete'), 'sign-up: ' || f || ' is private';
+    end loop;
+    foreach f in array array['start_signup(uuid,text,text,text,text,text,text,text,text,text,text,boolean)', 'renew_signup(uuid,text,text,text,text)', 'signup_link(text,text)',
+        'signup_password_try(text)', 'open_signup(text,uuid,text)', 'signup_kind(text)', 'signup_free_until(text,text,text,date)', 'purge_signups()', 'take_signup_send(text)'] loop
+      assert not has_function_privilege('anon', 'public.' || f, 'execute') and not has_function_privilege('authenticated', 'public.' || f, 'execute'), 'sign-up: ' || f || ' is the server''s';
+    end loop;
+
+    insert into auth.users (id, email, email_confirmed_at) values (boss, 'boss-su@example.org', now()), (helper, 'helper-su@example.org', now());
+    insert into public.platform_admins (user_id) values (boss);
+    update public.plan_tiers set show_on_website = true, retired_at = null where code in ('event', 'schedule');
+    update public.campaigns set packages = array['event', 'schedule'], offer_ends_on = current_date + 30, free_through = '2027-07-31' where key = k;
+    update public.site_settings set self_signup_on = false;
+
+    -- Dates: the offer's, February 1 for other groups and Schedule Command, June 30 for schools, then a request.
+    assert public.signup_free_until(k, 'event', 'director') = '2027-07-31', 'sign-up: the offer''s date';
+    assert public.signup_free_until(null, 'event', 'teacher', '2027-01-05') = '2027-06-30' and public.signup_free_until(null, 'event', 'booster', '2027-06-30') = '2027-06-30', 'sign-up: schools have June 30';
+    assert public.signup_free_until(null, 'event', 'other', '2027-02-01') = '2027-02-01' and public.signup_free_until(null, 'schedule', 'teacher', '2027-01-05') = '2027-02-01', 'sign-up: February 1';
+    assert public.signup_free_until(null, 'event', 'other', '2027-02-02') is null and public.signup_free_until(null, 'event', 'staff', '2027-07-01') is null, 'sign-up: a request once the day has passed';
+
+    -- Off: nothing starts, whatever the page says. Only an admin switches it.
+    set local role service_role;
+    assert public.start_signup(s1, 'Dana-SU@example.org', 'Dana Whitfield', 'Lakeside Band', 'director', 'event', k, hash, dev, tok, 'x') ->> 'status' = 'off', 'sign-up: off means off';
+    reset role;
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', helper, 'email', 'helper-su@example.org', 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin perform public.admin_set_self_signup(true); assert false, 'sign-up: only an admin switches it';
+    exception when insufficient_privilege then null; end;
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', boss, 'email', 'boss-su@example.org', 'role', 'authenticated')::text, true);
+    perform public.admin_set_self_signup(true);
+    reset role;
+    assert (select count(*) = 1 from public.admin_log where action = 'self_signup_on' and admin_id = boss), 'sign-up: the switch is logged';
+
+    set local role service_role;
+    assert public.start_signup(s1, 'dana-su@example.org', 'Dana Whitfield', 'Lakeside Band', 'director', 'free', null, hash, dev, tok, null) ->> 'status' = 'package', 'sign-up: never the free package';
+    r := public.start_signup(s1, ' Dana-SU@example.org', 'Dana  Whitfield', 'Lakeside Band', 'director', 'event', k, hash, dev, tok, 'x');
+    assert r ->> 'status' = 'saved' and r ->> 'kind' = 'new', 'sign-up: saved';
+    assert public.start_signup(s1, 'dana-su@example.org', 'Dana Whitfield', 'Lakeside Band', 'director', 'event', k, hash, dev, tok2, 'x') ->> 'status' = 'duplicate', 'sign-up: a double tap is one';
+    reset role;
+    assert not exists (select 1 from auth.users where email = 'dana-su@example.org') and not exists (select 1 from public.organizations where name = 'Lakeside Band'), 'sign-up: nothing opens yet';
+    set local role service_role;
+
+    -- The link: this browser opens it, another needs the password, and ten wrong ones end it.
+    assert public.signup_link(tok, dev) ->> 'state' = 'open' and public.signup_link(tok, repeat('9', 64)) ->> 'state' = 'password' and public.signup_link(tok, null) ->> 'state' = 'password', 'sign-up: another browser needs the password';
+    assert public.signup_link(repeat('8', 64), dev) ->> 'state' = 'none', 'sign-up: a wrong link';
+    for i in 1..10 loop assert public.signup_password_try(tok), 'sign-up: ten tries'; end loop;
+    assert not public.signup_password_try(tok), 'sign-up: no eleventh try';
+
+    -- Sending again: once a minute, from the browser that signed up, and only the newest link works.
+    assert public.renew_signup(s1, dev, null, tok2) ->> 'status' = 'wait' and public.renew_signup(s1, repeat('9', 64), null, tok2) ->> 'status' = 'none', 'sign-up: wait a minute, and not from another browser';
+    update public.signups set link_sent_at = now() - interval '25 hours' where id = s1;
+    assert public.signup_link(tok, dev) ->> 'state' = 'expired', 'sign-up: links last 24 hours';
+    assert public.renew_signup(null, null, tok, tok2) ->> 'status' = 'saved', 'sign-up: a new link';
+    assert public.signup_link(tok, dev) ->> 'state' = 'none' and public.signup_link(tok2, dev) ->> 'state' = 'open', 'sign-up: only the newest link';
+
+    -- Off: no new links either. On: a wrong email can be put right 3 times.
+    reset role; update public.site_settings set self_signup_on = false; set local role service_role;
+    assert public.renew_signup(s1, dev, null, repeat('c', 64), 'else-su@example.org') ->> 'status' = 'off', 'sign-up: off sends nothing';
+    reset role; update public.site_settings set self_signup_on = true; set local role service_role;
+    perform public.start_signup('00000000-0000-4000-8000-00000000c106', 'typo0-su@example.org', 'Ty Po', 'Typo Band', 'director', 'event', k, hash, dev, repeat('d', 64), null);
+    for i in 1..3 loop assert public.renew_signup('00000000-0000-4000-8000-00000000c106', dev, null, md5('n' || i) || md5('m' || i), 'typo' || i || '-su@example.org') ->> 'status' = 'saved', 'sign-up: a corrected email'; end loop;
+    assert public.renew_signup('00000000-0000-4000-8000-00000000c106', dev, null, repeat('e', 64), 'typo4-su@example.org') ->> 'status' = 'often', 'sign-up: 3 corrections';
+
+    -- Limits stay with the address, whatever the sign-up.
+    perform public.start_signup(gen_random_uuid(), 'dana-su@example.org', 'Dana', 'Lakeside Band', 'director', 'event', k, hash, dev, repeat('1', 64), null);
+    perform public.start_signup(gen_random_uuid(), 'dana-su@example.org', 'Dana', 'Lakeside Band', 'director', 'event', k, hash, dev, repeat('2', 64), null);
+    assert public.start_signup(gen_random_uuid(), 'dana-su@example.org', 'Dana', 'Lakeside Band', 'director', 'event', k, hash, dev, repeat('3', 64), null) ->> 'status' = 'often', 'sign-up: four emails an hour';
+    reset role;
+
+    -- An offer that has ended counts as the website: its date and packages.
+    update public.campaigns set offer_ends_on = current_date - 1, packages = array['event'] where key = k;
+    set local role service_role;
+    assert public.start_signup('00000000-0000-4000-8000-00000000c105', 'late-su@example.org', 'Lee Ortiz', 'Late Band', 'director', 'event', k, hash, dev, repeat('b', 64), null) ->> 'status' = 'saved', 'sign-up: after the offer';
+    reset role;
+    assert (select campaign is null and free_until = '2027-06-30' from public.signups where email = 'late-su@example.org'), 'sign-up: an ended offer gives nothing';
+    update public.campaigns set offer_ends_on = current_date + 30, packages = array['event', 'schedule'] where key = k;
+
+    -- Opening needs that email's own proven sign-in.
+    begin perform public.open_signup(tok2, helper, 'su-lakeside'); assert false, 'sign-up: another person''s sign-in can''t open it';
+    exception when insufficient_privilege then null; end;
+    insert into auth.users (id, email, encrypted_password, created_at) values (dana, 'dana-su@example.org', 'someone else''s', now() - interval '1 hour');
+    assert public.signup_link(tok2, dev) ->> 'state' = 'password', 'sign-up: an unproven sign-in is asked for the password';
+    begin perform public.open_signup(tok2, dana, 'su-lakeside'); assert false, 'sign-up: the email must be proven';
+    exception when insufficient_privilege then null; end;
+    update auth.users set email_confirmed_at = now() where id = dana;
+    assert (select encrypted_password = '' from auth.users where id = dana), 'sign-up: a password typed before the email was proven never works';
+    update auth.users set encrypted_password = 'their own', email_confirmed_at = now() where id = dana;
+    assert (select encrypted_password = 'their own' from auth.users where id = dana), 'sign-up: their own password stays';
+    insert into auth.users (id, email, encrypted_password, created_at) values ('00000000-0000-4000-8000-00000000c107', 'made-su@example.org', 'ours', now());
+    update auth.users set email_confirmed_at = now() where id = '00000000-0000-4000-8000-00000000c107';
+    assert (select encrypted_password = 'ours' from auth.users where id = '00000000-0000-4000-8000-00000000c107'), 'sign-up: a sign-in we make and confirm in one step keeps its password';
+
+    insert into public.pilot_requests (name, email, organization, campaign, booth_only) values ('Dana', 'dana-su@example.org', 'Lakeside', k, true);
+    insert into public.booth_entrants (id, campaign, email, name, school, role) values (ent, k, 'dana-su@example.org', 'Dana Whitfield', 'Lakeside', 'director');
+    insert into public.booth_entries values (ent, 'form', 1);
+    set local role service_role;
+    org := public.open_signup(tok2, dana, 'su-lakeside');
+    assert public.open_signup(tok2, dana, 'su-lakeside-2') = org, 'sign-up: opening twice is one account';
+    reset role;
+    assert (select o.name = 'Lakeside Band' and o.package = 'event' and o.subscription_status = 'comped' and o.free_until = '2027-07-31' and o.campaign = k and o.self_signup_at is not null
+              from public.organizations o where o.id = org), 'sign-up: the package and the pilot they chose';
+    assert (select count(*) = 1 from public.organization_members where user_id = dana and role = 'owner' and organization_id = org), 'sign-up: they host it';
+    assert (select count(*) = 1 and bool_and(status = 'set_up' and organization_id = org and not booth_only and plan_code = 'event') from public.pilot_requests where email = 'dana-su@example.org'), 'sign-up: their card moves to Set up';
+    assert (select password_hash is null and opened_at is not null from public.signups where id = s1) and (select count(*) > 1 and bool_and(password_hash is null) from public.signups where email = 'dana-su@example.org')
+       and public.signup_link(repeat('1', 64), dev) ->> 'state' = 'used', 'sign-up: no password copies are left, and other sign-ups open nothing';
+    assert public.signup_link(tok2, dev) ->> 'state' = 'used', 'sign-up: a used link';
+
+    -- They see their own account, and nobody else's.
+    select id into other from public.organizations where id <> org limit 1;
+    assert other is not null, 'sign-up: another account to look for';
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', dana, 'email', 'dana-su@example.org', 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    assert (select count(*) = 1 and bool_and(id = org) from public.organizations), 'sign-up: only their own account';
+    assert not exists (select 1 from public.events where organization_id <> org and status = 'draft') and not exists (select 1 from public.organization_members where organization_id <> org)
+       and not exists (select 1 from public.profiles where id <> dana), 'sign-up: nobody else''s drafts, team, or details';
+    assert (public.my_drawing_entries() ->> 'entries')::int = 1 and not (public.my_drawing_entries() ->> 'earned')::boolean, 'sign-up: entries before';
+    insert into public.events (organization_id, name, slug, starts_on, ends_on, window_start, window_end, venue_address, event_type, created_by)
+    values (org, 'Spring Concert', 'spring-concert', current_date + 60, current_date + 60, now() + interval '60 days', now() + interval '60 days 3 hours', '1 Main St', 'volunteer', dana) returning id into ev;
+    insert into public.events (organization_id, name, slug, starts_on, ends_on, window_start, window_end, venue_address, event_type, created_by)
+    values (org, 'Fall Concert', 'fall-concert', current_date + 90, current_date + 90, now() + interval '90 days', now() + interval '90 days 3 hours', '1 Main St', 'volunteer', dana);
+    assert (public.my_drawing_entries() ->> 'entries')::int = 4 and (public.my_drawing_entries() ->> 'earned')::boolean, 'sign-up: the first event adds 3, once';
+    begin update public.organizations set package = 'free', free_until = '2030-01-01' where id = org; assert false, 'sign-up: nobody changes their own dates';
+    exception when insufficient_privilege then null; end;
+    reset role;
+
+    -- A new account sends fewer invitations.
+    insert into public.invitation_sends (organization_id) select org from generate_series(1, 15);
+    begin insert into public.invitation_sends (organization_id) values (org); assert false, 'sign-up: 15 invitations an hour';
+    exception when sqlstate 'P0001' then null; end;
+    insert into public.invitation_sends (organization_id) select other from generate_series(1, 16);
+
+    -- Someone who hosts already, and someone who only signs in to help.
+    set local role service_role;
+    assert public.start_signup(s2, 'dana-su@example.org', 'Dana', 'Second', 'director', 'event', null, hash, dev, repeat('4', 64), null) ->> 'status' = 'often', 'sign-up: the hour''s limit still holds';
+    reset role; delete from public.signup_sends; set local role service_role;
+    assert public.start_signup(s2, 'dana-su@example.org', 'Dana', 'Second', 'director', 'event', null, hash, dev, repeat('4', 64), null) ->> 'kind' = 'existing', 'sign-up: already an account';
+    assert public.signup_link(repeat('4', 64), dev) ->> 'state' = 'used', 'sign-up: their link opens nothing';
+    begin perform public.open_signup(repeat('4', 64), dana, 'su-second'); assert false, 'sign-up: no second account';
+    exception when sqlstate 'P0001' then null; end;
+    assert public.start_signup(s3, 'helper-su@example.org', 'Hal Reed', 'Oak PTA', 'booster', 'schedule', null, hash, dev, repeat('5', 64), null) ->> 'kind' = 'finish', 'sign-up: they only help';
+    perform public.start_signup(s3, 'helper-su@example.org', 'Hal Reed', 'Oak PTA', 'booster', 'schedule', null, hash, dev, repeat('5', 64), null);
+    assert (select password_hash is null from public.signups where id = s3), 'sign-up: their typed password isn''t kept';
+    assert public.signup_link(repeat('5', 64), null) ->> 'state' = 'confirm', 'sign-up: a button elsewhere';
+    org2 := public.open_signup(repeat('5', 64), helper, 'su-oak');
+    reset role;
+    assert (select status = 'set_up' and organization_id = org2 and self_signup_at is not null and program_role = 'booster' from public.pilot_requests where email = 'helper-su@example.org'), 'sign-up: a new card';
+
+    -- Someone whose account was closed can start again.
+    update public.organizations set closed_at = now() where id = org2;
+    assert public.signup_kind('helper-su@example.org') = 'finish', 'sign-up: a closed account doesn''t count';
+
+    -- Cleaned up.
+    update public.signups set opened_at = now() - interval '31 days' where id = s1;
+    update public.signups set link_sent_at = now() - interval '8 days' where id = s2;
+    assert public.purge_signups() = 2, 'sign-up: old ones go';
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+end $$;
+reset role;
+
+-- Changing your own package, and passkeys (20270317000000_package_choice_and_passkeys.sql): only the Account Host, only a
+-- package that's offered, the pilot's last day stays, and after the pilot it's only a request.
+do $$
+declare
+  boss uuid := gen_random_uuid();
+  dana uuid := gen_random_uuid();
+  cole uuid := gen_random_uuid();
+  other uuid;
+  org uuid;
+  r jsonb;
+  f text;
+  dev text := repeat('a', 64);
+  s1 uuid := gen_random_uuid();
+begin
+  begin -- everything here is undone at the end
+    foreach f in array array['package_choice(uuid)', 'pilot_day_on(uuid,text)', 'start_signup(uuid,text,text,text,text,text,text,text,text,text,text,boolean)', 'signup_link(text,text)'] loop
+      assert not has_function_privilege('anon', 'public.' || f, 'execute') and not has_function_privilege('authenticated', 'public.' || f, 'execute'), 'packages: ' || f || ' is private';
+    end loop;
+    foreach f in array array['my_package_choices(uuid)', 'choose_my_package(uuid,text)', 'admin_set_passkey_site(text)'] loop
+      assert not has_function_privilege('anon', 'public.' || f, 'execute'), 'packages: ' || f || ' needs a sign-in';
+    end loop;
+    insert into auth.users (id, email, email_confirmed_at) values (boss, 'boss-pk@example.org', now()), (dana, 'dana-pk@example.org', now()), (cole, 'cole-pk@example.org', now());
+    insert into public.platform_admins (user_id) values (boss);
+    update public.plan_tiers set show_on_website = true, retired_at = null where code in ('event', 'schedule', 'volunteer');
+    insert into public.plan_tiers (code, name, kind, event_types, sort) values ('hidden_pk', 'Internal Testing', 'package', '{volunteer}', 99);
+    select id into other from public.organizations limit 1;
+    insert into public.organizations (name, slug, subscription_status, free_until, self_signup_at) values ('Pack Band', 'pack-band', 'comped', '2027-06-30', now()) returning id into org;
+    perform set_config('app.package_change', 'on', true);
+    update public.organizations set package = 'event' where id = org;
+    perform set_config('app.package_change', 'off', true);
+    insert into public.organization_members (organization_id, user_id, role) values (org, dana, 'owner'), (org, cole, 'admin');
+    insert into public.pilot_requests (name, email, organization, status, organization_id, plan_code, program_role, self_signup_at) values ('Dana', 'dana-pk@example.org', 'Pack Band', 'set_up', org, 'event', 'teacher', now());
+
+    -- A co-host, and someone from outside, can't.
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', cole, 'email', 'cole-pk@example.org', 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    assert public.my_package_choices(org) is null, 'packages: a co-host has no choices';
+    begin perform public.choose_my_package(org, 'volunteer'); assert false, 'packages: a co-host can''t change it';
+    exception when insufficient_privilege then null; end;
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', dana, 'email', 'dana-pk@example.org', 'role', 'authenticated')::text, true);
+    assert public.my_package_choices(other) is null, 'packages: not another account''s';
+    begin perform public.choose_my_package(other, 'volunteer'); assert false, 'packages: not another account''s package';
+    exception when insufficient_privilege then null; end;
+
+    -- The Account Host: what's offered, and nothing else.
+    r := public.my_package_choices(org);
+    assert r ->> 'mode' = 'switch' and r -> 'packages' @> '[{"code":"volunteer","free_until":"2027-06-30"}]', 'packages: the pilot''s day stays';
+    assert not r -> 'packages' @> '[{"code":"hidden_pk"}]' and not r -> 'packages' @> '[{"code":"free"}]', 'packages: never a hidden or free one';
+    foreach f in array array['hidden_pk', 'free', 'free_teacher', 'nope'] loop
+      begin perform public.choose_my_package(org, f); assert false, 'packages: ' || f || ' can''t be picked';
+      exception when sqlstate 'P0001' then null; end;
+    end loop;
+    assert public.choose_my_package(org, 'event') ->> 'status' = 'same', 'packages: the same one changes nothing';
+    assert public.choose_my_package(org, 'volunteer') = '{"status":"switched","free_until":"2027-06-30"}', 'packages: switched';
+    begin update public.organizations set free_until = '2030-01-01' where id = org; assert false, 'packages: not their own date';
+    exception when insufficient_privilege then null; end;
+    reset role;
+    assert (select package = 'volunteer' and free_until = '2027-06-30' from public.organizations where id = org) and (select plan_code = 'volunteer' from public.pilot_requests where organization_id = org), 'packages: the account and its card';
+    assert (select count(*) = 1 from public.admin_log where organization_id = org and action = 'package_changed' and admin_id = dana and details ->> 'source' = 'host'), 'packages: logged';
+
+    -- Schedule Command's own day on the website, and back; a day we set by hand stays.
+    assert public.pilot_day_on(org, 'schedule') = '2027-02-01' and public.pilot_day_on(org, 'event') = '2027-06-30', 'packages: Schedule Command''s day';
+    set local role authenticated;
+    assert public.choose_my_package(org, 'schedule') ->> 'free_until' = '2027-02-01' and public.choose_my_package(org, 'volunteer') ->> 'free_until' = '2027-06-30', 'packages: there and back gains nothing';
+    reset role;
+    assert (select free_until = '2027-06-30' from public.organizations where id = org), 'packages: the first day again';
+    update public.organizations set free_until = '2027-09-30' where id = org;
+    assert public.pilot_day_on(org, 'schedule') = '2027-09-30', 'packages: a day set by hand stays';
+    update public.organizations set free_until = '2027-07-31', campaign = 'tmea-2027' where id = org;
+    update public.campaigns set packages = array['event'] where key = 'tmea-2027';
+    set local role authenticated;
+    assert public.my_package_choices(org) -> 'packages' = '[{"code":"event","free_until":"2027-07-31"}]', 'packages: an offer''s packages and day';
+    reset role;
+
+    -- Ten changes a day.
+    insert into public.admin_log (admin_id, action, organization_id, details) select dana, 'package_changed', org, '{"source":"host"}' from generate_series(1, 7);
+    set local role authenticated;
+    begin perform public.choose_my_package(org, 'event'); assert false, 'packages: ten changes a day';
+    exception when sqlstate 'P0001' then null; end;
+    reset role;
+
+    -- After the pilot: a request, once a day for each, and the package stays as it is.
+    update public.organizations set free_until = current_date - 2 where id = org;
+    set local role authenticated;
+    assert public.my_package_choices(org) ->> 'mode' = 'ask', 'packages: after the pilot';
+    assert public.choose_my_package(org, 'event') ->> 'status' = 'asked' and public.choose_my_package(org, 'event') ->> 'status' = 'already', 'packages: asked once';
+    reset role;
+    assert (select package = 'volunteer' and free_until = current_date - 2 from public.organizations where id = org), 'packages: asking changes nothing';
+
+    -- Paid, suspended, closed, and free teacher accounts: nobody switches those here.
+    update public.organizations set subscription_status = 'active', free_until = null where id = org;
+    set local role authenticated; assert public.my_package_choices(org) is null, 'packages: a paid one'; reset role;
+    update public.organizations set subscription_status = 'comped', free_until = '2027-06-30', suspended_at = now() where id = org;
+    set local role authenticated; assert public.my_package_choices(org) is null, 'packages: a suspended one'; reset role;
+    update public.organizations set suspended_at = null, closed_at = now() where id = org;
+    set local role authenticated; assert public.my_package_choices(org) is null, 'packages: a closed one';
+
+    -- Passkeys: only an admin switches them, to a real address.
+    begin perform public.admin_set_passkey_site('example.org'); assert false, 'passkeys: only an admin';
+    exception when insufficient_privilege then null; end;
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', boss, 'email', 'boss-pk@example.org', 'role', 'authenticated')::text, true);
+    begin perform public.admin_set_passkey_site('https://example.org/'); assert false, 'passkeys: only an address';
+    exception when sqlstate 'P0001' then null; end;
+    perform public.admin_set_passkey_site('example.org');
+    perform public.admin_set_passkey_site('example.org');
+    reset role;
+    assert (select passkey_site = 'example.org' from public.site_settings) and (select count(*) = 1 from public.admin_log where action = 'passkeys_on' and admin_id = boss), 'passkeys: on, logged once';
+    set local role authenticated; perform public.admin_set_passkey_site(null); reset role;
+    assert (select passkey_site is null from public.site_settings), 'passkeys: off';
+
+    -- A sign-up with a passkey keeps no password, and another browser gets a button, never a password box.
+    update public.site_settings set self_signup_on = true;
+    set local role service_role;
+    assert public.start_signup(s1, 'pat-pk@example.org', 'Pat Lee', 'Oak Band', 'teacher', 'event', null, 'x', dev, repeat('b', 64), null, true) ->> 'status' = 'saved', 'passkeys: a sign-up';
+    reset role;
+    assert (select passkey and password_hash is null from public.signups where id = s1), 'passkeys: no password kept';
+    insert into auth.users (id, email, encrypted_password, created_at) values (gen_random_uuid(), 'pat-pk@example.org', 'someone else''s', now() - interval '1 hour');
+    set local role service_role;
+    assert public.signup_link(repeat('b', 64), dev) ->> 'state' = 'open' and public.signup_link(repeat('b', 64), null) ->> 'state' = 'confirm', 'passkeys: a button elsewhere';
+    assert public.signup_link(repeat('b', 64), dev) ->> 'kind' = 'new', 'passkeys: an unproven sign-in is still new';
+    reset role;
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+end $$;
+reset role;
 
 \echo 'All database security tests passed.'

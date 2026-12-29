@@ -55,6 +55,7 @@ import type { ActionState } from "@/lib/action-state";
 import { SavedBy } from "@/components/saved-by";
 import { LogoForm } from "@/components/logo-form";
 import { SetupLogo } from "../../_components/setup-logo";
+import { VisitorDetailsForm } from "../../_components/visitor-details";
 import { VolunteerStepOne } from "../../_components/volunteer-step-one";
 import { NeedsField, NeedsNoteSlot } from "../../_components/need-boxes";
 import { volunteerLimit } from "../../_components/volunteer-limit";
@@ -125,7 +126,7 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
   // The Details step of an event set up in steps (opened from the step bar, no section asked for): the step bar is
   // the one menu there. "Event settings" (?section=…) always shows every section, with its own list.
   const steppedSetup =
-    hasConferences(event.event_type) || event.event_type === "volunteer" || event.event_type === "band_contest" || hasRooms(event.event_type);
+    hasConferences(event.event_type) || event.event_type === "volunteer" || event.event_type === "band_contest" || hasRooms(event.event_type) || hasParents(event.event_type);
   const stepOnly = steppedSetup && event.status !== "published" && !asked;
   const detailsPlaces = stepOnly ? await loadNewDatePlaces(eventId, "details") : [];
   // A volunteer draft's Details step (round 2, 2026-12-06): the form that saves itself from a name and a date. A copy's
@@ -191,6 +192,33 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
                 }
               : null
           }
+        />
+      </div>
+    );
+  }
+  // A visitor check-in event's Event details step, phone first (owner, 2026-12-24): the name, day, hours, and place; the
+  // rest waits under More details. Event settings keeps today's form.
+  if (stepOnly && hasParents(event.event_type)) {
+    return (
+      <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-5xl flex-col" data-required-marks data-bar-says-missing data-sp1>
+        <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">Event details</h1>
+        <SavedBy eventId={eventId} area={["details", "files"]} className="mt-1" />
+        <VisitorDetailsForm
+          action={updateEvent.bind(null, eventId)}
+          organizationId={event.organization_id}
+          autosave
+          venueSearchEnabled={isPlacesConfigured}
+          initial={{
+            name: event.name,
+            timezone: event.timezone,
+            startsOn: event.starts_on,
+            endsOn: event.ends_on,
+            startTime: event.window_start ? utcToZonedTime(event.window_start, event.timezone) : "",
+            endTime: event.window_end ? utcToZonedTime(event.window_end, event.timezone) : "",
+            description: event.public_notes ?? "",
+            venue: { name: event.venue_name, address: event.venue_address ?? "", placeId: event.venue_place_id, lat: event.venue_lat, lng: event.venue_lng },
+          }}
+          next={{ href: `/dashboard/events/${eventId}/parents`, label: "Parent registration" }}
         />
       </div>
     );
@@ -416,6 +444,8 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
           ].join("")}${bandsNow || volunteersNow ? "." : ""} Unpublishing hides the festival page and closes group registration and volunteer sign-up.${bandsNow || volunteersNow ? " They stay registered and signed up, and nobody is emailed." : " Nobody is emailed."}`
       : event.event_type === "volunteer"
         ? `Your event is live${volunteersNow ? `, and ${people(volunteersNow, "volunteer", "volunteers")} signed up` : ""}. Unpublishing hides its public pages and closes volunteer sign-up.${volunteersNow ? " They keep their shifts, and nobody is emailed." : " Nobody is emailed."}`
+        : hasParents(event.event_type)
+          ? `Your event is live${parentCount ? `, and ${people(parentCount, "family", "families")} registered` : ""}. Unpublishing hides its public pages and closes parent registration and volunteer sign-up.${parentCount ? " Families stay registered, and nobody is emailed." : " Nobody is emailed."} Publishing again opens parent registration again.`
         : "Your event is live. Unpublishing hides its public pages and stops every sign-up and registration. Nobody is emailed.";
   // Deleting: what goes with it.
   const deleteWhat = hasConferences(event.event_type) && bookedNow

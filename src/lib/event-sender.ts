@@ -14,6 +14,11 @@ export type EventSender = {
   replyTo: string | null;
   /** The person's own name, when there is one ("Dana Whitfield"), for "Reply to this email to reach Dana". */
   person?: string | null;
+  /**
+   * The group alone ("Oak Hill PTO"; a teacher's account: their school), for the confirmations people get when they
+   * sign up or register (trust signals, 2026-12-17: "Oak Hill PTO via Field Command Events").
+   */
+  group?: string | null;
 };
 
 /** What the Replies setting looks like, before falling back to the defaults. */
@@ -74,5 +79,6 @@ async function loadSender(eventId: string): Promise<EventSender | null> {
 
   // No setting yet: replies go to that person.
   const replies = settings ? settings.replies : true;
-  return { name, replyTo: replies ? settings?.reply_to || person?.email || null : null, person: person?.full_name?.trim() || null };
+  const group = senderName({ organization: org?.name, school: org?.account_kind === "teacher" ? org.school : null }) || null;
+  return { name, replyTo: replies ? settings?.reply_to || person?.email || null : null, person: person?.full_name?.trim() || null, group };
 }

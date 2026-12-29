@@ -1,3 +1,5 @@
+import type { TrustFooter } from "@/lib/email";
+import { infoLink, organizerOr, volunteerTrust } from "@/lib/trust-emails";
 import "server-only";
 import { brand } from "@/lib/brand";
 import { emailLayout, pause, sendEmail, withLinks, type CalendarInvite } from "@/lib/email";
@@ -274,6 +276,37 @@ export type SignupPerson = {
   sharedDevice?: boolean;
 };
 
+/** A reminder's "How we handle your info" link, with the event attached. Nothing when the event can't be read. */
+async function signupInfo(eventId: string | undefined, origin: string) {
+  if (!eventId) return undefined;
+  const { data } = await createAdminClient().from("events").select("slug").eq("id", eventId).maybeSingle();
+  return data?.slug ? infoLink(origin, data.slug, "signup") : undefined;
+}
+
+/**
+ * A confirmation's trust lines (trust signals, 2026-12-17): the group, the event's last day, and whether this person
+ * signed up while the account kept history (volunteers.history_ok, what the page told them). `firstDay`: their first
+ * shift's day, or the event's first day. Nothing when the event can't be read.
+ */
+async function volunteerFine(eventId: string, email: string, origin: string, firstDay: string | null, items = false): Promise<TrustFooter | undefined> {
+  const admin = createAdminClient();
+  const [{ data: event }, { data: kept }] = await Promise.all([
+    admin.from("events").select("slug, starts_on, ends_on, organizations(name)").eq("id", eventId).maybeSingle(),
+    admin.from("volunteers").select("history_ok").eq("event_id", eventId).ilike("email", email.replace(/[%_\\]/g, "\\$&")).limit(1),
+  ]);
+  if (!event) return undefined;
+  const group = (event.organizations as { name?: string | null } | null)?.name;
+  return volunteerTrust({
+    origin,
+    slug: event.slug,
+    organizer: organizerOr(group, "The organizer"),
+    firstDay: firstDay ?? event.starts_on,
+    lastDay: event.ends_on,
+    keepsHistory: !items && Boolean((kept?.[0] as { history_ok?: boolean } | undefined)?.history_ok),
+    items,
+  });
+}
+
 /**
  * The confirmation when someone signed up only to bring things, or only signed up other people this time (a parent
  * signing up just their child: "You signed up Maya for Fall Fair"), with each child's day, time, where to report, and
@@ -286,13 +319,15 @@ async function sendItemsConfirmation(items: ItemLine[], person: SignupPerson, or
   const vars = { first_name: first, event_name: person.eventName, to_venue: person.venueName ? `to ${person.venueName}` : "", other_people: otherPeople(group) };
   const custom = items.length ? customWords("volunteer_items_signup", saved, vars) : null;
   const part = (k: string) => partWords("volunteer_items_signup", saved, k, vars);
+  const firstDay = inv?.day ?? group.flatMap((g) => g.entries ?? []).map((e) => utcToZonedDate(e.starts_at, tz)).sort()[0] ?? null;
+  const trust = await volunteerFine(person.eventId, person.email, origin, firstDay, items.length > 0 && !group.length);
   const email = composeItemsConfirmation(items, person, origin, group, tz, multiDay, inv, custom, {
     group: part("group"),
     calendar: part("calendar"),
     footer: part("footer"),
     shared: person.sharedDevice ? part("shared_device") : "",
-  });
-  return sendEmail({ to: person.email, eventId: person.eventId, ...email });
+  }, trust);
+  return sendEmail({ to: person.email, eventId: person.eventId, fromGroup: true, ...email });
 }
 
 /**
@@ -315,6 +350,8 @@ export function composeItemsConfirmation(
     calendar: ITEMS_CALENDAR_TIP,
     footer: `You're receiving this because you signed up to bring an item through ${brand.name}.`,
   },
+  /** The trust lines (src/lib/trust-emails.ts), above the footer. */
+  trust?: TrustFooter,
 ) {
   const withInvite = Boolean(inv?.items.length) && items.length > 0;
   const first = person.name.split(" ")[0];
@@ -347,6 +384,7 @@ export function composeItemsConfirmation(
             ...(parts.shared ? [parts.shared] : []),
           ],
     rows: [...itemRows(items, withInvite ? inv : null, origin), ...groupRows(group, tz, origin, multiDay)],
+    trust,
     // With only people who have their own email, this link holds nothing of theirs: no button.
     ...(onlyOthers && group.every((g) => g.emailed)
       ? {}
@@ -378,6 +416,7 @@ export async function sendItemsReminder(items: ItemLine[], person: SignupPerson,
     rows: items.map(itemRow),
     button: { label: custom?.button || "View or cancel my sign-ups", url: manageUrl(origin, { access_token: person.accessToken }) },
     footer: partWords("volunteer_items_reminder", saved, "footer", vars),
+    info: await signupInfo(person.eventId, origin),
   });
   return sendEmail({ to: person.email, eventId: person.eventId, subject: custom?.subject || `Tomorrow: what you're bringing to ${person.eventName}`, html, text });
 }
@@ -438,10 +477,14 @@ export async function sendSignupConfirmation(
     rows: [...entries.map((e) => shiftRow(e, tz, origin, multiDay)), ...itemRows(items, itemsInvite ? inv : null, origin), ...groupRows(group, tz, origin, multiDay)],
     button: { label: custom?.button || (items.length ? "View or cancel my sign-up" : "View or cancel my shifts"), url: manageUrl(origin, first) },
     footer: `${part("footer")} This link is just for you; anyone you forward it to can view and cancel your ${items.length ? "sign-up" : "shifts"}.`.trim(),
+    trust: first.event_id
+      ? await volunteerFine(first.event_id, first.volunteer_email, origin, entries.map((e) => utcToZonedDate(e.starts_at, tz)).sort()[0])
+      : undefined,
   });
   const sent = await sendEmail({
     to: first.volunteer_email,
     eventId: first.event_id,
+    fromGroup: true,
     subject: custom?.subject || `You're signed up: ${first.event_name}`,
     html,
     text,
@@ -506,8 +549,12 @@ export async function sendItemCanceled(
   origin: string,
   signupUrl: string | null = null,
   by: "self" | "organizer" = "self",
+  /** Read before the cancel: someone who canceled their last sign-up is deleted with it (2026-12-18). */
+  before: LoadedItemInvite | null = null,
 ) {
-  const inv = await loadItemInvite(volunteerId, origin);
+  const now = await loadItemInvite(volunteerId, origin);
+  // Deleted (a last cancel deletes the person): nothing left to bring, and no link to a page that's gone.
+  const inv = now ?? (before ? { ...before, items: [] } : null);
   if (!inv) return false;
   const left = inv.items.length > 0;
   const firstName = inv.volunteerName.split(" ")[0];
@@ -527,7 +574,11 @@ export async function sendItemCanceled(
       ...[part(left ? "cal_updated" : "cal_removed")].filter(Boolean),
     ],
     rows: inv.items.map(itemRow),
-    button: !left && signupUrl ? { label: "See what's still needed", url: signupUrl } : { label: custom?.button || "View my sign-ups", url: inv.manageUrl },
+    ...(!left && signupUrl
+      ? { button: { label: "See what's still needed", url: signupUrl } }
+      : now
+        ? { button: { label: custom?.button || "View my sign-ups", url: inv.manageUrl } }
+        : {}),
   });
   return sendEmail({
     to: inv.volunteerEmail,
@@ -753,6 +804,7 @@ export async function sendShiftReminder(entries: CalendarEntry[], tz: string, or
     ],
     button: { label: custom?.button || (theirs.length ? "View or cancel shifts" : "View or cancel my shifts"), url: manageUrl(origin, first) },
     footer: part("footer"),
+    info: await signupInfo(first.event_id, origin),
   });
   return sendEmail({
     to: first.volunteer_email,
@@ -805,6 +857,7 @@ export async function sendContactReminder(
     rows: entries.map((e) => ({ ...shiftRow(e, tz, origin, false), title: `${e.volunteer_name} · ${jobAndShift(e.station_name, e.shift_title)}` })),
     button: { label: custom?.button || "Change or cancel their shifts", url: manageUrl(origin, { access_token: contact.accessToken }) },
     footer: part("footer"),
+    info: await signupInfo(first.event_id, origin),
   });
   // "Tomorrow: their shift at Spring Potluck": not the names, which are often a child's (subjects are kept in the
   // sent-email log).
@@ -839,7 +892,14 @@ export async function sendShiftUpdates(entries: CalendarEntry[], tz: string, ori
   }
 }
 
+/** The person's record is still there (they have another sign-up, or signed someone else up). */
+async function stillSignedUp(accessToken: string) {
+  const { data } = await createAdminClient().from("volunteers").select("id").eq("access_token", accessToken).maybeSingle();
+  return Boolean(data);
+}
+
 /** Confirm a cancellation and remove the event from their calendar. */
+
 export async function sendCancellation(e: CalendarEntry, tz: string, origin: string, signupUrl: string | null = null) {
   const saved = await loadSystemEmail("volunteer_shift_canceled");
   const vars = { ...volunteerVars(e), station: e.station_name, time: formatTimeRange(e.starts_at, e.ends_at, tz) };
@@ -853,9 +913,12 @@ export async function sendCancellation(e: CalendarEntry, tz: string, origin: str
       ]),
       ...[part("calendar"), part(signupUrl ? "still_open" : "closed")].filter(Boolean),
     ],
-    button: signupUrl
-      ? { label: "Sign up for more shifts", url: signupUrl }
-      : { label: "View my other shifts", url: manageUrl(origin, e) },
+    // Someone who canceled their last sign-up is deleted with it (2026-12-18): no link to a page that's gone.
+    ...(signupUrl
+      ? { button: { label: "Sign up for more shifts", url: signupUrl } }
+      : (await stillSignedUp(e.access_token))
+        ? { button: { label: "View my other shifts", url: manageUrl(origin, e) } }
+        : {}),
   });
   return sendEmail({
     to: e.volunteer_email,

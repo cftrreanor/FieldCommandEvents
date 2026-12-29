@@ -1,5 +1,6 @@
 "use client";
 
+import { TrustProvider } from "@/components/trust-context";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -347,16 +348,19 @@ export function KioskApp({
           <main className="mx-auto w-full max-w-[640px] flex-1 px-4 py-4 sm:py-8">
             {!band && <div className="[&_header]:mt-0">{short}</div>}
             <div className="mt-4">
-              <SignupForm
-                key={formKey}
-                action={action}
-                spots={async () => (await kioskSpots()) ?? {}}
-                stations={data.stations}
-                vol
-                keepsHistory={keepsHistory}
-                tz={data.event.tz}
-                zone={data.event.zone}
-              />
+              <TrustProvider
+                value={{ organizer: data.orgName ?? data.event.name, lastDay: data.event.endsOn, slug: data.event.slug, keepsHistory }}
+              >
+                <SignupForm
+                  key={formKey}
+                  action={action}
+                  spots={async () => (await kioskSpots()) ?? {}}
+                  stations={data.stations}
+                  vol
+                  tz={data.event.tz}
+                  zone={data.event.zone}
+                />
+              </TrustProvider>
             </div>
           </main>
         ) : (

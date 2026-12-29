@@ -23,6 +23,12 @@ test("items only: three steps, no jobs and no Coordinators", () => {
   assert.deepEqual(shown({ shifts: false, items: true }), ["Details", "Items to bring", "Publish"]);
 });
 
+// Visitor check-in (owner, 2026-12-24): only the details are needed before publishing.
+test("a visitor event has four steps, the middle two optional", () => {
+  assert.deepEqual(SETUP_STEPS.visitor.map((s) => s.label), ["Event details", "Parent registration", "Jobs and shifts", "Publish"]);
+  assert.deepEqual(SETUP_STEPS.visitor.filter((s) => s.optional).map((s) => s.key), ["registration", "volunteers"]);
+});
+
 test("Items to bring is never marked Optional", () => {
   assert.equal(SETUP_STEPS.volunteer.find((s) => s.key === "things")?.optional, false);
 });

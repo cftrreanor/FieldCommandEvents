@@ -192,13 +192,17 @@ Pick by how the host uses the page:
 
 - **A flow gets tabs.** The setup has parts done in turn, each with its own status, that the host
   comes back to until they're all done (Band Registration, Performance schedule, Rooms & schedule,
-  Conference and Meeting Setup, Parent Registration, Booths & Partners, Volunteer Setup, Team setup).
+  Booths & Partners, Team setup).
   - A status card sits on top, with the link, Copy link, Preview page, any extra buttons, and the
     main action in one row and the QR code folded underneath.
   - Below it are tabs (`SetupTabs`), each with a ✓ or a yellow dot and a status line.
   - Each tab has a footer pinned to the bottom of the screen that holds its Save.
   - Leaving a tab with unsaved changes asks "Save your changes first?"
   - Day-of work (check-in) is its own page, not a tab.
+- **A phone-first page gets no tabs, on any screen size** (owner, 2026-12-24: Parent registration, as volunteer events,
+  conferences, and meetings already do). A draft is set up in steps with the step bar. Once published: one card says
+  where things stand with the one thing to do now, a few rows (title, status line, ›) open what's needed less, and a
+  long list shows a search and "See all". A kind still on tabs moves to this when it gets its phone redesign.
 - **Information gets one page.** Short settings the host reads and adjusts, and needs to see
   together, stay on one page with no tabs (Email settings, Maps & documents, Publishing &
   more). Splitting them would only hide things.
@@ -227,14 +231,17 @@ text `#FFFFFF`, muted `#FFFFFF` (dark mode has no grey text: supporting text is 
 accent `#7FB6E0`, success `#64D69A`, warning `#FFC266`, danger `#FF8A80`.
 Header and closing band `#071A31`.
 
-**The one exception to "no grey in dark mode": example text in empty boxes** (placeholders) is a softer
-blue-grey `#A3B5C9` in italics (7.9:1 on a box), so an empty box never looks typed in (owner, 2026-11-11; lesson
-L27). It's set once in `src/app/globals.css` (`--placeholder` and `::placeholder`); light mode uses `#5B6B7B`,
-also in italics. Nothing else in dark mode uses grey text.
+**Dark mode has no grey text, with no exceptions** (owner, 2026-12-15). Placeholder and disabled text are white
+too (`--placeholder` and `--disabled`, set once in `src/app/globals.css`). Example text in empty boxes is set
+apart by italics alone, so write it as "e.g. …" and an empty box never looks typed in (lesson L27); light mode
+keeps `#5B6B7B` in italics. Disabled controls show "off" by a background fill and a `field-border` edge (like
+`OFF` in `src/components/setup-parts.tsx`), never by fading: opacity would turn white text grey.
 
 ## Accessibility
 
 - Touch targets at least 44×44px (buttons and inputs are `min-h-11`).
+- Control edges (anything you press or type in) use `field-border`, not the hairline `border` colour (1.25:1).
+- The gold day-status disc uses `warning-foreground` on `warning` (7.3:1 light, 11:1 dark).
 - Focus: 2px `primary` outline with a 2px offset (light blue in dark mode); inputs show a 3px focus ring.
 - Respects `prefers-reduced-motion`.
 - Normal text meets WCAG AA or better against its background.

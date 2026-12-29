@@ -25,7 +25,10 @@ export function RegisterForm({
   previous,
   kind = "band",
   meals = null,
+  trust,
 }: {
+  /** The trust words and "Don't keep my details" box (src/components/band-form.tsx). */
+  trust: { organizer: string; lastDay: string; slug: string };
   action: Action;
   /** One-tap registration from a saved band (bound to the event). */
   again: (sourceBandId: string, prev: ActionState, formData: FormData) => Promise<ActionState>;
@@ -60,7 +63,7 @@ export function RegisterForm({
         </p>
       )}
       {/* Re-mount when the source changes so every box picks up the copied values. */}
-      <BandForm key={open ?? ""} action={action} classifications={classifications} chaperoneLimit={chaperoneLimit} submitLabel={`Register ${kind}`} initial={initial} kind={kind} meals={meals} />
+      <BandForm key={open ?? ""} action={action} classifications={classifications} chaperoneLimit={chaperoneLimit} submitLabel={`Register ${kind}`} initial={initial} kind={kind} meals={meals} trust={{ ...trust, guest: false }} />
     </div>
   );
 

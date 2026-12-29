@@ -92,6 +92,9 @@ export type SetupFacts = {
   /** Families registered or imported (registration has been opened, even if it's closed now). */
   parentFamilies?: number;
   parentClosesAt: boolean;
+  /** When it closes, as people read it ("Wed, Mar 10, 5:00 PM"), and whether that time has already passed. */
+  parentClosesLabel?: string | null;
+  parentClosesPast?: boolean;
   /** Conferences: what's still needed before publishing (null when ready). */
   conferenceMissing?: string | null;
   conferenceTimesMissing?: string | null;
@@ -296,7 +299,8 @@ export function setupChecklist(f: SetupFacts): SetupChecklist {
       id: "parents-close",
       label: "Choose when parent registration closes",
       hint: "Or close it by hand when you're ready.",
-      href: `${base}/parents?tab=settings`,
+      // A draft's step has the settings on the page; once live they're in a window.
+      href: f.published ? `${base}/parents?open=settings` : `${base}/parents`,
       done: f.parentClosesAt,
       required: false,
     });
@@ -306,8 +310,8 @@ export function setupChecklist(f: SetupFacts): SetupChecklist {
     before.push(
       volunteerEvent
         ? jobsStep(f, base)
-        : f.eventType === "band_contest" || hasRooms(f.eventType)
-          ? // A band contest's (and a festival's) jobs work the same way, but publishing doesn't need them. (Once live, unfinished jobs move after publishing.)
+        : f.eventType === "band_contest" || hasRooms(f.eventType) || hasParents(f.eventType)
+          ? // A band contest's (and a festival's and a visitor event's) jobs work the same way, but publishing doesn't need them. (Once live, unfinished jobs move after publishing.)
             { ...jobsStep(f, base), hint: "Only if you need volunteers.", required: false }
           : {
         id: "shifts",
@@ -364,6 +368,8 @@ export function setupChecklist(f: SetupFacts): SetupChecklist {
         : "Puts your contest page online, and directors can register."
       : hasRooms(f.eventType)
         ? "Puts your festival page online, and group directors can register."
+        : hasParents(f.eventType)
+          ? "Puts your event page online, and parents can register."
         : "Puts your public page online. You can unpublish at any time.",
     href: `${base}#publish`,
     done: f.published,
@@ -437,8 +443,9 @@ export function setupChecklist(f: SetupFacts): SetupChecklist {
   if (hasParents(f.eventType)) {
     after.push({
       id: "parents-open",
+      // Publishing opens it (owner, 2026-12-24): this step is left for events published before that, or closed by hand.
       label: "Open parent registration",
-      hint: "Share the registration link or QR code with families.",
+      hint: "Then share the registration link or QR code with families.",
       href: `${base}/parents`,
       // Done once it's open, and still done after it closes (families have registered).
       done: f.published && (f.parentRegistrationOpen || (f.parentFamilies ?? 0) > 0),
@@ -584,18 +591,18 @@ function publishEffectsBase(f: SetupFacts): string[] {
         : `${words.One} registration stays closed until you open it.`,
     );
   }
-  if (hasParents(f.eventType)) {
-    lines.push(
-      f.parentRegistrationOpen
-        ? "Parents can start registering right away."
-        : "Parent registration stays closed until you open it.",
-    );
-  }
+  if (hasParents(f.eventType)) lines.push(`${parentsOpenEffect(f)}.`);
   if (hasBooths(f.eventType)) lines.push("Booths you've listed publicly appear on your event page.");
   // Once it's shown on the organization page, people find it there and on the account's other sign-up pages too.
   lines.push(f.orgPageShown ? NOBODY_EMAILED_SHOWN : "Nobody is emailed or notified. People only find out when you share your link.");
   lines.push("You can keep editing everything, and unpublish at any time.");
   return lines;
+}
+
+/** What publishing does to parent registration: it opens, until its closing time if it has one still to come. */
+export function parentsOpenEffect(f: Pick<SetupFacts, "parentClosesLabel" | "parentClosesPast">): string {
+  if (f.parentClosesPast) return `Parent registration stays closed. Its closing time, ${f.parentClosesLabel}, has passed`;
+  return f.parentClosesLabel ? `Parent registration opens, and stays open until ${f.parentClosesLabel}` : "Parent registration opens, and stays open until you close it or the event ends";
 }
 
 /** What publishing does to volunteer sign-up: opens now, on its day, or stays closed. */

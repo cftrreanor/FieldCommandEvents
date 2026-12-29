@@ -1,18 +1,25 @@
 import { timingSafeEqual } from "node:crypto";
 import * as Sentry from "@sentry/nextjs";
 import { NextResponse, type NextRequest } from "next/server";
+import { sendBoothDayEmail } from "@/lib/booth-day-email";
 import { getOrigin } from "@/lib/data";
 import { pause, sendEmail } from "@/lib/email";
 import { bookingEmail, bookingLink, withCallPhone, type Booking } from "@/lib/conference-bookings";
 import { loadConferenceSettings } from "@/lib/conference-settings";
 import { ADULTS, otherAdultNames, parentEmail, parentLink, type Child } from "@/lib/parents";
 import { runRetention } from "@/lib/retention";
+import { runVideoMeetings } from "@/lib/video-meetings";
 import { createAdminClient } from "@/lib/supabase/server";
 import { isSchemaError } from "@/lib/schema-check";
 import { loadCalendarEntries, sendContactReminder, sendItemsReminder, sendShiftReminder } from "@/lib/volunteer-emails";
 import { sendVolunteerDigests } from "@/lib/volunteer-digest";
 import { sendSignupChangeEmails } from "@/lib/signup-change-emails";
-import { utcToZonedDate } from "@/lib/time";
+import { utcToZonedDate, utcToZonedTime } from "@/lib/time";
+import { displayTime } from "@/lib/schedule";
+import { listAnd } from "@/lib/duplicate-words";
+import { notificationEmails } from "@/lib/notify-recipients";
+import { ownLinksFor } from "@/lib/video-own-links";
+import { emailLinksMissing } from "@/lib/video-broken";
 import { registrationIsOpen } from "@/lib/bands";
 import { deliverBandInvites, type InviteEvent } from "@/lib/band-invite-send";
 import { sendVisitorReportEmails } from "@/lib/visitor-report-emails";
@@ -70,6 +77,12 @@ async function runDailyJob() {
   const { data: emailsPurged, error: adminPurgeError } = await admin.rpc("purge_admin_records");
   if (adminPurgeError) console.error("purge_admin_records failed", adminPurgeError);
   const retention = await runRetention(admin);
+  // Each booking's own video meeting: removes the ones the purge above let go of, and backs up the every-few-minutes
+  // sweep (/api/cron/video).
+  const video = await runVideoMeetings({ limit: 200 }).catch((e) => {
+    if (!isSchemaError(e)) console.error("Video meetings in the daily job failed", e);
+    return null;
+  });
   // Invitation send records (for the hourly limit) after a day.
   const { error: sendsPurgeError } = await admin.rpc("purge_invitation_sends");
   if (sendsPurgeError && !isSchemaError(sendsPurgeError)) console.error("purge_invitation_sends failed", sendsPurgeError);
@@ -172,7 +185,30 @@ async function runDailyJob() {
       event.created_by ? admin.from("profiles").select("full_name, email").eq("id", event.created_by).maybeSingle() : Promise.resolve({ data: null }),
     ]);
     const teacher = { name: teacherRow?.full_name?.trim() || (event.event_type === "meeting" ? "Your organizer" : "Your teacher"), email: teacherRow?.email ?? null };
-    for (const b of bookings) {
+    // Each person's own video link, where the event makes one (their reminder carries it, or says the organizer will
+    // send it), and the organizer told once about any still missing (decision V1).
+    const ownProvider = s.video_join === "zoom" || s.video_join === "google" ? s.video_join : null;
+    const own = ownProvider ? await ownLinksFor(bookings.filter((b) => b.meeting_mode === "video").map((b) => b.id)) : new Map();
+    const noLink = ownProvider ? bookings.filter((b) => b.meeting_mode === "video" && !own.get(b.id)?.link) : [];
+    if (ownProvider && noLink.length) {
+      const who = listAnd(
+        noLink.map((b) => `${b.child_name ? `${b.child_name}'s family` : (b.parents[0]?.name ?? "Someone")} (${displayTime(utcToZonedTime(b.starts_at, event.timezone))})`),
+      );
+      const to = await notificationEmails(event.id, "bookings", () => (teacher.email ? [teacher.email] : []));
+      for (const email of to) {
+        await emailLinksMissing({
+          to: email,
+          provider: ownProvider,
+          who,
+          kind: event.event_type === "meeting" ? "meeting" : "conference",
+          eventName: event.name,
+          meetingsUrl: `${origin}/dashboard/events/${event.id}/conferences/meetings`,
+          eventId: event.id,
+        });
+      }
+    }
+    for (const b0 of bookings) {
+      const b = own.has(b0.id) ? { ...b0, own_link: own.get(b0.id) } : ownProvider && b0.meeting_mode === "video" ? { ...b0, own_link: null } : b0;
       if (Date.now() - started > 270_000) {
         conferencesUnsent++;
         continue;
@@ -359,6 +395,8 @@ async function runDailyJob() {
   // Sign-up offers: any requests no digest has covered yet (a request sends one at most hourly; this catches the rest), and the one reminder a month before a campaign
   // account's free period ends (June 1 for July 31). Other free-period reminders skip accounts with a campaign, so
   // nobody gets two.
+  // The booth's email after closing, if the every-few-minutes job didn't send it.
+  await sendBoothDayEmail(origin);
   const offerDigests = Date.now() - started < 280_000 ? await flushCampaignDigests(origin) : 0;
   const offerReminders = Date.now() - started < 280_000 ? await sendCampaignReminders(origin, started + 285_000) : 0;
 
@@ -370,6 +408,7 @@ async function runDailyJob() {
     volunteersPurged: volunteersPurged ?? 0,
     emailsPurged: emailsPurged ?? 0,
     ...retention,
+    videoMeetings: video,
     reminded,
     unsent,
     volunteersReminded,

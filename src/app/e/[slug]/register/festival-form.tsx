@@ -1,5 +1,7 @@
 "use client";
 
+import { DirectorKeep } from "@/components/director-keep";
+import { directorEmailHint } from "@/lib/trust";
 import { useEffect, useRef, useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { NumberInput } from "@/components/number-input";
@@ -27,7 +29,10 @@ export function FestivalForm({
   initial = {},
   update,
   submitLabel = "Register group",
+  trust,
 }: {
+  /** Registering (not changing): the trust words and "Don't keep my details" box (trust signals, 2026-12-17). */
+  trust?: { organizer: string; lastDay: string; slug: string };
   eventId: string;
   classifications: string[];
   askChaperones: boolean;
@@ -168,12 +173,21 @@ export function FestivalForm({
                 We&apos;ll email a copy to <span className="inline-block max-w-full font-semibold [overflow-wrap:anywhere]">{email}</span> now, and your group&apos;s times once the organizer {when}.
               </p>
             ) : (
-              <Field label="Your email" hint={`We'll send a code here to confirm, then your group's times once the organizer ${when}. No account or password.`}>
+              <Field
+                label="Your email"
+                hint={trust ? directorEmailHint(trust.organizer, "festival", true) : `We'll send a code here to confirm, then your group's times once the organizer ${when}.`}
+              >
                 <Input name="headDirectorEmail" type="email" required autoComplete="email" />
               </Field>
             )}
           </Card>
-          <SubmitButton pendingText={update ? "Saving…" : "Registering…"}>{submitLabel}</SubmitButton>
+          {trust && !update ? (
+            <DirectorKeep trust={trust} word="festival">
+              <SubmitButton pendingText="Registering…">{submitLabel}</SubmitButton>
+            </DirectorKeep>
+          ) : (
+            <SubmitButton pendingText={update ? "Saving…" : "Registering…"}>{submitLabel}</SubmitButton>
+          )}
         </ActionForm>
       </div>
     </>

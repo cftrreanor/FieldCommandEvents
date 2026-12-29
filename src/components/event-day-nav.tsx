@@ -158,7 +158,7 @@ export function DayBar({ day }: { day: DayActions }) {
                 </Link>
               );
             })}
-            <Link href={home} className="ml-auto inline-flex min-h-10 items-center px-2 text-sm font-medium text-brand underline-offset-4 hover:underline">
+            <Link href={home} className="ml-auto inline-flex min-h-11 items-center px-2 text-sm font-medium text-brand underline-offset-4 hover:underline">
               Event page
             </Link>
           </div>

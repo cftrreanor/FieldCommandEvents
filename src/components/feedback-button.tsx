@@ -47,7 +47,8 @@ export function FeedbackButton() {
   }, []);
 
   // The sign-up kiosk is a shared device: no way off it, and no form that names anyone (spec 2026-12-13, 03).
-  if (pathname?.startsWith("/kiosk")) return null;
+  // Our own booth's laptop and monitor are the same.
+  if (/^\/(kiosk|tmea\/(booth|screen))(\/|$)/.test(pathname ?? "")) return null;
   return (
     <>
       <button
@@ -192,7 +193,7 @@ function FeedbackForm({
                 setShotError("That picture didn't work. Try a PNG or JPEG.");
               }
             }}
-            className="block w-full text-sm file:mr-3 file:min-h-10 file:rounded-md file:border file:border-border file:bg-surface file:px-3 file:text-sm file:font-medium"
+            className="block w-full text-sm file:mr-3 file:min-h-11 file:rounded-md file:border file:border-field-border file:bg-surface file:px-3 file:text-sm file:font-medium"
           />
         </Field>
         {signedInAs ? (

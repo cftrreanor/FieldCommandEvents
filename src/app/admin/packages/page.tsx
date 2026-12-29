@@ -19,7 +19,7 @@ export default async function PackagesPage() {
     loadTiers(),
     admin.from("organizations").select("package"),
     admin.from("site_settings").select("pricing_page_live").maybeSingle(),
-    // Added by 20270308000000_stripe_payments.sql: until it runs, the switches don't show.
+    // Added by 20270318000000_stripe_payments.sql: until it runs, the switches don't show.
     admin.from("site_settings").select("card_payments_on, monthly_payments_on").maybeSingle(),
   ]);
   // Before the 20270114000000 update, packages have no prices yet; before 20270211000000, no website fields.

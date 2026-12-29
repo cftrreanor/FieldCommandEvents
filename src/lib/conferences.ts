@@ -68,7 +68,13 @@ export type ConferenceSettings = {
   max_days_ahead: number;
   /** Shown on the booking page when every time is booked, if the organizer adds one (20270124000000). */
   contact_email?: string | null;
+  /** How families join by video: one pasted link, or a meeting made for each booking (20270311000000). */
+  video_join?: VideoJoin;
+  /** Whose connected account makes those meetings (set only by use_my_video_account). */
+  video_owner?: string | null;
 };
+
+export type VideoJoin = "one_link" | "zoom" | "google";
 
 export const DEFAULT_SETTINGS: ConferenceSettings = {
   meeting_minutes: 15,
@@ -96,7 +102,9 @@ export const WEEKLY_SETTINGS_COLUMNS = `${LEGACY_SETTINGS_COLUMNS}, schedule, we
 export const MODES_SETTINGS_COLUMNS = `${WEEKLY_SETTINGS_COLUMNS}, meeting_modes`;
 /** Before the contact email update (20270124000000) has been run. */
 export const PASSCODE_SETTINGS_COLUMNS = `${MODES_SETTINGS_COLUMNS}, video_passcode`;
-export const SETTINGS_COLUMNS = `${PASSCODE_SETTINGS_COLUMNS}, contact_email`;
+/** Before the video-per-booking update (20270311000000) has been run. */
+export const CONTACT_SETTINGS_COLUMNS = `${PASSCODE_SETTINGS_COLUMNS}, contact_email`;
+export const SETTINGS_COLUMNS = `${CONTACT_SETTINGS_COLUMNS}, video_join, video_owner`;
 
 /** The ways a conference offers, in a fixed order (from the old single setting before the update). */
 export function modesOf(s: Pick<ConferenceSettings, "meeting_mode" | "meeting_modes"> | null): Mode[] {
@@ -231,22 +239,31 @@ export function meetingSummary(starts: string[], meetingMinutes: number) {
  * link pasted here with the waiting room ticked, unless the teacher sends
  * their own.
  */
-export function placeMissing(s: ConferenceSettings | null, venueAddress: string | null, eventType?: string | null): string | null {
+export function placeMissing(
+  s: ConferenceSettings | null,
+  venueAddress: string | null,
+  eventType?: string | null,
+  /** The account that makes each booking's meeting is connected (video_join zoom or google). */
+  videoConnected = false,
+): string | null {
   const modes = modesOf(s);
   // Said as the step bar and Publish say it, for conferences (spec 2026-12-08) and meetings (spec 2026-12-10, section 8).
   if (!s || !modes.length) return "Choose how you'll meet.";
   if (modes.includes("in_person") && !venueAddress?.trim()) return eventType === "meeting" ? "Add the address." : "Add your school's address.";
   if (modes.includes("in_person") && !s.room?.trim()) return "Add your room and directions.";
-  if (modes.includes("video") && !s.video_link) return "Add your meeting link.";
-  if (modes.includes("video") && !s.waiting_room_confirmed) return "Check that your meeting has a waiting room and runs the whole time.";
+  const own = s.video_join === "zoom" || s.video_join === "google";
+  // A meeting for each booking needs the chosen account connected, not a pasted link (conference_not_ready agrees).
+  if (modes.includes("video") && own && !videoConnected) return s.video_join === "zoom" ? "Connect Zoom." : "Connect Google.";
+  if (modes.includes("video") && !own && !s.video_link) return "Add your meeting link.";
+  if (modes.includes("video") && !own && !s.waiting_room_confirmed) return "Check that your meeting has a waiting room and runs the whole time.";
   return null;
 }
 
 /** What's still needed before publishing, matching the database's check (null when ready). */
-export function notReady(s: ConferenceSettings | null, venueAddress: string | null, eventType?: string | null): string | null {
+export function notReady(s: ConferenceSettings | null, venueAddress: string | null, eventType?: string | null, videoConnected = false): string | null {
   if (!s?.times_saved_at) return "Add your hours.";
   if (s.schedule === "weekly" && !s.weekly_hours.length) return "Add your weekly hours.";
-  return placeMissing(s, venueAddress, eventType);
+  return placeMissing(s, venueAddress, eventType, videoConnected);
 }
 
 

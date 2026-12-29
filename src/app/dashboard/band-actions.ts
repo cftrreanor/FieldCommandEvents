@@ -6,7 +6,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { friendlyDbError, type ActionState } from "@/lib/action-state";
 import { requireUser } from "@/lib/auth";
-import { BAND_COLUMNS, bandColumns, parseBand, readyAt, registrationIsOpen, warmUpEndAt, type BandRow } from "@/lib/bands";
+import { BAND_COLUMNS, bandColumns, forgetChoice, parseBand, readyAt, registrationIsOpen, warmUpEndAt, type BandRow } from "@/lib/bands";
 import { getEventAccess, getOrigin } from "@/lib/data";
 import { normalizePhone } from "@/lib/phone";
 import { groupWords, hasRooms } from "@/lib/event-types";
@@ -29,7 +29,7 @@ export async function registerBand(eventId: string, _prev: ActionState, formData
   const user = await requireUser();
   const parsed = parseBand(formData);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
-  return createRegistration(eventId, user, bandColumns(parsed.data));
+  return createRegistration(eventId, user, { ...bandColumns(parsed.data), ...forgetChoice(formData) });
 }
 
 /**

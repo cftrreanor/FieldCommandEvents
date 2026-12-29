@@ -58,7 +58,7 @@ export function audienceFaqs(
     return {
       q: f.q,
       a: f.a.replace(PILOT_DATES, pilotDatesSentences(site.phase, live)),
-      // From January 2, 2027, other groups are pointed to the packages: linked while the page is live.
+      // From February 2, 2027, other groups are pointed to the packages: linked while the page is live.
       pricing: dated && live && site.phase === "schools",
     };
   });
@@ -782,6 +782,8 @@ export const ADMINISTRATORS_PAGE = { path: "/school-administrators", name: "For 
 
 /** How student and family data is handled, for district technology and legal teams. */
 export const STUDENT_PRIVACY_PAGE = { path: "/student-data-privacy", name: "Data privacy", icon: "lock" } as const;
+export const PRIVACY_POLICY_PAGE = { path: "/privacy", name: "Privacy Policy" } as const;
+export const ZOOM_HELP_PAGE = { path: "/help/zoom", name: "Using Zoom" } as const;
 
 export const CONFERENCES_PAGE = { path: "/parent-teacher-conferences", name: "Parent-teacher conferences", icon: "apple" } as const;
 

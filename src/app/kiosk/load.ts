@@ -59,7 +59,7 @@ export async function kioskOpenState(eventId: string): Promise<"open" | "closed"
 }
 
 export type KioskData = {
-  event: { id: string; slug: string; name: string; dayLine: string; place: string; notes: string | null; tz: string; zone: string };
+  event: { id: string; slug: string; name: string; endsOn: string; dayLine: string; place: string; notes: string | null; tz: string; zone: string };
   state: "open" | "closed" | "full";
   stations: PublicStation[];
   counts: { openSpots: number | null; itemsNeeded: number | null };
@@ -129,6 +129,7 @@ export async function loadKiosk(eventId: string): Promise<KioskData | null> {
     event: {
       id: e.id,
       slug: e.slug,
+      endsOn: e.ends_on,
       name: e.name,
       dayLine:
         e.starts_on === e.ends_on && e.window_start && e.window_end

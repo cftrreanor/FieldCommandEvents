@@ -3,14 +3,33 @@
 import { BOT_CHECK_FAILED, passesBotCheck } from "@/lib/bot-check";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import type { ActionState } from "@/lib/action-state";
-import { bookingEmail, bookingLink, emailTeacher, meetingWhen, type Booking } from "@/lib/conference-bookings";
+import { bookingEmail, bookingLink, emailTeacher, meetingWhen, ownLinkProvider, type Booking } from "@/lib/conference-bookings";
 import { getOrigin } from "@/lib/data";
 import { pause, sendEmail } from "@/lib/email";
 import { normalizePhone } from "@/lib/phone";
+import { tagBoothCall } from "@/lib/booth-server";
 import { asksChildName } from "@/lib/conference-settings";
 import { createAdminClient } from "@/lib/supabase/server";
+import { owedOrReady } from "@/lib/video-links";
+import { runVideoMeetings } from "@/lib/video-meetings";
 import { loadBooking, loadConference } from "./data";
+
+/** How long a booking waits for Zoom before the confirmation goes out saying the link is on its way. */
+const LINK_WAIT_MS = 4000;
+
+/**
+ * A video booking whose event makes a meeting for each family: try once to make it now, so the confirmation can carry
+ * the link. If Zoom is slow, the family is owed a follow-up email instead, and the worker keeps going after the reply.
+ */
+async function ownLinkNow(booking: Booking) {
+  const work = runVideoMeetings({ booking: booking.id, limit: 1 }).catch((e) => console.error("Making the video meeting failed", e));
+  const done = await Promise.race([work.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), LINK_WAIT_MS))]);
+  if (!done) after(() => work);
+  const own = await owedOrReady(booking.id);
+  return own ? { ...booking, own_link: own } : booking;
+}
 
 export type BookingValues = {
   startsAt: string;
@@ -27,7 +46,15 @@ export type BookingState = ActionState & {
   /** The time was taken while they were filling in the form: pick another. */
   taken?: boolean;
   /** child is null when the teacher doesn't ask for it. */
-  booked?: { when: string; child: string | null; emails: string[]; emailSent: boolean; link: string };
+  booked?: {
+    when: string;
+    child: string | null;
+    emails: string[];
+    emailSent: boolean;
+    link: string;
+    /** A meeting made for this booking (video links, screen 8): its link, or null while it's on its way by email. */
+    own?: { provider: string; link: string | null; passcode: string | null };
+  };
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -119,9 +146,11 @@ export async function bookConference(eventId: string, _prev: BookingState, formD
     return { error: "Something went wrong. Please try again.", values };
   }
 
-  const booking = await loadBooking(token as string);
+  const loaded = await loadBooking(token as string);
   const conf = await loadConference({ id: eventId });
-  if (!booking || !conf) return { error: "Something went wrong. Please try again.", values };
+  await tagBoothCall(token as string);
+  if (!loaded || !conf) return { error: "Something went wrong. Please try again.", values };
+  const booking = loaded.meeting_mode === "video" && ownLinkProvider(conf.settings) ? await ownLinkNow(loaded) : loaded;
   const origin = await getOrigin();
   const link = bookingLink(origin, conf.event.slug, token as string);
   const emailSent = await emailParents("confirmation", booking, eventId, link);
@@ -135,6 +164,9 @@ export async function bookConference(eventId: string, _prev: BookingState, formD
       emails: booking.parents.map((p) => p.email),
       emailSent,
       link,
+      ...(booking.meeting_mode === "video" && ownLinkProvider(conf.settings)
+        ? { own: { provider: ownLinkProvider(conf.settings)!, link: booking.own_link?.link ?? null, passcode: booking.own_link?.passcode ?? null } }
+        : {}),
     },
   };
 }
@@ -159,8 +191,13 @@ export async function changeBooking(token: string, _prev: ActionState, formData:
     console.error("change_conference_booking failed", error);
     return { error: "Something went wrong. Please try again." };
   }
-  const booking = await loadBooking(token);
+  const loaded = await loadBooking(token);
   const conf = await loadConference({ id: eventId as string });
+  // A new time moves their own meeting (the link stays the same); a switch to video makes one, as booking does, with
+  // the link owed if it isn't ready; a switch away removes it.
+  const own = Boolean(conf && ownLinkProvider(conf.settings));
+  const booking = loaded && own && loaded.meeting_mode === "video" ? await ownLinkNow(loaded) : loaded;
+  if (own) after(() => runVideoMeetings({ limit: 5 }).catch((e) => console.error("Moving the video meeting failed", e)));
   if (booking && conf) {
     const origin = await getOrigin();
     await emailParents("changed", booking, conf.event.id, bookingLink(origin, conf.event.slug, token));
@@ -181,10 +218,17 @@ export async function cancelBooking(token: string): Promise<ActionState> {
     return { error: "Something went wrong. Please try again." };
   }
   if (conf) {
+    // Their own meeting comes off the organizer's Zoom too.
+    if (ownLinkProvider(conf.settings)) after(() => runVideoMeetings({ limit: 5 }).catch((e) => console.error("Removing the video meeting failed", e)));
     const origin = await getOrigin();
     await emailParents("canceled", booking, conf.event.id, `${origin}/e/${conf.event.slug}/book`);
     await emailTeacher("canceled", booking, conf, origin);
     revalidatePath(`/e/${conf.event.slug}/book`);
   }
+  // The booking is gone; the family's email log goes too, unless another booking still holds the address.
+  const { error: logError } = await createAdminClient().rpc("forget_email_log_unless_held", {
+    p_emails: booking.parents.map((p) => p.email),
+  });
+  if (logError) console.error("Clearing the email log after a cancel failed", logError);
   redirect(conf ? `/e/${conf.event.slug}/book?canceled=1` : "/");
 }

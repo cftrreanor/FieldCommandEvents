@@ -82,7 +82,7 @@ logged in `docs/design-decisions/`. The rules behind it, with where each was fou
     has work leaves one quiet line ("4 items are hidden, not deleted · Show them again"), not a card. An items-only
     event has no Event day card. On event day, the Event day card goes to the top (owner row 45).
 19. **Each area's management page:** a status card with the link to share, Copy link, and Preview, then
-    the settings (often in tabs).
+    the settings (a page with rows that open each one, not tabs).
 20. **Unpublish and Delete live only in Event settings, Publishing and more.** Unpublish says, for each
     kind, what it stops, how many people are affected, and that they keep their place and aren't told. With nobody
     affected, it doesn't mention email (owner, 2026-12-11). [L50]

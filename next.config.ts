@@ -5,7 +5,8 @@ import type { NextConfig } from "next";
 // - Never shown inside another site's frame (stops "clickjacking": a page that
 //   overlays our buttons to trick a signed-in host into clicking them).
 // - Other sites only learn our domain, not full page addresses, from links.
-// - Browsers don't guess file types; no camera, microphone or location.
+// - Browsers don't guess file types; no microphone or location. The camera is only for our
+//   own pages (scanning claim codes at our booth), and the browser still asks.
 // The QA site (src/lib/qa.ts) may show its own pages in a frame, for its
 // phone-size view; other sites still can't.
 const qa = process.env.QA_MODE === "1";
@@ -14,7 +15,7 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: qa ? "SAMEORIGIN" : "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Content-Type-Options", value: "nosniff" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
 ];
 
 const nextConfig: NextConfig = {

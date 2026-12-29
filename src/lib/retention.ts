@@ -47,9 +47,15 @@ export async function runRetention(admin: Admin) {
 
   const accountsClosed = await call("purge_closed_accounts");
   const pilotRequestsPurged = await call("purge_pilot_requests");
+  // Sign-ups nobody finished after 7 days, and finished ones' leftovers after 30.
+  await call("purge_signups");
   // Requests from the pricing page, a year after they're sent.
   const pricingRequestsPurged = await call("purge_pricing_requests");
+  // Directors' details (2 years, or 30 days for those who asked), with their account link; a code never used after 7 days.
   const bandDetailsRemoved = await call("purge_band_directors");
+  const pendingRegistrationsRemoved = await call("purge_pending_band_registrations");
+  // Our own booth's spins, claim codes, and prize pages, 90 days after the convention.
+  const boothSpinsRemoved = await call("purge_booth");
   const boothContactsRemoved = await call("purge_booth_contacts");
   const bandPrefillsRemoved = await call("purge_band_prefills");
   // A Coordinator removed from a duplicated event: their address goes once Undo can't bring it back (10 minutes).
@@ -90,16 +96,17 @@ export async function runRetention(admin: Admin) {
   }
   feedbackPurged += await call("purge_feedback");
 
-  // Sign-in accounts can only be deleted through Supabase's admin API.
+  // Sign-in accounts can only be deleted through Supabase's admin API (closed accounts, directors whose details went,
+  // and accounts made for a registration code that was never used).
   let usersDeleted = 0;
   const { data: due, error: dueError } = await admin.rpc("user_deletions_due");
   if (dueError && !isSchemaError(dueError)) console.error("user_deletions_due failed", dueError);
   for (const id of (due ?? []) as string[]) {
     const { error } = await admin.auth.admin.deleteUser(id);
     // A failure stays queued and is tried again tomorrow.
-    if (error) console.error("Deleting a closed account's user failed", id, error);
+    if (error) console.error("Deleting a queued account's user failed", id, error);
     else usersDeleted++;
   }
 
-  return { accountsClosed, usersDeleted, pilotRequestsPurged, pricingRequestsPurged, bandDetailsRemoved, boothContactsRemoved, bandPrefillsRemoved, copyRemovalsCleared, filesDeleted, sponsorsPurged, sponsorLogosCleared, sponsorFilesRemoved, feedbackPurged };
+  return { accountsClosed, usersDeleted, pilotRequestsPurged, pricingRequestsPurged, bandDetailsRemoved, pendingRegistrationsRemoved, boothSpinsRemoved, boothContactsRemoved, bandPrefillsRemoved, copyRemovalsCleared, filesDeleted, sponsorsPurged, sponsorLogosCleared, sponsorFilesRemoved, feedbackPurged };
 }

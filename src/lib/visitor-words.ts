@@ -1,5 +1,5 @@
 import { brand } from "@/lib/brand";
-import { formatDate } from "@/lib/time";
+import { formatDate, formatTime, utcToZonedDate } from "@/lib/time";
 
 // The words Parent Registration and the visitor check-in report share, written once so every screen says the same
 // thing (docs/design-decisions/2026-11-14-visitor-attendance.md). Works on the server and in the browser.
@@ -24,6 +24,9 @@ export const REPORT_GROUPS: { key: "front_office" | "checked_in" | "not_yet"; ti
 
 /** "Sat, Nov 28" */
 export const shortDate = (date: string) => formatDate(date, { year: undefined });
+
+/** When registration closes, on the organizer's pages: "Wed, Mar 10, 5:00 PM" (the page says the time zone once). */
+export const closesLabel = (iso: string, tz: string) => `${shortDate(utcToZonedDate(iso, tz))}, ${formatTime(iso, tz)}`;
 
 /**
  * The day families' and children's details and the report are deleted: kept for 30 days after the event's last day,

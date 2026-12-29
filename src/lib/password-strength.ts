@@ -51,18 +51,37 @@ function personalBits(email?: string, name?: string) {
   return [...new Set(bits)];
 }
 
+const isCommon = (pw: string) => {
+  const lower = pw.toLowerCase();
+  // "Password1!" and "password2024" are still "password".
+  const core = lower.replace(/[^a-z0-9]+$/, "").replace(/\d+$/, "");
+  return COMMON.has(lower) || COMMON.has(core) || COMMON.has(lower.replace(/[^a-z]/g, "")) || /^(.)\1+$/.test(pw) || isSequence(pw);
+};
+const isPersonal = (pw: string, about: { email?: string; name?: string }) => personalBits(about.email, about.name).some((b) => pw.toLowerCase().includes(b));
+
+/** The guidelines under a new password's box, each met or not (owner, 2026-12-28). A password that meets all of them is saved. */
+export function passwordGuidelines(pw: string, about: { email?: string; name?: string } = {}) {
+  return [
+    { label: `Has at least ${MIN_PASSWORD} characters`, ok: pw.length >= MIN_PASSWORD, problem: `Use at least ${MIN_PASSWORD} characters` },
+    { label: "Doesn't include your name or email", ok: !isPersonal(pw, about), problem: "Leave your name and email out of it" },
+    { label: 'Isn\'t a common password, like "password1"', ok: !isCommon(pw), problem: "This password is too common. Try three or four random words." },
+  ];
+}
+/** What to fix about a new password, or null when it can be saved. bcrypt reads 72 bytes, so nothing longer is taken. */
+export function newPasswordProblem(pw: string, about: { email?: string; name?: string } = {}): string | null {
+  if (!pw) return "Choose a password";
+  if (new TextEncoder().encode(pw).length > 72) return "Keep it to 72 characters";
+  return passwordGuidelines(pw, about).find((g) => !g.ok)?.problem ?? null;
+}
+
 export function passwordStrength(pw: string, about: { email?: string; name?: string } = {}): Strength {
   if (pw.length < MIN_PASSWORD) {
     return { level: 0, label: "Too short", tip: `Use at least ${MIN_PASSWORD} characters.`, blocked: true };
   }
-  const lower = pw.toLowerCase();
-  // "Password1!" and "password2024" are still "password".
-  const core = lower.replace(/[^a-z0-9]+$/, "").replace(/\d+$/, "");
-  const letters = lower.replace(/[^a-z]/g, "");
-  if (COMMON.has(lower) || COMMON.has(core) || COMMON.has(letters) || /^(.)\1+$/.test(pw) || isSequence(pw)) {
+  if (isCommon(pw)) {
     return { level: 1, label: "Easy to guess", tip: "That's one of the first passwords people try. Pick something only you would think of.", blocked: true };
   }
-  if (personalBits(about.email, about.name).some((b) => lower.includes(b))) {
+  if (isPersonal(pw, about)) {
     return { level: 1, label: "Easy to guess", tip: "Leave out your name and email address.", blocked: true };
   }
 

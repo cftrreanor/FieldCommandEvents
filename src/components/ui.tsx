@@ -16,7 +16,7 @@ export function Button({
   return (
     <button
       className={cx(
-        "inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0",
+        "inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0 dark:disabled:opacity-100 dark:disabled:border dark:disabled:border-field-border dark:disabled:bg-background dark:disabled:text-disabled dark:disabled:shadow-none dark:disabled:brightness-100",
         variant === "primary" && "bg-brand font-semibold text-brand-foreground hover:bg-brand-hover",
         // Outline at 3:1 or more against the page in both themes, so the button's edge shows outdoors.
         variant === "secondary" && "border border-field-border bg-surface hover:border-brand hover:bg-background",

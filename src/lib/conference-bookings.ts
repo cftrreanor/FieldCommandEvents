@@ -1,3 +1,4 @@
+import { bookingTrust, infoLink } from "@/lib/trust-emails";
 import "server-only";
 import { brand } from "@/lib/brand";
 import { emailLayout, sendEmail, type CalendarInvite } from "@/lib/email";
@@ -9,6 +10,7 @@ import { formatPhone } from "@/lib/phone";
 import { isSchemaError } from "@/lib/schema-check";
 import { notificationEmails } from "@/lib/notify-recipients";
 import { formatDate, formatTimeRange, utcToZonedDate } from "@/lib/time";
+import { ownLinksFor } from "@/lib/video-own-links";
 
 // Parent-teacher conferences: a family's booked meeting, and the emails each
 // parent on it gets (supabase/migrations/20261124000000_conference_bookings.sql).
@@ -27,6 +29,8 @@ export type Booking = {
   calendar_sequence: number;
   /** Phone calls: the number the teacher calls (read with withCallPhone). */
   call_phone?: string | null;
+  /** Video with a meeting made for each booking (spec 2026-12-20 video links): its own link, or null while it's made. */
+  own_link?: { link: string | null; passcode: string | null } | null;
 };
 
 export type BookingEvent = {
@@ -36,6 +40,8 @@ export type BookingEvent = {
   timezone: string;
   venue_name: string | null;
   venue_address: string;
+  /** The last day, for the confirmation's deletion date (trust signals). */
+  ends_on?: string;
 };
 
 /** What the booking is called in a sentence: "conference", or "meeting" for a meeting. */
@@ -87,8 +93,19 @@ export function meetingWhen(startsAt: string, minutes: number, tz: string) {
 export const familyName = (b: Pick<Booking, "child_name" | "parents">) =>
   b.child_name ? `${b.child_name}'s family` : (b.parents[0]?.name ?? "your name");
 
+/** "Zoom" or "Google Meet": the event makes a meeting for each booking with it (null: one pasted link). */
+export const ownLinkProvider = (s: Pick<ConferenceSettings, "video_join">) =>
+  s.video_join === "zoom" ? "Zoom" : s.video_join === "google" ? "Google Meet" : null;
+
 /** Where they'll meet and how they'll be let in, as short lines for emails and the family's page. */
-export function meetingPlace(b: Pick<Booking, "meeting_mode" | "child_name" | "parents" | "call_phone">, event: BookingEvent, s: ConferenceSettings, teacher: Teacher) {
+export function meetingPlace(
+  b: Pick<Booking, "meeting_mode" | "child_name" | "parents" | "call_phone" | "own_link">,
+  event: BookingEvent,
+  s: ConferenceSettings,
+  teacher: Teacher,
+  /** The reminder the day before: a link still not made by then is the organizer's to send (decision V1). */
+  opts: { reminder?: boolean } = {},
+): { title: string; lines: string[]; link: string | null; passcode?: string | null; joinLabel?: string } {
   if (b.meeting_mode === "phone") {
     return {
       title: "Phone call",
@@ -96,7 +113,7 @@ export function meetingPlace(b: Pick<Booking, "meeting_mode" | "child_name" | "p
         `${teacher.name} will call you at ${formatPhone(b.call_phone) || "the number you gave"}. Please keep your phone nearby.`,
         "The call may come from a school or private number.",
       ],
-      link: null as string | null,
+      link: null,
     };
   }
   if (b.meeting_mode === "in_person") {
@@ -107,7 +124,32 @@ export function meetingPlace(b: Pick<Booking, "meeting_mode" | "child_name" | "p
         [s.room, school].filter(Boolean).join(" · "),
         `Please wait outside the room. ${teacher.name} will invite you in when they're ready for you.`,
       ],
-      link: null as string | null,
+      link: null,
+    };
+  }
+  // A meeting made for this booking alone (screens 8–10 of the approved design).
+  const provider = ownLinkProvider(s);
+  if (provider && b.own_link !== undefined) {
+    const others = b.child_name ? "other families can't" : "nobody else can";
+    if (b.own_link?.link) {
+      return {
+        title: "Video",
+        lines: [
+          `On ${provider}. This link is just for your meeting, so ${others} join it.`,
+          `Join a minute early and wait. ${teacher.name} lets you in when it's your turn.`,
+        ],
+        link: b.own_link.link,
+        passcode: b.own_link.passcode,
+        joinLabel: `Join on ${provider}`,
+      };
+    }
+    return {
+      title: "Video",
+      lines: opts.reminder
+        ? // Still none at the day-before reminder: the organizer was emailed at the same moment (decision V1).
+          [`${teacher.name} will send your link.`, `We couldn't make it automatically, and we've let ${teacher.name} know. Questions? Reply to this email.`]
+        : [`Your ${provider} link is on its way. We'll email it soon, with an updated calendar invite.`],
+      link: null,
     };
   }
   if (!s.video_link) {
@@ -166,7 +208,7 @@ export type OrganizerNote = { from: string; text: string };
  * the invite).
  */
 export async function bookingEmail(
-  kind: "confirmation" | "changed" | "rescheduled" | "reminder" | "canceled",
+  kind: "confirmation" | "changed" | "rescheduled" | "reminder" | "canceled" | "link",
   b: Booking,
   event: BookingEvent,
   s: ConferenceSettings,
@@ -178,8 +220,13 @@ export async function bookingEmail(
   /** What the host or co-host wrote when they rescheduled or canceled. */
   note: OrganizerNote | null = null,
 ) {
+  // Its own video link, when the event makes one for each booking and the caller didn't read it.
+  if (ownLinkProvider(s) && b.meeting_mode === "video" && b.own_link === undefined) {
+    const own = (await ownLinksFor([b.id])).get(b.id);
+    if (own) b = { ...b, own_link: own };
+  }
   const when = meetingWhen(b.starts_at, s.meeting_minutes, event.timezone);
-  const place = meetingPlace(b, event, s, teacher);
+  const place = meetingPlace(b, event, s, teacher, { reminder: kind === "reminder" });
   const first = to.name.split(" ")[0];
   const footer = `Sent by ${brand.name} for ${teacher.name}.`;
   const about = b.child_name ? ` about ${b.child_name}` : "";
@@ -226,8 +273,11 @@ export async function bookingEmail(
     };
   }
 
+  const provider = ownLinkProvider(s) ?? "meeting";
   const heading =
-    kind === "confirmation"
+    kind === "link"
+      ? `Your ${provider} link for ${when}`
+      : kind === "confirmation"
       ? `Your ${word} is booked`
       : kind === "rescheduled"
         ? `${teacher.name} changed your ${word} time`
@@ -237,7 +287,9 @@ export async function bookingEmail(
             ? `Your ${word} was changed`
             : `Your ${word} is tomorrow`;
   const subject =
-    kind === "confirmation"
+    kind === "link"
+      ? `Your ${provider} link: your ${word} with ${teacher.name}, ${when}`
+      : kind === "confirmation"
       ? `Booked: your ${word} with ${teacher.name}, ${when}`
       : kind === "changed" || kind === "rescheduled"
         ? `${moved ? "New day" : "New time"}: your ${word} with ${teacher.name}, ${when}`
@@ -249,7 +301,9 @@ export async function bookingEmail(
       heading: custom?.heading || heading,
       paragraphs: [
         ...(custom?.paragraphs ?? [
-          kind === "reminder"
+          kind === "link"
+            ? `Hi ${first}, here's the link for your ${word}${about} with ${teacher.name} (${event.name}).`
+            : kind === "reminder"
             ? `Hi ${first}, a reminder that you're meeting ${teacher.name}${about} tomorrow (${event.name}).`
             : kind === "rescheduled"
               ? `Hi ${first}, ${teacher.name} moved your ${word}${about} (${event.name}) to a new time. The details below are current.`
@@ -261,7 +315,9 @@ export async function bookingEmail(
         ]),
         ...(kind !== "reminder"
           ? [
-              moved
+              kind === "link"
+                ? "An updated calendar invite is attached, with the link."
+                : moved
                 ? "An updated calendar invite is attached, so your calendar shows the new day."
                 : kind === "rescheduled"
                   ? "An updated calendar invite is attached, so your calendar shows the new time."
@@ -280,12 +336,27 @@ export async function bookingEmail(
       ],
       // On video, joining is what they'll need most, so it gets the button.
       ...(place.link
-        ? { button: { label: "Join the meeting", url: place.link }, link: { label: change, url: link } }
+        ? { button: { label: place.joinLabel ?? "Join the meeting", url: place.link }, link: { label: change, url: link } }
         : { button: { label: change, url: link } }),
-      footer,
+      // The confirmation ends with the trust lines (trust signals, 2026-12-17) in place of "Sent by".
+      ...(kind === "confirmation" && event.ends_on
+        ? {
+            trust: bookingTrust({
+              origin: new URL(link).origin,
+              slug: new URL(link).pathname.split("/")[2] ?? null,
+              meetingDay: utcToZonedDate(b.starts_at, event.timezone),
+              endsOn: event.ends_on,
+              weekly: s.schedule === "weekly",
+            }),
+          }
+        : {
+            footer,
+            ...(kind === "reminder" ? { info: infoLink(new URL(link).origin, new URL(link).pathname.split("/")[2] ?? null, "booking") } : {}),
+          }),
       preheader: `${when} · ${place.title} with ${teacher.name}`,
     }),
     ...(kind !== "reminder" ? { invite: invite("REQUEST", b, event, s, teacher, link, to) } : {}),
+    ...(kind === "confirmation" ? { fromGroup: true } : {}),
   };
 }
 
@@ -355,6 +426,12 @@ export function teacherBookingEmail(
   // With no child's name, the booking is one person (and anyone they bring), not "the family".
   const them = b.child_name ? "the family" : "them";
   const footer = `Sent by ${brand.name}. Every booking is also on your Meetings page.`;
+  const ownProvider = ownLinkProvider(s);
+  const ownJoin = ownProvider && b.meeting_mode === "video" ? (b.own_link?.link ?? null) : null;
+  // Google Meet: the meeting is already an event in their Google Calendar (we make, move, and delete it), so our own
+  // invite would put it there twice (owner, 2026-12-20).
+  const inGoogle = ownProvider === "Google Meet" && b.meeting_mode === "video";
+  const calendarLine = (made: string, changed: string) => (inGoogle ? made : changed);
   const word = kindWord(event);
   const Word = cap(word);
   // Subjects never name the child (see bookingEmail).
@@ -387,12 +464,15 @@ export function teacherBookingEmail(
               ? `${who} canceled the ${word} with ${family} (${when}). We emailed ${them}, and the time is open again.`
               : `${family} canceled their ${word} (${when}). The time is open again.`,
           ]),
-          "This email takes it off your calendar (in Gmail, you may need to open it first).",
+          calendarLine(
+            "We take it off your Google Calendar too.",
+            "This email takes it off your calendar (in Gmail, you may need to open it first).",
+          ),
         ],
         button: { label: button, url: meetings },
         footer,
       }),
-      invite: ics("CANCEL", b.calendar_sequence + 1),
+      ...(inGoogle ? {} : { invite: ics("CANCEL", b.calendar_sequence + 1) }),
     };
   }
 
@@ -410,12 +490,12 @@ export function teacherBookingEmail(
             : b.child_name ? `A family changed their ${word}` : `A ${word} was changed`),
       paragraphs: custom?.paragraphs ?? [
         kind === "booked"
-          ? `${family} booked a ${word} with you (${event.name}). Open the attached calendar invite to add it to your calendar.`
+          ? `${family} booked a ${word} with you (${event.name}). ${calendarLine("It's in your Google Calendar, with its Meet link.", "Open the attached calendar invite to add it to your calendar.")}`
           : kind === "rescheduled"
-            ? `${who} moved the ${word} with ${family} to a new time. We emailed ${them}, and your calendar invite is updated.`
+            ? `${who} moved the ${word} with ${family} to a new time. We emailed ${them}, and ${calendarLine("your Google Calendar is updated", "your calendar invite is updated")}.`
             : byTeacher
-            ? `You moved ${event.name} to a new day, so ${family}'s meeting moved with it, at the same time of day. We emailed ${them}, and your calendar invite is updated.`
-            : `${family} changed their ${word}. The details below are current, and your calendar invite is updated.`,
+            ? `You moved ${event.name} to a new day, so ${family}'s meeting moved with it, at the same time of day. We emailed ${them}, and ${calendarLine("your Google Calendar is updated", "your calendar invite is updated")}.`
+            : `${family} changed their ${word}. The details below are current, and ${calendarLine("your Google Calendar is updated", "your calendar invite is updated")}.`,
         "After the meeting, mark it Met or No-show on your Meetings page, so your records are complete.",
       ],
       rows: [
@@ -427,18 +507,26 @@ export function teacherBookingEmail(
               ? place.lines[0] || "Your room"
               : b.meeting_mode === "phone"
                 ? callLine(b)
+                : ownProvider
+                  ? // This booking's own meeting (spec 2026-12-20 video links), or the one we're still making.
+                    ownJoin
+                    ? [`${b.child_name ? "The family's" : "Their"} own ${ownProvider} meeting`, b.own_link?.passcode && `Passcode: ${b.own_link.passcode}`].filter(Boolean).join(" · ")
+                    : `We're making ${them} a ${ownProvider} meeting and will email them the link`
                 : !s.video_link
-                  ? `Add your meeting link in Meeting setup, so ${them} can join`
+                  ? `Add your meeting link in Meeting setup, so ${b.child_name ? "the family" : "they"} can join`
                   : [s.video_link, s.video_passcode && `Passcode: ${s.video_passcode}`].filter(Boolean).join(" · "),
         },
         { title: b.meeting_mode === "phone" ? "On the call" : "Coming", detail: b.parents.map((p) => p.name).join(", ") },
         ...(b.note ? [{ title: "Their note", detail: "They left you a note. It's on your Meetings page." }] : []),
       ],
-      button: { label: button, url: meetingAnchor(meetings, b.id) },
+      // Its own meeting: joining is the button, as in the family's email, and the Meetings page the quieter link.
+      ...(ownJoin
+        ? { button: { label: `Join on ${ownProvider}`, url: ownJoin }, link: { label: button, url: meetingAnchor(meetings, b.id) } }
+        : { button: { label: button, url: meetingAnchor(meetings, b.id) } }),
       footer,
       preheader: `${when} · ${b.parents.map((p) => p.name).join(", ")}`,
     }),
-    invite: ics("REQUEST", b.calendar_sequence),
+    ...(inGoogle ? {} : { invite: ics("REQUEST", b.calendar_sequence) }),
   };
 }
 
@@ -458,6 +546,11 @@ export async function emailTeacher(
 ) {
   const to = await notificationEmails(conf.event.id, "bookings", () => (conf.teacher.email ? [conf.teacher.email] : []));
   if (!to.length) return false;
+  // Its own video link, when the event makes one for each booking and the caller didn't read it.
+  if (ownLinkProvider(conf.settings) && b.meeting_mode === "video" && b.own_link === undefined) {
+    const own = (await ownLinksFor([b.id])).get(b.id);
+    if (own) b = { ...b, own_link: own };
+  }
   const meetings = `${origin}/dashboard/events/${conf.event.id}/conferences/meetings`;
   const saved = byTeacher || kind === "rescheduled" ? null : await loadSystemEmail(`organizer_booking_${kind}`);
   let all = true;

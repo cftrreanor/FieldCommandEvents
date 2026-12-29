@@ -73,7 +73,7 @@ function ToastCard({ toast: t }: { toast: Toast }) {
         type="button"
         aria-label="Dismiss"
         onClick={() => dismiss(t.id)}
-        className="-mt-1 -mr-2 grid size-8 shrink-0 place-items-center rounded-md text-lg leading-none text-muted hover:bg-background hover:text-foreground"
+        className="-my-2 -mr-3 -ml-2 grid size-11 shrink-0 place-items-center rounded-md text-lg leading-none text-muted hover:bg-background hover:text-foreground"
       >
         ×
       </button>

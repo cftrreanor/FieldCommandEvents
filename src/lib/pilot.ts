@@ -2,15 +2,16 @@ import { EVENT_TYPES } from "./event-types.ts";
 import { normalizePhone } from "./phone.ts";
 import type { IconName } from "./icons";
 
-// Two pilot end dates (owner, docs/design-decisions/2026-12-02-pilot-dates.md). Both are the last free day, as a
+// Two pilot end dates (owner, docs/design-decisions/2026-12-02-pilot-dates.md; the second moved from January 1 to
+// February 1 on 2026-12-29). Both are the last free day, as a
 // Chicago date. There's no organization-type field: the website says who qualifies in words, and the admin decides
 // per account (the free-until date on each invitation and account).
 /** Schools, PTOs, and booster clubs, on every package except Schedule Command: free through June 30, 2027. */
 export const SCHOOL_PILOT_END = "2027-06-30";
 export const SCHOOL_PILOT_END_LABEL = "June 30, 2027";
-/** Schedule Command on its own, and other groups (congregations, clubs, and the like): free through January 1, 2027. */
-export const SCHEDULE_PILOT_END = "2027-01-01";
-export const SCHEDULE_PILOT_END_LABEL = "January 1, 2027";
+/** Schedule Command on its own, and other groups (congregations, clubs, and the like): free through February 1, 2027. */
+export const SCHEDULE_PILOT_END = "2027-02-01";
+export const SCHEDULE_PILOT_END_LABEL = "February 1, 2027";
 /** Who the school pilot is for, in the website's words. */
 export const PILOT_GROUPS = "schools, PTOs, and booster clubs";
 /** "Schools, PTOs, and booster clubs", to start a sentence. */
@@ -19,7 +20,7 @@ export const PILOT_GROUPS_CAP = `${PILOT_GROUPS[0].toUpperCase()}${PILOT_GROUPS.
 export const MEETING_SCHEDULING = "meeting scheduling";
 
 /**
- * Where the pilot stands on a Chicago date: "both" through January 1, 2027 (both pilots on); "schools" from January 2
+ * Where the pilot stands on a Chicago date: "both" through February 1, 2027 (both pilots on); "schools" from February 2
  * through June 30, 2027 (only the school pilot); "over" after that. src/lib/site-pricing.ts pilotPhase() asks for today.
  */
 export type PilotPhase = "both" | "schools" | "over";
@@ -64,14 +65,14 @@ export function freeUntilHint(pkg: string | null | undefined, today: string, nam
 /** The website's main pilot line, a fragment (add a period in a sentence). */
 export const SCHOOL_PILOT_LINE = `Free for ${PILOT_GROUPS} through ${SCHOOL_PILOT_END_LABEL}`;
 /**
- * The second line through January 1, 2027. Public pages say "meeting scheduling"; only the pricing page names the
+ * The second line through February 1, 2027. Public pages say "meeting scheduling"; only the pricing page names the
  * package (`scheduleName`: Schedule Command's name as stored).
  */
 export const otherGroupsLine = (scheduleName?: string) =>
   scheduleName
     ? `Other groups, and ${scheduleName} on its own, are free through ${SCHEDULE_PILOT_END_LABEL}.`
     : `Other groups, and anyone who only needs ${MEETING_SCHEDULING}, are free through ${SCHEDULE_PILOT_END_LABEL}.`;
-/** From January 2 through June 30, 2027, in place of otherGroupsLine: other groups go to the packages. */
+/** From February 2 through June 30, 2027, in place of otherGroupsLine: other groups go to the packages. */
 export const OTHER_GROUPS_PACKAGES = "Other groups choose the package that fits the events they run.";
 /** The same, while the pricing page is hidden. */
 export const OTHER_GROUPS_PRICES = "Other groups: tell us what you run, and we'll send you prices.";
@@ -80,7 +81,7 @@ export const EMAIL_BEFORE_END = "we'll email you before your free period ends";
 
 /**
  * The pilot's dates as full sentences, for answers and search data: the school date, then who else ("" once the
- * pilot is over). `live`: the pricing page is on (other groups are pointed to it from January 2, 2027).
+ * pilot is over). `live`: the pricing page is on (other groups are pointed to it from February 2, 2027).
  * `scheduleName`: only on the pricing page, which names the package.
  */
 export function pilotDatesSentences(phase: PilotPhase, live: boolean, scheduleName?: string): string {
@@ -94,7 +95,7 @@ export const PILOT_NOTE = `${SCHOOL_PILOT_LINE}. A person on our team replies wi
 
 // Once the school pilot ends (src/lib/site-pricing.ts pilotOver()), whether or not the pricing page is on, the
 // website's pilot words switch to these (docs/design-decisions/2026-11-22-pricing-page.md, built check, decision 2).
-// The meetings page (Schedule Command's) switches after January 1, 2027 (schedulePilotOver()).
+// The meetings page (Schedule Command's) switches after February 1, 2027 (schedulePilotOver()).
 
 /**
  * What the owner's emails and admin lists call a request from the website's form: "Pilot request", then "Get started

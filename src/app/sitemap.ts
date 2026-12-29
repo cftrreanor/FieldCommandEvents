@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { ADMINISTRATORS_PAGE, AUDIENCES, CONFERENCES_PAGE, MEETINGS_PAGE, STUDENT_PRIVACY_PAGE } from "@/lib/audiences";
+import { ADMINISTRATORS_PAGE, AUDIENCES, CONFERENCES_PAGE, MEETINGS_PAGE, PRIVACY_POLICY_PAGE, STUDENT_PRIVACY_PAGE, ZOOM_HELP_PAGE } from "@/lib/audiences";
 import { pricingPageLive } from "@/lib/site-pricing";
 import { SITE_URL } from "@/lib/site-url";
 
@@ -11,6 +11,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     { url: SITE_URL, changeFrequency: "weekly", priority: 1 },
     ...(live ? [{ url: `${SITE_URL}/pricing`, changeFrequency: "weekly" as const, priority: 0.9 }] : []),
-    ...[...AUDIENCES, CONFERENCES_PAGE, MEETINGS_PAGE, ADMINISTRATORS_PAGE, STUDENT_PRIVACY_PAGE].map((a) => ({ url: `${SITE_URL}${a.path}`, changeFrequency: "monthly" as const, priority: 0.8 })),
+    ...[...AUDIENCES, CONFERENCES_PAGE, MEETINGS_PAGE, ADMINISTRATORS_PAGE, STUDENT_PRIVACY_PAGE, PRIVACY_POLICY_PAGE, ZOOM_HELP_PAGE].map((a) => ({ url: `${SITE_URL}${a.path}`, changeFrequency: "monthly" as const, priority: 0.8 })),
   ];
 }

@@ -29,3 +29,13 @@ export function eventLogoUrl(slug: string, logoPath: string | null) {
 export async function downloadEventLogo(slug: string) {
   return downloadLogo((await loadEventBrand(slug)).logoPath);
 }
+
+/**
+ * The group running an event, as its public sign-up pages and emails name it (trust signals, 2026-12-17): the
+ * account's name. Public by nature (it's on the event's pages), so our server reads it for anyone.
+ */
+export const loadOrganizerName = cache(async (slug: string): Promise<string | null> => {
+  const { data } = await createAdminClient().from("events").select("organizations(name)").eq("slug", slug).maybeSingle();
+  const org = data?.organizations as { name?: string | null } | null | undefined;
+  return org?.name?.trim() || null;
+});

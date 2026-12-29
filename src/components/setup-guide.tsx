@@ -280,7 +280,7 @@ function StripBar({ checklist, pathname }: { checklist: SetupChecklist; pathname
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-haspopup="dialog"
-            className="inline-flex min-h-10 shrink-0 items-center rounded-md px-2 font-medium text-brand hover:bg-brand-soft"
+            className="inline-flex min-h-11 shrink-0 items-center rounded-md px-2 font-medium text-brand hover:bg-brand-soft"
           >
             Checklist <span aria-hidden>&nbsp;›</span>
           </button>

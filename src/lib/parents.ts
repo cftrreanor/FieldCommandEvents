@@ -1,4 +1,6 @@
+import { infoLink, parentTrust } from "@/lib/trust-emails";
 import "server-only";
+import { ID_REMINDER } from "@/lib/visitor-form";
 import { brand } from "@/lib/brand";
 import { emailLayout, type CalendarInvite } from "@/lib/email";
 import { buildIcs, type IcsEvent } from "@/lib/ics";
@@ -37,8 +39,6 @@ export const sortedAdults = (raw: unknown): RegisteredAdult[] =>
 /** Everyone after the adult who registered, by name (emails, the calendar invite, the parent's page). */
 export const otherAdultNames = (raw: unknown): string[] => sortedAdults(raw).filter((a) => a.position > 0).map((a) => a.full_name);
 
-export const ID_REMINDER =
-  "Bring a valid government-issued photo ID (driver's license, state ID, or passport). You won't be let in without it.";
 
 type OpenFields = {
   status: string;
@@ -63,6 +63,9 @@ export const closesAtLabel = (iso: string, tz: string) =>
 
 /** A link to view or cancel a registration. */
 export const parentLink = (origin: string, slug: string, token: string) => `${origin}/e/${slug}/parents/r/${token}`;
+/** The site and the event's slug, from a family's link. */
+const linkOrigin = (link: string) => new URL(link).origin;
+const linkSlug = (link: string) => new URL(link).pathname.split("/")[2] ?? null;
 
 const childLine = (c: Child) => `${c.name} · ${c.grade} · ${c.teacher}`;
 
@@ -174,9 +177,12 @@ export async function parentEmail(kind: "confirmation" | "reminder" | "canceled"
           : []),
       ],
       button: { label: custom?.button || "View, change, or cancel my registration", url: link },
-      footer,
+      // The confirmation ends with the trust lines (trust signals, 2026-12-17) in place of "Sent by".
+      ...(kind === "confirmation"
+        ? { trust: parentTrust({ origin: linkOrigin(link), slug: linkSlug(link), startsOn: event.starts_on, endsOn: event.ends_on }) }
+        : { footer, info: infoLink(linkOrigin(link), linkSlug(link), "visit") }),
       preheader: `${when}${where ? ` · ${where}` : ""}`,
     }),
-    ...(kind === "confirmation" ? { invite: invite("REQUEST", r, event, link) } : {}),
+    ...(kind === "confirmation" ? { invite: invite("REQUEST", r, event, link), fromGroup: true } : {}),
   };
 }

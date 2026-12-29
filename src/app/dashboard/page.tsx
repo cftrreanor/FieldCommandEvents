@@ -1,8 +1,11 @@
+import { withoutBoothLeads } from "@/lib/booth-leads";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { Callout } from "@/components/callout";
 import { Card } from "@/components/ui";
+import { LINK } from "@/lib/button-classes";
 import { requireUser } from "@/lib/auth";
 import { getMyOrganization } from "@/lib/data";
 import { brand } from "@/lib/brand";
@@ -16,10 +19,23 @@ import { freeStatusLong } from "@/lib/admin";
 import { accountCampaign } from "@/lib/campaign-server";
 import { SuccessToast } from "@/components/toaster";
 import { listWords } from "@/lib/my-events";
+import { myBrokenVideo } from "@/lib/video-organizer";
+import { myDrawingEntries } from "@/lib/drawing-entries";
+import { listAnd } from "@/lib/duplicate-words";
+import { formatDate } from "@/lib/time";
+import { passkeysOn } from "@/lib/passkeys";
+import { PasskeyOffer } from "./passkey-offer";
 import { EventsBoundary, LoadingRows } from "./my-events-client";
 import { EVENT_COLUMNS, MyEventsBody, accountName, type EventSummary, type MyBand, type StaffEvent } from "./my-events-body";
 
 export const metadata: Metadata = { title: "My events" };
+
+/** They sign in with a password, and haven't set up a passkey or said "Not now". */
+async function offerPasskey(supabase: Awaited<ReturnType<typeof createClient>>) {
+  if (!(await passkeysOn())) return false;
+  const about = (await supabase.auth.getUser()).data.user?.user_metadata;
+  return Boolean(about?.has_password) && about?.passkey_offer !== "off";
+}
 
 /**
  * My events, phone first (spec docs/design-specs/2026-12-06-my-events.md; owner decisions
@@ -97,11 +113,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       ? supabase.from("events").select("id, status, event_type, starts_on, ends_on", { count: "exact" }).eq("organization_id", org.id)
       : Promise.resolve({ data: [], count: 0 }),
     isAdmin
-      ? supabase
-          .from("pilot_requests")
-          .select("id", { count: "exact", head: true })
-          .eq("status", "new")
-          .then((r) => r.count ?? 0)
+      ? withoutBoothLeads((skip) => {
+          const q = supabase.from("pilot_requests").select("id", { count: "exact", head: true }).eq("status", "new");
+          return skip ? q.eq("booth_only", false) : q;
+        }).then((r) => r.count ?? 0)
       : Promise.resolve(0),
     coHostRows.length ? accountName(coHostRows[0].events.organization_id) : Promise.resolve(null),
   ]);
@@ -136,6 +151,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           ? "Events where you're on the host's team"
           : "Festivals and contests your groups are registered for";
 
+  // A video account that stopped working (video links, decision V2): said here until it's reconnected.
+  const [brokenVideo, drawing] = await Promise.all([myBrokenVideo(user.id).catch(() => []), org ? myDrawingEntries(supabase) : null]);
+
   return (
     <div className="space-y-8">
       <div className="space-y-4">
@@ -149,6 +167,38 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         {deleted && <SuccessToast message="Event deleted." />}
         {withdrawn && <SuccessToast message="Registration withdrawn. The organizer has been emailed." />}
         {typeof stopped === "string" && <SuccessToast message={`You've stopped co-hosting ${stopped.slice(0, 120)}. We've told your Account Host.`} />}
+        {drawing?.earned && (
+          <Callout tone="success">
+            <span className="font-semibold">You earned 3 more drawing entries.</span> You have {drawing.entries} now.{" "}
+            <Link href={`/${drawing.path}/prize/${drawing.token}`} className={LINK}>
+              Back to your prize page
+            </Link>
+          </Callout>
+        )}
+        {brokenVideo.map((c) => {
+          const account = c.provider === "google" ? "Google" : "Zoom";
+          const on = c.brokenAt ? ` on ${formatDate(c.brokenAt.slice(0, 10), { year: undefined })}` : "";
+          return (
+            <div key={c.provider} role="status" className="rounded-lg border border-warning/40 bg-warning-soft px-4 py-3 text-sm leading-6">
+              <p className="font-semibold">
+                <span aria-hidden>◆ </span>
+                {c.waiting ? `${c.waiting === 1 ? "1 person doesn't" : `${c.waiting} people don't`} have a video link yet` : `${account} needs reconnecting`}
+              </p>
+              <p>
+                {account} stopped letting us make links{on}
+                {c.waiting
+                  ? `, so ${c.waiting === 1 ? "1 person" : `${c.waiting} people`} who booked ${listAnd(c.events)} ${c.waiting === 1 ? "is" : "are"} waiting for theirs.`
+                  : ". Reconnect it so new bookings get theirs."}
+              </p>
+              <a
+                href={c.provider === "zoom" ? "/api/video/zoom/connect?return=/dashboard" : "/dashboard/account"}
+                className="mt-2 inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 font-semibold text-brand-foreground hover:opacity-90"
+              >
+                Reconnect {account}
+              </a>
+            </div>
+          );
+        })}
         {isAdmin && (
           <Link
             href="/admin"
@@ -178,6 +228,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           />
         </Suspense>
       </EventsBoundary>
+      {/* Always here, so "Your passkey is ready" stays once the offer is over. */}
+      {org && Boolean(ownCount) && <PasskeyOffer offer={await offerPasskey(supabase)} />}
     </div>
   );
 }

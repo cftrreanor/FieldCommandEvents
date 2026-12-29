@@ -6,6 +6,8 @@ import { NumberInput } from "@/components/number-input";
 import { SubmitButton } from "@/components/submit-button";
 import { Card, Field, Input, Select, Textarea } from "@/components/ui";
 import type { ActionState } from "@/lib/action-state";
+import { DirectorKeep } from "@/components/director-keep";
+import { directorEmailHint, directorPhoneHint } from "@/lib/trust";
 import { mealOptionsOrDefault, mealPrice, mealTotal, type MealOffer, type MealOrder } from "@/lib/meal-price";
 
 export type BandFormValues = Partial<{
@@ -42,7 +44,13 @@ export function BandForm({
   kind = "band",
   emailHint,
   meals = null,
+  trust,
 }: {
+  /**
+   * Registering (not editing): the group's name and the contest's last day, for the trust words, the "Don't keep my
+   * details" box, and the deletion line under Register (trust signals, 2026-12-17). `guest`: confirmed with a code.
+   */
+  trust?: { organizer: string; lastDay: string; slug: string; guest: boolean };
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   classifications: string[];
   chaperoneLimit: number;
@@ -60,6 +68,7 @@ export function BandForm({
   // Over the chaperone limit: say so as they type, not after they submit.
   const [chaperones, setChaperones] = useState(num(initial.chaperone_count));
   const overLimit = chaperones !== "" && Number(chaperones) > chaperoneLimit;
+  const word = group ? "festival" : "contest";
   return (
     <ActionForm action={action} className="space-y-6" resetOnSuccess={false}>
       <fieldset disabled={disabled} className="space-y-6">
@@ -104,10 +113,14 @@ export function BandForm({
             <Field label="Head director's name">
               <Input name="headDirectorName" required defaultValue={initial.head_director_name} autoComplete="name" />
             </Field>
-            <Field label="Head director's mobile">
+            <Field label="Head director's mobile" hint={trust ? directorPhoneHint(trust.organizer) : undefined}>
               <Input name="headDirectorPhone" type="tel" inputMode="tel" required defaultValue={initial.head_director_phone} />
             </Field>
-            <Field label="Head director's email" hint={emailHint} className="sm:col-span-2">
+            <Field
+              label="Head director's email"
+              hint={trust ? directorEmailHint(trust.organizer, word, trust.guest) : emailHint}
+              className="sm:col-span-2"
+            >
               <Input name="headDirectorEmail" type="email" required defaultValue={initial.head_director_email} />
             </Field>
             <Field label="Assistant directors (optional)" hint="One per line." className="sm:col-span-2">
@@ -188,11 +201,18 @@ export function BandForm({
         {meals && <MealsCard meals={meals} initial={initial.meal_order ?? null} group={group} />}
       </fieldset>
 
-      {!disabled && (
-        <SubmitButton pendingText="Saving…" disabled={overLimit}>
-          {submitLabel}
-        </SubmitButton>
-      )}
+      {!disabled &&
+        (trust ? (
+          <DirectorKeep trust={trust} word={word}>
+            <SubmitButton pendingText="Saving…" disabled={overLimit}>
+              {submitLabel}
+            </SubmitButton>
+          </DirectorKeep>
+        ) : (
+          <SubmitButton pendingText="Saving…" disabled={overLimit}>
+            {submitLabel}
+          </SubmitButton>
+        ))}
     </ActionForm>
   );
 }

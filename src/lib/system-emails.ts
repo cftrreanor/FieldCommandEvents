@@ -259,7 +259,185 @@ function contactCase(label: string, rows: PreviewRow[], vars: Record<string, str
   };
 }
 
+const boothFields: SystemEmailField[] = [
+  { key: "a_prize", label: "The prize, in a sentence", sample: "a tote bag" },
+  { key: "prize", label: "The prize", sample: "tote bag" },
+  { key: "booth", label: "The booth", sample: "Booth 1234" },
+  { key: "pick_up_by", label: "When to pick it up by", sample: "5:00 PM today" },
+];
+const boothDrawingFields: SystemEmailField[] = [
+  { key: "drawing", label: "The next drawing", sample: "today's 3:00 PM drawing" },
+  { key: "entries", label: "How many entries they have", sample: "2 entries" },
+  { key: "last_day", label: "The convention's last day", sample: "Saturday, February 13" },
+];
+const boothFooter: SystemEmailPart = {
+  key: "footer",
+  label: "Footer",
+  when: "Always, at the end",
+  place: "footer",
+  starting: "Your prize page link is just for you. It works through {{last_day}}.",
+};
+const boothCalendar: SystemEmailPart[] = [
+  { key: "calendar", label: "Calendar", when: "While there's more than one drawing to come", starting: "The drawing times are attached, so you can add them to your calendar." },
+  { key: "calendar_last", label: "Calendar, last drawing", when: "While there's one drawing to come", starting: "The last drawing is attached, so you can add it to your calendar." },
+];
+const boothCases: PreviewCase[] = [
+  { key: "drawing", label: "With drawings coming up", blocks: [{ kind: "body" }, { kind: "part", key: "drawing" }, { kind: "part", key: "calendar" }, { kind: "button", label: "Open my prize page" }, { kind: "fixed", text: "Add the next drawing to Google Calendar" }, { kind: "footer", part: "footer" }] },
+  { key: "last", label: "With one drawing left", blocks: [{ kind: "body" }, { kind: "part", key: "drawing" }, { kind: "part", key: "calendar_last" }, { kind: "button", label: "Open my prize page" }, { kind: "fixed", text: "Add the next drawing to Google Calendar" }, { kind: "footer", part: "footer" }] },
+  { key: "none", label: "After the last drawing", blocks: [{ kind: "body" }, { kind: "button", label: "Open my prize page" }, { kind: "footer", part: "footer" }] },
+];
+
 export const SYSTEM_EMAILS: SystemEmail[] = [
+  {
+    key: "booth_prize",
+    group: "Our booth",
+    name: "Prize page, after a spin",
+    description: "Goes to an adult who spins the wheel at our booth and wins, right away. The button opens their own prize page. Sent again if they fill in the form a second time that day.",
+    fields: [...boothFields, ...boothDrawingFields],
+    required: [],
+    starting: {
+      subject: "Your prize from {{brand}}: {{prize}}",
+      heading: "You won {{a_prize}}",
+      body: "Open your prize page and show the code at {{booth}} by {{pick_up_by}} to pick it up.",
+      button_label: "Open my prize page",
+    },
+    locked: [],
+    parts: [
+      {
+        key: "drawing",
+        label: "Drawing",
+        when: "While there's a drawing still to come",
+        starting: "You're also in {{drawing}} for an Event Day Kit, with {{entries}}. You must be present to win.",
+      },
+      ...boothCalendar,
+      boothFooter,
+    ],
+    cases: boothCases,
+  },
+  {
+    key: "booth_prize_laptop",
+    group: "Our booth",
+    name: "Prize page, after a spin on our laptop",
+    description: "Goes to an adult who spins the wheel on our booth laptop and wins. They already have the prize, so it's about their prize page. If the laptop was offline, it goes when it's back online.",
+    fields: [...boothFields.filter((f) => f.key !== "pick_up_by"), ...boothDrawingFields],
+    required: [],
+    starting: {
+      subject: "Your prize from {{brand}}: {{prize}}",
+      heading: "You won {{a_prize}}",
+      body: "Thanks for spinning the wheel at {{booth}}. Your prize page has your entries and the next drawing.",
+      button_label: "Open my prize page",
+    },
+    locked: [],
+    parts: [
+      {
+        key: "drawing",
+        label: "Drawing",
+        when: "While there's a drawing still to come",
+        starting: "You're in {{drawing}} for an Event Day Kit, with {{entries}}. You must be present to win.",
+      },
+      ...boothCalendar,
+      boothFooter,
+    ],
+    cases: boothCases,
+  },
+  {
+    key: "booth_out",
+    group: "Our booth",
+    name: "Prize page, when we're out of prizes",
+    description: "Goes to an adult who spins the wheel at our booth when no prizes are left that day, right away. The button opens their own prize page.",
+    fields: boothDrawingFields,
+    required: [],
+    starting: {
+      subject: "Your prize page from {{brand}}",
+      heading: "We ran out of prizes for today",
+      body: "Sorry, it was a busy day at the booth. Your prize page says when you can spin again.",
+      button_label: "Open my prize page",
+    },
+    locked: [],
+    parts: [
+      {
+        key: "drawing",
+        label: "Drawing",
+        when: "While there's a drawing still to come",
+        starting: "You're still in {{drawing}} for an Event Day Kit, with {{entries}}. You must be present to win.",
+      },
+      ...boothCalendar,
+      boothFooter,
+    ],
+    cases: boothCases,
+  },
+  {
+    key: "booth_winner",
+    group: "Our booth",
+    name: "Your name was drawn",
+    description: "Goes to a timed winner of the Event Day Kit drawing, right when their name is drawn. They have about 10 minutes to reach the booth. An immediate winner gets no email.",
+    fields: [
+      { key: "booth", label: "The booth", sample: "Booth 1234" },
+      { key: "come_by", label: "When to be there by", sample: "3:12 PM" },
+      { key: "last_day", label: "The convention's last day", sample: "Saturday, February 13" },
+    ],
+    required: ["come_by"],
+    starting: {
+      subject: "Your name was drawn: come to {{booth}} by {{come_by}}",
+      heading: "Your name was drawn",
+      body: "We drew your name for the Event Day Kit. Come to {{booth}} by {{come_by}} to get it.",
+      button_label: "Open my prize page",
+    },
+    locked: [],
+    parts: [
+      {
+        key: "late",
+        label: "If they can't make it",
+        when: "While there's another day of drawings",
+        starting: "If you can't make it in time, the kit goes to someone else. You'll still be in tomorrow's drawing.",
+      },
+      { key: "late_last", label: "If they can't make it, on the last day", when: "On the last day", starting: "If you can't make it in time, the kit goes to someone else." },
+      boothFooter,
+    ],
+    cases: [
+      { key: "late", label: "With another day to come", blocks: [{ kind: "body" }, { kind: "part", key: "late" }, { kind: "button", label: "Open my prize page" }, { kind: "footer", part: "footer" }] },
+      { key: "last", label: "On the last day", blocks: [{ kind: "body" }, { kind: "part", key: "late_last" }, { kind: "button", label: "Open my prize page" }, { kind: "footer", part: "footer" }] },
+    ],
+  },
+  {
+    key: "booth_day",
+    group: "Our booth",
+    name: "The day's results, to you",
+    description: "Goes to the support inbox and every admin about 30 minutes after the booth closes each convention day. A day nobody stopped by gets none.",
+    fields: [
+      { key: "offer", label: "The convention", sample: "TMEA 2027" },
+      { key: "day", label: "The day", sample: "Thursday" },
+      { key: "people", label: "How many people spun", sample: "182 people" },
+      { key: "leads", label: "How many adults", sample: "64 leads" },
+      { key: "students", label: "How many students", sample: "118 students" },
+    ],
+    required: [],
+    starting: { subject: "{{offer}}, {{day}}: {{leads}} and {{students}}", heading: "{{day}} at the booth", body: "{{people}} spun the wheel today.", button_label: "See today's leads" },
+    locked: [],
+    cases: [
+      {
+        key: "day",
+        label: "After closing",
+        blocks: [
+          { kind: "body" },
+          { kind: "fixed", text: "62 of them are in Friday's drawing at 3:00 PM." },
+          {
+            kind: "rows",
+            rows: [
+              { title: "Leads: 64", detail: "58 new · 41 asked for news and tips · 6 booked a call" },
+              { title: "Students: 118", detail: "Counted, with no names" },
+              { title: "Prizes handed out: 171", detail: "11 went back on the wheel at closing" },
+              { title: "Event Day Kit winners", detail: "Dana Whitfield · Cedar Ridge High School" },
+              { title: "What would make contest day better?", detail: "Shorter waits between events: 61\nKnowing the schedule sooner: 48" },
+              { title: "Need a look", detail: "Sam Ortiz · Oak Hill High School: we couldn't email their prize page" },
+            ],
+          },
+          { kind: "button", label: "See today's leads" },
+          { kind: "fixed", text: "Download the poll answers" },
+        ],
+      },
+    ],
+  },
   {
     key: "host_invitation",
     group: "Hosts",
@@ -302,6 +480,88 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
       button_label: "Go to your dashboard",
     },
     locked: [],
+  },
+  {
+    key: "signup_verify",
+    group: "Hosts",
+    name: "Self sign-up: verify their email",
+    description: "Goes to someone creating their own account, right after the form. Nothing opens until they tap it, and only the newest one works.",
+    fields: [{ key: "first_name", label: "Their first name", sample: "Dana" }],
+    required: [],
+    starting: {
+      subject: "Verify your email for {{brand}}",
+      heading: "Verify your email for {{brand}}",
+      body: "Hi {{first_name}},\n\nTap below to verify your email address and start your first event.",
+      button_label: "Verify my email",
+    },
+    locked: ["The link works for 24 hours. If you didn't ask for this, ignore this email, and no account will open."],
+  },
+  {
+    key: "signup_existing",
+    group: "Hosts",
+    name: "Self sign-up: they already have an account",
+    description: "Goes to an email that already hosts an account, when someone fills in the sign-up form with it. Nothing changes.",
+    fields: [{ key: "first_name", label: "The first name they typed", sample: "Dana" }],
+    required: [],
+    starting: {
+      subject: "You already have a {{brand}} account",
+      heading: "You already have a {{brand}} account",
+      body: "Hi {{first_name}},\n\nSomeone, probably you, tried to create an account with this email. You already have one, so nothing changed.",
+      button_label: "Sign in",
+    },
+    locked: ["Forgot your password? You can sign in with an email link instead."],
+  },
+  {
+    key: "signup_finish",
+    group: "Hosts",
+    name: "Self sign-up: they already help with events",
+    description: "Goes to a volunteer, lead, or co-host who already signs in, and is creating an account of their own.",
+    fields: [{ key: "first_name", label: "Their first name", sample: "Dana" }],
+    required: [],
+    starting: {
+      subject: "Finish opening your {{brand}} account",
+      heading: "Finish opening your {{brand}} account",
+      body: "Hi {{first_name}},\n\nYou already sign in with this email to help with other events. Tap below to add an account of your own, so you can run events too. We saved what you filled in.",
+      button_label: "Finish opening my account",
+    },
+    locked: ["The events you already help with stay the same, and so does the way you sign in. Didn't ask for this? Ignore this email, and nothing changes."],
+  },
+  {
+    key: "password_changed",
+    group: "Account safety",
+    name: "Their password was changed",
+    description: "Goes to someone's own email right after the password for their account is set or changed.",
+    fields: [
+      { key: "first_name", label: "Their first name", sample: "Dana" },
+      { key: "when", label: "When it changed", sample: "December 28 at 2:14 PM Central" },
+    ],
+    required: ["when"],
+    starting: {
+      subject: "Your password was changed",
+      heading: "Your password was changed",
+      body: "Hi {{first_name}},\n\nThe password for your {{brand}} account was changed on {{when}}. If that was you, there's nothing to do.",
+      button_label: "Secure my account",
+    },
+    locked: ["If it wasn't you, tap the button to choose a new password and sign out everywhere else."],
+  },
+  {
+    key: "passkey_changed",
+    group: "Account safety",
+    name: "A passkey was added or removed",
+    description: "Goes to someone's own email right after a passkey is added to their account or removed from it.",
+    fields: [
+      { key: "first_name", label: "Their first name", sample: "Dana" },
+      { key: "change", label: "What happened", sample: "added to" },
+      { key: "when", label: "When it changed", sample: "December 28 at 2:14 PM Central" },
+    ],
+    required: ["change", "when"],
+    starting: {
+      subject: "Your passkeys were changed",
+      heading: "Your passkeys were changed",
+      body: "Hi {{first_name}},\n\nA passkey was {{change}} your {{brand}} account on {{when}}. If that was you, there's nothing to do.",
+      button_label: "Secure my account",
+    },
+    locked: ["If it wasn't you, tap the button to choose a new password, remove any passkey you don't know, and sign out everywhere else."],
   },
   {
     key: "kiosk_pin_off",
@@ -398,7 +658,7 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
     required: ["when"],
     starting: {
       subject: "New {{kind}} booked: {{when}}",
-      heading: "A family booked a {{kind}}",
+      heading: "{{who}} booked a {{kind}}",
       body: "{{who}} booked a {{kind}} with you ({{event_name}}). Open the attached calendar invite to add it to your calendar.\n\nAfter the meeting, mark it Met or No-show on your Meetings page, so your records are complete.",
       button_label: "Open your Meetings page",
     },
@@ -413,7 +673,7 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
     required: ["when"],
     starting: {
       subject: "{{Kind}} changed: {{when}}",
-      heading: "A family changed their {{kind}}",
+      heading: "{{who}} changed their {{kind}}",
       body: "{{who}} changed their {{kind}}. The details below are current, and your calendar invite is updated.\n\nAfter the meeting, mark it Met or No-show on your Meetings page, so your records are complete.",
       button_label: "Open your Meetings page",
     },
@@ -428,11 +688,50 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
     required: ["when"],
     starting: {
       subject: "Canceled {{kind}}: {{when}}",
-      heading: "A family canceled their {{kind}}",
+      heading: "{{who}} canceled their {{kind}}",
       body: "{{who}} canceled their {{kind}} ({{when}}). The time is open again.",
       button_label: "Open your Meetings page",
     },
     locked: ["This email takes it off your calendar (in Gmail, you may need to open it first)."],
+  },
+  {
+    key: "organizer_video_link_missing",
+    group: "Conferences and meetings",
+    name: "A video link is still missing",
+    description:
+      "Goes to the organizer at the day-before reminders when Zoom or Google still hasn't made someone's own meeting. Their reminder says the organizer will send the link.",
+    fields: [
+      { key: "provider", label: "Zoom or Google Meet", sample: "Zoom" },
+      { key: "who", label: "Who's waiting (names and times)", sample: "The Patel family (3:40 PM)" },
+      { key: "kind", label: "conference or meeting", sample: "conference" },
+      { key: "event_name", label: "Event name", sample: "Winter conferences" },
+    ],
+    required: ["who"],
+    starting: {
+      subject: "Send a {{provider}} link before tomorrow: {{event_name}}",
+      heading: "Someone doesn't have a {{provider}} link yet",
+      body: "We couldn't make a {{provider}} meeting for {{who}}, and their {{kind}} is tomorrow. Their reminder says you'll send the link.\n\nOn your Meetings page, try again or paste a link you made yourself, and we'll email it to them.",
+      button_label: "Open your Meetings page",
+    },
+    locked: [],
+  },
+  {
+    key: "organizer_video_broken",
+    group: "Conferences and meetings",
+    name: "Video account needs reconnecting",
+    description: "Goes once to an organizer when Zoom or Google stops letting us make their meetings (they removed the app, or it expired).",
+    fields: [
+      { key: "provider", label: "Zoom or Google", sample: "Zoom" },
+      { key: "waiting", label: "Who's waiting for a link (blank when no one is)", sample: "2 people who booked are waiting for theirs." },
+    ],
+    required: [],
+    starting: {
+      subject: "Reconnect {{provider}} so new bookings get their links",
+      heading: "{{provider}} stopped letting us make links",
+      body: "Reconnect {{provider}} on your Account page so each new booking gets its own meeting again. {{waiting}}",
+      button_label: "Reconnect {{provider}}",
+    },
+    locked: [],
   },
   {
     key: "band_withdrew",
@@ -484,6 +783,23 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
       button_label: "Change or cancel",
     },
     locked: ["Open the attached calendar invite to add it to your calendar, with the details.", bookingRows],
+  },
+  {
+    key: "family_booking_link",
+    group: "Families: conferences and meetings",
+    name: "Your meeting link",
+    description:
+      "Goes to each parent or guest when their own Zoom or Google Meet link is made after the confirmation went out (the confirmation said it was on its way). The calendar invite is updated with the link.",
+    fields: familyFields,
+    required: [],
+    private: childFields,
+    starting: {
+      subject: "Your meeting link: your {{kind}} with {{teacher}}, {{when}}",
+      heading: "Your meeting link for {{when}}",
+      body: "Hi {{first_name}}, here's the link for your {{kind}} {{about_child}} with {{teacher}} ({{event_name}}).",
+      button_label: "Change or cancel",
+    },
+    locked: ["An updated calendar invite is attached, with the link.", bookingRows],
   },
   {
     key: "family_booking_reminder",

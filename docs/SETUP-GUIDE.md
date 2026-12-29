@@ -173,6 +173,9 @@ first, and each runs once. Running an old one again will error (harmless, but co
 | `20270101000000_email_sender_person.sql` | **Emails come from a person**: event emails show as from a person and who they're with, like "Becca Smith, Cedar Ridge Band Boosters via Field Command Events". Under Event settings → Email settings, hosts pick which of the account's hosts or co-hosts emails come from (the event's creator to start). Only the account's hosts can be picked. | ✅ run |
 | `20270102000000_group_signup.sql` | **Signing up a group**: one person can sign up themselves and up to 6 others, each on their own shifts. Shifts can be adults only or have a minimum age, and a minor's age is kept so it can be checked. A guardian's confirmation for each minor is kept permanently and can't be changed. Volunteers can switch a shift with their own link. Each person picks what their daily volunteer summary includes. | ✅ run |
 | `20270213000000_pilot_dates.sql` | **Two pilot dates**: a new account's free pilot follows its package when the invitation didn't set one: Schedule Command through January 1, 2027, Free Teacher with no end date, and every other package through June 30, 2027 (for schools, PTOs, and booster clubs; for another group, set January 1, 2027 on the invitation). An invitation on Free Teacher can leave the date blank. Accounts you already have don't change: update them in Admin, on each account's page | Not run yet |
+| `20270315000000_other_groups_date.sql` | **Other groups' pilot date is February 1, 2027** (it was January 1): a new Schedule Command account with no date on its invitation is free through February 1. Accounts and invitations you already have don't change: set February 1 on each one in Admin | ✅ run |
+| `20270316000000_self_sign_up.sql` | **Self sign-up** (people create their own account from the website, the TMEA page, or a prize page): the on/off switch in Admin → Self sign-up, which starts **off**; sign-ups waiting on their email, deleted after 7 days if nobody finishes; 3 more drawing entries for a TMEA account's first event; and fewer invitations a day from a brand-new account for its first 14 days. It needs Supabase's **Confirm email** on, which it is (checked 2026-12-29); the switch checks by itself | ✅ run |
+| `20270317000000_package_choice_and_passkeys.sql` | **Changing packages, and passkeys**: an Account Host can change their own package during a pilot, or ask for one after it; and the on/off switch for passkeys, which starts **off** (see "Passkeys" below). Run it **before** merging: the sign-up form needs it | ✅ run |
 | `20270103000000_feedback.sql` | **Feedback from any page**: a place to keep what people send from the Feedback button (the message, page, browser, and an optional screenshot in a private folder). Only our server saves it and only platform admins can read it, in Admin → Feedback. | ✅ run |
 
 ## Pilot requests
@@ -260,6 +263,95 @@ form simply shows plain venue name and address boxes.
 8. In **Vercel → Settings → Environment Variables**, add `GOOGLE_MAPS_API_KEY` with
    the key (turn on **Sensitive**), then **Deployments → ⋯ → Redeploy**.
 
+## Zoom: a meeting for each family
+Lets organizers connect their own Zoom account, so the app makes a separate meeting for each conference or meeting
+booking (docs/design-specs/2026-12-20-video-links.md). It stays switched off until the keys below are in Vercel.
+Until Zoom approves the app, only people you add as testers can connect; everyone else keeps "One link for everyone".
+Zoom's pages change often, so the names below may differ a little.
+
+1. **A secret for the stored keys (once, shared with Google later):** make a long random password of 32+ letters and
+   numbers (passwordsgenerator.net or your password manager). In **Vercel → Settings → Environment Variables**, add
+   `VIDEO_TOKEN_KEY` with it (turn on **Sensitive**). Never change or delete it once people have connected: if it's
+   lost, everyone has to connect again.
+2. **Make the app:** sign in at **marketplace.zoom.us** with the business Zoom account → **Develop → Build App** →
+   **General App** → **User-managed** → name it Field Command Events.
+3. **Basic information → OAuth:** set the **Redirect URL** to `https://fieldcommandevents.com/api/video/zoom/callback`
+   and add the same address to the **OAuth Allow List**.
+4. **Scopes:** add only these: `meeting:write:meeting`, `meeting:update:meeting`, `meeting:delete:meeting`,
+   `meeting:read:meeting` (for **Start on Zoom**, which asks Zoom for the meeting's host link), and `user:read:user`.
+   Nothing that reads email, recordings, or other people. Adding a scope later means everyone connected reconnects
+   once (**Account → Video accounts → Disconnect**, then **Connect**).
+5. **Removal notice:** Zoom tells us when someone removes the app from inside Zoom, so we delete their key. On the
+   **Production** tab, **Basic information → OAuth information**, set **Deauthorization URL** to
+   `https://www.fieldcommandevents.com/api/video/zoom/deauthorize` (with **www**: Zoom doesn't follow the plain
+   address's forward). Then copy the **Secret Token** from **Features → Access** and add it in Vercel as
+   `ZOOM_WEBHOOK_SECRET` (**Sensitive**), and redeploy. No Event subscription is needed (the Development tab has no
+   "app deauthorized" event), and Zoom only sends these once the app is published. Done 2026-12-20.
+6. In **Vercel → Settings → Environment Variables**, add `ZOOM_CLIENT_ID` and `ZOOM_CLIENT_SECRET` (from **Basic
+   information → App Credentials**), each **Sensitive**, and `ZOOM_TESTERS`: the emails people sign in to
+   Field Command Events with, separated by commas. Until Zoom approves the app, only they see "Connect Zoom". Then
+   **Deployments → ⋯ → Redeploy**.
+7. **Testing before approval:** there's no tester list in Zoom. While the app is in **Development**, only you and
+   people in your own Zoom account can connect it, using the **Development** Client ID and secret (step 6). Test from
+   Field Command Events (**Account → Video accounts → Connect Zoom**). Zoom's **Add app now** button works too: it
+   comes back through the same Connect step.
+8. **Every few minutes, make the meetings that are due.** When Zoom is slow at the moment someone books, the link
+   follows a few minutes later. A job in Supabase calls the site every 5 minutes to do that. In **Supabase → SQL
+   Editor**, run this once, putting your `CRON_SECRET` (the daily job's password, from your password manager) where
+   it says, in the SQL Editor only, never in chat:
+   ```sql
+   create extension if not exists pg_cron;
+   create extension if not exists pg_net;
+   select vault.create_secret('PASTE-CRON_SECRET-HERE', 'cron_secret');
+   select cron.schedule('video-meetings', '*/5 * * * *', $$
+     select net.http_get(
+       url := 'https://www.fieldcommandevents.com/api/cron/video',
+       headers := jsonb_build_object('Authorization', 'Bearer ' ||
+         (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')));
+   $$);
+   ```
+   To check it: **Supabase → Integrations → Cron** lists `video-meetings` with each run. The same job sends the booth's
+   end-of-day email during a convention, so it has to be running then, even without Zoom. The daily job also runs it
+   once a day as a backup.
+9. **Approval:** everything Zoom's reviewers ask for is in `docs/ZOOM-REVIEW.md`: the Production tab's settings, the
+   pages and links, the test plan, the security answers, and the test login. Submit from the **Production** tab.
+   Zoom reviews it, usually in a few weeks. Once it's approved, add `ZOOM_APPROVED` with the value `true` in Vercel,
+   make sure `ZOOM_CLIENT_ID` and `ZOOM_CLIENT_SECRET` are the **Production** pair, and redeploy: then every organizer
+   can connect.
+
+## Google Meet: a meeting for each family
+The same as Zoom, with Google: an organizer connects their Google account, and each video booking gets a private
+event in their Google Calendar with its own Meet link (no guests, so everyone asks to join and the organizer lets them
+in). Switched off until the keys below are in Vercel; until Google verifies the app, only testers can connect.
+
+1. **A Google Cloud project:** sign in at **console.cloud.google.com** with the business Google account → project menu →
+   **New project** → name it Field Command Events.
+2. **Turn on the Calendar API:** **APIs & Services → Library**, search **Google Calendar API**, **Enable**.
+3. **Branding** (**Google Auth Platform → Branding**, or "OAuth consent screen"): app name Field Command Events, support
+   email product@fieldcommandevents.com, the square logo (`docs/zoom-listing/app-icon-512.png`), home page
+   `https://www.fieldcommandevents.com`, privacy policy `https://www.fieldcommandevents.com/privacy`, terms (once
+   live), and **Authorized domain** `fieldcommandevents.com`.
+4. **Audience:** **External**, left in **Testing**. Under **Test users**, add the Google accounts you'll test with (up
+   to 100).
+5. **Data access → Add scopes:** `openid`, `.../auth/userinfo.email`, and `.../auth/calendar.events`. Nothing else. If it
+   asks why: "To make, move, and delete one private calendar event with a Google Meet link for each video booking an
+   organizer receives, and nothing else in their calendar."
+6. **Clients → Create client → Web application**, named Field Command Events. **Authorized redirect URIs:**
+   `https://fieldcommandevents.com/api/video/google/callback`, `https://www.fieldcommandevents.com/api/video/google/callback`,
+   and for QA `https://qa.fieldcommandevents.com/api/video/google/callback`. Copy the **Client ID** and **Client secret**
+   (in your password manager only).
+7. **Vercel → Settings → Environment Variables:** `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` (each
+   **Sensitive**), and `GOOGLE_TESTERS`: the emails people sign in to Field Command Events with, comma-separated. Then
+   **Redeploy**. Testers now see Google under **Account → Video accounts**, and "A Google Meet meeting for each family" on
+   **Where you'll meet**.
+8. **While it's in Testing,** Google ends each connection after 7 days: testers reconnect weekly (the app emails them
+   and shows "Reconnect Google" when it stops working).
+9. **Verification (before everyone can use it):** Google checks apps that ask for calendar access. You'll need: the
+   domain verified in **Google Search Console**, the privacy policy saying our use of Google data follows the "Google API
+   Services User Data Policy, including the Limited Use requirements" (a sentence for the attorney), and a short video
+   showing the Google sign-in and a meeting being made. Then **Audience → Publish app** and submit for verification. It
+   usually takes a few weeks. Once verified, add `GOOGLE_APPROVED` = `true` in Vercel and redeploy.
+
 ## Daily job (parent ID reminders and clean-up)
 Once a day Vercel runs a small job (set up in `vercel.json`, nothing to click). It emails
 parents the day before a school visitor event to remind them to bring their photo ID, and
@@ -337,6 +429,26 @@ If Cloudflare is ever unreachable, the forms keep working (and Sentry sends an a
 families are never locked out on event day. To turn it off, delete either key and redeploy.
 
 ---
+
+## Passkeys (sign in with a face or fingerprint)
+
+Supabase, our sign-in service, makes and keeps the passkeys. It calls them experimental, so they have their own off
+switch. Do this after the update above is run and the change is live:
+
+1. In Supabase, open **Authentication**, then **Passkeys**, and turn on **Enable Passkey authentication**.
+2. Fill in:
+   - Relying Party Display Name: `Field Command Events`
+   - Relying Party ID: `fieldcommandevents.com`
+   - Relying Party Origins: `https://www.fieldcommandevents.com,https://fieldcommandevents.com`
+3. Save.
+4. On www.fieldcommandevents.com, open **Admin**, then **Self sign-up**, and tap **Turn on passkeys**. It checks steps 1
+   to 3 by itself and says what's missing.
+5. Try it on your own phone: open **Account**, tap **Set up a passkey**, sign out, and sign back in with it.
+
+Don't change the Relying Party ID later: every passkey people have made would stop working. Passkeys only work on the
+real site, so preview links never show them. If anything goes wrong, tap **Turn off passkeys**, which hides them everywhere:
+passwords and email links keep working. To stop passkeys people already made from working too, also turn them off in
+Supabase (step 1).
 
 ## Feedback button (GitHub issues)
 Every page has a **Feedback** button on its right edge. Anyone can use it, signed in or

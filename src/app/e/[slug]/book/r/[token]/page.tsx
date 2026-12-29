@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { EventHeaderBar } from "@/components/event-brand";
 import { Card } from "@/components/ui";
+import { tagBoothCall } from "@/lib/booth-server";
 import { meetingPlace, meetingWhen } from "@/lib/conference-bookings";
 import { isMeeting } from "@/lib/event-types";
 import { modesOf } from "@/lib/conferences";
@@ -37,10 +38,14 @@ export default async function ManageBookingPage({ params }: Params) {
     );
   }
 
+  // Booked before they opened their prize page at our booth (or the first try failed): it counts now.
+  await tagBoothCall(token);
+
   const { event, settings, teacher } = conf;
   const tz = event.timezone;
   const meeting = isMeeting(event.event_type);
-  const place = meetingPlace(booking, event, settings, teacher);
+  // From the day-before reminder on, a link that's still missing reads as the reminder said: the organizer sends it (V1).
+  const place = meetingPlace(booking, event, settings, teacher, { reminder: new Date(booking.starts_at).getTime() - new Date().getTime() < 36 * 3_600_000 });
   const started = new Date(booking.starts_at) <= new Date();
   const { data: open } = started ? { data: [] } : await (await createClient()).rpc("conference_open_times", { p_slug: event.slug });
   // Weekly hours span many days, so each time says its day.
@@ -81,7 +86,7 @@ export default async function ManageBookingPage({ params }: Params) {
                 rel="noreferrer"
                 className="mt-2 inline-flex min-h-11 items-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand-hover"
               >
-                Join the meeting
+                {place.joinLabel ?? "Join the meeting"}
               </a>
             )}
           </div>

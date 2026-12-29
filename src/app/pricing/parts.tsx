@@ -36,7 +36,7 @@ export const PASS_NO_RENEW = `${PRICES_PER_ACCOUNT} A pass is paid once, for one
 export const AFTER_PILOT_LINE = "Choose the package that fits the events you run. Volunteers, families, spectators, and visiting directors never pay.";
 /**
  * The hero's line for where the pilot stands (docs/design-decisions/2026-12-02-pilot-dates.md): both pilots' dates
- * through January 1, 2027; then schools, PTOs, and booster clubs can still join (SCHOOLS_STILL_JOIN); after June 30,
+ * through February 1, 2027; then schools, PTOs, and booster clubs can still join (SCHOOLS_STILL_JOIN); after June 30,
  * 2027, AFTER_PILOT_LINE. `scheduleName`: Schedule Command's name as stored (the one public page that names it).
  */
 export function pilotLine(phase: PilotPhase, scheduleName: string): string {
@@ -45,7 +45,7 @@ export function pilotLine(phase: PilotPhase, scheduleName: string): string {
     return `${SCHOOL_PILOT_LINE}. ${otherGroupsLine(scheduleName)} After that, choose the package that fits the events you run. Volunteers, families, spectators, and visiting directors never pay.`;
   return `${schoolsStillJoin(scheduleName)} Volunteers, families, spectators, and visiting directors never pay.`;
 }
-/** From January 2 through June 30, 2027: the hero and the FAQ (wording check 2026-12-04, Content 4). */
+/** From February 2 through June 30, 2027: the hero and the FAQ (wording check 2026-12-04, Content 4). */
 export const schoolsStillJoin = (scheduleName: string) =>
   `${PILOT_GROUPS_CAP} can still join the pilot, free through ${SCHOOL_PILOT_END_LABEL}, on every package but ${scheduleName}. Everyone else chooses the package that fits the events they run.`;
 

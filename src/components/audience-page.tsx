@@ -102,7 +102,7 @@ export async function AudiencePage({ audience: a }: { audience: Audience }) {
         <Link href="/login" className={headerLinkClass}>
           Sign in
         </Link>
-        <HeaderCta afterPilot={after} live={site.live} joinHref="#join" kinds={[a.eventType]} />
+        <HeaderCta afterPilot={after} live={site.live} signUp={site.signUp} joinHref="#join" kinds={[a.eventType]} />
       </HeaderBar>
 
       <main className="flex-1">

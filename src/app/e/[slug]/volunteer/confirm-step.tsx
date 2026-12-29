@@ -11,8 +11,10 @@ import { SubmitButton } from "@/components/submit-button";
 import { Card, Field, FormMessage, Input } from "@/components/ui";
 import type { ConfirmState } from "./actions";
 import { SignedUpContext } from "./more-ways-block";
-import { PHONE_SEEN_BY, carryKey } from "@/lib/group-signup";
-import { Confirmed, confirmFinePrint } from "./signup-form";
+import { carryKey } from "@/lib/group-signup";
+import { useTrust } from "@/components/trust-context";
+import { volunteerEmailHint, volunteerPhoneHint } from "@/lib/trust";
+import { Confirmed, KeptLine } from "./signup-form";
 
 export type ConfirmShift = { id: string; job: string; when: string; clock: string; spotsLeft: number; startsAt: string };
 
@@ -44,8 +46,6 @@ export function ConfirmStep({
   remembered,
   needs,
   via,
-  keepsHistory,
-  eventName,
   pickHref,
   underHref,
   childHref,
@@ -65,8 +65,6 @@ export function ConfirmStep({
   /** The fields this device doesn't have. */
   needs: { name: boolean; email: boolean; phone: boolean };
   via: string;
-  keepsHistory: boolean;
-  eventName: string;
   /** The full form, for a different shift. */
   pickHref: string;
   /** The full form with this shift checked and "I'm under 18" checked. */
@@ -83,6 +81,7 @@ export function ConfirmStep({
   /** A volunteer event: its confirmation's layout (spec 2026-12-09, screens 40-41). */
   vol?: boolean;
 }) {
+  const trust = useTrust();
   const pathname = usePathname();
   const [state, formAction, pending] = useActionState(action, {});
   const formRef = useRef<HTMLFormElement>(null);
@@ -178,12 +177,12 @@ export function ConfirmStep({
                     </Field>
                   )}
                   {needs.email && (
-                    <Field label="Email" hint="We'll send the confirmation here.">
+                    <Field label="Email" hint={volunteerEmailHint(trust.organizer, !!trust.keepsHistory)}>
                       <Input name="email" type="email" inputMode="email" autoComplete="email" required />
                     </Field>
                   )}
                   {needs.phone && (
-                    <Field label="Cell phone" hint={PHONE_SEEN_BY}>
+                    <Field label="Cell phone" hint={volunteerPhoneHint(trust.organizer)}>
                       <Input name="phone" type="tel" inputMode="tel" autoComplete="tel" required />
                     </Field>
                   )}
@@ -241,7 +240,7 @@ export function ConfirmStep({
                   </Link>
                 </p>
               </div>
-              <p className="text-center text-xs leading-5 text-muted">{confirmFinePrint(eventName, keepsHistory, needs.phone)}</p>
+              <KeptLine className="text-center text-xs leading-5 text-muted" />
               {remembered && (
                 // Under the privacy note, away from the main way out, and it asks first (built-page review).
                 <p className="text-center">

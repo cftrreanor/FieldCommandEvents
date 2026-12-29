@@ -1,6 +1,6 @@
 // The QA tools' Payments section, server side (decision #35): set up a payment situation on a reviewer's test
 // account, move its QA date ahead, and clear it. The database does the work (qa_set_payment_situation,
-// qa_move_billing_clock, billing_run_due, qa_clear_payments in 20270308000000_stripe_payments.sql). With Stripe's
+// qa_move_billing_clock, billing_run_due, qa_clear_payments in 20270318000000_stripe_payments.sql). With Stripe's
 // test keys, the account also gets matching Stripe test objects on a Stripe test clock, so Stripe's time moves
 // with the QA date; without them, it's the database alone and the QA date makes the charges itself.
 

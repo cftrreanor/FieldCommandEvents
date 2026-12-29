@@ -32,7 +32,7 @@ export function DayStatusBanner({
         <span
           aria-hidden
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg font-bold ${
-            status.tone === "red" ? "bg-danger text-danger-foreground" : status.tone === "gold" ? "bg-warning text-foreground" : status.tone === "now" ? "bg-brand text-brand-foreground" : "bg-success text-success-foreground"
+            status.tone === "red" ? "bg-danger text-danger-foreground" : status.tone === "gold" ? "bg-warning text-warning-foreground" : status.tone === "now" ? "bg-brand text-brand-foreground" : "bg-success text-success-foreground"
           }`}
         >
           {t.icon}
@@ -41,7 +41,7 @@ export function DayStatusBanner({
           <p className="text-lg font-bold leading-6">{status.tone === "done" ? doneText : status.title}</p>
           {status.detail && <p className="mt-0.5 text-sm font-medium">{status.detail}</p>}
           {status.tone === "red" && phone && (
-            <a href={`tel:${phone}`} className="mt-2 inline-flex min-h-10 items-center rounded-md bg-danger px-4 text-sm font-semibold text-danger-foreground">
+            <a href={`tel:${phone}`} className="mt-2 inline-flex min-h-11 items-center rounded-md bg-danger px-4 text-sm font-semibold text-danger-foreground">
               Call the host
             </a>
           )}

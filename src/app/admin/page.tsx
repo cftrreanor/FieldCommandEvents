@@ -1,3 +1,4 @@
+import { withoutBoothLeads } from "@/lib/booth-leads";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ADMIN_LOG_COLUMNS, adminLogBy, describeAdminLog, requirePlatformAdmin, type AdminLogRow } from "@/lib/admin";
@@ -28,7 +29,10 @@ export default async function AdminHomePage() {
   const [accounts, { data: followData }, { data: requestData }, { data: soonData }, { count: failedEmails }, { data: logData }] = await Promise.all([
     loadAccounts(),
     admin.from("admin_notes").select(FOLLOW_UP_COLUMNS).is("done_at", null).lte("follow_up_on", in7).order("follow_up_on"),
-    admin.from("pilot_requests").select("status"),
+    withoutBoothLeads((skip) => {
+      const q = admin.from("pilot_requests").select("status");
+      return skip ? q.eq("booth_only", false) : q;
+    }),
     admin
       .from("events")
       .select("id, name, status, event_type, starts_on, organization_id, organizations(name)")

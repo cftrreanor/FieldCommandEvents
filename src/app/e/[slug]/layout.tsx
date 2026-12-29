@@ -19,7 +19,7 @@ export default async function EventPublicLayout({ children, params }: LayoutProp
         children
       )}
       {/* One footer line for every kind (built-page review, 2026-11-21). */}
-      <PublicFooter />
+      <PublicFooter slug={slug} />
     </>
   );
 }

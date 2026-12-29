@@ -37,7 +37,7 @@ export function ErrorPanel({
         {back && (
           <Link
             href={back.href}
-            className="inline-flex min-h-11 items-center rounded-md border border-border bg-surface px-4 text-sm font-semibold hover:border-brand/40"
+            className="inline-flex min-h-11 items-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold hover:border-brand/40"
           >
             {back.label}
           </Link>

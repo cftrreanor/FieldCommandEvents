@@ -57,8 +57,8 @@ export const hasBands = (type: string | null | undefined) => !type || type === "
 export const hasEnsembles = (type: string | null | undefined) => hasBands(type) || type === "group_event";
 
 /** Rooms, and each group's path through them: group events. */
-/** Volunteer events, band contests, and festivals set up volunteers as jobs (the short job form that saves as you type). */
-export const usesJobs = (type: string | null | undefined) => type === "volunteer" || type === "band_contest" || type === "group_event";
+/** Volunteer events, band contests, festivals, and visitor events set up volunteers as jobs (the short job form that saves as you type). */
+export const usesJobs = (type: string | null | undefined) => type === "volunteer" || type === "band_contest" || type === "group_event" || type === "school_visit";
 
 /**
  * The volunteer area's one name, on its page, its step, its card, and every button to it: "Volunteers" for a

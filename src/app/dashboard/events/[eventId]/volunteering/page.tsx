@@ -44,7 +44,7 @@ import {
 } from "@/lib/volunteer-signup";
 import { RefreshAt } from "@/components/auto-refresh";
 import { SignupOpensField } from "../signup-opens-field";
-import { FAIR_ZONES, hasBands, hasBooths, hasRooms, leadWords, usesJobs, volunteerAreaName } from "@/lib/event-types";
+import { FAIR_ZONES, hasBands, hasBooths, hasParents, hasRooms, leadWords, usesJobs, volunteerAreaName } from "@/lib/event-types";
 import { kindLabel, sortStations } from "@/lib/contest-day";
 import { CheckInOrderList } from "./check-in-order";
 import { twoWeeksBefore } from "@/lib/setup-checklist";
@@ -167,6 +167,8 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
   const bandsHere = hasBands(event.event_type);
   // A festival's Volunteers step is optional, like a band contest's.
   const festival = hasRooms(event.event_type);
+  // Jobs never stop these from being published.
+  const jobsOptional = bandsHere || festival || hasParents(event.event_type);
   const published = event.status === "published";
   // With the Sponsors add-on, a band contest's or festival's optional Sponsors step comes next, then Publish.
   const sponsorsNext = !published && (bandsHere || festival) && (await sponsorsEnabled(event.organization_id));
@@ -821,7 +823,7 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                                 href: `/dashboard/events/${eventId}`,
                                 label: "Back to the event",
                               }
-                            : bandsHere || festival || nextPlace
+                            : jobsOptional || nextPlace
                               ? nextStep
                               : {
                                   href: `/dashboard/events/${eventId}#publish`,
@@ -911,13 +913,15 @@ export default async function VolunteeringPage({ params, searchParams }: PagePro
                         ? "Optional. Add jobs any time before contest day."
                         : festival
                           ? "Optional. Add jobs any time before the festival."
+                          : jobsOptional
+                            ? "Optional. Add jobs any time before the event."
                           : "Publishing needs at least one job."}
                     </p>
                     <Link
-                      href={bandsHere || festival ? nextStep.href : `/dashboard/events/${eventId}#publish`}
+                      href={jobsOptional ? nextStep.href : `/dashboard/events/${eventId}#publish`}
                       className="ml-auto inline-flex min-h-11 items-center rounded-md border border-field-border bg-surface px-4 text-sm font-semibold hover:bg-background"
                     >
-                      {bandsHere || festival ? `${nextStep.label} →` : "See what publishing needs →"}
+                      {jobsOptional ? `${nextStep.label} →` : "See what publishing needs →"}
                     </Link>
                   </div>
                 )}
