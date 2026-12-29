@@ -251,7 +251,8 @@ export default async function ConferencesPage() {
   const after = site.afterPilot;
   const offer = freeOffer(await freeTeacher(), after);
   const video = liveVideo();
-  const START = startHref(site, "#join", ["conference"]);
+  // Free teacher accounts keep their own request form, even with self sign-up on.
+  const START = startHref({ ...site, signUp: false }, "#join", ["conference"]);
   const oneForm = startsOnPricingForm(site);
   return (
     <div className="flex flex-1 flex-col">

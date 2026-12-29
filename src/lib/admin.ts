@@ -162,6 +162,8 @@ export function describeAdminLog(r: AdminLogRow, names?: Record<string, string>)
   }
   if (r.action === "pass_shown" || r.action === "pass_hidden")
     return `${r.details.event_type ? passLabel(r.details.event_type) : packageLabel(r.details.code ?? "?", names)}: ${r.action === "pass_shown" ? "shown on" : "hidden from"} the website`;
+  if (r.action === "self_signup_on") return "Turned on self sign-up";
+  if (r.action === "self_signup_off") return "Turned off self sign-up";
   if (r.action === "pricing_page_live") return "Put the pricing page live";
   if (r.action === "pricing_page_hidden") return "Hid the pricing page";
   if (r.action === "pricing_request_handled") return `Marked ${r.details.email ?? "a"} pricing request handled`;

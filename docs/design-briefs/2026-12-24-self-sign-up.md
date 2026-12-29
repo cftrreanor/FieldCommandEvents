@@ -3,7 +3,8 @@
 **Scope in one line:** people create their own account, start on the package they choose right away, and land in their
 first event, while the owner follows up personally.
 
-Status: in Design. The prize page is live. The panel reviewed the mock-ups (2026-12-28), and the fixes are drawn; nothing is built.
+Status: design approved (owner, 2026-12-29); in Build. Part 1 is signing up, the first event, the on/off switch, and the
+Pipeline. Part 2 is the Account page's package screens, password guidelines, and passkeys.
 
 ## The owner's request
 1. **Sign-up page.** Name, email, school or program, role, package, and password; the request form's bot check and
@@ -69,7 +70,7 @@ Review: docs/design-reviews/2026-12-28-self-sign-up-mockups.md. These replace an
 - After a pilot, an account moves to "Free Account" (code `free`): one volunteer event published at a time,
   1 license, no meetings, no conferences, no volunteer tracking, no Leads or Coordinators. This replaces "one volunteer event ever, up to 2 days in a row". The app's
   one-at-a-time limit already does this. Test accounts are on a hidden "Internal Testing" package.
-- Still open: what groups that aren't schools see on the form from February 2.
+- From February 2, 2027, groups that aren't schools send a request, as today, until Stripe is ready (owner, 2026-12-29).
 
 ## Claude's assumptions, told to the owner and open to change
 - Accounts a week from moving to Free show in the owner's daily summary. The moved-to-Free email stays, as requested.
@@ -93,7 +94,7 @@ number 20270308000000 with trust signals); quotes, booster club, and the /tmea s
 - Published events' public details are readable, and can be listed, by anyone. True before this work.
 - People read their own volunteer record by matching email (`current_email()`), so an account must never open on an
   unconfirmed email. A confirmation link opened on another device asks for the password too, so nobody can set a
-  password on someone else's address. Supabase's confirm-email setting has to be checked before launch.
+  password on someone else's address. Supabase's confirm-email setting is on (owner, 2026-12-29).
 - Accounts are created only by our server, so calling Supabase directly can't skip the bot check.
 
 ## Still needed from the owner

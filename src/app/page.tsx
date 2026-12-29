@@ -434,7 +434,7 @@ export default async function Home() {
         <Link href="/login" className={headerLinkClass}>
           Sign in
         </Link>
-        <HeaderCta afterPilot={site.afterPilot} live={site.live} joinHref={JOIN} label={CTA} />
+        <HeaderCta afterPilot={site.afterPilot} live={site.live} signUp={site.signUp} joinHref={JOIN} label={CTA} />
       </HeaderBar>
 
       <main className="flex-1">

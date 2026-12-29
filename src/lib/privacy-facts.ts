@@ -97,6 +97,7 @@ export const deleted: { what: string; when: string; note?: string }[] = [
     when: "1 year after it's sent",
     note: "The copies in our issue tracker and team email are deleted by hand once we've dealt with them",
   },
+  { what: "An account sign-up nobody finished: the name, email address, school, role, package, and scrambled password", when: "7 days after it's started" },
   { what: "Requests from our website's pilot sign-up and pricing forms, and from a sign-up offer page like /tmea", when: "1 year after they're sent", note: "A request that became an account stays with the account" },
   {
     what: "Prize wheel at our convention booth: spins, claim codes, prize pages, drawing entries, and winners",

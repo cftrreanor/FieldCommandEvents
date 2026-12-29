@@ -3,7 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { Callout } from "@/components/callout";
 import { Card } from "@/components/ui";
+import { LINK } from "@/lib/button-classes";
 import { requireUser } from "@/lib/auth";
 import { getMyOrganization } from "@/lib/data";
 import { brand } from "@/lib/brand";
@@ -18,6 +20,7 @@ import { accountCampaign } from "@/lib/campaign-server";
 import { SuccessToast } from "@/components/toaster";
 import { listWords } from "@/lib/my-events";
 import { myBrokenVideo } from "@/lib/video-organizer";
+import { myDrawingEntries } from "@/lib/drawing-entries";
 import { listAnd } from "@/lib/duplicate-words";
 import { formatDate } from "@/lib/time";
 import { EventsBoundary, LoadingRows } from "./my-events-client";
@@ -140,7 +143,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           : "Festivals and contests your groups are registered for";
 
   // A video account that stopped working (video links, decision V2): said here until it's reconnected.
-  const brokenVideo = await myBrokenVideo(user.id).catch(() => []);
+  const [brokenVideo, drawing] = await Promise.all([myBrokenVideo(user.id).catch(() => []), org ? myDrawingEntries(supabase) : null]);
 
   return (
     <div className="space-y-8">
@@ -155,6 +158,14 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         {deleted && <SuccessToast message="Event deleted." />}
         {withdrawn && <SuccessToast message="Registration withdrawn. The organizer has been emailed." />}
         {typeof stopped === "string" && <SuccessToast message={`You've stopped co-hosting ${stopped.slice(0, 120)}. We've told your Account Host.`} />}
+        {drawing?.earned && (
+          <Callout tone="success">
+            <span className="font-semibold">You earned 3 more drawing entries.</span> You have {drawing.entries} now.{" "}
+            <Link href={`/${drawing.path}/prize/${drawing.token}`} className={LINK}>
+              Back to your prize page
+            </Link>
+          </Callout>
+        )}
         {brokenVideo.map((c) => {
           const account = c.provider === "google" ? "Google" : "Zoom";
           const on = c.brokenAt ? ` on ${formatDate(c.brokenAt.slice(0, 10), { year: undefined })}` : "";

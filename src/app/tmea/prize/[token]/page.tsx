@@ -4,6 +4,7 @@ import { BOOTH_PATH } from "@/lib/booth";
 import { loadBoothPage, loadPrizePage } from "@/lib/booth-server";
 import { qrPath } from "@/lib/qr-path";
 import { missing } from "@/lib/schema-check";
+import { selfSignUpOn } from "@/lib/site-pricing";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { NoPrizePage, PrizeView } from "./view";
 
@@ -19,5 +20,5 @@ export default async function PrizePage({ params, searchParams }: { params: Prom
   if (res.status !== "ok") notFound();
   const p = await loadPrizePage(token);
   if (!p || p.campaign !== res.page.key) return <NoPrizePage booth={res.page.booth} />;
-  return <PrizeView token={token} p={p} page={res.page} qr={p.spin ? qrPath(p.spin.code) : null} fresh={fresh === "1"} />;
+  return <PrizeView token={token} p={p} page={res.page} qr={p.spin ? qrPath(p.spin.code) : null} fresh={fresh === "1"} signUp={await selfSignUpOn()} />;
 }

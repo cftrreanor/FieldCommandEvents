@@ -3,21 +3,14 @@
 import Link from "next/link";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { NumberInput } from "@/components/number-input";
+import { FILLED, OUTLINE } from "@/lib/button-classes";
 import { ideasHidden, rememberIdeas } from "@/lib/volunteer-setup";
 
 // Shared pieces of the phone-first setup steps (volunteer setup, round 2): the buttons, the −/+ stepper, picked
 // choices that read as picked in light and dark (a solid fill and a ✓), the folded "Need ideas?", a "just happened"
 // note with Undo, and the short pinned bar with one Next.
 
-export const FILLED = "inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand-hover";
-export const OUTLINE =
-  "inline-flex min-h-11 items-center justify-center rounded-md border-[1.5px] border-field-border bg-surface px-4 text-sm font-semibold hover:border-brand";
-export const DANGER_OUTLINE =
-  "inline-flex min-h-11 items-center justify-center rounded-md border-[1.5px] border-danger bg-surface px-4 text-sm font-semibold text-danger";
-export const DANGER_FILLED = "inline-flex min-h-11 items-center justify-center rounded-md bg-danger px-4 text-sm font-semibold text-danger-foreground";
-/** Can't be used yet: solid and muted, still focusable, with the reason beside it (L33). */
-export const OFF = "inline-flex min-h-11 cursor-not-allowed items-center justify-center rounded-md border-[1.5px] border-field-border bg-background px-4 text-sm font-semibold text-disabled";
-export const LINK = "font-medium text-brand underline underline-offset-4 dark:text-foreground";
+export { DANGER_FILLED, DANGER_OUTLINE, FILLED, LINK, OFF, OUTLINE } from "@/lib/button-classes";
 
 /** −/+ around a type-in number box (mobile standards #1). Empty until someone picks (L22). */
 export function Stepper({
@@ -121,21 +114,38 @@ export function ChoiceRows<T extends string>({
   value,
   onChange,
   children,
+  hint,
+  error,
 }: {
   name: string;
   legend: ReactNode;
+  /** Under the question, before the rows. */
+  hint?: ReactNode;
+  /** Not answered yet: said under the question, with every row outlined in red. */
+  error?: string | null;
   items: { value: T; label: ReactNode; sub?: ReactNode }[];
   value: T | null;
   onChange: (v: T) => void;
   children?: (v: T) => ReactNode;
 }) {
+  const id = useId();
   return (
-    <fieldset>
+    <fieldset aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}>
       <legend className="text-sm font-semibold">{legend}</legend>
+      {hint && (
+        <p id={`${id}-hint`} className="mt-1 text-sm text-muted">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-error`} className="mt-1 text-sm font-semibold text-danger">
+          {error}
+        </p>
+      )}
       <div className="mt-2 space-y-2">
         {items.map((o) => (
           <div key={o.value}>
-            <label className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 ${value === o.value ? "border-brand bg-brand-soft ring-1 ring-brand" : "border-field-border"}`}>
+            <label className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 ${value === o.value ? "border-brand bg-brand-soft ring-1 ring-brand" : error ? "border-danger" : "border-field-border"}`}>
               <input type="radio" name={name} checked={value === o.value} onChange={() => onChange(o.value)} className="team-radio size-5 shrink-0" />
               <span className="text-sm">
                 <span className="block font-semibold">{o.label}</span>

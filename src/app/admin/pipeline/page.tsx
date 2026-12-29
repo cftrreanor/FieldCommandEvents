@@ -18,6 +18,7 @@ import { boothRoleLabel } from "@/lib/booth";
 import { programWords, roleLabel, ROLES, sentWords, shortDayWords, utcToCentralDate } from "@/lib/campaign";
 import { campaignNames } from "@/lib/campaign-server";
 import { campaignWarnings, loadAccountsForWarnings, warningLabels } from "@/lib/campaign-admin";
+import { signUpRoleLabel } from "@/lib/sign-up";
 import { isSchemaError } from "@/lib/schema-check";
 
 export const metadata: Metadata = { title: "Pipeline" };
@@ -51,12 +52,15 @@ type Request = {
   news_opt_in_at?: string | null;
   booth_call_at?: string | null;
   booth_at?: string | null;
+  // They created the account themselves (20270316000000_self_sign_up.sql; missing before it runs).
+  self_signup_at?: string | null;
 };
 
 const BASE_COLUMNS = "id, name, email, organization, status, contest_when, bands, volunteers, stage_changed_at, organization_id, created_at";
 const OFFER_COLUMNS = `${BASE_COLUMNS}, campaign, plan_code, programs, program_role, in_time, says_has_account, offer_decision, times_sent`;
 const BOOTH_COLUMNS = `${OFFER_COLUMNS}, booth_campaign, booth_only, booth_role, booth_role_other, news_opt_in_at, booth_at`;
 const CALL_COLUMNS = `${BOOTH_COLUMNS}, booth_call_at`;
+const SIGN_UP_COLUMNS = `${CALL_COLUMNS}, self_signup_at`;
 
 /** "Moved just now", "3 h in stage", "12 days in stage". */
 function inStage(iso: string) {
@@ -78,6 +82,9 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
   // With an offer picked, by role too: Program director, Booster lead, or Other school staff (decision 13).
   const roleFilter = filter && ROLES.some((x) => x.value === roleParam) ? roleParam! : null;
   const loadRequests = async () => {
+    const self = await admin.from("pilot_requests").select(SIGN_UP_COLUMNS).order("created_at", { ascending: false });
+    if (!isSchemaError(self.error)) return self;
+    console.error("The self sign-up update hasn't been run; the Pipeline shows without it", self.error);
     const calls = await admin.from("pilot_requests").select(CALL_COLUMNS).order("created_at", { ascending: false });
     if (!isSchemaError(calls.error)) return calls;
     console.error("The booth calls update hasn't been run; the Pipeline shows without them", calls.error);
@@ -95,7 +102,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
     campaignNames(),
   ]);
   const everyone = (data ?? []) as unknown as Request[];
-  const offerRequests = everyone.filter((r) => r.campaign);
+  const offerRequests = everyone.filter((r) => r.campaign || r.self_signup_at);
   const warnings = offerRequests.length
     ? campaignWarnings(
         offerRequests.map((r) => ({ ...r, programs: r.programs ?? [], program_role: r.program_role ?? null, campaign: r.campaign ?? null })),
@@ -133,7 +140,9 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
       accountId: r.organization_id,
       // A request from a sign-up offer: the offer, program, package, and decision as one quiet line; only warnings are
       // badges (UI U11). Wrapping, never clipped.
-      offerLine: r.campaign
+      offerLine: r.self_signup_at
+        ? [r.campaign ? (offers[r.campaign] ?? r.campaign) : "Website", r.plan_code && (names[r.plan_code] ?? r.plan_code), signUpRoleLabel(r.program_role, !r.campaign)].filter(Boolean).join(" · ")
+        : r.campaign
         ? [
             offers[r.campaign] ?? r.campaign,
             programWords(r.programs ?? []),
@@ -147,11 +156,11 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
           ? [`${offers[r.booth_campaign] ?? r.booth_campaign} booth`, boothRoleLabel(r.booth_role, r.booth_role_other)].filter(Boolean).join(" · ")
           : null,
       tags: [
-        ...(r.campaign ? warningLabels(warnings.get(r.id), r.says_has_account).map((label) => ({ label, tone: "warning" as const })) : []),
+        ...(r.campaign || r.self_signup_at ? warningLabels(warnings.get(r.id), r.says_has_account).map((label) => ({ label, tone: "warning" as const })) : []),
         ...(r.booth_call_at ? [{ label: "Call booked", tone: "neutral" as const }] : []),
         ...(r.news_opt_in_at ? [{ label: "Wants news", tone: "neutral" as const }] : []),
       ],
-      sent: r.campaign ? `${sentWords(utcToCentralDate(r.created_at), r.in_time ?? null)}${(r.times_sent ?? 1) > 1 ? ` · sent ${r.times_sent} times` : ""}` : r.booth_only ? `Spun ${shortDayWords(utcToCentralDate(r.created_at))}` : null,
+      sent: r.self_signup_at ? `Pilot started ${shortDayWords(utcToCentralDate(r.self_signup_at))}` : r.campaign ? `${sentWords(utcToCentralDate(r.created_at), r.in_time ?? null)}${(r.times_sent ?? 1) > 1 ? ` · sent ${r.times_sent} times` : ""}` : r.booth_only ? `Spun ${shortDayWords(utcToCentralDate(r.created_at))}` : null,
     };
   });
   const open = requests.filter((r) => !r.booth_only && r.status !== "declined" && r.status !== "active" && r.status !== "teacher").length;

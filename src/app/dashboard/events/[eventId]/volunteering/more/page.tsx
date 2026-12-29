@@ -6,7 +6,7 @@ import { missing } from "@/lib/schema-check";
 import { createClient } from "@/lib/supabase/server";
 import { jobHref } from "@/lib/volunteer-links";
 import { signupBadge } from "@/lib/volunteer-signup";
-import { LINK } from "@/components/setup-parts";
+import { LINK } from "@/lib/button-classes";
 import { MoreOptions } from "./more-options";
 
 export const metadata: Metadata = { title: "More options" };

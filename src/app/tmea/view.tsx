@@ -42,6 +42,8 @@ const EMAIL = (
 
 /** The request form, with a package filled in. */
 export const requestHref = (path: string, plan?: string) => `/${path}/request${plan ? `?package=${encodeURIComponent(plan)}` : ""}`;
+/** The sign-up form, with the offer and a package filled in. */
+const signUpHref = (path: string, plan?: string) => `/create-account?offer=${path}${plan ? `&package=${encodeURIComponent(plan)}` : ""}`;
 
 // "See how it works", to the pages for the events these programs run (PM 10, Marketing 6).
 const SEE_IT = ["/band-contests", "/choir-festivals", "/volunteer-events"]
@@ -49,17 +51,19 @@ const SEE_IT = ["/band-contests", "/choir-festivals", "/volunteer-events"]
   .filter((a): a is (typeof AUDIENCES)[number] => Boolean(a));
 
 /** `booth`: the wheel's hours and drawings, when they're set. */
-export function OfferView({ c, today, booth, banner }: { c: CampaignPage; today: string; booth?: BoothPage | null; banner?: ReactNode }) {
+export function OfferView({ c, today, booth, banner, signUp = false }: { c: CampaignPage; today: string; booth?: BoothPage | null; banner?: ReactNode; /** Self sign-up is on. */ signUp?: boolean }) {
   const open = offerOpen(c, today);
   const w = offerWords(c);
   const saving = yearlySavingLine(c.packages);
-  const request = { href: requestHref(c.page_path), label: open ? "Request your free account" : "Request an account" };
+  // With self sign-up on, people create their own account while the offer is open.
+  const start = (code?: string) => (signUp && open ? signUpHref(c.page_path, code) : requestHref(c.page_path, code));
+  const request = { href: start(), label: open ? (signUp ? "Create your free account" : "Request your free account") : "Request an account" };
   const sponsorWords = listWords(SPONSOR_KINDS.map(kindWords));
   const callAndPdf = Boolean(c.call_link || c.pdf);
   // After the offer, with /pricing live, a card's question goes to its request form (decision 6); otherwise this page's.
   const cardButton = (code: string, name: string) =>
     open
-      ? { href: requestHref(c.page_path, code), label: `Choose ${name}` }
+      ? { href: start(code), label: `Choose ${name}` }
       : { href: c.pricing_live ? askHref(code) : requestHref(c.page_path, code), label: `Ask about ${name}` };
 
   // The booth line: only with a booth number, and only through the convention's last day.

@@ -182,7 +182,7 @@ export default async function MeetingsPage() {
         <Link href="/login" className={headerLinkClass}>
           Sign in
         </Link>
-        <HeaderCta afterPilot={after} live={site.live} joinHref="#join" kinds={["meeting"]} />
+        <HeaderCta afterPilot={after} live={site.live} signUp={site.signUp} joinHref="#join" kinds={["meeting"]} />
       </HeaderBar>
 
       <main className="flex-1">
