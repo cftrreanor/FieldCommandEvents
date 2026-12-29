@@ -60,7 +60,7 @@ was canceled). It sends these to one web address, called a webhook.
 
    If Stripe asks for either of these, pick:
    - **Payload format** (or "style"): **Snapshot**. Stripe may recommend "Thin", but our site reads Snapshot.
-   - **API version:** `2026-11-18.endive`
+   - **API version:** the newest one ending in `.endive` (`2026-12-16.endive`). Not one ending in `.preview`.
 4. Click **Add endpoint** (or **Create destination**).
 5. On the endpoint's page, find **Signing secret** and click **Reveal**. It starts with `whsec_`. Copy it.
 6. Back in Vercel (**fieldcommand-qa → Settings → Environment Variables → Add**):

@@ -126,6 +126,8 @@ test("monthly: the subscription's period and a cancel at the end of the paid mon
   assert.equal(calls[0].args.p_card_last4, "4242");
   await handleStripeEvent(event("customer.subscription.deleted", { id: "sub_1", customer: "cus_9", status: "canceled", metadata: {}, items: { data: [] } }), db);
   assert.equal(calls[1].args.p_stripe_status, "canceled");
+  // Over in Stripe: off the list of ones still to cancel. The one that's still on wasn't confirmed.
+  assert.deepEqual(calls.filter((c) => c.fn === "billing_stop_confirmed"), [{ fn: "billing_stop_confirmed", args: { p_stripe_subscription: "sub_1" } }]);
 });
 
 test("a failed monthly charge, and a retry Stripe should make when the subscription isn't recorded yet", async () => {

@@ -669,7 +669,13 @@ with expected(migration, kind, a, b) as (values
   ('20270318000000_stripe_payments','table','pay_links',''),
   ('20270318000000_stripe_payments','body','admin_set_payment_switch','v_on boolean := coalesce(p_on, false);'),
   ('20270318000000_stripe_payments','body','billing_now','select coalesce((select now_at from billing_clocks where organization_id = p_org), now());'),
-  ('20270318000000_stripe_payments','body','billing_today','select (public.billing_now(p_org) at time zone coalesce((select default_timezone from organizations where id = p_org), ''America/Chicago''))::date;')
+  ('20270318000000_stripe_payments','body','billing_today','select (public.billing_now(p_org) at time zone coalesce((select default_timezone from organizations where id = p_org), ''America/Chicago''))::date;'),
+  ('20270319000000_stripe_stops','column','billing_subscriptions','stripe_stopped_at'),
+  ('20270319000000_stripe_stops','index','billing_subscriptions_to_stop',''),
+  ('20270319000000_stripe_stops','function','billing_stops_due',''),
+  ('20270319000000_stripe_stops','function','billing_stop_confirmed',''),
+  ('20270319000000_stripe_stops','body','billing_stops_due','select stripe_subscription_id from billing_subscriptions'),
+  ('20270319000000_stripe_stops','body','billing_stop_confirmed','update billing_subscriptions set stripe_stopped_at = now(), updated_at = now()')
 ), found as (
   select e.*, case e.kind
     when 'table' then to_regclass('public.' || e.a) is not null

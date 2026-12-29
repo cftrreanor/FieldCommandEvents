@@ -20130,6 +20130,28 @@ begin
   perform public.billing_subscription_seen(org, 'sub_test_1', 'canceled', null, null, null, null, null, null, null, null);
   assert (select status from public.billing_subscriptions where stripe_subscription_id = 'sub_test_1') = 'ended', 'deleted in Stripe: over';
 
+  -- 9b. What ended here stays on the list until Stripe confirms it's canceled there (20270319000000_stripe_stops.sql).
+  assert (select array_agg(x) from public.billing_stops_due(org) x) = array['sub_test_1'], 'ended here, not confirmed yet';
+  perform public.billing_stop_confirmed('sub_test_1');
+  assert not exists (select 1 from public.billing_stops_due(org)), 'confirmed: off the list';
+  perform public.billing_subscription_seen(org, 'sub_test_2', 'active', 'event', 'standard', 12500, date '2028-05-01', null, 'Visa', '4242', 'pm_1');
+  perform public.billing_stop_confirmed('sub_test_2');
+  assert (select stripe_stopped_at is null from public.billing_subscriptions where stripe_subscription_id = 'sub_test_2'), 'one that''s still on can''t be confirmed over';
+  assert not exists (select 1 from public.billing_stops_due(org)), 'and one that''s still on is never on the list';
+  update public.billing_subscriptions set status = 'past_due', failed_at = now(), grace_until = public.billing_today(org) - 1 where stripe_subscription_id = 'sub_test_2';
+  perform public.billing_run_due(org, false);
+  perform public.billing_run_due(org, false);
+  assert (select array_agg(x) from public.billing_stops_due(org) x) = array['sub_test_2'], 'the 14 days ran out: still to cancel, however often we look';
+  assert exists (select 1 from public.billing_stops_due() x where x = 'sub_test_2'), 'and on everyone''s list, for the daily job';
+  assert not exists (select 1 from public.billing_stops_due(other_org)), 'not on another account''s';
+  assert not has_function_privilege('authenticated', 'public.billing_stops_due(uuid)', 'execute')
+    and not has_function_privilege('anon', 'public.billing_stops_due(uuid)', 'execute')
+    and not has_function_privilege('authenticated', 'public.billing_stop_confirmed(text)', 'execute')
+    and not has_function_privilege('anon', 'public.billing_stop_confirmed(text)', 'execute')
+    and not has_column_privilege('authenticated', 'public.billing_subscriptions', 'stripe_stopped_at', 'select')
+    and not has_column_privilege('anon', 'public.billing_subscriptions', 'stripe_stopped_at', 'select'),
+    'only the server reads or changes the list';
+
   -- 10. The Co-host situation: a made-up Account Host, and Clear puts it all back.
   was := (select jsonb_build_object('package', package, 'rate', rate, 'status', subscription_status, 'free_until', free_until, 'kind', account_kind)
             from public.organizations where id = org);
