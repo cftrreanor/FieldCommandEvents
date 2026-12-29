@@ -1,4 +1,6 @@
 import "server-only";
+import { loadPublishPay } from "@/lib/account-payment-server";
+import { getUser } from "@/lib/auth";
 import { getEventAccess } from "@/lib/data";
 import { modesOf, notReady, placeMissing } from "@/lib/conferences";
 import { loadConferenceSettings } from "@/lib/conference-settings";
@@ -12,7 +14,7 @@ import { loadEventSponsors } from "@/lib/sponsors-data";
 import { utcToZonedDate } from "@/lib/time";
 import { closesLabel } from "@/lib/visitor-words";
 import { signupClock, signupOpensLaterOn } from "@/lib/volunteer-signup";
-import { loadAccountPlan } from "@/lib/plan";
+import { loadAccountPlan, typeWords } from "@/lib/plan";
 
 /**
  * Everything the setup checklist checks from, read fresh for one event.
@@ -214,7 +216,17 @@ async function publishBlock(supabase: Awaited<ReturnType<typeof createClient>>, 
         ).data ?? []
       ).find((e) => e.ends_on >= utcToZonedDate(new Date().toISOString(), e.timezone))
     : null;
-  return { reason, other: other ? { id: other.id, name: other.name } : null };
+  // What they can buy to publish it, once card payment is on.
+  const [plan, user] = await Promise.all([loadAccountPlan(supabase, orgId), getUser()]);
+  const included = Boolean(plan?.event_types.includes(type));
+  const more = !included ? null : reason.includes("at a time") ? "several" : reason.includes("weekly hours") ? "weekly" : null;
+  const pay = user
+    ? await loadPublishPay({ orgId, type, userId: user.id, included, more }).catch((e: unknown) => {
+        console.error("Working out how to pay for publishing failed", e);
+        return null;
+      })
+    : null;
+  return { reason, other: other ? { id: other.id, name: other.name } : null, types: typeWords(type), now: plan?.active_name, included, pay };
 }
 
 /** A festival's first room on the path that's longer than the time between groups (two groups at once), by name. */

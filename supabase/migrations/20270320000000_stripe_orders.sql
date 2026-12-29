@@ -88,12 +88,29 @@ begin
    where key = p_key and ask_payment_setup is distinct from coalesce(p_on, false);
   if found then
     insert into admin_log (admin_id, action, details)
-    values (auth.uid(), 'campaign_payment_setup', jsonb_build_object('campaign', p_key, 'on', coalesce(p_on, false)));
+    values (auth.uid(), 'campaign_payment_setup', jsonb_build_object('key', p_key, 'name', (select short_name from campaigns where key = p_key), 'on', coalesce(p_on, false)));
   end if;
 end;
 $$;
 revoke execute on function public.admin_set_campaign_payment_setup(text, boolean) from public, anon;
 grant execute on function public.admin_set_campaign_payment_setup(text, boolean) to authenticated;
+
+-- An account that pays, or saved a card for later, changes its package on the order page: the pilot's free switch
+-- would leave it on a package it isn't paying for.
+create or replace function public.package_choice(p_org uuid)
+returns text
+language sql stable security definer set search_path = public
+as $$
+  select case
+    when o.closed_at is not null or o.suspended_at is not null or o.account_kind = 'teacher' or o.package = 'free_teacher' then null
+    when exists (select 1 from billing_subscriptions s where s.organization_id = o.id and s.status <> 'ended') then null
+    when o.package = 'free' or not public.org_has_active_plan(o.id) then 'ask'
+    when o.subscription_status in ('comped', 'trialing') and o.free_until is not null then 'switch' end
+    from organizations o
+    join organization_members m on m.organization_id = o.id and m.user_id = auth.uid() and m.role = 'owner'
+   where o.id = p_org;
+$$;
+revoke execute on function public.package_choice(uuid) from public, anon, authenticated;
 
 -- 1. Tables ------------------------------------------------------------------------------------------------------
 create table if not exists public.billing_profiles (
@@ -304,6 +321,8 @@ as $$
   select case when p_through < p_from then 0
               else least(12, (extract(year from age(p_through + 1, p_from)) * 12 + extract(month from age(p_through + 1, p_from)))::int) end;
 $$;
+revoke execute on function public.billing_months_left(date, date) from public, anon, authenticated;
+grant execute on function public.billing_months_left(date, date) to service_role;
 grant execute on function public.billing_months_left(date, date) to service_role;
 
 -- The last published event still to come that a package doesn't include and no pass covers (B10a).
@@ -1129,6 +1148,33 @@ end;
 $$;
 revoke execute on function public.billing_set_next(uuid, uuid, text, text, integer, date, uuid, text) from public, anon, authenticated;
 grant execute on function public.billing_set_next(uuid, uuid, text, text, integer, date, uuid, text) to service_role;
+
+-- They changed their mind before its day: take off what was set up to come next, or a first payment that hasn't started.
+-- Nothing was charged for it. (One that's paid already is a refund, not this.)
+create or replace function public.billing_next_cancel(p_org uuid, p_user uuid)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  perform 1 from organizations where id = p_org for update;
+  if not exists (select 1 from organization_members where organization_id = p_org and user_id = p_user and role = 'owner') then
+    raise exception 'Only the Account Host can change the payment' using errcode = '42501';
+  end if;
+  if exists (select 1 from billing_next where organization_id = p_org and how <> 'paid') then
+    perform public.billing_next_drop(p_org);
+    return;
+  end if;
+  update billing_subscriptions
+     set status = 'ended', ended_at = public.billing_now(p_org), end_reason = 'canceled', next_charge_on = null, updated_at = now()
+   where organization_id = p_org and status = 'scheduled' and starts_on > public.billing_today(p_org);
+  if not found then
+    raise exception 'Your package changed. Check it on the Account page, then try again' using errcode = 'P0001';
+  end if;
+  perform public.billing_sync_org(p_org);
+end;
+$$;
+revoke execute on function public.billing_next_cancel(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.billing_next_cancel(uuid, uuid) to service_role;
 
 -- A smaller yearly package today, with the difference for the whole months left back. Refused while a published event
 -- still to come needs the bigger one. Returns the refund before tax.

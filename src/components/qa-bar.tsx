@@ -1,3 +1,4 @@
+import { cardPaymentsOn } from "@/lib/billing-run";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { switchReviewer } from "@/app/qa/actions";
@@ -128,6 +129,7 @@ async function reviewerPayments(reviewer: string): Promise<QaPaymentsData | null
     outboxCount: count ?? 0,
     links: {
       account: "/dashboard/account",
+      order: (await cardPaymentsOn()) ? "/dashboard/order" : null,
       publish: draft ? `/dashboard/events/${draft.id}` : null,
       pricing: live ? "/pricing" : "/pricing/preview",
       admin: `/admin/accounts/${orgId}`,

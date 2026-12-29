@@ -15,7 +15,7 @@ export type QaPaymentsData = {
   realToday: string;
   stripeOn: boolean;
   outboxCount: number;
-  links: { account: string; publish: string | null; pricing: string; admin: string | null; stripe: string | null };
+  links: { account: string; order: string | null; publish: string | null; pricing: string; admin: string | null; stripe: string | null };
 };
 
 const sectionTitle = "text-xs font-semibold uppercase tracking-wide text-muted";
@@ -126,7 +126,7 @@ function Ready({ data, state, onSetEach }: { data: QaPaymentsData; state: QaPaym
         <p className="font-semibold">Open</p>
         <ul className="mt-2 grid grid-cols-2 gap-2">
           <OpenLink href={data.links.account}>Account</OpenLink>
-          <Later>Order page</Later>
+          {data.links.order ? <OpenLink href={data.links.order}>Order page</OpenLink> : <Later note="Card payment is off">Order page</Later>}
           {state.subscription?.billing === "monthly" && <Later>Update card</Later>}
           {data.links.publish && <OpenLink href={data.links.publish}>Publish</OpenLink>}
           {state.picks?.who === "payer" && <Later>Payer&apos;s page</Later>}

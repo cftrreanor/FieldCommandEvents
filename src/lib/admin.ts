@@ -91,6 +91,8 @@ export type AdminLogRow = {
     existing_account?: boolean;
     /** card_payments_off: monthly payment was switched off with it. */
     monthly_too?: boolean;
+    /** campaign_payment_setup: asks at first sign-in now. */
+    on?: boolean;
   };
   created_at: string;
   admin: { full_name: string; email: string } | null;
@@ -175,11 +177,14 @@ export function describeAdminLog(r: AdminLogRow, names?: Record<string, string>)
   if (r.action === "card_payments_off") return r.details.monthly_too ? "Switched card payment and monthly payment off" : "Switched card payment off";
   if (r.action === "monthly_payments_on") return "Switched monthly payment on";
   if (r.action === "monthly_payments_off") return "Switched monthly payment off";
+  if (r.action === "sales_tax_on") return "Switched sales tax on";
+  if (r.action === "sales_tax_off") return "Switched sales tax off";
   if (r.action === "pricing_request_handled") return `Marked ${r.details.email ?? "a"} pricing request handled`;
   if (r.action === "pricing_request_reopened") return `Moved ${r.details.email ?? "a"} pricing request back to To handle`;
   if (r.action === "system_email_changed") return `Changed the wording of the “${systemEmail(r.details.key ?? "")?.name ?? r.details.key}” email`;
   if (r.action === "system_email_reset") return `Reset the “${systemEmail(r.details.key ?? "")?.name ?? r.details.key}” email to its original wording`;
   if (r.action === "campaign_changed") return `${r.details.name ?? "Sign-up offer"}: ${campaignChanges(r.details.changes, names)}`;
+  if (r.action === "campaign_payment_setup") return `${r.details.name ?? "Sign-up offer"}: ${r.details.on ? "asks" : "no longer asks"} for payment setup at first sign-in`;
   if (r.action === "campaign_pdf_uploaded") return `${r.details.name ?? "Sign-up offer"}: booster club overview uploaded${r.details.file ? ` (${r.details.file})` : ""}`;
   if (r.action === "campaign_pdf_removed") return `${r.details.name ?? "Sign-up offer"}: booster club overview removed`;
   if (r.action === "campaign_offer_given")

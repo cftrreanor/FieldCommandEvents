@@ -1,3 +1,4 @@
+import { PublishPay } from "@/components/publish-pay";
 import { VolunteerPublishStep, VolunteerPublished } from "./volunteer-publish";
 import { ConferencePublishStep, ConferencePublished } from "./conference-publish";
 import { VisitorPublishStep } from "./visitor-publish";
@@ -1357,6 +1358,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   // Before publishing: what publishing does, and the button. (Once live, unpublishing is in event settings.)
   const publish = setup && checklist && !published ? <PublishPanel
         facts={setup}
+        eventName={event.name}
         remaining={checklist.remaining}
         previewHref={conferenceHere ? `/e/${event.slug}/book` : `/e/${event.slug}/volunteer`}
         festival={fest ? { previewHref: publicUrl } : undefined}
@@ -1740,6 +1742,7 @@ function PageSection({ id, title, saved, tight = false, children }: { id: string
  */
 function PublishPanel({
   facts,
+  eventName,
   remaining,
   previewHref,
   festival,
@@ -1755,6 +1758,7 @@ function PublishPanel({
   copy?: { buttons: ReactNode; readyLine: ReactNode; effect: string | null; newDates: { title: string; list: ReactNode } | null };
   /** A festival: its page, to preview before publishing. */
   festival?: { previewHref: string };
+  eventName: string;
   facts: SetupFacts;
   remaining: ReturnType<typeof setupChecklist>["remaining"];
   /** A volunteer event's sign-up page, as the team previews it. */
@@ -1970,7 +1974,9 @@ function PublishPanel({
           className="mt-5"
         />
       )}
-      {blocked ? null : facts.planBlock ? (
+      {blocked ? null : facts.planBlock?.pay ? (
+        <PublishPay eventId={facts.eventId} event={eventName} block={facts.planBlock} className="mt-5" />
+      ) : facts.planBlock ? (
         // Say why before they try, and what they can do: not an error after the click.
         <div className="mt-5 rounded-md border border-brand/25 bg-brand-soft p-4 text-sm leading-6">
           <p className="font-semibold">Your plan doesn&apos;t allow publishing this yet</p>

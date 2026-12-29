@@ -1,3 +1,4 @@
+import type { PublishPay } from "./account-payment.ts";
 import { groupWords, hasBooths, hasConferences, hasEnsembles, hasParents, hasRooms, isMeeting } from "@/lib/event-types";
 import { jobHref } from "./volunteer-links";
 import { formatDate } from "@/lib/time";
@@ -105,7 +106,16 @@ export type SetupFacts = {
    * Why the account's plan won't let it publish (20261223000000_packages.sql), and for
    * "one at a time", the event already published. Null when the plan allows it.
    */
-  planBlock?: { reason: string; other: { id: string; name: string } | null } | null;
+  planBlock?: {
+    reason: string;
+    other: { id: string; name: string } | null;
+    /** For the pass or package that lets it publish (08a): this kind of event ("band contests"), the package it's on
+     * now, and whether that package includes this kind. `pay` is null while card payment is off. */
+    types?: string;
+    now?: string;
+    included?: boolean;
+    pay?: PublishPay | null;
+  } | null;
   /** A volunteer event's optional steps (Items to bring, Coordinators). */
   volunteer?: { things: number; coordinated: number; coordsOff: boolean } | null;
   /** A volunteer event's answer to "What do you need help with?" (null for other kinds). */

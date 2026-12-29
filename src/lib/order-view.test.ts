@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { packageView, passView, type Facts, type Input, type OrderTier } from "./order-view.ts";
+import { keepView, packageView, passView, type Facts, type Input, type OrderTier } from "./order-view.ts";
 
 // The mock-ups' numbers (docs/design-reviews/2026-12-15-stripe-mockups-v2): each case is one screen.
 const WORDS: Record<string, string> = { volunteer: "volunteer events", fair: "school fairs", school_visit: "visitor check-in", meeting: "meetings", band_contest: "band contests", group_event: "choir festivals", conference: "parent-teacher conferences" };
@@ -15,7 +15,7 @@ const schedule = tier("schedule", "Schedule Command", 6000, 700, ["meeting"], 2,
 const free = tier("free", "Free", 0, 0, ["conference"], 2, { event_staff: false });
 
 const facts = (o: Partial<Facts> = {}): Facts => ({
-  orgName: "Westfield PTO", today: "2026-12-15", zone: "Central Time", free: null, now: { code: "event", name: "Event Command" }, sub: null, nextPaid: null, lastCharge: null, taxShare: 0,
+  orgName: "Westfield PTO", today: "2026-12-15", zone: "Central Time", free: null, now: { code: "event", name: "Event Command" }, sub: null, next: null, lastCharge: null, taxShare: 0,
   tiers: [free, schedule, volunteer, event, district], team: 6, monthlyOn: true, taxOn: true, zip: "75454", certificate: null, teacher: false, blocking: null, ...o,
 });
 const melissa = (exempt: boolean) => ({
@@ -153,4 +153,17 @@ test("no ZIP yet, monthly off, and the package they have", async () => {
   assert.deepEqual(rows(off), ["Event Command, yearly | $1,000.00", "Due today | $1,000.00"]);
   // Paying monthly already: the same package offers yearly.
   assert.equal((await show(facts({ today: "2028-03-20", sub: monthlySub() }), event, { billing: "monthly" })).view.title, "Switch to yearly");
+});
+
+test("what's set up to come next: kept off, and in the way of a bigger package", async () => {
+  const f = facts({ today: "2028-03-20", sub: monthlySub(), next: { how: "monthly_change", name: "Volunteer Command", billing: "monthly", starts_on: "2028-04-01" } });
+  const keep = keepView(f)!;
+  assert.equal(keep.view.title, "Keep Event Command");
+  assert.equal(keep.view.sub, "You're set to switch to Volunteer Command, monthly, on Apr 1, 2028.");
+  const up = await show(f, district, { billing: "monthly" });
+  assert.equal(up.view.missing, "Keep Event Command");
+  assert.equal(keepView(facts()), null);
+  // The next year is paid: nothing to buy.
+  const paid = facts({ sub: monthlySub({ billing: "yearly" }), next: { how: "paid", name: "Event Command", billing: "yearly", starts_on: "2028-07-01" } });
+  assert.equal(await packageView(paid, event, { billing: "yearly", when: null }, words, melissa(false)), null);
 });

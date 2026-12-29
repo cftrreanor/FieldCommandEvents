@@ -176,3 +176,19 @@ test("only events signed with the webhook's secret are read", () => {
   assert.throws(() => s.webhooks.constructEvent(payload, header, "whsec_other"));
   assert.throws(() => s.webhooks.constructEvent(payload.replace("evt_2", "evt_3"), header, secret));
 });
+
+test("our orders finish through the order code; a bank payment that fails closes its order and tells them", async () => {
+  const { db, calls } = fakeDb();
+  const seen: string[] = [];
+  Object.assign(db, {
+    finishOrder: async (s: { id: string }) => void seen.push(`order ${s.id}`),
+    finishInvoice: async (o: string) => void seen.push(`invoice for ${o}`),
+    bankFailed: async (o: string) => void seen.push(`told ${o}`),
+  });
+  const metadata = { organization_id: ORG, order_id: "o1" };
+  await handleStripeEvent(event("checkout.session.completed", { id: "cs_9", mode: "payment", payment_status: "unpaid", metadata }), db);
+  await handleStripeEvent(event("invoice.paid", { id: "in_9", metadata, subtotal: 100000, total: 100000 }), db);
+  await handleStripeEvent(event("checkout.session.async_payment_failed", { id: "cs_9", metadata }), db);
+  assert.deepEqual(seen, ["order cs_9", "invoice for o1", "told o1"]);
+  assert.deepEqual(calls.map((c) => [c.fn, c.args.p_status]), [["billing_order_close", "failed"]]);
+});

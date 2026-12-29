@@ -1,8 +1,9 @@
 import * as Sentry from "@sentry/nextjs";
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
 import type Stripe from "stripe";
+import { billingCtx, billingDb, settle } from "@/lib/billing-run";
 import { stripe, webhookSecret } from "@/lib/stripe";
-import { RetryLater, handleStripeEvent, type Db } from "@/lib/stripe-events";
+import { RetryLater, handleStripeEvent } from "@/lib/stripe-events";
 import { createAdminClient } from "@/lib/supabase/server";
 
 // Stripe calls this for each event (docs/STRIPE-SETUP.md has the endpoint to make in Stripe). It checks Stripe's
@@ -42,32 +43,15 @@ export async function POST(request: NextRequest) {
   if (claim === "done") return NextResponse.json({ received: true, already: true });
   if (claim === "busy") return NextResponse.json({ error: "Already being handled." }, { status: 409 });
 
-  const db: Db = {
-    rpc: async (fn, args) => {
-      const { error } = await admin.rpc(fn, args);
-      return { error: error ? { message: error.message, code: error.code } : null };
-    },
-    account: async ({ id, customer }) => {
-      const query = admin.from("organizations").select("id, default_timezone");
-      const { data, error } = id ? await query.eq("id", id).maybeSingle() : customer ? await query.eq("stripe_customer_id", customer).maybeSingle() : { data: null, error: null };
-      if (error) throw new RetryLater(`organizations: ${error.message}`);
-      return data ? { id: data.id as string, timezone: (data.default_timezone as string) || "America/Chicago" } : null;
-    },
-    subscription: async (id) => {
-      try {
-        return await s.subscriptions.retrieve(id, { expand: ["default_payment_method"] });
-      } catch (e) {
-        // Gone from Stripe (a QA situation's test clock was deleted).
-        if ((e as { code?: string }).code === "resource_missing") return null;
-        throw new RetryLater(`Reading subscription ${id}: ${e instanceof Error ? e.message : String(e)}`);
-      }
-    },
-  };
+  const db = billingDb(admin, s, await billingCtx(admin, s));
 
   try {
     const outcome = await handleStripeEvent(event, db);
     const { error } = await admin.rpc("stripe_event_done", { p_id: event.id, p_org: outcome.organizationId, p_error: null });
     if (error) console.error("Marking a Stripe event handled failed", error);
+    // Its receipt, and anything it started that's still to do in Stripe.
+    const org = outcome.result === "handled" ? outcome.organizationId : null;
+    if (org) after(() => settle(org));
     return NextResponse.json({ received: true, result: outcome.result });
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);

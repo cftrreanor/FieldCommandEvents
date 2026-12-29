@@ -20,6 +20,8 @@ export type SettingsValues = {
   booth: string;
   callLink: string;
   packages: string[];
+  /** Ask for payment setup at first sign-in; null before the payment update runs. */
+  paymentSetup: boolean | null;
 };
 
 const hint = "text-sm text-muted";
@@ -132,6 +134,18 @@ function Fields({ values, choices, freeThroughNow }: { values: SettingsValues; c
           <Input name="callLink" type="url" inputMode="url" defaultValue={values.callLink} maxLength={500} />
         </Field>
       </fieldset>
+
+      {values.paymentSetup !== null && (
+        <fieldset className="space-y-1 border-t border-border pt-5">
+          <legend className="text-sm font-semibold">Payment</legend>
+          <input type="hidden" name="paymentSetupShown" value="1" />
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+            <input type="checkbox" name="paymentSetup" defaultChecked={values.paymentSetup} className="size-5 accent-[var(--brand)]" />
+            Ask for payment setup at first sign-in
+          </label>
+          <p className={hint}>Nothing is charged before the free period ends, and they can choose “Remind me later.” It shows only while card payment is on.</p>
+        </fieldset>
+      )}
 
       <Field label="Note for the change log (optional)" className="border-t border-border pt-5">
         <Input name="note" maxLength={200} />

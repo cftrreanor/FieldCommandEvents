@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { ZOOM_HELP_PAGE } from "@/lib/audiences";
 import Link from "next/link";
+import { Suspense } from "react";
+import { OrderReturn } from "@/components/order-return";
+import { switchedWords } from "@/lib/account-payment";
 import { Callout } from "@/components/callout";
 import { Badge, Card } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
@@ -22,11 +25,12 @@ import { DisconnectVideo } from "./video-accounts";
 
 export const metadata: Metadata = { title: "Account" };
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ video?: string; package?: string; secure?: string }> }) {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ video?: string; package?: string; secure?: string; switched?: string }> }) {
   const user = await requireUser();
   const supabase = await createClient();
   const query = await searchParams;
   const videoResult = query.video;
+  const switched = switchedWords(query.switched);
   // Zoom and Google (spec 2026-12-20 video links): only providers whose keys are set, plus any already connected.
   const { data: videoRows, error: videoError } = await supabase.rpc("my_video_connections");
   if (videoError && !isSchemaError(videoError)) console.error("my_video_connections failed", { code: videoError.code, message: videoError.message });
@@ -89,6 +93,19 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           </Callout>
           {passkeyCard}
         </>
+      )}
+
+      {/* Back from paying, or from a switch that didn't need Stripe's page (07a to 07e). */}
+      <Suspense fallback={null}>
+        <OrderReturn on="account" />
+      </Suspense>
+      {switched && (
+        <div role="status">
+          <Callout tone="success">
+            <p className="font-semibold">{switched.title}</p>
+            <p>{switched.text}</p>
+          </Callout>
+        </div>
       )}
 
       {org && plan && <PackageCard supabase={supabase} org={org} plan={plan} userId={user.id} openPicker={query.package === "1"} />}

@@ -17,6 +17,10 @@ export type Db = {
   subscription: (id: string) => Promise<Stripe.Subscription | null>;
   /** One of our orders finished on Stripe's page, or its bank payment came through or failed (src/lib/order-stripe.ts). */
   finishOrder?: (session: Stripe.Checkout.Session) => Promise<void>;
+  /** One of our own invoices (a saved card's year or switch) is paid. */
+  finishInvoice?: (order: string, invoice: Stripe.Invoice) => Promise<void>;
+  /** A bank payment for an order failed days later, and it's closed: tell the person who paid. */
+  bankFailed?: (order: string) => Promise<void>;
   /** The card that paid an invoice. */
   cardFor?: (invoice: Stripe.Invoice) => Promise<{ brand: string | null; last4: string | null; paymentIntent: string | null }>;
 };
@@ -139,6 +143,11 @@ async function subscriptionSeen(sub: Stripe.Subscription, db: Db, deleted: boole
 /** A monthly charge went through or didn't. Invoices without a subscription (Stripe Invoicing) come later. */
 export async function monthlyCharge(invoice: Stripe.Invoice, db: Db, paid: boolean): Promise<Outcome> {
   const subscription = idOf(invoice.parent?.subscription_details?.subscription);
+  const order = meta(invoice.metadata, "order_id");
+  if (!subscription && order && paid && db.finishInvoice) {
+    await db.finishInvoice(order, invoice);
+    return { result: "handled", organizationId: meta(invoice.metadata, "organization_id") };
+  }
   if (!subscription) return { result: "ignored", organizationId: null, note: "Not a monthly charge" };
   // A first payment or a switch that didn't go through changes nothing here: the page they paid on says so. Only a
   // regular month's charge starts the 14 days (#19).
@@ -176,6 +185,7 @@ async function bankFailed(session: Stripe.Checkout.Session, db: Db): Promise<Out
   const order = meta(session.metadata, "order_id");
   if (!order) return { result: "ignored", organizationId: null, note: "Not one of our orders" };
   await call(db, "billing_order_close", { p_order: order, p_status: "failed" });
+  await db.bankFailed?.(order);
   return { result: "handled", organizationId: meta(session.metadata, "organization_id") };
 }
 

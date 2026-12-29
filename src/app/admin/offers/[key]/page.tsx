@@ -58,6 +58,8 @@ export default async function OfferPage({ params }: PageProps<"/admin/offers/[ke
   const today = centralToday();
   const path = `/${c.page_path}`;
   const [tiers, names, live, origin] = await Promise.all([loadTiers(), tierNames(), pricingPageLive(), getOrigin()]);
+  // Added by 20270320000000_stripe_orders.sql: until it runs, the setting doesn't show.
+  const { data: setup, error: setupError } = await admin.from("campaigns").select("ask_payment_setup").eq("key", c.key).maybeSingle();
   const count = (q: PromiseLike<{ count: number | null }>) => Promise.resolve(q).then((r) => r.count ?? 0);
   const base = () => admin.from("pilot_requests").select("id", { count: "exact", head: true }).eq("campaign", c.key);
   const [requests, inTime, waiting, invited, setUp, { data: oldest }, { data: visits }, { data: logData }] = await Promise.all([
@@ -174,6 +176,7 @@ export default async function OfferPage({ params }: PageProps<"/admin/offers/[ke
                 booth: c.booth ?? "",
                 callLink: c.call_link ?? "",
                 packages: c.packages,
+                paymentSetup: setupError ? null : setup?.ask_payment_setup === true,
               }}
               choices={choices}
             />

@@ -53,6 +53,15 @@ export async function saveCampaign(key: string, path: string, _prev: ActionState
     p_note: get("note") || null,
   });
   if (error) return { error: error.code === "P0001" || error.code === "42501" ? error.message : friendlyDbError(error) };
+  // Its own function, so a site without the payment update still saves the rest.
+  if (formData.has("paymentSetupShown")) {
+    const { error: setupError } = await (await createClient()).rpc("admin_set_campaign_payment_setup", { p_key: key, p_on: formData.get("paymentSetup") === "on" });
+    if (setupError) {
+      console.error("Saving the offer's payment setup failed", setupError);
+      refresh(key, path);
+      return { error: "The other settings saved, but “Ask for payment setup” didn't. Try again." };
+    }
+  }
   refresh(key, path);
   return { ok: true, message: "Saved. The page shows the changes within a minute." };
 }

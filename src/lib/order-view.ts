@@ -38,8 +38,8 @@ export type Facts = {
   /** The package on the account now. */
   now: { code: string; name: string };
   sub: (CurrentSub & { card: { brand: string; last4: string } | null; inStripe: boolean }) | null;
-  /** Set up to come next already (billing_next), when it stops another order. */
-  nextPaid: { name: string; starts_on: string } | null;
+  /** Set up to come next already (billing_next). */
+  next: { how: "saved_card" | "paid" | "monthly_change" | "after_event" | "offer"; name: string; billing: Billing; starts_on: string } | null;
   lastCharge: LastCharge | null;
   /** Tax already paid as a share of what was paid for the year running now, for refunds. */
   taxShare: number;
@@ -71,6 +71,7 @@ export type Act =
   | { do: "next"; how: "saved_card" | "after_event" | "offer"; price: number; startsOn: string | null; event: string | null }
   | { do: "monthly_upgrade"; price: number; daysLeft: number }
   | { do: "monthly_downgrade"; price: number; startsOn: string }
+  | { do: "keep" }
   | { do: "downgrade_now"; price: number; cancel: { id: string; name: string } | null };
 
 export type OrderView = {
@@ -102,6 +103,8 @@ export type OrderView = {
   folds: Fold[];
   /** Not ready to pay yet, and why. */
   missing: string | null;
+  /** Another switch is set up already, and has to come off first. */
+  keepFirst: string | null;
 };
 export type Built = { view: OrderView; act: Act };
 
@@ -166,6 +169,7 @@ function base(f: Facts, billing: Billing): OrderView {
     upsell: null,
     folds: [],
     missing: null,
+    keepFirst: null,
   };
 }
 
@@ -209,6 +213,8 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
   let billing: Billing = (input.billing === "monthly" ? monthly : yearly) != null ? input.billing : yearly != null ? "yearly" : "monthly";
   const at = (b: Billing) => situationFor({ pkg, rate, billing: b, sub: f.sub, freeUntil: f.free?.until ?? null, today: f.today, lastCharge: f.lastCharge });
   let s = at(billing);
+  // Their next year is paid already: nothing more to buy until it starts.
+  if (f.next?.how === "paid") return null;
   // A paid year switches as a year.
   if (s.kind.startsWith("yearly_") && billing === "monthly") {
     billing = "yearly";
@@ -413,7 +419,9 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
     const end = sub.next_charge_on ?? addDays(f.today, 30);
     const left = Math.max(1, daysBetween(f.today, end));
     const month = await taxed(f, cents, calls);
-    const nowPart = month.missing ? null : await calls.upgrade(left);
+    // Stripe has the smaller package's price already, so the difference would come out wrong.
+    const pending = f.next?.how === "monthly_change" ? f.next : null;
+    const nowPart = month.missing || pending ? null : await calls.upgrade(left);
     const whole = daysBetween(sub.paid_through ? addMonthsBack(end) : f.today, end);
     const diff = cents - sub.price_cents;
     // The sum is shown only when it's exactly what Stripe charges.
@@ -425,6 +433,11 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
       : [`${pkg.name} starts as soon as it's paid. You pay today for the rest of this month.`];
     taxBoxes(f, v, month, true);
     v.missing = month.missing;
+    if (pending) {
+      v.lead = [`You're set to switch to ${pending.name} on ${day(pending.starts_on)}. Keep ${from?.name ?? "your package"} first, then come back to switch to ${pkg.name}.`];
+      v.keepFirst = `Keep ${from?.name ?? "your package"}`;
+      v.missing = v.keepFirst;
+    }
     v.total = nowPart?.total ?? 0;
     v.rows = nowPart
       ? [
@@ -547,6 +560,35 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
         ? { do: "downgrade_now", price: cents, cancel: b ? { id: b.id, name: b.name } : null }
         : { do: "next", how: when === "renewal" ? "offer" : "after_event", price: cents, startsOn: null, event: b?.id ?? null },
   };
+}
+
+/** Take off what's set up to come next, before its day (no mock-up of its own: the switch screens' look). Null when nothing is. */
+export function keepView(f: Facts): Built | null {
+  const v = base(f, f.sub?.billing ?? "yearly");
+  const name = f.tiers.find((t) => t.code === f.sub?.package_code)?.name ?? "your package";
+  const n = f.next;
+  v.rows = [{ label: "Due today", value: money(0), strong: true }];
+  if (n && n.how !== "paid") {
+    const renewal = n.how === "saved_card" && f.sub?.billing === "yearly";
+    const follows = n.how === "saved_card" && f.sub?.status === "canceled" && f.sub.billing === "monthly" && n.billing === "monthly";
+    v.title = renewal || follows ? `Cancel the ${day(n.starts_on)} payment` : `Keep ${name}`;
+    v.sub = n.how === "offer" ? `Your renewal on ${day(n.starts_on)} offers ${n.name}.` : renewal || follows ? `${n.name}, ${n.billing}, is set to be charged on ${day(n.starts_on)}.` : `You're set to switch to ${n.name}, ${n.billing}, on ${day(n.starts_on)}.`;
+    v.lead = [
+      renewal || follows
+        ? `Nothing is charged on ${day(n.starts_on)}, and ${name} runs through ${day(addDays(n.starts_on, -1))}.`
+        : `${name} carries on as it is${f.sub?.billing === "monthly" ? `, and your next charge is ${price(f.sub.price_cents)}${f.taxOn && !f.certificate ? " plus any sales tax" : ""} on ${day(n.starts_on)}` : ""}.`,
+    ];
+    v.button = renewal || follows ? "Cancel this payment" : `Keep ${name}`;
+    return { view: v, act: { do: "keep" } };
+  }
+  if (f.sub?.status === "scheduled" && f.sub.starts_on && f.sub.starts_on > f.today) {
+    v.title = `Cancel ${name}`;
+    v.sub = `Your first payment is set for ${day(f.sub.starts_on)}.`;
+    v.lead = [`Nothing has been charged, and nothing will be.${f.free ? ` You stay free through ${day(f.free.until)}.` : ""} You can set up payment again any time.`];
+    v.button = "Cancel this payment";
+    return { view: v, act: { do: "keep" } };
+  }
+  return null;
 }
 
 const addMonthsBack = (end: string) => {
