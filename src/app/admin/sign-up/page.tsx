@@ -8,6 +8,7 @@ import { botCheckConfigured } from "@/lib/bot-check";
 import { isSchemaError } from "@/lib/schema-check";
 import { createAdminClient } from "@/lib/supabase/server";
 import { PageHeader } from "../kit";
+import { PasskeySwitch } from "./passkeys";
 import { SignUpSwitch } from "./switch";
 
 export const metadata: Metadata = { title: "Self sign-up" };
@@ -27,6 +28,9 @@ export default async function SelfSignUpPage() {
     );
   if (error) throw new Error(`Reading the self sign-up switch failed: ${error.message}`);
   const on = Boolean(data?.self_signup_on);
+  const { data: passkeys, error: passkeyError } = await createAdminClient().from("site_settings").select("passkey_site").maybeSingle();
+  if (passkeyError && !isSchemaError(passkeyError)) throw new Error(`Reading the passkey switch failed: ${passkeyError.message}`);
+  const site = passkeys?.passkey_site as string | null | undefined;
   return (
     <div className="max-w-2xl">
       <PageHeader title="Self sign-up" />
@@ -50,6 +54,26 @@ export default async function SelfSignUpPage() {
           <Link href="/create-account" className={`${LINK} mt-2 inline-flex min-h-11 items-center text-sm`}>
             See the sign-up page
           </Link>
+        )}
+      </Card>
+      <Card className="mt-6">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg leading-tight font-semibold">People can sign in with a passkey</h2>
+          {!passkeyError && <Badge tone={site ? "live" : "neutral"}>{site ? "On" : "Off"}</Badge>}
+        </div>
+        {passkeyError ? (
+          <p className="mt-2 text-sm">
+            This needs a database update. Run <code>supabase/migrations/20270317000000_package_choice_and_passkeys.sql</code> in the Supabase SQL Editor.
+          </p>
+        ) : (
+          <>
+            <p className="mt-2 text-sm">
+              {site
+                ? `The Sign in page, the sign-up form, My events, and the Account page offer one on ${site}. Turning this off hides them, and passwords and email links keep working.`
+                : "A passkey signs people in with their face, fingerprint, or phone passcode. While this is off, it stays hidden, and passwords and email links work as they do today."}
+            </p>
+            <PasskeySwitch on={Boolean(site)} />
+          </>
         )}
       </Card>
     </div>

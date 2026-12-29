@@ -14,7 +14,7 @@ export default async function VerifyPage() {
   if (waiting.opened) redirect("/dashboard");
   const left = Math.max(0, Math.ceil(60 - (Date.now() - new Date(waiting.sentAt).getTime()) / 1000));
   return (
-    <SignUpShell title="Verify your email address" sub="Tap the link we sent to your email, and you'll go straight to your first event.">
+    <SignUpShell title="Verify your email address" sub={waiting.passkey ? "Tap the link we sent to your email, then set up your passkey." : "Tap the link we sent to your email, and you'll go straight to your first event."}>
       <VerifyEmail email={waiting.email} again={waiting.sends > 1} left={Math.min(60, left)} />
     </SignUpShell>
   );

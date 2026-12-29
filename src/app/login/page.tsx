@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { LINK } from "@/lib/button-classes";
 import { Card } from "@/components/ui";
 import { getUser } from "@/lib/auth";
+import { passkeysOn } from "@/lib/passkeys";
 import { safeNext as safePath } from "@/lib/safe-next";
 import { selfSignUpOn } from "@/lib/site-pricing";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -30,6 +31,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             <LoginForm
               linkError={error === "link"}
               next={safeNext}
+              passkeys={await passkeysOn()}
+              signUp={signUp}
               email={typeof email === "string" ? email : undefined}
               sentTo={sent === "1" && typeof email === "string" ? email : undefined}
             />

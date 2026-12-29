@@ -1,9 +1,12 @@
 "use server";
 
 import { cookies, headers } from "next/headers";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { getUser } from "@/lib/auth";
 import { endKioskAfterSignIn } from "@/lib/kiosk";
+import { tellAboutPasskeys } from "@/lib/passkeys";
 import { safeNext } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/server";
 
@@ -72,6 +75,14 @@ export async function signInWithPassword(_prev: LoginState, formData: FormData):
   // A fresh sign-in on a device running the sign-up kiosk: an organizer who can run its volunteers ends it.
   await endKioskAfterSignIn(supabase);
   redirect(safeNext(formData.get("next")) ?? "/dashboard");
+}
+
+/** They just signed in with a passkey, in the browser. Like any other sign-in, it ends a sign-up kiosk on this device. */
+export async function afterPasskey(): Promise<void> {
+  if (!(await getUser())) return;
+  await endKioskAfterSignIn(await createClient());
+  // After the answer: the email never holds up signing in.
+  after(tellAboutPasskeys);
 }
 
 function loginError(error: { status?: number; code?: string; message: string }): Omit<LoginState, "email"> {

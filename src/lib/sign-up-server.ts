@@ -39,12 +39,12 @@ export async function readSignUpCookie(): Promise<{ id: string; device: string }
 }
 
 /** The sign-up this browser is waiting on. */
-export async function waitingSignUp(): Promise<{ email: string; sends: number; sentAt: string; opened: boolean } | null> {
+export async function waitingSignUp(): Promise<{ email: string; sends: number; sentAt: string; opened: boolean; passkey: boolean } | null> {
   const mine = await readSignUpCookie();
   if (!mine) return null;
-  const { data, error } = await createAdminClient().from("signups").select("email, sends, link_sent_at, opened_at").eq("id", mine.id).eq("device_hash", mine.device).maybeSingle();
+  const { data, error } = await createAdminClient().from("signups").select("email, sends, link_sent_at, opened_at, passkey").eq("id", mine.id).eq("device_hash", mine.device).maybeSingle();
   if (error) throw new Error(`Reading a sign-up failed: ${error.message}`);
-  return data ? { email: data.email, sends: data.sends, sentAt: data.link_sent_at, opened: Boolean(data.opened_at) } : null;
+  return data ? { email: data.email, sends: data.sends, sentAt: data.link_sent_at, opened: Boolean(data.opened_at), passkey: Boolean(data.passkey) } : null;
 }
 
 export type SignUpKind = "new" | "existing" | "finish";
@@ -58,6 +58,9 @@ export type SignUpLink = {
   password_hash?: string | null;
   tries_left?: number;
   same_browser?: boolean;
+  /** They chose to sign in with a passkey. */
+  passkey?: boolean;
+  kind?: SignUpKind;
   user_id?: string | null;
 };
 /** What an emailed link does in this browser. Reading it changes nothing. */

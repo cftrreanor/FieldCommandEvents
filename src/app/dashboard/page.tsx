@@ -23,10 +23,19 @@ import { myBrokenVideo } from "@/lib/video-organizer";
 import { myDrawingEntries } from "@/lib/drawing-entries";
 import { listAnd } from "@/lib/duplicate-words";
 import { formatDate } from "@/lib/time";
+import { passkeysOn } from "@/lib/passkeys";
+import { PasskeyOffer } from "./passkey-offer";
 import { EventsBoundary, LoadingRows } from "./my-events-client";
 import { EVENT_COLUMNS, MyEventsBody, accountName, type EventSummary, type MyBand, type StaffEvent } from "./my-events-body";
 
 export const metadata: Metadata = { title: "My events" };
+
+/** They sign in with a password, and haven't set up a passkey or said "Not now". */
+async function offerPasskey(supabase: Awaited<ReturnType<typeof createClient>>) {
+  if (!(await passkeysOn())) return false;
+  const about = (await supabase.auth.getUser()).data.user?.user_metadata;
+  return Boolean(about?.has_password) && about?.passkey_offer !== "off";
+}
 
 /**
  * My events, phone first (spec docs/design-specs/2026-12-06-my-events.md; owner decisions
@@ -219,6 +228,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           />
         </Suspense>
       </EventsBoundary>
+      {/* Always here, so "Your passkey is ready" stays once the offer is over. */}
+      {org && Boolean(ownCount) && <PasskeyOffer offer={await offerPasskey(supabase)} />}
     </div>
   );
 }

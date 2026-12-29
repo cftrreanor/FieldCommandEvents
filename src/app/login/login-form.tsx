@@ -1,10 +1,13 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
+import { Callout } from "@/components/callout";
+import { usePasskey, usePasskeySupport } from "@/components/passkeys";
 import { PasswordInput } from "@/components/password-input";
 import { SubmitButton } from "@/components/submit-button";
 import { Button, Field, FormMessage, Input } from "@/components/ui";
-import { sendLoginLink, signInWithPassword, type LoginState } from "./actions";
+import { LINK } from "@/lib/button-classes";
+import { afterPasskey, sendLoginLink, signInWithPassword, type LoginState } from "./actions";
 
 /** Counts down from `seconds` (restarting whenever `key` changes). */
 function useCountdown(seconds: number | undefined, key: unknown) {
@@ -31,13 +34,25 @@ export function LoginForm({
   next,
   email,
   sentTo,
+  passkeys,
+  signUp,
 }: {
   linkError?: boolean;
   next?: string;
   email?: string;
   /** A link was already emailed here (e.g. leaving demo mode). */
   sentTo?: string;
+  passkeys: boolean;
+  /** "Create an account" is under the form. */
+  signUp: boolean;
 }) {
+  const withPasskey = usePasskeySupport() && passkeys;
+  const passkey = usePasskey("signIn", async () => {
+    // Signed in either way. Tried twice: it also ends a sign-up kiosk on this device.
+    await afterPasskey().catch(() => afterPasskey()).catch(() => {});
+    window.location.assign(next ?? "/dashboard");
+    return true;
+  });
   const [mode, setMode] = useState<"link" | "password">("link");
   const [linkState, linkAction] = useActionState<LoginState, FormData>(sendLoginLink, sentTo ? { sentTo } : {});
   const [pwState, pwAction] = useActionState<LoginState, FormData>(signInWithPassword, {});
@@ -72,20 +87,37 @@ export function LoginForm({
     requestAnimationFrame(() => submitRef.current?.focus());
   };
 
+  const link = mode === "link";
   return (
-    <div className="space-y-5">
-      {/* One main path (email link); a password is the secondary choice, not an equal tab. */}
-      <form action={mode === "link" ? linkAction : pwAction} className="space-y-4">
+    <div className="space-y-4">
+      {/* A passkey first, an email link second, and a password last (owner, 2026-12-28). */}
+      {withPasskey && link && (
+        <>
+          {passkey.failed && (
+            <Callout tone="warning" alert>
+              <p className="font-semibold">You&apos;re not signed in yet</p>
+              <p>Your passkey didn&apos;t go through. Try again, or use your email below. No passkey yet? You can add one after you sign in.</p>
+            </Callout>
+          )}
+          <div>
+            <Button type="button" className="w-full" disabled={passkey.busy} onClick={() => void passkey.go()}>
+              {passkey.busy ? "Waiting for your device…" : "Sign in with a passkey"}
+            </Button>
+            <p className="mt-2 text-center text-sm text-muted">Use your face, fingerprint, or passcode</p>
+          </div>
+          <div className="flex items-center gap-3 text-sm text-muted">
+            <span aria-hidden className="h-px flex-1 bg-border" />
+            or use your email
+            <span aria-hidden className="h-px flex-1 bg-border" />
+          </div>
+        </>
+      )}
+      <form action={link ? linkAction : pwAction} className="space-y-4">
         {next && <input type="hidden" name="next" value={next} />}
         <FormMessage
-          error={
-            state.error ??
-            (linkError && mode === "link"
-              ? "That sign-in link has expired or was already used. Request a new one below."
-              : null)
-          }
+          error={state.error ?? (linkError && link ? "That sign-in link has expired or was already used. Request a new one below." : null)}
         />
-        <Field label="Email address">
+        <Field label="Email">
           <Input
             name="email"
             type="email"
@@ -94,10 +126,10 @@ export function LoginForm({
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             required
-            autoFocus
+            autoFocus={!passkeys}
           />
         </Field>
-        {mode === "password" && (
+        {!link && (
           // Not <Field>: its <label> would wrap the Show button and add "Show" to the box's name.
           <div className="flex flex-col gap-1.5">
             <label htmlFor="login-password" className="text-sm font-semibold">
@@ -108,36 +140,27 @@ export function LoginForm({
         )}
         <SubmitButton
           ref={submitRef}
+          data-solid
+          variant={withPasskey && link ? "secondary" : "primary"}
           className="w-full"
           disabled={wait > 0}
-          pendingText={mode === "link" ? "Sending…" : "Signing in…"}
+          pendingText={link ? "Sending…" : "Signing in…"}
         >
-          {wait > 0
-            ? `Try again in ${formatSeconds(wait)}`
-            : mode === "link"
-              ? "Email me a sign-in link"
-              : "Sign in"}
+          {wait > 0 ? `Try again in ${formatSeconds(wait)}` : link ? "Email me a sign-in link" : "Sign in"}
         </SubmitButton>
-        {mode === "link" && (
+        {link && !signUp && (
           <p className="text-sm text-muted">No password needed. First time here? We&apos;ll get a few details from you to set up your account.</p>
         )}
       </form>
 
-      {mode === "link" ? (
-        <>
-          <div className="flex items-center gap-3 text-sm text-muted" aria-hidden>
-            <span className="h-px flex-1 bg-border" />
-            or
-            <span className="h-px flex-1 bg-border" />
-          </div>
-          <Button type="button" variant="secondary" className="w-full" onClick={() => setMode("password")}>
-            Sign in with a password instead
-          </Button>
-        </>
+      {link ? (
+        <button type="button" onClick={() => setMode("password")} className={`${LINK} min-h-11 w-full text-sm`}>
+          Sign in with a password instead
+        </button>
       ) : (
         <p className="text-sm text-muted">
           Forgot your password, or never set one?{" "}
-          <button type="button" onClick={backToLink} className="font-semibold text-brand underline underline-offset-4">
+          <button type="button" onClick={backToLink} className={`${LINK} min-h-11`}>
             Sign in with an email link instead
           </button>
         </p>

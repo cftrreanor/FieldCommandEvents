@@ -8,6 +8,7 @@ import { botCheckMissingLive } from "@/lib/bot-check";
 import { brand } from "@/lib/brand";
 import { loadCampaignPage, monthWords, offerOpen, yearWords } from "@/lib/campaign";
 import { loadTiers } from "@/lib/package-names";
+import { passkeysOn } from "@/lib/passkeys";
 import { OFFER_ROLES, packageLine, roleFromBooth, WEBSITE_ROLES } from "@/lib/sign-up";
 import { signUpPackages } from "@/lib/sign-up-server";
 import { createAnonClient, pilotToday, selfSignUpOn } from "@/lib/site-pricing";
@@ -92,6 +93,7 @@ export default async function CreateAccountPage({ searchParams }: PageProps<"/cr
         today={pilotToday()}
         requestHref={path ? "/tmea/request" : "/#join"}
         conferences={!path}
+        passkeys={await passkeysOn()}
       />
     </SignUpShell>
   );

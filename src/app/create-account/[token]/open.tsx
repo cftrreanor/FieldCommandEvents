@@ -31,14 +31,14 @@ export function OpeningAccount({ token }: { token: string }) {
   );
 }
 
-/** They already sign in to help with events: one tap adds their own account. */
-export function ConfirmOpen({ token }: { token: string }) {
+/** One tap opens the account: they already sign in to help with events, or they chose a passkey, so there's no password to ask for. */
+export function ConfirmOpen({ token, label = "Finish opening my account" }: { token: string; label?: string }) {
   const [state, action] = useActionState(openSignUp.bind(null, token, false), null);
   return (
     <form action={action} className="space-y-4">
       {state?.error && <Callout tone="danger" alert>{state.error}</Callout>}
       <SubmitButton className={BIG} pendingText="Opening…">
-        Finish opening my account
+        {label}
       </SubmitButton>
     </form>
   );

@@ -128,8 +128,9 @@ export function describeAdminLog(r: AdminLogRow, names?: Record<string, string>)
     return `Upgraded from a free teacher account to a full account${r.details.package ? ` on ${packageLabel(r.details.package, names)}` : ""}`;
   if (r.action === "package_changed") {
     const words = (p?: { package?: string; rate?: string }) => (p ? `${packageLabel(p.package ?? "?", names)}, ${rateLabel(p.rate ?? "?").toLowerCase()}` : "?");
-    return `Package: ${words(fromObj)} → ${words(toObj)}${r.details.source === "payment" ? " (by payment)" : ""}`;
+    return `Package: ${words(fromObj)} → ${words(toObj)}${r.details.source === "payment" ? " (by payment)" : r.details.source === "host" ? " (by the Account Host)" : ""}`;
   }
+  if (r.action === "package_asked") return `Asked for ${packageLabel(r.details.package ?? "?", names)}`;
   if (r.action === "pass_added")
     return `Added a ${r.details.event_type ? passWords(r.details.event_type) : "event pass"} (${dollars(r.details.price_cents ?? 0)})${r.details.source === "payment" ? " by payment" : ""}`;
   if (r.action === "account_suspended")
@@ -164,6 +165,8 @@ export function describeAdminLog(r: AdminLogRow, names?: Record<string, string>)
     return `${r.details.event_type ? passLabel(r.details.event_type) : packageLabel(r.details.code ?? "?", names)}: ${r.action === "pass_shown" ? "shown on" : "hidden from"} the website`;
   if (r.action === "self_signup_on") return "Turned on self sign-up";
   if (r.action === "self_signup_off") return "Turned off self sign-up";
+  if (r.action === "passkeys_on") return "Turned on passkeys";
+  if (r.action === "passkeys_off") return "Turned off passkeys";
   if (r.action === "pricing_page_live") return "Put the pricing page live";
   if (r.action === "pricing_page_hidden") return "Hid the pricing page";
   if (r.action === "pricing_request_handled") return `Marked ${r.details.email ?? "a"} pricing request handled`;

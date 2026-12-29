@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type FormEvent, type SyntheticEvent } from
 import { BOT_CHECK_RESET, BotCheck } from "@/components/bot-check";
 import { Callout } from "@/components/callout";
 import { NewPassword } from "@/components/new-password";
+import { usePasskeySupport } from "@/components/passkeys";
 import { ChoiceRows } from "@/components/setup-parts";
 import { pilotSource } from "@/components/site-metrics";
 import { Button, Card, Field, Input } from "@/components/ui";
@@ -32,6 +33,7 @@ export function SignUpForm({
   today,
   requestHref,
   conferences,
+  passkeys,
 }: {
   packages: Pkg[];
   /** The package whose button brought them here. */
@@ -45,6 +47,8 @@ export function SignUpForm({
   requestHref: string;
   /** Say that conferences are free for teachers. */
   conferences: boolean;
+  /** They can choose a passkey in place of a password. */
+  passkeys: boolean;
 }) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
@@ -56,6 +60,16 @@ export function SignUpForm({
   const [source, setSource] = useState("");
   const [v, setV] = useState<Typed>({ name: known?.name ?? "", email: known?.email ?? "", school: known?.school ?? "", role: known?.role ?? null, pkg: picked });
   const [password, setPassword] = useState("");
+  const canPasskey = usePasskeySupport() && passkeys;
+  const [wantsPasskey, setWantsPasskey] = useState(false);
+  const passkey = canPasskey && wantsPasskey;
+  const switchRef = useRef<HTMLButtonElement>(null);
+  const signInWith = (withPasskey: boolean) => {
+    setWantsPasskey(withPasskey);
+    fixed("password");
+    // The button they tapped is gone: the other one takes its place.
+    requestAnimationFrame(() => switchRef.current?.focus());
+  };
   const [editing, setEditing] = useState(!known);
   const [choosing, setChoosing] = useState(!picked);
   const [errors, setErrors] = useState<Partial<Record<keyof SignUpAnswers, string>>>({});
@@ -115,6 +129,8 @@ export function SignUpForm({
     setErrors(problems);
     setError(message);
     if (problems.name || problems.email || problems.school || problems.role) setEditing(true);
+    // Passkeys were turned off while the form was open: back to the password box.
+    if (problems.password) setWantsPasskey(false);
     setBump((n) => n + 1);
   };
 
@@ -122,7 +138,7 @@ export function SignUpForm({
     e.preventDefault();
     if (sendingNow.current) return;
     const data = new FormData(e.currentTarget);
-    const { errors: problems } = checkSignUp(data, packages.map((p) => p.code));
+    const { errors: problems } = checkSignUp(data, packages.map((p) => p.code), passkey);
     const n = Object.keys(problems).length;
     setOffline(false);
     if (n) return show(problems, fixSignUp(n));
@@ -267,12 +283,39 @@ export function SignUpForm({
               It runs through {day}, with no payment details needed. After {day.replace(/, \d{4}$/, "")}, you pay only if you choose to keep your package.
             </p>
           </Callout>
-          <NewPassword value={password}
-            onChange={(pw) => {
-              setPassword(pw);
-              fixed("password");
-            }}
-            email={v.email} name={v.name} error={errors.password} />
+          {passkey ? (
+            <div role="group" aria-labelledby="sign-in-with">
+              <p id="sign-in-with" className="text-sm font-semibold">
+                How you&apos;ll sign in
+              </p>
+              <input type="hidden" name="passkey" value="1" />
+              <div className="mt-1 rounded-lg border border-brand bg-brand-soft px-4 pt-2 text-sm ring-1 ring-brand">
+                <p className="font-semibold">With a passkey</p>
+                <p className="text-muted">Your face, fingerprint, or phone passcode. You&apos;ll set it up right after you verify your email.</p>
+                <button ref={switchRef} type="button" onClick={() => signInWith(false)} className={`${LINK} min-h-11`}>
+                  Use a password instead
+                </button>
+              </div>
+            </div>
+          ) : (
+            <NewPassword
+              value={password}
+              onChange={(pw) => {
+                setPassword(pw);
+                fixed("password");
+              }}
+              email={v.email}
+              name={v.name}
+              error={errors.password}
+              beside={
+                canPasskey && (
+                  <button ref={switchRef} type="button" onClick={() => signInWith(true)} className={`${LINK} -my-2 min-h-11 text-sm`}>
+                    Use a passkey instead
+                  </button>
+                )
+              }
+            />
+          )}
           <WhyWeAsk label="Why do we need your details?">
             <p>You sign in with your email. Your role and school help us set up your account, and a real person may write to offer help.</p>
           </WhyWeAsk>
