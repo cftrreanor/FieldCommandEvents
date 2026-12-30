@@ -200,7 +200,7 @@ export async function PackageCard({
         </>
       )}
       {passes.length > 0 && <Passes passes={passes} canAct={payOn} />}
-      <div className="mt-6 divide-y divide-border border-t border-border">
+      <div className="mt-4">
         <Fold title="What's included" lines={onFree ? freeLines(shown) : includedLines(shown)} />
         <Fold title="What you're using" lines={usageLines(shown)} />
       </div>
