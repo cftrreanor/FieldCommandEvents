@@ -1,16 +1,19 @@
 import "server-only";
 import Link from "next/link";
 import { Badge, Card } from "@/components/ui";
+import { loadPaid } from "@/lib/account-payment-server";
+import type { PaidView } from "@/lib/account-payment";
 import { freeStatusLong } from "@/lib/admin";
+import { paymentSwitches } from "@/lib/billing-run";
 import { brand } from "@/lib/brand";
-import { LINK } from "@/lib/button-classes";
+import { FILLED_WIDE, LINK } from "@/lib/button-classes";
 import { dayWords, monthWords, yearWords } from "@/lib/campaign";
 import { accountCampaign, freeContents } from "@/lib/campaign-server";
 import type { Organization } from "@/lib/data";
-import { loadTiers } from "@/lib/package-names";
+import { isOfferedPackage, loadTiers } from "@/lib/package-names";
 import { endedPackageSentence, freeLines, holdingEvent, includedLines, loadAccountHost, oneAtATimeLine, typeWords, usageLines, type AccountPlan } from "@/lib/plan";
 import { packageLine } from "@/lib/sign-up";
-import type { createClient } from "@/lib/supabase/server";
+import { createAdminClient, type createClient } from "@/lib/supabase/server";
 import { CALM_NOTE } from "@/lib/team-words";
 import { formatDate } from "@/lib/time";
 import { ChoosePackage, type PackageOption } from "./choose-package";
@@ -38,14 +41,18 @@ export async function PackageCard({
   const onFree = ended || plan.package === "free";
   const free = freeStatusLong(org);
   const pilotDay = !onFree && plan.package !== "free_teacher" && free && !free.ended ? org.free_until : null;
-  const [{ data: raw, error }, tiers, freeData, campaign, host] = await Promise.all([
+  const [{ data: raw, error }, tiers, freeData, campaign, host, switches, view] = await Promise.all([
     supabase.rpc("my_package_choices", { p_org: org.id }),
     loadTiers(),
     onFree || pilotDay ? freeContents() : null,
     ended ? accountCampaign(supabase, org.id) : null,
     loadAccountHost(supabase, org.id, userId),
+    paymentSwitches(createAdminClient()),
+    loadPaid(org),
   ]);
   if (error && error.code !== "PGRST202" && error.code !== "42883") console.error("my_package_choices failed", { code: error.code, message: error.message });
+  const { card: payOn, monthly } = switches;
+  const paid = view;
   const choices = (raw ?? null) as Choices | null;
   const options: PackageOption[] = (choices?.packages ?? []).flatMap((c) => {
     const t = tiers.find((x) => x.code === c.code);
@@ -86,12 +93,24 @@ export async function PackageCard({
       {brand.supportEmail}
     </a>
   );
-  const canChoose = options.length > 0 && !(choices!.mode === "switch" && options.every((o) => o.current));
+  // Card payment is on, or they pay already: any package goes to the order page. During a free pilot with nothing set
+  // up, changing it still costs nothing, here.
+  const paying = paid !== null || (payOn && choices?.mode === "ask");
+  const orders: PackageOption[] =
+    host.isMe && paying
+      ? tiers.flatMap((t) =>
+          isOfferedPackage(t) && t.price_year_cents != null
+            ? [{ code: t.code, name: t.name, price: `${yearWords(t.price_year_cents)}${monthly && t.price_month_cents != null ? ` or ${monthWords(t.price_month_cents)}` : ""}`, line: packageLine(t), current: paid !== null && t.code === paid.code, day: null, overTeam: null }]
+            : [],
+        )
+      : [];
+  const canChoose = orders.length ? payOn : options.length > 0 && !(choices!.mode === "switch" && options.every((o) => o.current));
   const word = org.subscription_status === "trialing" ? "trial" : "pilot";
   return (
     <Card id="plan">
       <h2 className="text-lg leading-tight font-semibold">Your package: {shown.package_name}</h2>
-      {pilotDay && (
+      {paid && <PaidPart paid={paid} canAct={host.isMe && payOn} />}
+      {pilotDay && !paid && (
         <>
           <div className="mt-2">
             <Badge tone="info">
@@ -100,11 +119,17 @@ export async function PackageCard({
           </div>
           <p className="mt-2 text-sm">
             You can use everything in it now.
-            {host.isMe && <> When you&apos;re ready to keep it, write to us at {mailto}, and a real person helps you set up payment.</>}
+            {host.isMe && payOn && <> Set up payment to keep {shown.package_name} after {dayWords(pilotDay)}. Nothing is charged before then.</>}
+            {host.isMe && !payOn && <> When you&apos;re ready to keep it, write to us at {mailto}, and a real person helps you set up payment.</>}
           </p>
+          {host.isMe && payOn && (
+            <Link href="/dashboard/order" className={`${FILLED_WIDE} mt-3`}>
+              Set up payment
+            </Link>
+          )}
         </>
       )}
-      {onFree &&
+      {onFree && !paid &&
         (using ? (
           <p className="mt-1 text-sm">
             {using.name} is using your one published {typeWords(full!).replace(/s$/, "")} until {formatDate(using.ends_on, { weekday: undefined, year: undefined, month: "long" })}. You can publish another after that
@@ -117,8 +142,8 @@ export async function PackageCard({
             {oneAtATimeLine(shown)}
           </p>
         ))}
-      {canChoose && <ChoosePackage mode={choices!.mode} options={options} now={shown.package_name} filled={Boolean(using)} openAtFirst={openPicker} />}
-      {pilotDay && (
+      {canChoose && <ChoosePackage mode={orders.length ? "order" : choices!.mode} options={orders.length ? orders : options} now={shown.package_name} filled={Boolean(using)} openAtFirst={openPicker} />}
+      {pilotDay && !paid && (
         <p className="mt-3 text-sm text-muted">
           Your {word} runs through {dayWords(pilotDay)}. If you don&apos;t set up payment by then, your account moves to the {freeData?.name ?? "free"} package, and you keep everything you&apos;ve made.
         </p>
@@ -144,7 +169,9 @@ export async function PackageCard({
           </Link>
         </p>
       )}
-      {!canChoose && !(pilotDay && host.isMe) && (
+      {/* Receipts, a new card, refunds, and canceling are done by us until they're on this page (Stripe part 3). */}
+      {paid && host.isMe && <p className="mt-4 text-sm text-muted">Need a receipt again, a refund, a new card, or to cancel? Write to us at {mailto}.</p>}
+      {!canChoose && !(paid && host.isMe) && !(pilotDay && host.isMe) && (
         <p className="mt-4 text-sm text-muted">
           {host.isMe || host.unknown ? (
             <>Need more, or an event your package doesn&apos;t include? Write to us at {mailto}.</>
@@ -164,5 +191,49 @@ export async function PackageCard({
         </p>
       )}
     </Card>
+  );
+}
+
+/** What the account pays for and what comes next (09b to 09m). Co-hosts see it too, without the buttons. */
+function PaidPart({ paid, canAct }: { paid: PaidView; canAct: boolean }) {
+  const main = canAct ? paid.actions.find((a) => a.main) : undefined;
+  const rest = canAct ? paid.actions.filter((a) => !a.main) : [];
+  return (
+    <>
+      <div className="mt-2">
+        <Badge tone={paid.badge.tone}>{paid.badge.text}</Badge>
+      </div>
+      {paid.lines.map((l) => (
+        <p key={l} className="mt-2 text-sm leading-6">
+          {l}
+        </p>
+      ))}
+      {paid.next && <p className="mt-2 text-sm leading-6 font-semibold">{paid.next}</p>}
+      {paid.rows.length > 0 && (
+        <dl className="mt-3 space-y-1 text-sm leading-6">
+          {paid.rows.map((r) => (
+            <div key={r.label} className="flex gap-3">
+              <dt className="w-28 shrink-0 text-muted">{r.label}</dt>
+              <dd className="min-w-0">{r.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {paid.note && <p className="mt-2 text-sm leading-5 text-muted">{paid.note}</p>}
+      {main && (
+        <Link href={main.href} className={`${FILLED_WIDE} mt-3`}>
+          {main.label}
+        </Link>
+      )}
+      {rest.length > 0 && (
+        <div className="mt-2 flex flex-col items-start">
+          {rest.map((a) => (
+            <Link key={a.label} href={a.href} className={`${LINK} inline-flex min-h-11 items-center text-sm`}>
+              {a.label}
+            </Link>
+          ))}
+        </div>
+      )}
+    </>
   );
 }

@@ -1,3 +1,4 @@
+import { OrderReturn } from "@/components/order-return";
 import { DayBar } from "@/components/event-day-nav";
 import { SetupStrip } from "@/components/setup-guide";
 import { loadDayActions } from "@/lib/event-day-actions";
@@ -41,6 +42,10 @@ export default async function EventLayout({ children, params }: LayoutProps<"/da
       {/* A meetings draft's Meeting setup page only redirects to a step: no setup bar there either, or it flashes on the way. */}
       {/* Festivals: the step bar while setting up, the event page's next step once live; no setup strip (owner, 2026-11-11). */}
       {facts && facts.eventType !== "group_event" && <SetupStrip eventId={eventId} initial={setupChecklist(facts)} skip={kind ? [...STEP_PATHS[kind], ...(kind === "meeting" ? ["/conferences"] : kind === "visitor" ? ["/parents/import", "/parents/families"] : [])] : undefined} />}
+      {/* Back from paying for a pass (08c). */}
+      <Suspense fallback={null}>
+        <OrderReturn on="event" />
+      </Suspense>
       <NewDatePlaces spots={places}>{children}</NewDatePlaces>
       {/* A copy's "[new date]" links (#new-date): open the field and put the cursor on the marker. */}
       <Suspense fallback={null}>

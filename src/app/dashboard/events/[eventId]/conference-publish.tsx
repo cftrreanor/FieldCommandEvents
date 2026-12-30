@@ -1,3 +1,4 @@
+import { PublishPay, type PlanBlock } from "@/components/publish-pay";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui";
@@ -176,7 +177,7 @@ export function ConferencePublishView({
   /** Every step still missing (spec 3.4), in order; without it, the first one alone. */
   missing?: { step: string; need: string; href: string }[];
   placeMissing: boolean;
-  planBlock: { reason: string; other?: { id: string; name: string } | null } | null;
+  planBlock: PlanBlock | null;
   limit: { pkg: string | null; other: { id: string; name: string; endsOn: string } } | null;
   child: boolean;
   /** Families still booked on an unpublished conference: their meetings stay one tap away (as the old page had). */
@@ -270,6 +271,8 @@ export function ConferencePublishView({
             </div>
             {line && <p className="text-sm tabular-nums">{line}</p>}
           </div>
+        ) : planBlock?.pay ? (
+          <PublishPay eventId={event.id} event={event.name} block={planBlock} />
         ) : planBlock ? (
           <div className={`${CARD} space-y-3 sm:space-y-4`}>
             {limit ? (

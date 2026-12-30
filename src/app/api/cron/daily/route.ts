@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { sendBoothDayEmail } from "@/lib/booth-day-email";
 import { getOrigin } from "@/lib/data";
 import { pause, sendEmail } from "@/lib/email";
+import { settleAll } from "@/lib/billing-run";
 import { bookingEmail, bookingLink, withCallPhone, type Booking } from "@/lib/conference-bookings";
 import { loadConferenceSettings } from "@/lib/conference-settings";
 import { ADULTS, otherAdultNames, parentEmail, parentLink, type Child } from "@/lib/parents";
@@ -83,6 +84,8 @@ async function runDailyJob() {
     if (!isSchemaError(e)) console.error("Video meetings in the daily job failed", e);
     return null;
   });
+  // Payments due today, as a backstop for the same sweep.
+  await settleAll(Date.now() + 30_000);
   // Invitation send records (for the hourly limit) after a day.
   const { error: sendsPurgeError } = await admin.rpc("purge_invitation_sends");
   if (sendsPurgeError && !isSchemaError(sendsPurgeError)) console.error("purge_invitation_sends failed", sendsPurgeError);

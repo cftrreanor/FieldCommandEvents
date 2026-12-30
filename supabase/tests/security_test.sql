@@ -21725,4 +21725,206 @@ begin
 end $$;
 reset role;
 
+-- ---------------------------------------------------------------------------
+-- Stripe payments, part 2 (20270320000000_stripe_orders.sql): orders are the server's, only the Account Host pays, each
+-- payment is recorded once, a pass is for its event, and what comes next can be taken off
+-- ---------------------------------------------------------------------------
+reset role;
+do $$
+declare
+  org constant uuid := '5a200000-0000-0000-0000-0000000000a1';
+  other_org constant uuid := '5a200000-0000-0000-0000-0000000000a2';
+  dana constant uuid := '5a200000-0000-0000-0000-000000000001';
+  marcus constant uuid := '5a200000-0000-0000-0000-000000000002';
+  sam constant uuid := '5a200000-0000-0000-0000-000000000003';
+  ada constant uuid := '5a200000-0000-0000-0000-000000000004';
+  contest constant uuid := '5a200000-0000-0000-0000-0000000000e1';
+  contest2 constant uuid := '5a200000-0000-0000-0000-0000000000e2';
+  today date;
+  st jsonb;
+  o1 uuid; o2 uuid; pay uuid; pay2 uuid;
+  n integer;
+  fn text;
+  ok boolean;
+begin
+  begin
+    insert into auth.users (id, email, raw_user_meta_data) values
+      (dana, 'ord.dana@example.com', '{"full_name":"Dana Whitfield"}'), (marcus, 'ord.marcus@example.com', '{"full_name":"Marcus Lee"}'),
+      (sam, 'ord.sam@example.com', '{"full_name":"Sam Ortiz"}'), (ada, 'ord.ada@example.com', '{"full_name":"Ada Admin"}');
+    insert into public.platform_admins (user_id) values (ada);
+    insert into public.organizations (id, name, slug, package, subscription_status, free_until) values
+      (org, 'Westfield PTO (orders)', 'ord-westfield', 'free', 'none', null), (other_org, 'Other (orders)', 'ord-other', 'free', 'none', null);
+    insert into public.organization_members (organization_id, user_id, role) values (org, dana, 'owner'), (org, marcus, 'admin'), (other_org, sam, 'owner');
+    insert into public.events (id, organization_id, name, slug, event_type, starts_on, ends_on, status) values
+      (contest, org, 'Westfield Invitational', 'ord-inv', 'band_contest', current_date + 60, current_date + 60, 'draft'),
+      (contest2, org, 'Westfield Finals', 'ord-fin', 'band_contest', current_date + 90, current_date + 90, 'draft');
+    today := public.billing_today(org);
+
+    -- Nobody signed in reads or runs any of it; the server does.
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', dana, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin perform 1 from public.billing_orders; assert false, 'orders: the server only'; exception when insufficient_privilege then null; end;
+    begin perform 1 from public.billing_profiles; assert false, 'billing profiles: the server only'; exception when insufficient_privilege then null; end;
+    begin perform stripe_payment_method_id from public.billing_next; assert false, 'what''s next: never Stripe''s ids'; exception when insufficient_privilege then null; end;
+    begin insert into public.billing_next (organization_id, package_code, billing, price_cents, starts_on, how) values (org, 'event', 'yearly', 0, today, 'paid');
+      assert false, 'what''s next: hosts can''t write it'; exception when insufficient_privilege then null; end;
+    begin perform public.billing_order_start(org, dana, 'yearly', 'checkout', 'event', 'standard', null, 0, 0, today, today); assert false, 'orders: not from the browser';
+    exception when insufficient_privilege then null; end;
+    begin perform public.billing_teacher_check(org, dana, 'x'); assert false, 'teacher codes: not from the browser'; exception when insufficient_privilege then null; end;
+    reset role;
+    for fn in select p.oid::regprocedure::text from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+               where ns.nspname = 'public' and p.proname like 'billing\_%' and p.prokind = 'f' loop
+      assert not has_function_privilege('anon', fn, 'execute') and not has_function_privilege('authenticated', fn, 'execute'), fn || ' is the server''s only';
+    end loop;
+    assert not (select public from storage.buckets where id = 'tax-certificates'), 'certificates are private files';
+
+    set local role service_role;
+    -- Only the Account Host orders, for their own events.
+    begin perform public.billing_order_start(org, marcus, 'yearly', 'checkout', 'event', 'standard', null, 100000, 100000, today, today + 364); assert false, 'orders: not a Co-host';
+    exception when insufficient_privilege then null; end;
+    begin perform public.billing_order_start(other_org, sam, 'pass', 'checkout', null, 'standard', contest, 15000, 15000, null, null); assert false, 'a pass is for the account''s own event';
+    exception when sqlstate 'P0001' then null; end;
+
+    -- A pass for one event: the same order again while it's open, paid once however often Stripe says so.
+    st := public.billing_order_start(org, dana, 'pass', 'checkout', null, 'standard', contest, 15000, 15000, null, null);
+    o1 := (st -> 'order' ->> 'id')::uuid;
+    assert st ->> 'status' = 'new', 'a new order';
+    assert public.billing_order_start(org, dana, 'pass', 'checkout', null, 'standard', contest, 15000, 15000, null, null) ->> 'status' = 'reuse', 'a second tap gets the same order';
+    assert public.billing_order_start(org, dana, 'pass', 'checkout', null, 'standard', contest, 16000, 16000, null, null) ->> 'status' = 'other', 'another price replaces it';
+    assert public.org_publish_reason(org, 'band_contest', contest) is not null, 'a contest needs a pass';
+    pay := public.billing_order_paid(o1, 15000, 1238, 'cs_ord_1', null, 'pi_ord_1', 'Visa', '4242', 'card', 'Dana', 'ord.dana@example.com');
+    pay2 := public.billing_order_paid(o1, 15000, 1238, 'cs_ord_1', null, 'pi_ord_1', 'Visa', '4242', 'card', 'Dana', 'ord.dana@example.com');
+    assert pay = pay2 and (select count(*) from public.event_passes where organization_id = org) = 1, 'paid once, one pass';
+    assert public.org_publish_reason(org, 'band_contest', contest) is null, 'its event can publish';
+    assert public.org_publish_reason(org, 'band_contest', contest2) is not null, 'the other contest can''t use it';
+    begin perform public.billing_order_start(org, dana, 'pass', 'checkout', null, 'standard', contest, 15000, 15000, null, null); assert false, 'one pass per event';
+    exception when sqlstate 'P0001' then null; end;
+
+    -- Paying for an order that was replaced gives the money back.
+    o2 := (public.billing_order_start(org, dana, 'pass', 'checkout', null, 'standard', contest2, 15000, 15000, null, null) -> 'order' ->> 'id')::uuid;
+    perform public.billing_order_close(o2, 'expired');
+    pay := public.billing_order_paid(o2, 15000, 1238, 'cs_ord_2', null, 'pi_ord_2', 'Visa', '4242', 'card', null, null);
+    assert (select amount_cents = 15000 and tax_cents = 1238 and status = 'due' from public.billing_refunds where payment_id = pay), 'a late payment is refunded in full';
+    assert (select count(*) from public.event_passes where organization_id = org) = 1, 'and gives no pass';
+    assert org in (select public.billing_orgs_due()), 'the refund is on the server''s list';
+
+    -- A bank payment on its way: nobody pays twice.
+    o1 := (public.billing_order_start(org, dana, 'yearly', 'checkout', 'event', 'standard', null, 100000, 100000, today, (today + interval '1 year')::date - 1) -> 'order' ->> 'id')::uuid;
+    perform public.billing_order_waiting(o1);
+    begin perform public.billing_order_start(org, dana, 'yearly', 'checkout', 'event', 'standard', null, 100000, 100000, today, (today + interval '1 year')::date - 1); assert false, 'one payment at a time';
+    exception when sqlstate 'P0001' then null; end;
+    assert (select package from public.organizations where id = org) = 'free', 'nothing''s on until it''s paid';
+    perform public.billing_order_paid(o1, 100000, 8250, 'cs_ord_3', null, 'pi_ord_3', null, null, 'bank', null, null);
+    assert (select package = 'event' and subscription_status = 'active' from public.organizations where id = org), 'paid: the package is on';
+    assert (select paid_through from public.billing_subscriptions where organization_id = org and status = 'active') = (today + interval '1 year')::date - 1, 'for a year';
+
+    -- An account that pays can't use the pilot's free switch.
+    reset role;
+    update public.organizations set subscription_status = 'comped', free_until = current_date + 30 where id = org;
+    set local role authenticated;
+    assert public.my_package_choices(org) is null, 'a paying account changes its package on the order page';
+    reset role;
+    update public.organizations set subscription_status = 'active', free_until = null where id = org;
+    set local role service_role;
+
+    -- A smaller package next year: the Account Host only, and it can be taken off.
+    begin perform public.billing_set_next(org, marcus, 'offer', 'schedule', 40000, null, null, null); assert false, 'a switch: not a Co-host'; exception when insufficient_privilege then null; end;
+    perform public.billing_set_next(org, dana, 'offer', 'schedule', 40000, null, null, null);
+    reset role;
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', marcus, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    assert (select count(*) from public.billing_next) = 1, 'a Co-host reads what''s next'; reset role;
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', sam, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    assert (select count(*) from public.billing_next) = 0, 'another account''s host doesn''t'; reset role;
+    set local role service_role;
+    begin perform public.billing_next_cancel(org, marcus); assert false, 'taking it off: not a Co-host'; exception when insufficient_privilege then null; end;
+    perform public.billing_next_cancel(org, dana);
+    assert not exists (select 1 from public.billing_next where organization_id = org), 'taken off';
+    begin perform public.billing_next_cancel(org, dana); assert false, 'a paid year isn''t canceled this way'; exception when sqlstate 'P0001' then null; end;
+    assert (select status from public.billing_subscriptions where organization_id = org and status <> 'ended') = 'active', 'the paid year stays';
+
+    -- A smaller package now is refused while a published event needs the bigger one; then the difference is due back once.
+    reset role;
+    insert into public.events (id, organization_id, name, slug, event_type, starts_on, ends_on, window_start, window_end, venue_name, venue_address, status) values
+      ('5a200000-0000-0000-0000-0000000000e3', org, 'Spring Fair', 'ord-fair', 'fair', current_date + 30, current_date + 30, now() + interval '30 days', now() + interval '30 days 3 hours', 'Oak School', '1 Oak St', 'draft');
+    alter table public.events disable trigger user;
+    update public.events set status = 'published' where id = '5a200000-0000-0000-0000-0000000000e3';
+    alter table public.events enable trigger user;
+    set local role service_role;
+    begin perform public.billing_downgrade_now(org, dana, 'schedule', 40000, null); assert false, 'a published event blocks it'; exception when sqlstate 'P0001' then null; end;
+    reset role;
+    alter table public.events disable trigger user;
+    update public.events set status = 'draft' where id = '5a200000-0000-0000-0000-0000000000e3';
+    alter table public.events enable trigger user;
+    set local role service_role;
+    begin perform public.billing_downgrade_now(org, marcus, 'schedule', 40000, null); assert false, 'switching: not a Co-host'; exception when insufficient_privilege then null; end;
+    n := public.billing_downgrade_now(org, dana, 'schedule', 40000, 'Smaller year');
+    assert n = 60000 and (select package from public.organizations where id = org) = 'schedule', 'the difference for 12 months back, got ' || n;
+    begin perform public.billing_downgrade_now(org, dana, 'schedule', 40000, null); assert false, 'only once'; exception when sqlstate 'P0001' then null; end;
+
+    -- A card saved for later: nothing is charged, and it can be canceled before its day.
+    perform public.set_account_package(other_org, 'event', 'standard', null, 'payment');
+    update public.organizations set subscription_status = 'comped', free_until = current_date + 30 where id = other_org;
+    st := public.billing_order_start(other_org, sam, 'yearly', 'save_card', 'event', 'standard', null, 100000, 0, current_date + 31, null);
+    o1 := (st -> 'order' ->> 'id')::uuid;
+    st := public.billing_order_card_saved(o1, 'pm_1', 'Visa', '4242', 'seti_1');
+    assert (st ->> 'still_wanted')::boolean, 'the saved card is wanted';
+    assert (select status from public.billing_subscriptions where organization_id = other_org) = 'scheduled' and (select count(*) from public.billing_payments where organization_id = other_org) = 0, 'scheduled, nothing charged';
+    assert public.billing_order_for_year((select id from public.billing_subscriptions where organization_id = other_org)) is null, 'not charged before its day';
+    perform public.billing_next_cancel(other_org, sam);
+    assert (select status from public.billing_subscriptions where organization_id = other_org) = 'ended', 'canceled before its day';
+    assert (select package = 'event' and subscription_status = 'comped' from public.organizations where id = other_org), 'the free period carries on';
+
+    -- A switch's charge without its dates keeps the next charge day.
+    insert into public.billing_subscriptions (organization_id, package_code, billing, status, price_cents, starts_on, paid_through, next_charge_on, stripe_subscription_id)
+    values (other_org, 'event', 'monthly', 'active', 12500, today, today + 29, today + 30, 'sub_ord_1');
+    perform public.billing_monthly_charge(other_org, 'sub_ord_1', 'in_ord_1', true, 4000, 330, null, null, null, null, null, 'upgrade');
+    assert (select next_charge_on = today + 30 and paid_through = today + 29 from public.billing_subscriptions where stripe_subscription_id = 'sub_ord_1'), 'the next charge day stays';
+
+    -- A certificate file nothing points to is cleaned up after a day; one in use, or just uploaded, stays.
+    reset role;
+    insert into public.tax_certificates (organization_id, uploaded_by, file_path, file_name) values (org, dana, org || '/kept.pdf', 'kept.pdf');
+    insert into storage.objects (bucket_id, name, created_at) values ('tax-certificates', org || '/kept.pdf', now() - interval '3 days'),
+      ('tax-certificates', org || '/loose.pdf', now() - interval '3 days'), ('tax-certificates', org || '/new.pdf', now());
+    assert (select array_agg(x) from public.tax_certificate_orphans(10) x) = array[org || '/loose.pdf'], 'only the loose, day-old file';
+    assert not has_function_privilege('authenticated', 'public.tax_certificate_orphans(integer)', 'execute'), 'the server''s only';
+    set local role service_role;
+
+    -- The teacher rate's code: the Account Host only, 5 tries, 5 codes a day, and only the newest works.
+    begin perform public.billing_teacher_code(org, marcus, 'Oak High', 'm@oak.example', 'h0'); assert false, 'teacher code: not a Co-host'; exception when insufficient_privilege then null; end;
+    perform public.billing_teacher_code(org, dana, 'Oak High', 'd@oak.example', 'h1');
+    perform public.billing_teacher_code(org, dana, 'Oak High', 'd@oak.example', 'h2');
+    assert public.billing_teacher_check(org, dana, 'h1') = 'wrong', 'the older code stopped working';
+    for n in 1..4 loop perform public.billing_teacher_check(org, dana, 'no'); end loop;
+    assert public.billing_teacher_check(org, dana, 'h2') = 'expired', '5 wrong tries end a code';
+    perform public.billing_teacher_code(org, dana, 'Oak High', 'd@oak.example', 'h3');
+    assert public.billing_teacher_check(org, dana, 'h3') = 'ok', 'the right code';
+    assert (select status = 'verified' and code_hash is null from public.teacher_rate_requests where organization_id = org order by created_at desc, status desc limit 1)
+        or exists (select 1 from public.teacher_rate_requests where organization_id = org and status = 'verified' and code_hash is null), 'verified, and the code is gone';
+    perform public.billing_teacher_code(org, dana, 'Oak High', 'd@oak.example', 'h4');
+    perform public.billing_teacher_code(org, dana, 'Oak High', 'd@oak.example', 'h5');
+    begin perform public.billing_teacher_code(org, dana, 'Oak High', 'd@oak.example', 'h6'); assert false, '5 codes a day'; exception when sqlstate 'P0001' then null; end;
+    reset role;
+
+    -- Admin's sales tax switch and the offer's setting: admins only, and logged.
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', dana, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin perform public.admin_set_payment_switch('tax', true, null); assert false, 'sales tax: admins only'; exception when insufficient_privilege then null; end;
+    begin perform public.admin_set_campaign_payment_setup('tmea-2027', false); assert false, 'the offer''s setting: admins only'; exception when insufficient_privilege then null; end;
+    reset role;
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', ada, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    perform public.admin_set_payment_switch('tax', true, null);
+    perform public.admin_set_campaign_payment_setup('tmea-2027', false);
+    perform public.admin_set_campaign_payment_setup('tmea-2027', false);
+    reset role;
+    assert (select sales_tax_on from public.site_settings), 'sales tax is on';
+    assert (select count(*) from public.admin_log where admin_id = ada and action in ('sales_tax_on', 'campaign_payment_setup')) = 2, 'each change logged once';
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+end $$;
+reset role;
+
 \echo 'All database security tests passed.'

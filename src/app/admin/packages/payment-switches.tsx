@@ -6,25 +6,25 @@ import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { Field, Input } from "@/components/ui";
 import { setPaymentSwitch } from "./actions";
 
-type Which = "card" | "monthly";
+type Which = "card" | "monthly" | "tax";
 
-const NAME: Record<Which, string> = { card: "Card payment", monthly: "Monthly payment" };
+const NAME: Record<Which, string> = { card: "Card payment", monthly: "Monthly payment", tax: "Sales tax" };
 
 /**
- * The two payment switches (decision B2), both off to start: card payment, and monthly payment (which needs card
- * payment on). Nothing customer-facing reads them yet: the order and Account pages come in later updates, and only
- * show while these are on.
+ * The payment switches, all off to start: card payment (B2: the order page, Account, Publish, and first sign-in show
+ * paying only while it's on), monthly payment (which needs it), and sales tax (#11: Stripe works it out, and the order
+ * page asks for a ZIP and a tax exemption).
  */
-export function PaymentSwitches({ card, monthly, stripe }: { card: boolean; monthly: boolean; stripe: "off" | "test" | "live" }) {
+export function PaymentSwitches({ card, monthly, tax, stripe }: { card: boolean; monthly: boolean; tax: boolean | null; stripe: "off" | "test" | "live" }) {
   const [asking, setAsking] = useState<{ which: Which; on: boolean } | null>(null);
-  const value: Record<Which, boolean> = { card, monthly };
+  const value: Record<Which, boolean> = { card, monthly, tax: tax === true };
   return (
     <section aria-labelledby="payments-title" className="max-w-3xl rounded-md border border-border bg-surface">
       <h2 id="payments-title" className="border-b border-border px-3 py-2 text-xs font-semibold tracking-wide text-muted uppercase">
         Payments
       </h2>
       <div className="space-y-3 p-3">
-        {(["card", "monthly"] as Which[]).map((which) => {
+        {(["card", "monthly", ...(tax === null ? [] : ["tax"])] as Which[]).map((which) => {
           // Monthly can't go on while card payment is off.
           const blocked = which === "monthly" && !card;
           return (
@@ -61,11 +61,11 @@ export function PaymentSwitches({ card, monthly, stripe }: { card: boolean; mont
         })}
         <p className="text-sm">
           {stripe === "off"
-            ? "Stripe's keys aren't added to this site yet, so both stay off. The setup guide is docs/STRIPE-SETUP.md."
+            ? "Stripe's keys aren't added to this site yet, so these stay off. The setup guide is docs/STRIPE-SETUP.md."
             : stripe === "test"
               ? "Stripe is in test mode here: no real money moves."
               : "Stripe is set up with live keys."}{" "}
-          The order and Account payment pages come in later updates and show only while these are on.
+          Accounts see how to pay only while card payment is on.
         </p>
       </div>
       {asking && <Confirm which={asking.which} on={asking.on} cardOn={card} monthlyOn={monthly} onClose={() => setAsking(null)} />}
@@ -124,14 +124,18 @@ function Confirm({ which, on, cardOn, monthlyOn, onClose }: { which: Which; on: 
         {on ? (
           <li>
             {which === "card"
-              ? "Accounts will be able to pay by card once the order pages are built. Today nothing customer-facing changes."
-              : "Accounts will be able to pay monthly once the order pages are built. Today nothing customer-facing changes."}
+              ? "Account Hosts can pay for passes and packages right away: on their Account page, at Publish, and at first sign-in for offers that ask."
+              : which === "monthly"
+                ? "Account Hosts can pay for a package monthly, by card."
+                : "Stripe adds sales tax to every new charge. First, add your head office and a Texas registration in Stripe (Settings, Tax). Without them, the order page can't work out an amount."}
           </li>
         ) : (
           <li>
             {which === "card"
               ? "No one can start a new card payment. Payments already made, and monthly payments already running, carry on in Stripe."
-              : "No one can start monthly. Monthly payments already running carry on until they're canceled."}
+              : which === "monthly"
+                ? "No one can start monthly. Monthly payments already running carry on until they're canceled."
+                : "New charges have no sales tax, and the order page stops asking for a ZIP."}
           </li>
         )}
         {!on && which === "card" && cardOn && monthlyOn && <li>Monthly payment switches off too.</li>}

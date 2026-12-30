@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { startTransition, useState, useTransition } from "react";
 import { Callout } from "@/components/callout";
 import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
@@ -20,13 +21,16 @@ export type PackageOption = {
 };
 
 /** "Change package" (a pilot: it changes at once) or "Choose a package" (after it: a request to us), and what happened. */
-export function ChoosePackage({ mode, options, now, filled, openAtFirst }: { mode: "switch" | "ask"; options: PackageOption[]; now: string; filled: boolean; openAtFirst: boolean }) {
+export function ChoosePackage({ mode, options, now, filled, openAtFirst }: { mode: "switch" | "ask" | "order"; options: PackageOption[]; now: string; filled: boolean; openAtFirst: boolean }) {
   const [open, setOpen] = useState(openAtFirst);
   const [pick, setPick] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ status: string; name: string } | null>(null);
   const [saving, startSaving] = useTransition();
   const picked = options.find((o) => o.code === pick) ?? null;
+  const router = useRouter();
+  /** Card payment is on: the package they pick opens its order page. */
+  const order = mode === "order";
   const change = mode === "switch";
   const show = () => {
     setPick(null);
@@ -37,6 +41,7 @@ export function ChoosePackage({ mode, options, now, filled, openAtFirst }: { mod
     if (saving) return;
     if (!picked || picked.current) return setError(picked ? `You're on ${picked.name} now. Choose another package.` : "Choose a package");
     setError(null);
+    if (order) return startSaving(() => router.push(`/dashboard/order?package=${picked.code}`));
     startSaving(async () => {
       try {
         const res = await choosePackage(picked.code);
@@ -74,12 +79,12 @@ export function ChoosePackage({ mode, options, now, filled, openAtFirst }: { mod
         </div>
       )}
       <Button type="button" variant={filled ? "primary" : "secondary"} className="mt-3 w-full" onClick={show}>
-        {change ? "Change package" : "Choose a package"}
+        {change || (order && options.some((o) => o.current)) ? "Change package" : "Choose a package"}
       </Button>
       <SetupDrawer
         open={open}
         title={change ? "Change your package" : "Choose a package"}
-        sub={change ? `You're on ${now} now` : "We'll help you set up payment. Nothing is charged now."}
+        sub={change ? `You're on ${now} now` : order ? "You see every amount and date before you pay" : "We'll help you set up payment. Nothing is charged now."}
         onClose={() => setOpen(false)}
         guard={false}
         onEnter={save}
@@ -89,7 +94,7 @@ export function ChoosePackage({ mode, options, now, filled, openAtFirst }: { mod
               Cancel
             </Button>
             <Button type="button" disabled={saving} onClick={save}>
-              {saving ? "Saving…" : change ? "Change package" : "Ask for it"}
+              {saving ? (order ? "Opening…" : "Saving…") : change ? "Change package" : order ? "Continue" : "Ask for it"}
             </Button>
           </DrawerFoot>
         }

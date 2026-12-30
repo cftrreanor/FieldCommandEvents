@@ -15,6 +15,14 @@ export type Db = {
   account: (by: { id?: string | null; customer?: string | null }) => Promise<{ id: string; timezone: string } | null>;
   /** The subscription as it is in Stripe right now, with its card; null when it's gone. */
   subscription: (id: string) => Promise<Stripe.Subscription | null>;
+  /** One of our orders finished on Stripe's page, or its bank payment came through or failed (src/lib/order-stripe.ts). */
+  finishOrder?: (session: Stripe.Checkout.Session) => Promise<void>;
+  /** One of our own invoices (a saved card's year or switch) is paid. */
+  finishInvoice?: (order: string, invoice: Stripe.Invoice) => Promise<void>;
+  /** A bank payment for an order failed days later, and it's closed: tell the person who paid. */
+  bankFailed?: (order: string) => Promise<void>;
+  /** The card that paid an invoice. */
+  cardFor?: (invoice: Stripe.Invoice) => Promise<{ brand: string | null; last4: string | null; paymentIntent: string | null }>;
 };
 
 export type Outcome = { result: "handled" | "ignored"; organizationId: string | null; note?: string };
@@ -49,6 +57,10 @@ async function call(db: Db, fn: string, args: Record<string, unknown>) {
 async function checkoutPaid(session: Stripe.Checkout.Session, db: Db): Promise<Outcome> {
   const acct = await db.account({ id: meta(session.metadata, "organization_id"), customer: idOf(session.customer) });
   if (!acct) return { result: "ignored", organizationId: null, note: "No account for this Checkout session" };
+  if (meta(session.metadata, "order_id") && db.finishOrder) {
+    await db.finishOrder(session);
+    return { result: "handled", organizationId: acct.id };
+  }
   if (session.payment_status !== "paid" && session.payment_status !== "no_payment_required") {
     // A bank payment still on its way: checkout.session.async_payment_succeeded follows.
     return { result: "ignored", organizationId: acct.id, note: `Payment ${session.payment_status}` };
@@ -87,7 +99,7 @@ async function checkoutPaid(session: Stripe.Checkout.Session, db: Db): Promise<O
  * A subscription started or changed: record how it is in Stripe now, not how it was when the event was made. Stripe
  * can deliver events late or out of order, and an old one would otherwise undo a newer change (a cancel, say).
  */
-async function subscriptionNow(id: string | null, db: Db, ordered?: Stripe.Metadata | null): Promise<Outcome> {
+export async function subscriptionNow(id: string | null, db: Db, ordered?: Stripe.Metadata | null): Promise<Outcome> {
   const sub = id ? await db.subscription(id) : null;
   if (!sub) return { result: "ignored", organizationId: null, note: "That subscription isn't in Stripe anymore" };
   return subscriptionSeen(sub, db, false, ordered);
@@ -102,6 +114,8 @@ async function subscriptionSeen(sub: Stripe.Subscription, db: Db, deleted: boole
   const acct = await db.account({ id: said("organization_id"), customer: idOf(sub.customer) });
   if (!acct) return { result: "ignored", organizationId: null, note: "No account for this subscription" };
   const item = sub.items?.data?.[0];
+  // The price says which package it's for: a switch changes the price, not the subscription's own words.
+  const priced = (key: string) => meta(item?.price?.metadata, key) ?? said(key);
   const periodEnd = dayOf(item?.current_period_end, acct.timezone);
   // Canceling takes effect at the end of the paid month (#17): the day it stops.
   const cancelOn = sub.cancel_at ? dayOf(sub.cancel_at, acct.timezone) : sub.cancel_at_period_end ? periodEnd : null;
@@ -110,8 +124,8 @@ async function subscriptionSeen(sub: Stripe.Subscription, db: Db, deleted: boole
     p_org: acct.id,
     p_stripe_subscription: sub.id,
     p_stripe_status: deleted ? "canceled" : sub.status,
-    p_package: said("package"),
-    p_rate: said("rate"),
+    p_package: priced("package"),
+    p_rate: priced("rate"),
     p_price_cents: item?.price?.unit_amount ?? null,
     p_period_end: periodEnd,
     p_cancel_on: cancelOn,
@@ -127,15 +141,26 @@ async function subscriptionSeen(sub: Stripe.Subscription, db: Db, deleted: boole
 }
 
 /** A monthly charge went through or didn't. Invoices without a subscription (Stripe Invoicing) come later. */
-async function monthlyCharge(invoice: Stripe.Invoice, db: Db, paid: boolean): Promise<Outcome> {
+export async function monthlyCharge(invoice: Stripe.Invoice, db: Db, paid: boolean): Promise<Outcome> {
   const subscription = idOf(invoice.parent?.subscription_details?.subscription);
+  const order = meta(invoice.metadata, "order_id");
+  if (!subscription && order && paid && db.finishInvoice) {
+    await db.finishInvoice(order, invoice);
+    return { result: "handled", organizationId: meta(invoice.metadata, "organization_id") };
+  }
   if (!subscription) return { result: "ignored", organizationId: null, note: "Not a monthly charge" };
+  // A first payment or a switch that didn't go through changes nothing here: the page they paid on says so. Only a
+  // regular month's charge starts the 14 days (#19).
+  if (!paid && (invoice.billing_reason === "subscription_create" || invoice.billing_reason === "subscription_update")) {
+    return { result: "ignored", organizationId: null, note: "Didn't start or switch" };
+  }
   // A subscription that starts with free days sends a $0 "paid" invoice first. Nobody paid, so it can't mark a month
   // paid or clear a failed card. (A discount or credit still has a subtotal, so those count.)
   if (invoice.subtotal === 0 && invoice.total === 0) return { result: "ignored", organizationId: null, note: "A $0 invoice, not a charge" };
   const acct = await db.account({ id: meta(invoice.parent?.subscription_details?.metadata, "organization_id"), customer: idOf(invoice.customer) });
   if (!acct) return { result: "ignored", organizationId: null, note: "No account for this invoice" };
   const period = invoice.lines?.data?.[0]?.period;
+  const card = paid ? await db.cardFor?.(invoice) : null;
   const { error } = await db.rpc("billing_monthly_charge", {
     p_org: acct.id,
     p_stripe_subscription: subscription,
@@ -145,13 +170,23 @@ async function monthlyCharge(invoice: Stripe.Invoice, db: Db, paid: boolean): Pr
     p_tax_cents: Math.max(0, invoice.total - invoice.subtotal),
     p_covers_from: dayOf(period?.start, acct.timezone),
     p_covers_through: dayBefore(dayOf(period?.end, acct.timezone)),
-    p_card_brand: null,
-    p_card_last4: null,
-    p_payment_intent: null,
+    p_card_brand: card?.brand ?? null,
+    p_card_last4: card?.last4 ?? null,
+    p_payment_intent: card?.paymentIntent ?? null,
+    p_item: invoice.billing_reason === "subscription_update" ? "upgrade" : "monthly",
   });
   // P0002: the subscription isn't recorded yet (its event is still on the way). Stripe tries again later.
   if (error) throw new RetryLater(`billing_monthly_charge: ${error.message}`);
   return { result: "handled", organizationId: acct.id };
+}
+
+/** A bank payment that failed days later: nothing turned on, and the order closes. */
+async function bankFailed(session: Stripe.Checkout.Session, db: Db): Promise<Outcome> {
+  const order = meta(session.metadata, "order_id");
+  if (!order) return { result: "ignored", organizationId: null, note: "Not one of our orders" };
+  await call(db, "billing_order_close", { p_order: order, p_status: "failed" });
+  await db.bankFailed?.(order);
+  return { result: "handled", organizationId: meta(session.metadata, "organization_id") };
 }
 
 type Handler = (event: Stripe.Event, db: Db) => Promise<Outcome>;
@@ -160,6 +195,7 @@ type Handler = (event: Stripe.Event, db: Db) => Promise<Outcome>;
 export const HANDLERS: Partial<Record<Stripe.Event["type"], Handler>> = {
   "checkout.session.completed": (e, db) => checkoutPaid(e.data.object as Stripe.Checkout.Session, db),
   "checkout.session.async_payment_succeeded": (e, db) => checkoutPaid(e.data.object as Stripe.Checkout.Session, db),
+  "checkout.session.async_payment_failed": (e, db) => bankFailed(e.data.object as Stripe.Checkout.Session, db),
   "customer.subscription.created": (e, db) => subscriptionNow((e.data.object as Stripe.Subscription).id, db),
   "customer.subscription.updated": (e, db) => subscriptionNow((e.data.object as Stripe.Subscription).id, db),
   // Ended is final, so the event itself is enough.

@@ -1,3 +1,4 @@
+import { asksForSetup } from "@/lib/account-payment-server";
 import { withoutBoothLeads } from "@/lib/booth-leads";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -102,6 +103,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       </div>
     );
   }
+
+  // An offer that asks for payment setup (B11d): once, before anything else, until they save a card or choose later.
+  if (org && (await asksForSetup(org, user.id))) redirect("/dashboard/order?setup=1");
 
   const coHostRows = helping.filter((r) => r.role === "co_host");
   const [adminList, plan, { data: ownRows, count: ownCount }, newRequests, coHostAccount] = await Promise.all([

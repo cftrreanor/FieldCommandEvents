@@ -1,3 +1,4 @@
+import { PublishPay } from "@/components/publish-pay";
 import Link from "next/link";
 import { brand } from "@/lib/brand";
 import { loadCopyCoordinators, loadCopyPublishCheck, loadCopySteps } from "@/lib/duplicate-event";
@@ -261,6 +262,8 @@ export async function VolunteerPublishStep({ supabase, event, viewerId }: { supa
               </div>
             </div>
           </>
+        ) : limited && planBlock?.pay ? (
+          <PublishPay eventId={event.id} event={event.name} block={planBlock} />
         ) : limited ? (
           <>
             {!limitParts?.titled && <h2 className="text-lg font-semibold">Can&apos;t publish yet</h2>}

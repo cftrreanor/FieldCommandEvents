@@ -202,9 +202,9 @@ export async function setPricingPage(live: boolean, note: string): Promise<Resul
  * Card payment or monthly payment on or off (decision B2: both off until the payment pages and the accountant's
  * answer are ready). admin_set_payment_switch checks and logs it; turning card off turns monthly off too.
  */
-export async function setPaymentSwitch(which: "card" | "monthly", on: boolean, note: string): Promise<Result> {
+export async function setPaymentSwitch(which: "card" | "monthly" | "tax", on: boolean, note: string): Promise<Result> {
   await requirePlatformAdmin();
-  if (which !== "card" && which !== "monthly") return { error: "Pick a payment switch." };
+  if (!["card", "monthly", "tax"].includes(which)) return { error: "Pick a payment switch." };
   if (on && !stripeConfigured()) return { error: "Stripe's keys aren't added to this site yet, so payments can't go on. See docs/STRIPE-SETUP.md." };
   const supabase = await createClient();
   const { error } = await supabase.rpc("admin_set_payment_switch", {

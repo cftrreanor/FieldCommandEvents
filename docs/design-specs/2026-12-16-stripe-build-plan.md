@@ -33,5 +33,12 @@ Stripe's planner agrees with the approved design. Its production checks, and whe
   still on the list after a day. A charge that goes through after monthly ended here is refunded: nothing is owed
   for those days (#19).
 - **Part 3:** handle `charge.refunded`, `charge.dispute.created`, and `radar.early_fraud_warning.created`.
+- **Part 3:** a saved card's year that won't go through leaves an open Stripe invoice for the 14 days. When they run
+  out, void it, so it can't be paid after the account is on Free. The order page and Account say "we'll remind you 7
+  days before", so that email ships in part 3. Put "Get one from your Account page" back in the Refunds words
+  (`REFUND_HOW`, `src/lib/order-view.ts`) when the refund link is built.
+- **Before live:** the switches stay off on the live site until part 3 is live: reminders, refunds, and card changes
+  depend on it. Decide with the accountant how long payment records are kept after an account closes (closing deletes
+  them after 90 days today), and add payments to the website's privacy page.
 - **Before live:** a live key limited to what the site uses; if the accountant says to charge sales tax, an active
   Stripe Tax registration first (without one, Stripe collects nothing and doesn't say so).

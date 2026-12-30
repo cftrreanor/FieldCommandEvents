@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/nextjs";
 import { NextResponse, type NextRequest } from "next/server";
 import { sendBoothDayEmail } from "@/lib/booth-day-email";
+import { settleAll } from "@/lib/billing-run";
 import { cronAuth } from "@/lib/cron-auth";
 import { getOrigin } from "@/lib/data";
 import { runVideoMeetings } from "@/lib/video-meetings";
@@ -23,8 +24,10 @@ export async function GET(request: NextRequest) {
   }
   // Our convention booth's email after each day closes: this is the only job that runs often enough. It never throws.
   await sendBoothDayEmail(await getOrigin());
+  // Payments due on their day: saved cards, refunds, and receipts. It never throws, and stops after 40 seconds.
+  const payments = await settleAll(Date.now() + 40_000);
   try {
-    return NextResponse.json(await runVideoMeetings({ limit: 50 }));
+    return NextResponse.json({ ...(await runVideoMeetings({ limit: 50 })), payments });
   } catch (e) {
     Sentry.captureException(e);
     return NextResponse.json({ error: "Video meetings failed" }, { status: 500 });

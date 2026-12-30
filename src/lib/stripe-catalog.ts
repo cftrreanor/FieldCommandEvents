@@ -5,7 +5,7 @@ import type Stripe from "stripe";
 
 type Catalog = {
   products: Pick<Stripe["products"], "retrieve" | "create" | "update">;
-  prices: Pick<Stripe["prices"], "list" | "create">;
+  prices: Pick<Stripe["prices"], "list" | "create" | "update">;
 };
 
 const codeOf = (e: unknown) => (e as { code?: string } | null)?.code;
@@ -42,7 +42,12 @@ export async function packagePrice(
   p: { code: string; name: string; rate: "standard" | "teacher"; billing: "monthly" | "yearly"; cents: number },
 ): Promise<string> {
   const lookup = `fce_${p.code}_${p.rate}_${p.billing}_${p.cents}`;
-  const find = async () => (await s.prices.list({ lookup_keys: [lookup], active: true, limit: 1 })).data[0]?.id ?? null;
+  const find = async () => {
+    const price = (await s.prices.list({ lookup_keys: [lookup], active: true, limit: 1 })).data[0];
+    // Tax is added on top. A price made before we said so can be told once.
+    if (price && price.tax_behavior === "unspecified") await s.prices.update(price.id, { tax_behavior: "exclusive" });
+    return price?.id ?? null;
+  };
   const found = await find();
   if (found) return found;
   const product = await packageProduct(s, p);
@@ -50,6 +55,7 @@ export async function packagePrice(
     const made = await s.prices.create({
       currency: "usd",
       unit_amount: p.cents,
+      tax_behavior: "exclusive",
       lookup_key: lookup,
       recurring: { interval: p.billing === "monthly" ? "month" : "year" },
       product,

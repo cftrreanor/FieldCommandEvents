@@ -1,3 +1,4 @@
+import { PublishPay } from "@/components/publish-pay";
 import Link from "next/link";
 import { SetupBar } from "@/components/setup-parts";
 import { Card } from "@/components/ui";
@@ -63,7 +64,8 @@ export async function VisitorPublishStep({ supabase, event, viewerId }: { supaba
     <div className="mx-auto flex min-h-[calc(100dvh-9rem)] max-w-5xl flex-col" data-sp1 id="publish">
       <h1 className="text-3xl leading-tight font-medium tracking-tight sm:text-4xl">Publish</h1>
       <div className="flex-1 pb-6">
-        {block && (
+        {block?.pay && <PublishPay eventId={event.id} event={event.name} block={block} className="mt-4" />}
+        {block && !block.pay && (
           <div role="note" className="mt-4 space-y-3 rounded-lg border border-brand/40 bg-brand-soft px-4 py-3 text-sm">
             <p>
               <span className="font-semibold">Can&apos;t publish yet.</span> {block.reason} Write to us at{" "}
