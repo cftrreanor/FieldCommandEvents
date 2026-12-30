@@ -130,8 +130,10 @@ Built from the approved v2 mock-ups (09a–09q, 10c–10i). Differences, for the
   package stays on through the last month they keep. The mock-ups didn't show this case.
 - **"Get a refund" after the first 30 days** shows on the card too, with the months and the amount in the question.
 - **"Pay now" on a saved yearly card (09b)** leaves out the amount when sales tax is added; the next page shows the total.
-- **After it ended (09f, 09n):** the badge says "Free", the refund is the first line under it, and "Choose a package"
-  stays below the main button in place of "See packages".
+- **After it ended (09f, 09n):** the badge says "Free", and the refund is the first line under it.
+- **One button, then one list (owner, 2026-12-30):** links, buttons, and notes in turn were confusing. The card says
+  everything first, then has one main button at most, then a "Manage your package" list whose rows all look the same,
+  with cancel and refund last. A pilot's card works the same way.
 - **"All receipts" opens one page** with every payment and its refunds, instead of a link per receipt.
 - **Canceling with a charge unpaid** ends that day, with nothing owed.
 - **Added:** "Refund your next year" for a year paid ahead, and a "Payments to check" list on Admin's home (disputes, fraud

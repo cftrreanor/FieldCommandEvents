@@ -46,7 +46,7 @@ export type PaidFacts = {
 };
 export type RefundFact = { cents: number; day: string; to: string; done: boolean };
 
-export type PaidAction = { label: string; href?: string; /** Update the card, restart monthly, or open a cancel or refund question. */ do?: "card" | "restart" | CancelView; main?: boolean };
+export type PaidAction = { label: string; href?: string; /** Update the card, restart monthly, or open a cancel or refund question. */ do?: "card" | "restart" | CancelView; /** The card's one button; the rest are rows in its list. */ main?: boolean; /** A line under the row. */ sub?: string; /** Stops or gives back something: at the end of the list. */ last?: boolean };
 export type PaidView = {
   /** The package it's paying for. */
   code: string;
@@ -75,7 +75,7 @@ export function paidView(f: PaidFacts): PaidView {
   const lastRow = last && { label: s.billing === "monthly" ? "Last charge" : "Paid", value: s.billing === "monthly" ? `${money(last.cents)} on ${day(last.day)}` : `${money(last.cents)} by ${last.method === "bank" ? "bank account" : last.method} on ${day(last.day)}` };
   const v: PaidView = { code: s.code, badge: { tone: "success", text: "" }, lines: [], rows: [], next: null, note: null, ends: null, refund: f.refund ? refundLine(f.refund) : null, actions: [] };
   const update: PaidAction = { label: f.otherCard ? "Use your own card" : "Update card", do: "card" };
-  const cancel = f.cancel ? [{ label: f.cancel.link, do: f.cancel }] : [];
+  const cancel = f.cancel ? [{ label: f.cancel.link, do: f.cancel, last: true }] : [];
   const stops = (on: string) => (f.ends?.length ? { title: `When ${s.name} ends on ${day(on)}:`, lines: f.ends } : null);
 
   if (n) {
@@ -89,8 +89,8 @@ export function paidView(f: PaidFacts): PaidView {
             : n.how === "after_event"
               ? `Switches to ${n.name} on ${day(n.starts_on)}, and we refund the difference for the months left.`
               : `Your renewal on ${day(n.starts_on)} offers ${n.name}.`;
-    if (n.how === "paid" && f.cancelNext) v.actions.push({ label: f.cancelNext.link, do: f.cancelNext });
-    if (n.how !== "paid") v.actions.push({ label: n.how === "saved_card" ? "Cancel this payment" : `Keep ${s.name}`, href: KEEP });
+    if (n.how === "paid" && f.cancelNext) v.actions.push({ label: f.cancelNext.link, do: f.cancelNext, last: true });
+    if (n.how !== "paid") v.actions.push(n.how === "saved_card" ? { label: "Cancel this payment", href: KEEP, last: true } : { label: `Keep ${s.name}`, href: KEEP });
   }
 
   if (s.status === "past_due") {
@@ -128,7 +128,7 @@ export function paidView(f: PaidFacts): PaidView {
     }
     // Paying early doesn't move the year (#41).
     if (s.billing === "yearly") v.actions.push({ label: `Pay ${f.taxed ? "" : `${price(s.price_cents)} `}now`, href: `${order("yearly")}&when=today`, main: true });
-    v.actions.push({ label: "Change payment setup", href: order(s.billing) }, update, { label: "Cancel payment setup", href: KEEP });
+    v.actions.push({ label: "Change payment setup", href: order(s.billing), sub: "Yearly or monthly, and when you pay" }, update, { label: "Cancel payment setup", href: KEEP, last: true });
     return v;
   }
 
@@ -153,8 +153,7 @@ export function paidView(f: PaidFacts): PaidView {
     const same = last && last.cents >= s.price_cents ? money(last.cents) : plus(s.price_cents);
     v.rows = [...(lastRow ? [lastRow] : []), ...(s.next_charge_on && (!n || n.how === "offer") ? [{ label: "Next charge", value: `${same} on ${day(s.next_charge_on)}` }] : []), ...card(s.card)];
     if (f.otherCard) v.lines.push(`Monthly is paid with ${possessive(f.otherCard)} card. We've told ${f.otherCard.split(" ")[0]}. Nothing changes until one of you acts.`);
-    if (!n && f.switchBy && last) v.note = `Switch to yearly by ${f.switchBy} and this ${money(last.cents)} counts toward it.`;
-    if (!n) v.actions.push({ label: "Switch to yearly", href: order("yearly") });
+    if (!n) v.actions.push({ label: "Switch to yearly", href: order("yearly"), ...(f.switchBy && last ? { sub: `By ${f.switchBy}, this ${money(last.cents)} counts toward it` } : {}) });
     v.actions.push(update, ...cancel);
     return v;
   }

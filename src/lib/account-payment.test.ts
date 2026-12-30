@@ -34,7 +34,7 @@ test("09h: monthly running, and a smaller package next", () => {
   assert.equal(v.next, "Switches to Schedule Command, $50 plus any sales tax a month, on May 1, 2028.");
   assert.deepEqual(v.actions, [{ label: "Keep Event Command", href: "/dashboard/order?keep=1" }, { label: "Update card", do: "card" }]);
   const window = paidView({ ...monthly, switchBy: "Apr 3, 2028 at 11:59 PM Central Time", cancel: { link: "Cancel monthly" } as CancelView });
-  assert.equal(window.note, "Switch to yearly by Apr 3, 2028 at 11:59 PM Central Time and this $135.31 counts toward it.");
+  assert.equal(window.actions[0].sub, "By Apr 3, 2028 at 11:59 PM Central Time, this $135.31 counts toward it");
   assert.deepEqual(window.actions.map((a) => a.label), ["Switch to yearly", "Update card", "Cancel monthly"]);
   // B11b: the last Account Host's card still pays.
   const other = paidView({ ...monthly, otherCard: "Dana Whitfield" });

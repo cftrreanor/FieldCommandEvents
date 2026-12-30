@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { startTransition, useState, useTransition } from "react";
+import { startTransition, useState, useTransition, type ReactNode } from "react";
 import { Callout } from "@/components/callout";
 import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { Button, Field, Textarea } from "@/components/ui";
@@ -12,19 +12,41 @@ import type { CancelView } from "@/lib/cancel-words";
 import { cancelPlan, restartPlan, updateCard } from "./payment-server-actions";
 
 const OFFLINE = "You lost your internet connection. Try again when you're back online.";
+export const ROW = "flex min-h-12 w-full items-center justify-between gap-3 py-2 text-left text-sm";
+
+/** A row of the card's "Manage your package" list: every row looks and works the same. */
+export function RowWords({ label, sub }: { label: string; sub?: string }) {
+  return (
+    <>
+      <span className="min-w-0">
+        <span className="block leading-6 font-medium text-brand dark:text-foreground">{label}</span>
+        {sub && <span className="block leading-5 text-muted">{sub}</span>}
+      </span>
+      <svg aria-hidden viewBox="0 0 24 24" className="size-5 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m9 6 6 6-6 6" />
+      </svg>
+    </>
+  );
+}
+
 const QUIET = `${LINK} inline-flex min-h-11 items-center text-left text-sm`;
 
-/** One of the package card's buttons or links: a page, a new card, restarting monthly, or a cancel or refund question. */
-export function PaymentAction({ action: a }: { action: PaidAction & { pass?: string } }) {
-  const look = a.main ? `${FILLED_WIDE} mt-3` : QUIET;
+/**
+ * One thing to do on the package card: its main button, a row of its list (`row`), or a link beside a pass. It opens a
+ * page, a new card, restarting monthly, or a cancel or refund question.
+ */
+export function PaymentAction({ action: a, row = false }: { action: PaidAction & { pass?: string }; row?: boolean }) {
+  const look = row ? ROW : a.main ? `${FILLED_WIDE} mt-4` : QUIET;
+  const words = row ? <RowWords label={a.label} sub={a.sub} /> : a.label;
   if (a.href)
     return (
       <Link href={a.href} className={look}>
-        {a.label}
+        {words}
       </Link>
     );
-  if (typeof a.do === "object") return <CancelQuestion view={a.do} pass={a.pass ?? null} />;
-  return a.do === "restart" ? <GoButton label={a.label} look={look} run={restartPlan} busy="Restarting monthly" /> : <GoButton label={a.label} look={look} run={updateCard} busy="Opening Stripe's secure page" />;
+  if (typeof a.do === "object") return <CancelQuestion view={a.do} pass={a.pass ?? null} look={look} words={words} />;
+  const [run, busy] = a.do === "restart" ? ([restartPlan, "Restarting monthly"] as const) : ([updateCard, "Opening Stripe's secure page"] as const);
+  return <GoButton words={words} look={look} run={run} busy={row ? <RowWords label={busy} /> : busy} />;
 }
 
 export function EndsList({ title, lines }: { title: string; lines: string[] }) {
@@ -43,7 +65,7 @@ export function EndsList({ title, lines }: { title: string; lines: string[] }) {
 }
 
 /** Does it right away, and goes where it says. */
-function GoButton({ label, look, run, busy }: { label: string; look: string; run: () => Promise<{ go: string } | { error: string }>; busy: string }) {
+function GoButton({ words, look, run, busy }: { words: ReactNode; look: string; run: () => Promise<{ go: string } | { error: string }>; busy: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [going, start] = useTransition();
   const [left, setLeft] = useState(false);
@@ -67,7 +89,7 @@ function GoButton({ label, look, run, busy }: { label: string; look: string; run
   return (
     <>
       <button type="button" className={look} onClick={go} aria-busy={going || left}>
-        {going || left ? busy : label}
+        {going || left ? busy : words}
       </button>
       {error && (
         <Callout tone="danger" alert className="mt-2 w-full">
@@ -79,7 +101,7 @@ function GoButton({ label, look, run, busy }: { label: string; look: string; run
 }
 
 /** What canceling or a refund does, with every amount, before they agree (09j, 09k, 09o). */
-function CancelQuestion({ view: v, pass }: { view: CancelView; pass: string | null }) {
+function CancelQuestion({ view: v, pass, look, words }: { view: CancelView; pass: string | null; look: string; words: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -110,13 +132,13 @@ function CancelQuestion({ view: v, pass }: { view: CancelView; pass: string | nu
     <>
       <button
         type="button"
-        className={QUIET}
+        className={look}
         onClick={() => {
           setError(null);
           setOpen(true);
         }}
       >
-        {v.link}
+        {words}
       </button>
       <SetupDrawer
         open={open}

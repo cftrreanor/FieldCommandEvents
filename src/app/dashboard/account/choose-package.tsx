@@ -7,6 +7,7 @@ import { DrawerFoot, SetupDrawer } from "@/components/setup-drawer";
 import { ChoiceRows } from "@/components/setup-parts";
 import { Button } from "@/components/ui";
 import { choosePackage } from "./actions";
+import { ROW, RowWords } from "./payment-actions";
 
 export type PackageOption = {
   code: string;
@@ -21,7 +22,7 @@ export type PackageOption = {
 };
 
 /** "Change package" (a pilot: it changes at once) or "Choose a package" (after it: a request to us), and what happened. */
-export function ChoosePackage({ mode, options, now, filled, openAtFirst, label }: { mode: "switch" | "ask" | "order"; options: PackageOption[]; now: string; filled: boolean; openAtFirst: boolean; /** The button's words, when choosing is the first step of something else ("Set up payment"). */ label?: string }) {
+export function ChoosePackage({ mode, options, now, filled, openAtFirst, label, row = false }: { mode: "switch" | "ask" | "order"; options: PackageOption[]; now: string; filled: boolean; openAtFirst: boolean; /** The button's words, when choosing is the first step of something else ("Set up payment"). */ label?: string; /** A row of the card's list, when the card has another main button. */ row?: boolean }) {
   const [open, setOpen] = useState(openAtFirst);
   const [pick, setPick] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -78,9 +79,15 @@ export function ChoosePackage({ mode, options, now, filled, openAtFirst, label }
           </Callout>
         </div>
       )}
-      <Button type="button" variant={filled ? "primary" : "secondary"} className="mt-3 w-full" onClick={show}>
-        {label ?? (change || (order && options.some((o) => o.current)) ? "Change package" : "Choose a package")}
-      </Button>
+      {row ? (
+        <button type="button" className={ROW} onClick={show}>
+          <RowWords label={change || options.some((o) => o.current) ? "Change package" : "See packages"} />
+        </button>
+      ) : (
+        <Button type="button" variant={filled ? "primary" : "secondary"} className="mt-4 w-full" onClick={show}>
+          {label ?? (change || (order && options.some((o) => o.current)) ? "Change package" : "Choose a package")}
+        </Button>
+      )}
       <SetupDrawer
         open={open}
         title={change ? "Change your package" : "Choose a package"}

@@ -224,6 +224,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - The page for going from monthly to yearly on the same package names it: "Switch Event Command to yearly" (owner, 2026-12-30).
 - When the button charges a saved card, the order page says so above it, and that there's no Stripe page (owner, 2026-12-30).
 - Card or bank account only includes no Link (Stripe's wallet), because it brings Klarna; Apple Pay stays (2026-12-04-stripe-payments #30, 2026-12-30).
+- A card with several things to do: all the text first, one main button at most, then one list of rows that look the same, with cancel and refund last; never links, buttons, and notes in turn (owner, 2026-12-30).
 - Canceling and refunds are self-serve, by the Account Host only: an unused month in full, a year in full for 30 days if nothing was published, then by whole months left after its last event (2026-12-04-stripe-payments #13, #16, #18, B10a; part 3 build notes).
 - We're the seller on Stripe: Managed Payments stays off, because tax, receipts, and refunds are ours (from the approved payment design, 2026-12-30).
 - Set up payment goes straight to paying when the account has a package that's sold online; otherwise they choose a package first (owner, 2026-12-30).
