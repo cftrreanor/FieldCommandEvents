@@ -220,6 +220,8 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Yearly is paid once with no automatic renewal; monthly renews until canceled, invoiced by hand until Stripe monthly (needed before August 1, 2027) (2026-12-04-tmea-page #4, #7, replaces 2026-11-22-pricing-page #1).
 - Stripe payments: built in six PRs to the approved v2 mock-ups, off until the admin Card payment and Monthly payment switches go on; every payment rule reads one clock, which the QA date moves ahead only (2026-12-04-stripe-payments #34, #35, B2; build plan 2026-12-16).
 - Payments on the live site: the admin switches stay off until part 3 (refunds, card changes, and reminders) is live; Sales tax has its own switch, off until the accountant answers (2026-12-04-stripe-payments, part 2 build notes; Claude's pick, approved with that PR).
+- Yearly orders say "Renew by [last day]", not "Next renewal [day]", so nobody expects a second charge (owner, 2026-12-30; changes the v2 mock-ups).
+- Card or bank account only includes no Link (Stripe's wallet), because it brings Klarna; Apple Pay stays (2026-12-04-stripe-payments #30, 2026-12-30).
 - We're the seller on Stripe: Managed Payments stays off, because tax, receipts, and refunds are ours (from the approved payment design, 2026-12-30).
 - Set up payment goes straight to paying when the account has a package that's sold online; otherwise they choose a package first (owner, 2026-12-30).
 - Teacher rate is for classroom teachers in their own name, checked by a person (2026-11-22-pricing-page #3).

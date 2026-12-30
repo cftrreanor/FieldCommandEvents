@@ -22,7 +22,7 @@ test("09g: monthly saved for later", () => {
 
 test("09b: a yearly card saved for later", () => {
   const v = paidView({ ...base, last: null, sub: { ...sub, status: "scheduled", paid_through: null } });
-  assert.deepEqual(v.rows.map((r) => r.value), ["Jul 1, 2027 through Jun 30, 2028", "Jul 1, 2028", "Visa ending 4242"]);
+  assert.deepEqual(v.rows.map((r) => [r.label, r.value]), [["Covers", "Jul 1, 2027 through Jun 30, 2028"], ["Renew by", "Jun 30, 2028"], ["Card", "Visa ending 4242"]]);
   assert.match(v.lines[0], /plus any sales tax charged Jul 1, 2027/);
 });
 

@@ -236,7 +236,7 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
     const renew = s.later === "renew";
     const start = s.start;
     const through = yearThrough(start);
-    const next = `Next renewal: ${day(addDays(through, 1))}.`;
+    const next = `Renew by ${day(through)}.`;
     const both = yearly != null && monthly != null;
     v.title = input.setup ? "Set up payment" : renew ? `Renew ${pkg.name}` : `Get ${pkg.name}`;
     v.sub = input.setup
@@ -334,7 +334,7 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
     const same = sub.package_code === pkg.code;
     const start = s.start;
     const through = yearThrough(start);
-    const next = `Next renewal: ${day(addDays(through, 1))}.`;
+    const next = `Renew by ${day(through)}.`;
     v.title = same ? "Switch to yearly" : `Switch to ${pkg.name}, yearly`;
     v.sub = `${f.orgName} pays ${from?.name ?? "its package"} monthly. ${s.kind === "to_yearly_window" ? `You paid for ${monthName(s.counts.covers_from)} on ${day(s.counts.day)}.` : `Your paid month ends ${day(addDays(start, -1))}.`}`;
     if (s.kind === "to_yearly_window") {
@@ -474,7 +474,7 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
   if (s.kind === "yearly_upgrade") {
     const t = await taxed(f, s.differenceCents, calls);
     v.lead = [
-      `You pay the difference for the ${n === 1 ? "whole month" : `${n} whole months`} left. ${pkg.name} switches on when it's paid, and your year still ends ${day(s.through)}. Next renewal: ${day(addDays(s.through, 1))}.`,
+      `You pay the difference for the ${n === 1 ? "whole month" : `${n} whole months`} left. ${pkg.name} switches on when it's paid, and your year still ends ${day(s.through)}, so renew by then.`,
     ];
     taxBoxes(f, v, t, true, rate);
     v.missing = t.missing;
