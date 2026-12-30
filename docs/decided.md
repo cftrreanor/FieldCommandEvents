@@ -221,6 +221,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - Stripe payments: built in six PRs to the approved v2 mock-ups, off until the admin Card payment and Monthly payment switches go on; every payment rule reads one clock, which the QA date moves ahead only (2026-12-04-stripe-payments #34, #35, B2; build plan 2026-12-16).
 - Payments on the live site: the admin switches stay off until part 3 (refunds, card changes, and reminders) is live; Sales tax has its own switch, off until the accountant answers (2026-12-04-stripe-payments, part 2 build notes; Claude's pick, approved with that PR).
 - Yearly orders say "Renew by [last day]", not "Next renewal [day]", so nobody expects a second charge (owner, 2026-12-30; changes the v2 mock-ups).
+- The page for going from monthly to yearly on the same package names it: "Switch Event Command to yearly" (owner, 2026-12-30).
 - When the button charges a saved card, the order page says so above it, and that there's no Stripe page (owner, 2026-12-30).
 - Card or bank account only includes no Link (Stripe's wallet), because it brings Klarna; Apple Pay stays (2026-12-04-stripe-payments #30, 2026-12-30).
 - We're the seller on Stripe: Managed Payments stays off, because tax, receipts, and refunds are ours (from the approved payment design, 2026-12-30).

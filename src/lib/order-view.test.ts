@@ -85,7 +85,7 @@ test("01h: the teacher rate", async () => {
 
 test("04a: monthly to yearly, charged when the paid month ends", async () => {
   const b = await show(facts({ today: "2028-03-20", sub: monthlySub() }), event);
-  assert.equal(b.view.title, "Switch to yearly");
+  assert.equal(b.view.title, "Switch Event Command to yearly");
   assert.equal(b.view.when!.items[0].label, "Charge $1,082.50 on Apr 1, 2028");
   assert.equal(b.view.button, "Switch to yearly");
   assert.deepEqual(b.act, { do: "next", how: "saved_card", price: 100000, startsOn: "2028-04-01", event: null });
@@ -97,6 +97,7 @@ test("04b: within the window, the month just paid counts", async () => {
   const b = await show(f, event);
   assert.equal(b.view.window!.until, "Switch by Apr 3, 2028 at 11:59 PM Central Time");
   assert.deepEqual(rows(b), ["Event Command, yearly | $1,000.00", "Sales tax (Melissa, TX 8.25%) | $82.50", "Total for the year | $1,082.50", "Already paid for April ($125.00 plus $10.31 tax) | − $135.31", "Due today | $947.19"]);
+  assert.equal(b.view.title, "Switch Event Command to yearly");
   assert.equal(b.view.button, "Pay $947.19 with Visa ending 4242");
   // The saved card is charged right here, and the page says so; another card goes to Stripe's page.
   assert.equal(b.view.chargesSaved, "Your Visa ending 4242 is charged $947.19 as soon as you pay. You don't go to Stripe's page this time.");
@@ -158,7 +159,7 @@ test("no ZIP yet, monthly off, and the package they have", async () => {
   assert.equal(off.view.zip, null);
   assert.deepEqual(rows(off), ["Event Command, yearly | $1,000.00", "Due today | $1,000.00"]);
   // Paying monthly already: the same package offers yearly.
-  assert.equal((await show(facts({ today: "2028-03-20", sub: monthlySub() }), event, { billing: "monthly" })).view.title, "Switch to yearly");
+  assert.equal((await show(facts({ today: "2028-03-20", sub: monthlySub() }), event, { billing: "monthly" })).view.title, "Switch Event Command to yearly");
 });
 
 test("what's set up to come next: kept off, and in the way of a bigger package", async () => {

@@ -338,7 +338,7 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
     const start = s.start;
     const through = yearThrough(start);
     const next = `Renew by ${day(through)}.`;
-    v.title = same ? "Switch to yearly" : `Switch to ${pkg.name}, yearly`;
+    v.title = same ? `Switch ${pkg.name} to yearly` : `Switch to ${pkg.name}, yearly`;
     v.sub = `${f.orgName} pays ${from?.name ?? "its package"} monthly. ${s.kind === "to_yearly_window" ? `You paid for ${monthName(s.counts.covers_from)} on ${day(s.counts.day)}.` : `Your paid month ends ${day(addDays(start, -1))}.`}`;
     if (s.kind === "to_yearly_window") {
       const c = s.counts;
