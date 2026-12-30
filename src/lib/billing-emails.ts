@@ -142,7 +142,7 @@ export async function sendBankFailed(admin: Admin, orderId: string): Promise<voi
 
 // Reminders, a failed card, canceling, refunds, and the end (10c, 10d, 10f to 10i) ------------------------------------
 type EmailRow = { id: string; organization_id: string; kind: EmailKind; subscription_id: string | null; refund_id: string | null; to_user: string | null };
-type Sub = { id: string; package_code: string; billing: "yearly" | "monthly"; status: string; price_cents: number; starts_on: string | null; paid_through: string | null; next_charge_on: string | null; failed_at: string | null; grace_until: string | null; canceled_at: string | null; ends_on: string | null; end_reason: string | null; ended_at: string | null; card_brand: string | null; card_last4: string | null; card_user: string | null };
+type Sub = { id: string; package_code: string; billing: "yearly" | "monthly"; status: string; price_cents: number; starts_on: string | null; paid_through: string | null; next_charge_on: string | null; failed_at: string | null; grace_until: string | null; unpaid_canceled_at: string | null; canceled_at: string | null; ends_on: string | null; end_reason: string | null; ended_at: string | null; card_brand: string | null; card_last4: string | null; card_user: string | null };
 type Org = { id: string; name: string; default_timezone: string; free_until: string | null; subscription_status: string; closed_at: string | null };
 
 export const cardWords = (brandName: string | null, last4: string | null) => (last4 ? `${brandName ? brandName[0].toUpperCase() + brandName.slice(1) : "Card"} ending ${last4}` : null);
@@ -272,7 +272,7 @@ async function billingEmail(admin: Admin, ctx: Ctx | null, row: EmailRow): Promi
   switch (row.kind) {
     case "card_failed":
     case "card_reminder":
-      if (sub.status !== "past_due" || !sub.failed_at || !sub.grace_until || sub.grace_until < today) return null;
+      if (sub.status !== "past_due" || sub.unpaid_canceled_at || !sub.failed_at || !sub.grace_until || sub.grace_until < today) return null;
       return made(cardFailedWords(subFacts, { total: await failedCharge(), charged: dayOf(sub.failed_at), until: sub.grace_until, again: row.kind === "card_reminder" }), sub.package_code);
     case "moved_to_free": {
       // They came back already, or a free period is running.
@@ -284,6 +284,8 @@ async function billingEmail(admin: Admin, ctx: Ctx | null, row: EmailRow): Promi
       if (sub.status !== "active" || !sub.paid_through || sub.paid_through < today) return null;
       return made(renewalWords(subFacts, sub.paid_through), sub.package_code);
     case "canceled": {
+      // In a failed charge's 14 days: it stays on through the last of them.
+      if (sub.unpaid_canceled_at) return made(canceledWords(subFacts, { on: dayOf(sub.unpaid_canceled_at), ends: sub.status === "past_due" ? sub.grace_until : null, again: true }), sub.package_code);
       if (!sub.canceled_at || (sub.status === "canceled" && !sub.ends_on)) return null;
       // Something follows it (a year they set up), so it isn't ending.
       const next = await read<{ how: string } | null>(admin.from("billing_next").select("how").eq("organization_id", orgId).in("how", ["saved_card", "paid"]).maybeSingle());

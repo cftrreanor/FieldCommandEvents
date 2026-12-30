@@ -82,6 +82,13 @@ test("back from updating the card", () => {
   assert.equal(cardBackWords({ ...c, state: "else" }), null);
 });
 
+test("canceled in a failed charge's 14 days: on through the last one, and nothing to pay", () => {
+  const v = paidView({ ...base, today: "2028-04-05", free: null, leaving: "2028-04-05", sub: { ...sub, billing: "monthly", status: "past_due", grace_until: "2028-04-14" } });
+  assert.equal(v.badge.text, "Canceled, ends Apr 14, 2028");
+  assert.deepEqual(v.lines, ["You canceled on Apr 5, 2028. Event Command stays on through Apr 14, 2028, with no more charges, and nothing is owed."]);
+  assert.deepEqual(v.actions.map((x) => x.label), ["Keep Event Command"]);
+});
+
 test("09l and 09m: canceled, and a failed charge", () => {
   const c = paidView({ ...base, today: "2028-03-20", free: null, sub: { ...sub, billing: "monthly", status: "canceled", ends_on: "2028-03-31" } });
   assert.equal(c.badge.text, "Canceled, ends Mar 31, 2028");

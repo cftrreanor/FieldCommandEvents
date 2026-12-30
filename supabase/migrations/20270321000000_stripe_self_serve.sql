@@ -131,6 +131,9 @@ begin
 end $$;
 
 -- Whose card it is (B11b), and why they canceled. Neither is granted to the browser.
+-- unpaid_canceled_at: canceled in a failed card's 14 days. It stays past_due, and on, through grace_until (owner,
+-- 2026-12-30), but nothing more is charged: its invoice is closed, no reminder goes out, and a new card pays nothing.
+alter table public.billing_subscriptions add column if not exists unpaid_canceled_at timestamptz;
 alter table public.billing_subscriptions add column if not exists card_user uuid references public.profiles (id) on delete set null;
 alter table public.billing_subscriptions add column if not exists cancel_reason text;
 do $$ begin
@@ -265,7 +268,12 @@ begin
       return null;
     end if;
     if s.status = 'past_due' then
-      return jsonb_build_object('kind', 'unpaid', 'subscription', s.id, 'rule', null, 'cents', 0, 'tax', 0, 'ends_on', null);
+      -- Canceled already: it's on its way out.
+      if s.unpaid_canceled_at is not null then
+        return null;
+      end if;
+      -- The rest of the 14 days stays (owner, 2026-12-30).
+      return jsonb_build_object('kind', 'unpaid', 'subscription', s.id, 'rule', null, 'cents', 0, 'tax', 0, 'ends_on', case when s.grace_until >= today then s.grace_until end);
     end if;
     v_kind := s.billing;
     if s.billing = 'monthly' then
@@ -413,6 +421,8 @@ begin
          set status = 'ended', ended_at = v_now, end_reason = case when p_cents > 0 then 'refunded' else 'canceled' end, canceled_at = v_now,
              next_charge_on = null, cancel_reason = v_reason, updated_at = now()
        where id = s.id;
+    elsif s.status = 'past_due' then
+      update billing_subscriptions set unpaid_canceled_at = v_now, cancel_reason = v_reason, updated_at = now() where id = s.id;
     else
       update billing_subscriptions
          set status = 'canceled', canceled_at = v_now, ends_on = p_ends_on, next_charge_on = null, cancel_reason = v_reason, updated_at = now()
@@ -421,6 +431,8 @@ begin
     -- A refund has its own email.
     if s.billing = 'monthly' and p_cents = 0 then
       select * into s from billing_subscriptions where id = s.id;
+      s.canceled_at := coalesce(s.unpaid_canceled_at, s.canceled_at);
+      s.ends_on := coalesce(p_ends_on, s.ends_on);
       perform public.billing_canceled(s, v_reason);
       perform public.billing_sync_org(p_org);
       return o;
@@ -477,12 +489,12 @@ begin
     update billing_subscriptions
        set card_brand = p_card_brand, card_last4 = p_card_last4, stripe_payment_method_id = p_payment_method, updated_at = now(),
            card_user = coalesce(p_user, (select user_id from organization_members where organization_id = p_org and role = 'owner' limit 1))
-     where organization_id = p_org and (status in ('scheduled', 'past_due') or (billing = 'monthly' and status in ('active', 'canceled')));
+     where organization_id = p_org and unpaid_canceled_at is null and (status in ('scheduled', 'past_due') or (billing = 'monthly' and status in ('active', 'canceled')));
     update billing_next set card_brand = p_card_brand, card_last4 = p_card_last4, stripe_payment_method_id = p_payment_method
      where organization_id = p_org and how = 'saved_card';
   end if;
   select * into s from billing_subscriptions
-   where organization_id = p_org and (status in ('scheduled', 'past_due') or (billing = 'monthly' and status in ('active', 'canceled')));
+   where organization_id = p_org and unpaid_canceled_at is null and (status in ('scheduled', 'past_due') or (billing = 'monthly' and status in ('active', 'canceled')));
   select * into n from billing_next where organization_id = p_org and how = 'saved_card';
   return jsonb_build_object(
     'wanted', s.id is not null or n.organization_id is not null,
@@ -517,7 +529,7 @@ as $$
     -- Day 7 of the 14: the charge failed on day 1.
     select s.organization_id, 'card_reminder', s.id || ' ' || s.failed_at, s.id
       from billing_subscriptions s
-     where s.status = 'past_due' and s.grace_until - 7 <= public.billing_today(s.organization_id) and s.grace_until >= public.billing_today(s.organization_id)
+     where s.status = 'past_due' and s.unpaid_canceled_at is null and s.grace_until - 7 <= public.billing_today(s.organization_id) and s.grace_until >= public.billing_today(s.organization_id)
     union all
     select s.organization_id, 'renewal', s.id || ' ' || s.paid_through, s.id
       from billing_subscriptions s
@@ -550,7 +562,7 @@ as $$
   select distinct d from (
     select starts_on - 7 as d from billing_subscriptions where organization_id = p_org and status = 'scheduled'
     union all select starts_on - 7 from billing_next where organization_id = p_org and how = 'saved_card'
-    union all select grace_until - 7 from billing_subscriptions where organization_id = p_org and status = 'past_due'
+    union all select grace_until - 7 from billing_subscriptions where organization_id = p_org and status = 'past_due' and unpaid_canceled_at is null
     union all select (paid_through + 1 - interval '1 month')::date from billing_subscriptions where organization_id = p_org and status = 'active' and billing = 'yearly'
   ) x where d > public.billing_today(p_org) and d < p_to order by d;
 $$;
@@ -617,7 +629,7 @@ begin
     return null;
   end if;
   select * into s from billing_subscriptions
-   where organization_id = new.organization_id and card_user = new.offered_by and (status in ('scheduled', 'past_due') or (billing = 'monthly' and status = 'active'));
+   where organization_id = new.organization_id and card_user = new.offered_by and unpaid_canceled_at is null and (status in ('scheduled', 'past_due') or (billing = 'monthly' and status = 'active'));
   if s.id is not null then
     insert into billing_emails (organization_id, kind, key, subscription_id, to_user)
     values (new.organization_id, 'host_card', new.id::text, s.id, new.offered_by)
@@ -760,14 +772,14 @@ begin
      where id = pay.id;
   end if;
   -- Monthly ended here (a failed card's 14 days ran out, say) and Stripe charged anyway: all of it goes back (#19).
-  if s.status = 'ended' and p_paid and pay.amount_cents > 0
-     and coalesce(pay.covers_through, today) >= (s.ended_at at time zone coalesce((select default_timezone from organizations where id = p_org), 'America/Chicago'))::date
+  if (s.status = 'ended' or s.unpaid_canceled_at is not null) and p_paid and pay.amount_cents > 0
+     and coalesce(pay.covers_through, today) >= (coalesce(s.unpaid_canceled_at, s.ended_at) at time zone coalesce((select default_timezone from organizations where id = p_org), 'America/Chicago'))::date
      and not exists (select 1 from billing_refunds where payment_id = pay.id) then
     insert into billing_refunds (organization_id, payment_id, amount_cents, tax_cents, rule, given_by, refunded_at, status)
     values (p_org, pay.id, pay.amount_cents, pay.tax_cents, 'duplicate', 'automatic', v_now, 'due');
     update billing_payments set receipt_sent_at = coalesce(receipt_sent_at, v_now) where id = pay.id;
   end if;
-  if s.status <> 'ended' then
+  if s.status <> 'ended' and s.unpaid_canceled_at is null then
     if p_paid then
       update billing_subscriptions
          set status = case when status = 'canceled' then 'canceled' else 'active' end,
@@ -786,20 +798,208 @@ begin
   return pay.id;
 end;
 $$;
+
+-- A saved card's year, paid after they canceled it in its 14 days: given back in full, the same as one that's over.
+create or replace function public.billing_order_paid(p_order uuid, p_amount_cents integer, p_tax_cents integer, p_session text, p_invoice text,
+  p_payment_intent text, p_card_brand text, p_card_last4 text, p_method text, p_name text, p_email text)
+returns uuid
+language plpgsql security definer set search_path = public
+as $$
+declare
+  o billing_orders;
+  s billing_subscriptions;
+  pay uuid;
+  pass uuid;
+  sub uuid;
+  v_org uuid := (select organization_id from billing_orders where id = p_order);
+  v_now timestamptz;
+  today date;
+  v_keep boolean := true;
+begin
+  perform 1 from organizations where id = v_org for update;
+  select * into o from billing_orders where id = p_order for update;
+  if o.id is null then
+    raise exception 'That order wasn''t found' using errcode = 'P0001';
+  end if;
+  if o.payment_id is not null then
+    return o.payment_id;
+  end if;
+  v_now := public.billing_now(v_org);
+  today := public.billing_today(v_org);
+  select * into s from billing_subscriptions where organization_id = v_org and status <> 'ended' for update;
+  -- Money for an order that was replaced, or for time that's over: given back in full (B3, #19).
+  if o.status = 'expired'
+     or (o.kind = 'pass' and exists (select 1 from event_passes where event_id = o.event_id))
+     or (o.subscription_id is not null and not exists (select 1 from billing_subscriptions where id = o.subscription_id and status <> 'ended' and unpaid_canceled_at is null))
+     or (o.kind = 'upgrade' and (s.id is null or s.billing <> 'yearly' or s.paid_through is distinct from o.paid_through)) then
+    v_keep := false;
+  end if;
+  insert into billing_payments (organization_id, item, package_code, event_type, amount_cents, tax_cents, status, method, covers_from, covers_through,
+                                card_brand, card_last4, paid_by_name, paid_by_email, charged_at, stripe_checkout_session_id, stripe_invoice_id, stripe_payment_intent_id,
+                                receipt_sent_at)
+  values (v_org, o.kind, o.package_code, o.event_type, p_amount_cents, coalesce(p_tax_cents, 0), 'paid', coalesce(p_method, 'card'), o.starts_on, o.paid_through,
+          p_card_brand, p_card_last4, p_name, p_email, v_now, p_session, p_invoice, p_payment_intent, case when not v_keep then v_now end)
+  returning id into pay;
+  update billing_orders set status = 'done', payment_id = pay, finished_at = now() where id = o.id;
+  if not v_keep then
+    insert into billing_refunds (organization_id, payment_id, amount_cents, tax_cents, rule, given_by, refunded_at, status)
+    select v_org, pay, p_amount_cents, coalesce(p_tax_cents, 0), 'duplicate', 'automatic', v_now, 'due' where p_amount_cents > 0;
+    return pay;
+  end if;
+
+  if o.kind = 'pass' then
+    pass := public.add_event_pass(v_org, o.event_type::text, 'Paid by card', 'payment', o.price_cents);
+    -- The pass is for this event.
+    update event_passes set event_id = o.event_id, used_at = v_now where id = pass and o.event_id is not null;
+    update billing_payments set event_pass_id = pass where id = pay;
+  elsif o.kind = 'upgrade' then
+    update billing_subscriptions set package_code = o.package_code, rate = o.rate, price_cents = o.price_cents, updated_at = now() where id = s.id;
+    update billing_payments set subscription_id = s.id where id = pay;
+    perform public.billing_next_drop(v_org);
+  elsif o.subscription_id is not null then
+    -- A saved card's year, charged on its day.
+    update billing_subscriptions
+       set status = 'active', paid_through = o.paid_through, next_charge_on = null, failed_at = null, grace_until = null,
+           card_brand = coalesce(p_card_brand, card_brand), card_last4 = coalesce(p_card_last4, card_last4), updated_at = now()
+     where id = o.subscription_id;
+    update billing_payments set subscription_id = o.subscription_id where id = pay;
+  elsif s.status in ('active', 'canceled') and o.kind = 'yearly' and o.starts_on > coalesce(s.ends_on, s.paid_through) then
+    -- Paid early for the time after what they have.
+    perform public.billing_next_drop(v_org);
+    insert into billing_next (organization_id, package_code, rate, billing, price_cents, starts_on, how, card_brand, card_last4, order_id)
+    values (v_org, o.package_code, o.rate, 'yearly', o.price_cents, o.starts_on, 'paid', p_card_brand, p_card_last4, o.id);
+  else
+    perform public.billing_next_drop(v_org);
+    update billing_subscriptions set status = 'ended', ended_at = v_now, end_reason = 'replaced', next_charge_on = null, updated_at = now() where id = s.id;
+    insert into billing_subscriptions (organization_id, package_code, rate, billing, status, price_cents, start_choice, starts_on, paid_through,
+                                       card_brand, card_last4, order_id)
+    values (v_org, o.package_code, o.rate, 'yearly', 'active', o.price_cents, case when o.starts_on > today then 'pay_today' else 'now' end,
+            o.starts_on, o.paid_through, p_card_brand, p_card_last4, o.id)
+    returning id into sub;
+    -- The month that counted toward the year goes with it, so a later refund covers it too.
+    update billing_payments set subscription_id = sub where id in (pay, o.counts_payment_id) and organization_id = v_org;
+  end if;
+  perform public.billing_sync_org(v_org);
+  return pay;
+end;
+$$;
+
+-- Day 14, when they canceled in the meantime: it ends as canceled, so nobody hears that their card failed again.
+create or replace function public.billing_run_due(p_org uuid, p_simulate_charges boolean)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  o organizations;
+  s billing_subscriptions;
+  today date := public.billing_today(p_org);
+  v_now timestamptz := public.billing_now(p_org);
+  v_on date;
+  v_through date;
+  v_tax integer;
+  charged integer := 0;
+  ended integer := 0;
+  stop text[] := '{}';
+  charge uuid[] := '{}';
+  n billing_next;
+  guard integer := 0;
+begin
+  select * into o from organizations where id = p_org for update;
+  if o.id is null then
+    raise exception 'Organization not found' using errcode = 'P0001';
+  end if;
+  -- Tax on simulated charges: none with a certificate accepted, otherwise the mock-ups' 8.25%.
+  v_tax := case when exists (select 1 from tax_certificates where organization_id = p_org and status = 'accepted') then 0 else 825 end;
+  loop
+    guard := guard + 1;
+    exit when guard > 400;
+    -- What they set up to come next, once its day is here.
+    perform public.billing_next_start(p_org);
+    select * into s from billing_subscriptions where organization_id = p_org and status <> 'ended' for update;
+    exit when s.id is null;
+    if s.status = 'scheduled' and s.starts_on is not null and s.starts_on <= today then
+      if not p_simulate_charges then
+        -- Our server charges the saved card for a year; Stripe charges monthly itself.
+        if s.billing = 'yearly' then
+          charge := charge || s.id;
+        end if;
+        exit;
+      end if;
+      v_on := s.starts_on;
+      v_through := (v_on + case when s.billing = 'yearly' then interval '1 year' else interval '1 month' end)::date - 1;
+      insert into billing_payments (organization_id, item, subscription_id, package_code, amount_cents, tax_cents, status,
+                                    covers_from, covers_through, card_brand, card_last4, paid_by_name, paid_by_email, charged_at, qa_simulated)
+      values (p_org, s.billing, s.id, s.package_code, s.price_cents, round(s.price_cents * v_tax / 10000.0)::int, 'paid',
+              v_on, v_through, s.card_brand, s.card_last4, s.payer_name, s.payer_email,
+              (v_on + time '09:00') at time zone o.default_timezone, true);
+      update billing_subscriptions
+         set status = 'active', paid_through = v_through,
+             next_charge_on = case when billing = 'monthly' then v_through + 1 end, updated_at = now()
+       where id = s.id;
+      charged := charged + 1;
+    elsif s.status = 'active' and s.billing = 'monthly' and s.next_charge_on is not null and s.next_charge_on <= today then
+      exit when not p_simulate_charges;
+      v_on := s.next_charge_on;
+      select * into n from billing_next where organization_id = p_org and how = 'monthly_change' and starts_on <= v_on;
+      if n.organization_id is not null then
+        update billing_subscriptions set package_code = n.package_code, rate = n.rate, price_cents = n.price_cents, updated_at = now()
+         where id = s.id returning * into s;
+        delete from billing_next where organization_id = p_org;
+      end if;
+      v_through := (v_on + interval '1 month')::date - 1;
+      insert into billing_payments (organization_id, item, subscription_id, package_code, amount_cents, tax_cents, status,
+                                    covers_from, covers_through, card_brand, card_last4, paid_by_name, paid_by_email, charged_at, qa_simulated)
+      values (p_org, 'monthly', s.id, s.package_code, s.price_cents, round(s.price_cents * v_tax / 10000.0)::int, 'paid',
+              v_on, v_through, s.card_brand, s.card_last4, s.payer_name, s.payer_email,
+              (v_on + time '09:00') at time zone o.default_timezone, true);
+      update billing_subscriptions set paid_through = v_through, next_charge_on = v_through + 1, updated_at = now() where id = s.id;
+      charged := charged + 1;
+    elsif s.status = 'past_due' and s.grace_until < today then
+      -- Day 14 still unpaid: monthly stops and the account moves to Free (#19).
+      update billing_subscriptions
+         set status = 'ended', ended_at = (s.grace_until + 1 + time '00:00') at time zone o.default_timezone,
+             end_reason = case when s.unpaid_canceled_at is null then 'card_failed' else 'canceled' end,
+             canceled_at = coalesce(s.unpaid_canceled_at, canceled_at), next_charge_on = null, updated_at = now()
+       where id = s.id;
+      if s.stripe_subscription_id is not null then
+        stop := stop || s.stripe_subscription_id;
+      end if;
+      ended := ended + 1;
+    elsif s.status = 'canceled' and s.ends_on is not null and s.ends_on < today then
+      update billing_subscriptions
+         set status = 'ended', ended_at = (s.ends_on + 1 + time '00:00') at time zone o.default_timezone,
+             end_reason = 'canceled', updated_at = now()
+       where id = s.id;
+      ended := ended + 1;
+    elsif s.status = 'active' and s.billing = 'yearly' and s.paid_through is not null and s.paid_through < today then
+      -- Yearly never renews on its own.
+      update billing_subscriptions
+         set status = 'ended', ended_at = (s.paid_through + 1 + time '00:00') at time zone o.default_timezone,
+             end_reason = 'year_ended', updated_at = now()
+       where id = s.id;
+      ended := ended + 1;
+    else
+      exit;
+    end if;
+  end loop;
+  perform public.billing_sync_org(p_org);
+  return jsonb_build_object('charged', charged, 'ended', ended, 'stop_stripe_subscriptions', to_jsonb(stop), 'charge', to_jsonb(charge), 'now', v_now);
+end;
+$$;
 revoke execute on function public.billing_monthly_charge(uuid, text, text, boolean, integer, integer, date, date, text, text, text, text) from public, anon, authenticated;
 grant execute on function public.billing_monthly_charge(uuid, text, text, boolean, integer, integer, date, date, text, text, text, text) to service_role;
 
--- Unpaid invoices of something that ended here: nothing is owed for those days, so they're closed in Stripe.
+-- Unpaid invoices of something that ended here, or was canceled in its 14 days: nothing is owed for those days, so they're closed in Stripe.
 create or replace function public.billing_voids_due(p_org uuid default null)
 returns table (organization_id uuid, stripe_invoice_id text, since timestamptz)
 language sql stable security definer set search_path = public
 as $$
-  select x.organization_id, x.stripe_invoice_id, x.ended_at from (
-    select p.organization_id, p.stripe_invoice_id, s.ended_at from billing_payments p join billing_subscriptions s on s.id = p.subscription_id
-     where p.status = 'failed' and s.status = 'ended'
+  select x.organization_id, x.stripe_invoice_id, x.since from (
+    select p.organization_id, p.stripe_invoice_id, coalesce(s.unpaid_canceled_at, s.ended_at) as since from billing_payments p join billing_subscriptions s on s.id = p.subscription_id
+     where p.status = 'failed' and (s.status = 'ended' or s.unpaid_canceled_at is not null)
     union
-    select o.organization_id, o.stripe_invoice_id, s.ended_at from billing_orders o join billing_subscriptions s on s.id = o.subscription_id
-     where o.payment_id is null and s.status = 'ended'
+    select o.organization_id, o.stripe_invoice_id, coalesce(s.unpaid_canceled_at, s.ended_at) from billing_orders o join billing_subscriptions s on s.id = o.subscription_id
+     where o.payment_id is null and (s.status = 'ended' or s.unpaid_canceled_at is not null)
   ) x where x.stripe_invoice_id is not null and (p_org is null or x.organization_id = p_org)
        and not exists (select 1 from billing_voided_invoices v where v.stripe_invoice_id = x.stripe_invoice_id);
 $$;
@@ -1002,7 +1202,7 @@ as $$
   union all
   -- In a failed card's 14 days: the day they end.
   select 'card', o.id, o.name, s.failed_at, null, null, null, null, s.grace_until
-    from billing_subscriptions s join organizations o on o.id = s.organization_id where s.status = 'past_due'
+    from billing_subscriptions s join organizations o on o.id = s.organization_id where s.status = 'past_due' and s.unpaid_canceled_at is null
   union all
   select a.kind, a.organization_id, o.name, a.created_at, a.id, a.amount_cents, a.answer_by, null, null
     from billing_alerts a left join organizations o on o.id = a.organization_id where a.resolved_at is null

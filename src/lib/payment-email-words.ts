@@ -84,7 +84,7 @@ export const renewalWords = (f: EmailFacts, through: string): MailWords => ({
   go: "renew",
 });
 
-export const canceledWords = (f: EmailFacts, o: { on: string; ends: string | null }): MailWords => ({
+export const canceledWords = (f: EmailFacts, o: { on: string; ends: string | null; /** Its charge was never paid, so there's no month to restart. */ again?: boolean }): MailWords => ({
   key: "monthly_canceled",
   vars: {
     date: day(o.on),
@@ -93,7 +93,7 @@ export const canceledWords = (f: EmailFacts, o: { on: string; ends: string | nul
     organization: f.org,
   },
   rows: o.ends ? endsRow(f, o.ends) : [],
-  after: o.ends ? ["Want to keep it? Restart monthly or pay yearly from your Account page."] : f.over,
+  after: o.ends ? [o.again ? `Nothing is owed. Want to keep it? Get ${f.package} again from your Account page.` : "Want to keep it? Restart monthly or pay yearly from your Account page."] : f.over,
   note: null,
   go: "account",
 });

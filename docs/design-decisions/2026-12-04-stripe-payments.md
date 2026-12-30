@@ -127,9 +127,9 @@ Built from the approved v2 mock-ups. Differences, for the owner to accept or cha
 Built from the approved v2 mock-ups (09a–09q, 10c–10i). Differences, for the owner to accept or change at the PR:
 
 - **Refund on a yearly package with an event still to come:** they get back the whole months after that event, and the
-  package stays on through the last month they keep. The mock-ups didn't show this case.
-- **"Get a refund" after the first 30 days** shows on the card too, with the months and the amount in the question.
-- **"Pay now" on a saved yearly card (09b)** leaves out the amount when sales tax is added; the next page shows the total.
+  package stays on through the last month they keep. The mock-ups didn't show this case. Owner, 2026-12-30: **keep**.
+- **"Get a refund" after the first 30 days** shows on the card too, with the months and the amount in the question. Owner, 2026-12-30: **keep, all year**.
+- **"Pay now" on a saved yearly card (09b)** leaves out the amount when sales tax is added; the next page shows the total. Owner, 2026-12-30: **keep**.
 - **After it ended (09f, 09n):** the badge says "Free", and the refund is the first line under it.
 - **One button, then one list (owner, 2026-12-30):** links, buttons, and notes in turn were confusing. The card says
   everything first, then has one main button at most, then a "Manage your package" list whose rows all look the same,
@@ -137,7 +137,9 @@ Built from the approved v2 mock-ups (09a–09q, 10c–10i). Differences, for the
 - **"Manage your package", "What's included", and "What you're using" fold (owner, 2026-12-30):** closed to start, to keep the card short, with no lines around them. The note
   about a team over its limit stays in view.
 - **"All receipts" opens one page** with every payment and its refunds, instead of a link per receipt.
-- **Canceling with a charge unpaid** ends that day, with nothing owed.
+- **Canceling with a charge unpaid** (owner, 2026-12-30: **give them the 14 days**): the package stays on through the 14th day, then
+  moves to Free. Nothing is owed: the invoice is closed in Stripe right away, no reminder goes out, and a payment that
+  still gets through is refunded. "Keep Event Command" opens the order page, which charges a new month.
 - **Added:** "Refund your next year" for a year paid ahead, and a "Payments to check" list on Admin's home (disputes, fraud
   warnings, failed refunds, and anything Stripe hasn't confirmed after a day). Stripe emails the owner about disputes; the
   site doesn't.

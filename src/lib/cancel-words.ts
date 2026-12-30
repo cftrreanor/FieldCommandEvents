@@ -95,7 +95,7 @@ export function cancelView(o: Offer, f: CancelFacts): CancelView {
       link: f.billing === "monthly" ? "Cancel monthly" : `Cancel ${f.name}`,
       title: f.billing === "monthly" ? "Cancel monthly?" : `Cancel ${f.name}?`,
       text: ["Your last charge didn't go through, so there's nothing to refund, and nothing is owed."],
-      ends: { title: `${f.name} ends today, and ${f.org} moves to Free:`, lines: f.ends },
+      ends: { title: o.ends_on ? `${f.name} stays on through ${day(o.ends_on)}, with no more charges.${f.ends.length ? " After that:" : ""}` : `${f.name} ends today, and ${f.org} moves to Free:`, lines: f.ends },
       stay: `Keep ${f.name}`,
       go: f.billing === "monthly" ? "Cancel monthly" : `Cancel ${f.name}`,
     };

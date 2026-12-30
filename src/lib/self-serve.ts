@@ -102,11 +102,12 @@ export async function cardPage(orgId: string, user: SessionUser | null, origin: 
   const ctx = await billingCtx(admin, s);
   const [{ data: org, error }, { data: sub, error: subError }, { data: host, error: hostError }] = await Promise.all([
     admin.from("organizations").select("name, stripe_customer_id, closed_at").eq("id", orgId).single(),
-    admin.from("billing_subscriptions").select("status").eq("organization_id", orgId).neq("status", "ended").maybeSingle(),
+    admin.from("billing_subscriptions").select("status, unpaid_canceled_at").eq("organization_id", orgId).neq("status", "ended").maybeSingle(),
     admin.from("organization_members").select("profiles(email)").eq("organization_id", orgId).eq("role", "owner").limit(1).maybeSingle(),
   ]);
   if (error || subError || hostError) throw error ?? subError ?? hostError;
-  if (org.closed_at || !sub) return null;
+  // Canceled with a charge unpaid: there's nothing left to charge.
+  if (org.closed_at || !sub || sub.unpaid_canceled_at) return null;
   let customer = org.stripe_customer_id as string | null;
   if (!customer) {
     const email = (host?.profiles as unknown as { email: string | null } | null)?.email;

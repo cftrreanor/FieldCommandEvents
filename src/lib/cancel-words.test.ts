@@ -41,6 +41,7 @@ test("a pass, next year, and a charge that never went through", () => {
   assert.match(cancelView({ ...offer, kind: "next", rule: "full" }, { ...facts, through: "2028-06-30" }).text[0], /What you have now stays on through Jun 30, 2028/);
   const u = cancelView({ ...offer, kind: "unpaid", rule: null, cents: 0, tax: 0 }, facts);
   assert.match(u.text[0], /nothing is owed/);
+  assert.equal(cancelView({ ...offer, kind: "unpaid", rule: null, cents: 0, tax: 0, ends_on: "2028-04-14" }, facts).ends?.title, "Event Command stays on through Apr 14, 2028, with no more charges. After that:");
   assert.deepEqual(u.rows, []);
 });
 

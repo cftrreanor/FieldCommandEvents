@@ -128,6 +128,7 @@ export async function loadPayments(org: Organization, o: { team: number; isHost:
     last: last && { cents: total(last), day: chargedOn!, method: last.method, covers_from: last.covers_from, covers_through: last.covers_through },
     taxed: switches.tax && !cert,
     failed: s.status === "past_due" && s.failed_at ? { cents: failed ? total(failed) : s.price_cents, day: utcToZonedDate(s.failed_at as string, tz) } : null,
+    leaving: s.unpaid_canceled_at && utcToZonedDate(s.unpaid_canceled_at as string, tz),
     canceled: s.canceled_at && utcToZonedDate(s.canceled_at as string, tz),
     ends,
     otherCard: other,

@@ -30,6 +30,8 @@ export type PaidFacts = {
   taxed: boolean;
   /** The charge that didn't go through, tax included. */
   failed?: { cents: number; day: string } | null;
+  /** They canceled in a failed charge's 14 days: the day. It stays on through grace_until, and nothing is charged. */
+  leaving?: string | null;
   /** The day they canceled. */
   canceled?: string | null;
   /** What stops when the package ends (B7). */
@@ -93,6 +95,13 @@ export function paidView(f: PaidFacts): PaidView {
     if (n.how !== "paid") v.actions.push(n.how === "saved_card" ? { label: "Cancel this payment", href: KEEP, last: true } : { label: `Keep ${s.name}`, href: KEEP });
   }
 
+  if (s.status === "past_due" && f.leaving && s.grace_until) {
+    v.badge = { tone: "warning", text: `Canceled, ends ${day(s.grace_until)}` };
+    v.lines = [`You canceled on ${day(f.leaving)}. ${s.name} stays on through ${day(s.grace_until)}, with no more charges, and nothing is owed.`];
+    v.ends = stops(s.grace_until);
+    v.actions.push({ label: `Keep ${s.name}`, href: order(s.billing), main: true });
+    return v;
+  }
   if (s.status === "past_due") {
     v.badge = { tone: "warning", text: "Charge didn't go through" };
     const by = s.grace_until ? day(s.grace_until) : null;
@@ -268,7 +277,7 @@ export const switchedWords = (s: string | undefined): { title: string; text: str
         : s === "canceled"
           ? { title: "Monthly is canceled", text: "There are no more charges. We emailed you the details." }
           : s === "stopped"
-            ? { title: "It's canceled", text: "Nothing is owed." }
+            ? { title: "It's canceled", text: "There are no more charges, and nothing is owed." }
             : s === "refunded"
               ? { title: "Your refund is on its way", text: "We email you the details. Banks usually show it within 5 to 10 business days." }
               : s === "restarted"

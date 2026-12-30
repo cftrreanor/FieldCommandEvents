@@ -22027,17 +22027,35 @@ begin
     o := public.billing_card_updated(org, 'cs_slf_1', 'pm_new', 'visa', '1111', null);
     assert o ->> 'payment_method' = 'pm_newer' and (select card_last4 from public.billing_subscriptions where id = sub) = '2222', 'an old page can''t bring its card back';
 
-    -- Canceling with a charge unpaid: nothing owed, it ends, and its invoice is closed in Stripe.
+    -- Canceling with a charge unpaid: nothing owed, its invoice is closed in Stripe, and the rest of the 14 days stays.
     o := public.billing_refund_offer(org, 'package');
-    assert o ->> 'kind' = 'unpaid' and (o ->> 'cents')::int = 0, 'nothing is owed';
-    perform public.billing_cancel(org, dana, 'package', null, 0, 0, null, null);
-    assert (select status = 'ended' from public.billing_subscriptions where id = sub) and (select subscription_status from public.organizations where id = org) = 'canceled', 'on Free';
+    assert o ->> 'kind' = 'unpaid' and (o ->> 'cents')::int = 0 and o ->> 'ends_on' = '2028-04-14', 'nothing is owed, and the 14 days stay';
+    begin perform public.billing_cancel(org, dana, 'package', null, 0, 0, null, null); assert false, 'not what the page showed'; exception when sqlstate 'P0001' then null; end;
+    perform public.billing_cancel(org, dana, 'package', null, 0, 0, '2028-04-14', null);
+    assert (select status = 'past_due' and unpaid_canceled_at is not null and grace_until = '2028-04-14' from public.billing_subscriptions where id = sub)
+       and (select package from public.organizations where id = org) = 'event', 'still on';
+    assert public.billing_refund_offer(org, 'package') is null, 'canceled once';
+    assert (select count(*) from public.billing_emails where organization_id = org and kind = 'canceled' and sent_at is null) >= 1, 'told';
+    assert not exists (select 1 from public.billing_to_check() where organization_id = org and kind = 'card'), 'not a failed card to watch anymore';
+    o := public.billing_card_updated(org, 'cs_slf_3', 'pm_late', 'visa', '3333', dana);
+    assert not (o ->> 'wanted')::boolean and o ->> 'unpaid' is null and (select card_last4 from public.billing_subscriptions where id = sub) = '2222', 'a new card pays nothing now';
     assert (select stripe_invoice_id from public.billing_voids_due(org)) = 'in_slf_2', 'the unpaid invoice is closed';
     assert org in (select public.billing_orgs_due()), 'the server has work to do';
     perform public.billing_void_done(org, 'in_slf_2');
     assert not exists (select 1 from public.billing_voids_due(org)), 'once';
-    -- Stripe charges after it ended: all of it goes back.
+    -- Stripe charges after they canceled: all of it goes back, and monthly doesn't come back on.
     pay := public.billing_monthly_charge(org, 'sub_slf_1', 'in_slf_2', true, 12500, 1031, '2028-04-01', '2028-04-30', 'visa', '2222', 'pi_slf_2');
+    assert (select status = 'past_due' and unpaid_canceled_at is not null from public.billing_subscriptions where id = sub), 'still canceled';
+    -- The last of the 14 days, then Free: canceled, not a failed card, so no "your card failed" email.
+    update public.billing_clocks set now_at = '2028-04-14 18:00+00' where organization_id = org;
+    perform public.billing_run_due(org, false);
+    assert (select status from public.billing_subscriptions where id = sub) = 'past_due', 'on through the last day';
+    update public.billing_clocks set now_at = '2028-04-15 18:00+00' where organization_id = org;
+    perform public.billing_run_due(org, false);
+    assert (select status = 'ended' and end_reason = 'canceled' and canceled_at is not null from public.billing_subscriptions where id = sub)
+       and (select subscription_status from public.organizations where id = org) = 'canceled', 'on Free';
+    assert not exists (select 1 from public.billing_emails where organization_id = org and kind = 'moved_to_free'), 'they canceled it themselves';
+    update public.billing_clocks set now_at = '2028-04-07 18:00+00' where organization_id = org;
     assert (select amount_cents = 12500 and tax_cents = 1031 and given_by = 'automatic' and status = 'due' from public.billing_refunds where payment_id = pay), 'a charge after it ended goes back';
 
     -- Refunds made in one step share an email, and this whole test is one step: put this one in the past.
