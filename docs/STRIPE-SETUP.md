@@ -141,7 +141,8 @@ Do these once:
    subscription past due**. Our site ends it after 14 days and tells the customer. Do this in the live account too,
    before payments start.
 
-Then try each one. Before each, set the situation up again in **QA tools → Payments**:
+Then try each one. Before each, set the situation up again in **QA tools → Payments**. On **Account**, everything except
+the card's main button is inside **Manage your package**: tap it to open the list.
 
 1. **Cancel and get the month back:** set up **Monthly, paid and running**, then on **Account** tap **Cancel monthly**. If
    you haven't published anything, the button says how much comes back. In Stripe, the payment shows **Refunded**.
@@ -152,8 +153,11 @@ Then try each one. Before each, set the situation up again in **QA tools → Pay
    signing in.
 4. **The 14 days running out:** set up the declined card again, and move the QA date ahead 7 days, twice. The account moves
    to Free, and Stripe shows the subscription canceled.
-5. **An event pass:** buy one from an event's Publish step, then tap **Refund this pass** on **Account**.
-6. **Receipts:** on **Account**, tap **All receipts**.
+5. **Canceling in the 14 days:** set up the declined card, then tap **Cancel monthly**. The card says the package stays on
+   through the 14th day, and nothing is owed. In Stripe, the unpaid invoice shows **Void**. Move the QA date past that day,
+   and the account moves to Free.
+6. **An event pass:** buy one from an event's Publish step, then tap **Refund this pass** on **Account**.
+7. **Receipts:** on **Account**, tap **All receipts**.
 
 ---
 
