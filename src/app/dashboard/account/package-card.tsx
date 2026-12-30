@@ -10,7 +10,7 @@ import { FILLED_WIDE, LINK } from "@/lib/button-classes";
 import { dayWords, monthWords, yearWords } from "@/lib/campaign";
 import { accountCampaign, freeContents } from "@/lib/campaign-server";
 import type { Organization } from "@/lib/data";
-import { isOfferedPackage, loadTiers } from "@/lib/package-names";
+import { isOfferedPackage, isSoldPackage, loadTiers } from "@/lib/package-names";
 import { endedPackageSentence, freeLines, holdingEvent, includedLines, loadAccountHost, oneAtATimeLine, typeWords, usageLines, type AccountPlan } from "@/lib/plan";
 import { packageLine } from "@/lib/sign-up";
 import { createAdminClient, type createClient } from "@/lib/supabase/server";
@@ -95,7 +95,9 @@ export async function PackageCard({
   );
   // Card payment is on, or they pay already: any package goes to the order page. During a free pilot with nothing set
   // up, changing it still costs nothing, here.
-  const paying = paid !== null || (payOn && choices?.mode === "ask");
+  // A pilot on a package that isn't sold here (no price yet, or not offered): "Set up payment" starts with choosing one.
+  const pickFirst = payOn && pilotDay !== null && !paid && !tiers.some((t) => t.code === plan.package && isSoldPackage(t));
+  const paying = paid !== null || (payOn && choices?.mode === "ask") || pickFirst;
   const orders: PackageOption[] =
     host.isMe && paying
       ? tiers.flatMap((t) =>
@@ -105,6 +107,7 @@ export async function PackageCard({
         )
       : [];
   const canChoose = orders.length ? payOn : options.length > 0 && !(choices!.mode === "switch" && options.every((o) => o.current));
+  const canPick = pickFirst && orders.length > 0;
   const word = org.subscription_status === "trialing" ? "trial" : "pilot";
   return (
     <Card id="plan">
@@ -119,10 +122,11 @@ export async function PackageCard({
           </div>
           <p className="mt-2 text-sm">
             You can use everything in it now.
-            {host.isMe && payOn && <> Set up payment to keep {shown.package_name} after {dayWords(pilotDay)}. Nothing is charged before then.</>}
-            {host.isMe && !payOn && <> When you&apos;re ready to keep it, write to us at {mailto}, and a real person helps you set up payment.</>}
+            {canPick && <> To carry on after {dayWords(pilotDay)}, choose a package and set up payment. Nothing is charged before then.</>}
+            {host.isMe && payOn && !pickFirst && <> Set up payment to keep {shown.package_name} after {dayWords(pilotDay)}. Nothing is charged before then.</>}
+            {host.isMe && (!payOn || (pickFirst && !canPick)) && <> When you&apos;re ready to keep it, write to us at {mailto}, and a real person helps you set up payment.</>}
           </p>
-          {host.isMe && payOn && (
+          {host.isMe && payOn && !pickFirst && (
             <Link href="/dashboard/order" className={`${FILLED_WIDE} mt-3`}>
               Set up payment
             </Link>
@@ -142,7 +146,7 @@ export async function PackageCard({
             {oneAtATimeLine(shown)}
           </p>
         ))}
-      {canChoose && <ChoosePackage mode={orders.length ? "order" : choices!.mode} options={orders.length ? orders : options} now={shown.package_name} filled={Boolean(using)} openAtFirst={openPicker} />}
+      {canChoose && <ChoosePackage mode={orders.length ? "order" : choices!.mode} options={orders.length ? orders : options} now={shown.package_name} filled={Boolean(using) || canPick} openAtFirst={openPicker} label={canPick ? "Set up payment" : undefined} />}
       {pilotDay && !paid && (
         <p className="mt-3 text-sm text-muted">
           Your {word} runs through {dayWords(pilotDay)}. If you don&apos;t set up payment by then, your account moves to the {freeData?.name ?? "free"} package, and you keep everything you&apos;ve made.

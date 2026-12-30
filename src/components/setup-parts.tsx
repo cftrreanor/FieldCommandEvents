@@ -146,7 +146,8 @@ export function ChoiceRows<T extends string>({
         {items.map((o) => (
           <div key={o.value}>
             <label className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 ${value === o.value ? "border-brand bg-brand-soft ring-1 ring-brand" : error ? "border-danger" : "border-field-border"}`}>
-              <input type="radio" name={name} checked={value === o.value} onChange={() => onChange(o.value)} className="team-radio size-5 shrink-0" />
+              {/* autoComplete off: going Back, a browser puts its old tick back while the page starts from its own choice. */}
+              <input type="radio" name={name} autoComplete="off" checked={value === o.value} onChange={() => onChange(o.value)} className="team-radio size-5 shrink-0" />
               <span className="text-sm">
                 <span className="block font-semibold">{o.label}</span>
                 {o.sub && <span className="block text-muted">{o.sub}</span>}

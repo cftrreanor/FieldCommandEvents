@@ -301,6 +301,10 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
   alerts, Cloudflare Turnstile on public forms
 
 ## Recent changes (newest first)
+- 2026-12-30 (branch claude/festive-hopper-jtpvat, PR pending): Set up payment opens the package choices first when the
+  account's package isn't sold online (no yearly price, or not offered), instead of a dead end. Payment pages turn off Stripe's Managed Payments, which refused every
+  order when it was on by default, and take a card or bank account only (#30). Going Back to the order page keeps
+  the choices made there, and QA tools show Clear payments after an order you place yourself. No database update.
 - 2026-12-29 (branch claude/festive-hopper-jtpvat, PR pending): Stripe payments, part 2 of 6: ordering and paying. The
   order page (`/dashboard/order`: packages, passes, renewals, switches, tax-exempt, the teacher rate by school email),
   coming back from Stripe, Account's paid states, buying a pass or package at Publish, payment setup at first sign-in,

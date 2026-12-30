@@ -130,6 +130,10 @@ export async function openCheckout(ctx: Ctx, o: OrderRow, customer: string, w: C
   const metadata = { ...about(o), tax_key: taxKey };
   const tax = ctx.taxOn ? { automatic_tax: { enabled: true } } : {};
   const base = { customer, client_reference_id: o.id, success_url: w.successUrl, cancel_url: w.cancelUrl, metadata };
+  // Stripe's Managed Payments (Stripe as the seller, with its own tax, receipts, and refunds) can be on by default for
+  // an account, and then refuses these orders. We're the seller, so it's off for every page that takes a payment.
+  // Card (Apple Pay and Google Pay included) or bank account only, whatever else the Stripe account offers (#30).
+  const ours = { managed_payments: { enabled: false }, allowed_payment_method_types: ["card", "us_bank_account"] } satisfies Partial<Stripe.Checkout.SessionCreateParams>;
   let params: Stripe.Checkout.SessionCreateParams;
   if (o.mode === "save_card") {
     params = {
@@ -142,11 +146,12 @@ export async function openCheckout(ctx: Ctx, o: OrderRow, customer: string, w: C
     };
   } else if (o.kind === "monthly") {
     const price = await packagePrice(ctx.s, { code: o.package_code!, name: w.name.split(",")[0], rate: o.rate, billing: "monthly", cents: o.price_cents });
-    params = { ...base, ...tax, mode: "subscription", line_items: [{ price, quantity: 1 }], subscription_data: { metadata: about(o), description: w.detail } };
+    params = { ...base, ...tax, ...ours, mode: "subscription", line_items: [{ price, quantity: 1 }], subscription_data: { metadata: about(o), description: w.detail } };
   } else {
     params = {
       ...base,
       ...tax,
+      ...ours,
       mode: "payment",
       line_items: [{ price_data: { currency: "usd", unit_amount: o.due_cents, tax_behavior: "exclusive", product_data: { name: w.name, description: w.detail } }, quantity: 1 }],
       payment_intent_data: { description: `${w.name}, ${w.detail}`, metadata: about(o) },

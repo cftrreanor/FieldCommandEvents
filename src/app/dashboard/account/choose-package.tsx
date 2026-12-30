@@ -21,7 +21,7 @@ export type PackageOption = {
 };
 
 /** "Change package" (a pilot: it changes at once) or "Choose a package" (after it: a request to us), and what happened. */
-export function ChoosePackage({ mode, options, now, filled, openAtFirst }: { mode: "switch" | "ask" | "order"; options: PackageOption[]; now: string; filled: boolean; openAtFirst: boolean }) {
+export function ChoosePackage({ mode, options, now, filled, openAtFirst, label }: { mode: "switch" | "ask" | "order"; options: PackageOption[]; now: string; filled: boolean; openAtFirst: boolean; /** The button's words, when choosing is the first step of something else ("Set up payment"). */ label?: string }) {
   const [open, setOpen] = useState(openAtFirst);
   const [pick, setPick] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +79,7 @@ export function ChoosePackage({ mode, options, now, filled, openAtFirst }: { mod
         </div>
       )}
       <Button type="button" variant={filled ? "primary" : "secondary"} className="mt-3 w-full" onClick={show}>
-        {change || (order && options.some((o) => o.current)) ? "Change package" : "Choose a package"}
+        {label ?? (change || (order && options.some((o) => o.current)) ? "Change package" : "Choose a package")}
       </Button>
       <SetupDrawer
         open={open}

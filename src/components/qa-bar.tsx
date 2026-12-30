@@ -112,18 +112,21 @@ async function reviewerPayments(reviewer: string): Promise<QaPaymentsData | null
   const tz = (member?.organizations as unknown as { default_timezone: string } | null)?.default_timezone ?? "America/Chicago";
   if (!orgId) return null;
   const state = await loadQaPaymentState(admin, orgId);
-  const [{ count, error: countError }, { data: draft, error: draftError }, live] = await Promise.all([
+  const [{ count, error: countError }, { data: draft, error: draftError }, live, { data: order, error: orderError }] = await Promise.all([
     state
       ? admin.from("qa_outbox").select("id", { count: "exact", head: true }).gte("created_at", state.set_at)
       : Promise.resolve({ count: 0, error: null }),
     admin.from("events").select("id").eq("organization_id", orgId).eq("status", "draft").order("created_at", { ascending: false }).limit(1).maybeSingle(),
     pricingPageLive(),
+    admin.from("billing_orders").select("id").eq("organization_id", orgId).limit(1).maybeSingle(),
   ]);
   // Only the count and the Publish link go missing if these fail; the section still works.
   if (countError) console.error("Counting the QA outbox failed", countError);
   if (draftError) console.error("Finding a draft event for Publish failed", draftError);
+  if (orderError) console.error("Finding the test account's orders failed", orderError);
   return {
     state,
+    ordered: Boolean(order),
     realToday: dayIn(new Date().toISOString(), tz),
     stripeOn: stripe() !== null,
     outboxCount: count ?? 0,
