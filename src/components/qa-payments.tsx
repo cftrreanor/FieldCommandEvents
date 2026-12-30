@@ -11,6 +11,8 @@ import { READY_MADE, ROWS, START, allowed, dayWords, moveTargets, pick, readyWor
 /** What the QA bar loads for the Payments section (src/components/qa-bar.tsx). */
 export type QaPaymentsData = {
   state: QaPaymentState | null;
+  /** They've placed an order themselves, so there's something to clear without a situation. */
+  ordered: boolean;
   /** The real date today, in the account's time zone ("2026-12-16"), for "(really Dec 16, 2026)". */
   realToday: string;
   stripeOn: boolean;
@@ -83,6 +85,22 @@ function Pick({ data, onSetEach, compact = false }: { data: QaPaymentsData; onSe
       <Button variant="secondary" className="mt-4 w-full" disabled={pending} onClick={onSetEach}>
         Or set each one
       </Button>
+      {!compact && data.ordered && (
+        // An order they placed themselves, with no situation set.
+        <div className="mt-2">
+          <Clear
+            pending={pending}
+            onClear={() => {
+              setError(null);
+              start(async () => {
+                const done = await clearQaPayments();
+                if (done.error) return setError(done.error);
+                router.refresh();
+              });
+            }}
+          />
+        </div>
+      )}
     </>
   );
 }
@@ -194,25 +212,31 @@ function Ready({ data, state, onSetEach }: { data: QaPaymentsData; state: QaPaym
       </details>
 
       <div className="mt-4 border-t border-border pt-4">
-        <button
-          type="button"
-          disabled={pending}
-          onClick={async () => {
-            const ok = await confirmDialog({
-              title: "Clear payments on your test account?",
-              message: "This takes off the payment situation and its QA date, and puts your account's package back as it was. Your test events stay.",
-              confirmLabel: "Clear payments",
-              cancelLabel: "Keep them",
-              danger: true,
-            });
-            if (ok) run(clearQaPayments);
-          }}
-          className="inline-flex min-h-11 items-center font-semibold text-danger underline underline-offset-4"
-        >
-          Clear payments on my test account
-        </button>
+        <Clear pending={pending} onClear={() => run(clearQaPayments)} />
       </div>
     </>
+  );
+}
+
+function Clear({ pending, onClear }: { pending: boolean; onClear: () => void }) {
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      onClick={async () => {
+        const ok = await confirmDialog({
+          title: "Clear payments on your test account?",
+          message: "This takes off its payments, orders, and any payment situation and QA date, and puts your account's package back as it was. Your test events stay.",
+          confirmLabel: "Clear payments",
+          cancelLabel: "Keep them",
+          danger: true,
+        });
+        if (ok) onClear();
+      }}
+      className="inline-flex min-h-11 items-center font-semibold text-danger underline underline-offset-4"
+    >
+      Clear payments on my test account
+    </button>
   );
 }
 

@@ -44,6 +44,13 @@ export function OrderForm({ first, ask: start, back, left }: { first: Ok; ask: A
   const update = (next: Ask) => {
     setAsk(next);
     setProblem(null);
+    // In the address too, so leaving and coming Back opens on the same choices.
+    const here = new URLSearchParams(window.location.search);
+    here.delete("left");
+    here.set("billing", next.billing);
+    if (next.when) here.set("when", next.when);
+    else here.delete("when");
+    window.history.replaceState(null, "", `?${here}`);
     const n = ++latest.current;
     startUpdate(async () => {
       try {
@@ -414,7 +421,7 @@ function Exempt({ checked, certificate, error, onChecked, onChanged }: { checked
     <div>
       <div className="flex items-center">
         <label className="flex min-h-11 cursor-pointer items-center gap-3 text-base">
-          <input type="checkbox" checked={checked} disabled={busy} onChange={(e) => (certificate && !e.target.checked ? remove(true) : onChecked(e.target.checked))} className="size-5 accent-[var(--brand)]" />
+          <input type="checkbox" autoComplete="off" checked={checked} disabled={busy} onChange={(e) => (certificate && !e.target.checked ? remove(true) : onChecked(e.target.checked))} className="size-5 accent-[var(--brand)]" />
           Our group is tax-exempt
         </label>
         <button type="button" aria-expanded={about} aria-controls={id} aria-label="About being tax-exempt" onClick={() => setAbout(!about)} className="inline-flex size-11 items-center justify-center text-brand dark:text-foreground">
