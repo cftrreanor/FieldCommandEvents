@@ -132,7 +132,8 @@ export async function openCheckout(ctx: Ctx, o: OrderRow, customer: string, w: C
   const base = { customer, client_reference_id: o.id, success_url: w.successUrl, cancel_url: w.cancelUrl, metadata };
   // Stripe's Managed Payments (Stripe as the seller, with its own tax, receipts, and refunds) can be on by default for
   // an account, and then refuses these orders. We're the seller, so it's off for every page that takes a payment.
-  const ours = { managed_payments: { enabled: false } };
+  // Card (Apple Pay and Google Pay included) or bank account only, whatever else the Stripe account offers (#30).
+  const ours = { managed_payments: { enabled: false }, allowed_payment_method_types: ["card", "us_bank_account"] } satisfies Partial<Stripe.Checkout.SessionCreateParams>;
   let params: Stripe.Checkout.SessionCreateParams;
   if (o.mode === "save_card") {
     params = {

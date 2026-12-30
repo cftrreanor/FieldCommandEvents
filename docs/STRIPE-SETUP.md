@@ -110,7 +110,9 @@ Do these once, before your first test order:
 
 5. **Managed Payments off:** in Stripe, go to **Settings → Managed Payments** and turn off using it by default (in the
    sandbox now, and in the live account before payments start). It makes Stripe the seller, with its own tax and refunds.
-6. **Prices:** the QA site has its own prices. In **Admin → Packages**, check that every package and event pass has
+6. **Bank account payments on:** in Stripe, go to **Settings → Payments → Payment methods** and turn on **ACH Direct
+   Debit**. The site leaves out Klarna, Affirm, Cash App, and the rest, even if they're on there.
+7. **Prices:** the QA site has its own prices. In **Admin → Packages**, check that every package and event pass has
    one. A package with no yearly price isn't offered on the order page.
 
 Then place a test order:
