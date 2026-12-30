@@ -48,6 +48,14 @@ test("a pass is paid once on Stripe's page, and a second try gets the same page"
   assert.equal(options.idempotencyKey, "checkout_o1");
 });
 
+test("we're the seller: Managed Payments is off on every page that takes a payment, even when it's on by default", async () => {
+  const f = fake({ "checkout.sessions.create": SESSION, "prices.list": { data: [{ id: "price_1", unit_amount: 12500 }] } });
+  await openCheckout(f.ctx, ORDER, "cus_1", WORDS, "off");
+  await openCheckout(f.ctx, { ...ORDER, kind: "monthly", package_code: "event", event_type: null, event_id: null, price_cents: 12500, due_cents: 12500 }, "cus_1", { ...WORDS, name: "Event Command, monthly" }, "off");
+  const pages = f.find("checkout.sessions.create").map((c) => c.args[0] as { mode: string; managed_payments: unknown });
+  assert.deepEqual(pages.map((x) => [x.mode, x.managed_payments]), [["payment", { enabled: false }], ["subscription", { enabled: false }]]);
+});
+
 test("saving a card charges nothing and takes cards only", async () => {
   const f = fake({ "checkout.sessions.create": SESSION }, {}, true);
   await openCheckout(f.ctx, { ...ORDER, kind: "yearly", mode: "save_card", package_code: "event" }, "cus_1", { ...WORDS, note: "Nothing is charged today." }, "off");
