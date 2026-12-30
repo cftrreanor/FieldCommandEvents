@@ -188,7 +188,7 @@ export default function TermsPage() {
         <H2 id="integrations" />
         <ul className={list}>
           <li>
-            You may connect accounts from other services, such as Zoom (and, when offered, Google), to have the Services make video meetings for
+            You may connect accounts from other services, such as Zoom or Google, to have the Services make video meetings for
             your bookings. When you connect one, you authorize us to act in that account only as described on our help pages and in our{" "}
             {privacyLink}.
           </li>
