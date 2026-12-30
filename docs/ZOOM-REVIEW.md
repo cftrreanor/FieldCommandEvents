@@ -7,7 +7,7 @@ meeting for each family".
 ## Before you submit (checklist)
 
 - [x] `/privacy` and `/help/zoom` are live (PR 529), and the owner cleared `/privacy` after a call with the attorney
-- [ ] A Terms of Use page is live (Zoom asks for its address; the attorney is drafting it)
+- [x] A Terms of Use page is live: https://www.fieldcommandevents.com/terms
 - [x] Scopes in Zoom are exactly the five below, including `meeting:read:meeting` (added 2026-12-20)
 - [x] The removal notice address and `ZOOM_WEBHOOK_SECRET` are set (SETUP-GUIDE step 5)
 - [ ] Vercel has the **Production** `ZOOM_CLIENT_ID` and `ZOOM_CLIENT_SECRET` (reviewers use the Production pair). Your
@@ -29,7 +29,7 @@ meeting for each family".
 - **Links:**
   - Developer and support: `https://www.fieldcommandevents.com`, support email `product@fieldcommandevents.com`
   - Privacy policy: `https://www.fieldcommandevents.com/privacy`
-  - Terms of use: (the Terms page, once live)
+  - Terms of use: https://www.fieldcommandevents.com/terms
   - Documentation: `https://www.fieldcommandevents.com/help/zoom`
   - Support URL: `https://www.fieldcommandevents.com/help/zoom#questions`
 - **Images:** 1200 × 780 PNG screenshots: the Account page's Video accounts card, Where you'll meet with the Zoom choice,

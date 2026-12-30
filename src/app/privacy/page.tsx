@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { HeaderBar, headerLinkClass } from "@/components/logo";
 import { SiteFooter } from "@/components/site-footer";
-import { STUDENT_PRIVACY_PAGE } from "@/lib/audiences";
+import { STUDENT_PRIVACY_PAGE, TERMS_PAGE } from "@/lib/audiences";
 import { brand } from "@/lib/brand";
 import { collected, deleted, providers, underEighteen } from "@/lib/privacy-facts";
 
@@ -351,8 +351,11 @@ export default function PrivacyPolicyPage() {
         <p className={p}>The current version of this Policy will be made available through Company&apos;s website.</p>
         <p className={p}>This Policy describes Company&apos;s privacy practices and does not independently replace or modify the parties&apos; binding contractual obligations.</p>
         <p className={p}>
-          Subscribers&apos; access to and use of the Services are governed by the applicable SaaS Terms of Service and any additional written
-          agreements between Company and Subscriber.
+          Subscribers&apos; access to and use of the Services are governed by the applicable SaaS{" "}
+          <Link href={TERMS_PAGE.path} className={linkClass}>
+            Terms of Service
+          </Link>{" "}
+          and any additional written agreements between Company and Subscriber.
         </p>
 
         <h2 id="contact" className={h2}>
