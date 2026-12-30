@@ -124,7 +124,7 @@ Built from the approved v2 mock-ups. Differences, for the owner to accept or cha
 
 ## Part 3 build notes (2026-12-30)
 
-Built from the approved v2 mock-ups (09a–09q, 10c–10i). Differences, for the owner to accept or change at the PR:
+Built from the approved v2 mock-ups (09a–09q, 10c–10i). Differences, reviewed with the owner on 2026-12-30:
 
 - **Refund on a yearly package with an event still to come:** they get back the whole months after that event, and the
   package stays on through the last month they keep. The mock-ups didn't show this case. Owner, 2026-12-30: **keep**.
@@ -140,6 +140,6 @@ Built from the approved v2 mock-ups (09a–09q, 10c–10i). Differences, for the
 - **Canceling with a charge unpaid** (owner, 2026-12-30: **give them the 14 days**): the package stays on through the 14th day, then
   moves to Free. Nothing is owed: the invoice is closed in Stripe right away, no reminder goes out, and a payment that
   still gets through is refunded. "Keep Event Command" opens the order page, which charges a new month.
-- **Added:** "Refund your next year" for a year paid ahead, and a "Payments to check" list on Admin's home (disputes, fraud
+- **Added (owner, 2026-12-30: keep both):** "Refund your next year" for a year paid ahead, and a "Payments to check" list on Admin's home (disputes, fraud
   warnings, failed refunds, and anything Stripe hasn't confirmed after a day). Stripe emails the owner about disputes; the
   site doesn't.
