@@ -415,6 +415,99 @@ export async function downgradeMonthly(ctx: Ctx, m: Omit<MonthlySwitch, "daysLef
 /** Monthly makes no more charges after this month, because something follows it. */
 export const endMonthly = (ctx: Ctx, subscription: string) => ctx.s.subscriptions.update(subscription, { cancel_at_period_end: true });
 
+/** Canceled monthly carries on: the next charge is on its usual day. */
+export const restartMonthly = (ctx: Ctx, subscription: string) => ctx.s.subscriptions.update(subscription, { cancel_at_period_end: false });
+
+// A new card -------------------------------------------------------------------------------------------------------------
+/** Stripe's secure page to save a new card (#26). Nothing is charged on it. */
+export async function openCardPage(ctx: Ctx, o: { orgId: string; customer: string; user: string | null; note: string | null; successUrl: string; cancelUrl: string }): Promise<string> {
+  const metadata = { organization_id: o.orgId, update_card: "1", ...(o.user ? { user_id: o.user } : {}) };
+  const session = await ctx.s.checkout.sessions.create({
+    mode: "setup",
+    customer: o.customer,
+    allowed_payment_method_types: ["card"],
+    // No Link, for the same reason as an order's page (openCheckout).
+    wallet_options: { link: { display: "never" } },
+    success_url: o.successUrl,
+    cancel_url: o.cancelUrl,
+    metadata,
+    setup_intent_data: { description: "New card", metadata },
+    ...(o.note ? { custom_text: { submit: { message: o.note } } } : {}),
+  });
+  if (!session.url) throw new Error(`Stripe gave no page to update the card for account ${o.orgId}`);
+  return session.url;
+}
+
+export type CardResult = { org: string; result: "open" | "saved" | "paid" | "declined" | "nothing" };
+type CardSave = { wanted: boolean; payment_method: string | null; subscriptions: string[]; unpaid: "monthly" | "yearly" | null; subscription: string | null; order: string | null; invoice: string | null };
+
+/**
+ * A new card is saved on Stripe's page: every charge still to come uses it, and one that didn't go through is charged
+ * right away. The webhook and the page they come back to both run this; a card is only taken over once.
+ */
+export async function finishCard(ctx: Ctx, sessionId: string, paidMonth: (invoice: Stripe.Invoice) => Promise<unknown>): Promise<CardResult> {
+  const session = await ctx.s.checkout.sessions.retrieve(sessionId, { expand: ["setup_intent.payment_method"] });
+  const org = session.metadata?.organization_id;
+  if (!org || session.metadata?.update_card !== "1") throw new Error(`Checkout session ${sessionId} isn't for a new card`);
+  if (session.status !== "complete") return { org, result: "open" };
+  const intent = typeof session.setup_intent === "object" ? session.setup_intent : null;
+  const pm = intent && typeof intent.payment_method === "object" ? intent.payment_method : null;
+  const customer = idOf(session.customer);
+  if (!pm || !customer) throw new Error(`Checkout session ${sessionId} saved no card`);
+  const saved = await ctx.rpc<CardSave>("billing_card_updated", {
+    p_org: org,
+    p_session: session.id,
+    p_payment_method: pm.id,
+    p_card_brand: cardName(pm.card?.brand),
+    p_card_last4: pm.card?.last4 ?? null,
+    p_user: session.metadata?.user_id ?? null,
+  });
+  if (!saved.wanted || !saved.payment_method) return { org, result: "nothing" };
+  await ctx.s.customers.update(customer, { invoice_settings: { default_payment_method: saved.payment_method } });
+  for (const id of saved.subscriptions) await ctx.s.subscriptions.update(id, { default_payment_method: saved.payment_method });
+  if (!saved.unpaid) return { org, result: "saved" };
+  const paid = await payAgain(ctx, { ...saved, payment_method: saved.payment_method }, paidMonth);
+  return { org, result: paid === null ? "saved" : paid ? "paid" : "declined" };
+}
+
+/** Try a charge that didn't go through again, now. Null when Stripe has nothing open to pay. */
+export async function payAgain(ctx: Ctx, o: Pick<CardSave, "subscription" | "order" | "invoice"> & { payment_method: string }, paidMonth: (invoice: Stripe.Invoice) => Promise<unknown>): Promise<boolean | null> {
+  let id = o.invoice;
+  if (!id && o.subscription) id = idOf((await ctx.s.subscriptions.retrieve(o.subscription)).latest_invoice);
+  if (!id) return null;
+  let invoice = await ctx.s.invoices.retrieve(id);
+  if (invoice.status === "open") {
+    try {
+      invoice = await ctx.s.invoices.pay(id, { off_session: true, payment_method: o.payment_method });
+    } catch (e) {
+      invoice = await ctx.s.invoices.retrieve(id);
+      // Paid a moment ago, by the other of the two that run this.
+      if (invoice.status !== "paid") {
+        if (declined(e)) return false;
+        throw e;
+      }
+    }
+  }
+  if (invoice.status !== "paid") return null;
+  if (o.order) await invoicePaid(ctx, o.order, invoice);
+  else await paidMonth(invoice);
+  return true;
+}
+
+/** Close an unpaid invoice nobody owes anymore. True once Stripe has it closed (or it was paid after all). */
+export async function closeInvoice(ctx: Ctx, id: string): Promise<boolean> {
+  try {
+    const invoice = await ctx.s.invoices.retrieve(id);
+    if (invoice.status === "draft") await ctx.s.invoices.del(id);
+    else if (invoice.status === "open" || invoice.status === "uncollectible") await ctx.s.invoices.voidInvoice(id);
+    return true;
+  } catch (e) {
+    if (ctx.testMode && code(e) === "resource_missing") return true;
+    console.error(`Closing Stripe invoice ${id} failed`, e);
+    return false;
+  }
+}
+
 // Refunds ---------------------------------------------------------------------------------------------------------------
 export type RefundRow = { id: string; amount_cents: number; tax_cents: number; stripe_payment_intent_id: string | null; stripe_invoice_id: string | null };
 

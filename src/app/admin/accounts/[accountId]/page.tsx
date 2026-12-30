@@ -19,6 +19,7 @@ import { emailItems, noteItems, Timeline } from "../../timeline";
 import { SponsorsAddOn } from "../addons-panel";
 import { ClosureForm, NoteActionForm } from "../closure-form";
 import { PlanForm } from "../plan-form";
+import { PaymentsPanel } from "../payments-panel";
 import { PackageForm, PassForm, TeacherUpgradeForm } from "../package-form";
 import { loadTiers, packageChoices } from "@/lib/package-names";
 import { dollars, loadAccountPlan, packageLabel, rateLabel, usageLines } from "@/lib/plan";
@@ -359,6 +360,8 @@ export default async function AccountPage({ params }: PageProps<"/admin/accounts
               </ul>
             </Panel>
           )}
+
+          <PaymentsPanel orgId={accountId} timezone={account.default_timezone || ADMIN_TZ} />
 
           {hasPackages && (
             <Panel title="Event passes">

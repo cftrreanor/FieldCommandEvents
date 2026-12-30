@@ -10,7 +10,7 @@ import type Stripe from "stripe";
 
 export type Db = {
   /** A database function (service role). */
-  rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string; code?: string } | null }>;
+  rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { message: string; code?: string } | null; data?: unknown }>;
   /** The account by id or by Stripe customer, with its time zone (dates are its calendar days). */
   account: (by: { id?: string | null; customer?: string | null }) => Promise<{ id: string; timezone: string } | null>;
   /** The subscription as it is in Stripe right now, with its card; null when it's gone. */
@@ -21,6 +21,10 @@ export type Db = {
   finishInvoice?: (order: string, invoice: Stripe.Invoice) => Promise<void>;
   /** A bank payment for an order failed days later, and it's closed: tell the person who paid. */
   bankFailed?: (order: string) => Promise<void>;
+  /** A new card was saved on Stripe's page. */
+  finishCard?: (session: string) => Promise<void>;
+  /** Every refund of a payment, as Stripe has them now. */
+  refunds?: (paymentIntent: string) => Promise<Stripe.Refund[]>;
   /** The card that paid an invoice. */
   cardFor?: (invoice: Stripe.Invoice) => Promise<{ brand: string | null; last4: string | null; paymentIntent: string | null }>;
 };
@@ -49,8 +53,9 @@ const meta = (m: Stripe.Metadata | null | undefined, key: string) => {
 };
 
 async function call(db: Db, fn: string, args: Record<string, unknown>) {
-  const { error } = await db.rpc(fn, args);
+  const { error, data } = await db.rpc(fn, args);
   if (error) throw new RetryLater(`${fn}: ${error.message}`);
+  return data;
 }
 
 /** Checkout paid: a pass or a year (one-time), or the start of monthly (subscription). */
@@ -59,6 +64,10 @@ async function checkoutPaid(session: Stripe.Checkout.Session, db: Db): Promise<O
   if (!acct) return { result: "ignored", organizationId: null, note: "No account for this Checkout session" };
   if (meta(session.metadata, "order_id") && db.finishOrder) {
     await db.finishOrder(session);
+    return { result: "handled", organizationId: acct.id };
+  }
+  if (meta(session.metadata, "update_card") && db.finishCard) {
+    await db.finishCard(session.id);
     return { result: "handled", organizationId: acct.id };
   }
   if (session.payment_status !== "paid" && session.payment_status !== "no_payment_required") {
@@ -189,9 +198,28 @@ async function bankFailed(session: Stripe.Checkout.Session, db: Db): Promise<Out
   return { result: "handled", organizationId: meta(session.metadata, "organization_id") };
 }
 
+/** A refund, ours or one given in Stripe's own pages: recorded once (billing_refund_seen). */
+async function refunded(charge: Stripe.Charge, db: Db): Promise<Outcome> {
+  const intent = idOf(charge.payment_intent);
+  if (!intent || !db.refunds) return { result: "ignored", organizationId: null, note: "Not one of our payments" };
+  let org: string | null = null;
+  for (const r of await db.refunds(intent)) {
+    if (r.status === "failed" || r.status === "canceled") continue;
+    const id = meta(r.metadata, "refund_id");
+    org = ((await call(db, "billing_refund_seen", { p_payment_intent: intent, p_stripe_refund: r.id, p_cents: r.amount, p_refund: id })) as string | null) ?? org;
+  }
+  return org ? { result: "handled", organizationId: org } : { result: "ignored", organizationId: null, note: "Not one of our payments" };
+}
+
+/** Something for our team to look at (Admin, "Payments to check"). */
+async function alert(db: Db, kind: "dispute" | "fraud_warning" | "refund_failed", o: { id: string; intent: string | null; cents: number | null; by?: number | null }): Promise<Outcome> {
+  const org = await call(db, "billing_alert", { p_payment_intent: o.intent, p_kind: kind, p_stripe_id: o.id, p_cents: o.cents, p_answer_by: o.by ? new Date(o.by * 1000).toISOString() : null });
+  return { result: "handled", organizationId: (org as string | null) ?? null };
+}
+
 type Handler = (event: Stripe.Event, db: Db) => Promise<Outcome>;
 
-/** Each event type we act on. Later updates add more here (invoices, refunds, disputes, saved cards). */
+/** Each event type we act on. Later updates add more here (Stripe's own invoices). */
 export const HANDLERS: Partial<Record<Stripe.Event["type"], Handler>> = {
   "checkout.session.completed": (e, db) => checkoutPaid(e.data.object as Stripe.Checkout.Session, db),
   "checkout.session.async_payment_succeeded": (e, db) => checkoutPaid(e.data.object as Stripe.Checkout.Session, db),
@@ -202,6 +230,19 @@ export const HANDLERS: Partial<Record<Stripe.Event["type"], Handler>> = {
   "customer.subscription.deleted": (e, db) => subscriptionSeen(e.data.object as Stripe.Subscription, db, true),
   "invoice.paid": (e, db) => monthlyCharge(e.data.object as Stripe.Invoice, db, true),
   "invoice.payment_failed": (e, db) => monthlyCharge(e.data.object as Stripe.Invoice, db, false),
+  "charge.refunded": (e, db) => refunded(e.data.object as Stripe.Charge, db),
+  "refund.failed": (e, db) => {
+    const r = e.data.object as Stripe.Refund;
+    return alert(db, "refund_failed", { id: r.id, intent: idOf(r.payment_intent), cents: r.amount });
+  },
+  "charge.dispute.created": (e, db) => {
+    const d = e.data.object as Stripe.Dispute;
+    return alert(db, "dispute", { id: d.id, intent: idOf(d.payment_intent), cents: d.amount, by: d.evidence_details?.due_by });
+  },
+  "radar.early_fraud_warning.created": (e, db) => {
+    const w = e.data.object as Stripe.Radar.EarlyFraudWarning;
+    return alert(db, "fraud_warning", { id: w.id, intent: idOf(w.payment_intent), cents: null });
+  },
 };
 
 /** Do what this event means for us. Throws RetryLater when the database couldn't record it. */

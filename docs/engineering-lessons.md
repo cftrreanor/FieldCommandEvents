@@ -209,6 +209,11 @@ sending, React rebuilt the check, and its pass was gone: live, nobody could have
 without their own id said yes for co-hosts (2026-12-29, found in code review).
 - **Check:** a question about the signed-in person filters by their id, and one about their accounts skips closed ones.
 
+## E22. A database client can't be a prop
+Admin's account page crashed because a server component was handed the Supabase client as a prop: React copies props to
+describe the page in development, and that object can't be copied. **Rule:** a server component that reads the database
+makes its own client; pass ids and plain values only. (Stripe part 3, found running the page, 2026-12-30.)
+
 ## Retired and merged numbers
 
 None yet. When a number loses its heading, add a line here (`- E7: merged into E2`, or `- E7: retired`) and don't
@@ -237,6 +242,7 @@ reuse it.
 - [ ] **E19** No server page imports a class name from a "use client" file
 - [ ] **E20** Every new public form tried with the bot check switched on; the request carries its pass
 - [ ] **E21** Questions about the signed-in person filter by their own id, and skip closed accounts
+- [ ] **E22** A server component never gets a database client as a prop: it makes its own (the page crashes in development)
 - [ ] The project rules: grants in the same migration file, safe to run twice, functions redefined from their latest version, a security test for every RLS and security-definer change
 - [ ] `npm run lint && npm run typecheck && npm test && npm run test:db && npm run build` pass
 

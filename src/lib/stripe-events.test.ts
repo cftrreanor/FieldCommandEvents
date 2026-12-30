@@ -156,9 +156,30 @@ test("a failed monthly charge, and a retry Stripe should make when the subscript
 
 test("other events are recorded and left alone", async () => {
   const { db, calls } = fakeDb();
-  assert.equal((await handleStripeEvent(event("charge.dispute.created", {}), db)).result, "ignored");
+  assert.equal((await handleStripeEvent(event("customer.updated", {}), db)).result, "ignored");
   assert.equal(calls.length, 0);
   assert.ok(Object.keys(HANDLERS).includes("invoice.payment_failed"));
+});
+
+test("a refund given in Stripe, or ours told back, is recorded; a failed one isn't", async () => {
+  const { db, calls } = fakeDb();
+  db.rpc = async (fn, args) => (calls.push({ fn, args }), { error: null, data: ORG });
+  db.refunds = async () => [
+    { id: "re_1", status: "succeeded", amount: 5000, metadata: {} },
+    { id: "re_2", status: "failed", amount: 100, metadata: {} },
+    { id: "re_3", status: "pending", amount: 13531, metadata: { refund_id: "r3" } },
+  ] as unknown as Stripe.Refund[];
+  assert.deepEqual(await handleStripeEvent(event("charge.refunded", { payment_intent: "pi_1" }), db), { result: "handled", organizationId: ORG });
+  assert.deepEqual(calls.map((c) => [c.args.p_stripe_refund, c.args.p_cents, c.args.p_refund]), [["re_1", 5000, null], ["re_3", 13531, "r3"]]);
+});
+
+test("disputes, fraud warnings, and refunds a bank sent back go on Admin's list", async () => {
+  const { db, calls } = fakeDb();
+  await handleStripeEvent(event("charge.dispute.created", { id: "dp_1", payment_intent: "pi_1", amount: 13531, evidence_details: { due_by: 1838300400 } }), db);
+  await handleStripeEvent(event("radar.early_fraud_warning.created", { id: "issfr_1", payment_intent: "pi_1" }), db);
+  await handleStripeEvent(event("refund.failed", { id: "re_1", payment_intent: "pi_1", amount: 5000 }), db);
+  assert.deepEqual(calls.map((c) => [c.fn, c.args.p_kind, c.args.p_cents]), [["billing_alert", "dispute", 13531], ["billing_alert", "fraud_warning", null], ["billing_alert", "refund_failed", 5000]]);
+  assert.match(calls[0].args.p_answer_by as string, /^2028-/);
 });
 
 test("dates are the account's calendar days", () => {

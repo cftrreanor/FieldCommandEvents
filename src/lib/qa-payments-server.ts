@@ -6,7 +6,7 @@
 
 import "server-only";
 import type Stripe from "stripe";
-import { settle } from "@/lib/billing-run";
+import { sendReminders, settle } from "@/lib/billing-run";
 import { reviewerEmail } from "@/lib/qa";
 import { qaAddDays, situationLabel, type Picks, type QaPaymentState } from "@/lib/qa-payments";
 import type { QaReviewer } from "@/lib/qa-reviewer";
@@ -14,7 +14,7 @@ import { stripe } from "@/lib/stripe";
 import { packagePrice } from "@/lib/stripe-catalog";
 import { clockReady } from "@/lib/stripe-stops";
 import type { createAdminClient } from "@/lib/supabase/server";
-import { zonedToUtc } from "@/lib/time";
+import { utcToZonedDate, zonedToUtc } from "@/lib/time";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -146,8 +146,7 @@ async function matchInStripe(admin: Admin, s: Stripe, who: QaReviewer & { orgId:
 
 /**
  * Move the QA date ahead (never back), with Stripe's test clock when there is one, and run what came due on the
- * way. Later updates add the reminders and emails due on the way to DUE_HOOKS. Returns a note when the date moved but
- * Stripe hasn't canceled something that ended here.
+ * way, reminders included. Returns a note when the date moved but Stripe hasn't canceled something that ended here.
  */
 export async function moveQaDate(admin: Admin, orgId: string, to: Date): Promise<{ error?: string; note?: string }> {
   const { data: clock, error: clockError } = await admin.from("billing_clocks").select("now_at, stripe_test_clock_id").eq("organization_id", orgId).maybeSingle();
@@ -166,6 +165,18 @@ export async function moveQaDate(admin: Admin, orgId: string, to: Date): Promise
       return { error: "Stripe's test clock didn't move. It can move at most two monthly charges at a time: try a shorter step." };
     }
   }
+  // Stop on the day of each reminder on the way, so its email goes out from that day (B11a, #19, B11d+).
+  const tz = await timezone(admin, orgId);
+  const { data: stops, error: stopsError } = await admin.rpc("billing_reminder_days", { p_org: orgId, p_to: utcToZonedDate(to.toISOString(), tz) });
+  if (stopsError) console.error("Reading the reminder days failed", stopsError.message);
+  for (const stop of (stops ?? []) as string[]) {
+    const at = zonedToUtc(stop, "09:00", tz);
+    if (at >= to) break;
+    const { error } = await admin.rpc("qa_move_billing_clock", { p_org: orgId, p_to: at.toISOString() });
+    // The QA date is past 9 that morning already.
+    if (error) continue;
+    await sendReminders(orgId).catch((e) => console.error("Sending a reminder on the way failed", e));
+  }
   const { error: moveError } = await admin.rpc("qa_move_billing_clock", { p_org: orgId, p_to: to.toISOString() });
   if (moveError) return { error: moveError.code === "P0001" ? `${moveError.message}` : "We couldn't move the QA date. Try again." };
   // Stripe refuses changes to the account's customer until its test clock has finished moving.
@@ -177,12 +188,13 @@ export async function moveQaDate(admin: Admin, orgId: string, to: Date): Promise
     });
   }
   const { ok } = await settle(orgId, { simulate: !(s && stripeClock) });
-  for (const hook of DUE_HOOKS) await hook(admin, orgId, new Date(clock.now_at as string), to);
   return ok && ready ? {} : { note: "The QA date moved, but something due in Stripe isn't done yet. Move 1 day ahead to try again." };
 }
 
-/** What later updates run when time passes: reminder emails and the like, from one QA date to the next. */
-const DUE_HOOKS: ((admin: Admin, orgId: string, from: Date, to: Date) => Promise<void>)[] = [];
+async function timezone(admin: Admin, orgId: string): Promise<string> {
+  const { data } = await admin.from("organizations").select("default_timezone").eq("id", orgId).maybeSingle();
+  return (data?.default_timezone as string | undefined) || "America/Chicago";
+}
 
 /** Clear the payment details on the reviewer's test account; its events stay. */
 export async function clearPayments(admin: Admin, who: QaReviewer & { orgId: string }): Promise<{ error?: string }> {

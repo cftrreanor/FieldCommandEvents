@@ -122,7 +122,8 @@ const orList = (xs: string[]) => list(xs).replace(/ and ([^ ]+( [^ ]+)*)$/, " or
 const shortDay = (d: string) => day(d).replace(/, \d{4}$/, "");
 
 /** What stops when a package gives way to a smaller one, from the real package and team (B7). */
-export function endsLines(from: OrderTier, to: OrderTier, team: number, words: (t: string) => string): string[] {
+type Limits = Pick<OrderTier, "name" | "event_types" | "max_team" | "event_staff">;
+export function endsLines(from: Limits, to: Limits, team: number, words: (t: string) => string): string[] {
   const lost = from.event_types.filter((t) => !to.event_types.includes(t));
   return [
     ...(lost.length ? [`You can't publish new ${orList(lost.map(words))}.`] : []),
@@ -130,6 +131,12 @@ export function endsLines(from: OrderTier, to: OrderTier, team: number, words: (
     ...(from.event_staff && !to.event_staff ? ["You can't add Volunteer Leads or Coordinators."] : []),
   ];
 }
+
+/** Already on the smaller package: what the team can't do now (09f, 10g). */
+export const overLines = (from: Pick<OrderTier, "event_staff"> | null, now: Limits, team: number): string[] => [
+  ...(now.max_team !== null && team > now.max_team ? [`Your team uses ${team} licenses and ${now.name} includes ${now.max_team}, so you can't add anyone new.`] : []),
+  ...(from?.event_staff && !now.event_staff ? ["You can't add Volunteer Leads or Coordinators."] : []),
+];
 
 /** The tax row, the place beside the ZIP, and the total for an amount. */
 async function taxed(f: Facts, cents: number, calls: Calls) {
@@ -142,7 +149,7 @@ async function taxed(f: Facts, cents: number, calls: Calls) {
   return { cents: t.cents, row: { label: !f.certificate && where ? `Sales tax (${where})` : label, value: money(t.cents) }, place: t.place, zipError: null, missing: null };
 }
 
-const REFUND_HOW = "Refunds go back to the card that paid. Write to us for one, from your Account page.";
+const REFUND_HOW = "Refunds go back to the card that paid. Get one from your Account page.";
 const PAY_PAGE = "Card or bank account, on Stripe's secure page";
 const savedCharge = (cents: number, card: string) => `Your ${card} is charged ${money(cents)} as soon as you pay. You don't go to Stripe's page this time.`;
 const NEVER_SEE = "We never see your card number.";

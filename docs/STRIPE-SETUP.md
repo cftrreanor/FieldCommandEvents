@@ -47,7 +47,7 @@ was canceled). It sends these to one web address, called a webhook.
 1. In Stripe (in the sandbox): **Developers → Webhooks → Add endpoint** (in newer screens: **Workbench → Webhooks →
    Create an event destination**, then pick **Webhook endpoint**).
 2. **Endpoint URL:** `https://qa.fieldcommandevents.com/api/stripe/webhook`
-3. **Events to send:** pick these eight (type each name in the search box and tick it):
+3. **Events to send:** pick these twelve (type each name in the search box and tick it):
    - `checkout.session.completed`
    - `checkout.session.async_payment_succeeded`
    - `checkout.session.async_payment_failed` (added with part 2: a bank payment that fails days later)
@@ -56,6 +56,10 @@ was canceled). It sends these to one web address, called a webhook.
    - `customer.subscription.deleted`
    - `invoice.paid`
    - `invoice.payment_failed`
+   - `charge.refunded` (this one and the next three were added with part 3)
+   - `refund.failed`
+   - `charge.dispute.created`
+   - `radar.early_fraud_warning.created`
 
    Later updates may ask you to tick a few more; their notes will say which.
 
@@ -122,6 +126,34 @@ Then place a test order:
 3. Pick yearly or monthly, and tap the button at the bottom. Stripe's page opens.
 4. Pay with card `4242 4242 4242 4242`, any future date, any 3 digits, and any ZIP.
 5. You land back on Account, which says what's on. The receipt is in the QA **Outbox**.
+
+---
+
+## Trying part 3: refunds, canceling, and a new card (QA site)
+Do these once:
+
+1. **Database:** run `supabase/migrations/20270321000000_stripe_self_serve.sql` in the QA site's Supabase SQL Editor.
+2. **Four more webhook events:** in Stripe (in the sandbox), open **Workbench → Webhooks →** your endpoint **→ Edit
+   destination**, tick `charge.refunded`, `refund.failed`, `charge.dispute.created`, and
+   `radar.early_fraud_warning.created`, and save.
+3. **Trying a declined card again:** in Stripe, go to **Settings → Billing → Subscriptions and emails** (or **Revenue
+   recovery → Retries**). Set retries to end within **2 weeks**, and what happens after the last one to **leave the
+   subscription past due**. Our site ends it after 14 days and tells the customer. Do this in the live account too,
+   before payments start.
+
+Then try each one. Before each, set the situation up again in **QA tools → Payments**:
+
+1. **Cancel and get the month back:** set up **Monthly, paid and running**, then on **Account** tap **Cancel monthly**. If
+   you haven't published anything, the button says how much comes back. In Stripe, the payment shows **Refunded**.
+2. **Cancel and keep the month:** publish an event first, then cancel. It names the event, and monthly stays on
+   through its last day. **Restart monthly** brings it back.
+3. **A declined card:** set up the card declined situation, tap **Update card**, and pay with `4242 4242 4242 4242`. Account
+   turns green and says what was paid. The **Outbox** has the emails, and their **Update card** button works without
+   signing in.
+4. **The 14 days running out:** set up the declined card again, and move the QA date ahead 7 days, twice. The account moves
+   to Free, and Stripe shows the subscription canceled.
+5. **An event pass:** buy one from an event's Publish step, then tap **Refund this pass** on **Account**.
+6. **Receipts:** on **Account**, tap **All receipts**.
 
 ---
 

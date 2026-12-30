@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { OrderReturn } from "@/components/order-return";
 import { switchedWords } from "@/lib/account-payment";
+import { cardBack } from "@/lib/account-payment-server";
 import { Callout } from "@/components/callout";
 import { Badge, Card } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
@@ -25,7 +26,7 @@ import { DisconnectVideo } from "./video-accounts";
 
 export const metadata: Metadata = { title: "Account" };
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ video?: string; package?: string; secure?: string; switched?: string }> }) {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ video?: string; package?: string; secure?: string; switched?: string; card?: string }> }) {
   const user = await requireUser();
   const supabase = await createClient();
   const query = await searchParams;
@@ -39,6 +40,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const org = await getMyOrganization();
   // Hosts see their package; others (and before the packages update) don't.
   const plan = org ? await loadAccountPlan(supabase, org.id) : null;
+  const newCard = org ? await cardBack(org, query.card) : null;
   // The Account Host and Co-hosts of every event: each account's organization page, and the way in.
   const orgPages = org ? await loadOrgPageAccounts(supabase) : [];
   const [{ data: profile }, { data: auth }] = await Promise.all([
@@ -104,6 +106,15 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <Callout tone="success">
             <p className="font-semibold">{switched.title}</p>
             <p>{switched.text}</p>
+          </Callout>
+        </div>
+      )}
+
+      {newCard && (
+        <div role={newCard.tone === "danger" ? "alert" : "status"}>
+          <Callout tone={newCard.tone}>
+            <p className="font-semibold">{newCard.title}</p>
+            <p className="font-normal text-foreground">{newCard.text}</p>
           </Callout>
         </div>
       )}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chargeOrder, finishSession, giveRefund, openCheckout, reopenOrClose, taxOn, upgradeMonthly, type Ctx, type OrderRow } from "./order-stripe.ts";
+import { chargeOrder, closeInvoice, finishCard, finishSession, giveRefund, openCheckout, payAgain, reopenOrClose, taxOn, upgradeMonthly, type Ctx, type OrderRow } from "./order-stripe.ts";
 
 // Stripe is made up: each call is written down, and answers with what the test gives it.
 type Call = { fn: string; args: unknown[] };
@@ -159,4 +159,47 @@ test("a refund is given with its own key, so a second try can't give it twice", 
   const [params, options] = f.find("refunds.create")[0].args as [{ amount: number }, { idempotencyKey: string }];
   assert.equal(params.amount, 16238);
   assert.match(options.idempotencyKey, /r1/);
+});
+
+// A new card (part 3) ------------------------------------------------------------------------------------------------
+const CARD_SESSION = { id: "cs_card", status: "complete", customer: "cus_1", metadata: { organization_id: "org1", update_card: "1", user_id: "u1" }, setup_intent: { id: "seti_1", payment_method: { id: "pm_new", card: { brand: "visa", last4: "4242" } } } };
+const SAVED = { wanted: true, payment_method: "pm_new", subscriptions: ["sub_1"], unpaid: "monthly", subscription: "sub_1", order: null, invoice: null };
+
+test("a new card takes over every charge to come, and pays the failed one right away", async () => {
+  const f = fake({ "checkout.sessions.retrieve": CARD_SESSION, "subscriptions.retrieve": { latest_invoice: "in_1" }, "invoices.retrieve": { id: "in_1", status: "open" }, "invoices.pay": { id: "in_1", status: "paid" } }, { billing_card_updated: SAVED });
+  const months: string[] = [];
+  assert.deepEqual(await finishCard(f.ctx, "cs_card", async (i) => months.push(i.id!)), { org: "org1", result: "paid" });
+  assert.deepEqual(f.find("subscriptions.update")[0].args, ["sub_1", { default_payment_method: "pm_new" }]);
+  assert.deepEqual(f.find("invoices.pay")[0].args, ["in_1", { off_session: true, payment_method: "pm_new" }]);
+  assert.deepEqual(months, ["in_1"]);
+});
+
+test("a new card that's declined too says so, and nothing is recorded as paid", async () => {
+  const f = fake({ "checkout.sessions.retrieve": CARD_SESSION, "subscriptions.retrieve": { latest_invoice: "in_1" }, "invoices.retrieve": { id: "in_1", status: "open" }, "invoices.pay": fail({ type: "StripeCardError" }) }, { billing_card_updated: SAVED });
+  assert.equal((await finishCard(f.ctx, "cs_card", async () => assert.fail("not paid"))).result, "declined");
+});
+
+test("nothing unpaid: the card is saved and nothing is charged; a page left early changes nothing", async () => {
+  const f = fake({ "checkout.sessions.retrieve": CARD_SESSION }, { billing_card_updated: { ...SAVED, unpaid: null } });
+  assert.equal((await finishCard(f.ctx, "cs_card", async () => {})).result, "saved");
+  assert.equal(f.find("invoices.pay").length, 0);
+  const open = fake({ "checkout.sessions.retrieve": { ...CARD_SESSION, status: "open" } });
+  assert.equal((await finishCard(open.ctx, "cs_card", async () => {})).result, "open");
+  assert.equal(open.find("db:billing_card_updated").length, 0);
+  await assert.rejects(finishCard(fake({ "checkout.sessions.retrieve": { ...CARD_SESSION, metadata: { organization_id: "org1", order_id: "o1" } } }).ctx, "cs_card", async () => {}));
+});
+
+test("an invoice paid a moment ago isn't a decline", async () => {
+  const f = fake({ "invoices.retrieve": [{ id: "in_1", status: "open" }, { id: "in_1", status: "paid" }], "invoices.pay": fail({ code: "invoice_already_paid" }) });
+  assert.equal(await payAgain(f.ctx, { subscription: null, order: null, invoice: "in_1", payment_method: "pm" }, async () => {}), true);
+});
+
+test("an unpaid invoice nobody owes is voided; one paid after all is left alone", async () => {
+  const open = fake({ "invoices.retrieve": { status: "open" } });
+  assert.equal(await closeInvoice(open.ctx, "in_1"), true);
+  assert.equal(open.find("invoices.voidInvoice").length, 1);
+  const paid = fake({ "invoices.retrieve": { status: "paid" } });
+  assert.equal(await closeInvoice(paid.ctx, "in_1"), true);
+  assert.equal(paid.find("invoices.voidInvoice").length, 0);
+  assert.equal(await closeInvoice(fake({ "invoices.retrieve": fail({ code: "api_error" }) }).ctx, "in_1"), false);
 });

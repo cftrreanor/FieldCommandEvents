@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { doneWords, paidView, publishPayWords, switchedWords, type PaidFacts } from "./account-payment.ts";
+import { cardBackWords, doneWords, endedWords, paidView, publishPayWords, refundLine, switchedWords, type PaidFacts } from "./account-payment.ts";
+import type { CancelView } from "./cancel-words.ts";
 
 const sub: PaidFacts["sub"] = { name: "Event Command", code: "event", billing: "yearly", status: "active", price_cents: 100000, starts_on: "2027-07-01", paid_through: "2028-06-30", next_charge_on: null, grace_until: null, ends_on: null, card: "Visa ending 4242" };
 const base: PaidFacts = { today: "2026-12-15", free: "2027-06-30", sub, next: null, last: { cents: 108250, day: "2026-12-15", method: "card", covers_from: "2027-07-01", covers_through: "2028-06-30" }, taxed: true };
@@ -17,7 +18,7 @@ test("09g: monthly saved for later", () => {
   const v = paidView({ ...base, last: null, taxed: false, sub: { ...sub, billing: "monthly", status: "scheduled", price_cents: 12500, paid_through: null } });
   assert.equal(v.badge.text, "Free through Jun 30, 2027");
   assert.equal(v.lines[0], "Monthly. First charge $125 on Jul 1, 2027, then the 1st of each month. Charged each month until you cancel.");
-  assert.deepEqual(v.actions.map((a) => a.label), ["Change payment setup", "Cancel payment setup"]);
+  assert.deepEqual(v.actions.map((a) => a.label), ["Change payment setup", "Update card", "Cancel payment setup"]);
 });
 
 test("09b: a yearly card saved for later", () => {
@@ -31,7 +32,14 @@ test("09h: monthly running, and a smaller package next", () => {
   assert.deepEqual(paidView(monthly).rows.map((r) => r.value), ["$135.31 on Apr 1, 2028", "$135.31 on May 1, 2028", "Visa ending 4242"]);
   const v = paidView({ ...monthly, next: { how: "monthly_change", name: "Schedule Command", billing: "monthly", price_cents: 5000, starts_on: "2028-05-01", card: null } });
   assert.equal(v.next, "Switches to Schedule Command, $50 plus any sales tax a month, on May 1, 2028.");
-  assert.deepEqual(v.actions, [{ label: "Keep Event Command", href: "/dashboard/order?keep=1" }]);
+  assert.deepEqual(v.actions, [{ label: "Keep Event Command", href: "/dashboard/order?keep=1" }, { label: "Update card", do: "card" }]);
+  const window = paidView({ ...monthly, switchBy: "Apr 3, 2028 at 11:59 PM Central Time", cancel: { link: "Cancel monthly" } as CancelView });
+  assert.equal(window.note, "Switch to yearly by Apr 3, 2028 at 11:59 PM Central Time and this $135.31 counts toward it.");
+  assert.deepEqual(window.actions.map((a) => a.label), ["Switch to yearly", "Update card", "Cancel monthly"]);
+  // B11b: the last Account Host's card still pays.
+  const other = paidView({ ...monthly, otherCard: "Dana Whitfield" });
+  assert.match(other.lines[1], /paid with Dana Whitfield's card. We've told Dana\./);
+  assert.ok(other.actions.some((a) => a.label === "Use your own card" && a.do === "card"));
 });
 
 test("09e: a year about to end asks for the renewal; one already renewed doesn't", () => {
@@ -41,6 +49,37 @@ test("09e: a year about to end asks for the renewal; one already renewed doesn't
   const paid = paidView({ ...base, today: "2028-06-05", free: null, next: { how: "paid", name: "Event Command", billing: "yearly", price_cents: 100000, starts_on: "2028-07-01", card: null } });
   assert.deepEqual(paid.actions, []);
   assert.equal(paid.badge.text, "Paid through Jun 30, 2028");
+  const last = paidView({ ...base, today: "2028-06-25", free: null, ends: ["You can't publish new meetings."] });
+  assert.equal(last.badge.text, "Ends in 5 days");
+  assert.deepEqual(last.ends, { title: "When Event Command ends on Jun 30, 2028:", lines: ["You can't publish new meetings."] });
+  assert.equal(paidView({ ...base, today: "2028-06-30", free: null }).badge.text, "Ends today");
+});
+
+test("a refund says where it went, and that it's still on its way until Stripe has it", () => {
+  const f = { cents: 13531, day: "2028-01-09", to: "Visa ending 4242" };
+  assert.equal(refundLine({ ...f, done: true }), "Refunded on Jan 9, 2028: $135.31 went back to Visa ending 4242.");
+  assert.equal(refundLine({ ...f, done: false }), "$135.31 is on its way back to Visa ending 4242.");
+});
+
+test("09f, 09n, 09q: on Free after it ended", () => {
+  const f = { org: "Westfield PTO", name: "Event Command", code: "event", billing: "yearly", why: "year_ended", over: ["Your team uses 6 licenses and Free includes 2, so you can't add anyone new."], host: null } as const;
+  const y = endedWords({ ...f, over: [...f.over] });
+  assert.equal(y.text, "Westfield PTO is on Free now. To publish your next event or add to your team, renew Event Command.");
+  assert.equal(y.action?.label, "Renew Event Command");
+  const m = endedWords({ ...f, over: [], billing: "monthly", why: "refunded" });
+  assert.match(m.text, /^Monthly stopped\. Westfield PTO is on Free now\..*get Event Command again\.$/);
+  assert.equal(m.action?.href, "/dashboard/order?package=event&billing=monthly");
+  const cohost = endedWords({ ...f, over: [], host: "Dana Whitfield" });
+  assert.match(cohost.text, /Dana Whitfield, the Account Host, can renew it\.$/);
+  assert.equal(cohost.action, null);
+});
+
+test("back from updating the card", () => {
+  const c = { card: "Visa ending 4242", paid: { cents: 13531, day: "2028-04-08" }, until: "2028-04-14" };
+  assert.equal(cardBackWords({ ...c, state: "paid" })?.title, "Card updated. $135.31 paid Apr 8, 2028.");
+  assert.equal(cardBackWords({ ...c, state: "saved" })?.text, "Your next charge goes to Visa ending 4242.");
+  assert.match(cardBackWords({ ...c, state: "declined" })!.text, /nothing switches off through Apr 14, 2028/);
+  assert.equal(cardBackWords({ ...c, state: "else" }), null);
 });
 
 test("09l and 09m: canceled, and a failed charge", () => {
@@ -48,7 +87,11 @@ test("09l and 09m: canceled, and a failed charge", () => {
   assert.equal(c.badge.text, "Canceled, ends Mar 31, 2028");
   assert.deepEqual(c.actions.map((a) => a.label), ["Restart monthly", "Pay yearly instead"]);
   const p = paidView({ ...base, today: "2028-04-02", free: null, sub: { ...sub, status: "past_due", grace_until: "2028-04-14" } });
-  assert.match(p.lines[0], /isn't paid by Apr 14, 2028, your account moves to Free/);
+  assert.match(p.lines[1], /isn't paid by then, Event Command stops and your account moves to Free. Nothing switches off before then/);
+  assert.deepEqual([p.actions[0].label, p.actions[0].main], ["Update card", true]);
+  const m = paidView({ ...base, today: "2028-04-02", free: null, failed: { cents: 13531, day: "2028-04-01" }, sub: { ...sub, billing: "monthly", status: "past_due", grace_until: "2028-04-14" } });
+  assert.equal(m.lines[0], "Your $135.31 charge on Apr 1, 2028 didn't go through");
+  assert.equal(m.note, "The new card is charged $135.31 right away.");
 });
 
 test("back from paying", () => {

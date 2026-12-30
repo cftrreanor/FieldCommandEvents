@@ -78,6 +78,11 @@ export type AdminLogRow = {
     key?: string;
     /** package_edited, package_details_changed, pass_price_changed, package_created/retired/restored: the package or pass. */
     code?: string;
+    /** payment_canceled: what was canceled, what went back (tax included), its last day, and why. */
+    what?: string;
+    refund_cents?: number;
+    ends_on?: string | null;
+    reason?: string | null;
     /** package_created, package_retired, package_restored: the package's name at the time. */
     name?: string;
     /** signup_change_emails_gave_up: how many emails ran out of tries, and the event (its name is `name`). */
@@ -137,6 +142,11 @@ export function describeAdminLog(r: AdminLogRow, names?: Record<string, string>)
   if (r.action === "package_asked") return `Asked for ${packageLabel(r.details.package ?? "?", names)}`;
   if (r.action === "pass_added")
     return `Added a ${r.details.event_type ? passWords(r.details.event_type) : "event pass"} (${dollars(r.details.price_cents ?? 0)})${r.details.source === "payment" ? " by payment" : ""}`;
+  if (r.action === "payment_canceled") {
+    const what = { monthly: "monthly", yearly: "a yearly payment", next: "a year paid ahead", pass: "an event pass", unpaid: "a payment that hadn't gone through" }[r.details.what ?? ""] ?? "a payment";
+    const back = r.details.refund_cents ? ` and got ${dollars(r.details.refund_cents)} back` : "";
+    return `The Account Host canceled ${what}${back}${r.details.ends_on ? `, ends ${formatDate(r.details.ends_on, { weekday: undefined })}` : ""}${r.details.reason ? `. Their reason: ${r.details.reason}` : ""}`;
+  }
   if (r.action === "account_suspended")
     return `Suspended the account${r.details.unpublished ? ` (${r.details.unpublished} event${r.details.unpublished === 1 ? "" : "s"} taken offline)` : ""}`;
   if (r.action === "account_unsuspended") return "Lifted the suspension";
@@ -232,5 +242,5 @@ function campaignChanges(changes: unknown, names?: Record<string, string>): stri
 
 /** Who made a logged change: the admin, or the app's own daily job for what it logs itself. */
 export function adminLogBy(r: AdminLogRow) {
-  return r.admin?.full_name || r.admin?.email || (r.action === "signup_change_emails_gave_up" ? "The daily job" : "Unknown admin");
+  return r.admin?.full_name || r.admin?.email || (r.action === "payment_canceled" ? "From their Account page" : r.action === "signup_change_emails_gave_up" ? "The daily job" : "Unknown admin");
 }
