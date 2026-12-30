@@ -98,6 +98,11 @@ test("04b: within the window, the month just paid counts", async () => {
   assert.equal(b.view.window!.until, "Switch by Apr 3, 2028 at 11:59 PM Central Time");
   assert.deepEqual(rows(b), ["Event Command, yearly | $1,000.00", "Sales tax (Melissa, TX 8.25%) | $82.50", "Total for the year | $1,082.50", "Already paid for April ($125.00 plus $10.31 tax) | − $135.31", "Due today | $947.19"]);
   assert.equal(b.view.button, "Pay $947.19 with Visa ending 4242");
+  // The saved card is charged right here, and the page says so; another card goes to Stripe's page.
+  assert.equal(b.view.chargesSaved, "Your Visa ending 4242 is charged $947.19 as soon as you pay. You don't go to Stripe's page this time.");
+  const other = await show(f, event, { differentCard: true });
+  assert.equal(other.view.chargesSaved, null);
+  assert.equal(other.view.under, "Card or bank account, on Stripe's secure page");
   // Exempt since: the tax paid that month comes back too.
   const x = await show({ ...f, certificate: { name: "x.pdf", accepted: false } }, event);
   assert.equal(x.view.total, 86469);

@@ -303,7 +303,8 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
 ## Recent changes (newest first)
 - 2026-12-30 (branch claude/festive-hopper-jtpvat, PR pending): Stripe's pages leave out Link, which brought Klarna back
   (#30). A ready-made payment situation in QA tools clears an order placed by hand first. Yearly says
-  "Renew by" with its last day, not "Next renewal". No database update.
+  "Renew by" with its last day, not "Next renewal". The order page says when it
+  charges the saved card with no Stripe page, and Account shows the newest payment. No database update.
 - 2026-12-30 (branch claude/festive-hopper-jtpvat, PR pending): Set up payment opens the package choices first when the
   account's package isn't sold online (no yearly price, or not offered), instead of a dead end. Payment pages turn off Stripe's Managed Payments, which refused every
   order when it was on by default, and take a card or bank account only (#30). Going Back to the order page keeps

@@ -96,6 +96,8 @@ export type OrderView = {
   button: string;
   under: string | null;
   hint: string | null;
+  /** The button charges the saved card right here, with no page at Stripe: said before the button. */
+  chargesSaved: string | null;
   otherCard: boolean;
   askWhy: boolean;
   confirm: { title: string; text: string[]; button: string } | null;
@@ -142,6 +144,7 @@ async function taxed(f: Facts, cents: number, calls: Calls) {
 
 const REFUND_HOW = "Refunds go back to the card that paid. Write to us for one, from your Account page.";
 const PAY_PAGE = "Card or bank account, on Stripe's secure page";
+const savedCharge = (cents: number, card: string) => `Your ${card} is charged ${money(cents)} as soon as you pay. You don't go to Stripe's page this time.`;
 const NEVER_SEE = "We never see your card number.";
 
 function base(f: Facts, billing: Billing): OrderView {
@@ -163,7 +166,7 @@ function base(f: Facts, billing: Billing): OrderView {
     button: "",
     under: null,
     hint: null,
-    otherCard: false,
+    chargesSaved: null, otherCard: false,
     askWhy: false,
     confirm: null,
     upsell: null,
@@ -366,6 +369,7 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
       v.button = saved ? `Pay ${money(total)} with ${card}` : `Pay ${money(total)} now`;
       v.under = saved ? null : PAY_PAGE;
       v.otherCard = Boolean(saved);
+      v.chargesSaved = saved && !v.missing ? savedCharge(total, card!) : null;
       return { view: v, act: { do: "order", kind: "switch", mode: saved ? "saved_card" : "checkout", price: cents, due, startsOn: start, through, counts: c.id, taxBack } };
     }
     const t = await taxed(f, cents, calls);
@@ -449,6 +453,7 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
       : [];
     v.billingNote = "Monthly is charged each month until you cancel.";
     v.button = `Pay ${money(v.total)} with ${card ?? "your card"}`;
+    v.chargesSaved = v.missing || !v.total ? null : savedCharge(v.total, card ?? "saved card");
     v.folds = [addsFold];
     return { view: v, act: { do: "monthly_upgrade", price: cents, daysLeft: left } };
   }
