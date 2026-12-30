@@ -200,18 +200,10 @@ export async function PackageCard({
         </>
       )}
       {passes.length > 0 && <Passes passes={passes} canAct={payOn} />}
-      <h3 className="mt-6 text-sm font-semibold">What&apos;s included</h3>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">
-        {(onFree ? freeLines(shown) : includedLines(shown)).map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
-      <h3 className="mt-6 text-sm font-semibold">What you&apos;re using</h3>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">
-        {usageLines(shown).map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
+      <div className="mt-6 divide-y divide-border border-t border-border">
+        <Fold title="What's included" lines={onFree ? freeLines(shown) : includedLines(shown)} />
+        <Fold title="What you're using" lines={usageLines(shown)} />
+      </div>
       {shown.max_team !== null && shown.team > shown.max_team && (
         // Set apart, said once: what over the limit means, and where to act on it (light check K3, 2026-12-06).
         <p className={`mt-4 ${CALM_NOTE}`}>
@@ -241,6 +233,25 @@ export async function PackageCard({
         </p>
       )}
     </Card>
+  );
+}
+
+/** Read now and then, so it opens on a tap (owner, 2026-12-30). The chevron points down, since it opens here. */
+function Fold({ title, lines }: { title: string; lines: string[] }) {
+  return (
+    <details className="group">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-2 text-sm leading-6 font-semibold [&::-webkit-details-marker]:hidden">
+        {title}
+        <svg aria-hidden viewBox="0 0 24 24" className="size-5 shrink-0 text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </summary>
+      <ul className="list-disc space-y-1 pb-3 pl-5 text-sm leading-6">
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
