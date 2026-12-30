@@ -134,7 +134,7 @@ Built from the approved v2 mock-ups (09a–09q, 10c–10i). Differences, for the
 - **One button, then one list (owner, 2026-12-30):** links, buttons, and notes in turn were confusing. The card says
   everything first, then has one main button at most, then a "Manage your package" list whose rows all look the same,
   with cancel and refund last. A pilot's card works the same way.
-- **"What's included" and "What you're using" fold (owner, 2026-12-30):** closed to start, to keep the card short, with no lines around them. The note
+- **"Manage your package", "What's included", and "What you're using" fold (owner, 2026-12-30):** closed to start, to keep the card short, with no lines around them. The note
   about a team over its limit stays in view.
 - **"All receipts" opens one page** with every payment and its refunds, instead of a link per receipt.
 - **Canceling with a charge unpaid** ends that day, with nothing owed.

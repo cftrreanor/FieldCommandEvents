@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import "server-only";
 import Link from "next/link";
 import { Badge, Card } from "@/components/ui";
@@ -176,33 +177,37 @@ export async function PackageCard({
         ))}
       {main && <PaymentAction action={main} />}
       {!packageRow && choose}
-      {(rows.length > 0 || lastRows.length > 0 || packageRow || receipts) && (
-        <>
-          <h3 className="mt-6 text-sm font-semibold">Manage your package</h3>
-          <ul className="mt-2 divide-y divide-border border-y border-border">
-            {rows.map((a) => (
-              <li key={a.label}>
-                <PaymentAction row action={a} />
-              </li>
-            ))}
-            {packageRow && <li>{choose}</li>}
-            {receipts && (
-              <li>
-                <PaymentAction row action={{ label: "All receipts", href: "/dashboard/account/receipts" }} />
-              </li>
-            )}
-            {lastRows.map((a) => (
-              <li key={a.label}>
-                <PaymentAction row action={a} />
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
       {passes.length > 0 && <Passes passes={passes} canAct={payOn} />}
       <div className="mt-4">
-        <Fold title="What's included" lines={onFree ? freeLines(shown) : includedLines(shown)} />
-        <Fold title="What you're using" lines={usageLines(shown)} />
+        {(rows.length > 0 || lastRows.length > 0 || packageRow || receipts) && (
+          // Open when a link asks for the package picker: a window inside a closed fold never shows.
+          <Fold title="Manage your package" open={packageRow && openPicker}>
+            <ul className="mb-3 divide-y divide-border border-y border-border">
+              {rows.map((a) => (
+                <li key={a.label}>
+                  <PaymentAction row action={a} />
+                </li>
+              ))}
+              {packageRow && <li>{choose}</li>}
+              {receipts && (
+                <li>
+                  <PaymentAction row action={{ label: "All receipts", href: "/dashboard/account/receipts" }} />
+                </li>
+              )}
+              {lastRows.map((a) => (
+                <li key={a.label}>
+                  <PaymentAction row action={a} />
+                </li>
+              ))}
+            </ul>
+          </Fold>
+        )}
+        <Fold title="What's included">
+          <Lines lines={onFree ? freeLines(shown) : includedLines(shown)} />
+        </Fold>
+        <Fold title="What you're using">
+          <Lines lines={usageLines(shown)} />
+        </Fold>
       </div>
       {shown.max_team !== null && shown.team > shown.max_team && (
         // Set apart, said once: what over the limit means, and where to act on it (light check K3, 2026-12-06).
@@ -237,23 +242,27 @@ export async function PackageCard({
 }
 
 /** Read now and then, so it opens on a tap (owner, 2026-12-30). The chevron points down, since it opens here. */
-function Fold({ title, lines }: { title: string; lines: string[] }) {
+function Fold({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
   return (
-    <details className="group">
+    <details className="group" open={open}>
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-2 text-sm leading-6 font-semibold [&::-webkit-details-marker]:hidden">
         {title}
         <svg aria-hidden viewBox="0 0 24 24" className="size-5 shrink-0 text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="m6 9 6 6 6-6" />
         </svg>
       </summary>
-      <ul className="list-disc space-y-1 pb-3 pl-5 text-sm leading-6">
-        {lines.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
+      {children}
     </details>
   );
 }
+
+const Lines = ({ lines }: { lines: string[] }) => (
+  <ul className="list-disc space-y-1 pb-3 pl-5 text-sm leading-6">
+    {lines.map((line) => (
+      <li key={line}>{line}</li>
+    ))}
+  </ul>
+);
 
 /** What the account pays for and what comes next (09b to 09m). Co-hosts see it too, without the buttons. */
 function PaidPart({ paid }: { paid: PaidView }) {
