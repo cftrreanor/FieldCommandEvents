@@ -56,6 +56,14 @@ export async function setUpSituation(admin: Admin, who: QaReviewer & { orgId: st
     if (!other) return { error: "We couldn't make the made-up Account Host. Try again." };
   }
   const { data: before } = await admin.from("billing_clocks").select("stripe_test_clock_id").eq("organization_id", who.orgId).maybeSingle();
+  if (!before) {
+    // No situation yet: the database clears only what a situation set, so take off orders placed by hand first.
+    const { error } = await admin.rpc("qa_clear_payments", { p_org: who.orgId, p_reviewer: who.id });
+    if (error) {
+      console.error("Clearing QA payments before a situation failed", error);
+      return { error: "We couldn't set that up. Try again." };
+    }
+  }
   const now = new Date();
   const { error } = await admin.rpc("qa_set_payment_situation", {
     p_org: who.orgId,

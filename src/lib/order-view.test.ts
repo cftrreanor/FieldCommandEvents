@@ -36,8 +36,8 @@ test("01a: pay when the free period ends, with the card saved today", async () =
   const b = await show(facts({ free: pilot }), event);
   assert.equal(b.view.sub, "For Westfield PTO. You're the Account Host, so you choose and pay. Your school pilot is free through Jun 30, 2027.");
   assert.equal(b.view.billingNote, "Yearly is paid once and never renews on its own. It costs $500 less than 12 months of monthly.");
-  assert.equal(b.view.when!.items[0].text, "When your free period ends. Nothing is charged today. Covers Jul 1, 2027 through Jun 30, 2028. Next renewal: Jul 1, 2028.");
-  assert.equal(b.view.when!.items[1].text, "Charged $1,082.50 today. You stay free through Jun 30, 2027, then your paid year runs to Jun 30, 2028. That's more than 18 months covered for one payment. Next renewal: Jul 1, 2028.");
+  assert.equal(b.view.when!.items[0].text, "When your free period ends. Nothing is charged today. Covers Jul 1, 2027 through Jun 30, 2028. Renew by Jun 30, 2028.");
+  assert.equal(b.view.when!.items[1].text, "Charged $1,082.50 today. You stay free through Jun 30, 2027, then your paid year runs to Jun 30, 2028. That's more than 18 months covered for one payment. Renew by Jun 30, 2028.");
   assert.deepEqual(rows(b), ["Event Command, yearly | $1,000.00", "Sales tax (Melissa, TX 8.25%) | $82.50", "Total, charged Jul 1, 2027 | $1,082.50", "Due today | $0.00"]);
   assert.equal(b.view.button, "Save card");
   assert.deepEqual(b.act, { do: "order", kind: "yearly", mode: "save_card", price: 100000, due: 100000, startsOn: "2027-07-01", through: "2028-06-30", counts: null, taxBack: 0 });
@@ -70,7 +70,7 @@ test("01e: renewing early", async () => {
   const f = facts({ orgName: "Lincoln Band Boosters", today: "2028-07-01", certificate: { name: "x.pdf", accepted: true }, sub: monthlySub({ package_code: "district", billing: "yearly", price_cents: 250000, starts_on: "2027-08-01", paid_through: "2028-07-31", next_charge_on: null }) });
   const b = await show(f, district);
   assert.equal(b.view.title, "Renew Competition Command");
-  assert.equal(b.view.when!.items[1].text, "Charged $2,500.00 today. Your next year still covers Aug 1, 2028 through Jul 31, 2029. Next renewal: Aug 1, 2029.");
+  assert.equal(b.view.when!.items[1].text, "Charged $2,500.00 today. Your next year still covers Aug 1, 2028 through Jul 31, 2029. Renew by Jul 31, 2029.");
   assert.equal(rows(b)[1], "Sales tax (tax-exempt, certificate on file) | $0.00");
   assert.equal(b.view.zip, null);
   assert.equal(b.view.exempt, null);
@@ -78,14 +78,14 @@ test("01e: renewing early", async () => {
 
 test("01h: the teacher rate", async () => {
   const b = await show(facts({ today: "2027-01-08", teacher: true }), schedule);
-  assert.equal(b.view.billingNote, "Yearly is paid once and never renews on its own. Covers Jan 8, 2027 through Jan 7, 2028. Next renewal: Jan 8, 2028.");
+  assert.equal(b.view.billingNote, "Yearly is paid once and never renews on its own. Covers Jan 8, 2027 through Jan 7, 2028. Renew by Jan 7, 2028.");
   assert.deepEqual(rows(b), ["Schedule Command, yearly, teacher rate | $48.00", "Sales tax (Melissa, TX 8.25%) | $3.96", "Due today | $51.96"]);
   assert.equal(b.view.exempt, null, "no tax-exempt box on a teacher's own order (#33)");
 });
 
 test("04a: monthly to yearly, charged when the paid month ends", async () => {
   const b = await show(facts({ today: "2028-03-20", sub: monthlySub() }), event);
-  assert.equal(b.view.title, "Switch to yearly");
+  assert.equal(b.view.title, "Switch Event Command to yearly");
   assert.equal(b.view.when!.items[0].label, "Charge $1,082.50 on Apr 1, 2028");
   assert.equal(b.view.button, "Switch to yearly");
   assert.deepEqual(b.act, { do: "next", how: "saved_card", price: 100000, startsOn: "2028-04-01", event: null });
@@ -97,7 +97,13 @@ test("04b: within the window, the month just paid counts", async () => {
   const b = await show(f, event);
   assert.equal(b.view.window!.until, "Switch by Apr 3, 2028 at 11:59 PM Central Time");
   assert.deepEqual(rows(b), ["Event Command, yearly | $1,000.00", "Sales tax (Melissa, TX 8.25%) | $82.50", "Total for the year | $1,082.50", "Already paid for April ($125.00 plus $10.31 tax) | − $135.31", "Due today | $947.19"]);
+  assert.equal(b.view.title, "Switch Event Command to yearly");
   assert.equal(b.view.button, "Pay $947.19 with Visa ending 4242");
+  // The saved card is charged right here, and the page says so; another card goes to Stripe's page.
+  assert.equal(b.view.chargesSaved, "Your Visa ending 4242 is charged $947.19 as soon as you pay. You don't go to Stripe's page this time.");
+  const other = await show(f, event, { differentCard: true });
+  assert.equal(other.view.chargesSaved, null);
+  assert.equal(other.view.under, "Card or bank account, on Stripe's secure page");
   // Exempt since: the tax paid that month comes back too.
   const x = await show({ ...f, certificate: { name: "x.pdf", accepted: false } }, event);
   assert.equal(x.view.total, 86469);
@@ -153,7 +159,7 @@ test("no ZIP yet, monthly off, and the package they have", async () => {
   assert.equal(off.view.zip, null);
   assert.deepEqual(rows(off), ["Event Command, yearly | $1,000.00", "Due today | $1,000.00"]);
   // Paying monthly already: the same package offers yearly.
-  assert.equal((await show(facts({ today: "2028-03-20", sub: monthlySub() }), event, { billing: "monthly" })).view.title, "Switch to yearly");
+  assert.equal((await show(facts({ today: "2028-03-20", sub: monthlySub() }), event, { billing: "monthly" })).view.title, "Switch Event Command to yearly");
 });
 
 test("what's set up to come next: kept off, and in the way of a bigger package", async () => {

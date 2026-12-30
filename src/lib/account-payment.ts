@@ -93,7 +93,7 @@ export function paidView(f: PaidFacts): PaidView {
     } else {
       const through = yearThrough(start);
       v.lines = [`Then ${s.name}, ${plus(s.price_cents)} charged ${day(start)}.`];
-      v.rows = [{ label: "Covers", value: `${day(start)} through ${day(through)}` }, { label: "Next renewal", value: day(addDays(through, 1)) }, ...card(s.card)];
+      v.rows = [{ label: "Covers", value: `${day(start)} through ${day(through)}` }, { label: "Renew by", value: day(through) }, ...card(s.card)];
       v.note = "Yearly is paid once and never renews on its own. We email you 7 days before the charge.";
     }
     v.actions.push({ label: "Change payment setup", href: order(s.billing) }, { label: "Cancel payment setup", href: KEEP });

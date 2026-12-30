@@ -96,6 +96,8 @@ export type OrderView = {
   button: string;
   under: string | null;
   hint: string | null;
+  /** The button charges the saved card right here, with no page at Stripe: said before the button. */
+  chargesSaved: string | null;
   otherCard: boolean;
   askWhy: boolean;
   confirm: { title: string; text: string[]; button: string } | null;
@@ -142,6 +144,7 @@ async function taxed(f: Facts, cents: number, calls: Calls) {
 
 const REFUND_HOW = "Refunds go back to the card that paid. Write to us for one, from your Account page.";
 const PAY_PAGE = "Card or bank account, on Stripe's secure page";
+const savedCharge = (cents: number, card: string) => `Your ${card} is charged ${money(cents)} as soon as you pay. You don't go to Stripe's page this time.`;
 const NEVER_SEE = "We never see your card number.";
 
 function base(f: Facts, billing: Billing): OrderView {
@@ -163,7 +166,7 @@ function base(f: Facts, billing: Billing): OrderView {
     button: "",
     under: null,
     hint: null,
-    otherCard: false,
+    chargesSaved: null, otherCard: false,
     askWhy: false,
     confirm: null,
     upsell: null,
@@ -236,7 +239,7 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
     const renew = s.later === "renew";
     const start = s.start;
     const through = yearThrough(start);
-    const next = `Next renewal: ${day(addDays(through, 1))}.`;
+    const next = `Renew by ${day(through)}.`;
     const both = yearly != null && monthly != null;
     v.title = input.setup ? "Set up payment" : renew ? `Renew ${pkg.name}` : `Get ${pkg.name}`;
     v.sub = input.setup
@@ -334,8 +337,8 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
     const same = sub.package_code === pkg.code;
     const start = s.start;
     const through = yearThrough(start);
-    const next = `Next renewal: ${day(addDays(through, 1))}.`;
-    v.title = same ? "Switch to yearly" : `Switch to ${pkg.name}, yearly`;
+    const next = `Renew by ${day(through)}.`;
+    v.title = same ? `Switch ${pkg.name} to yearly` : `Switch to ${pkg.name}, yearly`;
     v.sub = `${f.orgName} pays ${from?.name ?? "its package"} monthly. ${s.kind === "to_yearly_window" ? `You paid for ${monthName(s.counts.covers_from)} on ${day(s.counts.day)}.` : `Your paid month ends ${day(addDays(start, -1))}.`}`;
     if (s.kind === "to_yearly_window") {
       const c = s.counts;
@@ -366,6 +369,7 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
       v.button = saved ? `Pay ${money(total)} with ${card}` : `Pay ${money(total)} now`;
       v.under = saved ? null : PAY_PAGE;
       v.otherCard = Boolean(saved);
+      v.chargesSaved = saved && !v.missing ? savedCharge(total, card!) : null;
       return { view: v, act: { do: "order", kind: "switch", mode: saved ? "saved_card" : "checkout", price: cents, due, startsOn: start, through, counts: c.id, taxBack } };
     }
     const t = await taxed(f, cents, calls);
@@ -449,6 +453,7 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
       : [];
     v.billingNote = "Monthly is charged each month until you cancel.";
     v.button = `Pay ${money(v.total)} with ${card ?? "your card"}`;
+    v.chargesSaved = v.missing || !v.total ? null : savedCharge(v.total, card ?? "saved card");
     v.folds = [addsFold];
     return { view: v, act: { do: "monthly_upgrade", price: cents, daysLeft: left } };
   }
@@ -474,7 +479,7 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
   if (s.kind === "yearly_upgrade") {
     const t = await taxed(f, s.differenceCents, calls);
     v.lead = [
-      `You pay the difference for the ${n === 1 ? "whole month" : `${n} whole months`} left. ${pkg.name} switches on when it's paid, and your year still ends ${day(s.through)}. Next renewal: ${day(addDays(s.through, 1))}.`,
+      `You pay the difference for the ${n === 1 ? "whole month" : `${n} whole months`} left. ${pkg.name} switches on when it's paid, and your year still ends ${day(s.through)}, so renew by then.`,
     ];
     taxBoxes(f, v, t, true, rate);
     v.missing = t.missing;

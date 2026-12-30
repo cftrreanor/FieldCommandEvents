@@ -30,7 +30,7 @@ export async function loadPaid(org: Organization): Promise<PaidView | null> {
   // Before the payment updates run, nobody pays here.
   if (error && !["42P01", "PGRST205", "42703"].includes(error.code)) console.error("Reading what the account pays for failed", error.message);
   if (error || !s) return null;
-  const { data: last } = await admin.from("billing_payments").select("amount_cents, tax_cents, charged_at, method, covers_from, covers_through").eq("organization_id", org.id).eq("subscription_id", s.id).in("status", ["paid", "partly_refunded"]).order("charged_at", { ascending: false }).limit(1).maybeSingle();
+  const { data: last } = await admin.from("billing_payments").select("amount_cents, tax_cents, charged_at, method, covers_from, covers_through").eq("organization_id", org.id).eq("subscription_id", s.id).in("status", ["paid", "partly_refunded"]).order("charged_at", { ascending: false }).order("created_at", { ascending: false }).limit(1).maybeSingle();
   const name = (code: string) => tiers.find((t) => t.code === code)?.name ?? code;
   const today = utcToZonedDate(now.toISOString(), org.default_timezone);
   const facts: PaidFacts = {

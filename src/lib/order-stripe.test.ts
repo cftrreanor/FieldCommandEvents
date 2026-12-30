@@ -52,8 +52,8 @@ test("every page that takes a payment has Managed Payments off, and takes a card
   const f = fake({ "checkout.sessions.create": SESSION, "prices.list": { data: [{ id: "price_1", unit_amount: 12500 }] } });
   await openCheckout(f.ctx, ORDER, "cus_1", WORDS, "off");
   await openCheckout(f.ctx, { ...ORDER, kind: "monthly", package_code: "event", event_type: null, event_id: null, price_cents: 12500, due_cents: 12500 }, "cus_1", { ...WORDS, name: "Event Command, monthly" }, "off");
-  const pages = f.find("checkout.sessions.create").map((c) => c.args[0] as { mode: string; managed_payments: unknown; allowed_payment_method_types: string[] });
-  for (const x of pages) assert.deepEqual(x.allowed_payment_method_types, ["card", "us_bank_account"]);
+  const pages = f.find("checkout.sessions.create").map((c) => c.args[0] as { mode: string; managed_payments: unknown; allowed_payment_method_types: string[]; wallet_options: unknown });
+  for (const x of pages) assert.deepEqual([x.allowed_payment_method_types, x.wallet_options], [["card", "us_bank_account"], { link: { display: "never" } }]);
   assert.deepEqual(pages.map((x) => [x.mode, x.managed_payments]), [["payment", { enabled: false }], ["subscription", { enabled: false }]]);
 });
 
@@ -63,6 +63,7 @@ test("saving a card charges nothing and takes cards only", async () => {
   const params = f.find("checkout.sessions.create")[0].args[0] as Record<string, unknown>;
   assert.equal(params.mode, "setup");
   assert.equal("line_items" in params, false);
+  assert.deepEqual(params.wallet_options, { link: { display: "never" } });
 });
 
 test("a paid session is recorded; a bank payment waits; an expired one closes", async () => {

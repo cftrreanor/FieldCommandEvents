@@ -129,7 +129,8 @@ export type CheckoutWords = {
 export async function openCheckout(ctx: Ctx, o: OrderRow, customer: string, w: CheckoutWords, taxKey: string): Promise<string> {
   const metadata = { ...about(o), tax_key: taxKey };
   const tax = ctx.taxOn ? { automatic_tax: { enabled: true } } : {};
-  const base = { customer, client_reference_id: o.id, success_url: w.successUrl, cancel_url: w.cancelUrl, metadata };
+  // No Link: Stripe's wallet comes along with "card" whatever the list says, and brings Klarna with it (#30).
+  const base = { customer, client_reference_id: o.id, success_url: w.successUrl, cancel_url: w.cancelUrl, metadata, wallet_options: { link: { display: "never" } } } satisfies Partial<Stripe.Checkout.SessionCreateParams>;
   // Stripe's Managed Payments (Stripe as the seller, with its own tax, receipts, and refunds) can be on by default for
   // an account, and then refuses these orders. We're the seller, so it's off for every page that takes a payment.
   // Card (Apple Pay and Google Pay included) or bank account only, whatever else the Stripe account offers (#30).

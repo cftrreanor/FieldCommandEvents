@@ -93,7 +93,7 @@ async function loadFacts(admin: Admin, org: Organization, target: string | null,
   const [charge, block, paidTax] = await Promise.all([
     sub?.billing === "monthly"
       ? one<{ id: string; charged_at: string; covers_from: string; amount_cents: number; tax_cents: number } | null>(
-          admin.from("billing_payments").select("id, charged_at, covers_from, amount_cents, tax_cents").eq("subscription_id", sub.id).eq("item", "monthly").eq("status", "paid").order("charged_at", { ascending: false }).limit(1).maybeSingle(),
+          admin.from("billing_payments").select("id, charged_at, covers_from, amount_cents, tax_cents").eq("subscription_id", sub.id).eq("item", "monthly").eq("status", "paid").order("charged_at", { ascending: false }).order("created_at", { ascending: false }).limit(1).maybeSingle(),
         )
       : null,
     target && sub?.billing === "yearly" ? admin.rpc("billing_blocking_event", { p_org: org.id, p_package: target }).then(({ data, error }) => { if (error) throw new Error(error.message); return ((data ?? []) as { id: string; name: string; event_type: string; ends_on: string }[])[0] ?? null; }) : null,
