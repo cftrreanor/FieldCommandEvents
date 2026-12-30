@@ -41,6 +41,9 @@ export type Tier = {
 export const isOfferedPackage = (t: Tier) =>
   t.kind === "package" && !t.retired_at && t.show_on_website !== false && t.code !== "free" && t.code !== "free_teacher";
 
+/** A package someone can pay for on the order page: offered, with a yearly price set in admin. */
+export const isSoldPackage = (t: Tier) => isOfferedPackage(t) && t.price_year_cents != null;
+
 /** Every package and pass, smallest first (once per request). Empty if it can't be read. */
 export const loadTiers = cache(async (): Promise<Tier[]> => {
   const { data, error } = await createAdminClient().from("plan_tiers").select("*").order("sort");

@@ -28,7 +28,7 @@ import {
   type OrderRow,
 } from "@/lib/order-stripe";
 import { keepView, packageView, passView, type Built, type Facts, type Input, type OrderTier, type OrderView } from "@/lib/order-view";
-import { isOfferedPackage, loadTiers, type Tier } from "@/lib/package-names";
+import { isOfferedPackage, isSoldPackage, loadTiers, type Tier } from "@/lib/package-names";
 import { passLabel } from "@/lib/pricing";
 import { stripe } from "@/lib/stripe";
 import { monthlyCharge, subscriptionNow } from "@/lib/stripe-events";
@@ -236,7 +236,7 @@ export async function defaultPackage(who: Who): Promise<string | null> {
     loadTiers(),
   ]);
   if (sub?.package_code) return sub.package_code as string;
-  return tiers.some((t) => t.code === org?.package && isOfferedPackage(t)) ? (org!.package as string) : null;
+  return tiers.some((t) => t.code === org?.package && isSoldPackage(t)) ? (org!.package as string) : null;
 }
 
 /** How they pay now: a monthly account changing its package stays monthly unless it asks for yearly. */
