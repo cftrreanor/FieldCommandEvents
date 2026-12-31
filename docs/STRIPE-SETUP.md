@@ -145,7 +145,9 @@ Then try each one. Before each, set the situation up again in **QA tools → Pay
 the card's main button is inside **Manage your package**: tap it to open the list.
 
 1. **Cancel and get the month back:** set up **Monthly, paid and running**, then on **Account** tap **Cancel monthly**. If
-   you haven't published anything, the button says how much comes back. In Stripe, the payment shows **Refunded**.
+   you haven't published anything, the button says how much comes back, and Account says when it went back. That
+   situation's last charge is made up, so Stripe has nothing to refund. To see a refund in Stripe, use **Clear
+   payments**, choose a package and pay monthly with a test card, then cancel: the payment shows **Refunded**.
 2. **Cancel and keep the month:** publish an event first, then cancel. It names the event, and monthly stays on
    through its last day. **Restart monthly** brings it back.
 3. **A declined card:** set up the card declined situation, tap **Update card**, and pay with `4242 4242 4242 4242`. Account

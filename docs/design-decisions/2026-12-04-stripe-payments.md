@@ -137,6 +137,8 @@ Built from the approved v2 mock-ups (09a–09q, 10c–10i). Differences, reviewe
 - **"Manage your package", "What's included", and "What you're using" fold (owner, 2026-12-30):** closed to start, to keep the card short, with no lines around them. The note
   about a team over its limit stays in view.
 - **Section headings on the card are a size larger than what's in them** (owner, 2026-12-31): 16 px over 14 px, "Event pass" included.
+- **My events and New event lead to packages:** with card payment on, "Email us about a package" is "See packages" for
+  the Account Host, and opens the Account page's choices. While it's off, the email stays.
 - **"All receipts" opens one page** with every payment and its refunds, instead of a link per receipt.
 - **Canceling with a charge unpaid** (owner, 2026-12-30: **give them the 14 days**): the package stays on through the 14th day, then
   moves to Free. Nothing is owed: the invoice is closed in Stripe right away, no reminder goes out, and a payment that

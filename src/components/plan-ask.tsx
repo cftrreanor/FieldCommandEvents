@@ -1,20 +1,24 @@
+import Link from "next/link";
 import { brand } from "@/lib/brand";
 import type { AccountHost } from "@/lib/plan";
 
 /**
- * How to get a plan, for whoever is looking: the Account Host emails us, and
- * anyone else emails the Account Host. `kind` ("school fairs") goes in the
+ * How to get a plan, for whoever is looking: the Account Host chooses a package
+ * (or emails us while card payment is off, `pay`), and anyone else emails the Account Host. `kind` ("school fairs") goes in the
  * email's subject. A button in notices, a link in cards and notes.
  */
 export function PlanAsk({
   host,
   orgName,
   kind,
+  pay,
   variant = "link",
 }: {
   host: AccountHost;
   orgName: string;
   kind?: string;
+  /** Card payment is on (cardPaymentsOn): packages are sold on the Account page. */
+  pay: boolean;
   variant?: "button" | "link";
 }) {
   const subject = encodeURIComponent(kind ? `A package for ${orgName}: ${kind}` : `A package for ${orgName}`);
@@ -26,6 +30,13 @@ export function PlanAsk({
       Email us about a package
     </a>
   );
+  if (host.isMe && pay) {
+    return (
+      <Link href="/dashboard/account?package=1" className={variant === "button" ? buttonClass : linkClass}>
+        See packages
+      </Link>
+    );
+  }
   if (host.isMe) {
     return variant === "button" ? (
       // The address gets its own line, so it never wraps mid-sentence beside the button on a phone.
