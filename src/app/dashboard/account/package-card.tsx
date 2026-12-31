@@ -245,7 +245,7 @@ export async function PackageCard({
 function Fold({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
   return (
     <details className="group" open={open}>
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-2 text-sm leading-6 font-semibold [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-2 text-base leading-6 font-semibold [&::-webkit-details-marker]:hidden">
         {title}
         <svg aria-hidden viewBox="0 0 24 24" className="size-5 shrink-0 text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="m6 9 6 6 6-6" />
@@ -298,11 +298,11 @@ function PaidPart({ paid }: { paid: PaidView }) {
 function Passes({ passes, canAct }: { passes: PassRow[]; canAct: boolean }) {
   return (
     <>
-      <h3 className="mt-6 text-sm font-semibold">{passes.length === 1 ? "Event pass" : "Event passes"}</h3>
+      <h3 className="mt-6 text-base leading-6 font-semibold">{passes.length === 1 ? "Event pass" : "Event passes"}</h3>
       <ul className="mt-2 divide-y divide-border border-y border-border text-sm leading-6">
         {passes.map((p) => (
           <li key={p.id} className="py-2">
-            <p className="font-semibold">{p.name}</p>
+            <p className="font-medium">{p.name}</p>
             <p className="[overflow-wrap:anywhere]">{p.text}</p>
             {canAct && p.refund && <PaymentAction action={{ label: p.refund.link, do: p.refund, pass: p.id }} />}
           </li>
