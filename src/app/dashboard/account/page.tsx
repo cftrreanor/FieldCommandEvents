@@ -103,7 +103,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       </Suspense>
       {switched && (
         <div role="status">
-          <Callout tone="success">
+          <Callout tone={switched.tone}>
             <p className="font-semibold">{switched.title}</p>
             <p>{switched.text}</p>
           </Callout>

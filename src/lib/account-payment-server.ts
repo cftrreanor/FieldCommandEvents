@@ -2,7 +2,7 @@
 // payment is on in admin; an account already paying still sees what it has.
 
 import "server-only";
-import { cardBackWords, doneWords, endedWords, paidView, refundLine, type DoneWords, type PaidFacts, type PaidView, type PublishPay, type RefundFact } from "@/lib/account-payment";
+import { cardBackWords, doneWords, endedWords, paidView, refundLine, refundsSince, type DoneWords, type PaidFacts, type PaidView, type PublishPay, type RefundFact } from "@/lib/account-payment";
 import { billingNow } from "@/lib/billing-clock";
 import { cardWords } from "@/lib/billing-emails";
 import { cancelView, type CancelView } from "@/lib/cancel-words";
@@ -67,7 +67,8 @@ export async function loadPayments(org: Organization, o: { team: number; isHost:
   const free = orgRow?.free_until && orgRow.free_until >= today && ["comped", "trialing"].includes(orgRow.subscription_status) ? (orgRow.free_until as string) : null;
   const freeTier = tiers.find((t) => t.code === "free");
   const s = subs?.find((x) => x.status !== "ended") ?? null;
-  const refund = refundFact((refunds ?? []) as unknown as RefundRow[], today, tz);
+  const given = (refunds ?? []) as unknown as RefundRow[];
+  const refund = refundFact(s ? refundsSince(given, s.created_at as string) : given, today, tz);
   const paidRows = (payments ?? []).filter((p) => p.status !== "failed");
   const receipts = paidRows.length > 0;
 
@@ -163,20 +164,31 @@ export async function orderReturn(who: Who, id: string): Promise<(DoneWords & { 
   if (!state) return null;
   const admin = createAdminClient();
   const [{ data: o }, tiers, now] = await Promise.all([
-    admin.from("billing_orders").select("kind, mode, package_code, event_type, starts_on, payment_id").eq("id", id).eq("organization_id", who.org.id).maybeSingle(),
+    admin.from("billing_orders").select("kind, mode, package_code, event_type, starts_on, payment_id, finished_at").eq("id", id).eq("organization_id", who.org.id).maybeSingle(),
     loadTiers(),
     billingNow(who.org.id),
   ]);
   if (!o) return null;
+  // Monthly paid on Stripe's page: Stripe's invoice is the payment, so it's found through what the order started.
+  const monthly = o.kind === "monthly" && o.mode === "checkout";
+  const { data: sold } = monthly ? await admin.from("billing_subscriptions").select("id").eq("organization_id", who.org.id).eq("order_id", id).order("created_at").limit(1).maybeSingle() : { data: null };
   const [{ data: p }, { data: sub }] = await Promise.all([
-    o.payment_id ? admin.from("billing_payments").select("amount_cents, tax_cents, charged_at").eq("id", o.payment_id).maybeSingle() : { data: null },
+    monthly
+      ? sold
+        ? admin.from("billing_payments").select("amount_cents, tax_cents, charged_at").eq("subscription_id", sold.id).neq("status", "failed").order("charged_at").order("created_at").limit(1).maybeSingle()
+        : { data: null }
+      : o.payment_id
+        ? admin.from("billing_payments").select("amount_cents, tax_cents, charged_at").eq("id", o.payment_id).maybeSingle()
+        : { data: null },
     admin.from("billing_next").select("order_id").eq("organization_id", who.org.id).maybeSingle(),
   ]);
   const name = o.kind === "pass" ? passLabel(o.event_type) : (tiers.find((t) => t.code === o.package_code)?.name ?? o.package_code);
+  // The order can finish a moment before its payment is recorded: keep asking, for 30 seconds at most.
+  const settling = monthly && state.status === "done" && !p && o.finished_at && Date.now() - new Date(o.finished_at as string).getTime() < 30_000;
   const words = doneWords({
     kind: o.kind,
     mode: o.mode,
-    status: state.status,
+    status: settling ? "open" : state.status,
     name,
     starts_on: o.starts_on,
     today: utcToZonedDate(now.toISOString(), who.org.default_timezone),

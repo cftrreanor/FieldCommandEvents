@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cardBackWords, doneWords, endedWords, paidView, publishPayWords, refundLine, switchedWords, type PaidFacts } from "./account-payment.ts";
+import { cardBackWords, doneWords, endedWords, paidView, publishPayWords, refundLine, refundsSince, switchedWords, type PaidFacts } from "./account-payment.ts";
 import type { CancelView } from "./cancel-words.ts";
 
 const sub: PaidFacts["sub"] = { name: "Event Command", code: "event", billing: "yearly", status: "active", price_cents: 100000, starts_on: "2027-07-01", paid_through: "2028-06-30", next_charge_on: null, grace_until: null, ends_on: null, card: "Visa ending 4242" };
@@ -109,6 +109,14 @@ test("back from paying", () => {
   assert.equal(doneWords({ ...o, status: "open" }).wait, true);
   assert.match(switchedWords("back")!.text, /refunding the difference/);
   assert.equal(switchedWords("else"), null);
+  assert.deepEqual(["canceled", "stopped", "refunded", "restarted", "now"].map((w) => switchedWords(w)!.tone), ["info", "info", "info", "success", "success"]);
+});
+
+test("a new package never shows an older package's refund", () => {
+  const old = { created_at: "2026-12-31T09:00:00.5+00:00" };
+  const own = { created_at: "2026-12-31T11:00:00+00:00" };
+  assert.deepEqual(refundsSince([own, old], "2026-12-31T10:00:00+00:00"), [own]);
+  assert.deepEqual(refundsSince([own], own.created_at), [own]);
 });
 
 test("08a: a pass or a package at Publish", () => {

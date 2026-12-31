@@ -64,6 +64,8 @@ export type PaidView = {
   actions: PaidAction[];
 };
 
+/** The refunds given since this package started. An older package's refund would read as this one's money back. */
+export const refundsSince = <T extends { created_at: string }>(rows: T[], started: string) => rows.filter((r) => new Date(r.created_at) >= new Date(started));
 export const refundLine = (r: RefundFact) => (r.done ? `Refunded on ${day(r.day)}: ${money(r.cents)} went back to ${r.to}.` : `${money(r.cents)} is on its way back to ${r.to}.`);
 
 const ORDER = "/dashboard/order";
@@ -265,23 +267,24 @@ export function doneWords(o: DoneFacts): DoneWords {
   return { tone: "success", title: o.follows ? `Your next year of ${o.name} is paid` : `${o.name} is on${monthly}`, text: `${paid}We emailed your receipt.`, wait: false };
 }
 
-export const switchedWords = (s: string | undefined): { title: string; text: string } | null =>
+/** The message after a switch, a cancel, or a refund: good news is green, canceling and refunds are blue (RL4, RL6). */
+export const switchedWords = (s: string | undefined): { tone: "success" | "info"; title: string; text: string } | null =>
   s === "now"
-    ? { title: "You've switched packages", text: "What you have now is below." }
+    ? { tone: "success", title: "You've switched packages", text: "What you have now is below." }
     : s === "back"
-      ? { title: "You've switched packages", text: "We're refunding the difference to how you paid. Banks usually take 5 to 10 days to show it." }
+      ? { tone: "success", title: "You've switched packages", text: "We're refunding the difference to how you paid. Banks usually take 5 to 10 days to show it." }
     : s === "later"
-      ? { title: "Your switch is set up", text: "Nothing was charged today. The dates are below, and you can take it off before then." }
+      ? { tone: "success", title: "Your switch is set up", text: "Nothing was charged today. The dates are below, and you can take it off before then." }
       : s === "kept"
-        ? { title: "It's taken off", text: "Nothing was charged. What you have now is below." }
+        ? { tone: "success", title: "It's taken off", text: "Nothing was charged. What you have now is below." }
         : s === "canceled"
-          ? { title: "Monthly is canceled", text: "There are no more charges. We emailed you the details." }
+          ? { tone: "info", title: "Monthly is canceled", text: "There are no more charges. We emailed you the details." }
           : s === "stopped"
-            ? { title: "It's canceled", text: "There are no more charges, and nothing is owed." }
+            ? { tone: "info", title: "It's canceled", text: "There are no more charges, and nothing is owed." }
             : s === "refunded"
-              ? { title: "Your refund is on its way", text: "We email you the details. Banks usually show it within 5 to 10 business days." }
+              ? { tone: "info", title: "Your refund is on its way", text: "We email you the details. Banks usually show it within 5 to 10 business days." }
               : s === "restarted"
-                ? { title: "Monthly is on again", text: "Your next charge is below." }
+                ? { tone: "success", title: "Monthly is on again", text: "Your next charge is below." }
                 : null;
 
 // Publish, when the package doesn't cover the event (08a) ------------------------------------------------------------
