@@ -162,7 +162,7 @@ the card's main button is inside **Manage your package**: tap it to open the lis
 6. **An event pass:** buy one from an event's Publish step, and don't publish it: the Publish step says a
    refund is only possible before then. On **Account**, tap **Refund this pass** under the pass. Buy it after the last
    situation you set up: a new situation clears the payment, and then there's nothing to refund.
-7. **Receipts:** on **Account**, tap **All receipts**.
+7. **Receipts:** on **Account**, tap **All receipts**. A pass says which event it was for, even after a refund.
 
 ---
 
