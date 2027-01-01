@@ -49,6 +49,9 @@ test("10i: a refund says what they have now", () => {
   const m = mail(refundedWords(f, { ...o, now: "free" }));
   assert.equal(m.subject, "Refunded on Jan 9, 2028");
   assert.match(m.all, /\$135\.31 \(\$125\.00 plus \$10\.31 sales tax\) went back to Visa ending 4242/);
+  const pass = mail(refundedWords(f, { ...o, total: { cents: 7500, tax: 0, more: false }, now: "pass", event: "Spring Carnival" })).all;
+  assert.match(pass, /\$75\.00 \(no sales tax\) went back/);
+  assert.match(pass, /To publish Spring Carnival later/);
   assert.match(m.all, /Monthly stopped, and Westfield PTO is on Free now/);
   assert.match(mail(refundedWords({ ...f, free: "2027-07-31" }, { ...o, now: "free" })).all, /free period carries on through Jul 31, 2027/);
   assert.match(mail(refundedWords(f, { ...o, now: "stays", through: "2027-11-30" })).all, /stays on through Nov 30, 2027/);

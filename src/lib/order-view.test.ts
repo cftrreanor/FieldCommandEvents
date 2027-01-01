@@ -55,6 +55,7 @@ test("01c: a pass", async () => {
   assert.equal(b.view.title, "Get a band contest pass");
   assert.equal(b.view.lead[0], "Publishes Westfield Band Invitational. Your team stays at 2 licenses.");
   assert.equal(b.view.button, "Pay $162.38 now");
+  assert.equal(b.view.know, "You can get a refund only before you publish the event.");
   assert.deepEqual(b.view.upsell, { title: "Running band contests every year?", text: "They come with Competition Command, $2,500 a year or $315 a month." });
 });
 

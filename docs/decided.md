@@ -227,6 +227,7 @@ Sources are the logs in `docs/design-decisions/` (date-slug and row).
 - A card with several things to do: all the text first, one main button at most, then one list of rows that look the same, with cancel and refund last; never links, buttons, and notes in turn (owner, 2026-12-30).
 - Canceling and refunds are self-serve, by the Account Host only: an unused month in full, a year in full for 30 days if nothing was published, then by whole months left after its last event (2026-12-04-stripe-payments #13, #16, #18, B10a; part 3 build notes). Canceling while a charge is unpaid keeps the package through the 14th day, with nothing owed (owner, 2026-12-30).
 - Canceling an event (not built yet): before its first day only, final, and it makes the month, year, or pass refundable; the organizer chooses whether people are emailed, but Co-hosts always are and calendar invites always come off (owner, 2026-12-31-refund-list RL2, RL3, RL7).
+- A paid event pass says it can be refunded only before publishing, right above the pay button and on the draft's Publish step until it's published (owner, 2027-01-01). Reword both when canceling an event is built.
 - Notes after canceling or refunding are blue, never green (owner, 2026-12-31-refund-list RL4, RL6).
 - We're the seller on Stripe: Managed Payments stays off, because tax, receipts, and refunds are ours (from the approved payment design, 2026-12-30).
 - Set up payment goes straight to paying when the account has a package that's sold online; otherwise they choose a package first (owner, 2026-12-30).

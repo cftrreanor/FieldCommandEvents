@@ -1,3 +1,4 @@
+import { PassNote } from "@/components/pass-note";
 import { PublishPay } from "@/components/publish-pay";
 import { VolunteerPublishStep, VolunteerPublished } from "./volunteer-publish";
 import { ConferencePublishStep, ConferencePublished } from "./conference-publish";
@@ -163,10 +164,12 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   const access = await getEventAccess(eventId);
   // Only the event's hosts and team: anyone else (even signed in) goes back to their own dashboard.
   if (!access.isHost && !(await supabase.rpc("is_event_staff", { ev: eventId })).data) redirect("/dashboard");
+  // Above each draft's Publish step: a paid pass can be refunded only until then.
+  const passNote = access.isHost && event.status !== "published" ? <PassNote eventId={eventId} viewerId={user.id} className="mx-auto mb-4 max-w-5xl" /> : null;
   // A volunteer event (round 2, 2026-12-06): its draft's Publish step, and the moment right after publishing.
   if (event.event_type === "volunteer" && access.isHost) {
     const ev = event;
-    if (event.status !== "published") return <VolunteerPublishStep supabase={supabase} event={ev} viewerId={user.id} />;
+    if (event.status !== "published") return <>{passNote}<VolunteerPublishStep supabase={supabase} event={ev} viewerId={user.id} /></>;
     if (justPublished && query.copy !== "1") {
       return <VolunteerPublished supabase={supabase} event={ev} />;
     }
@@ -175,7 +178,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   // every time, with a note on arrival (setup shared fixes, section 2; S4). What the full page put under Links to share
   // (the announcements line, a copy's "not emailed" line) stays under the booking card.
   if (conferenceHere && access.isHost) {
-    if (event.status !== "published") return <ConferencePublishStep supabase={supabase} event={event} />;
+    if (event.status !== "published") return <>{passNote}<ConferencePublishStep supabase={supabase} event={event} /></>;
     const [banners, copied] = await Promise.all([liveEventBanners(eventId, "section_leads"), loadCopiedPeople(eventId)]);
     return (
       <ConferencePublished
@@ -189,7 +192,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   }
   // A visitor check-in event's draft: its Publish step (owner, 2026-12-24). Publishing goes on to Parent registration.
   if (hasParents(event.event_type) && access.isHost && event.status !== "published")
-    return <VisitorPublishStep supabase={supabase} event={event} viewerId={user.id} />;
+    return <>{passNote}<VisitorPublishStep supabase={supabase} event={event} viewerId={user.id} /></>;
   const [
     { data: stationData },
     { data: shifts },
@@ -1590,6 +1593,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
         {/* Just duplicated: what came over, in the same place (not over the step bar). */}
         {justCopied && copyFacts && <PublishedNote eventId={eventId} text={copiedToast(copyFacts)} tone="info" />}
         {copyFacts && <CopiedNote facts={copyFacts} />}
+        {passNote}
 
         {/* A volunteer event on its day: check-in comes first, above the links (built check). */}
         {dayOnTop && blocks.day}

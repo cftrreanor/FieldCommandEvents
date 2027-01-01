@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cardBackWords, doneWords, endedWords, paidView, publishPayWords, refundLine, refundsSince, switchedWords, type PaidFacts } from "./account-payment.ts";
+import { cardBackWords, doneWords, endedWords, paidView, publishPayWords, refundLine, refundsSince, switchedWords, type PaidFacts, passNoteWords } from "./account-payment.ts";
 import type { CancelView } from "./cancel-words.ts";
 
 const sub: PaidFacts["sub"] = { name: "Event Command", code: "event", billing: "yearly", status: "active", price_cents: 100000, starts_on: "2027-07-01", paid_through: "2028-06-30", next_charge_on: null, grace_until: null, ends_on: null, card: "Visa ending 4242" };
@@ -126,4 +126,11 @@ test("08a: a pass or a package at Publish", () => {
     text: "To publish Westfield Band Invitational, get a band contest pass for this event, or Competition Command.",
   });
   assert.equal(publishPayWords({ ...p, pass: null }, { event: "X", types: "meetings", now: "Free", included: true }).text, "To publish X, get Competition Command.");
+});
+
+test("a paid pass says it can be refunded only before publishing", () => {
+  const host = passNoteWords("Volunteers and sign-ups pass", true);
+  assert.equal(host.title, "You can get a refund only before you publish");
+  assert.equal(host.text, "You bought a volunteers and sign-ups pass for this event. Publishing uses it, and then it can't be refunded, even if you unpublish.");
+  assert.match(passNoteWords("Band contest pass", false).text, /^This event has a band contest pass\. /);
 });

@@ -154,12 +154,14 @@ the card's main button is inside **Manage your package**: tap it to open the lis
    really tries the card and it fails. Then tap **Update card**, and pay with `4242 4242 4242 4242`. Account
    turns green and says what was paid. The **Outbox** has the emails, and their **Update card** button works without
    signing in.
-4. **The 14 days running out:** set up the declined card again, and move the QA date ahead 7 days, twice. The account moves
+4. **The 14 days running out:** set up the declined card again, and move the QA date ahead 7 days. The account moves
    to Free, and Stripe shows the subscription canceled.
 5. **Canceling in the 14 days:** set up the declined card and move the QA date **1 day ahead**, twice, then tap **Cancel monthly**. The card says the package stays on
    through the 14th day, and nothing is owed. In Stripe, the unpaid invoice shows **Void**. Move the QA date past that day,
    and the account moves to Free.
-6. **An event pass:** buy one from an event's Publish step, then tap **Refund this pass** on **Account**.
+6. **An event pass:** buy one from an event's Publish step, and don't publish it: the Publish step says a
+   refund is only possible before then. On **Account**, tap **Refund this pass** under the pass. Buy it after the last
+   situation you set up: a new situation clears the payment, and then there's nothing to refund.
 7. **Receipts:** on **Account**, tap **All receipts**.
 
 ---

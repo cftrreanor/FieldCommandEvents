@@ -298,6 +298,12 @@ export type PublishPay = {
   hostName: string | null;
 };
 
+/** Beside Publish, while the event's paid pass can still be refunded (owner, 2027-01-01). */
+export const passNoteWords = (pass: string, isHost: boolean) => ({
+  title: isHost ? "You can get a refund only before you publish" : "The pass can be refunded only before you publish",
+  text: `${isHost ? "You bought" : "This event has"} a ${pass[0].toLowerCase()}${pass.slice(1)}${isHost ? " for this event" : ""}. Publishing uses it, and then it can't be refunded, even if you unpublish.`,
+});
+
 export function publishPayWords(p: PublishPay, o: { event: string; types: string; now: string; included: boolean }) {
   const up = p.packages[0] ? p.packages[0] : null;
   return {

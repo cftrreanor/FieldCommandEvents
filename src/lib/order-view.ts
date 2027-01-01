@@ -98,6 +98,8 @@ export type OrderView = {
   hint: string | null;
   /** The button charges the saved card right here, with no page at Stripe: said before the button. */
   chargesSaved: string | null;
+  /** What to know before paying, in a box right above the button. */
+  know: string | null;
   otherCard: boolean;
   askWhy: boolean;
   confirm: { title: string; text: string[]; button: string } | null;
@@ -173,7 +175,7 @@ function base(f: Facts, billing: Billing): OrderView {
     button: "",
     under: null,
     hint: null,
-    chargesSaved: null, otherCard: false,
+    chargesSaved: null, know: null, otherCard: false,
     askWhy: false,
     confirm: null,
     upsell: null,
@@ -204,6 +206,7 @@ export async function passView(f: Facts, pass: OrderPass, event: { name: string;
   v.total = pass.price_cents + t.cents;
   v.rows = [{ label: pass.name, value: money(pass.price_cents) }, ...(t.row ? [t.row] : []), { label: "Due today", value: money(v.total), strong: true }];
   v.hint = "After paying, you come back to Publish.";
+  v.know = "You can get a refund only before you publish the event.";
   v.button = `Pay ${money(v.total)} now`;
   v.under = PAY_PAGE;
   v.missing = t.missing;

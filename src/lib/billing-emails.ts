@@ -300,7 +300,7 @@ async function billingEmail(admin: Admin, ctx: Ctx | null, row: EmailRow): Promi
   }
 }
 
-type RefundEmailRow = { amount_cents: number; tax_cents: number; rule: string; given_by: string; refunded_at: string; created_at: string; billing_payments: { item: string; package_code: string | null; event_type: string | null; subscription_id: string | null; method: string | null; card_brand: string | null; card_last4: string | null } | null };
+type RefundEmailRow = { payment_id: string; amount_cents: number; tax_cents: number; rule: string; given_by: string; refunded_at: string; created_at: string; billing_payments: { item: string; package_code: string | null; event_type: string | null; subscription_id: string | null; method: string | null; card_brand: string | null; card_last4: string | null } | null };
 
 /** One email for everything refunded together. */
 async function refundEmail(
@@ -308,7 +308,7 @@ async function refundEmail(
   row: EmailRow,
   c: { read: <T>(q: PromiseLike<{ data: unknown; error: { message: string } | null }>) => Promise<T>; facts: (code: string, billing: "yearly" | "monthly", card: string | null) => EmailFacts; dayOf: (iso: string) => string },
 ): Promise<{ words: MailWords; code: string } | null> {
-  const columns = "amount_cents, tax_cents, rule, given_by, refunded_at, created_at, billing_payments(item, package_code, event_type, subscription_id, method, card_brand, card_last4)";
+  const columns = "payment_id, amount_cents, tax_cents, rule, given_by, refunded_at, created_at, billing_payments(item, package_code, event_type, subscription_id, method, card_brand, card_last4)";
   const first = await c.read<RefundEmailRow | null>(admin.from("billing_refunds").select(columns).eq("id", row.refund_id!).maybeSingle());
   if (!first?.billing_payments) return null;
   const all = await c.read<RefundEmailRow[]>(admin.from("billing_refunds").select(columns).eq("organization_id", row.organization_id).eq("created_at", first.created_at).eq("status", "done"));
@@ -316,6 +316,8 @@ async function refundEmail(
   const to = [...new Set(all.map((r) => (r.billing_payments?.method === "bank" ? "your bank account" : (cardWords(r.billing_payments?.card_brand ?? null, r.billing_payments?.card_last4 ?? null) ?? "the card that paid"))))];
   const sub = p.subscription_id ? await c.read<Sub | null>(admin.from("billing_subscriptions").select("*").eq("id", p.subscription_id).maybeSingle()) : null;
   const code = sub?.package_code ?? p.package_code ?? "free";
+  // The pass is gone by now, so its order says which event it was for.
+  const ordered = p.item === "pass" ? await c.read<{ events: { name: string } | null } | null>(admin.from("billing_orders").select("events(name)").eq("payment_id", first.payment_id).limit(1).maybeSingle()) : null;
   const now: RefundNow =
     first.given_by === "automatic"
       ? { now: "late" }
@@ -324,7 +326,7 @@ async function refundEmail(
         : first.given_by !== "self_serve"
           ? { now: "same" }
           : p.item === "pass"
-            ? { now: "pass", event: null }
+            ? { now: "pass", event: ordered?.events?.name ?? null }
             : !sub
               ? { now: "next" }
               : sub.status === "canceled" && sub.ends_on

@@ -127,7 +127,7 @@ export function refundedWords(f: EmailFacts, o: { total: Total; on: string; to: 
                 : ["Your package stays the same."];
   return {
     key: "payment_refunded",
-    vars: { amount: money(o.total.cents + o.total.tax), date: day(o.on), parts: parts(o.total), card: o.to, organization: f.org },
+    vars: { amount: money(o.total.cents + o.total.tax), date: day(o.on), parts: o.total.tax ? parts(o.total) : "no sales tax", card: o.to, organization: f.org },
     rows: [{ title: "For", detail: o.item }],
     after,
     note: null,
