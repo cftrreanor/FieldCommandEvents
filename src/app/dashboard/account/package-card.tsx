@@ -1,12 +1,13 @@
+import type { ReactNode } from "react";
 import "server-only";
 import Link from "next/link";
 import { Badge, Card } from "@/components/ui";
-import { loadPaid } from "@/lib/account-payment-server";
+import { loadPayments, type PassRow } from "@/lib/account-payment-server";
 import type { PaidView } from "@/lib/account-payment";
 import { freeStatusLong } from "@/lib/admin";
 import { paymentSwitches } from "@/lib/billing-run";
 import { brand } from "@/lib/brand";
-import { FILLED_WIDE, LINK } from "@/lib/button-classes";
+import { LINK } from "@/lib/button-classes";
 import { dayWords, monthWords, yearWords } from "@/lib/campaign";
 import { accountCampaign, freeContents } from "@/lib/campaign-server";
 import type { Organization } from "@/lib/data";
@@ -17,6 +18,7 @@ import { createAdminClient, type createClient } from "@/lib/supabase/server";
 import { CALM_NOTE } from "@/lib/team-words";
 import { formatDate } from "@/lib/time";
 import { ChoosePackage, type PackageOption } from "./choose-package";
+import { EndsList, PaymentAction } from "./payment-actions";
 
 type Choices = { mode: "switch" | "ask"; packages: { code: string; free_until: string | null }[] };
 
@@ -41,18 +43,21 @@ export async function PackageCard({
   const onFree = ended || plan.package === "free";
   const free = freeStatusLong(org);
   const pilotDay = !onFree && plan.package !== "free_teacher" && free && !free.ended ? org.free_until : null;
-  const [{ data: raw, error }, tiers, freeData, campaign, host, switches, view] = await Promise.all([
+  const hosting = loadAccountHost(supabase, org.id, userId);
+  const [{ data: raw, error }, tiers, freeData, campaign, host, switches, payments] = await Promise.all([
     supabase.rpc("my_package_choices", { p_org: org.id }),
     loadTiers(),
     onFree || pilotDay ? freeContents() : null,
     ended ? accountCampaign(supabase, org.id) : null,
-    loadAccountHost(supabase, org.id, userId),
+    hosting,
     paymentSwitches(createAdminClient()),
-    loadPaid(org),
+    hosting.then((h) => loadPayments(org, { team: plan.team, isHost: h.isMe, hostName: h.name || null })),
   ]);
   if (error && error.code !== "PGRST202" && error.code !== "42883") console.error("my_package_choices failed", { code: error.code, message: error.message });
   const { card: payOn, monthly } = switches;
-  const paid = view;
+  const { paid, passes } = payments;
+  // What they paid for is over (09f, 09n); a free period that's running says its own.
+  const after = onFree && !paid ? payments.ended : null;
   const choices = (raw ?? null) as Choices | null;
   const options: PackageOption[] = (choices?.packages ?? []).flatMap((c) => {
     const t = tiers.find((x) => x.code === c.code);
@@ -108,11 +113,37 @@ export async function PackageCard({
       : [];
   const canChoose = orders.length ? payOn : options.length > 0 && !(choices!.mode === "switch" && options.every((o) => o.current));
   const canPick = pickFirst && orders.length > 0;
+  // One main button at most; everything else to do is a row of one list, with every note above them (owner, 2026-12-30).
+  const acts = paid && host.isMe && payOn ? paid.actions : [];
+  const main = acts.find((a) => a.main) ?? (payOn ? after?.action : null) ?? (pilotDay && !paid && host.isMe && payOn && !pickFirst ? { label: "Set up payment", href: "/dashboard/order", main: true } : null);
+  const receipts = payments.receipts && host.isMe;
+  const rows = acts.filter((a) => a !== main && !a.last);
+  const lastRows = acts.filter((a) => a !== main && a.last);
+  // Choosing a package is the main button when nothing else is.
+  const packageRow = canChoose && !canPick && (paid !== null || Boolean(main));
+  const choose = canChoose && (
+    <ChoosePackage row={packageRow} mode={orders.length ? "order" : choices!.mode} options={orders.length ? orders : options} now={shown.package_name} filled={Boolean(using) || canPick} openAtFirst={openPicker} label={canPick ? "Set up payment" : undefined} />
+  );
   const word = org.subscription_status === "trialing" ? "trial" : "pilot";
   return (
     <Card id="plan">
       <h2 className="text-lg leading-tight font-semibold">Your package: {shown.package_name}</h2>
-      {paid && <PaidPart paid={paid} canAct={host.isMe && payOn} />}
+      {paid && <PaidPart paid={paid} />}
+      {after && (
+        <>
+          <div className="mt-2">
+            <Badge tone="info">Free</Badge>
+          </div>
+          {payments.refund && <p className="mt-2 text-sm leading-6 font-semibold">{payments.refund}</p>}
+          <p className="mt-2 text-sm leading-6">{after.text}</p>
+          {after.over.map((l) => (
+            <p key={l} className="mt-2 text-sm leading-6">
+              {l}
+            </p>
+          ))}
+        </>
+      )}
+      {!after && !paid && payments.refund && <p className="mt-2 text-sm leading-6 font-semibold">{payments.refund}</p>}
       {pilotDay && !paid && (
         <>
           <div className="mt-2">
@@ -126,11 +157,9 @@ export async function PackageCard({
             {host.isMe && payOn && !pickFirst && <> Set up payment to keep {shown.package_name} after {dayWords(pilotDay)}. Nothing is charged before then.</>}
             {host.isMe && (!payOn || (pickFirst && !canPick)) && <> When you&apos;re ready to keep it, write to us at {mailto}, and a real person helps you set up payment.</>}
           </p>
-          {host.isMe && payOn && !pickFirst && (
-            <Link href="/dashboard/order" className={`${FILLED_WIDE} mt-3`}>
-              Set up payment
-            </Link>
-          )}
+          <p className="mt-2 text-sm text-muted">
+            If you don&apos;t set up payment by then, your account moves to the {freeData?.name ?? "free"} package, and you keep everything you&apos;ve made.
+          </p>
         </>
       )}
       {onFree && !paid &&
@@ -139,31 +168,47 @@ export async function PackageCard({
             {using.name} is using your one published {typeWords(full!).replace(/s$/, "")} until {formatDate(using.ends_on, { weekday: undefined, year: undefined, month: "long" })}. You can publish another after that
             {canChoose ? ", or choose a package to publish both." : "."}
           </p>
-        ) : (
+        ) : after ? null : (
           <p className="mt-1 text-sm">
             {ended &&
               `${endedPackageSentence({ packageName: plan.package_name, status: org.subscription_status, freeEnded: Boolean(free?.ended), day: free?.day ?? null, campaign })}. You kept everything you made. `}
             {oneAtATimeLine(shown)}
           </p>
         ))}
-      {canChoose && <ChoosePackage mode={orders.length ? "order" : choices!.mode} options={orders.length ? orders : options} now={shown.package_name} filled={Boolean(using) || canPick} openAtFirst={openPicker} label={canPick ? "Set up payment" : undefined} />}
-      {pilotDay && !paid && (
-        <p className="mt-3 text-sm text-muted">
-          Your {word} runs through {dayWords(pilotDay)}. If you don&apos;t set up payment by then, your account moves to the {freeData?.name ?? "free"} package, and you keep everything you&apos;ve made.
-        </p>
-      )}
-      <h3 className="mt-4 text-sm font-semibold">What&apos;s included</h3>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">
-        {(onFree ? freeLines(shown) : includedLines(shown)).map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
-      <h3 className="mt-4 text-sm font-semibold">What you&apos;re using</h3>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">
-        {usageLines(shown).map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
+      {main && <PaymentAction action={main} />}
+      {!packageRow && choose}
+      {passes.length > 0 && <Passes passes={passes} canAct={payOn} />}
+      <div className="mt-4">
+        {(rows.length > 0 || lastRows.length > 0 || packageRow || receipts) && (
+          // Open when a link asks for the package picker: a window inside a closed fold never shows.
+          <Fold title="Manage your package" open={packageRow && openPicker}>
+            <ul className="mb-3 divide-y divide-border border-y border-border">
+              {rows.map((a) => (
+                <li key={a.label}>
+                  <PaymentAction row action={a} />
+                </li>
+              ))}
+              {packageRow && <li>{choose}</li>}
+              {receipts && (
+                <li>
+                  <PaymentAction row action={{ label: "All receipts", href: "/dashboard/account/receipts" }} />
+                </li>
+              )}
+              {lastRows.map((a) => (
+                <li key={a.label}>
+                  <PaymentAction row action={a} />
+                </li>
+              ))}
+            </ul>
+          </Fold>
+        )}
+        <Fold title="What's included">
+          <Lines lines={onFree ? freeLines(shown) : includedLines(shown)} />
+        </Fold>
+        <Fold title="What you're using">
+          <Lines lines={usageLines(shown)} />
+        </Fold>
+      </div>
       {shown.max_team !== null && shown.team > shown.max_team && (
         // Set apart, said once: what over the limit means, and where to act on it (light check K3, 2026-12-06).
         <p className={`mt-4 ${CALM_NOTE}`}>
@@ -173,8 +218,6 @@ export async function PackageCard({
           </Link>
         </p>
       )}
-      {/* Receipts, a new card, refunds, and canceling are done by us until they're on this page (Stripe part 3). */}
-      {paid && host.isMe && <p className="mt-4 text-sm text-muted">Need a receipt again, a refund, a new card, or to cancel? Write to us at {mailto}.</p>}
       {!canChoose && !(paid && host.isMe) && !(pilotDay && host.isMe) && (
         <p className="mt-4 text-sm text-muted">
           {host.isMe || host.unknown ? (
@@ -198,10 +241,31 @@ export async function PackageCard({
   );
 }
 
+/** Read now and then, so it opens on a tap (owner, 2026-12-30). The chevron points down, since it opens here. */
+function Fold({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
+  return (
+    <details className="group" open={open}>
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-2 text-base leading-6 font-semibold [&::-webkit-details-marker]:hidden">
+        {title}
+        <svg aria-hidden viewBox="0 0 24 24" className="size-5 shrink-0 text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </summary>
+      {children}
+    </details>
+  );
+}
+
+const Lines = ({ lines }: { lines: string[] }) => (
+  <ul className="list-disc space-y-1 pb-3 pl-5 text-sm leading-6">
+    {lines.map((line) => (
+      <li key={line}>{line}</li>
+    ))}
+  </ul>
+);
+
 /** What the account pays for and what comes next (09b to 09m). Co-hosts see it too, without the buttons. */
-function PaidPart({ paid, canAct }: { paid: PaidView; canAct: boolean }) {
-  const main = canAct ? paid.actions.find((a) => a.main) : undefined;
-  const rest = canAct ? paid.actions.filter((a) => !a.main) : [];
+function PaidPart({ paid }: { paid: PaidView }) {
   return (
     <>
       <div className="mt-2">
@@ -224,20 +288,26 @@ function PaidPart({ paid, canAct }: { paid: PaidView; canAct: boolean }) {
         </dl>
       )}
       {paid.note && <p className="mt-2 text-sm leading-5 text-muted">{paid.note}</p>}
-      {main && (
-        <Link href={main.href} className={`${FILLED_WIDE} mt-3`}>
-          {main.label}
-        </Link>
-      )}
-      {rest.length > 0 && (
-        <div className="mt-2 flex flex-col items-start">
-          {rest.map((a) => (
-            <Link key={a.label} href={a.href} className={`${LINK} inline-flex min-h-11 items-center text-sm`}>
-              {a.label}
-            </Link>
-          ))}
-        </div>
-      )}
+      {paid.ends && <EndsList {...paid.ends} />}
+      {paid.refund && <p className="mt-2 text-sm leading-6">{paid.refund}</p>}
+    </>
+  );
+}
+
+/** Event passes, each with its event and a refund while it isn't published (09o). */
+function Passes({ passes, canAct }: { passes: PassRow[]; canAct: boolean }) {
+  return (
+    <>
+      <h3 className="mt-6 text-base leading-6 font-semibold">{passes.length === 1 ? "Event pass" : "Event passes"}</h3>
+      <ul className="mt-2 divide-y divide-border border-y border-border text-sm leading-6">
+        {passes.map((p) => (
+          <li key={p.id} className="py-2">
+            <p className="font-medium">{p.name}</p>
+            <p className="[overflow-wrap:anywhere]">{p.text}</p>
+            {canAct && p.refund && <PaymentAction action={{ label: p.refund.link, do: p.refund, pass: p.id }} />}
+          </li>
+        ))}
+      </ul>
     </>
   );
 }

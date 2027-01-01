@@ -48,3 +48,10 @@ export function partWords(key: string, saved: SystemEmailText | null, part: stri
   const email = systemEmail(key);
   return email ? systemPartWords(email, saved, part, { brand: brand.name, ...vars }) : "";
 }
+
+/** An email's words filled in: the saved ones, or the starting ones from the list. One place for both. */
+export async function emailWords(key: string, vars: Record<string, string>) {
+  const email = systemEmail(key);
+  if (!email) throw new Error(`${key} isn't on the list of system emails`);
+  return systemEmailWords(email, (await loadSystemEmail(key)) ?? email.starting, { brand: brand.name, ...vars });
+}

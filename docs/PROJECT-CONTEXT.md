@@ -301,6 +301,15 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
   alerts, Cloudflare Turnstile on public forms
 
 ## Recent changes (newest first)
+- 2026-12-30 (branch claude/festive-hopper-jtpvat, PR pending): Stripe payments, part 3 of 6: the Account card and
+  self-serve. The Account Host cancels, gets refunds, restarts monthly, updates a card, and sees every receipt
+  (`/dashboard/account/receipts`) without writing to us. The database works out what comes back (`billing_refund_offer`)
+  and does it in one step (`billing_cancel`), refusing if the amount changed since the page showed it; the words are in
+  `src/lib/cancel-words.ts` and `src/lib/account-payment.ts`. A failed card gets 14 days, two emails, and an Update card
+  link that works without signing in (`/update-card`). Nine new emails, each made once in the database
+  (`billing_emails`) and sent by `settle()`. Admin's home shows "Payments to check", and an account's page its payments,
+  refunds, and why they canceled. Still to come: asking someone else to pay (4), invoices (5), checks by hand (6).
+  Database update: `20270321000000_stripe_self_serve.sql`. Setup steps: `docs/STRIPE-SETUP.md`, Trying part 3.
 - 2026-12-30 (branch claude/festive-hopper-jtpvat, PR pending): Stripe's pages leave out Link, which brought Klarna back
   (#30). A ready-made payment situation in QA tools clears an order placed by hand first. Yearly says
   "Renew by" with its last day, not "Next renewal". The order page says when it

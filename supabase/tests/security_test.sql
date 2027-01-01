@@ -21927,4 +21927,208 @@ begin
 end $$;
 reset role;
 
+-- ---------------------------------------------------------------------------
+-- Stripe payments, part 3 (20270321000000_stripe_self_serve.sql): canceling and refunds are the Account Host's, give back
+-- what the page showed and only once, a new card is taken once, and each email is made once
+-- ---------------------------------------------------------------------------
+reset role;
+do $$
+declare
+  org constant uuid := '5a300000-0000-0000-0000-0000000000a1';
+  yr constant uuid := '5a300000-0000-0000-0000-0000000000a2';
+  dana constant uuid := '5a300000-0000-0000-0000-000000000001';
+  marcus constant uuid := '5a300000-0000-0000-0000-000000000002';
+  sam constant uuid := '5a300000-0000-0000-0000-000000000003';
+  ada constant uuid := '5a300000-0000-0000-0000-000000000004';
+  contest constant uuid := '5a300000-0000-0000-0000-0000000000e1';
+  meeting constant uuid := '5a300000-0000-0000-0000-0000000000e2';
+  fn text;
+  t text;
+  o jsonb;
+  sub uuid; pay uuid; ps uuid; rid uuid;
+  n integer;
+begin
+  begin
+    insert into auth.users (id, email, raw_user_meta_data) values
+      (dana, 'slf.dana@example.com', '{"full_name":"Dana Whitfield"}'), (marcus, 'slf.marcus@example.com', '{"full_name":"Marcus Lee"}'),
+      (sam, 'slf.sam@example.com', '{"full_name":"Sam Ortiz"}'), (ada, 'slf.ada@example.com', '{"full_name":"Ada Admin"}');
+    insert into public.platform_admins (user_id) values (ada);
+    insert into public.organizations (id, name, slug, package, subscription_status, default_timezone) values
+      (org, 'Westfield PTO (self-serve)', 'slf-westfield', 'free', 'none', 'America/Chicago'), (yr, 'Yearly (self-serve)', 'slf-yearly', 'free', 'none', 'America/Chicago');
+    insert into public.organization_members (organization_id, user_id, role) values (org, dana, 'owner'), (org, marcus, 'admin'), (yr, sam, 'owner');
+    -- A fixed day, so months are whole: Mar 10, 2028.
+    insert into public.billing_clocks (organization_id, now_at) values (org, '2028-03-10 18:00+00'), (yr, '2028-03-10 18:00+00');
+
+    -- Nobody signed in reads or runs any of it.
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', dana, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    foreach t in array array['event_publishes', 'billing_emails', 'billing_card_links', 'billing_alerts', 'billing_card_saves', 'billing_voided_invoices'] loop
+      begin execute format('select 1 from public.%I', t); assert false, t || ': the server only'; exception when insufficient_privilege then null; end;
+    end loop;
+    begin perform cancel_reason from public.billing_subscriptions; assert false, 'why they canceled: not in the browser'; exception when insufficient_privilege then null; end;
+    begin perform card_user from public.billing_subscriptions; assert false, 'whose card: not in the browser'; exception when insufficient_privilege then null; end;
+    begin perform public.billing_cancel(org, dana, 'package', null, 0, 0, null, null); assert false, 'canceling: not from the browser'; exception when insufficient_privilege then null; end;
+    begin perform public.billing_to_check(); assert false, 'payments to check: not from the browser'; exception when insufficient_privilege then null; end;
+    reset role;
+    for fn in select p.oid::regprocedure::text from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
+               where ns.nspname = 'public' and (p.proname like 'billing\_%' or p.proname = 'event_publishes_note') and p.prokind = 'f' loop
+      assert not has_function_privilege('anon', fn, 'execute') and not has_function_privilege('authenticated', fn, 'execute'), fn || ' is the server''s only';
+    end loop;
+
+    -- Monthly, nothing published this month: all of it comes back, tax included, and it ends today.
+    set local role service_role;
+    insert into public.billing_subscriptions (organization_id, package_code, billing, status, price_cents, starts_on, paid_through, next_charge_on, stripe_subscription_id, card_brand, card_last4)
+    values (org, 'event', 'monthly', 'active', 12500, '2028-03-01', '2028-03-31', '2028-04-01', 'sub_slf_1', 'visa', '4242') returning id into sub;
+    assert (select card_user from public.billing_subscriptions where id = sub) = dana, 'the card is the Account Host''s';
+    pay := public.billing_monthly_charge(org, 'sub_slf_1', 'in_slf_1', true, 12500, 1031, '2028-03-01', '2028-03-31', 'visa', '4242', 'pi_slf_1');
+    o := public.billing_refund_offer(org, 'package');
+    assert o ->> 'rule' = 'monthly_unused' and (o ->> 'cents')::int = 12500 and (o ->> 'tax')::int = 1031 and o ->> 'ends_on' is null, 'an unused month: ' || o;
+    begin perform public.billing_cancel(org, marcus, 'package', null, 12500, 1031, null, null); assert false, 'canceling: not a Co-host'; exception when insufficient_privilege then null; end;
+    begin perform public.billing_cancel(org, sam, 'package', null, 12500, 1031, null, null); assert false, 'canceling: not another account''s host'; exception when insufficient_privilege then null; end;
+    begin perform public.billing_cancel(org, dana, 'package', null, 99999, 1031, null, null); assert false, 'only the amount we worked out'; exception when sqlstate 'P0001' then null; end;
+
+    -- Publishing makes the month used, and what the page showed before isn't given.
+    reset role;
+    insert into public.events (id, organization_id, name, slug, event_type, starts_on, ends_on, status) values
+      (meeting, org, 'Spring Meeting', 'slf-meet', 'meeting', '2028-03-05', '2028-03-05', 'draft'),
+      (contest, org, 'Westfield Invitational', 'slf-inv', 'band_contest', '2028-04-20', '2028-04-20', 'draft');
+    insert into public.event_publishes (event_id, organization_id, published_at) values (meeting, org, '2028-03-05 18:00+00');
+    set local role service_role;
+    begin perform public.billing_cancel(org, dana, 'package', null, 12500, 1031, null, null); assert false, 'published since: not the old amount'; exception when sqlstate 'P0001' then null; end;
+    o := public.billing_refund_offer(org, 'package');
+    assert (o ->> 'cents')::int = 0 and o ->> 'ends_on' = '2028-03-31' and o -> 'published' ->> 'name' = 'Spring Meeting', 'a used month: ' || o;
+    perform public.billing_cancel(org, dana, 'package', null, 0, 0, '2028-03-31', '  Too much this year  ');
+    assert (select status = 'canceled' and ends_on = '2028-03-31' and next_charge_on is null and cancel_reason = 'Too much this year' from public.billing_subscriptions where id = sub), 'it stays on through the month';
+    assert (select package from public.organizations where id = org) = 'event', 'and so does the package';
+    assert (select count(*) from public.billing_emails where organization_id = org and kind = 'canceled') = 1, 'one email';
+    assert (select details ->> 'reason' = 'Too much this year' and admin_id is null from public.admin_log where organization_id = org and action = 'payment_canceled'), 'Admin sees why';
+    assert not exists (select 1 from public.billing_refunds where organization_id = org), 'nothing back';
+
+    -- Restarting: the Account Host only, and the next charge is on its usual day.
+    begin perform public.billing_restart(org, marcus); assert false, 'restarting: not a Co-host'; exception when insufficient_privilege then null; end;
+    perform public.billing_restart(org, dana);
+    assert (select status = 'active' and next_charge_on = '2028-04-01' and ends_on is null and cancel_reason is null from public.billing_subscriptions where id = sub), 'monthly is on again';
+
+    -- A failed charge: 14 days counting that day, a reminder on day 7, and a new card is taken once.
+    update public.billing_clocks set now_at = '2028-04-01 18:00+00' where organization_id = org;
+    perform public.billing_monthly_charge(org, 'sub_slf_1', 'in_slf_2', false, 12500, 1031, '2028-04-01', '2028-04-30', null, null, null);
+    assert (select status = 'past_due' and grace_until = '2028-04-14' from public.billing_subscriptions where id = sub), '14 days';
+    assert (select package from public.organizations where id = org) = 'event', 'nothing switches off';
+    assert (select count(*) from public.billing_emails where organization_id = org and kind = 'card_failed') = 1, 'told on day 1';
+    assert not exists (select 1 from public.billing_reminders_due(org)), 'no reminder yet';
+    update public.billing_clocks set now_at = '2028-04-07 18:00+00' where organization_id = org;
+    perform public.billing_reminders_make(org);
+    perform public.billing_reminders_make(org);
+    assert (select count(*) from public.billing_emails where organization_id = org and kind = 'card_reminder') = 1, 'reminded once, on day 7';
+    assert (select kind from public.billing_to_check() where organization_id = org) = 'card', 'Admin sees the failed card';
+    o := public.billing_card_updated(org, 'cs_slf_1', 'pm_new', 'visa', '1111', null);
+    assert o ->> 'unpaid' = 'monthly' and o ->> 'subscription' = 'sub_slf_1' and o ->> 'payment_method' = 'pm_new', 'the new card pays what''s unpaid: ' || o;
+    perform public.billing_card_updated(org, 'cs_slf_2', 'pm_newer', 'visa', '2222', dana);
+    o := public.billing_card_updated(org, 'cs_slf_1', 'pm_new', 'visa', '1111', null);
+    assert o ->> 'payment_method' = 'pm_newer' and (select card_last4 from public.billing_subscriptions where id = sub) = '2222', 'an old page can''t bring its card back';
+
+    -- Canceling with a charge unpaid: nothing owed, its invoice is closed in Stripe, and the rest of the 14 days stays.
+    o := public.billing_refund_offer(org, 'package');
+    assert o ->> 'kind' = 'unpaid' and (o ->> 'cents')::int = 0 and o ->> 'ends_on' = '2028-04-14', 'nothing is owed, and the 14 days stay';
+    begin perform public.billing_cancel(org, dana, 'package', null, 0, 0, null, null); assert false, 'not what the page showed'; exception when sqlstate 'P0001' then null; end;
+    perform public.billing_cancel(org, dana, 'package', null, 0, 0, '2028-04-14', null);
+    assert (select status = 'past_due' and unpaid_canceled_at is not null and grace_until = '2028-04-14' from public.billing_subscriptions where id = sub)
+       and (select package from public.organizations where id = org) = 'event', 'still on';
+    assert public.billing_refund_offer(org, 'package') is null, 'canceled once';
+    assert (select count(*) from public.billing_emails where organization_id = org and kind = 'canceled' and sent_at is null) >= 1, 'told';
+    assert not exists (select 1 from public.billing_to_check() where organization_id = org and kind = 'card'), 'not a failed card to watch anymore';
+    o := public.billing_card_updated(org, 'cs_slf_3', 'pm_late', 'visa', '3333', dana);
+    assert not (o ->> 'wanted')::boolean and o ->> 'unpaid' is null and (select card_last4 from public.billing_subscriptions where id = sub) = '2222', 'a new card pays nothing now';
+    assert (select stripe_invoice_id from public.billing_voids_due(org)) = 'in_slf_2', 'the unpaid invoice is closed';
+    assert org in (select public.billing_orgs_due()), 'the server has work to do';
+    perform public.billing_void_done(org, 'in_slf_2');
+    assert not exists (select 1 from public.billing_voids_due(org)), 'once';
+    -- Stripe charges after they canceled: all of it goes back, and monthly doesn't come back on.
+    pay := public.billing_monthly_charge(org, 'sub_slf_1', 'in_slf_2', true, 12500, 1031, '2028-04-01', '2028-04-30', 'visa', '2222', 'pi_slf_2');
+    assert (select status = 'past_due' and unpaid_canceled_at is not null from public.billing_subscriptions where id = sub), 'still canceled';
+    -- The last of the 14 days, then Free: canceled, not a failed card, so no "your card failed" email.
+    update public.billing_clocks set now_at = '2028-04-14 18:00+00' where organization_id = org;
+    perform public.billing_run_due(org, false);
+    assert (select status from public.billing_subscriptions where id = sub) = 'past_due', 'on through the last day';
+    update public.billing_clocks set now_at = '2028-04-15 18:00+00' where organization_id = org;
+    perform public.billing_run_due(org, false);
+    assert (select status = 'ended' and end_reason = 'canceled' and canceled_at is not null from public.billing_subscriptions where id = sub)
+       and (select subscription_status from public.organizations where id = org) = 'canceled', 'on Free';
+    assert not exists (select 1 from public.billing_emails where organization_id = org and kind = 'moved_to_free'), 'they canceled it themselves';
+    update public.billing_clocks set now_at = '2028-04-07 18:00+00' where organization_id = org;
+    assert (select amount_cents = 12500 and tax_cents = 1031 and given_by = 'automatic' and status = 'due' from public.billing_refunds where payment_id = pay), 'a charge after it ended goes back';
+
+    -- Refunds made in one step share an email, and this whole test is one step: put this one in the past.
+    update public.billing_refunds set created_at = created_at - interval '1 hour' where payment_id = pay;
+
+    -- A pass comes back while its event isn't published; then it's gone.
+    o := public.billing_order_start(org, dana, 'pass', 'checkout', null, 'standard', contest, 15000, 15000, null, null);
+    perform public.billing_order_paid((o -> 'order' ->> 'id')::uuid, 15000, 1238, 'cs_slf_p', null, 'pi_slf_p', 'visa', '4242', 'card', null, null);
+    select id into ps from public.event_passes where organization_id = org;
+    assert public.billing_refund_offer(yr, 'pass', ps) is null, 'another account''s pass isn''t theirs';
+    insert into public.event_publishes (event_id, organization_id, published_at, event_pass_id) values (contest, org, '2028-04-07 18:00+00', ps);
+    assert public.billing_refund_offer(org, 'pass', ps) is null, 'a used pass doesn''t come back, even when its event is a draft again';
+    delete from public.event_publishes where event_id = contest;
+    begin perform public.billing_cancel(org, marcus, 'pass', ps, 15000, 1238, null, null); assert false, 'a pass: not a Co-host'; exception when insufficient_privilege then null; end;
+    perform public.billing_cancel(org, dana, 'pass', ps, 15000, 1238, null, null);
+    assert not exists (select 1 from public.event_passes where id = ps), 'the pass is gone';
+    begin perform public.billing_cancel(org, dana, 'pass', ps, 15000, 1238, null, null); assert false, 'only once'; exception when sqlstate 'P0001' then null; end;
+    select id into rid from public.billing_refunds r where r.organization_id = org and r.amount_cents = 15000;
+
+    -- Our own refund, told back by Stripe, is the same refund; one given in Stripe is recorded once.
+    assert public.billing_refund_seen('pi_slf_p', 're_1', 16238, rid) = org and public.billing_refund_seen('pi_slf_p', 're_1', 16238, rid) = org, 'ours';
+    assert (select count(*) = 1 and bool_and(status = 'done') from public.billing_refunds where id = rid or stripe_refund_id = 're_1'), 'one refund';
+    assert (select count(*) from public.billing_emails where refund_id = rid) = 1, 'and one email';
+    assert public.billing_refund_seen('pi_slf_1', 're_2', 5000, null) = org and public.billing_refund_seen('pi_slf_1', 're_2', 5000, null) = org, 'given in Stripe';
+    assert (select status = 'partly_refunded' and refunded_cents = 5000 from public.billing_payments where stripe_payment_intent_id = 'pi_slf_1'), 'once';
+    assert (select amount_cents + tax_cents = 5000 and given_by = 'owner' from public.billing_refunds where stripe_refund_id = 're_2'), 'by us';
+    assert public.billing_refund_seen('pi_nobody', 're_3', 100, null) is null, 'not one of ours';
+    assert public.billing_alert('pi_slf_1', 'dispute', 'dp_1', 13531, now()) = org and public.billing_alert('pi_slf_1', 'dispute', 'dp_1', 13531, now()) = org, 'a dispute';
+    assert (select count(*) from public.billing_to_check() where kind = 'dispute' and organization_id = org) = 1, 'on Admin once';
+
+    -- A year: all of it in the first 30 days with nothing published, then the whole months left, after its last event.
+    insert into public.billing_subscriptions (organization_id, package_code, billing, status, price_cents, starts_on, paid_through)
+    values (yr, 'event', 'yearly', 'active', 120000, '2028-03-01', '2029-02-28') returning id into sub;
+    insert into public.billing_payments (organization_id, item, subscription_id, package_code, amount_cents, tax_cents, status, covers_from, covers_through, charged_at, card_brand, card_last4)
+    values (yr, 'yearly', sub, 'event', 120000, 9900, 'paid', '2028-03-01', '2029-02-28', '2028-03-01 18:00+00', 'visa', '4242');
+    o := public.billing_refund_offer(yr, 'package');
+    assert o ->> 'rule' = 'full' and (o ->> 'cents')::int = 120000 and o ->> 'full_through' = '2028-03-30', 'all of it: ' || o;
+    update public.billing_clocks set now_at = '2028-03-31 18:00+00' where organization_id = yr;
+    o := public.billing_refund_offer(yr, 'package');
+    assert o ->> 'rule' = 'prorated' and (o ->> 'months')::int = 11, 'whole months left: ' || o;
+    assert (o ->> 'cents')::int = (o ->> 'months')::int * 10000, 'a twelfth for each: ' || o;
+    n := (o ->> 'months')::int;
+    reset role;
+    insert into public.events (id, organization_id, name, slug, event_type, starts_on, ends_on, window_start, window_end, venue_name, venue_address, status) values
+      ('5a300000-0000-0000-0000-0000000000e3', yr, 'Fall Fair', 'slf-fair', 'fair', '2028-08-12', '2028-08-12', '2028-08-12 15:00+00', '2028-08-12 18:00+00', 'Oak School', '1 Oak St', 'draft');
+    alter table public.events disable trigger user;
+    update public.events set status = 'published' where id = '5a300000-0000-0000-0000-0000000000e3';
+    alter table public.events enable trigger user;
+    set local role service_role;
+    o := public.billing_refund_offer(yr, 'package');
+    assert (o ->> 'months')::int = 6 and (o ->> 'cents')::int = 60000 and o ->> 'ends_on' = '2028-08-31' and o -> 'to_come' ->> 'name' = 'Fall Fair', 'the months after its last event: ' || o;
+    perform public.billing_cancel(yr, sam, 'package', null, 60000, (o ->> 'tax')::int, '2028-08-31', null);
+    assert (select status = 'canceled' and ends_on = '2028-08-31' from public.billing_subscriptions where id = sub) and (select package from public.organizations where id = yr) = 'event', 'on through its last month';
+    begin perform public.billing_cancel(yr, sam, 'package', null, 60000, (o ->> 'tax')::int, '2028-08-31', null); assert false, 'only once'; exception when sqlstate 'P0001' then null; end;
+
+    -- Closing an account with monthly on ends it, and Stripe is still to be told.
+    insert into public.billing_subscriptions (organization_id, package_code, billing, status, price_cents, starts_on, paid_through, next_charge_on, stripe_subscription_id)
+    values (org, 'event', 'monthly', 'active', 12500, '2028-04-07', '2028-05-06', '2028-05-07', 'sub_slf_9');
+    reset role;
+    -- The Account Host role changing hands tells the last one their card still pays.
+    insert into public.account_host_handoffs (organization_id, to_user, offered_by) values (org, marcus, dana);
+    update public.account_host_handoffs set accepted_at = now() where organization_id = org;
+    assert (select count(*) from public.billing_emails where organization_id = org and kind = 'host_card' and to_user = dana) = 1, 'told once';
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', ada, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    perform public.admin_close_account(org, 'Asked to');
+    reset role;
+    assert (select status = 'ended' and end_reason = 'closed' from public.billing_subscriptions where stripe_subscription_id = 'sub_slf_9'), 'monthly ends with the account';
+    assert exists (select 1 from public.billing_stops_due() d where to_jsonb(d)::text like '%sub_slf_9%'), 'and Stripe is told';
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+end $$;
+reset role;
+
 \echo 'All database security tests passed.'

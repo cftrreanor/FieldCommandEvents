@@ -255,6 +255,11 @@ export function OrderForm({ first, ask: start, back, left }: { first: Ok; ask: A
             </label>
           )}
           {v.hint && <p className="mt-3 text-sm text-muted">{v.hint}</p>}
+          {v.know && !v.keepFirst && (
+            <Callout tone="warning" className="mt-3">
+              <strong className="font-semibold">{v.know}</strong>
+            </Callout>
+          )}
           {v.chargesSaved && !v.keepFirst && (
             <Callout tone="warning" className="mt-3">
               <strong className="font-semibold">This charges your saved card.</strong> {v.chargesSaved}

@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { friendlyDbError, type ActionState } from "@/lib/action-state";
 import { isFreePlan, PLANS, planLabel, requirePlatformAdmin } from "@/lib/admin";
+import { settle } from "@/lib/billing-run";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/time";
 import { isPickablePackage, tierNames } from "@/lib/package-names";
@@ -39,6 +41,8 @@ export async function closeAccount(orgId: string, _prev: ActionState, formData: 
   const supabase = await createClient();
   const { error } = await supabase.rpc("admin_close_account", { p_org: orgId, p_note: note || null });
   if (error) return { error: friendlyDbError(error) };
+  // Monthly ended with it: Stripe is told now, and again by the regular run if that fails.
+  after(() => settle(orgId));
   revalidatePath("/admin", "layout");
   return { ok: true, message: "Account closed. Its events are offline, and it will be deleted in 90 days unless you reopen it." };
 }
@@ -141,4 +145,12 @@ export async function setSponsorsAddOn(orgId: string, on: boolean): Promise<Acti
   revalidatePath("/dashboard", "layout");
   revalidatePath("/e/[slug]", "page");
   return { ok: true, message: on ? "Sponsors turned on" : "Sponsors turned off. Every sponsor is kept" };
+}
+
+/** A dispute, fraud warning, or failed refund our team has dealt with: off the "Payments to check" list. */
+export async function resolvePaymentAlert(id: string): Promise<void> {
+  const user = await requirePlatformAdmin();
+  const { error } = await createAdminClient().from("billing_alerts").update({ resolved_at: new Date().toISOString(), resolved_by: user.id }).eq("id", id).is("resolved_at", null);
+  if (error) throw new Error(error.message);
+  revalidatePath("/admin");
 }

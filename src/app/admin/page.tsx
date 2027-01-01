@@ -8,6 +8,8 @@ import { tierNames } from "@/lib/package-names";
 import { createAdminClient } from "@/lib/supabase/server";
 import { formatDate, utcToZonedDate } from "@/lib/time";
 import { loadAccounts } from "./data";
+import { resolvePaymentAlert } from "./actions";
+import { loadPaymentChecks } from "./payment-checks";
 import { FOLLOW_UP_COLUMNS, FollowUpSubject, type FollowUpRow } from "./follow-ups/shared";
 import { EmptyRow, HealthPill, PageHeader, Panel, RecordLink, Table, Tag, Td, Th, Tr } from "./kit";
 import { NoteControls } from "./note-controls";
@@ -26,7 +28,7 @@ export default async function AdminHomePage() {
   const in14 = utcToZonedDate(new Date(now + 14 * 864e5).toISOString(), ADMIN_TZ);
   const weekAgo = new Date(now - 7 * 864e5).toISOString();
 
-  const [accounts, { data: followData }, { data: requestData }, { data: soonData }, { count: failedEmails }, { data: logData }] = await Promise.all([
+  const [accounts, { data: followData }, { data: requestData }, { data: soonData }, { count: failedEmails }, { data: logData }, checks] = await Promise.all([
     loadAccounts(),
     admin.from("admin_notes").select(FOLLOW_UP_COLUMNS).is("done_at", null).lte("follow_up_on", in7).order("follow_up_on"),
     withoutBoothLeads((skip) => {
@@ -41,6 +43,7 @@ export default async function AdminHomePage() {
       .order("starts_on"),
     admin.from("email_log").select("id", { count: "exact", head: true }).neq("status", "sent").gte("created_at", weekAgo),
     admin.from("admin_log").select(ADMIN_LOG_COLUMNS).order("created_at", { ascending: false }).limit(6),
+    loadPaymentChecks(admin),
   ]);
   const followUps = (followData ?? []) as unknown as FollowUpRow[];
   const stages = (requestData ?? []) as { status: string }[];
@@ -126,6 +129,31 @@ export default async function AdminHomePage() {
               </tbody>
             </Table>
           </Panel>
+
+          {checks.length > 0 && (
+            <Panel title={`Payments to check (${checks.length})`} flush>
+              <ul className="divide-y divide-border">
+                {checks.map((c) => (
+                  <li key={c.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2 text-sm">
+                    <div className="min-w-0 flex-1 basis-64">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {c.orgId ? <RecordLink href={`/admin/accounts/${c.orgId}`}>{c.org}</RecordLink> : <span className="font-medium">Not one of our accounts</span>}
+                        <Tag tone={c.tone}>{c.tag}</Tag>
+                      </div>
+                      <p className="text-muted">{c.text}</p>
+                    </div>
+                    {c.alert && (
+                      <form action={resolvePaymentAlert.bind(null, c.alert)}>
+                        <button type="submit" className="min-h-11 text-sm font-medium text-brand hover:underline">
+                          Mark done
+                        </button>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          )}
 
           <Panel title={`Needs attention (${attention.length})`} actions={<Link href="/admin/accounts?sort=health" className="text-brand hover:underline">All accounts</Link>} flush>
             {/* Phones: one short row per account instead of a squeezed table. */}

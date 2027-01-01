@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { LockIcon } from "@/components/event-type-picker";
 import { PlanAsk } from "@/components/plan-ask";
+import { cardPaymentsOn } from "@/lib/billing-run";
 import { brand } from "@/lib/brand";
 import { registrationIsOpen, opensLater } from "@/lib/bands";
 import { canDuplicateKind, duplicateHref } from "@/lib/duplicate-words";
@@ -305,7 +306,7 @@ export async function MyEventsBody({
   // After an offer's free period: Free's name and what it includes, from Free's data (TMEA UX F10).
   const freeRow = offer && free?.ended ? await freeContents() : null;
   const freeOffer = freeRow ? { name: freeRow.name, kinds: freeKindsWords(freeRow, kindFullNoun) } : null;
-  const accountHost = accountHostOrg && (ended || free?.soon || held) ? await loadAccountHost(supabase, accountHostOrg.id, userId) : null;
+  const [accountHost, pay] = accountHostOrg && (ended || free?.soon || held) ? await Promise.all([loadAccountHost(supabase, accountHostOrg.id, userId), cardPaymentsOn()]) : [null, false];
   const spotHolder = plan && planEnded(plan) && plan.one_at_a_time.includes("conference") ? holdingEvent("conference", ownEvents) : undefined;
   // "Updated 1:35 PM" under Today's numbers, in each event's own time zone (the server and the phone agree on it).
   const updatedAt = (tz: string) => formatTime(loadedAt, tz);
@@ -530,7 +531,7 @@ export async function MyEventsBody({
         <span>{d.planBlock.other ? `You can publish this after ${d.planBlock.other.name} ends.` : "To publish, you need a plan."}</span>
         {accountHost && accountHostOrg && !d.planBlock.other && (
           <span className="inline-flex min-h-11 items-center [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
-            <PlanAsk host={accountHost} orgName={accountHostOrg.name} kind={d.kindLocked ?? undefined} />
+            <PlanAsk host={accountHost} orgName={accountHostOrg.name} kind={d.kindLocked ?? undefined} pay={pay} />
           </span>
         )}
       </p>
@@ -624,7 +625,7 @@ export async function MyEventsBody({
   const firstPublished = sections.published[0] as Item | undefined;
   const firstHelping = helping[0];
   const notice = accountHostOrg ? (
-    <PlanNotice org={accountHostOrg} free={free} ended={ended} accountHost={accountHost} urgent={held} campaign={offer} freeOffer={freeOffer} />
+    <PlanNotice org={accountHostOrg} free={free} ended={ended} accountHost={accountHost} pay={pay} urgent={held} campaign={offer} freeOffer={freeOffer} />
   ) : null;
   const firstAccount = hostedItems.length === 0 && helping.length === 0 && bands.length === 0 && today.length === 0;
   const helperOnly = !org && hostedItems.length === 0;
@@ -962,6 +963,7 @@ function PlanNotice({
   free,
   ended,
   accountHost,
+  pay,
   urgent,
   campaign = null,
   freeOffer = null,
@@ -970,6 +972,8 @@ function PlanNotice({
   free: ReturnType<typeof freeStatus>;
   ended: string | null;
   accountHost: AccountHost | null;
+  /** Card payment is on, so the Account Host can choose a package here. */
+  pay: boolean;
   urgent: boolean;
   /** The sign-up offer the account came from, while on its free period: calm words, never amber or red (2026-12-04 review). */
   campaign?: string | null;
@@ -990,7 +994,7 @@ function PlanNotice({
   // Every link in it is a 44 px target, the email address too.
   const ask = accountHost ? (
     <span className="block [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
-      <PlanAsk host={accountHost} orgName={org.name} variant="button" />
+      <PlanAsk host={accountHost} orgName={org.name} pay={pay} variant="button" />
     </span>
   ) : null;
   // A sign-up offer's free period ending or ended: its own calm words, never amber or red (TMEA 2027, 2026-12-04

@@ -55,7 +55,11 @@ test("01c: a pass", async () => {
   assert.equal(b.view.title, "Get a band contest pass");
   assert.equal(b.view.lead[0], "Publishes Westfield Band Invitational. Your team stays at 2 licenses.");
   assert.equal(b.view.button, "Pay $162.38 now");
+  assert.equal(b.view.know, "You can get a refund only before you publish the event.");
   assert.deepEqual(b.view.upsell, { title: "Running band contests every year?", text: "They come with Competition Command, $2,500 a year or $315 a month." });
+  const title = async (event_type: string, name: string) => (await passView(facts({ now: { code: "free", name: "Free" } }), { event_type, name, price_cents: 7500 }, { name: "Refund Test", starts_on: "2028-04-15" }, district, melissa(false))).view.upsell?.title;
+  assert.equal(await title("volunteer", "Volunteers and sign-ups pass"), "Running volunteer sign-ups every year?");
+  assert.equal(await title("school_visit", "Visitor registration and check-in pass"), "Running visitor check-in every year?");
 });
 
 test("01d: monthly has one start in a free period", async () => {

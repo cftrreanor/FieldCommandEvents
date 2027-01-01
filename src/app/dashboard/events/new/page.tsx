@@ -27,6 +27,7 @@ import { freeStatusLong } from "@/lib/admin";
 import { accountCampaign } from "@/lib/campaign-server";
 import { requireUser } from "@/lib/auth";
 import { PlanAsk } from "@/components/plan-ask";
+import { cardPaymentsOn } from "@/lib/billing-run";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate } from "@/lib/time";
 import { VolunteerStepOne } from "../_components/volunteer-step-one";
@@ -88,7 +89,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
   // A kind the plan doesn't include: say so up front, before any work goes in.
   // A kind the plan doesn't include: say so up front, before any work goes in, with who to ask for a plan.
   const user = trial ? await requireUser() : null;
-  const host = user ? await loadAccountHost(supabase, org.id, user.id) : null;
+  const [host, pay] = user ? await Promise.all([loadAccountHost(supabase, org.id, user.id), cardPaymentsOn()]) : [null, false];
   const trialNote = trial && (
     <div role="note" className="mt-4 flex gap-3 rounded-md border border-brand/25 bg-brand-soft px-4 py-3 text-sm leading-6">
       <svg aria-hidden viewBox="0 0 24 24" className="mt-0.5 size-5 shrink-0 text-brand" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -103,7 +104,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
         </p>
         {host && (
           <p>
-            <PlanAsk host={host} orgName={org.name} kind={typeWords(trial)} />
+            <PlanAsk host={host} orgName={org.name} kind={typeWords(trial)} pay={pay} />
           </p>
         )}
         <p>
@@ -231,7 +232,7 @@ export default async function NewEventPage({ searchParams }: PageProps<"/dashboa
         <p>Set it up and preview it as much as you like. While you&apos;re trying it, emails go only to people on your {org.name} account.</p>
         {host && (
           <p>
-            <PlanAsk host={host} orgName={org.name} kind={typeWords(trial)} />
+            <PlanAsk host={host} orgName={org.name} kind={typeWords(trial)} pay={pay} />
           </p>
         )}
         <p>

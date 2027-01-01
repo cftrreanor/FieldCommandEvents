@@ -22,6 +22,7 @@ import {
   type OrderPackage,
   type Rate,
 } from "./order.ts";
+import { kindFullNoun } from "./pricing.ts";
 import type { Tax } from "./order-stripe.ts";
 
 export type OrderTier = OrderPackage & { event_types: string[]; max_team: number | null; event_staff: boolean; volunteer_history: boolean; included: string[] };
@@ -98,6 +99,8 @@ export type OrderView = {
   hint: string | null;
   /** The button charges the saved card right here, with no page at Stripe: said before the button. */
   chargesSaved: string | null;
+  /** What to know before paying, in a box right above the button. */
+  know: string | null;
   otherCard: boolean;
   askWhy: boolean;
   confirm: { title: string; text: string[]; button: string } | null;
@@ -122,7 +125,8 @@ const orList = (xs: string[]) => list(xs).replace(/ and ([^ ]+( [^ ]+)*)$/, " or
 const shortDay = (d: string) => day(d).replace(/, \d{4}$/, "");
 
 /** What stops when a package gives way to a smaller one, from the real package and team (B7). */
-export function endsLines(from: OrderTier, to: OrderTier, team: number, words: (t: string) => string): string[] {
+type Limits = Pick<OrderTier, "name" | "event_types" | "max_team" | "event_staff">;
+export function endsLines(from: Limits, to: Limits, team: number, words: (t: string) => string): string[] {
   const lost = from.event_types.filter((t) => !to.event_types.includes(t));
   return [
     ...(lost.length ? [`You can't publish new ${orList(lost.map(words))}.`] : []),
@@ -130,6 +134,12 @@ export function endsLines(from: OrderTier, to: OrderTier, team: number, words: (
     ...(from.event_staff && !to.event_staff ? ["You can't add Volunteer Leads or Coordinators."] : []),
   ];
 }
+
+/** Already on the smaller package: what the team can't do now (09f, 10g). */
+export const overLines = (from: Pick<OrderTier, "event_staff"> | null, now: Limits, team: number): string[] => [
+  ...(now.max_team !== null && team > now.max_team ? [`Your team uses ${team} licenses and ${now.name} includes ${now.max_team}, so you can't add anyone new.`] : []),
+  ...(from?.event_staff && !now.event_staff ? ["You can't add Volunteer Leads or Coordinators."] : []),
+];
 
 /** The tax row, the place beside the ZIP, and the total for an amount. */
 async function taxed(f: Facts, cents: number, calls: Calls) {
@@ -142,7 +152,7 @@ async function taxed(f: Facts, cents: number, calls: Calls) {
   return { cents: t.cents, row: { label: !f.certificate && where ? `Sales tax (${where})` : label, value: money(t.cents) }, place: t.place, zipError: null, missing: null };
 }
 
-const REFUND_HOW = "Refunds go back to the card that paid. Write to us for one, from your Account page.";
+const REFUND_HOW = "Refunds go back to the card that paid. Get one from your Account page.";
 const PAY_PAGE = "Card or bank account, on Stripe's secure page";
 const savedCharge = (cents: number, card: string) => `Your ${card} is charged ${money(cents)} as soon as you pay. You don't go to Stripe's page this time.`;
 const NEVER_SEE = "We never see your card number.";
@@ -166,7 +176,7 @@ function base(f: Facts, billing: Billing): OrderView {
     button: "",
     under: null,
     hint: null,
-    chargesSaved: null, otherCard: false,
+    chargesSaved: null, know: null, otherCard: false,
     askWhy: false,
     confirm: null,
     upsell: null,
@@ -197,12 +207,13 @@ export async function passView(f: Facts, pass: OrderPass, event: { name: string;
   v.total = pass.price_cents + t.cents;
   v.rows = [{ label: pass.name, value: money(pass.price_cents) }, ...(t.row ? [t.row] : []), { label: "Due today", value: money(v.total), strong: true }];
   v.hint = "After paying, you come back to Publish.";
+  v.know = "You can get a refund only before you publish the event.";
   v.button = `Pay ${money(v.total)} now`;
   v.under = PAY_PAGE;
   v.missing = t.missing;
   if (always?.price_year_cents != null) {
     const month = f.monthlyOn && always.price_month_cents != null ? ` or ${per(always.price_month_cents, "monthly")}` : "";
-    v.upsell = { title: `Running ${name.replace(/ pass$/, "")}s every year?`, text: `They come with ${always.name}, ${per(always.price_year_cents, "yearly")}${month}.` };
+    v.upsell = { title: `Running ${kindFullNoun(pass.event_type)} every year?`, text: `${pass.event_type === "school_visit" ? "It comes" : "They come"} with ${always.name}, ${per(always.price_year_cents, "yearly")}${month}.` };
   }
   v.folds = [{ title: "Refunds", lines: ["Not used yet? You get a full refund, and the pass comes off the event.", "Once you publish the event, the pass is used and isn't refunded.", REFUND_HOW] }];
   return { view: v, act: { do: "order", kind: "pass", mode: "checkout", price: pass.price_cents, due: pass.price_cents, startsOn: null, through: null, counts: null, taxBack: 0 } };

@@ -8,10 +8,10 @@
 
 import "server-only";
 import type Stripe from "stripe";
-import { sendReceipts } from "@/lib/billing-emails";
+import { sendBillingEmails, sendReceipts } from "@/lib/billing-emails";
 import { stripe, stripeTestMode } from "@/lib/stripe";
-import { DbError, chargeOrder, endMonthly, finishSession, giveRefund, invoiceCard, invoicePaid, type Ctx, type OrderRow, type RefundRow } from "@/lib/order-stripe";
-import { RetryLater, subscriptionNow, type Db } from "@/lib/stripe-events";
+import { DbError, chargeOrder, closeInvoice, endMonthly, finishCard, finishSession, giveRefund, invoiceCard, invoicePaid, payAgain, type CardResult, type Ctx, type OrderRow, type RefundRow } from "@/lib/order-stripe";
+import { RetryLater, monthlyCharge, subscriptionNow, type Db } from "@/lib/stripe-events";
 import { stopInStripe } from "@/lib/stripe-stops";
 import { createAdminClient } from "@/lib/supabase/server";
 
@@ -59,8 +59,8 @@ export async function billingCtx(admin: Admin, s: Stripe): Promise<Ctx> {
 export function billingDb(admin: Admin, s: Stripe, ctx: Ctx): Db {
   return {
     rpc: async (fn, args) => {
-      const { error } = await admin.rpc(fn, args);
-      return { error: error ? { message: error.message, code: error.code } : null };
+      const { data, error } = await admin.rpc(fn, args);
+      return { error: error ? { message: error.message, code: error.code } : null, data };
     },
     account: async ({ id, customer }) => {
       const query = admin.from("organizations").select("id, default_timezone");
@@ -85,9 +85,20 @@ export function billingDb(admin: Admin, s: Stripe, ctx: Ctx): Db {
       const { sendBankFailed } = await import("@/lib/billing-emails");
       await sendBankFailed(admin, order);
     },
+    finishCard: async (session) => {
+      await newCard(admin, s, ctx, session);
+    },
+    refunds: async (payment_intent) => (await s.refunds.list({ payment_intent, limit: 100 })).data,
     cardFor: (invoice) => invoiceCard(s, invoice.id!),
   };
 }
+
+/** A new card saved on Stripe's page (#26): every charge still to come uses it, and an unpaid one is charged now. */
+export const newCard = (admin: Admin, s: Stripe, ctx: Ctx, session: string): Promise<CardResult> => finishCard(ctx, session, async (invoice) => {
+    // Never "paid" on the page when it isn't recorded here.
+    const done = await monthlyCharge(invoice, billingDb(admin, s, ctx), true);
+    if (done.result !== "handled") throw new Error(`Invoice ${invoice.id} was paid, but not recorded: ${done.note ?? done.result}`);
+  });
 
 /** Whatever is due for this account, now. Never throws: what couldn't be done stays on its list for the next run. */
 export async function settle(orgId: string, { simulate = false }: { simulate?: boolean } = {}): Promise<{ ok: boolean }> {
@@ -143,8 +154,49 @@ export async function settle(orgId: string, { simulate = false }: { simulate?: b
       }
     });
   }
+  if (s) {
+    const ctx = await billingCtx(admin, s);
+    await step("closing unpaid invoices", async () => {
+      const { data, error } = await admin.rpc("billing_voids_due", { p_org: orgId });
+      if (error) throw error;
+      for (const v of (data ?? []) as { stripe_invoice_id: string }[]) {
+        if (await closeInvoice(ctx, v.stripe_invoice_id)) await ctx.rpc("billing_void_done", { p_org: orgId, p_stripe_invoice: v.stripe_invoice_id });
+        else ok = false;
+      }
+    });
+    // Stripe tries a monthly charge again itself; a year's we try again on day 7, before writing to them about it.
+    await step("trying a failed card again", async () => {
+      const { data, error } = await admin.rpc("billing_reminders_due", { p_org: orgId });
+      if (error) throw error;
+      for (const r of ((data ?? []) as { kind: string; subscription_id: string }[]).filter((x) => x.kind === "card_reminder")) {
+        const [{ data: sub, error: subError }, { data: order, error: orderError }] = await Promise.all([
+          admin.from("billing_subscriptions").select("billing, stripe_payment_method_id").eq("id", r.subscription_id).single(),
+          admin.from("billing_orders").select("id, stripe_invoice_id").eq("subscription_id", r.subscription_id).eq("mode", "saved_card").is("payment_id", null).limit(1).maybeSingle(),
+        ]);
+        if (subError || orderError) throw subError ?? orderError;
+        if (sub.billing !== "yearly" || !sub.stripe_payment_method_id || !order?.stripe_invoice_id) continue;
+        await payAgain(ctx, { subscription: null, order: order.id as string, invoice: order.stripe_invoice_id as string, payment_method: sub.stripe_payment_method_id as string }, async () => {});
+      }
+    });
+  }
+  await step("making reminders", () => remind(admin, orgId));
   await step("sending receipts", () => sendReceipts(admin, orgId));
+  await step("sending payment emails", async () => sendBillingEmails(admin, s ? await billingCtx(admin, s) : null, orgId));
   return { ok };
+}
+
+/** Reminders whose day is here, onto the list of emails to send. */
+async function remind(admin: Admin, orgId: string) {
+  const { error } = await admin.rpc("billing_reminders_make", { p_org: orgId });
+  if (error) throw new DbError(error.message, error.code);
+}
+
+/** Only the reminders and their emails: what the QA date does on each reminder's day on its way ahead. */
+export async function sendReminders(orgId: string): Promise<void> {
+  const admin = createAdminClient();
+  const s = stripe();
+  await remind(admin, orgId);
+  await sendBillingEmails(admin, s ? await billingCtx(admin, s) : null, orgId);
 }
 
 /** A year set up with a saved card starts today: charge it. */
