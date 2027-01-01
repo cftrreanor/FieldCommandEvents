@@ -1,11 +1,11 @@
 // Canceling, refunds, restarting monthly, and a new card, server side (the Account page's buttons, part 3). The database
-// decides what comes back (billing_refund_offer) and does it in one step (billing_cancel); this tells Stripe, and
+// decides what comes back (billing_refund_list) and does it in one step (billing_cancel_many); this tells Stripe, and
 // settle() gives the refund and sends the email.
 
 import "server-only";
 import type { SessionUser } from "@/lib/auth";
 import { billingCtx, newCard, settle } from "@/lib/billing-run";
-import type { CancelView, Offer } from "@/lib/cancel-words";
+import type { Offer, Seen, Target } from "@/lib/cancel-words";
 import { customerFor, DbError, downgradeMonthly, endMonthly, openCardPage, restartMonthly, type CardResult, type Ctx } from "@/lib/order-stripe";
 import type { Who } from "@/lib/order-server";
 import { stripe } from "@/lib/stripe";
@@ -19,7 +19,7 @@ const ACCOUNT = "/dashboard/account";
 const TRY_AGAIN = "Something went wrong, and nothing changed. Try again.";
 
 /** What canceling gives back today, or null when there's nothing to cancel. */
-export async function refundOffer(admin: Admin, orgId: string, target: CancelView["target"], pass: string | null = null): Promise<Offer | null> {
+export async function refundOffer(admin: Admin, orgId: string, target: Target, pass: string | null = null): Promise<Offer | null> {
   const { data, error } = await admin.rpc("billing_refund_offer", { p_org: orgId, p_target: target, p_pass: pass });
   if (error) {
     console.error("Reading what canceling gives back failed", error.message);
@@ -42,14 +42,15 @@ const said = (what: string, e: unknown): Done => {
   return { error: TRY_AGAIN };
 };
 
-export async function cancelPayment(who: Who, o: { target: CancelView["target"]; pass: string | null; seen: CancelView["seen"]; reason: string | null }): Promise<Done> {
+/** Cancels everything checked in one step, and says where to go for the message after. `request`: asking twice does it once. */
+export async function cancelPayments(who: Who, o: { items: { target: Target; pass: string | null; seen: Seen }[]; reason: string | null; request: string }): Promise<Done> {
   const admin = createAdminClient();
   const s = stripe();
   const org = who.org.id;
   // Monthly that stays on through its month: Stripe is told first, so it can't charge again after we say it won't.
   let told: { ctx: Ctx; id: string } | null = null;
   try {
-    const sub = o.target === "package" && o.seen.cents === 0 && o.seen.ends_on ? await monthly(admin, org) : null;
+    const sub = o.items.some((i) => i.target === "package" && i.seen.cents === 0 && i.seen.ends_on) ? await monthly(admin, org) : null;
     if (s && sub?.stripe_subscription_id && sub.status === "active") {
       const ctx = await billingCtx(admin, s);
       const { data: next, error } = await admin.from("billing_next").select("how").eq("organization_id", org).eq("how", "monthly_change").maybeSingle();
@@ -59,12 +60,11 @@ export async function cancelPayment(who: Who, o: { target: CancelView["target"];
       await endMonthly(ctx, sub.stripe_subscription_id);
       told = { ctx, id: sub.stripe_subscription_id };
     }
-    const { data, error } = await admin.rpc("billing_cancel", { p_org: org, p_user: who.user.id, p_target: o.target, p_pass: o.pass, p_cents: o.seen.cents, p_tax: o.seen.tax, p_ends_on: o.seen.ends_on, p_reason: o.reason });
+    const { error } = await admin.rpc("billing_cancel_many", { p_org: org, p_user: who.user.id, p_items: o.items.map((i) => ({ target: i.target, pass: i.pass, ...i.seen })), p_reason: o.reason, p_request: o.request });
     if (error) throw new DbError(error.message, error.code);
     told = null;
-    const kind = (data as { kind: Offer["kind"] }).kind;
     await settle(org);
-    return { go: `${ACCOUNT}?switched=${o.seen.cents > 0 ? "refunded" : kind === "unpaid" ? "stopped" : "canceled"}` };
+    return { go: `${ACCOUNT}?canceled=${o.request}` };
   } catch (e) {
     if (told) await restartMonthly(told.ctx, told.id).catch((x) => console.error("Turning monthly back on in Stripe failed", x));
     return said("Canceling a payment", e);

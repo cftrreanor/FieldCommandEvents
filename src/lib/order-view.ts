@@ -207,7 +207,7 @@ export async function passView(f: Facts, pass: OrderPass, event: { name: string;
   v.total = pass.price_cents + t.cents;
   v.rows = [{ label: pass.name, value: money(pass.price_cents) }, ...(t.row ? [t.row] : []), { label: "Due today", value: money(v.total), strong: true }];
   v.hint = "After paying, you come back to Publish.";
-  v.know = "You can get a refund only before you publish the event.";
+  v.know = "You can get a refund until you publish the event. After that, you'd have to cancel the event first.";
   v.button = `Pay ${money(v.total)} now`;
   v.under = PAY_PAGE;
   v.missing = t.missing;
@@ -215,7 +215,7 @@ export async function passView(f: Facts, pass: OrderPass, event: { name: string;
     const month = f.monthlyOn && always.price_month_cents != null ? ` or ${per(always.price_month_cents, "monthly")}` : "";
     v.upsell = { title: `Running ${kindFullNoun(pass.event_type)} every year?`, text: `${pass.event_type === "school_visit" ? "It comes" : "They come"} with ${always.name}, ${per(always.price_year_cents, "yearly")}${month}.` };
   }
-  v.folds = [{ title: "Refunds", lines: ["Not used yet? You get a full refund, and the pass comes off the event.", "Once you publish the event, the pass is used and isn't refunded.", REFUND_HOW] }];
+  v.folds = [{ title: "Refunds", lines: ["Not used yet? You get a full refund, and the pass comes off the event.", "Once you publish the event, the pass is used. To get a refund then, cancel the event before its first day.", REFUND_HOW] }];
   return { view: v, act: { do: "order", kind: "pass", mode: "checkout", price: pass.price_cents, due: pass.price_cents, startsOn: null, through: null, counts: null, taxBack: 0 } };
 }
 
@@ -319,7 +319,7 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
               title: "Canceling and refunds",
               lines: [
                 `Cancel any time from your Account page. ${pkg.name} stays on through the month you've paid for.`,
-                "A month you haven't used is refunded: nothing published that month, and no published event still to come.",
+                "A month you haven't used is refunded: nothing published that month, and no published event still to come. An event you cancel before its first day doesn't count.",
                 "Refunds go back to the card that paid.",
               ],
             },
@@ -330,7 +330,7 @@ export async function packageView(f: Facts, pkg: OrderTier, input: Input, words:
               title: "Refunds",
               lines: [
                 ...(s.later ? [`Until your paid year starts on ${day(start)}, a refund is always full${s.later === "free" ? ", and your free period carries on" : ""}.`] : []),
-                `${s.later ? "After that, a" : "A"} full refund within 30 days if you haven't published an event under ${pkg.name}. Later, you get back the whole months left.`,
+                `${s.later ? "After that, a" : "A"} full refund within 30 days if you haven't published an event under ${pkg.name}. An event you cancel before its first day doesn't count. Later, you get back the whole months left.`,
                 REFUND_HOW,
               ],
             },

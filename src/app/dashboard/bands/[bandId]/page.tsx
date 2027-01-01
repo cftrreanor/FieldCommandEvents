@@ -1,3 +1,5 @@
+import { CanceledCard } from "@/components/canceled-card";
+import { canceledEvent } from "@/lib/canceled-event";
 import type { Metadata } from "next";
 import { SuccessToast } from "@/components/toaster";
 import { FileLinks } from "@/components/file-links";
@@ -51,6 +53,13 @@ export default async function BandContestPage({ params, searchParams }: PageProp
   const { data } = await supabase.from("bands").select(BAND_COLUMNS).eq("id", bandId).maybeSingle();
   const band = data as BandRow | null;
   if (!band) missing();
+  const canceled = await canceledEvent("id", band.event_id);
+  if (canceled)
+    return (
+      <div className="mx-auto w-full max-w-2xl">
+        <CanceledCard event={canceled} />
+      </div>
+    );
   // Meals the host provides, and what this band asked for (after the 20270111000000 update).
   const [mealOffer, mealAsk] = await Promise.all([loadMealOffer(supabase, band.event_id), loadMealOrders(supabase, [bandId])]);
 

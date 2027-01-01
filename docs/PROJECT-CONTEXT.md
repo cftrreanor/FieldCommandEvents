@@ -301,6 +301,12 @@ Sample people are never emailed, and "Back to me" or "Remove demo people" takes 
   alerts, Cloudflare Turnstile on public forms
 
 ## Recent changes (newest first)
+- 2027-01-01 (branch claude/festive-hopper-jtpvat, PR pending): "Cancel or get a refund", and canceling an event
+  (`docs/design-decisions/2026-12-31-refund-list.md`). One window on Account lists everything paid for, with what comes
+  back; an event in the way is canceled right there, or from Event settings. Only `cancel_event()` in the database sets
+  the new `canceled` status; it's final, queues the emails (`event_cancel_emails`), and frees the month, year, or pass.
+  Every public page of a canceled event says so (`src/app/e/[slug]/layout.tsx`). Database updates, run one at a time, in
+  order: `20270322000000_event_canceled_status.sql`, then `20270323000000_cancel_events.sql`.
 - 2026-12-30 (branch claude/festive-hopper-jtpvat, PR pending): Stripe payments, part 3 of 6: the Account card and
   self-serve. The Account Host cancels, gets refunds, restarts monthly, updates a card, and sees every receipt
   (`/dashboard/account/receipts`) without writing to us. The database works out what comes back (`billing_refund_offer`)

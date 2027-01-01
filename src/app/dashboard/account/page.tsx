@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { OrderReturn } from "@/components/order-return";
 import { switchedWords } from "@/lib/account-payment";
 import { cardBack } from "@/lib/account-payment-server";
+import { canceledNote } from "@/lib/refund-list-server";
 import { Callout } from "@/components/callout";
 import { Badge, Card } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
@@ -27,12 +28,14 @@ import { DisconnectVideo } from "./video-accounts";
 
 export const metadata: Metadata = { title: "Account" };
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ video?: string; package?: string; secure?: string; switched?: string; card?: string }> }) {
+/** Canceling an event here emails everyone who signed up, after the answer. */
+export const maxDuration = 300;
+
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ video?: string; package?: string; secure?: string; switched?: string; canceled?: string; card?: string }> }) {
   const user = await requireUser();
   const supabase = await createClient();
   const query = await searchParams;
   const videoResult = query.video;
-  const switched = switchedWords(query.switched);
   // Zoom and Google (spec 2026-12-20 video links): only providers whose keys are set, plus any already connected.
   const { data: videoRows, error: videoError } = await supabase.rpc("my_video_connections");
   if (videoError && !isSchemaError(videoError)) console.error("my_video_connections failed", { code: videoError.code, message: videoError.message });
@@ -41,6 +44,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const org = await getMyOrganization();
   // Hosts see their package; others (and before the packages update) don't.
   const plan = org ? await loadAccountPlan(supabase, org.id) : null;
+  const canceled = org && plan ? await canceledNote(org.id, query.canceled) : null;
+  const switched = canceled ? { tone: "info" as const, ...canceled } : switchedWords(query.switched);
   const newCard = org ? await cardBack(org, query.card) : null;
   // The Account Host and Co-hosts of every event: each account's organization page, and the way in.
   const orgPages = org ? await loadOrgPageAccounts(supabase) : [];
@@ -121,7 +126,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         </div>
       )}
 
-      {org && plan && <PackageCard supabase={supabase} org={org} plan={plan} userId={user.id} openPicker={query.package === "1"} />}
+      {org && plan && <PackageCard supabase={supabase} org={org} plan={plan} userId={user.id} openPicker={query.package === "1"} noted={canceled !== null} />}
 
       {orgPages.map((a) => {
         const orgPage = a.summary;

@@ -5,20 +5,20 @@ import "server-only";
 import { cardBackWords, doneWords, endedWords, paidView, refundLine, refundsSince, type DoneWords, type PaidFacts, type PaidView, type PublishPay, type RefundFact } from "@/lib/account-payment";
 import { billingNow } from "@/lib/billing-clock";
 import { cardWords } from "@/lib/billing-emails";
-import { cancelView, type CancelView } from "@/lib/cancel-words";
+import type { RefundView } from "@/lib/cancel-words";
 import { cardPaymentsOn, paymentSwitches } from "@/lib/billing-run";
 import type { Organization } from "@/lib/data";
 import { orderState, type Who } from "@/lib/order-server";
 import { addDays, day, daysBetween, type OrderPackage } from "@/lib/order";
 import { endsLines, overLines } from "@/lib/order-view";
 import { typeWords } from "@/lib/plan";
-import { refundOffer } from "@/lib/self-serve";
+import { endedWith, loadRefunds } from "@/lib/refund-list-server";
 import { isOfferedPackage, loadTiers, type Tier } from "@/lib/package-names";
 import { passLabel } from "@/lib/pricing";
 import { createAdminClient } from "@/lib/supabase/server";
 import { utcToZonedDate, zoneName } from "@/lib/time";
 
-export type PassRow = { id: string; name: string; event: string | null; text: string; refund: CancelView | null };
+export type PassRow = { id: string; name: string; event: string | null; text: string };
 export type Payments = {
   paid: PaidView | null;
   /** What it paid for is over, and nothing followed. */
@@ -28,8 +28,10 @@ export type Payments = {
   /** Something was charged once, so there are receipts. */
   receipts: boolean;
   passes: PassRow[];
+  /** "Cancel or get a refund", for the Account Host, when there's something to cancel. */
+  refunds: RefundView | null;
 };
-const NOTHING: Payments = { paid: null, ended: null, refund: null, receipts: false, passes: [] };
+const NOTHING: Payments = { paid: null, ended: null, refund: null, receipts: false, passes: [], refunds: null };
 
 type RefundRow = { amount_cents: number; tax_cents: number; status: "due" | "done"; refunded_at: string; created_at: string; billing_payments: { method: string | null; card_brand: string | null; card_last4: string | null } | null };
 
@@ -46,7 +48,7 @@ function refundFact(rows: RefundRow[], today: string, tz: string): RefundFact | 
 /** What the account pays for, what ended, its passes, and what a refund would do: the Account page's payment parts. */
 export async function loadPayments(org: Organization, o: { team: number; isHost: boolean; hostName: string | null }): Promise<Payments> {
   const admin = createAdminClient();
-  const [{ data: subs, error }, { data: n }, { data: orgRow }, { data: cert }, { data: refunds }, { data: payments }, { data: passRows }, tiers, switches, now] = await Promise.all([
+  const [{ data: subs, error }, { data: n }, { data: orgRow }, { data: cert }, { data: refundRows }, { data: payments }, { data: passRows }, tiers, switches, now] = await Promise.all([
     admin.from("billing_subscriptions").select("*").eq("organization_id", org.id).order("status").order("ended_at", { ascending: false, nullsFirst: true }).order("created_at", { ascending: false }).limit(20),
     admin.from("billing_next").select("*").eq("organization_id", org.id).maybeSingle(),
     admin.from("organizations").select("free_until, subscription_status").eq("id", org.id).maybeSingle(),
@@ -67,33 +69,30 @@ export async function loadPayments(org: Organization, o: { team: number; isHost:
   const free = orgRow?.free_until && orgRow.free_until >= today && ["comped", "trialing"].includes(orgRow.subscription_status) ? (orgRow.free_until as string) : null;
   const freeTier = tiers.find((t) => t.code === "free");
   const s = subs?.find((x) => x.status !== "ended") ?? null;
-  const given = (refunds ?? []) as unknown as RefundRow[];
+  const given = (refundRows ?? []) as unknown as RefundRow[];
   const refund = refundFact(s ? refundsSince(given, s.created_at as string) : given, today, tz);
   const paidRows = (payments ?? []).filter((p) => p.status !== "failed");
   const receipts = paidRows.length > 0;
 
   type PassData = { id: string; event_type: string; event_id: string | null; expires_at: string; events: { name: string; status: string; starts_on: string; ends_on: string } | null };
   const shown = ((passRows ?? []) as unknown as PassData[]).filter((p) => (p.event_id ? p.events && p.events.ends_on >= today : p.expires_at > now.toISOString()));
-  const passes = await Promise.all(
-    shown.map(async (p): Promise<PassRow> => {
-      const label = passLabel(p.event_type);
-      const published = p.events?.status === "published";
-      const offer = o.isHost && !published && paidRows.some((x) => x.event_pass_id === p.id) ? await refundOffer(admin, org.id, "pass", p.id) : null;
+  const refunds = o.isHost && (payments?.length || subs?.length) ? await loadRefunds(org, o.team) : null;
+  const passes = shown.map((p): PassRow => {
+      const status = p.events?.status;
       return {
         id: p.id,
-        name: label,
+        name: passLabel(p.event_type),
         event: p.events?.name ?? null,
-        text: p.events ? `For ${p.events.name}, ${day(p.events.starts_on)} · ${published ? "Published" : "Not published yet"}` : `Not used yet · Good through ${day(utcToZonedDate(p.expires_at, tz))}`,
-        refund: offer && cancelView(offer, { org: org.name, name: label, billing: "yearly", ends: [], free: null, charge: null, exempt: Boolean(cert), event: p.events?.name ?? null }),
+        text: p.events ? `For ${p.events.name}, ${day(p.events.starts_on)} · ${status === "published" ? "Published" : status === "canceled" ? "Canceled" : "Not published yet"}` : `Not used yet · Good through ${day(utcToZonedDate(p.expires_at, tz))}`,
       };
-    }),
-  );
+  });
 
   if (!s) {
     const e = subs?.find((x) => x.end_reason && x.end_reason !== "replaced");
     const tier = e && tiers.find((t) => t.code === e.package_code);
-    const ended = e && tier && freeTier ? { ...endedWords({ org: org.name, name: tier.name, code: tier.code, billing: e.billing, why: e.end_reason, over: overLines(tier, freeTier, o.team), host: o.isHost ? null : (o.hostName ?? "Your Account Host") }), code: tier.code } : null;
-    return { paid: null, ended, refund: refund && refundLine(refund), receipts, passes };
+    const byThem = e && tier && ["refunded", "canceled"].includes(e.end_reason) && e.ended_at ? await endedWith(org.id, tier.name, utcToZonedDate(e.ended_at, tz)) : null;
+    const ended = e && tier && freeTier ? { ...endedWords({ org: org.name, name: tier.name, code: tier.code, billing: e.billing, why: e.end_reason, over: overLines(tier, freeTier, o.team), host: o.isHost ? null : (o.hostName ?? "Your Account Host"), ended: byThem }), code: tier.code } : null;
+    return { paid: null, ended, refund: refund && refundLine(refund), receipts, passes, refunds };
   }
 
   const tier = tiers.find((t) => t.code === s.package_code);
@@ -103,12 +102,7 @@ export async function loadPayments(org: Organization, o: { team: number; isHost:
   const total = (p: { amount_cents: number; tax_cents: number }) => p.amount_cents + p.tax_cents;
   const ends = tier && freeTier ? endsLines(tier, freeTier, o.team, typeWords) : [];
   const chargedOn = last && utcToZonedDate(last.charged_at as string, tz);
-  const [offer, nextOffer, other] = await Promise.all([
-    o.isHost ? refundOffer(admin, org.id, "package") : null,
-    o.isHost && n?.how === "paid" ? refundOffer(admin, org.id, "next") : null,
-    o.isHost && s.billing === "monthly" && s.card_user ? otherCard(admin, org.id, s.card_user as string) : null,
-  ]);
-  const about = { org: org.name, billing: s.billing as "yearly" | "monthly", ends, exempt: Boolean(cert), charge: last && total(last) };
+  const other = o.isHost && s.billing === "monthly" && s.card_user ? await otherCard(admin, org.id, s.card_user as string) : null;
   const facts: PaidFacts = {
     today,
     free,
@@ -134,11 +128,11 @@ export async function loadPayments(org: Organization, o: { team: number; isHost:
     ends,
     otherCard: other,
     switchBy: s.status === "active" && s.billing === "monthly" && last?.item === "monthly" && tier?.price_year_cents != null && today <= addDays(chargedOn!, 2) ? `${day(addDays(chargedOn!, 2))} at 11:59 PM ${zoneName(tz)}` : null,
-    cancel: offer && cancelView(offer, { ...about, name: name(s.package_code), free: offer.not_started ? free : null }),
-    cancelNext: n && nextOffer && cancelView(nextOffer, { ...about, name: name(n.package_code), free: null, through: s.ends_on ?? s.paid_through }),
+    fullRefund: refunds?.line,
+    stays: refunds?.stays,
     refund,
   };
-  return { paid: paidView(facts), ended: null, refund: null, receipts, passes };
+  return { paid: paidView(facts), ended: null, refund: null, receipts, passes, refunds };
 }
 
 /** The name on the card that pays, when it isn't the Account Host's (B11b). */

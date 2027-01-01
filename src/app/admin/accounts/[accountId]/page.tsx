@@ -237,7 +237,7 @@ export default async function AccountPage({ params }: PageProps<"/admin/accounts
                     <Td className="whitespace-nowrap text-muted">{eventTypeLabel(e.event_type)}</Td>
                     <Td className={`whitespace-nowrap ${e.ends_on < today ? "text-muted" : ""}`}>{formatDate(e.starts_on, { year: undefined })}</Td>
                     <Td>
-                      <Tag tone={e.status === "published" ? "success" : "neutral"}>{e.status === "published" ? "Published" : e.status === "draft" ? "Draft" : "Archived"}</Tag>
+                      <Tag tone={e.status === "published" ? "success" : "neutral"}>{e.status === "published" ? "Published" : e.status === "draft" ? "Draft" : e.status === "canceled" ? "Canceled" : "Archived"}</Tag>
                     </Td>
                     <Td className="text-right">{bands[e.id] ?? 0}</Td>
                     <Td className="text-right">{volunteers[e.id] ?? 0}</Td>

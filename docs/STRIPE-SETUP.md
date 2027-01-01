@@ -144,7 +144,7 @@ Do these once:
 Then try each one. Before each, set the situation up again in **QA tools → Payments**. On **Account**, everything except
 the card's main button is inside **Manage your package**: tap it to open the list.
 
-1. **Cancel and get the month back:** set up **Monthly, paid and running**, then on **Account** tap **Cancel monthly**. If
+1. **Cancel and get the month back:** set up **Monthly, paid and running**, then on **Account** tap **Cancel or get a refund** and check the package. If
    you haven't published anything, the button says how much comes back, and Account says when it went back. That
    situation's last charge is made up, so Stripe has nothing to refund. To see a refund in Stripe, use **Clear
    payments**, choose a package and pay monthly with a test card, then cancel: the payment shows **Refunded**.
@@ -156,13 +156,26 @@ the card's main button is inside **Manage your package**: tap it to open the lis
    signing in.
 4. **The 14 days running out:** set up the declined card again, and move the QA date ahead 7 days. The account moves
    to Free, and Stripe shows the subscription canceled.
-5. **Canceling in the 14 days:** set up the declined card and move the QA date **1 day ahead**, twice, then tap **Cancel monthly**. The card says the package stays on
+5. **Canceling in the 14 days:** set up the declined card and move the QA date **1 day ahead**, twice, then cancel the package in **Cancel or get a refund**. The card says the package stays on
    through the 14th day, and nothing is owed. In Stripe, the unpaid invoice shows **Void**. Move the QA date past that day,
    and the account moves to Free.
 6. **An event pass:** buy one from an event's Publish step, and don't publish it: the Publish step says a
-   refund is only possible before then. On **Account**, tap **Refund this pass** under the pass. Buy it after the last
+   refund after that means canceling the event. On **Account**, check the pass in **Cancel or get a refund**. Buy it after the last
    situation you set up: a new situation clears the payment, and then there's nothing to refund.
 7. **Receipts:** on **Account**, tap **All receipts**. A pass says which event it was for, even after a refund.
+
+## Trying the refund list and canceling an event (QA site)
+**Database, once:** two updates, one at a time and in this order: `20270322000000_event_canceled_status.sql`, wait for
+"Success", then `20270323000000_cancel_events.sql`. Run together, the second one fails.
+
+1. **Get a used month back:** pay monthly with a test card, publish a volunteer event for a later day, and sign up for it
+   once from its public page. On **Account**, open **Cancel or get a refund**: it says to cancel the event first. Tap
+   **Cancel** and the event's name, then finish. Account says the refund is on its way, and Stripe shows **Refunded**.
+2. **Stop halfway:** do the same, but close the window after canceling the event. Account shows **Your refund isn't done
+   yet**. Try **Cancel your refund**: the package stays on.
+3. **A published pass:** buy a pass, publish its event, then cancel the event from the list. The pass comes back in full.
+4. **What people see:** the **Outbox** has the emails, and the event's public link says it's canceled.
+5. **Event settings:** under **Publishing and more**, **Cancel event** does the same, without the refund.
 
 ---
 

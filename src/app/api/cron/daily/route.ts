@@ -14,6 +14,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { isSchemaError } from "@/lib/schema-check";
 import { loadCalendarEntries, sendContactReminder, sendItemsReminder, sendShiftReminder } from "@/lib/volunteer-emails";
 import { sendVolunteerDigests } from "@/lib/volunteer-digest";
+import { sendEventCancelEmails } from "@/lib/event-cancel-emails";
 import { sendSignupChangeEmails } from "@/lib/signup-change-emails";
 import { utcToZonedDate, utcToZonedTime } from "@/lib/time";
 import { displayTime } from "@/lib/schedule";
@@ -390,6 +391,9 @@ async function runDailyJob() {
   // sweep claims each once (rooms' rule: failed, claimed over 10 minutes ago, or waiting over 2 minutes).
   const signupChangesSent = Date.now() - started < 260_000 ? await sendSignupChangeEmails(null, Math.max(0, 265_000 - (Date.now() - started)), origin).catch((e) => (console.error("Sending sign-up change emails failed", e), 0)) : 0;
 
+  // Emails about canceled events that failed or stopped partway (20270323000000); the video job sends them too.
+  const eventCancelsSent = Date.now() - started < 260_000 ? await sendEventCancelEmails(null, Math.max(0, 265_000 - (Date.now() - started))).catch((e) => (console.error("Sending emails about canceled events failed", e), 0)) : 0;
+
   // Volunteer sign-up summaries for the people each event's hosts picked, then forget dropped sign-ups after a week.
   const volunteerSummaries = Date.now() - started < 270_000 ? await sendVolunteerDigests(admin, origin, started) : 0;
   const { error: droppedPurgeError } = await admin.rpc("purge_dropped_shifts");
@@ -419,6 +423,7 @@ async function runDailyJob() {
     itemsReminded,
     volunteerSummaries,
     signupChangesSent,
+    eventCancelsSent,
     bandInvitesSent,
     reportEmailsSent: report.sent,
     reportEmailsUnsent: report.unsent,

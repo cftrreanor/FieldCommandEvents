@@ -1,7 +1,7 @@
 # Decisions: Cancel or get a refund, and canceling an event (2026-12-31)
 
 Scope: one window on Account lists everything that's paid for, with what comes back, and lets the organizer cancel an
-event that's in the way. **Design approved by the owner, 2026-12-31.** Not built yet: it's its own PR, after part 3 (PR 560).
+event that's in the way. **Design approved by the owner, 2026-12-31. Built 2027-01-01**, in its own PR after part 3 (PR 560).
 
 Mock-ups: `docs/design-reviews/2026-12-31-refund-list/source/refund.html` (redraw: `node` the `shoot.js` beside it).
 Reviewed by UX, UI, Content, Engineer, and the consultant ("build after fixes"); the fixes people see are drawn in.
@@ -36,3 +36,20 @@ Reviewed by UX, UI, Content, Engineer, and the consultant ("build after fixes");
   page, check-in functions, the volunteer digest, and a running kiosk. Release Zoom and Meet meetings.
 - The total and buttons stay pinned at the bottom of the window, unpinned while the reason box is in use.
 - Terms (`src/app/terms/page.tsx`) still say fees are non-refundable, which conflicts with these rules: ask the owner.
+
+## Differences from the mock-ups, and what they didn't cover (for the owner, with the PR)
+
+1. The cancel window says "Its page will say it's canceled" instead of "Its page comes down": anyone who opens an old
+   link (the event, a registration, a booking) reads that it's canceled, its planned date, and who to contact.
+2. Volunteer Leads and Coordinators are told as well as Co-hosts.
+3. Whoever has the event's booked meetings on their calendar gets one short calendar email for each booking.
+4. Booths and partners aren't emailed. The window says so, with how many there are.
+5. An event that was published once and then unpublished can be canceled too.
+6. A canceled event has its own page for its hosts and team: when it was canceled, whether people were emailed, the
+   lists until they're deleted, a copy to run it again, and Delete. In My events it's under Past events, "Canceled".
+7. Once monthly is canceled with no refund, canceling the event later doesn't bring the month back, unless they restart
+   monthly first. The window offers the event first, before they agree.
+8. A next payment saved on a card still has its own "Cancel this payment" row; the window says to cancel that one first.
+9. With the email off, a volunteer added by import who never got an invite may still get the short calendar email.
+
+**Still to ask:** the Terms page says fees are non-refundable.

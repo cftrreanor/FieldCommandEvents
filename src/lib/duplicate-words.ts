@@ -5,6 +5,7 @@
 import { jobHref } from "./volunteer-links";
 import { formatDate, utcToZonedDate } from "@/lib/time";
 import { words } from "@/lib/kind-words";
+import { listAnd } from "@/lib/list-words";
 
 /** The kinds of event with jobs, the ones that can be duplicated. */
 export const DUPLICABLE = ["volunteer", "fair", "band_contest", "group_event"] as const;
@@ -76,7 +77,7 @@ export const weekdays = (a: string, b: string) => (a === b ? weekday(a) : `${wee
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** "a, b, and c" */
-export const listAnd = (items: string[]) => (items.length > 2 ? `${items.slice(0, -1).join(", ")}, and ${items.at(-1)}` : items.join(" and "));
+export { listAnd };
 
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 

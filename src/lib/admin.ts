@@ -88,6 +88,9 @@ export type AdminLogRow = {
     /** signup_change_emails_gave_up: how many emails ran out of tries, and the event (its name is `name`). */
     count?: number;
     event_id?: string;
+    /** event_canceled: its first day, and whether people were emailed. */
+    starts_on?: string;
+    emailed?: boolean;
     /** campaign_changed: each changed field, from and to. */
     changes?: Record<string, { from: unknown; to: unknown }>;
     /** campaign_pdf_uploaded: the file's name. */
@@ -130,6 +133,12 @@ export function describeAdminLog(r: AdminLogRow, names?: Record<string, string>)
   if (r.action === "signup_change_emails_gave_up") {
     const n = r.details.count ?? 0;
     return `Couldn't email ${n === 1 ? "1 person" : `${n} people`} about canceled sign-ups for ${r.details.name ?? "an event"} (3 tries each)`;
+  }
+  if (r.action === "event_canceled")
+    return `Canceled ${r.details.name ?? "an event"}${r.details.starts_on ? ` (${formatDate(r.details.starts_on, { weekday: undefined })})` : ""}${r.details.emailed ? " and emailed people" : ", without emailing people"}`;
+  if (r.action === "event_cancel_emails_gave_up") {
+    const n = r.details.count ?? 0;
+    return `Couldn't send ${n === 1 ? "1 email" : `${n} emails`} about ${r.details.name ?? "an event"} being canceled (3 tries each)`;
   }
   if (r.action === "account_closed") return "Closed the account (deleted 90 days later)";
   if (r.action === "account_reopened") return "Reopened the account";
