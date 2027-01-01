@@ -22,6 +22,7 @@ import {
   type OrderPackage,
   type Rate,
 } from "./order.ts";
+import { kindFullNoun } from "./pricing.ts";
 import type { Tax } from "./order-stripe.ts";
 
 export type OrderTier = OrderPackage & { event_types: string[]; max_team: number | null; event_staff: boolean; volunteer_history: boolean; included: string[] };
@@ -212,7 +213,7 @@ export async function passView(f: Facts, pass: OrderPass, event: { name: string;
   v.missing = t.missing;
   if (always?.price_year_cents != null) {
     const month = f.monthlyOn && always.price_month_cents != null ? ` or ${per(always.price_month_cents, "monthly")}` : "";
-    v.upsell = { title: `Running ${name.replace(/ pass$/, "")}s every year?`, text: `They come with ${always.name}, ${per(always.price_year_cents, "yearly")}${month}.` };
+    v.upsell = { title: `Running ${kindFullNoun(pass.event_type)} every year?`, text: `${pass.event_type === "school_visit" ? "It comes" : "They come"} with ${always.name}, ${per(always.price_year_cents, "yearly")}${month}.` };
   }
   v.folds = [{ title: "Refunds", lines: ["Not used yet? You get a full refund, and the pass comes off the event.", "Once you publish the event, the pass is used and isn't refunded.", REFUND_HOW] }];
   return { view: v, act: { do: "order", kind: "pass", mode: "checkout", price: pass.price_cents, due: pass.price_cents, startsOn: null, through: null, counts: null, taxBack: 0 } };
