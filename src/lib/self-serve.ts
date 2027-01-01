@@ -120,6 +120,7 @@ export async function cardPage(orgId: string, user: SessionUser | null, origin: 
     orgId,
     customer,
     user: user?.id ?? null,
+    unpaid: sub.status === "past_due",
     note: sub.status === "past_due" ? "Your new card is charged the unpaid amount right away." : "Nothing is charged now. Your next charge goes to this card.",
     successUrl: `${origin}/update-card/return?session_id={CHECKOUT_SESSION_ID}`,
     cancelUrl: user ? `${origin}${ACCOUNT}` : `${origin}/update-card?card=left`,

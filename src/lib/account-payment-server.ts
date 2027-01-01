@@ -169,6 +169,8 @@ export async function orderReturn(who: Who, id: string): Promise<(DoneWords & { 
     billingNow(who.org.id),
   ]);
   if (!o) return null;
+  // Old news: a refresh or Back later shows the page without it.
+  if (o.finished_at && Date.now() - new Date(o.finished_at as string).getTime() > 10 * 60_000) return null;
   // Monthly paid on Stripe's page: Stripe's invoice is the payment, so it's found through what the order started.
   const monthly = o.kind === "monthly" && o.mode === "checkout";
   const { data: sold } = monthly ? await admin.from("billing_subscriptions").select("id").eq("organization_id", who.org.id).eq("order_id", id).order("created_at").limit(1).maybeSingle() : { data: null };

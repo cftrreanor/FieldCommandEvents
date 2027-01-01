@@ -189,6 +189,12 @@ test("nothing unpaid: the card is saved and nothing is charged; a page left earl
   await assert.rejects(finishCard(fake({ "checkout.sessions.retrieve": { ...CARD_SESSION, metadata: { organization_id: "org1", order_id: "o1" } } }).ctx, "cs_card", async () => {}));
 });
 
+test("the failed charge was paid by Stripe's event first: the page still says it's paid, and never charges again", async () => {
+  const f = fake({ "checkout.sessions.retrieve": { ...CARD_SESSION, metadata: { ...CARD_SESSION.metadata, unpaid: "1" } } }, { billing_card_updated: { ...SAVED, unpaid: null } });
+  assert.equal((await finishCard(f.ctx, "cs_card", async () => assert.fail("already recorded"))).result, "paid");
+  assert.equal(f.find("invoices.pay").length, 0);
+});
+
 test("an invoice paid a moment ago isn't a decline", async () => {
   const f = fake({ "invoices.retrieve": [{ id: "in_1", status: "open" }, { id: "in_1", status: "paid" }], "invoices.pay": fail({ code: "invoice_already_paid" }) });
   assert.equal(await payAgain(f.ctx, { subscription: null, order: null, invoice: "in_1", payment_method: "pm" }, async () => {}), true);

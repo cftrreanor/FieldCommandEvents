@@ -420,8 +420,8 @@ export const restartMonthly = (ctx: Ctx, subscription: string) => ctx.s.subscrip
 
 // A new card -------------------------------------------------------------------------------------------------------------
 /** Stripe's secure page to save a new card (#26). Nothing is charged on it. */
-export async function openCardPage(ctx: Ctx, o: { orgId: string; customer: string; user: string | null; note: string | null; successUrl: string; cancelUrl: string }): Promise<string> {
-  const metadata = { organization_id: o.orgId, update_card: "1", ...(o.user ? { user_id: o.user } : {}) };
+export async function openCardPage(ctx: Ctx, o: { orgId: string; customer: string; user: string | null; /** A charge didn't go through, and the new card pays it. */ unpaid: boolean; note: string | null; successUrl: string; cancelUrl: string }): Promise<string> {
+  const metadata = { organization_id: o.orgId, update_card: "1", ...(o.unpaid ? { unpaid: "1" } : {}), ...(o.user ? { user_id: o.user } : {}) };
   const session = await ctx.s.checkout.sessions.create({
     mode: "setup",
     customer: o.customer,
@@ -465,7 +465,8 @@ export async function finishCard(ctx: Ctx, sessionId: string, paidMonth: (invoic
   if (!saved.wanted || !saved.payment_method) return { org, result: "nothing" };
   await ctx.s.customers.update(customer, { invoice_settings: { default_payment_method: saved.payment_method } });
   for (const id of saved.subscriptions) await ctx.s.subscriptions.update(id, { default_payment_method: saved.payment_method });
-  if (!saved.unpaid) return { org, result: "saved" };
+  // Nothing unpaid now, but there was when they opened the page: the other of the two that run this has paid it.
+  if (!saved.unpaid) return { org, result: session.metadata?.unpaid === "1" ? "paid" : "saved" };
   const paid = await payAgain(ctx, { ...saved, payment_method: saved.payment_method }, paidMonth);
   return { org, result: paid === null ? "saved" : paid ? "paid" : "declined" };
 }

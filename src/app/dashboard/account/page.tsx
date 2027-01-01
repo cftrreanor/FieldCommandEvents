@@ -22,6 +22,7 @@ import { PROVIDER_NAME, readyProviders, type VideoProvider } from "@/lib/video-a
 import { PasswordSection, ProfileForm } from "./forms";
 import { PackageCard } from "./package-card";
 import { PasskeyCard } from "./passkey-card";
+import { NoteOnce } from "./note-once";
 import { DisconnectVideo } from "./video-accounts";
 
 export const metadata: Metadata = { title: "Account" };
@@ -101,6 +102,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       <Suspense fallback={null}>
         <OrderReturn on="account" />
       </Suspense>
+      {(switched || newCard) && <NoteOnce />}
       {switched && (
         <div role="status">
           <Callout tone={switched.tone}>

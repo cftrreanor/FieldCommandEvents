@@ -150,12 +150,13 @@ the card's main button is inside **Manage your package**: tap it to open the lis
    payments**, choose a package and pay monthly with a test card, then cancel: the payment shows **Refunded**.
 2. **Cancel and keep the month:** publish an event first, then cancel. It names the event, and monthly stays on
    through its last day. **Restart monthly** brings it back.
-3. **A declined card:** set up the card declined situation, tap **Update card**, and pay with `4242 4242 4242 4242`. Account
+3. **A declined card:** set up the card declined situation, then move the QA date **1 day ahead**, twice, so Stripe
+   really tries the card and it fails. Then tap **Update card**, and pay with `4242 4242 4242 4242`. Account
    turns green and says what was paid. The **Outbox** has the emails, and their **Update card** button works without
    signing in.
 4. **The 14 days running out:** set up the declined card again, and move the QA date ahead 7 days, twice. The account moves
    to Free, and Stripe shows the subscription canceled.
-5. **Canceling in the 14 days:** set up the declined card, then tap **Cancel monthly**. The card says the package stays on
+5. **Canceling in the 14 days:** set up the declined card and move the QA date **1 day ahead**, twice, then tap **Cancel monthly**. The card says the package stays on
    through the 14th day, and nothing is owed. In Stripe, the unpaid invoice shows **Void**. Move the QA date past that day,
    and the account moves to Free.
 6. **An event pass:** buy one from an event's Publish step, then tap **Refund this pass** on **Account**.
