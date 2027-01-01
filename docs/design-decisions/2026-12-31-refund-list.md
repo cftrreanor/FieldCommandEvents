@@ -35,7 +35,7 @@ Reviewed by UX, UI, Content, Engineer, and the consultant ("build after fixes");
 - These don't check the status today: `/my`, `/cal/[token]`, the family and band calendar files, a family's registration
   page, check-in functions, the volunteer digest, and a running kiosk. Release Zoom and Meet meetings.
 - The total and buttons stay pinned at the bottom of the window, unpinned while the reason box is in use.
-- Terms (`src/app/terms/page.tsx`) still say fees are non-refundable, which conflicts with these rules: ask the owner.
+- Terms (`src/app/terms/page.tsx`) said fees are non-refundable; reworded 2027-01-01.
 
 ## Differences from the mock-ups, and what they didn't cover (for the owner, with the PR)
 
@@ -52,4 +52,4 @@ Reviewed by UX, UI, Content, Engineer, and the consultant ("build after fixes");
 8. A next payment saved on a card still has its own "Cancel this payment" row; the window says to cancel that one first.
 9. With the email off, a volunteer added by import who never got an invite may still get the short calendar email.
 
-**Still to ask:** the Terms page says fees are non-refundable.
+**Terms:** Section 8 now points to Account for canceling and what comes back (owner, 2027-01-01).
