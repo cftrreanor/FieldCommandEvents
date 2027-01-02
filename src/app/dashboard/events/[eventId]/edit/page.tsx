@@ -26,6 +26,7 @@ import { AUDIENCES, fileHref, fileMeta, isShowing, uploadedLines, type EventFile
 import { formatDate, formatDateRange, utcToZonedDate, utcToZonedTime, zoneName } from "@/lib/time";
 import { deleteEvent, publishAndOpen, setEventPublished, setEventShowBrand, setEventType, setVolunteerSignupOpen, updateEvent } from "../../../actions";
 import { DeleteEventButton } from "../delete-event";
+import { CancelEventButton } from "@/components/cancel-event";
 import { DuplicatePanel } from "./duplicate-panel";
 import { PublishCopyLink } from "../copy-publish";
 import { SignupOpensField } from "../signup-opens-field";
@@ -112,6 +113,8 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
     .eq("id", eventId)
     .maybeSingle();
   if (!event) missing();
+  // Canceled for good: nothing left to set.
+  if (event.status === "canceled") redirect(`/dashboard/events/${eventId}`);
   // Volunteer Leads and Coordinators in the package the account is on now (Free once its package or free period ended).
   const staffIncluded = (await loadAccountPlan(supabase, event.organization_id))?.event_staff !== false;
   const ALL_SECTIONS = ["details", "files", "team", "emails", "more"] as const;
@@ -447,6 +450,8 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
         : hasParents(event.event_type)
           ? `Your event is live${parentCount ? `, and ${people(parentCount, "family", "families")} registered` : ""}. Unpublishing hides its public pages and closes parent registration and volunteer sign-up.${parentCount ? " Families stay registered, and nobody is emailed." : " Nobody is emailed."} Publishing again opens parent registration again.`
         : "Your event is live. Unpublishing hides its public pages and stops every sign-up and registration. Nobody is emailed.";
+  // Canceling (RL8): once it was published, until its first day. The same check as the window's own.
+  const canCancel = section === "more" && (await cancelable(eventId));
   // Deleting: what goes with it.
   const deleteWhat = hasConferences(event.event_type) && bookedNow
     ? `Removes the event and its ${bookedNow === 1 ? "1 booking" : `${bookedNow} bookings`}.`
@@ -969,7 +974,14 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
 
               {guided ? (
                 stepFooter
-              ) : !isAccountHost ? null : (
+              ) : (
+                canCancel && (
+                  <Panel tight={sp1} title="Cancel this event" intro="Its page will say it's canceled, and nobody can sign up anymore. You choose whether we email the people who signed up. You can't undo it.">
+                    <CancelEventButton id={eventId} name={event.name} />
+                  </Panel>
+                )
+              )}
+              {!guided && isAccountHost && (
                 <Panel tight={sp1} title="Delete this event" intro={`${deleteWhat ?? "Removes the event and everything in it."} This can't be undone.`}>
                   <DeleteEventButton name={event.name} action={deleteEvent.bind(null, eventId)} />
                 </Panel>
@@ -980,6 +992,15 @@ export default async function EditEventPage({ params, searchParams }: PageProps<
       </div>
     </div>
   );
+}
+
+/** Whether its hosts can cancel it now: it was published at some point, and its first day hasn't come. */
+async function cancelable(eventId: string) {
+  const user = await requireUser();
+  const { data, error } = await createAdminClient().rpc("event_cancel_preview", { p_event: eventId, p_user: user.id });
+  // Before the 20270323000000 update there's nothing to cancel with.
+  if (error && !isSchemaError(error)) console.error("Checking whether an event can be canceled failed", error.message);
+  return Boolean(data && !(data as { no: string | null }).no);
 }
 
 /** One titled card in a settings section. */

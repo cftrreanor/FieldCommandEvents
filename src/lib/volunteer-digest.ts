@@ -27,7 +27,7 @@ export async function sendVolunteerDigests(admin: SupabaseClient, origin: string
   let sent = 0;
   for (const { event_id: eventId } of picked ?? []) {
     const { data: event } = await admin.from("events").select("*").eq("id", eventId).maybeSingle();
-    if (!event || event.ends_on < utcToZonedDate(new Date(now).toISOString(), event.timezone)) continue;
+    if (!event || event.status === "canceled" || event.ends_on < utcToZonedDate(new Date(now).toISOString(), event.timezone)) continue;
 
     const [{ data: added }, { data: dropped }, { data: switched }, { data: shiftRows }, { data: itemsAdded }, { data: itemRows }] = await Promise.all([
       admin

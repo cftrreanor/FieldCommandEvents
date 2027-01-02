@@ -22131,4 +22131,247 @@ begin
 end $$;
 reset role;
 
+-- ---------------------------------------------------------------------------
+-- Canceling an event, and "Cancel or get a refund" (20270323000000_cancel_events.sql): hosts only, before its first day,
+-- final; people are told as chosen; it frees its month, year, or pass; and several refunds happen in one step
+-- ---------------------------------------------------------------------------
+reset role;
+do $$
+declare
+  org constant uuid := '5b300000-0000-0000-0000-0000000000a1';
+  yr constant uuid := '5b300000-0000-0000-0000-0000000000a2';
+  dana constant uuid := '5b300000-0000-0000-0000-000000000001';
+  marcus constant uuid := '5b300000-0000-0000-0000-000000000002';
+  sam constant uuid := '5b300000-0000-0000-0000-000000000003';
+  casey constant uuid := '5b300000-0000-0000-0000-000000000004';
+  carn constant uuid := '5b300000-0000-0000-0000-0000000000e1';
+  lunch constant uuid := '5b300000-0000-0000-0000-0000000000e2';
+  contest constant uuid := '5b300000-0000-0000-0000-0000000000e3';
+  draft constant uuid := '5b300000-0000-0000-0000-0000000000e4';
+  book constant uuid := '5b300000-0000-0000-0000-0000000000e5';
+  fest constant uuid := '5b300000-0000-0000-0000-0000000000e6';
+  visit constant uuid := '5b300000-0000-0000-0000-0000000000e7';
+  meet constant uuid := '5b300000-0000-0000-0000-0000000000e8';
+  bk uuid;
+  mar constant timestamptz := '2028-03-20 18:00+00';
+  t text; fn text;
+  o jsonb; p jsonb;
+  st uuid; sh uuid; v1 uuid; v2 uuid; v3 uuid; v4 uuid; a1 uuid; it uuid; ps uuid; ps2 uuid; sub uuid; rq uuid := gen_random_uuid();
+  n integer;
+begin
+  begin
+    insert into auth.users (id, email, raw_user_meta_data) values
+      (dana, 'cxl.dana@example.com', '{"full_name":"Dana Whitfield"}'), (marcus, 'cxl.marcus@example.com', '{"full_name":"Marcus Lee"}'),
+      (sam, 'cxl.sam@example.com', '{"full_name":"Sam Ortiz"}'), (casey, 'cxl.casey@example.com', '{"full_name":"Casey Kim"}');
+    insert into public.organizations (id, name, slug, package, subscription_status, default_timezone) values
+      (org, 'Westfield PTO (cancel)', 'cxl-westfield', 'free', 'none', 'America/Chicago'), (yr, 'Yearly (cancel)', 'cxl-yearly', 'free', 'none', 'America/Chicago');
+    insert into public.organization_members (organization_id, user_id, role) values (org, dana, 'owner'), (yr, sam, 'owner');
+    insert into public.billing_clocks (organization_id, now_at) values (org, mar), (yr, mar);
+
+    -- Nobody signed in reads or runs any of it.
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', dana, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    foreach t in array array['event_cancellations', 'event_cancel_emails', 'billing_refund_starts', 'billing_cancel_requests'] loop
+      begin execute format('select 1 from public.%I', t); assert false, t || ': the server only'; exception when insufficient_privilege then null; end;
+    end loop;
+    reset role;
+    for fn in select p2.oid::regprocedure::text from pg_proc p2 where p2.pronamespace = 'public'::regnamespace and p2.prokind = 'f'
+               and p2.proname in ('cancel_event', 'can_cancel_event', 'event_cancel_preview', 'event_cancel_volunteers', 'event_cancel_team', 'event_cancel_queue', 'claim_event_cancel_emails', 'give_up_event_cancel_emails',
+                 'events_cancel_guard', 'refuse_canceled_event', 'event_last_day', 'billing_refund_without', 'billing_refund_item', 'billing_refund_list', 'billing_cancel_many', 'billing_refund_dismiss') loop
+      assert not has_function_privilege('anon', fn, 'execute') and not has_function_privilege('authenticated', fn, 'execute'), fn || ' is the server''s only';
+    end loop;
+
+    -- Monthly, a month with two events published in it, a pass on a draft, and a pass already used.
+    set local role service_role;
+    insert into public.billing_subscriptions (organization_id, package_code, billing, status, price_cents, starts_on, paid_through, next_charge_on, stripe_subscription_id, card_brand, card_last4)
+    values (org, 'event', 'monthly', 'active', 12500, '2028-03-01', '2028-03-31', '2028-04-01', 'sub_cxl_1', 'visa', '4242') returning id into sub;
+    perform public.billing_monthly_charge(org, 'sub_cxl_1', 'in_cxl_1', true, 12500, 1031, '2028-03-01', '2028-03-31', 'visa', '4242', 'pi_cxl_1');
+    reset role;
+    insert into public.events (id, organization_id, name, slug, event_type, starts_on, ends_on, window_start, window_end, venue_name, venue_address, status, created_by) values
+      (carn, org, 'Spring Carnival', 'cxl-carnival', 'volunteer', '2028-04-15', '2028-04-15', '2028-04-15 14:00+00', '2028-04-15 20:00+00', 'Oak School', '1 Oak St', 'draft', dana),
+      (lunch, org, 'Teacher Lunch', 'cxl-lunch', 'volunteer', '2028-04-29', '2028-04-29', '2028-04-29 14:00+00', '2028-04-29 20:00+00', 'Oak School', '1 Oak St', 'draft', dana),
+      (book, org, 'Book Fair', 'cxl-book', 'volunteer', '2028-03-18', '2028-03-21', '2028-03-18 14:00+00', '2028-03-21 20:00+00', 'Oak School', '1 Oak St', 'draft', dana),
+      (draft, org, 'Never Out', 'cxl-draft', 'volunteer', '2028-05-01', '2028-05-01', null, null, null, null, 'draft', dana),
+      (contest, org, 'Westfield Invitational', 'cxl-inv', 'band_contest', '2028-04-22', '2028-04-22', '2028-04-22 14:00+00', '2028-04-22 20:00+00', 'Oak School', '1 Oak St', 'draft', dana);
+    insert into public.event_staff (event_id, user_id, role) values (carn, marcus, 'co_host'), (carn, casey, 'volunteer_director');
+    alter table public.events disable trigger user;
+    update public.events set status = 'published', uses_shifts = true, uses_items = true, volunteer_signup_open = true where id in (carn, lunch);
+    update public.events set status = 'published', band_registration_open = true where id = contest;
+    alter table public.events enable trigger user;
+    insert into public.event_publishes (event_id, organization_id, published_at) values (carn, org, '2028-03-05 18:00+00'), (lunch, org, '2028-03-06 18:00+00');
+    set local role service_role;
+    o := public.billing_order_start(org, dana, 'pass', 'checkout', null, 'standard', contest, 15000, 15000, null, null);
+    perform public.billing_order_paid((o -> 'order' ->> 'id')::uuid, 15000, 1238, 'cs_cxl_p', null, 'pi_cxl_p', 'visa', '4242', 'card', null, null);
+    reset role;
+    select id into ps from public.event_passes where organization_id = org;
+    insert into public.event_publishes (event_id, organization_id, published_at, event_pass_id) values (contest, org, '2028-03-07 18:00+00', ps);
+
+    -- The list names both events in the way, and only them.
+    o := public.billing_refund_list(org);
+    p := o -> 'package';
+    assert (p -> 'offer' ->> 'cents')::int = 0 and p -> 'offer' ->> 'ends_on' = '2028-03-31' and (p -> 'best' ->> 'cents')::int = 12500 and (p -> 'best' ->> 'tax')::int = 1031, 'more if the events are canceled: ' || p;
+    assert jsonb_path_query_array(p, '$.cancel_first[*].name') = '["Spring Carnival", "Teacher Lunch"]', 'both of these first: ' || p;
+    p := o -> 'passes' -> 0;
+    assert jsonb_typeof(p -> 'offer') = 'null' and (p -> 'best' ->> 'cents')::int = 15000 and p -> 'cancel_first' -> 0 ->> 'name' = 'Westfield Invitational', 'the pass, if its contest is canceled: ' || p;
+    -- Unpublishing doesn't bring it back (RL2), but canceling a draft that was published does.
+    alter table public.events disable trigger user;
+    update public.events set status = 'draft' where id = lunch;
+    alter table public.events enable trigger user;
+    assert jsonb_array_length(public.billing_refund_list(org) -> 'package' -> 'cancel_first') = 2, 'unpublished still counts';
+    -- One that started is in the way for good.
+    insert into public.event_publishes (event_id, organization_id, published_at) values (book, org, '2028-03-04 18:00+00');
+    p := public.billing_refund_list(org) -> 'package';
+    assert jsonb_typeof(p -> 'best') = 'null' and p -> 'blocked' ->> 'name' = 'Book Fair' and p -> 'blocked' ->> 'why' = 'started', 'started: ' || p;
+    begin perform public.cancel_event(book, dana, true, null, null); assert false, 'started: too late to cancel'; exception when sqlstate 'P0001' then null; end;
+    delete from public.event_publishes where event_id = book;
+    insert into public.event_publishes (event_id, organization_id, published_at) values (gen_random_uuid(), org, '2028-03-04 18:00+00');
+    assert public.billing_refund_list(org) -> 'package' -> 'blocked' ->> 'why' = 'deleted', 'deleting one doesn''t bring the month back';
+    delete from public.event_publishes u where u.organization_id = org and not exists (select 1 from public.events e where e.id = u.event_id);
+
+    -- People: one reached at their own email, a child through the parent who signed them up, and one with no email.
+    insert into public.stations (event_id, name, station_type, showing) values (carn, 'Ticket booth', 'passive', true) returning id into st;
+    insert into public.shifts (station_id, event_id, title, starts_at, ends_at, max_capacity) values (st, carn, 'Early', '2028-04-15 14:00+00', '2028-04-15 16:00+00', 10) returning id into sh;
+    insert into public.stations (event_id, name, station_type, showing, signup_kind) values (carn, 'Bake sale', 'passive', true, 'items') returning id into st;
+    insert into public.station_items (station_id, event_id, name, needed) values (st, carn, 'Brownies', 5) returning id into it;
+    insert into public.volunteers (event_id, full_name, email) values (carn, 'Val One', 'Val@example.com') returning id into v1;
+    insert into public.volunteers (event_id, full_name, contact_id, minor) values (carn, 'Kid O.', v1, true) returning id into v2;
+    insert into public.volunteers (event_id, full_name) values (carn, 'Riley Evans') returning id into v3;
+    insert into public.volunteers (event_id, full_name, email) values (carn, 'No Shift', 'noshift@example.com') returning id into v4;
+    insert into public.volunteer_assignments (shift_id, volunteer_id, calendar_sequence) values (sh, v1, 2) returning id into a1;
+    insert into public.volunteer_assignments (shift_id, volunteer_id) values (sh, v2), (sh, v3);
+    insert into public.item_signups (item_id, event_id, volunteer_id) values (it, carn, v1);
+    o := public.event_cancel_preview(carn, dana);
+    assert o -> 'volunteers' = '{"people": 3, "reached": 2, "invited": 1, "no_email": ["Riley Evans"]}', 'who signed up: ' || (o -> 'volunteers');
+    assert jsonb_path_query_array(o, '$.team[*].name') = '["Marcus Lee", "Casey Kim"]' and o ->> 'no' is null, 'who''s told: ' || o;
+    assert public.event_cancel_preview(carn, sam) is null and public.event_cancel_preview(carn, casey) is null, 'hosts only';
+    assert public.event_cancel_preview(draft, dana) ->> 'no' = 'draft', 'never published';
+
+    -- Who can, and nothing but this does it.
+    begin perform public.cancel_event(carn, sam, true, null, null); assert false, 'not another account''s host'; exception when insufficient_privilege then null; end;
+    begin perform public.cancel_event(carn, casey, true, null, null); assert false, 'not a Volunteer Lead'; exception when insufficient_privilege then null; end;
+    begin perform public.cancel_event(draft, dana, true, null, null); assert false, 'a draft is deleted instead'; exception when sqlstate 'P0001' then null; end;
+    set local role authenticated;
+    begin update public.events set status = 'canceled', canceled_at = now() where id = carn; assert false, 'not by editing it'; exception when sqlstate 'P0001' then null; end;
+    begin update public.events set canceled_at = now() where id = carn; assert false, 'not by half either'; exception when sqlstate 'P0001' then null; end;
+    reset role;
+
+    -- Canceled from the refund list, with the email on.
+    o := public.cancel_event(carn, dana, true, '  The gym flooded.  ', rq, '{}', '{"target": "package"}');
+    assert o ->> 'again' = 'false' and (select status = 'canceled' and canceled_by = dana and not volunteer_signup_open from public.events where id = carn), 'canceled';
+    assert public.cancel_event(carn, dana, false, null, rq) ->> 'again' = 'true', 'asking again changes nothing';
+    assert (select note = 'The gym flooded.' from public.event_cancellations where event_id = carn), 'the note';
+    assert (select count(*) = 1 and bool_and(to_email = 'val@example.com' and greet_name = 'Val' and jsonb_array_length(details) = 2 and invite ->> 'uid' = a1 || '@fieldcommandevents.com' and (invite ->> 'sequence')::int = 3)
+              from public.event_cancel_emails where event_id = carn and kind = 'volunteer'), 'one email for both of them, which takes the shift off';
+    assert (select count(*) = 1 and bool_and(invite ->> 'day' = '2028-04-15' and invite -> 'items' = '["Brownies"]') from public.event_cancel_emails where event_id = carn and kind = 'calendar'), 'and one for what they''re bringing';
+    assert (select array_agg(to_email order by to_email) = '{cxl.casey@example.com,cxl.marcus@example.com}' from public.event_cancel_emails where event_id = carn and kind = 'team'), 'the team is told, not the one who did it';
+    assert (select event_name = 'Spring Carnival' and target = 'package' from public.billing_refund_starts where organization_id = org), 'the refund is started';
+
+    -- Final for everyone: no edit, no going back, no sign-up, no check-in. Removing people still works.
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', dana, 'role', 'authenticated')::text, true);
+    set local role authenticated;
+    begin update public.events set name = 'Back on' where id = carn; assert false, 'not edited'; exception when sqlstate 'P0001' then null; end;
+    begin update public.events set status = 'published' where id = carn; assert false, 'not published again'; exception when sqlstate 'P0001' then null; end;
+    begin delete from public.events where id = carn; assert false, 'not deleted while emails wait'; exception when sqlstate 'P0001' then null; end;
+    reset role;
+    begin update public.events set status = 'draft', canceled_at = null where id = carn; assert false, 'not even by us'; exception when sqlstate 'P0001' then null; end;
+    begin insert into public.volunteers (event_id, full_name) values (carn, 'Too Late'); assert false, 'no sign-up'; exception when sqlstate 'P0001' then null; end;
+    begin insert into public.volunteer_assignments (shift_id, volunteer_id) values (sh, v4); assert false, 'no shift'; exception when sqlstate 'P0001' then null; end;
+    begin update public.volunteer_assignments set checked_in_at = now() where id = a1; assert false, 'no check-in'; exception when sqlstate 'P0001' then null; end;
+    set local role anon;
+    assert not exists (select 1 from public.events where id = carn), 'its page is down';
+    reset role;
+
+    -- The sender claims each once; three tries, then our team hears.
+    set local role service_role;
+    assert (select count(*) from public.claim_event_cancel_emails(carn)) = 4 and not exists (select 1 from public.claim_event_cancel_emails(carn)), 'claimed once';
+    update public.event_cancel_emails set status = 'failed', tries = 3 where event_id = carn and kind = 'calendar';
+    assert public.give_up_event_cancel_emails() = 1, 'given up';
+    reset role;
+    assert exists (select 1 from public.admin_log where organization_id = org and action = 'event_cancel_emails_gave_up'), 'and logged';
+
+    -- One more is in the way. With the email off, only calendars are emailed, and the team.
+    assert jsonb_path_query_array(public.billing_refund_list(org), '$.package.cancel_first[*].name') = '["Teacher Lunch"]', 'one left';
+    perform public.cancel_event(lunch, dana, false, 'not sent', null, '{}', '{"target": "package"}');
+    assert (select note is null and not emailed from public.event_cancellations where event_id = lunch), 'no email, no note';
+    o := public.billing_refund_list(org) -> 'package';
+    assert (o -> 'offer' ->> 'cents')::int = 12500 and o -> 'offer' ->> 'rule' = 'monthly_unused' and o -> 'offer' ->> 'ends_on' is null, 'all of the month: ' || o;
+
+    -- A contest: both addresses of a director, once each; its pass comes back.
+    insert into public.bands (event_id, school_name, band_name, classification, school_address, contact_email, head_director_name, head_director_email, head_director_phone, student_count, chaperone_count)
+    values (contest, 'Lincoln High', 'Lincoln Band', '4A', '2 Elm St', 'office@example.com', 'Lee Park', 'lee@example.com', '+15125550111', 40, 4);
+    assert public.event_cancel_preview(contest, dana) -> 'bands' = '{"people": 1, "reached": 1}', 'one director';
+    perform public.cancel_event(contest, dana, true, null, null, '{}', jsonb_build_object('target', 'pass', 'pass', ps));
+    assert (select array_agg(to_email order by to_email) = '{lee@example.com,office@example.com}' and bool_and(invite is null) from public.event_cancel_emails where event_id = contest and kind = 'director'), 'directors';
+    assert (public.billing_refund_list(org) -> 'passes' -> 0 -> 'offer' ->> 'cents')::int = 15000, 'the pass comes back';
+
+    -- Both in one step: the Account Host only, all or nothing, and once.
+    p := jsonb_build_array(jsonb_build_object('target', 'pass', 'pass', ps, 'cents', 15000, 'tax', 1238, 'ends_on', null), jsonb_build_object('target', 'package', 'pass', null, 'cents', 12500, 'tax', 1031, 'ends_on', null));
+    set local role service_role;
+    begin perform public.billing_cancel_many(org, sam, p, null, gen_random_uuid()); assert false, 'not theirs'; exception when insufficient_privilege then null; end;
+    begin perform public.billing_cancel_many(org, dana, jsonb_set(p, '{0,cents}', '1'), null, gen_random_uuid()); assert false, 'an amount changed'; exception when sqlstate 'P0001' then null; end;
+    assert not exists (select 1 from public.billing_refunds where organization_id = org) and exists (select 1 from public.billing_refund_starts where organization_id = org), 'nothing was given';
+    rq := gen_random_uuid();
+    o := public.billing_cancel_many(org, dana, p, 'Too much', rq);
+    assert o = public.billing_cancel_many(org, dana, p, 'Too much', rq), 'the same answer again';
+    assert jsonb_array_length(o -> 'items') = 2 and o #>> '{items,0,package}' = 'event' and (o #>> '{items,0,cents}')::int = 12500 and o #>> '{items,1,type}' = 'band_contest', 'what the message after names: ' || o::text;
+    assert (select sum(amount_cents + tax_cents) from public.billing_refunds where organization_id = org) = 29769, 'both, once';
+    assert (select status = 'ended' from public.billing_subscriptions where id = sub) and not exists (select 1 from public.event_passes where id = ps), 'both are over';
+    assert not exists (select 1 from public.billing_refund_starts where organization_id = org), 'nothing left to finish';
+    reset role;
+
+    -- Deleting the canceled event later keeps what it freed.
+    insert into public.billing_refund_starts (organization_id, target, event_name) values (org, 'package', 'Spring Carnival');
+    begin perform public.billing_refund_dismiss(org, marcus); assert false, 'the reminder is the Account Host''s'; exception when insufficient_privilege then null; end;
+    perform public.billing_refund_dismiss(org, dana);
+    assert not exists (select 1 from public.billing_refund_starts where organization_id = org), 'dismissed';
+    update public.event_cancel_emails set status = 'sent', sent_at = now() where event_id = contest;
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', dana, 'role', 'authenticated')::text, true);
+    delete from public.events where id = contest;
+    assert (select canceled_at is not null from public.event_publishes where event_id = contest), 'still marked canceled';
+
+    -- A year, past its first 30 days: part of it now, more if the event is canceled; with next year paid ahead too.
+    insert into public.billing_subscriptions (organization_id, package_code, billing, status, price_cents, starts_on, paid_through)
+    values (yr, 'event', 'yearly', 'active', 120000, '2027-07-01', '2028-06-30') returning id into sub;
+    insert into public.billing_payments (organization_id, item, subscription_id, package_code, amount_cents, tax_cents, status, covers_from, covers_through, charged_at, card_brand, card_last4)
+    values (yr, 'yearly', sub, 'event', 120000, 0, 'paid', '2027-07-01', '2028-06-30', '2027-07-01 18:00+00', 'visa', '4242');
+    insert into public.events (id, organization_id, name, slug, event_type, starts_on, ends_on, window_start, window_end, venue_name, venue_address, status) values
+      (fest, yr, 'Fall Fair', 'cxl-fair', 'fair', '2028-04-15', '2028-04-15', '2028-04-15 15:00+00', '2028-04-15 18:00+00', 'Oak School', '1 Oak St', 'draft');
+    alter table public.events disable trigger user;
+    update public.events set status = 'published' where id = fest;
+    alter table public.events enable trigger user;
+    insert into public.event_publishes (event_id, organization_id, published_at) values (fest, yr, '2028-02-05 18:00+00');
+    o := public.billing_refund_list(yr) -> 'package';
+    assert (o -> 'offer' ->> 'months')::int = 2 and (o -> 'best' ->> 'months')::int = 3 and o -> 'cancel_first' -> 0 ->> 'name' = 'Fall Fair', 'two months, or three: ' || o;
+
+    -- Families and booked meetings: one email each, which takes the invite off; the hosts' own calendars too, and the video meeting.
+    insert into public.events (id, organization_id, name, slug, event_type, starts_on, ends_on, window_start, window_end, venue_name, venue_address, status) values
+      (visit, yr, 'Visitor Day', 'cxl-visit', 'school_visit', '2028-05-05', '2028-05-05', '2028-05-05 15:00+00', '2028-05-05 18:00+00', 'Oak School', '1 Oak St', 'draft'),
+      (meet, yr, 'Spring Meetings', 'cxl-meet', 'conference', '2028-05-06', '2028-05-06', '2028-05-06 15:00+00', '2028-05-06 18:00+00', 'Oak School', '1 Oak St', 'draft');
+    insert into public.event_publishes (event_id, organization_id, published_at) values (visit, yr, '2028-02-05 18:00+00'), (meet, yr, '2028-02-05 18:00+00');
+    insert into public.parent_registrations (event_id, parent_name, email, children, calendar_sequence) values (visit, 'Ana Lopez', 'Ana@example.com', '[{"name":"Ava","teacher":"Smith","grade":"3rd"}]', 1);
+    insert into public.conference_settings (event_id, meeting_minutes) values (meet, 20) on conflict (event_id) do update set meeting_minutes = 20;
+    insert into public.conference_bookings (event_id, starts_at, child_name, parents, meeting_mode) values (meet, '2028-05-06 15:00+00', 'Ava Lopez', '[{"name":"Ana Lopez","email":"ana@example.com"},{"name":"Luis Lopez","email":"luis@example.com"}]', 'video') returning id into bk;
+    insert into public.video_meetings (booking_id, event_id, provider, owner_user, target_start, meeting_id, state) values (bk, meet, 'zoom', sam, '2028-05-06 15:00+00', 'z1', 'made')
+    on conflict (booking_id) where booking_id is not null do update set meeting_id = 'z1', state = 'made';
+    perform public.cancel_event(visit, sam, true, null, null);
+    perform public.cancel_event(meet, sam, false, null, null, '{sam@example.com,Sam@example.com}');
+    assert (select count(*) = 1 and bool_and(kind = 'family' and to_email = 'ana@example.com' and (invite ->> 'sequence')::int = 2) from public.event_cancel_emails where event_id = visit), 'a family';
+    assert (select array_agg(to_email order by to_email) = '{ana@example.com,luis@example.com,sam@example.com}' and bool_and(kind = 'calendar' and (invite ->> 'ends')::timestamptz = '2028-05-06 15:20+00')
+              from public.event_cancel_emails where event_id = meet), 'calendars only, each parent and the host once';
+    assert (select state = 'remove' and booking_id is null from public.video_meetings where meeting_id = 'z1'), 'the video meeting is taken down';
+    begin insert into public.conference_bookings (event_id, starts_at, child_name, parents, meeting_mode) values (meet, '2028-05-06 16:00+00', 'Bo', '[{"name":"Bo","email":"bo@example.com"}]', 'in_person'); assert false, 'no more bookings'; exception when sqlstate 'P0001' then null; end;
+
+    -- People's details are kept from the cancel day: not until the event's own day.
+    alter table public.events disable trigger user;
+    update public.events set canceled_at = now() - interval '12 days' where id = carn;
+    alter table public.events enable trigger user;
+    perform public.purge_volunteers();
+    assert not exists (select 1 from public.volunteers where event_id = carn) and not exists (select 1 from public.event_cancel_emails where event_id = carn), 'gone 10 days after it was canceled';
+    assert not exists (select 1 from public.volunteer_history where event_id = carn), 'and nobody helped at it';
+    raise exception 'undo' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+end $$;
+reset role;
+
 \echo 'All database security tests passed.'

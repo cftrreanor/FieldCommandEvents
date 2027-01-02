@@ -39,7 +39,8 @@ type EventRow = {
 
 async function loadEventRow(eventId: string) {
   const { data } = await createAdminClient().from("events").select(EVENT_COLUMNS).eq("id", eventId).maybeSingle();
-  return data as EventRow | null;
+  // Canceled while a kiosk was running: it ends there.
+  return data?.status === "canceled" ? null : (data as EventRow | null);
 }
 
 /** The parts still taking sign-ups (a part switched off or closed on its own doesn't count). */

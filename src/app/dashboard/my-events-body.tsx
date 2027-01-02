@@ -222,7 +222,7 @@ export async function MyEventsBody({
     hostedIds.add(r.events.id);
   }
   // Meetings and conferences drafts with no day or hours picked: say so instead of a placeholder date.
-  const bookingDrafts = hostedEvents.filter((e) => e.status !== "published" && hasConferences(e.event_type)).map((e) => e.id);
+  const bookingDrafts = hostedEvents.filter((e) => e.status === "draft" && hasConferences(e.event_type)).map((e) => e.id);
   if (bookingDrafts.length) {
     const { data: saved } = await supabase.from("conference_settings").select("event_id").in("event_id", bookingDrafts).not("times_saved_at", "is", null);
     const set = new Set((saved ?? []).map((r) => r.event_id as string));
@@ -560,7 +560,7 @@ export async function MyEventsBody({
   const pastParts = (i: Item): Partial<RowView> => {
     const e = i.ev;
     const t = totals.get(e.id);
-    const badge = e.status === "archived" ? "Archived" : e.status === "draft" ? "Draft, date passed" : null;
+    const badge = e.status === "canceled" ? "Canceled" : e.status === "archived" ? "Archived" : e.status === "draft" ? "Draft, date passed" : null;
     const status = (
       <div className="space-y-1 text-sm">
         {badge && (
@@ -568,8 +568,8 @@ export async function MyEventsBody({
             <Badge tone="neutral">{badge}</Badge>
           </p>
         )}
-        {i.role === "section_lead" && <CoordinatorLines jobs={coord.get(e.id) ?? []} tz={e.timezone} />}
-        {i.role && i.role !== "co_host" ? (
+        {i.role === "section_lead" && e.status !== "canceled" && <CoordinatorLines jobs={coord.get(e.id) ?? []} tz={e.timezone} />}
+        {e.status === "canceled" ? null : i.role && i.role !== "co_host" ? (
           <p>Your access ends {formatDate(accessEnds(e.ends_on))}</p>
         ) : i.role === "co_host" ? (
           <p>Your co-host access ends {formatDate(accessEnds(e.ends_on))}</p>

@@ -37,8 +37,8 @@ async function senderFor(eventId: string | undefined, replyTo: string | undefine
 const trialCache = new Map<string, { trial: boolean | null; at: number }>();
 
 /**
- * Is this a "try it" event (a draft of a kind its plan doesn't include)? Published
- * events never are. Null when it couldn't be checked, even after a retry.
+ * Is this a "try it" event (a draft of a kind its plan doesn't include)? Published and
+ * canceled events never are. Null when it couldn't be checked, even after a retry.
  */
 async function isTrialEvent(eventId: string): Promise<boolean | null> {
   const hit = trialCache.get(eventId);
@@ -48,7 +48,7 @@ async function isTrialEvent(eventId: string): Promise<boolean | null> {
   for (let attempt = 0; attempt < 2 && trial === null; attempt++) {
     const { data: event, error } = await admin.from("events").select("status").eq("id", eventId).maybeSingle();
     if (error) continue;
-    if (!event || event.status === "published") {
+    if (!event || event.status === "published" || event.status === "canceled") {
       trial = false;
       break;
     }

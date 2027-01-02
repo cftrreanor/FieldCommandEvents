@@ -67,7 +67,7 @@ export function arrange<H extends Placeable, P extends Placeable>(hosted: H[], h
   const today = all.filter(isOnToday).sort((a, b) => Number(!!a.overToday) - Number(!!b.overToday) || soonestFirst(a, b));
   const comingUp = today.length ? [] : all.filter(isComingUp).sort(soonestFirst).slice(0, COMING_UP_MAX);
   const top = new Set([...today, ...comingUp].map((e) => e.id));
-  const pastOrArchived = (e: Placeable) => isPastEvent(e) || e.status === "archived";
+  const pastOrArchived = (e: Placeable) => isPastEvent(e) || e.status === "archived" || e.status === "canceled";
   return {
     today,
     comingUp,

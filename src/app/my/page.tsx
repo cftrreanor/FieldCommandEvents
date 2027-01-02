@@ -8,7 +8,9 @@ import { liveVolunteerBanners } from "@/lib/event-banners";
 import { filesFor } from "@/lib/event-files";
 import { HeaderBar, headerLinkClass } from "@/components/logo";
 import Link from "next/link";
+import { Callout } from "@/components/callout";
 import { Card } from "@/components/ui";
+import { canceledAmong } from "@/lib/canceled-event";
 import { getUser } from "@/lib/auth";
 import { getOrigin } from "@/lib/data";
 import { googleCalendarUrl } from "@/lib/ics";
@@ -88,14 +90,16 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
   for (const r of [...((itemsFromPass.data ?? []) as ItemRow[]), ...((itemsFromAccount.data ?? []) as ItemRow[])]) {
     itemsById.set(r.signup_id, r);
   }
+  // A canceled event's shifts and items are off: named once at the top instead (until its details are deleted).
+  const canceled = await canceledAmong([...new Set([...itemsById.values()].map((r) => r.event_id).concat([...(fromPass.data ?? []), ...(fromAccount.data ?? [])].map((r: AgendaRow) => r.event_id)))]);
   // Until the event's first day is over (in its own time zone).
-  const items = [...itemsById.values()].filter((r) => r.starts_on >= utcToZonedDate(new Date().toISOString(), r.timezone));
+  const items = [...itemsById.values()].filter((r) => !canceled.has(r.event_id) && r.starts_on >= utcToZonedDate(new Date().toISOString(), r.timezone));
   const itemsByEvent = groupBy(items, (r) => r.event_id);
   const byId = new Map<string, AgendaRow>();
   for (const r of [...((fromPass.data ?? []) as AgendaRow[]), ...((fromAccount.data ?? []) as AgendaRow[])]) {
     byId.set(r.assignment_id, r);
   }
-  const rows = [...byId.values()].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const rows = [...byId.values()].filter((r) => !canceled.has(r.event_id)).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const { upcoming, past } = splitByTime(rows);
   const byEvent = groupBy(upcoming, (r) => r.event_id);
   // Events with only items to bring still get their own section.
@@ -240,6 +244,15 @@ export default async function MyShiftsPage({ searchParams }: PageProps<"/my">) {
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-4 sm:py-8">
         <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">My volunteering</h1>
         {emails.length > 0 && <p className="mt-1 text-sm text-muted">{emails.join(", ")}</p>}
+        {canceled.size > 0 && (
+          <Callout tone="info" className="mt-4">
+            {[...canceled].map(([id, name]) => (
+              <p key={id} className="leading-6">
+                <strong className="font-semibold">{name} is canceled</strong>, so there&apos;s nothing for you to do.
+              </p>
+            ))}
+          </Callout>
+        )}
         {shiftToday && <AutoRefresh status className="mt-1" />}
         {banners.length > 0 && (
           <div className="mt-6">

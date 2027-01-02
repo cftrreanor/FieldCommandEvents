@@ -19,6 +19,7 @@ import { CALM_NOTE } from "@/lib/team-words";
 import { formatDate } from "@/lib/time";
 import { ChoosePackage, type PackageOption } from "./choose-package";
 import { EndsList, PaymentAction } from "./payment-actions";
+import { RefundReminder, RefundRowButton } from "./refund-window";
 
 type Choices = { mode: "switch" | "ask"; packages: { code: string; free_until: string | null }[] };
 
@@ -32,12 +33,15 @@ export async function PackageCard({
   plan,
   userId,
   openPicker,
+  noted = false,
 }: {
   supabase: Awaited<ReturnType<typeof createClient>>;
   org: Organization;
   plan: AccountPlan;
   userId: string;
   openPicker: boolean;
+  /** The page says what was just refunded, above the card. */
+  noted?: boolean;
 }) {
   const ended = plan.active !== plan.package;
   const onFree = ended || plan.package === "free";
@@ -122,10 +126,14 @@ export async function PackageCard({
   // Choosing a package is the main button when nothing else is.
   const packageRow = canChoose && !canPick && (paid !== null || Boolean(main));
   const choose = canChoose && (
-    <ChoosePackage row={packageRow} mode={orders.length ? "order" : choices!.mode} options={orders.length ? orders : options} now={shown.package_name} filled={Boolean(using) || canPick} openAtFirst={openPicker} label={canPick ? "Set up payment" : undefined} />
+    <ChoosePackage row={packageRow} mode={orders.length ? "order" : choices!.mode} options={orders.length ? orders : options} now={shown.package_name} filled={Boolean(using) || canPick || (after !== null && !after.action)} openAtFirst={openPicker} label={canPick ? "Set up payment" : after && !after.action ? "See packages" : undefined} />
   );
   const word = org.subscription_status === "trialing" ? "trial" : "pilot";
+  const refunds = host.isMe && payOn ? payments.refunds : null;
+  const refundLine = noted ? null : payments.refund;
   return (
+    <>
+    {host.isMe && payOn && <RefundReminder view={refunds} />}
     <Card id="plan">
       <h2 className="text-lg leading-tight font-semibold">Your package: {shown.package_name}</h2>
       {paid && <PaidPart paid={paid} />}
@@ -134,7 +142,7 @@ export async function PackageCard({
           <div className="mt-2">
             <Badge tone="info">Free</Badge>
           </div>
-          {payments.refund && <p className="mt-2 text-sm leading-6 font-semibold">{payments.refund}</p>}
+          {refundLine && <p className="mt-2 text-sm leading-6 font-semibold">{refundLine}</p>}
           <p className="mt-2 text-sm leading-6">{after.text}</p>
           {after.over.map((l) => (
             <p key={l} className="mt-2 text-sm leading-6">
@@ -143,7 +151,7 @@ export async function PackageCard({
           ))}
         </>
       )}
-      {!after && !paid && payments.refund && <p className="mt-2 text-sm leading-6 font-semibold">{payments.refund}</p>}
+      {!after && !paid && refundLine && <p className="mt-2 text-sm leading-6 font-semibold">{refundLine}</p>}
       {pilotDay && !paid && (
         <>
           <div className="mt-2">
@@ -177,9 +185,9 @@ export async function PackageCard({
         ))}
       {main && <PaymentAction action={main} />}
       {!packageRow && choose}
-      {passes.length > 0 && <Passes passes={passes} canAct={payOn} />}
+      {passes.length > 0 && <Passes passes={passes} />}
       <div className="mt-4">
-        {(rows.length > 0 || lastRows.length > 0 || packageRow || receipts) && (
+        {(rows.length > 0 || lastRows.length > 0 || packageRow || receipts || refunds) && (
           // Open when a link asks for the package picker: a window inside a closed fold never shows.
           <Fold title="Manage your package" open={packageRow && openPicker}>
             <ul className="mb-3 divide-y divide-border border-y border-border">
@@ -199,6 +207,11 @@ export async function PackageCard({
                   <PaymentAction row action={a} />
                 </li>
               ))}
+              {refunds && (
+                <li>
+                  <RefundRowButton view={refunds} />
+                </li>
+              )}
             </ul>
           </Fold>
         )}
@@ -238,6 +251,7 @@ export async function PackageCard({
         </p>
       )}
     </Card>
+    </>
   );
 }
 
@@ -294,8 +308,8 @@ function PaidPart({ paid }: { paid: PaidView }) {
   );
 }
 
-/** Event passes, each with its event and a refund while it isn't published (09o). */
-function Passes({ passes, canAct }: { passes: PassRow[]; canAct: boolean }) {
+/** Event passes, each with its event. Refunds are in "Cancel or get a refund". */
+function Passes({ passes }: { passes: PassRow[] }) {
   return (
     <>
       <h3 className="mt-6 text-base leading-6 font-semibold">{passes.length === 1 ? "Event pass" : "Event passes"}</h3>
@@ -304,7 +318,6 @@ function Passes({ passes, canAct }: { passes: PassRow[]; canAct: boolean }) {
           <li key={p.id} className="py-2">
             <p className="font-medium">{p.name}</p>
             <p className="[overflow-wrap:anywhere]">{p.text}</p>
-            {canAct && p.refund && <PaymentAction action={{ label: p.refund.link, do: p.refund, pass: p.id }} />}
           </li>
         ))}
       </ul>

@@ -4,6 +4,7 @@ import { sendBoothDayEmail } from "@/lib/booth-day-email";
 import { settleAll } from "@/lib/billing-run";
 import { cronAuth } from "@/lib/cron-auth";
 import { getOrigin } from "@/lib/data";
+import { sendEventCancelEmails } from "@/lib/event-cancel-emails";
 import { runVideoMeetings } from "@/lib/video-meetings";
 
 // Every few minutes (Supabase pg_cron calls it: docs/SETUP-GUIDE.md, "Zoom: a meeting for each family"): makes,
@@ -26,6 +27,8 @@ export async function GET(request: NextRequest) {
   await sendBoothDayEmail(await getOrigin());
   // Payments due on their day: saved cards, refunds, and receipts. It never throws, and stops after 40 seconds.
   const payments = await settleAll(Date.now() + 40_000);
+  // Emails about a canceled event that stopped partway: people need to hear soon.
+  await sendEventCancelEmails(null, 20_000).catch((e) => Sentry.captureException(e));
   try {
     return NextResponse.json({ ...(await runVideoMeetings({ limit: 50 })), payments });
   } catch (e) {

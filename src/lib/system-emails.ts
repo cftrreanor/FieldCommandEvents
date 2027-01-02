@@ -102,6 +102,16 @@ const calendarRemoved = "If you added our calendar invite, it will be removed fr
 const organizerNote = "Your note, if you added one when you rescheduled or canceled";
 const bookingDeleted = "Your booking details (their contact details, note, and any child's name) have been deleted.";
 
+/** Every email about a canceled event (RL3, RL7). */
+const canceledFields: SystemEmailField[] = [
+  { key: "first_name", label: "Their first name", sample: "Maria" },
+  { key: "event_name", label: "Event name", sample: "Spring Carnival" },
+  { key: "event_when", label: "Event dates", sample: "Sat, Apr 15, 2028" },
+  { key: "organizer", label: "The organization", sample: "Westfield PTO" },
+];
+const canceledNote = "The host's note, if they added one when they canceled";
+const canceledReply = "“Questions? Reply to this email to reach Dana.” when replies are on";
+
 const visitFields: SystemEmailField[] = [
   { key: "first_name", label: "Their first name", sample: "Maria" },
   { key: "event_name", label: "Event name", sample: "Lakeside visitor day" },
@@ -1894,6 +1904,96 @@ export const SYSTEM_EMAILS: SystemEmail[] = [
       button_label: "Open {{file_name}}",
     },
     locked: [],
+  },
+  {
+    key: "event_canceled_volunteer",
+    group: "Canceled events",
+    name: "Volunteers",
+    description: "Goes to each volunteer with a shift or something to bring when a host cancels the whole event and chooses to email people.",
+    fields: canceledFields,
+    required: [],
+    starting: {
+      subject: "{{event_name}} is canceled",
+      heading: "{{event_name}} is canceled",
+      body: "Hi {{first_name}}, {{organizer}} canceled {{event_name}} ({{event_when}}). You don't need to come or bring anything.",
+      button_label: null,
+    },
+    locked: [canceledNote, "Then: the shifts they had and what they were bringing", calendarRemoved, canceledReply],
+  },
+  {
+    key: "event_canceled_director",
+    group: "Canceled events",
+    name: "Band and group directors",
+    description: "Goes to each registered director when a host cancels the whole event and chooses to email people.",
+    fields: [...canceledFields, { key: "groups", label: "The bands or groups they registered", sample: "Lincoln High Band" }],
+    required: [],
+    starting: {
+      subject: "{{event_name}} is canceled",
+      heading: "{{event_name}} is canceled",
+      body: "Hi {{first_name}}, {{organizer}} canceled {{event_name}} ({{event_when}}), so the registration for {{groups}} is canceled too.\n\nIf you added it to your own calendar, take it off there.",
+      button_label: null,
+    },
+    locked: [canceledNote, canceledReply],
+  },
+  {
+    key: "event_canceled_family",
+    group: "Canceled events",
+    name: "Families visiting a school",
+    description: "Goes to each registered family when a host cancels a visitor day and chooses to email people.",
+    fields: canceledFields,
+    required: [],
+    starting: {
+      subject: "{{event_name}} is canceled",
+      heading: "{{event_name}} is canceled",
+      body: "Hi {{first_name}}, {{organizer}} canceled {{event_name}} ({{event_when}}), so your visit is canceled too.",
+      button_label: null,
+    },
+    locked: [canceledNote, calendarRemoved, canceledReply],
+  },
+  {
+    key: "event_canceled_booking",
+    group: "Canceled events",
+    name: "Booked conferences and meetings",
+    description: "Goes to each parent or guest with a booking when a host cancels all of an event's conferences or meetings and chooses to email people.",
+    fields: [...canceledFields, { key: "your_meetings", label: "“conference is”, “conferences are”, “meeting is”, or “meetings are”", sample: "conference is" }],
+    required: [],
+    starting: {
+      subject: "{{event_name}} is canceled",
+      heading: "{{event_name}} is canceled",
+      body: "Hi {{first_name}}, {{organizer}} canceled {{event_name}} ({{event_when}}), so your {{your_meetings}} canceled too.",
+      button_label: null,
+    },
+    locked: [canceledNote, "Then: the times they booked", calendarRemoved, canceledReply],
+  },
+  {
+    key: "event_canceled_team",
+    group: "Canceled events",
+    name: "The event's team",
+    description: "Always goes to the other hosts, Co-hosts, Volunteer Leads, and Coordinators when a host cancels the event.",
+    fields: canceledFields,
+    required: [],
+    starting: {
+      subject: "{{event_name}} is canceled",
+      heading: "{{event_name}} is canceled",
+      body: "Hi {{first_name}}, {{event_name}} ({{event_when}}) was canceled. Its page is down, sign-up is closed, and reminders have stopped.",
+      button_label: null,
+    },
+    locked: [canceledNote, "Whether the people who signed up were emailed", canceledReply],
+  },
+  {
+    key: "event_canceled_calendar",
+    group: "Canceled events",
+    name: "Takes a calendar invite off",
+    description: "A short email that takes one calendar invite off when a host cancels the event. It goes even when the host chooses not to email people, and once for each extra invite someone has.",
+    fields: [...canceledFields, { key: "invite", label: "The calendar invite it takes off", sample: "Volunteer: Ticket booth (Spring Carnival)" }],
+    required: [],
+    starting: {
+      subject: "Canceled: {{invite}}",
+      heading: "{{event_name}} is canceled",
+      body: "{{organizer}} canceled {{event_name}} ({{event_when}}). This email takes “{{invite}}” off your calendar. In Gmail, you may need to open this email first.",
+      button_label: null,
+    },
+    locked: [canceledReply],
   },
 ];
 

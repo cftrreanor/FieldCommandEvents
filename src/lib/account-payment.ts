@@ -2,7 +2,6 @@
 // 2026-12-15-stripe-mockups-v2): what the account pays for, what comes next, and what just happened. Facts in, words
 // out; `npm test` runs it. What canceling gives back is in cancel-words.ts.
 
-import type { CancelView } from "./cancel-words.ts";
 import { addDays, day, daysBetween, eachMonthOn, money, price, yearThrough, type Billing } from "./order.ts";
 import { renewalReminder } from "./receipt-words.ts";
 
@@ -40,15 +39,16 @@ export type PaidFacts = {
   otherCard?: string | null;
   /** Switching to yearly counts this month's charge until then: "Apr 3, 2028 at 11:59 PM Central Time" (B11e+). */
   switchBy?: string | null;
-  /** What canceling or a refund would do, for the Account Host. */
-  cancel?: CancelView | null;
-  cancelNext?: CancelView | null;
+  /** Until when a year comes back in full, for the Account Host. */
+  fullRefund?: string | null;
+  /** Published events that stay up after it ends. */
+  stays?: string[];
   /** The last refund, while it's news. */
   refund?: RefundFact | null;
 };
 export type RefundFact = { cents: number; day: string; to: string; done: boolean };
 
-export type PaidAction = { label: string; href?: string; /** Update the card, restart monthly, or open a cancel or refund question. */ do?: "card" | "restart" | CancelView; /** The card's one button; the rest are rows in its list. */ main?: boolean; /** A line under the row. */ sub?: string; /** Stops or gives back something: at the end of the list. */ last?: boolean };
+export type PaidAction = { label: string; href?: string; /** Update the card, or restart monthly. */ do?: "card" | "restart"; /** The card's one button; the rest are rows in its list. */ main?: boolean; /** A line under the row. */ sub?: string; /** Stops something: at the end of the list. */ last?: boolean };
 export type PaidView = {
   /** The package it's paying for. */
   code: string;
@@ -79,7 +79,6 @@ export function paidView(f: PaidFacts): PaidView {
   const lastRow = last && { label: s.billing === "monthly" ? "Last charge" : "Paid", value: s.billing === "monthly" ? `${money(last.cents)} on ${day(last.day)}` : `${money(last.cents)} by ${last.method === "bank" ? "bank account" : last.method} on ${day(last.day)}` };
   const v: PaidView = { code: s.code, badge: { tone: "success", text: "" }, lines: [], rows: [], next: null, note: null, ends: null, refund: f.refund ? refundLine(f.refund) : null, actions: [] };
   const update: PaidAction = { label: f.otherCard ? "Use your own card" : "Update card", do: "card" };
-  const cancel = f.cancel ? [{ label: f.cancel.link, do: f.cancel, last: true }] : [];
   const stops = (on: string) => (f.ends?.length ? { title: `When ${s.name} ends on ${day(on)}:`, lines: f.ends } : null);
 
   if (n) {
@@ -93,7 +92,6 @@ export function paidView(f: PaidFacts): PaidView {
             : n.how === "after_event"
               ? `Switches to ${n.name} on ${day(n.starts_on)}, and we refund the difference for the months left.`
               : `Your renewal on ${day(n.starts_on)} offers ${n.name}.`;
-    if (n.how === "paid" && f.cancelNext) v.actions.push({ label: f.cancelNext.link, do: f.cancelNext, last: true });
     if (n.how !== "paid") v.actions.push(n.how === "saved_card" ? { label: "Cancel this payment", href: KEEP, last: true } : { label: `Keep ${s.name}`, href: KEEP });
   }
 
@@ -114,7 +112,6 @@ export function paidView(f: PaidFacts): PaidView {
     v.rows = card(s.card);
     v.note = `The new card is charged ${f.failed ? money(f.failed.cents) : price(s.price_cents)} right away.`;
     v.actions.unshift({ ...update, main: true });
-    v.actions.push(...cancel);
     return v;
   }
 
@@ -146,12 +143,12 @@ export function paidView(f: PaidFacts): PaidView {
   if (s.status === "canceled") {
     const end = s.ends_on ?? s.paid_through ?? today;
     const monthly = s.billing === "monthly";
-    v.lines = [`${f.canceled && monthly && !n ? `You canceled monthly on ${day(f.canceled)}. ` : ""}${s.name} stays on through ${day(end)}, with no more charges${n ? " for monthly" : ""}.`];
+    v.lines = [`${f.canceled && monthly && !n ? `You canceled monthly on ${day(f.canceled)}. ` : ""}${s.name} stays on through ${day(end)}, with no more charges${n ? " for monthly" : ""}.`, ...(n ? [] : (f.stays ?? []))];
     if (n) {
       v.badge = { tone: "success", text: `Paid through ${day(end)}` };
       return v;
     }
-    v.badge = { tone: "warning", text: monthly ? `Canceled, ends ${day(end)}` : `Ends ${day(end)}` };
+    v.badge = { tone: "warning", text: `Ends ${day(end)}` };
     v.ends = stops(end);
     v.actions.push(monthly ? { label: "Restart monthly", do: "restart", main: true } : { label: `Renew ${s.name}`, href: order("yearly"), main: true }, ...(monthly ? [{ label: "Pay yearly instead", href: order("yearly") }] : []));
     return v;
@@ -165,7 +162,7 @@ export function paidView(f: PaidFacts): PaidView {
     v.rows = [...(lastRow ? [lastRow] : []), ...(s.next_charge_on && (!n || n.how === "offer") ? [{ label: "Next charge", value: `${same} on ${day(s.next_charge_on)}` }] : []), ...card(s.card)];
     if (f.otherCard) v.lines.push(`Monthly is paid with ${possessive(f.otherCard)} card. We've told ${f.otherCard.split(" ")[0]}. Nothing changes until one of you acts.`);
     if (!n) v.actions.push({ label: "Switch to yearly", href: order("yearly"), ...(f.switchBy && last ? { sub: `By ${f.switchBy}, this ${money(last.cents)} counts toward it` } : {}) });
-    v.actions.push(update, ...cancel);
+    v.actions.push(update);
     return v;
   }
 
@@ -187,8 +184,7 @@ export function paidView(f: PaidFacts): PaidView {
   if (soon && left <= 7) v.badge.text = left < 0 ? `Ended ${day(through)}` : left < 1 ? "Ends today" : `Ends in ${left} ${left === 1 ? "day" : "days"}`;
   if (soon) v.ends = stops(through);
   if (!n || n.how === "offer") v.actions.push({ label: `Renew ${s.name}`, href: order("yearly"), main: soon });
-  if (f.cancel?.line && !n) v.note = [v.note, f.cancel.line].filter(Boolean).join(" ");
-  v.actions.push(...cancel);
+  if (f.fullRefund && !n) v.note = [v.note, f.fullRefund].filter(Boolean).join(" ");
   return v;
 }
 
@@ -205,8 +201,12 @@ export type EndedFacts = {
   over: string[];
   /** The Account Host's name, for a Co-host reading it. */
   host: string | null;
+  /** "Event Command and your band contest pass ended on Mar 20, 2028.", when they ended it themselves. */
+  ended?: string | null;
 };
 export function endedWords(f: EndedFacts): { text: string; over: string[]; action: PaidAction | null } {
+  // Their own choice: what ended, and the packages (screen 5), not a push to get it back.
+  if (f.ended) return { text: `${f.ended}${f.host ? ` ${f.host}, the Account Host, can choose a package.` : ""}`, over: f.over, action: null };
   const renew = f.why === "year_ended";
   const why = f.why === "card_failed" ? `Your last charge wasn't paid in time, so ${f.name} stopped. Nothing is owed. ` : f.why === "refunded" && f.billing === "monthly" ? "Monthly stopped. " : "";
   const get = renew ? `renew ${f.name}` : `get ${f.name} again`;
@@ -267,8 +267,8 @@ export function doneWords(o: DoneFacts): DoneWords {
   return { tone: "success", title: o.follows ? `Your next year of ${o.name} is paid` : `${o.name} is on${monthly}`, text: `${paid}We emailed your receipt.`, wait: false };
 }
 
-/** The message after a switch, a cancel, or a refund: good news is green, canceling and refunds are blue (RL4, RL6). */
-export const switchedWords = (s: string | undefined): { tone: "success" | "info"; title: string; text: string } | null =>
+/** The message after a switch, or restarting monthly. Canceling and refunds have their own, in blue (cancel-words.ts). */
+export const switchedWords = (s: string | undefined): { tone: "success"; title: string; text: string } | null =>
   s === "now"
     ? { tone: "success", title: "You've switched packages", text: "What you have now is below." }
     : s === "back"
@@ -277,15 +277,9 @@ export const switchedWords = (s: string | undefined): { tone: "success" | "info"
       ? { tone: "success", title: "Your switch is set up", text: "Nothing was charged today. The dates are below, and you can take it off before then." }
       : s === "kept"
         ? { tone: "success", title: "It's taken off", text: "Nothing was charged. What you have now is below." }
-        : s === "canceled"
-          ? { tone: "info", title: "Monthly is canceled", text: "There are no more charges. We emailed you the details." }
-          : s === "stopped"
-            ? { tone: "info", title: "It's canceled", text: "There are no more charges, and nothing is owed." }
-            : s === "refunded"
-              ? { tone: "info", title: "Your refund is on its way", text: "We email you the details. Banks usually show it within 5 to 10 business days." }
-              : s === "restarted"
-                ? { tone: "success", title: "Monthly is on again", text: "Your next charge is below." }
-                : null;
+        : s === "restarted"
+          ? { tone: "success", title: "Monthly is on again", text: "Your next charge is below." }
+          : null;
 
 // Publish, when the package doesn't cover the event (08a) ------------------------------------------------------------
 export type PublishPay = {
@@ -300,8 +294,8 @@ export type PublishPay = {
 
 /** Beside Publish, while the event's paid pass can still be refunded (owner, 2027-01-01). */
 export const passNoteWords = (pass: string, isHost: boolean) => ({
-  title: isHost ? "You can get a refund only before you publish" : "The pass can be refunded only before you publish",
-  text: `${isHost ? "You bought" : "This event has"} a ${pass[0].toLowerCase()}${pass.slice(1)}${isHost ? " for this event" : ""}. Publishing uses it, and then it can't be refunded, even if you unpublish.`,
+  title: "After you publish, a refund means canceling the event",
+  text: `${isHost ? "You bought" : "This event has"} a ${pass[0].toLowerCase()}${pass.slice(1)}${isHost ? " for this event" : ""}. Until you publish, ${isHost ? "you" : "the Account Host"} can get a refund. After that, the event has to be canceled first, before its first day. Unpublishing isn't enough.`,
 });
 
 export function publishPayWords(p: PublishPay, o: { event: string; types: string; now: string; included: boolean }) {

@@ -6,7 +6,8 @@ import { PRIVACY_POLICY_PAGE } from "@/lib/audiences";
 import { brand } from "@/lib/brand";
 
 // The Terms of Service (owner and attorney, 2026-12-29): the starter draft with the attorney's four changes, word for
-// word. Changing this wording needs the attorney. Change EFFECTIVE whenever the Terms change (Section 17 promises 30
+// word. Changing this wording needs the attorney, unless the owner says otherwise (Section 8's refund line, owner,
+// 2027-01-01). Change EFFECTIVE whenever the Terms change (Section 17 promises 30
 // days' notice of material changes).
 
 export const revalidate = 60;
@@ -205,7 +206,9 @@ export default function TermsPage() {
         <ul className={list}>
           <li>Some plans are free, including pilots. Paid plans are billed to the Subscriber at the prices shown when you choose them.</li>
           <li>
-            Fees are billed in advance for each billing period and are non-refundable except where required by law or stated in an order form.
+            Packages are billed in advance, and event passes are paid once. You can cancel any time from your Account page, which shows what
+            you&rsquo;ll get back before you confirm. Otherwise, payments are non-refundable except where required by law or stated in an order
+            form.
           </li>
           <li>We may change prices with at least 30 days&rsquo; notice; a change takes effect at your next billing period.</li>
           <li>Participants never pay us to sign up, register, or book.</li>

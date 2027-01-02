@@ -1,5 +1,6 @@
 import { type NextRequest } from "next/server";
 import { buildIcs } from "@/lib/ics";
+import { canceledAmong } from "@/lib/canceled-event";
 import { createAdminClient } from "@/lib/supabase/server";
 import { toItemIcsEvent } from "@/lib/item-invite";
 import { loadCalendarEntries, loadItemInvite, toIcsEvent } from "@/lib/volunteer-emails";
@@ -21,6 +22,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const [entry] = data ? await loadCalendarEntries([data.id], false, true) : [];
   if (!entry) return items(token, request.nextUrl.origin);
 
+  if (entry.event_id && (await canceledAmong([entry.event_id])).size) return new Response(`${entry.event_name} is canceled.`, { status: 410 });
   // PUBLISH: a plain "add this event". The same UID as the emailed invite means
   // calendars treat it as the same event rather than a duplicate.
   const ics = buildIcs("PUBLISH", toIcsEvent(entry, request.nextUrl.origin));
@@ -35,8 +37,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
 /** What someone is bringing, from one of their item sign-ups' manage token. */
 async function items(token: string, origin: string) {
-  const { data } = await createAdminClient().from("item_signups").select("volunteer_id").eq("manage_token", token).maybeSingle();
+  const { data } = await createAdminClient().from("item_signups").select("volunteer_id, event_id").eq("manage_token", token).maybeSingle();
   if (!data) return new Response("This shift is no longer on the schedule.", { status: 404 });
+  const off = (await canceledAmong([data.event_id as string])).get(data.event_id as string);
+  if (off) return new Response(`${off} is canceled.`, { status: 410 });
   const inv = await loadItemInvite(data.volunteer_id as string, origin, true);
   if (!inv?.items.length) return new Response("This sign-up is no longer on the list.", { status: 404 });
   // PUBLISH, with the emailed invite's UID, so calendars treat it as the same event.

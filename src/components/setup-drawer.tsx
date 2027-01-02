@@ -123,6 +123,18 @@ export function SetupDrawer({
     }
   }, [open]);
 
+  // The same window on to another question (the refund list and "Cancel {event}?"): read from its top, title first, when
+  // the button that did it is gone.
+  const shown = useRef(title);
+  useEffect(() => {
+    if (shown.current === title) return;
+    shown.current = title;
+    const d = ref.current;
+    if (!d?.open || (d.contains(document.activeElement) && document.activeElement !== d)) return;
+    body.current?.scrollTo({ top: 0 });
+    heading.current?.focus();
+  }, [title]);
+
   // Taken off the page while open (a window shown only while mounted): focus still goes back to what opened it.
   useEffect(
     () => () => {

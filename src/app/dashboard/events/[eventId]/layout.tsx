@@ -1,3 +1,7 @@
+import { canceledEvent } from "@/lib/canceled-event";
+import { getEventAccess } from "@/lib/data";
+import { createClient } from "@/lib/supabase/server";
+import { CanceledNote } from "./canceled-note";
 import { OrderReturn } from "@/components/order-return";
 import { DayBar } from "@/components/event-day-nav";
 import { SetupStrip } from "@/components/setup-guide";
@@ -20,6 +24,17 @@ import { setupWords } from "@/lib/kind-words";
  */
 export default async function EventLayout({ children, params }: LayoutProps<"/dashboard/events/[eventId]">) {
   const { eventId } = await params;
+  // Canceled for good: no setup, no day, no tab bar. Every page says so to its team (the page itself turns others away).
+  const canceled = /^[0-9a-f-]{36}$/i.test(eventId) ? await canceledEvent("id", eventId) : null;
+  if (canceled) {
+    const team = (await getEventAccess(eventId)).isHost || (await (await createClient()).rpc("is_event_staff", { ev: eventId })).data === true;
+    return (
+      <>
+        {team && <CanceledNote eventId={eventId} name={canceled.name} />}
+        {children}
+      </>
+    );
+  }
   const day = await loadDayActions(eventId);
   const facts = day ? null : await loadSetupFacts(eventId);
   // A volunteer event or band contest being set up: Details, its middle step (Jobs and shifts, or

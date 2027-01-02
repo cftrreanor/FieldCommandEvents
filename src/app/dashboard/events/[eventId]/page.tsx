@@ -79,6 +79,7 @@ import { CopiedNote, CopiedStepsLine, loadCopyFacts, NewDateList, type CopyFacts
 import { CopyPublish, PublishedNote } from "./copy-publish";
 import { NotEmailedLine } from "./team/copied-coordinators";
 import { loadCopiedPeople } from "@/lib/duplicate-event";
+import { CanceledHome } from "./canceled-home";
 import { PublishOrgLine } from "@/components/org-page-switch";
 import { loadEventOrgPage } from "@/lib/org-page-summary";
 import { bringWords, copyStepLabel, copyWords, copyStepPath, listAnd as listWords, mapsAndDocuments, newDateBlocker, newDateStepLabel, places, plural as pluralWords } from "@/lib/duplicate-words";
@@ -164,6 +165,10 @@ export default async function EventPage({ params, searchParams }: PageProps<"/da
   const access = await getEventAccess(eventId);
   // Only the event's hosts and team: anyone else (even signed in) goes back to their own dashboard.
   if (!access.isHost && !(await supabase.rpc("is_event_staff", { ev: eventId })).data) redirect("/dashboard");
+  if (event.status === "canceled") {
+    const { data: owner } = access.isHost ? await supabase.rpc("is_org_owner", { org: event.organization_id }) : { data: false };
+    return <CanceledHome event={event} isHost={access.isHost} canManage={access.canManage} isAccountHost={owner === true} arrived={query.canceled === "1" ? "1" : query.canceled === "0" ? "0" : null} />;
+  }
   // Above each draft's Publish step: a paid pass can be refunded only until then.
   const passNote = access.isHost && event.status !== "published" ? <PassNote eventId={eventId} viewerId={user.id} className="mx-auto mb-4 max-w-5xl" /> : null;
   // A volunteer event (round 2, 2026-12-06): its draft's Publish step, and the moment right after publishing.
